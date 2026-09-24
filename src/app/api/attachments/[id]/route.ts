@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { getSafeAttachmentPath, detectFileType } from "@/lib/storage";
+import { srtToVtt } from "@/lib/vtt-converter";
 import { promises as fsPromises } from "fs";
 import { extractGoogleDriveId } from "@/lib/video-providers";
 
@@ -20,6 +21,7 @@ export async function GET(
   const { searchParams } = new URL(req.url);
   const wantContent = searchParams.get("content") === "true";
   const wantDownload = searchParams.get("download") === "true";
+  const wantVtt = searchParams.get("vtt") === "true";
 
   try {
     const attachment = await prisma.attachment.findUnique({
@@ -68,6 +70,28 @@ export async function GET(
           return NextResponse.json({ error: "File not found" }, { status: 404 });
         }
 
+        // If requested as subtitle track (.vtt / .srt)
+        const isSubtitle =
+          wantVtt ||
+          fileType === "vtt" ||
+          fileType === "srt" ||
+          attachment.title.toLowerCase().endsWith(".vtt") ||
+          attachment.title.toLowerCase().endsWith(".srt");
+
+        if (isSubtitle && !wantDownload) {
+          const rawText = await fsPromises.readFile(filePath, "utf8");
+          const vttOutput = srtToVtt(rawText);
+          return new NextResponse(vttOutput, {
+            headers: {
+              "Content-Type": "text/vtt; charset=utf-8",
+              "Content-Disposition": "inline",
+              "X-Content-Type-Options": "nosniff",
+              "Access-Control-Allow-Origin": "*",
+              "Cache-Control": "private, no-cache, no-store, max-age=0, must-revalidate",
+            },
+          });
+        }
+
         // If requesting raw text content for the in-app reader
         if (wantContent && ["txt", "markdown", "code"].includes(fileType)) {
           const text = await fsPromises.readFile(filePath, "utf8");
@@ -111,6 +135,35 @@ export async function GET(
     if (driveId) {
       // Use drive direct download stream
       fetchUrl = `https://drive.usercontent.google.com/download?id=${driveId}&export=download&confirm=t`;
+    }
+
+    // Subtitle conversion for remote files
+    const isRemoteSubtitle =
+      wantVtt ||
+      fileType === "vtt" ||
+      fileType === "srt" ||
+      attachment.title.toLowerCase().endsWith(".vtt") ||
+      attachment.title.toLowerCase().endsWith(".srt");
+
+    if (isRemoteSubtitle && !wantDownload) {
+      try {
+        const remoteRes = await fetch(fetchUrl);
+        if (remoteRes.ok) {
+          const rawText = await remoteRes.text();
+          const vttOutput = srtToVtt(rawText);
+          return new NextResponse(vttOutput, {
+            headers: {
+              "Content-Type": "text/vtt; charset=utf-8",
+              "Content-Disposition": "inline",
+              "X-Content-Type-Options": "nosniff",
+              "Access-Control-Allow-Origin": "*",
+              "Cache-Control": "private, no-cache, no-store, max-age=0, must-revalidate",
+            },
+          });
+        }
+      } catch (err) {
+        console.error("Remote subtitle fetch error:", err);
+      }
     }
 
     // For in-app text content

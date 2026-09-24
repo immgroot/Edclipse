@@ -22,6 +22,7 @@ export interface LectureItemData {
   description?: string | null;
   videoProvider: VideoProvider;
   videoUrl: string;
+  embedUrl?: string;
   videoMetadata?: string | null;
   duration: number;
   thumbnailUrl?: string | null;

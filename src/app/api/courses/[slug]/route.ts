@@ -113,10 +113,10 @@ export async function GET(
           session.role !== "ADMIN" && isGoogleDriveOrDirect
             ? `/api/video/${lecture.id}`
             : lecture.videoUrl;
-        const maskedProvider =
+        const maskedEmbedUrl =
           session.role !== "ADMIN" && isGoogleDriveOrDirect
-            ? "direct"
-            : lecture.videoProvider;
+            ? `/api/embed/${lecture.id}`
+            : `/api/embed/${lecture.id}`;
 
         // Mask attachment URLs to secure authenticated endpoint
         const safeAttachments = lecture.attachments.map((att) => ({
@@ -129,8 +129,10 @@ export async function GET(
           sectionId: lecture.sectionId,
           title: lecture.title,
           description: lecture.description,
-          videoProvider: maskedProvider,
+          videoProvider: lecture.videoProvider,
           videoUrl: maskedVideoUrl,
+          embedUrl: maskedEmbedUrl,
+          videoMetadata: lecture.videoMetadata,
           duration: lecture.duration,
           sortOrder: lecture.sortOrder,
           status: lecture.status,

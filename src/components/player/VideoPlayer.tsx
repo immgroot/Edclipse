@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import {
   Play,
   Pause,
@@ -9,16 +9,19 @@ import {
   Maximize,
   Minimize,
   RotateCcw,
+  RotateCw,
   CheckCircle2,
   AlertCircle,
   Settings,
   Sparkles,
   Subtitles,
   Tv,
-  RotateCw,
-  Sliders,
   Check,
   ChevronRight,
+  ExternalLink,
+  ShieldCheck,
+  Film,
+  Zap,
 } from "lucide-react";
 import { VideoProvider, LectureProgress, AttachmentData } from "@/lib/types";
 import { resolveVideoSource } from "@/lib/video-providers";
@@ -27,6 +30,8 @@ import { formatTime } from "@/lib/utils";
 interface VideoPlayerProps {
   provider: VideoProvider;
   videoUrl: string;
+  embedUrl?: string;
+  videoMetadata?: string | null;
   thumbnailUrl?: string | null;
   lectureId: string;
   lectureTitle: string;
@@ -41,6 +46,8 @@ interface VideoPlayerProps {
 export function VideoPlayer({
   provider,
   videoUrl,
+  embedUrl,
+  videoMetadata,
   thumbnailUrl,
   lectureId,
   lectureTitle,
@@ -54,6 +61,20 @@ export function VideoPlayer({
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
+  // Engine mode: For Google Drive lectures, allow choosing between:
+  // 1. "google-embed": Original Google player with cloud-transcoded 1080p, 720p, 480p, 360p, and Google CC
+  // 2. "custom-html5": Secure custom player with WebVTT subtitles, custom controls, and multi-quality API support
+  const isGoogleDriveLecture = provider === "google-drive";
+  const [playerEngine, setPlayerEngine] = useState<"google-embed" | "custom-html5">(() => {
+    if (typeof window !== "undefined") {
+      const savedEngine = localStorage.getItem("vault_preferred_engine");
+      if (savedEngine === "custom-html5") return "custom-html5";
+      if (savedEngine === "google-embed") return "google-embed";
+    }
+    // Default to google-embed for Google Drive to restore the original 1080p/720p/480p/360p behavior
+    return isGoogleDriveLecture ? "google-embed" : "custom-html5";
+  });
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [videoDuration, setVideoDuration] = useState(duration || 0);
@@ -62,10 +83,57 @@ export function VideoPlayer({
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
+
+  // Multi-quality parsing from metadata
+  const qualityOptions = useMemo(() => {
+    if (!videoMetadata) return null;
+    try {
+      const parsed = JSON.parse(videoMetadata);
+      if (parsed.qualities && typeof parsed.qualities === "object") {
+        return parsed.qualities as Record<string, string>;
+      }
+    } catch {
+      // Ignore JSON error
+    }
+    return null;
+  }, [videoMetadata]);
+
   const [selectedQuality, setSelectedQuality] = useState<string>("auto");
+  const [activeStreamUrl, setActiveStreamUrl] = useState<string>(() => {
+    return videoUrl.startsWith("/") ? videoUrl : `/api/video/${lectureId}`;
+  });
+
+  // Subtitles / Captions
+  const subtitleTracks = useMemo(() => {
+    return attachments.filter((att) => {
+      const ft = (att.fileType || "").toLowerCase();
+      const title = att.title.toLowerCase();
+      return (
+        ft === "vtt" ||
+        ft === "srt" ||
+        title.endsWith(".vtt") ||
+        title.endsWith(".srt") ||
+        title.includes("caption") ||
+        title.includes("subtitle")
+      );
+    });
+  }, [attachments]);
+
   const [subtitlesEnabled, setSubtitlesEnabled] = useState(false);
+  const [activeSubtitleIndex, setActiveSubtitleIndex] = useState<number>(0);
+
+  // Load saved subtitle preference
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const pref = localStorage.getItem("vault_subtitles_pref");
+      if (pref === "on" && subtitleTracks.length > 0) {
+        setSubtitlesEnabled(true);
+      }
+    }
+  }, [subtitleTracks.length]);
+
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"main" | "speed" | "quality" | "subtitles">("main");
+  const [settingsTab, setSettingsTab] = useState<"main" | "speed" | "quality" | "subtitles" | "engine">("main");
   const [showControls, setShowControls] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -84,22 +152,6 @@ export function VideoPlayer({
 
   const resolved = resolveVideoSource(provider, videoUrl, thumbnailUrl);
 
-  // Detect subtitle / caption attachments (.vtt or .srt)
-  const subtitleTracks = React.useMemo(() => {
-    return attachments.filter((att) => {
-      const ft = (att.fileType || "").toLowerCase();
-      const title = att.title.toLowerCase();
-      return (
-        ft === "vtt" ||
-        ft === "srt" ||
-        title.endsWith(".vtt") ||
-        title.endsWith(".srt") ||
-        title.includes("caption") ||
-        title.includes("subtitle")
-      );
-    });
-  }, [attachments]);
-
   // Sync initial completion
   useEffect(() => {
     if (initialProgress?.completed) {
@@ -116,10 +168,21 @@ export function VideoPlayer({
         initialProgress.currentPosition >= initialProgress.duration - 15;
       if (!isNearEnd) {
         setSavedPosition(initialProgress.currentPosition);
-        setShowResumePrompt(true);
+        if (playerEngine === "custom-html5") {
+          setShowResumePrompt(true);
+        }
       }
     }
-  }, [initialProgress, lectureId]);
+  }, [initialProgress, lectureId, playerEngine]);
+
+  // Toggle player engine preference
+  const handleSwitchEngine = (newEngine: "google-embed" | "custom-html5") => {
+    setPlayerEngine(newEngine);
+    setShowSettingsMenu(false);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("vault_preferred_engine", newEngine);
+    }
+  };
 
   // Periodic server progress save
   const lastSavedRef = useRef<number>(0);
@@ -181,13 +244,20 @@ export function VideoPlayer({
     if (dur && !isNaN(dur) && dur > 0) {
       setVideoDuration(dur);
     }
-    // Re-apply playback speed
     videoRef.current.playbackRate = playbackSpeed;
 
-    // Apply subtitle tracks mode if previously enabled
-    if (videoRef.current.textTracks) {
-      for (let i = 0; i < videoRef.current.textTracks.length; i++) {
-        videoRef.current.textTracks[i].mode = subtitlesEnabled ? "showing" : "hidden";
+    // Apply subtitle tracks mode
+    applySubtitleMode(subtitlesEnabled, activeSubtitleIndex);
+  };
+
+  // Subtitle track activation helper
+  const applySubtitleMode = (enabled: boolean, trackIdx: number) => {
+    if (!videoRef.current || !videoRef.current.textTracks) return;
+    for (let i = 0; i < videoRef.current.textTracks.length; i++) {
+      if (enabled && i === trackIdx) {
+        videoRef.current.textTracks[i].mode = "showing";
+      } else {
+        videoRef.current.textTracks[i].mode = "hidden";
       }
     }
   };
@@ -303,13 +373,60 @@ export function VideoPlayer({
     }
   };
 
+  // Quality Switching
+  const handleQualityChange = (qualityKey: string) => {
+    setSelectedQuality(qualityKey);
+    setShowSettingsMenu(false);
+
+    if (!videoRef.current) return;
+    const curTime = videoRef.current.currentTime;
+    const wasPlaying = !videoRef.current.paused;
+
+    const newUrl =
+      qualityKey === "auto"
+        ? `/api/video/${lectureId}`
+        : `/api/video/${lectureId}?quality=${qualityKey}`;
+
+    setActiveStreamUrl(newUrl);
+
+    // After setting new source, preserve playback timestamp
+    const videoEl = videoRef.current;
+    const handleCanPlay = () => {
+      videoEl.currentTime = curTime;
+      if (wasPlaying) {
+        videoEl.play().catch(() => {});
+      }
+      videoEl.removeEventListener("canplay", handleCanPlay);
+    };
+    videoEl.addEventListener("canplay", handleCanPlay);
+  };
+
+  // Subtitle Toggle
   const handleToggleSubtitles = () => {
     const nextState = !subtitlesEnabled;
     setSubtitlesEnabled(nextState);
-    if (videoRef.current && videoRef.current.textTracks) {
-      for (let i = 0; i < videoRef.current.textTracks.length; i++) {
-        videoRef.current.textTracks[i].mode = nextState ? "showing" : "hidden";
-      }
+    applySubtitleMode(nextState, activeSubtitleIndex);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("vault_subtitles_pref", nextState ? "on" : "off");
+    }
+  };
+
+  const handleSelectSubtitleTrack = (index: number) => {
+    setActiveSubtitleIndex(index);
+    setSubtitlesEnabled(true);
+    applySubtitleMode(true, index);
+    setShowSettingsMenu(false);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("vault_subtitles_pref", "on");
+    }
+  };
+
+  const handleDisableSubtitles = () => {
+    setSubtitlesEnabled(false);
+    applySubtitleMode(false, activeSubtitleIndex);
+    setShowSettingsMenu(false);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("vault_subtitles_pref", "off");
     }
   };
 
@@ -349,11 +466,13 @@ export function VideoPlayer({
     if (isCompleted) return; // Non-interactive once completed
     setIsCompleted(true);
     setHasTriggeredCompletion(true);
-    saveProgress(currentTime || videoDuration, videoDuration, true);
+    saveProgress(currentTime || videoDuration || 100, videoDuration || 100, true);
   };
 
-  // Keyboard Shortcuts
+  // Keyboard Shortcuts (Space, Arrows, F, M, C)
   useEffect(() => {
+    if (playerEngine !== "custom-html5") return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (
@@ -389,10 +508,12 @@ export function VideoPlayer({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [videoDuration, isCompleted, subtitleTracks.length, subtitlesEnabled]);
+  }, [playerEngine, videoDuration, isCompleted, subtitleTracks.length, subtitlesEnabled, isPlaying]);
 
   // Controls auto-hide timeout
   useEffect(() => {
+    if (playerEngine !== "custom-html5") return;
+
     let timeout: NodeJS.Timeout;
     const handleMouseMove = () => {
       setShowControls(true);
@@ -410,16 +531,21 @@ export function VideoPlayer({
       if (container) container.removeEventListener("mousemove", handleMouseMove);
       clearTimeout(timeout);
     };
-  }, [isPlaying, showSettingsMenu]);
+  }, [playerEngine, isPlaying, showSettingsMenu]);
 
   const activeDisplayTime = isScrubbing ? scrubPosition : currentTime;
   const progressPercent = videoDuration > 0 ? (activeDisplayTime / videoDuration) * 100 : 0;
   const bufferPercent = videoDuration > 0 ? (bufferedTime / videoDuration) * 100 : 0;
 
+  // Decide effective iframe URL for embed mode
+  const effectiveEmbedUrl = embedUrl || resolved.embedUrl || `/api/embed/${lectureId}`;
+
   return (
     <div
       ref={containerRef}
-      onContextMenu={(e) => e.preventDefault()}
+      onContextMenu={(e) => {
+        if (playerEngine === "custom-html5") e.preventDefault();
+      }}
       className="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-zinc-800 shadow-2xl group select-none flex items-center justify-center"
     >
       {/* 1. Invalid Source Error State */}
@@ -450,16 +576,85 @@ export function VideoPlayer({
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Retry Stream</span>
             </button>
+            {isGoogleDriveLecture && (
+              <button
+                onClick={() => handleSwitchEngine("google-embed")}
+                className="px-4 py-2 text-xs font-medium text-violet-300 bg-violet-950/60 border border-violet-700/50 hover:bg-violet-900/60 rounded-lg transition-colors flex items-center gap-2"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                <span>Switch to Google Player</span>
+              </button>
+            )}
           </div>
         </div>
       )}
 
-      {/* 2. Direct HTML5 Player / Authenticated Stream */}
-      {resolved.isValid && !hasError && (
+      {/* 2. MODE A: Google Drive Native Player (Original Experience) */}
+      {/* Provides real cloud-transcoded 1080p, 720p, 480p, 360p quality selection and Google CC */}
+      {resolved.isValid && !hasError && isGoogleDriveLecture && playerEngine === "google-embed" && (
+        <div className="relative w-full h-full">
+          <iframe
+            src={effectiveEmbedUrl}
+            className="w-full h-full border-0"
+            allow="autoplay; fullscreen; picture-in-picture"
+            allowFullScreen
+            title={lectureTitle}
+          />
+
+          {/* Top HUD: One-Way Mark as Done + Engine Switcher (No "Open in Drive" links!) */}
+          <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-auto opacity-0 hover:opacity-100 transition-opacity duration-200 bg-zinc-950/85 backdrop-blur-md px-3 py-1.5 rounded-lg border border-zinc-700/60 text-xs text-zinc-300 shadow-xl z-20">
+            {/* Left: Mode Badge */}
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="font-medium text-zinc-200 hidden sm:inline">
+                Google Cloud Player
+              </span>
+              <span className="text-[10px] text-zinc-400 bg-zinc-800/80 px-1.5 py-0.5 rounded font-mono">
+                1080p • 720p • 480p • 360p • CC
+              </span>
+            </div>
+
+            {/* Right: Engine Switch + One-Way Mark Done */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleSwitchEngine("custom-html5")}
+                className="px-2.5 py-1 rounded text-xs font-medium bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 border border-zinc-700/50 transition-colors flex items-center gap-1.5 cursor-pointer"
+                title="Switch to Custom HTML5 Player (WebVTT subtitles & keyboard shortcuts)"
+              >
+                <Film className="w-3.5 h-3.5 text-violet-400" />
+                <span>Switch to Custom Player</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleMarkDone}
+                disabled={isCompleted}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+                  isCompleted
+                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-default"
+                    : "bg-violet-600 hover:bg-violet-500 text-white shadow-md active:scale-95 cursor-pointer"
+                }`}
+                title={
+                  isCompleted
+                    ? "Lecture is marked as completed (Permanent)"
+                    : "Click to mark lecture as completed"
+                }
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                <span>{isCompleted ? "✓ Completed" : "Mark as Done"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. MODE B: Secure Custom Player (HTML5 / HLS / WebVTT) */}
+      {resolved.isValid && !hasError && (playerEngine === "custom-html5" || !isGoogleDriveLecture) && (
         <>
           <video
             ref={videoRef}
-            src={resolved.isEmbed ? undefined : resolved.streamUrl}
+            src={activeStreamUrl}
             poster={resolved.posterUrl}
             onTimeUpdate={handleTimeUpdate}
             onLoadedMetadata={handleLoadedMetadata}
@@ -477,18 +672,19 @@ export function VideoPlayer({
             onDoubleClick={toggleFullscreen}
             className="w-full h-full object-contain cursor-pointer"
             playsInline
+            crossOrigin="anonymous"
             controlsList="nodownload"
             disablePictureInPicture={false}
           >
-            {/* Mounted Subtitle Tracks */}
+            {/* Mounted WebVTT Subtitle Tracks */}
             {subtitleTracks.map((sub, idx) => (
               <track
                 key={sub.id}
                 kind="subtitles"
-                src={`/api/attachments/${sub.id}`}
+                src={`/api/attachments/${sub.id}?vtt=true`}
                 srcLang="en"
                 label={sub.title || `Track ${idx + 1}`}
-                default={idx === 0 && subtitlesEnabled}
+                default={idx === activeSubtitleIndex && subtitlesEnabled}
               />
             ))}
           </video>
@@ -497,7 +693,7 @@ export function VideoPlayer({
           {!isPlaying && !showResumePrompt && (
             <button
               onClick={togglePlay}
-              className="absolute inset-0 m-auto w-16 h-16 rounded-full bg-violet-600/90 hover:bg-violet-600 text-white flex items-center justify-center shadow-2xl backdrop-blur-sm transition-transform hover:scale-110 active:scale-95 z-20"
+              className="absolute inset-0 m-auto w-16 h-16 rounded-full bg-violet-600/90 hover:bg-violet-600 text-white flex items-center justify-center shadow-2xl backdrop-blur-sm transition-transform hover:scale-110 active:scale-95 z-20 cursor-pointer"
               aria-label="Play video"
             >
               <Play className="w-8 h-8 fill-current ml-1" />
@@ -550,7 +746,7 @@ export function VideoPlayer({
               <div className="flex items-center gap-2 sm:gap-3">
                 <button
                   onClick={togglePlay}
-                  className="p-1.5 hover:text-white transition-colors"
+                  className="p-1.5 hover:text-white transition-colors cursor-pointer"
                   aria-label={isPlaying ? "Pause" : "Play"}
                 >
                   {isPlaying ? (
@@ -563,7 +759,7 @@ export function VideoPlayer({
                 {/* 10s Backward */}
                 <button
                   onClick={() => skipTime(-10)}
-                  className="p-1.5 text-zinc-400 hover:text-white transition-colors"
+                  className="p-1.5 text-zinc-400 hover:text-white transition-colors cursor-pointer"
                   title="Rewind 10 seconds (←)"
                 >
                   <RotateCcw className="w-4 h-4" />
@@ -572,7 +768,7 @@ export function VideoPlayer({
                 {/* 10s Forward */}
                 <button
                   onClick={() => skipTime(10)}
-                  className="p-1.5 text-zinc-400 hover:text-white transition-colors"
+                  className="p-1.5 text-zinc-400 hover:text-white transition-colors cursor-pointer"
                   title="Forward 10 seconds (→)"
                 >
                   <RotateCw className="w-4 h-4" />
@@ -582,7 +778,7 @@ export function VideoPlayer({
                 <div className="flex items-center gap-1.5 group/vol">
                   <button
                     onClick={toggleMute}
-                    className="p-1.5 hover:text-white transition-colors"
+                    className="p-1.5 hover:text-white transition-colors cursor-pointer"
                     aria-label={isMuted ? "Unmute (M)" : "Mute (M)"}
                   >
                     {isMuted || volume === 0 ? (
@@ -636,7 +832,7 @@ export function VideoPlayer({
                   type="button"
                   onClick={handleToggleSubtitles}
                   disabled={subtitleTracks.length === 0}
-                  className={`p-1.5 rounded-lg transition-colors relative ${
+                  className={`p-1.5 rounded-lg transition-colors relative cursor-pointer ${
                     subtitleTracks.length === 0
                       ? "text-zinc-600 cursor-not-allowed opacity-50"
                       : subtitlesEnabled
@@ -645,7 +841,7 @@ export function VideoPlayer({
                   }`}
                   title={
                     subtitleTracks.length === 0
-                      ? "No captions available for this lecture"
+                      ? "No captions configured for this lecture"
                       : subtitlesEnabled
                       ? "Disable Captions (C)"
                       : "Enable Captions (C)"
@@ -654,14 +850,14 @@ export function VideoPlayer({
                   <Subtitles className="w-4 h-4" />
                 </button>
 
-                {/* Settings Menu (Speed, Quality, Audio) */}
+                {/* Settings Menu (Speed, Quality, Subtitles, Engine) */}
                 <div className="relative">
                   <button
                     onClick={() => {
                       setShowSettingsMenu(!showSettingsMenu);
                       setSettingsTab("main");
                     }}
-                    className={`p-1.5 rounded-lg transition-colors ${
+                    className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                       showSettingsMenu
                         ? "text-violet-400 bg-violet-950/60"
                         : "text-zinc-400 hover:text-white hover:bg-zinc-800/80"
@@ -673,17 +869,20 @@ export function VideoPlayer({
 
                   {/* Settings Popover */}
                   {showSettingsMenu && (
-                    <div className="absolute bottom-10 right-0 bg-zinc-900/95 backdrop-blur-md border border-zinc-700/80 rounded-xl shadow-2xl py-2 w-56 flex flex-col z-50 animate-fade-in text-xs">
+                    <div className="absolute bottom-10 right-0 bg-zinc-900/95 backdrop-blur-md border border-zinc-700/80 rounded-xl shadow-2xl py-2 w-64 flex flex-col z-50 animate-fade-in text-xs">
                       {settingsTab === "main" && (
                         <>
-                          <div className="px-3 py-1.5 border-b border-zinc-800 text-[10px] font-mono uppercase text-zinc-400 font-semibold">
-                            Playback Settings
+                          <div className="px-3 py-1.5 border-b border-zinc-800 text-[10px] font-mono uppercase text-zinc-400 font-semibold flex items-center justify-between">
+                            <span>Playback Settings</span>
+                            {isGoogleDriveLecture && (
+                              <span className="text-[9px] text-emerald-400 font-normal">Secure HTML5</span>
+                            )}
                           </div>
 
                           {/* Speed Option */}
                           <button
                             onClick={() => setSettingsTab("speed")}
-                            className="flex items-center justify-between px-3 py-2 text-zinc-200 hover:bg-zinc-800/80 transition-colors"
+                            className="flex items-center justify-between px-3 py-2 text-zinc-200 hover:bg-zinc-800/80 transition-colors cursor-pointer"
                           >
                             <span>Speed</span>
                             <div className="flex items-center gap-1 text-violet-400 font-semibold">
@@ -695,11 +894,11 @@ export function VideoPlayer({
                           {/* Quality Option */}
                           <button
                             onClick={() => setSettingsTab("quality")}
-                            className="flex items-center justify-between px-3 py-2 text-zinc-200 hover:bg-zinc-800/80 transition-colors"
+                            className="flex items-center justify-between px-3 py-2 text-zinc-200 hover:bg-zinc-800/80 transition-colors cursor-pointer"
                           >
                             <span>Quality</span>
                             <div className="flex items-center gap-1 text-violet-400 font-semibold">
-                              <span className="capitalize">{selectedQuality}</span>
+                              <span className="capitalize">{selectedQuality === "auto" ? "Auto" : selectedQuality}</span>
                               <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
                             </div>
                           </button>
@@ -707,20 +906,36 @@ export function VideoPlayer({
                           {/* Subtitles Option */}
                           <button
                             onClick={() => setSettingsTab("subtitles")}
-                            className="flex items-center justify-between px-3 py-2 text-zinc-200 hover:bg-zinc-800/80 transition-colors"
+                            className="flex items-center justify-between px-3 py-2 text-zinc-200 hover:bg-zinc-800/80 transition-colors cursor-pointer"
                           >
                             <span>Captions / CC</span>
                             <div className="flex items-center gap-1 text-zinc-400">
                               <span>
                                 {subtitleTracks.length === 0
-                                  ? "Unavailable"
+                                  ? "None"
                                   : subtitlesEnabled
-                                  ? "On"
+                                  ? subtitleTracks[activeSubtitleIndex]?.title || "On"
                                   : "Off"}
                               </span>
                               <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
                             </div>
                           </button>
+
+                          {/* Player Engine Option for Google Drive */}
+                          {isGoogleDriveLecture && (
+                            <div className="border-t border-zinc-800 mt-1 pt-1">
+                              <button
+                                onClick={() => handleSwitchEngine("google-embed")}
+                                className="w-full flex items-center justify-between px-3 py-2 text-zinc-300 hover:bg-zinc-800/80 transition-colors cursor-pointer text-left"
+                              >
+                                <div>
+                                  <p className="font-medium text-violet-300">Switch to Google Player</p>
+                                  <p className="text-[10px] text-zinc-500">1080p, 720p, 480p, 360p cloud streams</p>
+                                </div>
+                                <Zap className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                              </button>
+                            </div>
+                          )}
                         </>
                       )}
 
@@ -730,7 +945,7 @@ export function VideoPlayer({
                           <div className="flex items-center gap-2 px-3 py-1.5 border-b border-zinc-800">
                             <button
                               onClick={() => setSettingsTab("main")}
-                              className="text-zinc-400 hover:text-white"
+                              className="text-zinc-400 hover:text-white cursor-pointer"
                             >
                               ←
                             </button>
@@ -742,7 +957,7 @@ export function VideoPlayer({
                             <button
                               key={spd}
                               onClick={() => handleSpeedChange(spd)}
-                              className="flex items-center justify-between px-3 py-1.5 text-left hover:bg-zinc-800 text-zinc-300 transition-colors"
+                              className="flex items-center justify-between px-3 py-1.5 text-left hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
                             >
                               <span>{spd === 1 ? "1x (Normal)" : `${spd}x`}</span>
                               {playbackSpeed === spd && (
@@ -759,31 +974,72 @@ export function VideoPlayer({
                           <div className="flex items-center gap-2 px-3 py-1.5 border-b border-zinc-800">
                             <button
                               onClick={() => setSettingsTab("main")}
-                              className="text-zinc-400 hover:text-white"
+                              className="text-zinc-400 hover:text-white cursor-pointer"
                             >
                               ←
                             </button>
                             <span className="text-[11px] font-semibold text-zinc-200">
-                              Quality
+                              Stream Quality
                             </span>
                           </div>
-                          <button
-                            onClick={() => {
-                              setSelectedQuality("auto");
-                              setShowSettingsMenu(false);
-                            }}
-                            className="flex items-center justify-between px-3 py-2 text-left hover:bg-zinc-800 text-zinc-300 transition-colors"
-                          >
-                            <div>
-                              <p className="font-medium">Auto (Source Original)</p>
-                              <p className="text-[10px] text-zinc-500">
-                                Native HD streaming via authenticated proxy
-                              </p>
+
+                          {/* If multi-quality renditions configured in videoMetadata */}
+                          {qualityOptions ? (
+                            <>
+                              <button
+                                onClick={() => handleQualityChange("auto")}
+                                className="flex items-center justify-between px-3 py-2 text-left hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
+                              >
+                                <div>
+                                  <p className="font-medium">Auto (Default Stream)</p>
+                                  <p className="text-[10px] text-zinc-500">Original high-definition stream</p>
+                                </div>
+                                {selectedQuality === "auto" && (
+                                  <Check className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                                )}
+                              </button>
+                              {Object.keys(qualityOptions).map((qKey) => (
+                                <button
+                                  key={qKey}
+                                  onClick={() => handleQualityChange(qKey)}
+                                  className="flex items-center justify-between px-3 py-1.5 text-left hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
+                                >
+                                  <span className="font-medium">{qKey.toUpperCase()}</span>
+                                  {selectedQuality === qKey && (
+                                    <Check className="w-3.5 h-3.5 text-violet-400" />
+                                  )}
+                                </button>
+                              ))}
+                            </>
+                          ) : (
+                            /* Single source stream without multi-bitrate encodes */
+                            <div className="p-3 space-y-2.5">
+                              <div className="flex items-start gap-2">
+                                <div className="w-2 h-2 rounded-full bg-violet-400 mt-1 shrink-0" />
+                                <div>
+                                  <p className="font-medium text-zinc-200">Source Stream (Original)</p>
+                                  <p className="text-[10px] text-zinc-400 mt-0.5 leading-relaxed">
+                                    Direct progressive stream via authenticated proxy.
+                                  </p>
+                                </div>
+                              </div>
+
+                              {isGoogleDriveLecture && (
+                                <div className="pt-2 border-t border-zinc-800">
+                                  <p className="text-[10px] text-zinc-400 mb-2 leading-relaxed">
+                                    Need 720p, 480p, or 360p lower resolutions? Switch to Google Cloud Player.
+                                  </p>
+                                  <button
+                                    onClick={() => handleSwitchEngine("google-embed")}
+                                    className="w-full px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-violet-600 hover:bg-violet-500 text-white transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-md"
+                                  >
+                                    <Zap className="w-3.5 h-3.5" />
+                                    <span>Switch to Google Player</span>
+                                  </button>
+                                </div>
+                              )}
                             </div>
-                            {selectedQuality === "auto" && (
-                              <Check className="w-3.5 h-3.5 text-violet-400 shrink-0" />
-                            )}
-                          </button>
+                          )}
                         </>
                       )}
 
@@ -793,7 +1049,7 @@ export function VideoPlayer({
                           <div className="flex items-center gap-2 px-3 py-1.5 border-b border-zinc-800">
                             <button
                               onClick={() => setSettingsTab("main")}
-                              className="text-zinc-400 hover:text-white"
+                              className="text-zinc-400 hover:text-white cursor-pointer"
                             >
                               ←
                             </button>
@@ -802,44 +1058,35 @@ export function VideoPlayer({
                             </span>
                           </div>
                           {subtitleTracks.length === 0 ? (
-                            <div className="p-3 text-[11px] text-zinc-500">
-                              No subtitles configured for this lecture. Subtitles (.vtt files) can be uploaded in the Curriculum Editor.
+                            <div className="p-3 text-[11px] text-zinc-500 leading-relaxed">
+                              No subtitle tracks attached to this lecture. You can upload .vtt or .srt files in the Curriculum Editor.
                             </div>
                           ) : (
                             <>
                               <button
-                                onClick={() => {
-                                  setSubtitlesEnabled(false);
-                                  if (videoRef.current?.textTracks) {
-                                    for (let i = 0; i < videoRef.current.textTracks.length; i++) {
-                                      videoRef.current.textTracks[i].mode = "hidden";
-                                    }
-                                  }
-                                  setShowSettingsMenu(false);
-                                }}
-                                className="flex items-center justify-between px-3 py-1.5 text-left hover:bg-zinc-800 text-zinc-300 transition-colors"
+                                onClick={handleDisableSubtitles}
+                                className="flex items-center justify-between px-3 py-1.5 text-left hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
                               >
                                 <span>Off</span>
                                 {!subtitlesEnabled && (
                                   <Check className="w-3.5 h-3.5 text-violet-400" />
                                 )}
                               </button>
-                              {subtitleTracks.map((tr) => (
+                              {subtitleTracks.map((tr, idx) => (
                                 <button
                                   key={tr.id}
-                                  onClick={() => {
-                                    setSubtitlesEnabled(true);
-                                    if (videoRef.current?.textTracks) {
-                                      for (let i = 0; i < videoRef.current.textTracks.length; i++) {
-                                        videoRef.current.textTracks[i].mode = "showing";
-                                      }
-                                    }
-                                    setShowSettingsMenu(false);
-                                  }}
-                                  className="flex items-center justify-between px-3 py-1.5 text-left hover:bg-zinc-800 text-zinc-300 transition-colors"
+                                  onClick={() => handleSelectSubtitleTrack(idx)}
+                                  className="flex items-center justify-between px-3 py-1.5 text-left hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
                                 >
-                                  <span>{tr.title}</span>
-                                  {subtitlesEnabled && (
+                                  <div className="flex items-center gap-1.5">
+                                    <span>{tr.title}</span>
+                                    {tr.title.toLowerCase().endsWith(".srt") && (
+                                      <span className="text-[9px] font-mono text-zinc-500 bg-zinc-800 px-1 rounded">
+                                        Auto-VTT
+                                      </span>
+                                    )}
+                                  </div>
+                                  {subtitlesEnabled && activeSubtitleIndex === idx && (
                                     <Check className="w-3.5 h-3.5 text-violet-400" />
                                   )}
                                 </button>
@@ -856,7 +1103,7 @@ export function VideoPlayer({
                 <button
                   type="button"
                   onClick={togglePictureInPicture}
-                  className="p-1.5 text-zinc-400 hover:text-white rounded-lg transition-colors hidden sm:block"
+                  className="p-1.5 text-zinc-400 hover:text-white rounded-lg transition-colors hidden sm:block cursor-pointer"
                   title="Picture in Picture"
                 >
                   <Tv className="w-4 h-4" />
@@ -866,7 +1113,7 @@ export function VideoPlayer({
                 <button
                   type="button"
                   onClick={toggleFullscreen}
-                  className="p-1.5 text-zinc-400 hover:text-white rounded-lg transition-colors"
+                  className="p-1.5 text-zinc-400 hover:text-white rounded-lg transition-colors cursor-pointer"
                   aria-label="Toggle Fullscreen (F)"
                 >
                   {isFullscreen ? (
@@ -881,8 +1128,8 @@ export function VideoPlayer({
         </>
       )}
 
-      {/* 3. Resume Prompt Overlay ("Pick up where you left off") */}
-      {showResumePrompt && (
+      {/* 4. Resume Prompt Overlay ("Pick up where you left off") */}
+      {showResumePrompt && playerEngine === "custom-html5" && (
         <div className="absolute inset-0 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-40 animate-fade-in">
           <div className="w-12 h-12 rounded-full bg-violet-600/20 border border-violet-500/30 text-violet-400 flex items-center justify-center mb-3">
             <Sparkles className="w-6 h-6" />

@@ -43,13 +43,35 @@ export async function GET(
       }
     }
 
+    const urlObj = new URL(req.url);
+    const requestedQuality = urlObj.searchParams.get("quality");
+
     let sourceUrl = lecture.videoUrl;
+    let effectiveProvider = lecture.videoProvider;
+
+    // Check if videoMetadata specifies quality renditions
+    if (requestedQuality && requestedQuality !== "auto" && lecture.videoMetadata) {
+      try {
+        const meta = JSON.parse(lecture.videoMetadata);
+        if (meta.qualities && meta.qualities[requestedQuality]) {
+          sourceUrl = meta.qualities[requestedQuality];
+          if (sourceUrl.includes("drive.google.com")) {
+            effectiveProvider = "google-drive";
+          } else {
+            effectiveProvider = "direct";
+          }
+        }
+      } catch {
+        // Fallback to primary sourceUrl
+      }
+    }
+
     if (!sourceUrl) {
       return NextResponse.json({ error: "No video configured" }, { status: 404 });
     }
 
     // 1. Google Drive resolution
-    if (lecture.videoProvider === "google-drive") {
+    if (effectiveProvider === "google-drive") {
       const fileId = extractGoogleDriveId(sourceUrl);
       if (!fileId) {
         return NextResponse.json({ error: "Invalid Google Drive video configuration" }, { status: 400 });

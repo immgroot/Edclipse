@@ -294,6 +294,8 @@ export function LearnPlayerClient({
                   key={currentLecture.id}
                   provider={currentLecture.videoProvider}
                   videoUrl={currentLecture.videoUrl}
+                  embedUrl={currentLecture.embedUrl}
+                  videoMetadata={currentLecture.videoMetadata}
                   thumbnailUrl={currentLecture.thumbnailUrl}
                   lectureId={currentLecture.id}
                   lectureTitle={currentLecture.title}

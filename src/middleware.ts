@@ -75,8 +75,11 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 4. Protected Student Routes (/learn, /courses, /bookmarks, /notes, /)
+  // 4. Protected Student Routes & APIs
   if (!session) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const loginUrl = new URL("/login", req.url);
     if (pathname !== "/") {
       loginUrl.searchParams.set("from", pathname);

@@ -85,6 +85,27 @@ export function resolveVideoSource(
 
   switch (provider) {
     case "google-drive": {
+      if (url.startsWith("/api/embed")) {
+        return {
+          provider,
+          isEmbed: true,
+          embedUrl: url,
+          streamUrl: url.replace("/api/embed/", "/api/video/"),
+          isValid: true,
+          posterUrl: thumbnailUrl || undefined,
+        };
+      }
+      if (url.startsWith("/api/video")) {
+        return {
+          provider,
+          isEmbed: false,
+          embedUrl: url.replace("/api/video/", "/api/embed/"),
+          streamUrl: url,
+          isValid: true,
+          posterUrl: thumbnailUrl || undefined,
+        };
+      }
+
       const fileId = extractGoogleDriveId(url);
       if (!fileId) {
         return {
@@ -100,6 +121,7 @@ export function resolveVideoSource(
         isEmbed: true,
         fileId,
         embedUrl: `https://drive.google.com/file/d/${fileId}/preview`,
+        streamUrl: `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t`,
         isValid: true,
         posterUrl: thumbnailUrl || undefined,
       };
