@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  role      String     // "STUDENT" or "ADMIN"
+  name      String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  progress  Progress[]
+  notes     Note[]
+  bookmarks Bookmark[]
+}
+
+model Course {
+  id           String     @id @default(cuid())
+  title        String
+  slug         String     @unique
+  description  String?
+  thumbnailUrl String?
+  category     String?
+  tags         String?    // e.g. "Security, Linux, Networking"
+  status       String     @default("PUBLISHED") // "DRAFT", "PUBLISHED", "ARCHIVED"
+  sortOrder    Int        @default(0)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  sections     Section[]
+  notes        Note[]
+  bookmarks    Bookmark[]
+}
+
+model Section {
+  id          String    @id @default(cuid())
+  courseId    String
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  sortOrder   Int       @default(0)
+  status      String    @default("PUBLISHED") // "DRAFT", "PUBLISHED"
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  lectures    Lecture[]
+}
+
+model Lecture {
+  id            String       @id @default(cuid())
+  sectionId     String
+  section       Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  title         String
+  description   String?
+  videoProvider String       @default("google-drive") // "google-drive", "direct", "bunny", "r2", "youtube", "vimeo"
+  videoUrl      String
+  videoMetadata String?
+  duration      Int          @default(0) // In seconds
+  thumbnailUrl  String?
+  sortOrder     Int          @default(0)
+  status        String       @default("PUBLISHED") // "DRAFT", "PUBLISHED"
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  progress      Progress[]
+  notes         Note[]
+  bookmarks     Bookmark[]
+  attachments   Attachment[]
+}
+
+model Progress {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lectureId       String
+  lecture         Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  currentPosition Float    @default(0) // In seconds
+  duration        Float    @default(0) // In seconds
+  completed       Boolean  @default(false)
+  lastWatchedAt   DateTime @default(now())
+
+  @@unique([userId, lectureId])
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lectureId String
+  lecture   Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  content   String
+  timestamp Float?   // In seconds (optional video timestamp)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lectureId String
+  lecture   Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, lectureId])
+}
+
+model Attachment {
+  id        String   @id @default(cuid())
+  lectureId String
+  lecture   Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  title     String
+  fileUrl   String
+  fileType  String   // "pdf", "zip", "code", "image", "doc", "link"
+  fileSize  String?
+  createdAt DateTime @default(now())
+}
+
+model SiteSetting {
+  id                   String   @id @default("default")
+  siteName             String   @default("VAULT LEARN")
+  siteDescription      String   @default("Private Personal Learning Space")
+  defaultPlaybackSpeed Float    @default(1.0)
+  autoplayNext         Boolean  @default(true)
+  updatedAt            DateTime @updatedAt
+}

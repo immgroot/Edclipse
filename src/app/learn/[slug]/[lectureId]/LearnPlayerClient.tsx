@@ -1,0 +1,470 @@
+"use client";
+
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Bookmark,
+  CheckCircle2,
+  FileText,
+  Download,
+  Info,
+  Layers,
+  Menu,
+  PanelRightClose,
+  PanelRightOpen,
+  Keyboard,
+  ExternalLink,
+} from "lucide-react";
+import { CourseData, LectureItemData, SessionUser } from "@/lib/types";
+import { VideoPlayer } from "@/components/player/VideoPlayer";
+import { CourseSidebar } from "@/components/player/CourseSidebar";
+import { LectureNotes } from "@/components/player/LectureNotes";
+import { useToast } from "@/components/ui/Toast";
+
+interface LearnPlayerClientProps {
+  slug: string;
+  lectureId: string;
+  user: SessionUser | null;
+}
+
+export function LearnPlayerClient({
+  slug,
+  lectureId,
+  user,
+}: LearnPlayerClientProps) {
+  const router = useRouter();
+  const { success, error } = useToast();
+
+  const [course, setCourse] = useState<CourseData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [activeTab, setActiveTab] = useState<"overview" | "notes" | "shortcuts">("overview");
+  const [autoplayNext, setAutoplayNext] = useState(true);
+  const [isBookmarked, setIsBookmarked] = useState(false);
+  const [isTogglingBookmark, setIsTogglingBookmark] = useState(false);
+
+  // Load course details and lectures
+  useEffect(() => {
+    async function load() {
+      try {
+        const res = await fetch(`/api/courses/${slug}`);
+        if (!res.ok) {
+          error("Failed to load lecture content.");
+          return;
+        }
+        const data = await res.json();
+        setCourse(data.course);
+      } catch {
+        error("Network error loading lecture.");
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    load();
+  }, [slug]);
+
+  // Flattened lecture sequence for seamless next/previous navigation across sections
+  const flatLectures = useMemo(() => {
+    if (!course?.sections) return [];
+    const list: {
+      lecture: LectureItemData;
+      sectionTitle: string;
+      sectionIndex: number;
+    }[] = [];
+
+    course.sections.forEach((sec, sIdx) => {
+      sec.lectures.forEach((lec) => {
+        list.push({
+          lecture: lec,
+          sectionTitle: sec.title,
+          sectionIndex: sIdx,
+        });
+      });
+    });
+
+    return list;
+  }, [course]);
+
+  // Find current lecture index
+  const currentIndex = useMemo(() => {
+    return flatLectures.findIndex((item) => item.lecture.id === lectureId);
+  }, [flatLectures, lectureId]);
+
+  const currentItem = currentIndex !== -1 ? flatLectures[currentIndex] : null;
+  const currentLecture = currentItem?.lecture;
+
+  // Previous and Next lecture references
+  const prevLecture = currentIndex > 0 ? flatLectures[currentIndex - 1].lecture : null;
+  const nextLecture =
+    currentIndex !== -1 && currentIndex < flatLectures.length - 1
+      ? flatLectures[currentIndex + 1].lecture
+      : null;
+
+  // Sync bookmark state
+  useEffect(() => {
+    if (currentLecture) {
+      setIsBookmarked(Boolean(currentLecture.isBookmarked));
+    }
+  }, [currentLecture]);
+
+  const handleNextLecture = () => {
+    if (nextLecture) {
+      router.push(`/learn/${slug}/${nextLecture.id}`);
+    }
+  };
+
+  const handlePrevLecture = () => {
+    if (prevLecture) {
+      router.push(`/learn/${slug}/${prevLecture.id}`);
+    }
+  };
+
+  const handleToggleBookmark = async () => {
+    if (!course || !currentLecture || isTogglingBookmark) return;
+    setIsTogglingBookmark(true);
+
+    try {
+      const res = await fetch("/api/bookmarks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          courseId: course.id,
+          lectureId: currentLecture.id,
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setIsBookmarked(data.isBookmarked);
+        success(data.isBookmarked ? "Lecture bookmarked" : "Bookmark removed");
+      }
+    } catch {
+      error("Failed to update bookmark");
+    } finally {
+      setIsTogglingBookmark(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex-1 flex items-center justify-center min-h-screen">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-violet-500/30 border-t-violet-500 rounded-full animate-spin" />
+          <span className="text-xs text-zinc-400 font-mono">Loading player...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!course || !currentLecture) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4">
+        <p className="text-sm text-rose-400">Lecture not found or removed.</p>
+        <Link
+          href={`/courses/${slug}`}
+          className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1.5"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Return to Course Overview</span>
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      {/* 1. Player Top Bar */}
+      <header className="h-14 border-b border-zinc-800 bg-zinc-950 px-4 sm:px-6 flex items-center justify-between shrink-0 select-none">
+        {/* Left: Back Link & Course Title */}
+        <div className="flex items-center gap-4 min-w-0">
+          <Link
+            href={`/courses/${slug}`}
+            className="flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-100 transition-colors shrink-0"
+            title="Back to syllabus"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span className="hidden sm:inline">Course Syllabus</span>
+          </Link>
+
+          <span className="text-zinc-700 hidden sm:inline">|</span>
+
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xs font-semibold text-zinc-200 truncate">
+              {course.title}
+            </span>
+          </div>
+        </div>
+
+        {/* Right: Autoplay toggle & Sidebar toggle */}
+        <div className="flex items-center gap-3 shrink-0">
+          {/* Autoplay Next Switch */}
+          <label className="hidden sm:flex items-center gap-2 text-xs text-zinc-400 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={autoplayNext}
+              onChange={(e) => setAutoplayNext(e.target.checked)}
+              className="w-3.5 h-3.5 rounded border-zinc-700 bg-zinc-800 text-violet-600 accent-violet-600"
+            />
+            <span>Autoplay next</span>
+          </label>
+
+          {/* Toggle Sidebar */}
+          <button
+            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 transition-colors"
+            title={isSidebarOpen ? "Collapse course sidebar" : "Expand course sidebar"}
+          >
+            {isSidebarOpen ? (
+              <PanelRightClose className="w-4 h-4" />
+            ) : (
+              <PanelRightOpen className="w-4 h-4" />
+            )}
+            <span className="hidden md:inline">
+              {isSidebarOpen ? "Hide Content" : "Course Content"}
+            </span>
+          </button>
+        </div>
+      </header>
+
+      {/* 2. Main Body: Left Video/Content Area + Right CourseSidebar */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Left: Video & Tabs scrollable area */}
+        <div className="flex-1 overflow-y-auto flex flex-col">
+          {/* Video Player Container */}
+          <div className="w-full bg-black/90 p-2 sm:p-4 lg:p-6 flex justify-center">
+            <div className="w-full max-w-5xl">
+              <VideoPlayer
+                key={currentLecture.id}
+                provider={currentLecture.videoProvider}
+                videoUrl={currentLecture.videoUrl}
+                thumbnailUrl={currentLecture.thumbnailUrl}
+                lectureId={currentLecture.id}
+                lectureTitle={currentLecture.title}
+                initialProgress={currentLecture.progress}
+                duration={currentLecture.duration}
+                autoplayNext={autoplayNext}
+                onNextLecture={handleNextLecture}
+              />
+            </div>
+          </div>
+
+          {/* Lecture Controls & Metadata Header */}
+          <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-800">
+              <div className="space-y-1">
+                <span className="text-xs font-mono text-violet-400">
+                  {currentItem?.sectionTitle}
+                </span>
+                <h1 className="text-lg sm:text-xl font-bold text-zinc-100">
+                  {currentLecture.title}
+                </h1>
+              </div>
+
+              {/* Action Buttons: Prev, Bookmark, Next */}
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={handlePrevLecture}
+                  disabled={!prevLecture}
+                  className="flex items-center gap-1 px-3 py-2 text-xs font-medium text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 rounded-lg transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                  title={prevLecture ? `Previous: ${prevLecture.title}` : "First lecture"}
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span className="hidden sm:inline">Previous</span>
+                </button>
+
+                <button
+                  onClick={handleToggleBookmark}
+                  disabled={isTogglingBookmark}
+                  className={`flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border transition-colors ${
+                    isBookmarked
+                      ? "bg-amber-950/40 border-amber-600/40 text-amber-300 hover:bg-amber-950/60"
+                      : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                  }`}
+                  title={isBookmarked ? "Remove bookmark" : "Bookmark this lecture"}
+                >
+                  <Bookmark
+                    className={`w-3.5 h-3.5 ${
+                      isBookmarked ? "fill-amber-400 text-amber-400" : ""
+                    }`}
+                  />
+                  <span className="hidden sm:inline">
+                    {isBookmarked ? "Bookmarked" : "Bookmark"}
+                  </span>
+                </button>
+
+                <button
+                  onClick={handleNextLecture}
+                  disabled={!nextLecture}
+                  className="flex items-center gap-1 px-3 py-2 text-xs font-medium text-white bg-violet-600 hover:bg-violet-500 rounded-lg shadow-md transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                  title={nextLecture ? `Next: ${nextLecture.title}` : "Course finished"}
+                >
+                  <span>Next</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Below-Player Content Tabs */}
+            <div className="space-y-6">
+              <div className="flex items-center gap-2 border-b border-zinc-800 pb-2">
+                <button
+                  onClick={() => setActiveTab("overview")}
+                  className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                    activeTab === "overview"
+                      ? "bg-zinc-800 text-zinc-100 font-semibold"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  <Info className="w-3.5 h-3.5" />
+                  <span>Overview & Materials</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab("notes")}
+                  className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                    activeTab === "notes"
+                      ? "bg-zinc-800 text-zinc-100 font-semibold"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>My Notes</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab("shortcuts")}
+                  className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                    activeTab === "shortcuts"
+                      ? "bg-zinc-800 text-zinc-100 font-semibold"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  <Keyboard className="w-3.5 h-3.5" />
+                  <span>Shortcuts</span>
+                </button>
+              </div>
+
+              {/* Tab 1: Overview & Materials */}
+              {activeTab === "overview" && (
+                <div className="space-y-6 animate-fade-in">
+                  {currentLecture.description ? (
+                    <div className="bg-zinc-900/30 border border-zinc-800/80 rounded-xl p-5">
+                      <h3 className="text-xs font-mono font-medium text-zinc-400 uppercase tracking-wider mb-2">
+                        Lecture Overview
+                      </h3>
+                      <p className="text-sm text-zinc-200 leading-relaxed whitespace-pre-wrap">
+                        {currentLecture.description}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-zinc-500 italic">
+                      No additional description provided for this lecture.
+                    </p>
+                  )}
+
+                  {/* Lecture Study Material Attachments */}
+                  {currentLecture.attachments && currentLecture.attachments.length > 0 && (
+                    <div className="space-y-3">
+                      <h4 className="text-xs font-mono font-medium text-zinc-400 uppercase tracking-wider">
+                        Study Materials & Resources
+                      </h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {currentLecture.attachments.map((att) => (
+                          <a
+                            key={att.id}
+                            href={att.fileUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center justify-between p-3 rounded-lg bg-zinc-900/50 border border-zinc-800 hover:border-violet-500/50 transition-colors group"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <Download className="w-4 h-4 text-violet-400 shrink-0" />
+                              <div className="min-w-0">
+                                <p className="text-xs font-medium text-zinc-200 group-hover:text-white truncate">
+                                  {att.title}
+                                </p>
+                                <span className="text-[10px] text-zinc-500 font-mono">
+                                  {att.fileSize || att.fileType.toUpperCase()}
+                                </span>
+                              </div>
+                            </div>
+                            <ExternalLink className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 shrink-0" />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Tab 2: Notes */}
+              {activeTab === "notes" && (
+                <div className="animate-fade-in">
+                  <LectureNotes
+                    courseId={course.id}
+                    lectureId={currentLecture.id}
+                  />
+                </div>
+              )}
+
+              {/* Tab 3: Shortcuts Guide */}
+              {activeTab === "shortcuts" && (
+                <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl p-5 space-y-4 animate-fade-in">
+                  <h4 className="text-xs font-mono font-medium text-zinc-400 uppercase tracking-wider">
+                    Player Keyboard Shortcuts
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
+                      <span className="text-zinc-400">Play / Pause</span>
+                      <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
+                        Space
+                      </kbd>
+                    </div>
+                    <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
+                      <span className="text-zinc-400">Seek Backward (5s)</span>
+                      <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
+                        ←
+                      </kbd>
+                    </div>
+                    <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
+                      <span className="text-zinc-400">Seek Forward (5s)</span>
+                      <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
+                        →
+                      </kbd>
+                    </div>
+                    <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
+                      <span className="text-zinc-400">Toggle Fullscreen</span>
+                      <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
+                        F
+                      </kbd>
+                    </div>
+                    <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
+                      <span className="text-zinc-400">Mute / Unmute</span>
+                      <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
+                        M
+                      </kbd>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Collapsible Course Content Sidebar */}
+        <CourseSidebar
+          courseSlug={course.slug}
+          courseTitle={course.title}
+          sections={course.sections || []}
+          currentLectureId={currentLecture.id}
+          isOpen={isSidebarOpen}
+          onCloseMobile={() => setIsSidebarOpen(false)}
+        />
+      </div>
+    </div>
+  );
+}

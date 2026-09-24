@@ -1,0 +1,172 @@
+import { VideoProvider } from "./types";
+
+export interface ResolvedVideoSource {
+  provider: VideoProvider;
+  isEmbed: boolean;
+  streamUrl?: string;
+  embedUrl?: string;
+  fileId?: string;
+  isValid: boolean;
+  errorMessage?: string;
+  posterUrl?: string;
+}
+
+/**
+ * Extracts a Google Drive File ID from various link formats:
+ * - https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs/view?usp=sharing
+ * - https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs/preview
+ * - https://drive.google.com/open?id=1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs
+ * - https://drive.google.com/uc?id=1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs
+ * - Plain ID: 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs
+ */
+export function extractGoogleDriveId(urlOrId: string): string | null {
+  if (!urlOrId) return null;
+  const trimmed = urlOrId.trim();
+
+  // If already a 25-50 char alphanumeric ID with hyphens/underscores
+  if (/^[a-zA-Z0-9_-]{25,55}$/.test(trimmed)) {
+    return trimmed;
+  }
+
+  // /file/d/{id} pattern
+  const fileDMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (fileDMatch && fileDMatch[1]) {
+    return fileDMatch[1];
+  }
+
+  // ?id={id} or &id={id} pattern
+  const idParamMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (idParamMatch && idParamMatch[1]) {
+    return idParamMatch[1];
+  }
+
+  return null;
+}
+
+/**
+ * Extracts YouTube video ID
+ */
+export function extractYouTubeId(url: string): string | null {
+  if (!url) return null;
+  const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+  const match = url.trim().match(regExp);
+  return match && match[2].length === 11 ? match[2] : null;
+}
+
+/**
+ * Extracts Vimeo video ID
+ */
+export function extractVimeoId(url: string): string | null {
+  if (!url) return null;
+  const regExp = /(?:vimeo)\.com.*(?:videos|video|channels|)\/([\d]+)/i;
+  const match = url.trim().match(regExp);
+  return match && match[1] ? match[1] : null;
+}
+
+/**
+ * Resolves any configured video source into player-ready URLs and flags
+ */
+export function resolveVideoSource(
+  provider: VideoProvider,
+  videoUrl: string,
+  thumbnailUrl?: string | null
+): ResolvedVideoSource {
+  if (!videoUrl || !videoUrl.trim()) {
+    return {
+      provider,
+      isEmbed: false,
+      isValid: false,
+      errorMessage: "No video URL provided for this lecture.",
+      posterUrl: thumbnailUrl || undefined,
+    };
+  }
+
+  const url = videoUrl.trim();
+
+  switch (provider) {
+    case "google-drive": {
+      const fileId = extractGoogleDriveId(url);
+      if (!fileId) {
+        return {
+          provider,
+          isEmbed: true,
+          isValid: false,
+          errorMessage: "Invalid Google Drive link or ID format. Please verify the URL.",
+          posterUrl: thumbnailUrl || undefined,
+        };
+      }
+      return {
+        provider,
+        isEmbed: true,
+        fileId,
+        embedUrl: `https://drive.google.com/file/d/${fileId}/preview`,
+        isValid: true,
+        posterUrl: thumbnailUrl || undefined,
+      };
+    }
+
+    case "youtube": {
+      const ytId = extractYouTubeId(url);
+      if (!ytId) {
+        return {
+          provider,
+          isEmbed: true,
+          isValid: false,
+          errorMessage: "Invalid YouTube URL format.",
+          posterUrl: thumbnailUrl || undefined,
+        };
+      }
+      return {
+        provider,
+        isEmbed: true,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${ytId}?rel=0&modestbranding=1`,
+        isValid: true,
+        posterUrl: thumbnailUrl || undefined,
+      };
+    }
+
+    case "vimeo": {
+      const vimeoId = extractVimeoId(url);
+      if (!vimeoId) {
+        return {
+          provider,
+          isEmbed: true,
+          isValid: false,
+          errorMessage: "Invalid Vimeo URL format.",
+          posterUrl: thumbnailUrl || undefined,
+        };
+      }
+      return {
+        provider,
+        isEmbed: true,
+        embedUrl: `https://player.vimeo.com/video/${vimeoId}`,
+        isValid: true,
+        posterUrl: thumbnailUrl || undefined,
+      };
+    }
+
+    case "bunny":
+    case "r2":
+    case "direct":
+    default: {
+      // Direct stream or CDN URL (MP4, WebM, HLS m3u8)
+      const isHttp = url.startsWith("http://") || url.startsWith("https://");
+      if (!isHttp) {
+        return {
+          provider,
+          isEmbed: false,
+          isValid: false,
+          errorMessage: "Video URL must start with http:// or https://",
+          posterUrl: thumbnailUrl || undefined,
+        };
+      }
+      return {
+        provider,
+        isEmbed: false,
+        streamUrl: url,
+        isValid: true,
+        posterUrl: thumbnailUrl || undefined,
+      };
+    }
+  }
+}

@@ -1,0 +1,25 @@
+import React from "react";
+import { notFound } from "next/navigation";
+import { getSession } from "@/lib/auth";
+import { Navbar } from "@/components/Navbar";
+import { CourseOverviewClient } from "./CourseOverviewClient";
+
+export const dynamic = "force-dynamic";
+
+export default async function CourseDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const session = await getSession();
+  const { slug } = await params;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#09090b]">
+      <Navbar user={session} />
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <CourseOverviewClient slug={slug} user={session} />
+      </main>
+    </div>
+  );
+}

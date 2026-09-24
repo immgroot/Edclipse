@@ -1,0 +1,118 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/auth";
+import { slugify } from "@/lib/utils";
+
+export async function GET() {
+  const session = await getSession();
+  if (!session || session.role !== "ADMIN") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const courses = await prisma.course.findMany({
+      orderBy: { sortOrder: "asc" },
+      include: {
+        sections: {
+          orderBy: { sortOrder: "asc" },
+          include: {
+            lectures: {
+              orderBy: { sortOrder: "asc" },
+              select: {
+                id: true,
+                duration: true,
+                status: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const coursesWithMetrics = courses.map((course) => {
+      let totalDuration = 0;
+      let totalLectures = 0;
+      let publishedLectures = 0;
+
+      for (const section of course.sections) {
+        for (const lecture of section.lectures) {
+          totalLectures++;
+          totalDuration += lecture.duration || 0;
+          if (lecture.status === "PUBLISHED") {
+            publishedLectures++;
+          }
+        }
+      }
+
+      return {
+        id: course.id,
+        title: course.title,
+        slug: course.slug,
+        description: course.description,
+        thumbnailUrl: course.thumbnailUrl,
+        category: course.category,
+        tags: course.tags,
+        status: course.status,
+        sortOrder: course.sortOrder,
+        createdAt: course.createdAt.toISOString(),
+        updatedAt: course.updatedAt.toISOString(),
+        sectionsCount: course.sections.length,
+        totalLectures,
+        publishedLectures,
+        totalDuration,
+      };
+    });
+
+    return NextResponse.json({ courses: coursesWithMetrics });
+  } catch (error) {
+    console.error("Admin courses fetch error:", error);
+    return NextResponse.json({ error: "Failed to fetch courses" }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  const session = await getSession();
+  if (!session || session.role !== "ADMIN") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await req.json();
+    const { title, description, category, tags, thumbnailUrl, status } = body;
+
+    if (!title || !title.trim()) {
+      return NextResponse.json({ error: "Course title is required" }, { status: 400 });
+    }
+
+    let slug = slugify(title);
+    if (!slug) slug = `course-${Date.now()}`;
+
+    // Ensure unique slug
+    let uniqueSlug = slug;
+    let counter = 1;
+    while (await prisma.course.findUnique({ where: { slug: uniqueSlug } })) {
+      uniqueSlug = `${slug}-${counter}`;
+      counter++;
+    }
+
+    const count = await prisma.course.count();
+
+    const course = await prisma.course.create({
+      data: {
+        title: title.trim(),
+        slug: uniqueSlug,
+        description: description?.trim() || null,
+        category: category?.trim() || null,
+        tags: tags?.trim() || null,
+        thumbnailUrl: thumbnailUrl?.trim() || null,
+        status: status || "DRAFT",
+        sortOrder: count + 1,
+      },
+    });
+
+    return NextResponse.json({ success: true, course });
+  } catch (error) {
+    console.error("Admin course create error:", error);
+    return NextResponse.json({ error: "Failed to create course" }, { status: 500 });
+  }
+}

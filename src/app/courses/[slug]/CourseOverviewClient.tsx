@@ -1,0 +1,353 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import {
+  Play,
+  Clock,
+  Layers,
+  ChevronDown,
+  ChevronRight,
+  CheckCircle2,
+  PlayCircle,
+  Circle,
+  ArrowLeft,
+  Bookmark,
+  Share2,
+  Sparkles,
+} from "lucide-react";
+import { CourseData, SessionUser } from "@/lib/types";
+import { formatDuration, formatTime } from "@/lib/utils";
+import { ProgressBar } from "@/components/ui/ProgressBar";
+import { Skeleton } from "@/components/ui/Skeleton";
+
+export function CourseOverviewClient({
+  slug,
+  user,
+}: {
+  slug: string;
+  user: SessionUser | null;
+}) {
+  const [course, setCourse] = useState<CourseData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    async function loadCourse() {
+      try {
+        const res = await fetch(`/api/courses/${slug}`);
+        if (!res.ok) {
+          setError("Course not found or unavailable.");
+          setIsLoading(false);
+          return;
+        }
+        const data = await res.json();
+        setCourse(data.course);
+
+        // Open all sections by default
+        const initialOpen: Record<string, boolean> = {};
+        data.course.sections?.forEach((s: any) => {
+          initialOpen[s.id] = true;
+        });
+        setOpenSections(initialOpen);
+      } catch {
+        setError("Failed to load course details.");
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    loadCourse();
+  }, [slug]);
+
+  const toggleSection = (sectionId: string) => {
+    setOpenSections((prev) => ({
+      ...prev,
+      [sectionId]: !prev[sectionId],
+    }));
+  };
+
+  const toggleAllSections = (open: boolean) => {
+    if (!course?.sections) return;
+    const next: Record<string, boolean> = {};
+    course.sections.forEach((s) => {
+      next[s.id] = open;
+    });
+    setOpenSections(next);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-8 animate-pulse">
+        <Skeleton className="h-6 w-36" />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 space-y-4">
+            <Skeleton className="h-10 w-3/4" />
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-8 w-1/2" />
+          </div>
+          <Skeleton className="h-64 rounded-xl" />
+        </div>
+        <Skeleton className="h-96 rounded-xl" />
+      </div>
+    );
+  }
+
+  if (error || !course) {
+    return (
+      <div className="text-center py-20 space-y-4">
+        <p className="text-sm text-rose-400">{error || "Course not found"}</p>
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-xs font-medium text-violet-400 hover:text-violet-300"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to My Learning</span>
+        </Link>
+      </div>
+    );
+  }
+
+  // Find first lecture or last watched lecture to resume
+  const targetLectureId =
+    course.lastWatchedLecture?.id ||
+    course.sections?.[0]?.lectures?.[0]?.id;
+
+  return (
+    <div className="space-y-10 animate-fade-in">
+      {/* Back button */}
+      <div>
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-xs font-medium text-zinc-400 hover:text-zinc-200 transition-colors"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Courses</span>
+        </Link>
+      </div>
+
+      {/* Course Hero Header Card */}
+      <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 sm:p-8 backdrop-blur-md">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+          {/* Left Details */}
+          <div className="lg:col-span-2 space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              {course.category && (
+                <span className="px-2.5 py-0.5 text-xs font-semibold text-violet-300 bg-violet-950/60 border border-violet-800/40 rounded-full">
+                  {course.category}
+                </span>
+              )}
+              {course.tags && (
+                <span className="text-xs text-zinc-500 font-mono">
+                  {course.tags}
+                </span>
+              )}
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-100 tracking-tight">
+              {course.title}
+            </h1>
+
+            {course.description && (
+              <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-3xl">
+                {course.description}
+              </p>
+            )}
+
+            {/* Metrics */}
+            <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-400 pt-2 border-t border-zinc-800/80">
+              <span className="font-medium text-zinc-300">
+                {course.sections?.length || 0} Sections
+              </span>
+              <span>•</span>
+              <span className="font-medium text-zinc-300">
+                {course.totalLectures || 0} Lectures
+              </span>
+              <span>•</span>
+              <span className="font-medium text-zinc-300 flex items-center gap-1 font-mono">
+                <Clock className="w-3.5 h-3.5 text-zinc-500" />
+                {formatDuration(course.totalDuration || 0)}
+              </span>
+            </div>
+
+            {/* Progress bar */}
+            <div className="space-y-1.5 pt-2 max-w-xl">
+              <div className="flex justify-between items-center text-xs text-zinc-400 font-medium">
+                <span>Course Progress</span>
+                <span className="font-mono text-zinc-200">
+                  {course.progressPercentage || 0}% ({course.completedLectures || 0}/
+                  {course.totalLectures || 0} completed)
+                </span>
+              </div>
+              <ProgressBar progress={course.progressPercentage || 0} size="md" />
+            </div>
+          </div>
+
+          {/* Right Card / CTA */}
+          <div className="bg-zinc-950 border border-zinc-800/80 rounded-xl overflow-hidden shadow-2xl flex flex-col">
+            <div className="relative aspect-video w-full bg-zinc-900 overflow-hidden">
+              {course.thumbnailUrl ? (
+                <img
+                  src={course.thumbnailUrl}
+                  alt={course.title}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-zinc-600">
+                  <Layers className="w-12 h-12" />
+                </div>
+              )}
+            </div>
+
+            <div className="p-5 space-y-4">
+              {targetLectureId && (
+                <Link
+                  href={`/learn/${course.slug}/${targetLectureId}`}
+                  className="w-full py-3 px-4 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm rounded-xl shadow-lg shadow-violet-600/30 transition-transform active:scale-[0.98] flex items-center justify-center gap-2"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>
+                    {(course.progressPercentage || 0) > 0
+                      ? "Continue Course"
+                      : "Start Course"}
+                  </span>
+                </Link>
+              )}
+
+              {course.lastWatchedLecture && (
+                <div className="text-center">
+                  <span className="text-[11px] text-zinc-500 block">
+                    Last accessed:
+                  </span>
+                  <p className="text-xs font-medium text-zinc-300 truncate mt-0.5">
+                    &quot;{course.lastWatchedLecture.title}&quot;
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Course Curriculum Content Section */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-zinc-100">Course Content</h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              {course.sections?.length || 0} sections • {course.totalLectures || 0} lectures • {formatDuration(course.totalDuration || 0)} total length
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => toggleAllSections(true)}
+              className="text-xs text-zinc-400 hover:text-zinc-200 px-2 py-1"
+            >
+              Expand all
+            </button>
+            <span className="text-zinc-700">|</span>
+            <button
+              onClick={() => toggleAllSections(false)}
+              className="text-xs text-zinc-400 hover:text-zinc-200 px-2 py-1"
+            >
+              Collapse all
+            </button>
+          </div>
+        </div>
+
+        {/* Sections list */}
+        <div className="border border-zinc-800 rounded-xl overflow-hidden divide-y divide-zinc-800/80 bg-zinc-900/40">
+          {course.sections?.map((section, sIdx) => {
+            const isExpanded = openSections[section.id] !== false;
+
+            return (
+              <div key={section.id} className="bg-zinc-950/40">
+                {/* Section Accordion Trigger */}
+                <button
+                  type="button"
+                  onClick={() => toggleSection(section.id)}
+                  className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-zinc-900/60 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    {isExpanded ? (
+                      <ChevronDown className="w-4 h-4 text-zinc-400" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 text-zinc-400" />
+                    )}
+                    <div>
+                      <h3 className="text-sm font-semibold text-zinc-200">
+                        Section {sIdx + 1}: {section.title}
+                      </h3>
+                      {section.description && (
+                        <p className="text-xs text-zinc-500 mt-0.5">
+                          {section.description}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 text-xs text-zinc-400 font-mono">
+                    <span>
+                      {section.completedLectures || 0}/{section.lectures.length} completed
+                    </span>
+                    <span>•</span>
+                    <span>{formatDuration(section.totalDuration || 0)}</span>
+                  </div>
+                </button>
+
+                {/* Section Lectures */}
+                {isExpanded && (
+                  <div className="border-t border-zinc-850/60 bg-zinc-900/20 divide-y divide-zinc-850/40">
+                    {section.lectures.map((lecture) => {
+                      const isDone = lecture.progress?.completed;
+                      const hasStarted = (lecture.progress?.currentPosition || 0) > 0;
+
+                      return (
+                        <Link
+                          key={lecture.id}
+                          href={`/learn/${course.slug}/${lecture.id}`}
+                          className="flex items-center justify-between px-6 py-3.5 hover:bg-zinc-900/80 transition-colors group"
+                        >
+                          <div className="flex items-center gap-3 min-w-0 pr-4">
+                            {/* Status Icon */}
+                            <div className="shrink-0">
+                              {isDone ? (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                              ) : hasStarted ? (
+                                <PlayCircle className="w-4 h-4 text-violet-400" />
+                              ) : (
+                                <Circle className="w-4 h-4 text-zinc-600 group-hover:text-zinc-400 transition-colors" />
+                              )}
+                            </div>
+
+                            <span
+                              className={`text-xs sm:text-sm font-medium transition-colors truncate ${
+                                isDone
+                                  ? "text-zinc-400"
+                                  : "text-zinc-200 group-hover:text-white"
+                              }`}
+                            >
+                              {lecture.title}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-4 text-xs text-zinc-500 font-mono shrink-0">
+                            {lecture.isBookmarked && (
+                              <Bookmark className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                            )}
+                            <span>{formatTime(lecture.duration)}</span>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}
