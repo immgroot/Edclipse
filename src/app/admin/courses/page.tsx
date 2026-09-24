@@ -54,7 +54,7 @@ export default function AdminCoursesPage() {
   const [formCategory, setFormCategory] = useState("");
   const [formTags, setFormTags] = useState("");
   const [formThumbnailUrl, setFormThumbnailUrl] = useState("");
-  const [formStatus, setFormStatus] = useState<"DRAFT" | "PUBLISHED" | "ARCHIVED">("DRAFT");
+  const [formStatus, setFormStatus] = useState<"DRAFT" | "PUBLISHED" | "ARCHIVED">("PUBLISHED");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Delete modal state
@@ -91,7 +91,7 @@ export default function AdminCoursesPage() {
     setFormCategory("");
     setFormTags("");
     setFormThumbnailUrl("");
-    setFormStatus("DRAFT");
+    setFormStatus("PUBLISHED");
     setIsEditorOpen(true);
   };
 
@@ -144,6 +144,25 @@ export default function AdminCoursesPage() {
       error("Error saving course");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleTogglePublish = async (course: CourseItem) => {
+    const nextStatus = course.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
+    try {
+      const res = await fetch(`/api/admin/courses/${course.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok) {
+        success(nextStatus === "PUBLISHED" ? "Course published for students" : "Course moved to draft (hidden from students)");
+        await loadCourses();
+      } else {
+        error("Failed to update course status");
+      }
+    } catch {
+      error("Error updating course status");
     }
   };
 
@@ -280,6 +299,23 @@ export default function AdminCoursesPage() {
 
               {/* Action Buttons */}
               <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+                <button
+                  onClick={() => handleTogglePublish(course)}
+                  className={`px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 border ${
+                    course.status === "PUBLISHED"
+                      ? "text-emerald-400 bg-emerald-950/40 border-emerald-800/40 hover:bg-emerald-950/70"
+                      : "text-amber-400 bg-amber-950/40 border-amber-800/40 hover:bg-amber-950/70"
+                  }`}
+                  title={course.status === "PUBLISHED" ? "Click to set as Draft (hide from students)" : "Click to Publish (make visible to students)"}
+                >
+                  {course.status === "PUBLISHED" ? (
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <Clock className="w-3.5 h-3.5" />
+                  )}
+                  <span>{course.status === "PUBLISHED" ? "Published" : "Draft"}</span>
+                </button>
+
                 <Link
                   href={`/admin/content?courseId=${course.id}`}
                   className="px-3 py-1.5 text-xs font-medium text-amber-300 bg-amber-950/40 border border-amber-600/30 hover:bg-amber-950/70 rounded-lg transition-colors flex items-center gap-1.5"
@@ -423,8 +459,8 @@ export default function AdminCoursesPage() {
             <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
               Status
             </label>
-            <div className="flex items-center gap-4 pt-1">
-              {(["DRAFT", "PUBLISHED", "ARCHIVED"] as const).map((st) => (
+            <div className="flex flex-wrap items-center gap-4 pt-1">
+              {(["PUBLISHED", "DRAFT", "ARCHIVED"] as const).map((st) => (
                 <label key={st} className="flex items-center gap-2 cursor-pointer text-xs">
                   <input
                     type="radio"
@@ -433,7 +469,13 @@ export default function AdminCoursesPage() {
                     onChange={() => setFormStatus(st)}
                     className="accent-amber-500"
                   />
-                  <span className="text-zinc-300">{st}</span>
+                  <span className={st === "PUBLISHED" ? "text-emerald-400 font-medium" : "text-zinc-300"}>
+                    {st === "PUBLISHED"
+                      ? "PUBLISHED (Visible to students)"
+                      : st === "DRAFT"
+                      ? "DRAFT (Hidden)"
+                      : "ARCHIVED"}
+                  </span>
                 </label>
               ))}
             </div>

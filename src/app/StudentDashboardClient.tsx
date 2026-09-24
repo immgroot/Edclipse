@@ -47,7 +47,7 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
   useEffect(() => {
     async function loadData() {
       try {
-        const res = await fetch("/api/courses");
+        const res = await fetch("/api/courses", { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           setCourses(data.courses || []);

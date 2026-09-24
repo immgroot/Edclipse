@@ -36,7 +36,7 @@ export function CourseOverviewClient({
   useEffect(() => {
     async function loadCourse() {
       try {
-        const res = await fetch(`/api/courses/${slug}`);
+        const res = await fetch(`/api/courses/${slug}`, { cache: "no-store" });
         if (!res.ok) {
           setError("Course not found or unavailable.");
           setIsLoading(false);

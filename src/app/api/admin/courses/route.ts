@@ -105,7 +105,7 @@ export async function POST(req: Request) {
         category: category?.trim() || null,
         tags: tags?.trim() || null,
         thumbnailUrl: thumbnailUrl?.trim() || null,
-        status: status || "DRAFT",
+        status: status || "PUBLISHED",
         sortOrder: count + 1,
       },
     });

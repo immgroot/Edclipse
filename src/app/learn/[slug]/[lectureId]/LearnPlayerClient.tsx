@@ -51,7 +51,7 @@ export function LearnPlayerClient({
   useEffect(() => {
     async function load() {
       try {
-        const res = await fetch(`/api/courses/${slug}`);
+        const res = await fetch(`/api/courses/${slug}`, { cache: "no-store" });
         if (!res.ok) {
           error("Failed to load lecture content.");
           return;

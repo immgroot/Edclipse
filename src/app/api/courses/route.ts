@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export async function GET() {
   const session = await getSession();
   if (!session) {
@@ -9,10 +12,13 @@ export async function GET() {
   }
 
   try {
-    // Only published courses for students, excluding archived
+    // Only published courses for students, excluding draft and archived
     const courses = await prisma.course.findMany({
       where: {
-        status: "PUBLISHED",
+        status: {
+          equals: "PUBLISHED",
+          mode: "insensitive",
+        },
       },
       orderBy: {
         sortOrder: "asc",
@@ -20,7 +26,10 @@ export async function GET() {
       include: {
         sections: {
           where: {
-            status: "PUBLISHED",
+            status: {
+              equals: "PUBLISHED",
+              mode: "insensitive",
+            },
           },
           orderBy: {
             sortOrder: "asc",
@@ -28,7 +37,10 @@ export async function GET() {
           include: {
             lectures: {
               where: {
-                status: "PUBLISHED",
+                status: {
+                  equals: "PUBLISHED",
+                  mode: "insensitive",
+                },
               },
               orderBy: {
                 sortOrder: "asc",
@@ -145,31 +157,42 @@ export async function GET() {
 
     // Determine the global "Continue Learning" top course (most recently watched)
     let heroContinueCourse = null;
-    const mostRecentProgress = userProgress[0];
-    if (mostRecentProgress) {
-      const match = processedCourses.find(
-        (c) => c.id === mostRecentProgress.lecture.section.courseId
-      );
-      if (match) {
-        heroContinueCourse = {
-          ...match,
-          lastWatchedLecture: {
-            id: mostRecentProgress.lecture.id,
-            title: mostRecentProgress.lecture.title,
-            sectionTitle: mostRecentProgress.lecture.section.title,
-            currentPosition: mostRecentProgress.currentPosition,
-            duration: mostRecentProgress.duration || mostRecentProgress.lecture.duration,
-          },
-        };
+    if (userProgress.length > 0) {
+      for (const p of userProgress) {
+        const match = processedCourses.find(
+          (c) => c.id === p.lecture?.section?.courseId
+        );
+        if (match) {
+          heroContinueCourse = {
+            ...match,
+            lastWatchedLecture: {
+              id: p.lecture.id,
+              title: p.lecture.title,
+              sectionTitle: p.lecture.section.title,
+              currentPosition: p.currentPosition,
+              duration: p.duration || p.lecture.duration,
+            },
+          };
+          break;
+        }
       }
-    } else if (processedCourses.length > 0) {
+    }
+
+    if (!heroContinueCourse && processedCourses.length > 0) {
       heroContinueCourse = processedCourses[0];
     }
 
-    return NextResponse.json({
-      courses: processedCourses,
-      heroContinueCourse,
-    });
+    return NextResponse.json(
+      {
+        courses: processedCourses,
+        heroContinueCourse,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
+      }
+    );
   } catch (error) {
     console.error("Courses fetch error:", error);
     return NextResponse.json({ error: "Failed to fetch courses" }, { status: 500 });

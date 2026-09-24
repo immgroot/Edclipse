@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ slug: string }> }
@@ -19,7 +22,10 @@ export async function GET(
       include: {
         sections: {
           where: {
-            status: "PUBLISHED",
+            status: {
+              equals: "PUBLISHED",
+              mode: "insensitive",
+            },
           },
           orderBy: {
             sortOrder: "asc",
@@ -27,7 +33,10 @@ export async function GET(
           include: {
             lectures: {
               where: {
-                status: "PUBLISHED",
+                status: {
+                  equals: "PUBLISHED",
+                  mode: "insensitive",
+                },
               },
               orderBy: {
                 sortOrder: "asc",
@@ -41,7 +50,7 @@ export async function GET(
       },
     });
 
-    if (!course || course.status === "ARCHIVED") {
+    if (!course || course.status?.toUpperCase() !== "PUBLISHED") {
       return NextResponse.json({ error: "Course not found" }, { status: 404 });
     }
 
@@ -136,24 +145,31 @@ export async function GET(
     const progressPercentage =
       totalLectures > 0 ? Math.round((completedLectures / totalLectures) * 100) : 0;
 
-    return NextResponse.json({
-      course: {
-        id: course.id,
-        title: course.title,
-        slug: course.slug,
-        description: course.description,
-        thumbnailUrl: course.thumbnailUrl,
-        category: course.category,
-        tags: course.tags,
-        sortOrder: course.sortOrder,
-        totalDuration,
-        totalLectures,
-        completedLectures,
-        progressPercentage,
-        lastWatchedLecture,
-        sections: sectionsWithProgress,
+    return NextResponse.json(
+      {
+        course: {
+          id: course.id,
+          title: course.title,
+          slug: course.slug,
+          description: course.description,
+          thumbnailUrl: course.thumbnailUrl,
+          category: course.category,
+          tags: course.tags,
+          sortOrder: course.sortOrder,
+          totalDuration,
+          totalLectures,
+          completedLectures,
+          progressPercentage,
+          lastWatchedLecture,
+          sections: sectionsWithProgress,
+        },
       },
-    });
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
+      }
+    );
   } catch (error) {
     console.error("Course fetch error:", error);
     return NextResponse.json({ error: "Failed to load course details" }, { status: 500 });
