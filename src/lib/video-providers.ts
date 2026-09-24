@@ -149,14 +149,14 @@ export function resolveVideoSource(
     case "r2":
     case "direct":
     default: {
-      // Direct stream or CDN URL (MP4, WebM, HLS m3u8)
-      const isHttp = url.startsWith("http://") || url.startsWith("https://");
+      // Direct stream or CDN URL (MP4, WebM, HLS m3u8, /api/video/...)
+      const isHttp = url.startsWith("http://") || url.startsWith("https://") || url.startsWith("/");
       if (!isHttp) {
         return {
           provider,
           isEmbed: false,
           isValid: false,
-          errorMessage: "Video URL must start with http:// or https://",
+          errorMessage: "Video URL must start with http://, https://, or /api/",
           posterUrl: thumbnailUrl || undefined,
         };
       }

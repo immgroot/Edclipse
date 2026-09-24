@@ -18,6 +18,11 @@ import {
   Sparkles,
   Clock,
   CheckCircle2,
+  Paperclip,
+  Upload,
+  FileText,
+  FileCode,
+  File,
 } from "lucide-react";
 import { DragDropList, DragHandle } from "@/components/admin/DragDropList";
 import { Modal } from "@/components/ui/Modal";
@@ -25,6 +30,16 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { VideoProvider } from "@/lib/types";
 import { formatDuration, formatTime, parseTimeToSeconds } from "@/lib/utils";
+
+export interface AttachmentItem {
+  id: string;
+  lectureId: string;
+  title: string;
+  fileUrl: string;
+  fileType: string;
+  fileSize?: string | null;
+  createdAt?: string;
+}
 
 interface LectureData {
   id: string;
@@ -37,6 +52,7 @@ interface LectureData {
   thumbnailUrl?: string | null;
   sortOrder: number;
   status: "DRAFT" | "PUBLISHED";
+  attachments?: AttachmentItem[];
 }
 
 interface SectionData {
@@ -88,6 +104,17 @@ export default function AdminContentPage() {
   const [lectureStatus, setLectureStatus] = useState<"DRAFT" | "PUBLISHED">("PUBLISHED");
   const [isSavingLecture, setIsSavingLecture] = useState(false);
 
+  // Manage Attachments Modal State
+  const [attachmentLecture, setAttachmentLecture] = useState<LectureData | null>(null);
+  const [attachmentsList, setAttachmentsList] = useState<AttachmentItem[]>([]);
+  const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
+  const [attachmentMode, setAttachmentMode] = useState<"upload" | "url">("upload");
+  const [newAttachmentTitle, setNewAttachmentTitle] = useState("");
+  const [newAttachmentUrl, setNewAttachmentUrl] = useState("");
+  const [newAttachmentType, setNewAttachmentType] = useState("pdf");
+  const [newAttachmentFile, setNewAttachmentFile] = useState<File | null>(null);
+  const [isSubmittingAttachment, setIsSubmittingAttachment] = useState(false);
+
   // Move Lecture Modal
   const [moveLectureTarget, setMoveLectureTarget] = useState<LectureData | null>(null);
   const [destinationSectionId, setDestinationSectionId] = useState("");
@@ -123,28 +150,54 @@ export default function AdminContentPage() {
     loadCourses();
   }, [searchParams]);
 
-  // Load curriculum sections and lectures whenever selected course changes
-  const loadCurriculum = async (courseId: string) => {
+  // Load curriculum sections and lectures with scroll and expansion state preservation
+  const loadCurriculum = async (
+    courseId: string,
+    options?: { silent?: boolean; targetSectionId?: string }
+  ) => {
     if (!courseId) return;
+    const isSilent = options?.silent ?? false;
     try {
-      setIsSectionsLoading(true);
-      const res = await fetch(`/api/admin/courses/${courseId}`);
+      if (!isSilent) {
+        setIsSectionsLoading(true);
+      }
+      const res = await fetch(`/api/admin/courses/${courseId}`, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         const secs: SectionData[] = data.course?.sections || [];
         setSections(secs);
 
-        // Expand all sections by default
-        const exp: Record<string, boolean> = {};
-        secs.forEach((s) => {
-          exp[s.id] = true;
+        // Preserve current expanded state across updates
+        setExpandedSections((prev) => {
+          const next: Record<string, boolean> = { ...prev };
+          secs.forEach((s) => {
+            if (next[s.id] === undefined) {
+              next[s.id] = true;
+            }
+          });
+          // Ensure target section is expanded
+          if (options?.targetSectionId) {
+            next[options.targetSectionId] = true;
+          }
+          return next;
         });
-        setExpandedSections(exp);
+
+        // Keep target section in viewport
+        if (options?.targetSectionId) {
+          setTimeout(() => {
+            const el = document.getElementById(`admin-section-${options.targetSectionId}`);
+            if (el) {
+              el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
+          }, 60);
+        }
       }
     } catch {
       error("Failed to load course curriculum");
     } finally {
-      setIsSectionsLoading(false);
+      if (!isSilent) {
+        setIsSectionsLoading(false);
+      }
     }
   };
 
@@ -202,7 +255,9 @@ export default function AdminContentPage() {
       if (res.ok) {
         success(editingSection ? "Section updated" : "Section created");
         setIsSectionModalOpen(false);
-        await loadCurriculum(selectedCourseId);
+        const data = await res.json();
+        const secId = editingSection ? editingSection.id : data.section?.id;
+        await loadCurriculum(selectedCourseId, { silent: true, targetSectionId: secId });
       } else {
         error("Failed to save section");
       }
@@ -221,7 +276,7 @@ export default function AdminContentPage() {
       if (res.ok) {
         success("Section deleted");
         setDeleteSectionTarget(null);
-        await loadCurriculum(selectedCourseId);
+        await loadCurriculum(selectedCourseId, { silent: true });
       } else {
         error("Failed to delete section");
       }
@@ -266,6 +321,8 @@ export default function AdminContentPage() {
     setLectureDurationStr("");
     setLectureThumbnailUrl("");
     setLectureStatus("PUBLISHED");
+    // Explicitly guarantee the working section is expanded in client state
+    setExpandedSections((prev) => ({ ...prev, [sectionId]: true }));
     setIsLectureModalOpen(true);
   };
 
@@ -301,7 +358,10 @@ export default function AdminContentPage() {
 
       if (res.ok) {
         success("Lecture duplicated as draft");
-        await loadCurriculum(selectedCourseId);
+        await loadCurriculum(selectedCourseId, {
+          silent: true,
+          targetSectionId: lecture.sectionId,
+        });
       } else {
         error("Failed to duplicate lecture");
       }
@@ -340,7 +400,11 @@ export default function AdminContentPage() {
       if (res.ok) {
         success(editingLecture ? "Lecture updated" : "Lecture created successfully");
         setIsLectureModalOpen(false);
-        await loadCurriculum(selectedCourseId);
+        // Silently reload without unmounting DOM or resetting scroll
+        await loadCurriculum(selectedCourseId, {
+          silent: true,
+          targetSectionId,
+        });
       } else {
         const data = await res.json();
         error(data.error || "Failed to save lecture");
@@ -354,6 +418,7 @@ export default function AdminContentPage() {
 
   const handleDeleteLecture = async () => {
     if (!deleteLectureTarget) return;
+    const secId = deleteLectureTarget.sectionId;
     try {
       setIsDeleting(true);
       const res = await fetch(`/api/admin/lectures/${deleteLectureTarget.id}`, {
@@ -362,7 +427,10 @@ export default function AdminContentPage() {
       if (res.ok) {
         success("Lecture deleted");
         setDeleteLectureTarget(null);
-        await loadCurriculum(selectedCourseId);
+        await loadCurriculum(selectedCourseId, {
+          silent: true,
+          targetSectionId: secId,
+        });
       } else {
         error("Failed to delete lecture");
       }
@@ -394,11 +462,11 @@ export default function AdminContentPage() {
         success("Lectures reordered");
       } else {
         error("Failed to save lecture order");
-        await loadCurriculum(selectedCourseId);
+        await loadCurriculum(selectedCourseId, { silent: true, targetSectionId: sectionId });
       }
     } catch {
       error("Network error reordering lectures");
-      await loadCurriculum(selectedCourseId);
+      await loadCurriculum(selectedCourseId, { silent: true, targetSectionId: sectionId });
     }
   };
 
@@ -417,14 +485,121 @@ export default function AdminContentPage() {
 
       if (res.ok) {
         success("Lecture moved to new section");
+        const dest = destinationSectionId;
         setMoveLectureTarget(null);
         setDestinationSectionId("");
-        await loadCurriculum(selectedCourseId);
+        await loadCurriculum(selectedCourseId, { silent: true, targetSectionId: dest });
       } else {
         error("Failed to move lecture");
       }
     } catch {
       error("Error moving lecture");
+    }
+  };
+
+  // Attachment Management Handlers
+  const handleOpenAttachments = async (lecture: LectureData) => {
+    setAttachmentLecture(lecture);
+    setNewAttachmentTitle("");
+    setNewAttachmentUrl("");
+    setNewAttachmentFile(null);
+    setNewAttachmentType("pdf");
+    setAttachmentMode("upload");
+    try {
+      setIsLoadingAttachments(true);
+      const res = await fetch(`/api/admin/lectures/${lecture.id}/attachments`);
+      if (res.ok) {
+        const data = await res.json();
+        setAttachmentsList(data.attachments || []);
+      }
+    } catch {
+      error("Failed to load attachments");
+    } finally {
+      setIsLoadingAttachments(false);
+    }
+  };
+
+  const handleCreateAttachment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!attachmentLecture) return;
+
+    try {
+      setIsSubmittingAttachment(true);
+      let res: Response;
+
+      if (attachmentMode === "upload") {
+        if (!newAttachmentFile) {
+          error("Please select a file to upload");
+          setIsSubmittingAttachment(false);
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", newAttachmentFile);
+        formData.append("title", newAttachmentTitle.trim() || newAttachmentFile.name);
+
+        res = await fetch(`/api/admin/lectures/${attachmentLecture.id}/attachments`, {
+          method: "POST",
+          body: formData,
+        });
+      } else {
+        if (!newAttachmentTitle.trim() || !newAttachmentUrl.trim()) {
+          error("Title and URL are required");
+          setIsSubmittingAttachment(false);
+          return;
+        }
+
+        res = await fetch(`/api/admin/lectures/${attachmentLecture.id}/attachments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: newAttachmentTitle.trim(),
+            fileUrl: newAttachmentUrl.trim(),
+            fileType: newAttachmentType,
+          }),
+        });
+      }
+
+      if (res.ok) {
+        const data = await res.json();
+        success("Attachment added successfully");
+        setAttachmentsList((prev) => [data.attachment, ...prev]);
+        setNewAttachmentTitle("");
+        setNewAttachmentUrl("");
+        setNewAttachmentFile(null);
+        await loadCurriculum(selectedCourseId, {
+          silent: true,
+          targetSectionId: attachmentLecture.sectionId,
+        });
+      } else {
+        const data = await res.json();
+        error(data.error || "Failed to add attachment");
+      }
+    } catch {
+      error("Error creating attachment");
+    } finally {
+      setIsSubmittingAttachment(false);
+    }
+  };
+
+  const handleDeleteAttachment = async (attachmentId: string) => {
+    if (!attachmentLecture) return;
+    try {
+      const res = await fetch(`/api/admin/attachments/${attachmentId}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        success("Attachment deleted");
+        setAttachmentsList((prev) => prev.filter((a) => a.id !== attachmentId));
+        await loadCurriculum(selectedCourseId, {
+          silent: true,
+          targetSectionId: attachmentLecture.sectionId,
+        });
+      } else {
+        error("Failed to delete attachment");
+      }
+    } catch {
+      error("Error deleting attachment");
     }
   };
 
@@ -505,7 +680,8 @@ export default function AdminContentPage() {
             return (
               <div
                 key={section.id}
-                className="bg-zinc-900/80 border border-zinc-800 rounded-xl overflow-hidden shadow-lg"
+                id={`admin-section-${section.id}`}
+                className="bg-zinc-900/80 border border-zinc-800 rounded-xl overflow-hidden shadow-lg scroll-mt-24"
               >
                 {/* Section Header */}
                 <div className="p-4 bg-zinc-900/90 border-b border-zinc-800/80 flex items-center justify-between gap-3">
@@ -641,6 +817,23 @@ export default function AdminContentPage() {
 
                             {/* Right: Actions */}
                             <div className="flex items-center gap-1.5 shrink-0 opacity-80 group-hover:opacity-100 transition-opacity">
+                              <button
+                                onClick={() => handleOpenAttachments(lecture)}
+                                className={`p-1.5 rounded transition-colors flex items-center gap-1 ${
+                                  (lecture.attachments?.length || 0) > 0
+                                    ? "text-violet-400 hover:text-violet-300 bg-violet-950/40 border border-violet-800/40"
+                                    : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
+                                }`}
+                                title={`Manage Attachments (${lecture.attachments?.length || 0})`}
+                              >
+                                <Paperclip className="w-3.5 h-3.5" />
+                                {(lecture.attachments?.length || 0) > 0 && (
+                                  <span className="text-[10px] font-mono font-semibold">
+                                    {lecture.attachments?.length}
+                                  </span>
+                                )}
+                              </button>
+
                               <button
                                 onClick={() => handleOpenEditLecture(lecture)}
                                 className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors"
@@ -888,6 +1081,25 @@ export default function AdminContentPage() {
             </div>
           </div>
 
+          {/* Manage Attachments Link if Editing */}
+          {editingLecture && (
+            <div className="p-3 bg-zinc-950/70 border border-zinc-800 rounded-lg flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Paperclip className="w-4 h-4 text-violet-400" />
+                <span className="text-xs text-zinc-300 font-medium">
+                  Study Materials ({editingLecture.attachments?.length || 0} attached)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleOpenAttachments(editingLecture)}
+                className="px-3 py-1.5 text-xs font-semibold text-violet-300 bg-violet-950/50 border border-violet-800/50 hover:bg-violet-900/50 rounded-lg flex items-center gap-1.5 transition-colors"
+              >
+                <span>Manage Attachments</span>
+              </button>
+            </div>
+          )}
+
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-800">
             <button
               type="button"
@@ -946,6 +1158,205 @@ export default function AdminContentPage() {
               Move Lecture
             </button>
           </div>
+        </div>
+      </Modal>
+
+      {/* Manage Lecture Attachments Modal */}
+      <Modal
+        isOpen={Boolean(attachmentLecture)}
+        onClose={() => setAttachmentLecture(null)}
+        title="Lecture Attachments"
+        description={`Manage study files and resources for "${attachmentLecture?.title}".`}
+        maxWidth="max-w-2xl"
+      >
+        <div className="space-y-6">
+          {/* List of Existing Attachments */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-semibold text-zinc-300 uppercase tracking-wider">
+              Current Attachments ({attachmentsList.length})
+            </h4>
+
+            {isLoadingAttachments ? (
+              <div className="py-6 text-center text-xs font-mono text-zinc-500">
+                Loading attachments...
+              </div>
+            ) : attachmentsList.length === 0 ? (
+              <div className="py-6 px-4 bg-zinc-950/50 border border-dashed border-zinc-800 rounded-xl text-center text-xs text-zinc-500">
+                No attachments added yet. Use the form below to attach study notes, PDFs, code, or slides.
+              </div>
+            ) : (
+              <div className="divide-y divide-zinc-800 border border-zinc-800 rounded-xl bg-zinc-950/40 overflow-hidden max-h-48 overflow-y-auto">
+                {attachmentsList.map((att) => (
+                  <div
+                    key={att.id}
+                    className="p-3 flex items-center justify-between gap-3 hover:bg-zinc-900/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="p-1.5 rounded-lg bg-zinc-900 text-violet-400 border border-zinc-800 shrink-0">
+                        {att.fileType === "pdf" ? (
+                          <FileText className="w-4 h-4 text-rose-400" />
+                        ) : ["txt", "markdown", "code"].includes(att.fileType) ? (
+                          <FileCode className="w-4 h-4 text-amber-400" />
+                        ) : (
+                          <File className="w-4 h-4 text-violet-400" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-zinc-200 truncate">
+                          {att.title}
+                        </p>
+                        <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-mono">
+                          <span className="uppercase">{att.fileType}</span>
+                          {att.fileSize && <span>• {att.fileSize}</span>}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <a
+                        href={`/api/attachments/${att.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="p-1 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded transition-colors"
+                        title="Preview attachment"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAttachment(att.id)}
+                        className="p-1 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded transition-colors"
+                        title="Delete attachment"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Add New Attachment Form */}
+          <form
+            onSubmit={handleCreateAttachment}
+            className="p-4 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-4"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <h4 className="text-xs font-semibold text-zinc-200 uppercase tracking-wider">
+                Add New Attachment
+              </h4>
+
+              {/* Upload vs URL Tabs */}
+              <div className="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setAttachmentMode("upload")}
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                    attachmentMode === "upload"
+                      ? "bg-amber-500 text-zinc-950 font-semibold"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  Upload File
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAttachmentMode("url")}
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                    attachmentMode === "url"
+                      ? "bg-amber-500 text-zinc-950 font-semibold"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  External / Drive URL
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                Attachment Title *
+              </label>
+              <input
+                type="text"
+                required
+                value={newAttachmentTitle}
+                onChange={(e) => setNewAttachmentTitle(e.target.value)}
+                placeholder="e.g. Chapter 16 Cheatsheet.pdf"
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+              />
+            </div>
+
+            {attachmentMode === "upload" ? (
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  Choose File *
+                </label>
+                <input
+                  type="file"
+                  required
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] || null;
+                    setNewAttachmentFile(f);
+                    if (f && !newAttachmentTitle) {
+                      setNewAttachmentTitle(f.name);
+                    }
+                  }}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2 text-xs text-zinc-400 file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-zinc-800 file:text-zinc-200 hover:file:bg-zinc-700 cursor-pointer"
+                />
+                <p className="text-[11px] text-zinc-500 mt-1">
+                  Supports PDF, TXT, Markdown (.md), DOC, Code, ZIP, images, etc.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                    File URL or Google Drive Link *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newAttachmentUrl}
+                    onChange={(e) => setNewAttachmentUrl(e.target.value)}
+                    placeholder="https://drive.google.com/file/d/... or direct file link"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                    File Type
+                  </label>
+                  <select
+                    value={newAttachmentType}
+                    onChange={(e) => setNewAttachmentType(e.target.value)}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 text-xs text-zinc-100 focus:border-amber-500 transition-colors"
+                  >
+                    <option value="pdf">PDF Document (.pdf)</option>
+                    <option value="txt">Text File (.txt)</option>
+                    <option value="markdown">Markdown (.md)</option>
+                    <option value="code">Code / Script</option>
+                    <option value="doc">Word Document (.docx)</option>
+                    <option value="zip">ZIP / Archive</option>
+                    <option value="link">Reference Link</option>
+                  </select>
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end pt-2">
+              <button
+                type="submit"
+                disabled={isSubmittingAttachment}
+                className="px-4 py-2 text-xs font-semibold text-zinc-950 bg-amber-500 hover:bg-amber-400 rounded-lg inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>{isSubmittingAttachment ? "Adding..." : "Add Attachment"}</span>
+              </button>
+            </div>
+          </form>
         </div>
       </Modal>
 

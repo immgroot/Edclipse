@@ -1,0 +1,50 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/auth";
+import { getSafeAttachmentPath } from "@/lib/storage";
+import { promises as fsPromises } from "fs";
+
+export const dynamic = "force-dynamic";
+
+export async function DELETE(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await getSession();
+  if (!session || session.role !== "ADMIN") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await params;
+
+  try {
+    const attachment = await prisma.attachment.findUnique({
+      where: { id },
+    });
+
+    if (!attachment) {
+      return NextResponse.json({ error: "Attachment not found" }, { status: 404 });
+    }
+
+    // If local file, delete from disk
+    if (attachment.fileUrl.startsWith("local:")) {
+      const localPath = getSafeAttachmentPath(attachment.fileUrl);
+      if (localPath) {
+        try {
+          await fsPromises.unlink(localPath);
+        } catch (e) {
+          console.warn("Could not remove file on disk:", e);
+        }
+      }
+    }
+
+    await prisma.attachment.delete({
+      where: { id },
+    });
+
+    return NextResponse.json({ success: true, message: "Attachment deleted" });
+  } catch (error) {
+    console.error("Delete attachment error:", error);
+    return NextResponse.json({ error: "Failed to delete attachment" }, { status: 500 });
+  }
+}

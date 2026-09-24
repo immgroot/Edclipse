@@ -357,38 +357,23 @@ export function VideoPlayer({
             title={lectureTitle}
           />
 
-          {/* Drive Helper Overlay Bar */}
-          <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-auto opacity-0 hover:opacity-100 transition-opacity bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/10 text-xs text-zinc-300">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <span>Google Drive Embed</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  const newCompleted = !isCompleted;
-                  setIsCompleted(newCompleted);
-                  saveProgress(videoDuration || 300, videoDuration || 300, newCompleted);
-                }}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors ${
-                  isCompleted
-                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                    : "bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
-                }`}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{isCompleted ? "Completed ✓" : "Mark as Completed"}</span>
-              </button>
-              <a
-                href={videoUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="text-zinc-400 hover:text-zinc-100 flex items-center gap-1 p-1"
-                title="Open in new tab"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
+          {/* Embed Controls Overlay Bar */}
+          <div className="absolute top-3 right-3 flex items-center gap-2 pointer-events-auto opacity-0 hover:opacity-100 transition-opacity bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/10 text-xs text-zinc-300">
+            <button
+              onClick={() => {
+                const newCompleted = !isCompleted;
+                setIsCompleted(newCompleted);
+                saveProgress(videoDuration || 300, videoDuration || 300, newCompleted);
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                isCompleted
+                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                  : "bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{isCompleted ? "Completed ✓" : "Mark as Completed"}</span>
+            </button>
           </div>
         </div>
       )}

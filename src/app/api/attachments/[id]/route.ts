@@ -1,0 +1,165 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/auth";
+import { getSafeAttachmentPath, detectFileType } from "@/lib/storage";
+import { promises as fsPromises } from "fs";
+import { extractGoogleDriveId } from "@/lib/video-providers";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await params;
+  const { searchParams } = new URL(req.url);
+  const wantContent = searchParams.get("content") === "true";
+  const wantDownload = searchParams.get("download") === "true";
+
+  try {
+    const attachment = await prisma.attachment.findUnique({
+      where: { id },
+      include: {
+        lecture: {
+          include: {
+            section: {
+              include: {
+                course: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!attachment) {
+      return NextResponse.json({ error: "Attachment not found" }, { status: 404 });
+    }
+
+    // Security check: non-admin must only access published course/section/lecture attachments
+    if (session.role !== "ADMIN") {
+      const isLecturePublished = attachment.lecture.status?.toUpperCase() === "PUBLISHED";
+      const isSectionPublished = attachment.lecture.section.status?.toUpperCase() === "PUBLISHED";
+      const isCoursePublished = attachment.lecture.section.course.status?.toUpperCase() === "PUBLISHED";
+
+      if (!isLecturePublished || !isSectionPublished || !isCoursePublished) {
+        return NextResponse.json({ error: "Attachment not available" }, { status: 404 });
+      }
+    }
+
+    const fileType = attachment.fileType || detectFileType(attachment.title);
+    const filename = attachment.title.replace(/[\r\n\t"]/g, "_");
+
+    // 1. Handling Local Storage files
+    if (attachment.fileUrl.startsWith("local:")) {
+      const filePath = getSafeAttachmentPath(attachment.fileUrl);
+      if (!filePath) {
+        return NextResponse.json({ error: "Invalid attachment path" }, { status: 400 });
+      }
+
+      try {
+        const fileStat = await fsPromises.stat(filePath);
+        if (!fileStat.isFile()) {
+          return NextResponse.json({ error: "File not found" }, { status: 404 });
+        }
+
+        // If requesting raw text content for the in-app reader
+        if (wantContent && ["txt", "markdown", "code"].includes(fileType)) {
+          const text = await fsPromises.readFile(filePath, "utf8");
+          return NextResponse.json({
+            id: attachment.id,
+            title: attachment.title,
+            fileType,
+            content: text,
+          });
+        }
+
+        const buffer = await fsPromises.readFile(filePath);
+
+        let mimeType = "application/octet-stream";
+        if (fileType === "pdf") mimeType = "application/pdf";
+        else if (fileType === "txt") mimeType = "text/plain; charset=utf-8";
+        else if (fileType === "markdown") mimeType = "text/markdown; charset=utf-8";
+        else if (fileType === "code") mimeType = "text/plain; charset=utf-8";
+        else if (fileType === "image") mimeType = "image/png";
+
+        const disposition = wantDownload ? "attachment" : "inline";
+
+        return new NextResponse(buffer, {
+          headers: {
+            "Content-Type": mimeType,
+            "Content-Length": buffer.length.toString(),
+            "Content-Disposition": `${disposition}; filename="${encodeURIComponent(filename)}"`,
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-cache, no-store, must-revalidate",
+          },
+        });
+      } catch (err) {
+        console.error("Local file read error:", err);
+        return NextResponse.json({ error: "Could not read stored attachment file" }, { status: 404 });
+      }
+    }
+
+    // 2. Handling Remote / External URLs (e.g. Google Drive or External CDN)
+    let fetchUrl = attachment.fileUrl;
+    const driveId = extractGoogleDriveId(fetchUrl);
+    if (driveId) {
+      // Use drive direct download stream
+      fetchUrl = `https://drive.usercontent.google.com/download?id=${driveId}&export=download&confirm=t`;
+    }
+
+    // For in-app text content
+    if (wantContent && ["txt", "markdown", "code"].includes(fileType)) {
+      try {
+        const remoteRes = await fetch(fetchUrl);
+        if (remoteRes.ok) {
+          const text = await remoteRes.text();
+          return NextResponse.json({
+            id: attachment.id,
+            title: attachment.title,
+            fileType,
+            content: text,
+          });
+        }
+      } catch (err) {
+        console.error("Remote content fetch error:", err);
+      }
+    }
+
+    // Proxy the remote file stream with correct headers so the student can view inline
+    try {
+      const remoteRes = await fetch(fetchUrl);
+      if (!remoteRes.ok) {
+        return NextResponse.json({ error: "Remote resource unreachable" }, { status: 502 });
+      }
+
+      let mimeType = remoteRes.headers.get("content-type") || "application/octet-stream";
+      if (fileType === "pdf") mimeType = "application/pdf";
+      else if (fileType === "txt") mimeType = "text/plain; charset=utf-8";
+      else if (fileType === "markdown") mimeType = "text/markdown; charset=utf-8";
+
+      const disposition = wantDownload ? "attachment" : "inline";
+      const headers = new Headers();
+      headers.set("Content-Type", mimeType);
+      headers.set("Content-Disposition", `${disposition}; filename="${encodeURIComponent(filename)}"`);
+      headers.set("X-Content-Type-Options", "nosniff");
+      headers.set("Cache-Control", "private, no-cache, no-store, must-revalidate");
+
+      const len = remoteRes.headers.get("content-length");
+      if (len) headers.set("Content-Length", len);
+
+      return new NextResponse(remoteRes.body, { headers });
+    } catch (err) {
+      console.error("External file proxy error:", err);
+      return NextResponse.json({ error: "Failed to stream attachment" }, { status: 502 });
+    }
+  } catch (error) {
+    console.error("Attachment retrieval error:", error);
+    return NextResponse.json({ error: "Failed to fetch attachment" }, { status: 500 });
+  }
+}

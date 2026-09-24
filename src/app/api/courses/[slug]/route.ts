@@ -106,17 +106,35 @@ export async function GET(
           };
         }
 
+        // For privacy, mask Google Drive / direct video links for students
+        const isGoogleDriveOrDirect =
+          lecture.videoProvider === "google-drive" || lecture.videoProvider === "direct";
+        const maskedVideoUrl =
+          session.role !== "ADMIN" && isGoogleDriveOrDirect
+            ? `/api/video/${lecture.id}`
+            : lecture.videoUrl;
+        const maskedProvider =
+          session.role !== "ADMIN" && isGoogleDriveOrDirect
+            ? "direct"
+            : lecture.videoProvider;
+
+        // Mask attachment URLs to secure authenticated endpoint
+        const safeAttachments = lecture.attachments.map((att) => ({
+          ...att,
+          fileUrl: `/api/attachments/${att.id}`,
+        }));
+
         return {
           id: lecture.id,
           sectionId: lecture.sectionId,
           title: lecture.title,
           description: lecture.description,
-          videoProvider: lecture.videoProvider,
-          videoUrl: lecture.videoUrl,
+          videoProvider: maskedProvider,
+          videoUrl: maskedVideoUrl,
           duration: lecture.duration,
           sortOrder: lecture.sortOrder,
           status: lecture.status,
-          attachments: lecture.attachments,
+          attachments: safeAttachments,
           isBookmarked: bookmarkSet.has(lecture.id),
           progress: p
             ? {

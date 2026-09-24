@@ -1,0 +1,107 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/auth";
+import { extractGoogleDriveId } from "@/lib/video-providers";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(
+  req: Request,
+  { params }: { params: Promise<{ lectureId: string }> }
+) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { lectureId } = await params;
+
+  try {
+    const lecture = await prisma.lecture.findUnique({
+      where: { id: lectureId },
+      include: {
+        section: {
+          include: {
+            course: true,
+          },
+        },
+      },
+    });
+
+    if (!lecture) {
+      return NextResponse.json({ error: "Lecture not found" }, { status: 404 });
+    }
+
+    // Security: Student cannot access unpublished courses, sections, or lectures
+    if (session.role !== "ADMIN") {
+      const isLecturePub = lecture.status?.toUpperCase() === "PUBLISHED";
+      const isSectionPub = lecture.section.status?.toUpperCase() === "PUBLISHED";
+      const isCoursePub = lecture.section.course.status?.toUpperCase() === "PUBLISHED";
+
+      if (!isLecturePub || !isSectionPub || !isCoursePub) {
+        return NextResponse.json({ error: "Lecture not available" }, { status: 404 });
+      }
+    }
+
+    let sourceUrl = lecture.videoUrl;
+    if (!sourceUrl) {
+      return NextResponse.json({ error: "No video configured" }, { status: 404 });
+    }
+
+    // 1. Google Drive resolution
+    if (lecture.videoProvider === "google-drive") {
+      const fileId = extractGoogleDriveId(sourceUrl);
+      if (!fileId) {
+        return NextResponse.json({ error: "Invalid Google Drive video configuration" }, { status: 400 });
+      }
+      sourceUrl = `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t`;
+    }
+
+    // 2. Prepare request with client's Range header for video seeking
+    const clientRange = req.headers.get("range");
+    const fetchHeaders: Record<string, string> = {};
+    if (clientRange) {
+      fetchHeaders["Range"] = clientRange;
+    }
+
+    // Stream directly from target source without buffering huge video in memory
+    const remoteRes = await fetch(sourceUrl, {
+      method: "GET",
+      headers: fetchHeaders,
+    });
+
+    if (!remoteRes.ok && remoteRes.status !== 206) {
+      console.error(`Upstream video stream error from ${sourceUrl}: ${remoteRes.status} ${remoteRes.statusText}`);
+      return NextResponse.json(
+        { error: "Video source currently unreachable or permissions restricted" },
+        { status: 502 }
+      );
+    }
+
+    const responseHeaders = new Headers();
+    responseHeaders.set("Content-Type", remoteRes.headers.get("content-type") || "video/mp4");
+    responseHeaders.set("Accept-Ranges", "bytes");
+    responseHeaders.set("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    responseHeaders.set("X-Content-Type-Options", "nosniff");
+
+    const contentRange = remoteRes.headers.get("content-range");
+    if (contentRange) {
+      responseHeaders.set("Content-Range", contentRange);
+    }
+
+    const contentLength = remoteRes.headers.get("content-length");
+    if (contentLength) {
+      responseHeaders.set("Content-Length", contentLength);
+    }
+
+    const status = remoteRes.status === 206 ? 206 : 200;
+
+    return new NextResponse(remoteRes.body, {
+      status,
+      headers: responseHeaders,
+    });
+  } catch (error) {
+    console.error("Video proxy streaming error:", error);
+    return NextResponse.json({ error: "Internal video streaming error" }, { status: 500 });
+  }
+}

@@ -18,11 +18,14 @@ import {
   PanelRightOpen,
   Keyboard,
   ExternalLink,
+  Eye,
+  Paperclip,
 } from "lucide-react";
-import { CourseData, LectureItemData, SessionUser } from "@/lib/types";
+import { CourseData, LectureItemData, SessionUser, AttachmentData } from "@/lib/types";
 import { VideoPlayer } from "@/components/player/VideoPlayer";
 import { CourseSidebar } from "@/components/player/CourseSidebar";
 import { LectureNotes } from "@/components/player/LectureNotes";
+import { AttachmentViewerModal } from "@/components/player/AttachmentViewerModal";
 import { useToast } from "@/components/ui/Toast";
 
 interface LearnPlayerClientProps {
@@ -46,6 +49,7 @@ export function LearnPlayerClient({
   const [autoplayNext, setAutoplayNext] = useState(true);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [isTogglingBookmark, setIsTogglingBookmark] = useState(false);
+  const [viewingAttachment, setViewingAttachment] = useState<AttachmentData | null>(null);
 
   // Load course details and lectures
   useEffect(() => {
@@ -368,33 +372,73 @@ export function LearnPlayerClient({
 
                   {/* Lecture Study Material Attachments */}
                   {currentLecture.attachments && currentLecture.attachments.length > 0 && (
-                    <div className="space-y-3">
-                      <h4 className="text-xs font-mono font-medium text-zinc-400 uppercase tracking-wider">
-                        Study Materials & Resources
-                      </h4>
+                    <div className="space-y-3 pt-2">
+                      <div className="flex items-center gap-2 text-xs font-mono font-medium text-zinc-400 uppercase tracking-wider">
+                        <Paperclip className="w-3.5 h-3.5 text-violet-400" />
+                        <span>Study Materials & Attachments ({currentLecture.attachments.length})</span>
+                      </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {currentLecture.attachments.map((att) => (
-                          <a
-                            key={att.id}
-                            href={att.fileUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="flex items-center justify-between p-3 rounded-lg bg-zinc-900/50 border border-zinc-800 hover:border-violet-500/50 transition-colors group"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <Download className="w-4 h-4 text-violet-400 shrink-0" />
-                              <div className="min-w-0">
-                                <p className="text-xs font-medium text-zinc-200 group-hover:text-white truncate">
-                                  {att.title}
-                                </p>
-                                <span className="text-[10px] text-zinc-500 font-mono">
-                                  {att.fileSize || att.fileType.toUpperCase()}
-                                </span>
+                        {currentLecture.attachments.map((att) => {
+                          const isPdf = att.fileType.toLowerCase() === "pdf";
+                          const isText = ["txt", "log", "text", "markdown", "md", "code"].includes(att.fileType.toLowerCase());
+
+                          return (
+                            <div
+                              key={att.id}
+                              className="flex items-center justify-between p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 hover:border-violet-500/50 transition-all group shadow-sm"
+                            >
+                              <div
+                                onClick={() => setViewingAttachment(att)}
+                                className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
+                              >
+                                <div className="w-8 h-8 rounded-lg bg-zinc-800/80 border border-zinc-700/50 flex items-center justify-center shrink-0 group-hover:bg-violet-950/60 group-hover:border-violet-500/50 group-hover:text-violet-300 text-zinc-400 transition-colors">
+                                  {isPdf ? (
+                                    <FileText className="w-4 h-4 text-rose-400" />
+                                  ) : isText ? (
+                                    <FileText className="w-4 h-4 text-amber-400" />
+                                  ) : (
+                                    <Paperclip className="w-4 h-4 text-violet-400" />
+                                  )}
+                                </div>
+                                <div className="min-w-0 pr-2">
+                                  <p className="text-xs font-semibold text-zinc-200 group-hover:text-white truncate">
+                                    {att.title}
+                                  </p>
+                                  <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-mono mt-0.5">
+                                    <span className="uppercase font-semibold text-zinc-400">
+                                      {att.fileType}
+                                    </span>
+                                    {att.fileSize && (
+                                      <>
+                                        <span>•</span>
+                                        <span>{att.fileSize}</span>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingAttachment(att)}
+                                  className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-violet-600 hover:text-white text-zinc-300 text-xs font-medium flex items-center gap-1.5 transition-colors"
+                                  title="View Attachment In-App"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span className="hidden sm:inline">View</span>
+                                </button>
+                                <a
+                                  href={`/api/attachments/${att.id}?download=true`}
+                                  className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+                                  title="Download File"
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                </a>
                               </div>
                             </div>
-                            <ExternalLink className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 shrink-0" />
-                          </a>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -465,6 +509,12 @@ export function LearnPlayerClient({
           onCloseMobile={() => setIsSidebarOpen(false)}
         />
       </div>
+
+      {/* In-App Study Attachment Viewer */}
+      <AttachmentViewerModal
+        attachment={viewingAttachment}
+        onClose={() => setViewingAttachment(null)}
+      />
     </div>
   );
 }

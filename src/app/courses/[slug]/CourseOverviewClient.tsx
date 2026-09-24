@@ -15,6 +15,7 @@ import {
   Bookmark,
   Share2,
   Sparkles,
+  Paperclip,
 } from "lucide-react";
 import { CourseData, SessionUser } from "@/lib/types";
 import { formatDuration, formatTime } from "@/lib/utils";
@@ -257,59 +258,79 @@ export function CourseOverviewClient({
         </div>
 
         {/* Sections list */}
-        <div className="border border-zinc-800 rounded-xl overflow-hidden divide-y divide-zinc-800/80 bg-zinc-900/40">
+        {/* Sections list with distinct visual hierarchy */}
+        <div className="space-y-4">
           {course.sections?.map((section, sIdx) => {
             const isExpanded = openSections[section.id] !== false;
+            const totalSecLectures = section.lectures?.length || 0;
+            const completedCount = section.completedLectures || 0;
 
             return (
-              <div key={section.id} className="bg-zinc-950/40">
-                {/* Section Accordion Trigger */}
+              <div
+                key={section.id}
+                className="bg-zinc-900/70 border border-zinc-800 rounded-xl overflow-hidden shadow-sm transition-all"
+              >
+                {/* Distinct Section Header Banner */}
                 <button
                   type="button"
                   onClick={() => toggleSection(section.id)}
-                  className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-zinc-900/60 transition-colors"
+                  className="w-full px-5 py-4 bg-zinc-900/90 hover:bg-zinc-850/80 transition-colors flex items-center justify-between text-left group"
                 >
-                  <div className="flex items-center gap-3">
-                    {isExpanded ? (
-                      <ChevronDown className="w-4 h-4 text-zinc-400" />
-                    ) : (
-                      <ChevronRight className="w-4 h-4 text-zinc-400" />
-                    )}
-                    <div>
-                      <h3 className="text-sm font-semibold text-zinc-200">
-                        Section {sIdx + 1}: {section.title}
-                      </h3>
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="p-1 rounded-md bg-zinc-800/80 text-zinc-400 group-hover:text-zinc-200 transition-colors shrink-0">
+                      {isExpanded ? (
+                        <ChevronDown className="w-4 h-4" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-amber-400/90 bg-amber-950/40 border border-amber-800/30 px-2 py-0.5 rounded">
+                          SECTION {sIdx + 1}
+                        </span>
+                        <h3 className="text-sm sm:text-base font-bold text-zinc-100 truncate group-hover:text-amber-300 transition-colors">
+                          {section.title}
+                        </h3>
+                      </div>
+
                       {section.description && (
-                        <p className="text-xs text-zinc-500 mt-0.5">
+                        <p className="text-xs text-zinc-400 line-clamp-1">
                           {section.description}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 text-xs text-zinc-400 font-mono">
-                    <span>
-                      {section.completedLectures || 0}/{section.lectures.length} completed
+                  <div className="flex items-center gap-3 text-xs text-zinc-400 font-mono shrink-0 pl-2">
+                    <span className="hidden sm:inline bg-zinc-800/60 px-2 py-1 rounded text-zinc-300">
+                      {completedCount}/{totalSecLectures} completed
                     </span>
-                    <span>•</span>
+                    <span className="text-zinc-500">•</span>
                     <span>{formatDuration(section.totalDuration || 0)}</span>
                   </div>
                 </button>
 
-                {/* Section Lectures */}
+                {/* Section Lectures (indented child items) */}
                 {isExpanded && (
-                  <div className="border-t border-zinc-850/60 bg-zinc-900/20 divide-y divide-zinc-850/40">
-                    {section.lectures.map((lecture) => {
+                  <div className="border-t border-zinc-800/80 bg-zinc-950/60 p-2 sm:p-3 space-y-1.5">
+                    {section.lectures.map((lecture, lIdx) => {
                       const isDone = lecture.progress?.completed;
                       const hasStarted = (lecture.progress?.currentPosition || 0) > 0;
+                      const attCount = lecture.attachments?.length || 0;
 
                       return (
                         <Link
                           key={lecture.id}
                           href={`/learn/${course.slug}/${lecture.id}`}
-                          className="flex items-center justify-between px-6 py-3.5 hover:bg-zinc-900/80 transition-colors group"
+                          className="flex items-center justify-between px-3.5 py-3 rounded-lg bg-zinc-900/40 hover:bg-zinc-850/80 border border-zinc-850/60 hover:border-zinc-700/80 transition-all group"
                         >
                           <div className="flex items-center gap-3 min-w-0 pr-4">
+                            <span className="text-[11px] font-mono text-zinc-500 w-5 shrink-0">
+                              {lIdx + 1}.
+                            </span>
+
                             {/* Status Icon */}
                             <div className="shrink-0">
                               {isDone ? (
@@ -330,6 +351,16 @@ export function CourseOverviewClient({
                             >
                               {lecture.title}
                             </span>
+
+                            {attCount > 0 && (
+                              <span
+                                className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800/80 text-zinc-400 border border-zinc-700/50 shrink-0"
+                                title={`${attCount} study attachments`}
+                              >
+                                <Paperclip className="w-2.5 h-2.5" />
+                                <span>{attCount}</span>
+                              </span>
+                            )}
                           </div>
 
                           <div className="flex items-center gap-4 text-xs text-zinc-500 font-mono shrink-0">
