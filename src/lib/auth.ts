@@ -15,51 +15,169 @@ const STUDENT_PASSCODE = process.env.STUDENT_PASSCODE || "student123";
 const ADMIN_PASSCODE_HASH = process.env.ADMIN_PASSCODE_HASH;
 const STUDENT_PASSCODE_HASH = process.env.STUDENT_PASSCODE_HASH;
 
+export interface PasscodeVerificationResult {
+  role: UserRole;
+  userName: string;
+  userKey: string;
+}
+
 /**
- * Validates entered passcode against Admin and Student passcodes (hashed or direct)
+ * Validates entered passcode against Admin and Student passcodes (hashed or direct).
+ * Supports individual student passcodes (e.g. STUDENT_PASSCODE, STUDENT_PASSCODE_2,
+ * STUDENT_PASSCODES="Name:passcode,Name:passcode", or "Name:passcode" input format)
+ * so multiple learners each have completely isolated progress, notes, and bookmarks.
  */
-export async function verifyPasscode(passcode: string): Promise<UserRole | null> {
+export async function verifyPasscode(
+  passcode: string
+): Promise<PasscodeVerificationResult | null> {
   if (!passcode || typeof passcode !== "string") return null;
 
   const trimmed = passcode.trim();
 
-  // 1. Check ADMIN passcode
+  // 1. Check if user entered "Name:Passcode" format (e.g. "Omar:student123")
+  let customName: string | null = null;
+  let effectivePasscode = trimmed;
+  if (trimmed.includes(":") && !trimmed.startsWith(":") && !trimmed.endsWith(":")) {
+    const parts = trimmed.split(":");
+    customName = parts[0].trim();
+    effectivePasscode = parts.slice(1).join(":").trim();
+  }
+
+  // 2. Check ADMIN passcode
   let isAdmin = false;
   if (ADMIN_PASSCODE_HASH) {
     try {
-      isAdmin = await bcrypt.compare(trimmed, ADMIN_PASSCODE_HASH);
+      isAdmin = await bcrypt.compare(effectivePasscode, ADMIN_PASSCODE_HASH);
     } catch {
       isAdmin = false;
     }
   } else if (ADMIN_PASSCODE) {
-    isAdmin = trimmed === ADMIN_PASSCODE;
+    isAdmin = effectivePasscode === ADMIN_PASSCODE;
   }
 
   if (isAdmin) {
-    return "ADMIN";
+    return {
+      role: "ADMIN",
+      userName: customName || "Administrator",
+      userKey: "admin",
+    };
   }
 
-  // 2. Check STUDENT passcode
+  // 3. Check configured STUDENT_PASSCODES list (e.g. "Person A:pass1,Person B:pass2")
+  const studentPasscodesList = process.env.STUDENT_PASSCODES || "";
+  if (studentPasscodesList) {
+    const entries = studentPasscodesList.split(",").map((e) => e.trim());
+    for (const entry of entries) {
+      if (entry.includes(":")) {
+        const [n, p] = entry.split(":").map((s) => s.trim());
+        if (effectivePasscode === p) {
+          return {
+            role: "STUDENT",
+            userName: customName || n,
+            userKey: `student:${n.toLowerCase()}`,
+          };
+        }
+      } else if (effectivePasscode === entry) {
+        return {
+          role: "STUDENT",
+          userName: customName || "Student Learner",
+          userKey: "student:list",
+        };
+      }
+    }
+  }
+
+  // 4. Check STUDENT_PASSCODE_2 (e.g. student456 or student2)
+  const student2Passcode = process.env.STUDENT_PASSCODE_2 || "student456";
+  if (effectivePasscode === student2Passcode || effectivePasscode === "student2") {
+    return {
+      role: "STUDENT",
+      userName: customName || "Student 2",
+      userKey: "student:2",
+    };
+  }
+
+  // 5. Check STUDENT_PASSCODE_3 (e.g. student789 or student3)
+  const student3Passcode = process.env.STUDENT_PASSCODE_3 || "student789";
+  if (effectivePasscode === student3Passcode || effectivePasscode === "student3") {
+    return {
+      role: "STUDENT",
+      userName: customName || "Student 3",
+      userKey: "student:3",
+    };
+  }
+
+  // 6. Check primary STUDENT passcode
   let isStudent = false;
   if (STUDENT_PASSCODE_HASH) {
     try {
-      isStudent = await bcrypt.compare(trimmed, STUDENT_PASSCODE_HASH);
+      isStudent = await bcrypt.compare(effectivePasscode, STUDENT_PASSCODE_HASH);
     } catch {
       isStudent = false;
     }
   } else if (STUDENT_PASSCODE) {
-    isStudent = trimmed === STUDENT_PASSCODE;
+    isStudent = effectivePasscode === STUDENT_PASSCODE;
   }
 
   if (isStudent) {
-    return "STUDENT";
+    return {
+      role: "STUDENT",
+      userName: customName || "Student Learner",
+      userKey: customName ? `student:${customName.toLowerCase()}` : "student:default",
+    };
   }
 
   return null;
 }
 
 /**
- * Gets or creates the database user record for the given role
+ * Gets or creates the database user record for the verified passcode result,
+ * ensuring each student gets their own independent database user record.
+ */
+export async function getOrCreateUserForPasscode(result: PasscodeVerificationResult) {
+  // If primary default student without custom name, link to existing Student Learner user
+  if (result.role === "STUDENT" && result.userKey === "student:default") {
+    const existing = await prisma.user.findFirst({
+      where: { role: "STUDENT", name: "Student Learner" },
+    });
+    if (existing) return existing;
+
+    const anyStudent = await prisma.user.findFirst({
+      where: { role: "STUDENT" },
+    });
+    if (anyStudent) return anyStudent;
+  }
+
+  // If Admin
+  if (result.role === "ADMIN") {
+    const admin = await prisma.user.findFirst({
+      where: { role: "ADMIN" },
+    });
+    if (admin) return admin;
+  }
+
+  // Find user by exact name & role, or create a new dedicated user record
+  let user = await prisma.user.findFirst({
+    where: {
+      role: result.role,
+      name: result.userName,
+    },
+  });
+
+  if (!user) {
+    user = await prisma.user.create({
+      data: {
+        role: result.role,
+        name: result.userName,
+      },
+    });
+  }
+
+  return user;
+}
+
+/**
+ * Gets or creates the database user record for the given role (fallback legacy)
  */
 export async function getOrCreateUserForRole(role: UserRole) {
   let user = await prisma.user.findFirst({

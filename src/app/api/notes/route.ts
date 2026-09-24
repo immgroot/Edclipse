@@ -39,7 +39,14 @@ export async function GET(req: Request) {
       },
     });
 
-    return NextResponse.json({ notes });
+    return NextResponse.json(
+      { notes },
+      {
+        headers: {
+          "Cache-Control": "private, no-cache, no-store, max-age=0, must-revalidate",
+        },
+      }
+    );
   } catch (error) {
     console.error("Notes get error:", error);
     return NextResponse.json({ error: "Failed to fetch notes" }, { status: 500 });

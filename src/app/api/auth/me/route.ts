@@ -7,8 +7,15 @@ export async function GET() {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }
 
-  return NextResponse.json({
-    authenticated: true,
-    user: session,
-  });
+  return NextResponse.json(
+    {
+      authenticated: true,
+      user: session,
+    },
+    {
+      headers: {
+        "Cache-Control": "private, no-cache, no-store, max-age=0, must-revalidate",
+      },
+    }
+  );
 }

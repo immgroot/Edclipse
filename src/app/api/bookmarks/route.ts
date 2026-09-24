@@ -40,7 +40,14 @@ export async function GET() {
       },
     });
 
-    return NextResponse.json({ bookmarks });
+    return NextResponse.json(
+      { bookmarks },
+      {
+        headers: {
+          "Cache-Control": "private, no-cache, no-store, max-age=0, must-revalidate",
+        },
+      }
+    );
   } catch (error) {
     console.error("Bookmarks fetch error:", error);
     return NextResponse.json({ error: "Failed to fetch bookmarks" }, { status: 500 });

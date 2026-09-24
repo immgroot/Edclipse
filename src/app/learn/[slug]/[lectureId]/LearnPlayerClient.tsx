@@ -179,138 +179,237 @@ export function LearnPlayerClient({
     );
   }
 
-  return (
-    <div className="flex-1 flex flex-col h-screen overflow-hidden">
-      {/* 1. Player Top Bar */}
-      <header className="h-14 border-b border-zinc-800 bg-zinc-950 px-4 sm:px-6 flex items-center justify-between shrink-0 select-none">
-        {/* Left: Back Link & Course Title */}
-        <div className="flex items-center gap-4 min-w-0">
-          <Link
-            href={`/courses/${slug}`}
-            className="flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-100 transition-colors shrink-0"
-            title="Back to syllabus"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">Course Syllabus</span>
-          </Link>
+    // Check if current lecture is completed
+    const isLectureDone = Boolean(currentLecture.progress?.completed);
 
-          <span className="text-zinc-700 hidden sm:inline">|</span>
+    const handleMarkLectureDone = async () => {
+      if (isLectureDone || !course || !currentLecture) return;
+      try {
+        const res = await fetch("/api/progress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            lectureId: currentLecture.id,
+            currentPosition: Math.floor(currentLecture.duration || 100),
+            duration: Math.floor(currentLecture.duration || 100),
+            completed: true,
+          }),
+        });
+        if (res.ok) {
+          success("Lecture marked as completed!");
+          setCourse((prev) => {
+            if (!prev || !prev.sections) return prev;
+            return {
+              ...prev,
+              sections: prev.sections.map((sec) => ({
+                ...sec,
+                lectures: sec.lectures.map((lec) => {
+                  if (lec.id === currentLecture.id) {
+                    return {
+                      ...lec,
+                      progress: {
+                        ...(lec.progress || {
+                          currentPosition: 0,
+                          duration: lec.duration,
+                          lastWatchedAt: new Date().toISOString(),
+                        }),
+                        completed: true,
+                      },
+                    };
+                  }
+                  return lec;
+                }),
+              })),
+            };
+          });
+        }
+      } catch {
+        error("Failed to mark lecture as completed");
+      }
+    };
 
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs font-semibold text-zinc-200 truncate">
-              {course.title}
-            </span>
+    return (
+      <div className="flex-1 flex flex-col min-h-screen bg-[#09090b]">
+        {/* 1. Player Top Bar */}
+        <header className="sticky top-0 z-30 h-14 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between shrink-0 select-none">
+          {/* Left: Back Link & Course Title */}
+          <div className="flex items-center gap-4 min-w-0">
+            <Link
+              href={`/courses/${slug}`}
+              className="flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-100 transition-colors shrink-0"
+              title="Back to syllabus"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">Course Syllabus</span>
+            </Link>
+
+            <span className="text-zinc-700 hidden sm:inline">|</span>
+
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-semibold text-zinc-200 truncate">
+                {course.title}
+              </span>
+            </div>
           </div>
-        </div>
 
-        {/* Right: Autoplay toggle & Sidebar toggle */}
-        <div className="flex items-center gap-3 shrink-0">
-          {/* Autoplay Next Switch */}
-          <label className="hidden sm:flex items-center gap-2 text-xs text-zinc-400 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={autoplayNext}
-              onChange={(e) => setAutoplayNext(e.target.checked)}
-              className="w-3.5 h-3.5 rounded border-zinc-700 bg-zinc-800 text-violet-600 accent-violet-600"
-            />
-            <span>Autoplay next</span>
-          </label>
-
-          {/* Toggle Sidebar */}
-          <button
-            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 transition-colors"
-            title={isSidebarOpen ? "Collapse course sidebar" : "Expand course sidebar"}
-          >
-            {isSidebarOpen ? (
-              <PanelRightClose className="w-4 h-4" />
-            ) : (
-              <PanelRightOpen className="w-4 h-4" />
-            )}
-            <span className="hidden md:inline">
-              {isSidebarOpen ? "Hide Content" : "Course Content"}
-            </span>
-          </button>
-        </div>
-      </header>
-
-      {/* 2. Main Body: Left Video/Content Area + Right CourseSidebar */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Left: Video & Tabs scrollable area */}
-        <div className="flex-1 overflow-y-auto flex flex-col">
-          {/* Video Player Container */}
-          <div className="w-full bg-black/90 p-2 sm:p-4 lg:p-6 flex justify-center">
-            <div className="w-full max-w-5xl">
-              <VideoPlayer
-                key={currentLecture.id}
-                provider={currentLecture.videoProvider}
-                videoUrl={currentLecture.videoUrl}
-                thumbnailUrl={currentLecture.thumbnailUrl}
-                lectureId={currentLecture.id}
-                lectureTitle={currentLecture.title}
-                initialProgress={currentLecture.progress}
-                duration={currentLecture.duration}
-                autoplayNext={autoplayNext}
-                onNextLecture={handleNextLecture}
+          {/* Right: Autoplay toggle & Sidebar toggle */}
+          <div className="flex items-center gap-3 shrink-0">
+            {/* Autoplay Next Switch */}
+            <label className="hidden sm:flex items-center gap-2 text-xs text-zinc-400 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={autoplayNext}
+                onChange={(e) => setAutoplayNext(e.target.checked)}
+                className="w-3.5 h-3.5 rounded border-zinc-700 bg-zinc-800 text-violet-600 accent-violet-600"
               />
-            </div>
+              <span>Autoplay next</span>
+            </label>
+
+            {/* Toggle Sidebar */}
+            <button
+              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 transition-colors"
+              title={isSidebarOpen ? "Collapse course sidebar" : "Expand course sidebar"}
+            >
+              {isSidebarOpen ? (
+                <PanelRightClose className="w-4 h-4" />
+              ) : (
+                <PanelRightOpen className="w-4 h-4" />
+              )}
+              <span className="hidden md:inline">
+                {isSidebarOpen ? "Hide Content" : "Course Content"}
+              </span>
+            </button>
           </div>
+        </header>
 
-          {/* Lecture Controls & Metadata Header */}
-          <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-800">
-              <div className="space-y-1">
-                <span className="text-xs font-mono text-violet-400">
-                  {currentItem?.sectionTitle}
-                </span>
-                <h1 className="text-lg sm:text-xl font-bold text-zinc-100">
-                  {currentLecture.title}
-                </h1>
-              </div>
-
-              {/* Action Buttons: Prev, Bookmark, Next */}
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  onClick={handlePrevLecture}
-                  disabled={!prevLecture}
-                  className="flex items-center gap-1 px-3 py-2 text-xs font-medium text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 rounded-lg transition-colors disabled:opacity-30 disabled:pointer-events-none"
-                  title={prevLecture ? `Previous: ${prevLecture.title}` : "First lecture"}
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span className="hidden sm:inline">Previous</span>
-                </button>
-
-                <button
-                  onClick={handleToggleBookmark}
-                  disabled={isTogglingBookmark}
-                  className={`flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border transition-colors ${
-                    isBookmarked
-                      ? "bg-amber-950/40 border-amber-600/40 text-amber-300 hover:bg-amber-950/60"
-                      : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200"
-                  }`}
-                  title={isBookmarked ? "Remove bookmark" : "Bookmark this lecture"}
-                >
-                  <Bookmark
-                    className={`w-3.5 h-3.5 ${
-                      isBookmarked ? "fill-amber-400 text-amber-400" : ""
-                    }`}
-                  />
-                  <span className="hidden sm:inline">
-                    {isBookmarked ? "Bookmarked" : "Bookmark"}
-                  </span>
-                </button>
-
-                <button
-                  onClick={handleNextLecture}
-                  disabled={!nextLecture}
-                  className="flex items-center gap-1 px-3 py-2 text-xs font-medium text-white bg-violet-600 hover:bg-violet-500 rounded-lg shadow-md transition-colors disabled:opacity-30 disabled:pointer-events-none"
-                  title={nextLecture ? `Next: ${nextLecture.title}` : "Course finished"}
-                >
-                  <span>Next</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+        {/* 2. Main Two-Column Body: Left Content + Sticky Right Sidebar */}
+        <div className="flex-1 flex flex-col lg:flex-row min-h-0 w-full relative">
+          {/* Left Column: Video & Tabs area */}
+          <div className="flex-1 flex flex-col min-w-0">
+            {/* Video Player Container */}
+            <div className="w-full bg-black/95 p-2 sm:p-4 lg:p-6 flex justify-center">
+              <div className="w-full max-w-5xl">
+                <VideoPlayer
+                  key={currentLecture.id}
+                  provider={currentLecture.videoProvider}
+                  videoUrl={currentLecture.videoUrl}
+                  thumbnailUrl={currentLecture.thumbnailUrl}
+                  lectureId={currentLecture.id}
+                  lectureTitle={currentLecture.title}
+                  initialProgress={currentLecture.progress}
+                  duration={currentLecture.duration}
+                  autoplayNext={autoplayNext}
+                  onNextLecture={handleNextLecture}
+                  attachments={currentLecture.attachments || []}
+                  onProgressUpdate={(pos, dur, comp) => {
+                    if (comp) {
+                      setCourse((prev) => {
+                        if (!prev || !prev.sections) return prev;
+                        return {
+                          ...prev,
+                          sections: prev.sections.map((sec) => ({
+                            ...sec,
+                            lectures: sec.lectures.map((lec) => {
+                              if (lec.id === currentLecture.id) {
+                                return {
+                                  ...lec,
+                                  progress: {
+                                    ...(lec.progress || {
+                                      currentPosition: pos,
+                                      duration: dur,
+                                      lastWatchedAt: new Date().toISOString(),
+                                    }),
+                                    completed: true,
+                                  },
+                                };
+                              }
+                              return lec;
+                            }),
+                          })),
+                        };
+                      });
+                    }
+                  }}
+                />
               </div>
             </div>
+
+            {/* Lecture Controls & Metadata Header */}
+            <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-800">
+                <div className="space-y-1">
+                  <span className="text-xs font-mono text-violet-400">
+                    {currentItem?.sectionTitle}
+                  </span>
+                  <h1 className="text-lg sm:text-xl font-bold text-zinc-100">
+                    {currentLecture.title}
+                  </h1>
+                </div>
+
+                {/* Action Buttons: Mark as Done, Prev, Bookmark, Next */}
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  {/* ONE-WAY Mark as Done Button */}
+                  <button
+                    type="button"
+                    onClick={handleMarkLectureDone}
+                    disabled={isLectureDone}
+                    className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border transition-all ${
+                      isLectureDone
+                        ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 cursor-default"
+                        : "bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200 active:scale-95 cursor-pointer"
+                    }`}
+                    title={
+                      isLectureDone
+                        ? "Lecture is marked as completed (Permanent)"
+                        : "Mark this lecture as completed"
+                    }
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>{isLectureDone ? "✓ Completed" : "Mark as Done"}</span>
+                  </button>
+
+                  <button
+                    onClick={handlePrevLecture}
+                    disabled={!prevLecture}
+                    className="flex items-center gap-1 px-3 py-2 text-xs font-medium text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 rounded-lg transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                    title={prevLecture ? `Previous: ${prevLecture.title}` : "First lecture"}
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span className="hidden sm:inline">Previous</span>
+                  </button>
+
+                  <button
+                    onClick={handleToggleBookmark}
+                    disabled={isTogglingBookmark}
+                    className={`flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border transition-colors ${
+                      isBookmarked
+                        ? "bg-amber-950/40 border-amber-600/40 text-amber-300 hover:bg-amber-950/60"
+                        : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                    }`}
+                    title={isBookmarked ? "Remove bookmark" : "Bookmark this lecture"}
+                  >
+                    <Bookmark
+                      className={`w-3.5 h-3.5 ${
+                        isBookmarked ? "fill-amber-400 text-amber-400" : ""
+                      }`}
+                    />
+                    <span className="hidden sm:inline">
+                      {isBookmarked ? "Bookmarked" : "Bookmark"}
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={handleNextLecture}
+                    disabled={!nextLecture}
+                    className="flex items-center gap-1 px-3 py-2 text-xs font-medium text-white bg-violet-600 hover:bg-violet-500 rounded-lg shadow-md transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                    title={nextLecture ? `Next: ${nextLecture.title}` : "Course finished"}
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
 
             {/* Below-Player Content Tabs */}
             <div className="space-y-6">

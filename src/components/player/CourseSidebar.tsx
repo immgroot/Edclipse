@@ -77,8 +77,10 @@ export function CourseSidebar({
 
       {/* Sidebar Panel */}
       <aside
-        className={`fixed lg:static top-0 right-0 bottom-0 z-50 lg:z-10 w-80 sm:w-96 lg:w-80 xl:w-96 bg-zinc-950 border-l border-zinc-800 flex flex-col transition-transform duration-300 ease-in-out shrink-0 h-full ${
-          isOpen ? "translate-x-0" : "translate-x-full lg:translate-x-0"
+        className={`bg-zinc-950 border-l border-zinc-800 flex flex-col shrink-0 transition-all duration-300 z-50 ${
+          isOpen
+            ? "fixed inset-y-0 right-0 w-80 sm:w-96 lg:sticky lg:top-14 lg:z-20 lg:h-[calc(100vh-3.5rem)] lg:max-h-[calc(100vh-3.5rem)] lg:w-80 xl:w-96 shadow-2xl lg:shadow-none translate-x-0"
+            : "fixed inset-y-0 right-0 w-80 sm:w-96 translate-x-full lg:hidden"
         }`}
       >
         {/* Header */}

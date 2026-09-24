@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { verifyPasscode, getOrCreateUserForRole, setSessionCookie } from "@/lib/auth";
+import { verifyPasscode, getOrCreateUserForPasscode, setSessionCookie } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
@@ -13,31 +13,32 @@ export async function POST(req: Request) {
       );
     }
 
-    const role = await verifyPasscode(passcode);
+    const verification = await verifyPasscode(passcode);
 
-    if (!role) {
+    if (!verification) {
       return NextResponse.json(
         { error: "Incorrect passcode." },
         { status: 401 }
       );
     }
 
-    // Get or create database user for this role
-    const user = await getOrCreateUserForRole(role);
+    // Get or create dedicated database user for this passcode/learner
+    const user = await getOrCreateUserForPasscode(verification);
 
     // Set secure HTTP-only session cookie
     await setSessionCookie({
       userId: user.id,
-      role,
-      name: user.name || (role === "ADMIN" ? "Administrator" : "Student"),
+      role: verification.role,
+      name: user.name || (verification.role === "ADMIN" ? "Administrator" : "Student"),
     });
 
-    const redirectTo = role === "ADMIN" ? "/admin" : "/";
+    const redirectTo = verification.role === "ADMIN" ? "/admin" : "/";
 
     return NextResponse.json({
       success: true,
-      role,
+      role: verification.role,
       redirectTo,
+      userName: user.name,
     });
   } catch (error) {
     console.error("Login error:", error);

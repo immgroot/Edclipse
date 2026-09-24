@@ -81,7 +81,8 @@ export async function GET(
     const responseHeaders = new Headers();
     responseHeaders.set("Content-Type", remoteRes.headers.get("content-type") || "video/mp4");
     responseHeaders.set("Accept-Ranges", "bytes");
-    responseHeaders.set("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    responseHeaders.set("Content-Disposition", "inline");
+    responseHeaders.set("Cache-Control", "private, no-cache, no-store, max-age=0, must-revalidate");
     responseHeaders.set("X-Content-Type-Options", "nosniff");
 
     const contentRange = remoteRes.headers.get("content-range");
