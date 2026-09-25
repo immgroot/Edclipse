@@ -45,7 +45,11 @@ export async function middleware(req: NextRequest) {
   }
 
   // Public unauthenticated pages
-  if (pathname === "/pending-approval") {
+  if (
+    pathname === "/pending-approval" ||
+    pathname === "/account-status" ||
+    pathname === "/verify-email"
+  ) {
     return NextResponse.next();
   }
 
@@ -55,7 +59,7 @@ export async function middleware(req: NextRequest) {
   if (pathname === "/login" || pathname === "/register") {
     if (session) {
       if (session.status === "PENDING") {
-        return NextResponse.redirect(new URL("/pending-approval", req.url));
+        return NextResponse.redirect(new URL("/account-status", req.url));
       }
       if (session.role === "ADMIN") {
         return NextResponse.redirect(new URL("/admin", req.url));
@@ -106,7 +110,7 @@ export async function middleware(req: NextRequest) {
         { status: 403 }
       );
     }
-    return NextResponse.redirect(new URL("/pending-approval", req.url));
+    return NextResponse.redirect(new URL("/account-status", req.url));
   }
 
   return NextResponse.next();

@@ -24,7 +24,7 @@ export async function sendEmail({ to, subject, html, text }: EmailPayload): Prom
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: process.env.EMAIL_FROM || "Edclipse <noreply@edclipse.com>",
+          from: process.env.EMAIL_FROM || "Edclipse <onboarding@resend.dev>",
           to,
           subject,
           html,

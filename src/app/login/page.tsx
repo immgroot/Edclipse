@@ -70,6 +70,14 @@ function LoginContent() {
           return;
         }
 
+        if (
+          data.status &&
+          ["UNVERIFIED", "PENDING", "REJECTED", "SUSPENDED"].includes(data.status)
+        ) {
+          router.push(data.redirectTo || "/account-status");
+          return;
+        }
+
         setErrorStatus(data.status || null);
         setErrorMessage(data.error || "Invalid email or password.");
         setIsLoading(false);

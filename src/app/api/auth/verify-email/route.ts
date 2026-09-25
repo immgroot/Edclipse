@@ -61,12 +61,27 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json({
+    const { signStatusToken, maskEmail } = await import("@/lib/tokens");
+    const statusToken = await signStatusToken(result.user.id, result.user.email || "");
+    const masked = maskEmail(result.user.email);
+
+    const response = NextResponse.json({
       success: true,
       status: "PENDING",
+      maskedEmail: masked,
       message:
-        "Your email has been successfully verified! Your account is now pending administrator review. You will receive an email once approved.",
+        "Your email has been verified successfully. Your Edclipse access request is now waiting for administrator approval.",
     });
+
+    response.cookies.set("edclipse_account_status_token", statusToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 7 * 24 * 60 * 60,
+    });
+
+    return response;
   } catch (error) {
     console.error("Verify email error:", error);
     return NextResponse.json(

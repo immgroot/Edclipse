@@ -5,18 +5,19 @@ import React from "react";
 interface EdclipseIconProps {
   size?: number | string;
   className?: string;
-  variant?: "dark" | "light" | "accent";
+  variant?: "dark" | "light" | "appIcon";
 }
 
 /**
- * Clean, minimal vector icon mark for EDCLIPSE:
- * An illuminated celestial eclipse crescent subtly defining a geometric "E"
- * through negative space and clean modern arcs.
+ * Approved EDCLIPSE Logo Mark:
+ * An eclipsed celestial disk with a luminous crescent corona on the upper-left,
+ * embedding three horizontal capsule bars inside that form the iconic geometric "E".
+ * Based directly on approved reference media_1790356024099.jpg.
  */
 export function EdclipseIcon({
   size = 32,
   className = "",
-  variant = "accent",
+  variant = "dark",
 }: EdclipseIconProps) {
   const dimension = typeof size === "number" ? `${size}px` : size;
 
@@ -31,126 +32,128 @@ export function EdclipseIcon({
       aria-label="Edclipse logo mark"
     >
       <defs>
-        {/* Subtle luminous outer glow */}
+        {/* Soft atmospheric cosmic glow */}
         <radialGradient
-          id="edclipse-glow"
-          cx="50%"
-          cy="50%"
-          r="50%"
+          id="edclipse-outer-glow"
+          cx="40%"
+          cy="35%"
+          r="60%"
           fx="35%"
           fy="30%"
         >
-          <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.4" />
-          <stop offset="70%" stopColor="#6366f1" stopOpacity="0.1" />
+          <stop offset="0%" stopColor="#c084fc" stopOpacity="0.45" />
+          <stop offset="40%" stopColor="#8b5cf6" stopOpacity="0.25" />
+          <stop offset="80%" stopColor="#6366f1" stopOpacity="0.08" />
           <stop offset="100%" stopColor="#4f46e5" stopOpacity="0" />
         </radialGradient>
 
-        {/* Luminous violet-indigo eclipse crescent */}
+        {/* Luminous corona crescent gradient */}
         <linearGradient
-          id="crescent-gradient"
-          x1="10%"
-          y1="10%"
-          x2="90%"
-          y2="90%"
-          gradientUnits="userSpaceOnUse"
+          id="edclipse-crescent-rim"
+          x1="15%"
+          y1="80%"
+          x2="85%"
+          y2="15%"
         >
-          <stop offset="0%" stopColor="#c084fc" />
-          <stop offset="45%" stopColor="#8b5cf6" />
-          <stop offset="100%" stopColor="#6366f1" />
+          <stop offset="0%" stopColor="#6366f1" stopOpacity="0.2" />
+          <stop offset="35%" stopColor="#8b5cf6" />
+          <stop offset="70%" stopColor="#c084fc" />
+          <stop offset="95%" stopColor="#ffffff" />
         </linearGradient>
 
-        {/* Inner eclipse dark body */}
+        {/* Deep celestial body gradient */}
         <linearGradient
-          id="core-dark"
+          id="edclipse-disk-body"
           x1="20%"
           y1="20%"
-          x2="80%"
-          y2="80%"
-          gradientUnits="userSpaceOnUse"
+          x2="85%"
+          y2="85%"
         >
-          <stop offset="0%" stopColor="#1e1b2e" />
-          <stop offset="100%" stopColor="#09090b" />
-        </linearGradient>
-
-        {/* Light variant gradient */}
-        <linearGradient id="light-accent" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#6366f1" />
-          <stop offset="100%" stopColor="#4f46e5" />
+          <stop offset="0%" stopColor="#141522" />
+          <stop offset="100%" stopColor="#08090f" />
         </linearGradient>
       </defs>
 
-      {/* Ambient background glow ring */}
-      <circle cx="50" cy="50" r="46" fill="url(#edclipse-glow)" />
+      {/* App-icon rounded rectangle backdrop if appIcon variant */}
+      {variant === "appIcon" && (
+        <rect width="100" height="100" rx="22" fill="#0b0c14" />
+      )}
 
-      {/* Main outer ring / crescent arc (representing the eclipse illumination) */}
+      {/* Outer ambient glow halo */}
+      <circle cx="50" cy="50" r="46" fill="url(#edclipse-outer-glow)" />
+
+      {/* Subtle outer orbit ring */}
       <circle
         cx="50"
         cy="50"
-        r="42"
-        stroke={variant === "light" ? "url(#light-accent)" : "url(#crescent-gradient)"}
-        strokeWidth="4"
+        r="42.5"
+        stroke="#8b5cf6"
+        strokeWidth="1"
+        strokeOpacity="0.3"
+      />
+
+      {/* Brilliant crescent corona on upper-left edge */}
+      <path
+        d="M 12 60 A 42.5 42.5 0 0 1 84 22"
+        stroke="url(#edclipse-crescent-rim)"
+        strokeWidth="3.2"
         strokeLinecap="round"
-        className="opacity-95"
       />
 
-      {/* Inner celestial dark core */}
-      <circle cx="50" cy="50" r="38" fill="url(#core-dark)" />
+      {/* Primary celestial eclipse dark disk */}
+      <circle
+        cx="50"
+        cy="50"
+        r="40"
+        fill={variant === "light" ? "#12131c" : "url(#edclipse-disk-body)"}
+      />
 
-      {/* Geometric "E" embedded seamlessly within the eclipse aperture */}
-      {/* Vertical spine */}
+      {/* The 3 iconic horizontal bars forming the geometric 'E' rays */}
+      {/* Top horizontal capsule bar */}
       <rect
-        x="34"
-        y="28"
-        width="6"
-        height="44"
-        rx="3"
-        fill={variant === "light" ? "#4f46e5" : "#e0e7ff"}
+        x="36"
+        y="33.5"
+        width="38"
+        height="7.5"
+        rx="3.75"
+        fill="#ffffff"
       />
 
-      {/* Top horizontal crescent bar */}
+      {/* Middle horizontal capsule bar (indented on left) */}
       <rect
-        x="34"
-        y="28"
-        width="32"
-        height="6"
-        rx="3"
-        fill={variant === "light" ? "#4f46e5" : "#e0e7ff"}
+        x="47.5"
+        y="46.25"
+        width="26.5"
+        height="7.5"
+        rx="3.75"
+        fill="#ffffff"
       />
 
-      {/* Middle horizontal bar (aligned with cosmic horizon) */}
+      {/* Bottom horizontal capsule bar */}
       <rect
-        x="34"
-        y="47"
-        width="22"
-        height="6"
-        rx="3"
-        fill={variant === "light" ? "#6366f1" : "url(#crescent-gradient)"}
+        x="36"
+        y="59"
+        width="38"
+        height="7.5"
+        rx="3.75"
+        fill="#ffffff"
       />
 
-      {/* Bottom horizontal crescent bar */}
-      <rect
-        x="34"
-        y="66"
-        width="32"
-        height="6"
-        rx="3"
-        fill={variant === "light" ? "#4f46e5" : "#e0e7ff"}
-      />
-
-      {/* Luminous corona star point on the upper crescent edge */}
-      <circle cx="78" cy="24" r="3.5" fill="#f8fafc" />
-      <circle cx="78" cy="24" r="7" fill="#c084fc" opacity="0.4" />
+      {/* Atmospheric eclipse sparkle on crescent rim */}
+      <circle cx="28" cy="23" r="2" fill="#ffffff" />
+      <circle cx="28" cy="23" r="4.5" fill="#c084fc" opacity="0.5" />
     </svg>
   );
 }
 
 interface EdclipseLogoProps {
-  size?: "sm" | "md" | "lg" | number;
+  size?: "sm" | "md" | "lg" | "xl" | number;
   showTagline?: boolean;
   taglineText?: string;
   subtitle?: string;
   className?: string;
   iconOnly?: boolean;
+  variant?: "dark" | "light";
 }
 
 export function EdclipseLogo({
@@ -160,47 +163,55 @@ export function EdclipseLogo({
   subtitle,
   className = "",
   iconOnly = false,
+  variant = "dark",
 }: EdclipseLogoProps) {
-  let iconSize = 32;
-  let textClass = "text-base";
-  let subClass = "text-[10px]";
+  let iconSize = 34;
+  let textClass = "text-lg";
+  let subClass = "text-[11px]";
 
   if (size === "sm") {
-    iconSize = 24;
-    textClass = "text-sm";
-    subClass = "text-[9px]";
+    iconSize = 26;
+    textClass = "text-base";
+    subClass = "text-[10px]";
   } else if (size === "lg") {
     iconSize = 44;
-    textClass = "text-xl";
+    textClass = "text-2xl";
     subClass = "text-xs";
+  } else if (size === "xl") {
+    iconSize = 56;
+    textClass = "text-3xl";
+    subClass = "text-sm";
   } else if (typeof size === "number") {
     iconSize = size;
   }
 
+  const textColor = variant === "light" ? "text-zinc-900" : "text-white";
+  const taglineColor = variant === "light" ? "text-zinc-500" : "text-zinc-400";
+
   return (
     <div className={`flex items-center gap-3 ${className}`}>
-      <div className="relative flex items-center justify-center">
-        <EdclipseIcon size={iconSize} />
+      <div className="relative flex items-center justify-center shrink-0">
+        <EdclipseIcon size={iconSize} variant={variant} />
       </div>
 
       {!iconOnly && (
-        <div className="flex flex-col">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-col select-none">
+          <div className="flex items-center gap-2">
             <span
-              className={`font-extrabold tracking-wider text-zinc-100 uppercase ${textClass} font-sans`}
+              className={`font-bold tracking-tight ${textColor} ${textClass} font-sans leading-none`}
             >
-              EDCLIPSE
+              Edclipse
             </span>
           </div>
 
           {subtitle ? (
             <span
-              className={`font-mono text-violet-400 font-semibold uppercase tracking-widest ${subClass}`}
+              className={`font-mono text-violet-400 font-semibold uppercase tracking-widest mt-1 ${subClass}`}
             >
               {subtitle}
             </span>
           ) : showTagline ? (
-            <span className={`text-zinc-400 font-normal leading-tight ${subClass}`}>
+            <span className={`${taglineColor} font-normal leading-tight mt-1 ${subClass}`}>
               {taglineText}
             </span>
           ) : null}

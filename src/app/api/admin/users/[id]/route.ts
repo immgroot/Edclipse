@@ -12,6 +12,7 @@ import {
   sendAccountRejectedEmail,
   sendAccountSuspendedEmail,
 } from "@/lib/email";
+import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -319,4 +320,111 @@ export async function PATCH(
       membershipDetails: membership,
     },
   });
+}
+
+export async function DELETE(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    // 1. Authenticate admin
+    const { user: admin, error } = await requireAdmin();
+    if (error || !admin) {
+      return NextResponse.json(
+        { error: "Unauthorized access. Administrator privileges required." },
+        { status: 401 }
+      );
+    }
+
+    // 2. Rate limit
+    const ip = getClientIp(req);
+    const rl = await rateLimit(`admin_delete:${ip}`, RATE_LIMIT_CONFIGS.adminMutation);
+    if (!rl.success) {
+      return NextResponse.json(
+        { error: "Rate limit exceeded. Please wait a few moments." },
+        { status: 429 }
+      );
+    }
+
+    const { id } = await params;
+
+    // 3. Prevent self-deletion
+    if (admin.id === id) {
+      return NextResponse.json(
+        { error: "You cannot delete your own administrator account." },
+        { status: 400 }
+      );
+    }
+
+    // 4. Check user exists
+    const targetUser = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, email: true, name: true, role: true },
+    });
+
+    if (!targetUser) {
+      return NextResponse.json({ error: "User not found." }, { status: 404 });
+    }
+
+    // 5. Validate strict confirmation
+    const body = await req.json().catch(() => ({}));
+    if (body.confirmation !== "DELETE") {
+      return NextResponse.json(
+        { error: "Confirmation failed. You must type 'DELETE' exactly to confirm permanent deletion." },
+        { status: 400 }
+      );
+    }
+
+    // 6. Record immutable permanent audit log
+    await prisma.auditLog.create({
+      data: {
+        action: "USER_DELETED_PERMANENTLY",
+        adminId: admin.id,
+        userId: null,
+        metadata: JSON.stringify({
+          deletedUserId: targetUser.id,
+          deletedUserEmail: targetUser.email,
+          deletedUserName: targetUser.name,
+          deletedUserRole: targetUser.role,
+          deletedByAdminEmail: admin.email,
+          deletedByAdminId: admin.id,
+          timestamp: new Date().toISOString(),
+        }),
+      },
+    });
+
+    // 7. Atomic transaction: anonymize financial payments & remove user-owned records
+    await prisma.$transaction(async (tx) => {
+      // Retain payments with anonymized notes & null userId (financial integrity preserved, PII stripped)
+      await tx.payment.updateMany({
+        where: { userId: targetUser.id },
+        data: {
+          userId: null,
+          notes: "[Account Deleted - Anonymized Financial Record]",
+        },
+      });
+
+      // Delete user-owned learning data and tokens
+      await tx.progress.deleteMany({ where: { userId: targetUser.id } });
+      await tx.note.deleteMany({ where: { userId: targetUser.id } });
+      await tx.bookmark.deleteMany({ where: { userId: targetUser.id } });
+      await tx.enrollment.deleteMany({ where: { userId: targetUser.id } });
+      await tx.emailVerificationToken.deleteMany({ where: { userId: targetUser.id } });
+      await tx.accountAction.deleteMany({ where: { userId: targetUser.id } });
+
+      // Permanently remove the user account row
+      await tx.user.delete({ where: { id: targetUser.id } });
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `User account (${targetUser.email || targetUser.name || "Student"}) and all associated learning records have been permanently deleted.`,
+    });
+  } catch (err: any) {
+    console.error("Permanent deletion error:", err);
+    return NextResponse.json(
+      { error: "An error occurred while deleting the user account." },
+      { status: 500 }
+    );
+  }
 }

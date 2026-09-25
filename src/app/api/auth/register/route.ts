@@ -103,16 +103,33 @@ export async function POST(req: Request) {
       },
     });
 
-    return NextResponse.json(
+    const { signStatusToken, maskEmail } = await import("@/lib/tokens");
+    const statusToken = await signStatusToken(user.id, user.email || normalizedEmail);
+    const masked = maskEmail(user.email || normalizedEmail);
+
+    const response = NextResponse.json(
       {
         success: true,
         requiresEmailVerification: true,
         message:
-          "Account created! We've sent a verification link to your email address. Please click the link to verify your email. Once verified, your account will enter the administrator approval queue.",
+          "Account created! We've sent a verification link to your email address. Please click the link to verify your email.",
         status: "UNVERIFIED",
+        maskedEmail: masked,
+        email: masked,
+        redirectTo: "/account-status",
       },
       { status: 201 }
     );
+
+    response.cookies.set("edclipse_account_status_token", statusToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 7 * 24 * 60 * 60,
+    });
+
+    return response;
   } catch (error) {
     console.error("Registration error:", error);
     return NextResponse.json(

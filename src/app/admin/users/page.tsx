@@ -25,7 +25,7 @@ interface AdminUserItem {
   email: string;
   name: string;
   role: string;
-  status: "PENDING" | "ACTIVE" | "SUSPENDED" | "REJECTED";
+  status: "UNVERIFIED" | "PENDING" | "ACTIVE" | "SUSPENDED" | "REJECTED";
   membershipType: string;
   membershipStartedAt: string | null;
   membershipExpiresAt: string | null;
@@ -146,6 +146,7 @@ export default function AdminUsersPage() {
 
   // Metrics counts
   const totalCount = users.length;
+  const unverifiedCount = users.filter((u) => u.status === "UNVERIFIED").length;
   const pendingCount = users.filter((u) => u.status === "PENDING").length;
   const activeCount = users.filter((u) => u.status === "ACTIVE").length;
   const suspendedCount = users.filter((u) => u.status === "SUSPENDED").length;
@@ -226,6 +227,7 @@ export default function AdminUsersPage() {
         <div className="flex flex-wrap items-center gap-1.5 p-1 bg-zinc-900/80 rounded-xl border border-zinc-800 text-xs">
           {[
             { id: "ALL", label: "All Users" },
+            { id: "UNVERIFIED", label: unverifiedCount > 0 ? `Unverified (${unverifiedCount})` : "Unverified" },
             { id: "PENDING", label: `Pending (${pendingCount})` },
             { id: "ACTIVE", label: "Active" },
             { id: "SUSPENDED", label: "Suspended" },
@@ -329,6 +331,8 @@ export default function AdminUsersPage() {
                               ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                               : u.status === "PENDING"
                               ? "bg-amber-500/10 text-amber-400 border-amber-500/30 animate-pulse"
+                              : u.status === "UNVERIFIED"
+                              ? "bg-sky-500/10 text-sky-400 border-sky-500/30"
                               : u.status === "SUSPENDED"
                               ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
                               : "bg-zinc-800 text-zinc-400 border-zinc-700"
@@ -340,6 +344,8 @@ export default function AdminUsersPage() {
                                 ? "bg-emerald-400"
                                 : u.status === "PENDING"
                                 ? "bg-amber-400"
+                                : u.status === "UNVERIFIED"
+                                ? "bg-sky-400"
                                 : u.status === "SUSPENDED"
                                 ? "bg-rose-400"
                                 : "bg-zinc-400"

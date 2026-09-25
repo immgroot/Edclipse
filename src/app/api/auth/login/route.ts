@@ -49,59 +49,52 @@ export async function POST(req: Request) {
       }
 
       // 2. Account Status Verification
-      // A. UNVERIFIED
-      if (user.status === "UNVERIFIED") {
-        return NextResponse.json(
-          {
-            error:
-              "Please verify your email address before logging in. Check your inbox or click 'Resend Verification' below.",
-            status: "UNVERIFIED",
-            email: user.email,
-          },
-          { status: 403 }
-        );
-      }
+      if (user.status !== "ACTIVE") {
+        const { signStatusToken, maskEmail } = await import("@/lib/tokens");
+        const statusToken = await signStatusToken(user.id, user.email || normalizedEmail);
+        const masked = maskEmail(user.email);
 
-      // B. PENDING
-      if (user.status === "PENDING") {
-        return NextResponse.json(
-          {
-            error:
-              "Your email is verified. Your account is currently awaiting administrator review.",
-            status: "PENDING",
-          },
-          { status: 403 }
-        );
-      }
+        let errorMessage = "Access denied.";
+        if (user.status === "UNVERIFIED") {
+          errorMessage =
+            "Verify your email. Your Edclipse account has been created, but your email address still needs to be verified.";
+        } else if (user.status === "PENDING") {
+          errorMessage =
+            "Access pending. Your Edclipse access request is currently waiting for administrator approval.";
+        } else if (user.status === "SUSPENDED") {
+          errorMessage = user.suspensionReason
+            ? `Account suspended: ${user.suspensionReason}`
+            : "Your Edclipse account has been suspended by an administrator.";
+        } else if (user.status === "REJECTED") {
+          errorMessage = user.rejectionReason
+            ? `Access request declined: ${user.rejectionReason}`
+            : "Your Edclipse access request was not approved.";
+        }
 
-      // C. SUSPENDED
-      if (user.status === "SUSPENDED") {
-        const message = user.suspensionReason
-          ? `Your account has been suspended: ${user.suspensionReason}`
-          : "Your account has been suspended by an administrator.";
-        return NextResponse.json(
+        const response = NextResponse.json(
           {
-            error: message,
-            status: "SUSPENDED",
-            suspensionReason: user.suspensionReason,
-          },
-          { status: 403 }
-        );
-      }
-
-      // D. REJECTED
-      if (user.status === "REJECTED") {
-        const message = user.rejectionReason
-          ? `Application not approved: ${user.rejectionReason}`
-          : "Your account application was reviewed and rejected by an administrator.";
-        return NextResponse.json(
-          {
-            error: message,
-            status: "REJECTED",
+            success: false,
+            error: errorMessage,
+            status: user.status,
+            maskedEmail: masked,
+            email: masked,
+            rawEmail: user.email,
             rejectionReason: user.rejectionReason,
+            suspensionReason: user.suspensionReason,
+            redirectTo: "/account-status",
           },
           { status: 403 }
         );
+
+        response.cookies.set("edclipse_account_status_token", statusToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          maxAge: 7 * 24 * 60 * 60,
+        });
+
+        return response;
       }
 
       // 3. Multi-Factor Authentication (MFA) check if enabled

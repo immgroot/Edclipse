@@ -74,8 +74,8 @@ export default function RegisterPage() {
         return;
       }
 
-      // Registration successful -> Account created in UNVERIFIED status -> redirect to verify-email
-      router.push("/verify-email");
+      // Registration successful -> Account created in UNVERIFIED status -> redirect to account-status
+      router.push("/account-status");
     } catch {
       setErrorMessage("Unable to connect to server. Please try again.");
       setIsLoading(false);

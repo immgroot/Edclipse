@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "./db";
 import { createAuditLog } from "./auth-server";
 
@@ -100,3 +101,41 @@ export async function verifyEmailToken(rawToken: string): Promise<TokenVerificat
 
   return { success: true, user: updatedUser };
 }
+
+/**
+ * Safely masks an email address to protect student privacy (e.g. game.immgroot@gmail.com -> ga***@gmail.com).
+ */
+export function maskEmail(email: string | null | undefined): string {
+  if (!email || typeof email !== "string" || !email.includes("@")) {
+    return "Learner";
+  }
+  const [local, domain] = email.split("@");
+  if (local.length <= 2) {
+    return `${local}***@${domain}`;
+  }
+  const prefix = local.slice(0, 2);
+  return `${prefix}***@${domain}`;
+}
+
+const STATUS_TOKEN_SECRET = new TextEncoder().encode(
+  process.env.SESSION_SECRET || "default-secret-change-in-production-vault-learn-key-32c"
+);
+
+export async function signStatusToken(userId: string, email: string): Promise<string> {
+  return await new SignJWT({ userId, email, purpose: "account_status" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("7d")
+    .sign(STATUS_TOKEN_SECRET);
+}
+
+export async function verifyStatusToken(token: string): Promise<{ userId: string; email: string } | null> {
+  try {
+    const { payload } = await jwtVerify(token, STATUS_TOKEN_SECRET);
+    if (!payload.userId || payload.purpose !== "account_status") return null;
+    return { userId: payload.userId as string, email: (payload.email as string) || "" };
+  } catch {
+    return null;
+  }
+}
+

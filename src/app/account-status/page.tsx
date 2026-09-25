@@ -1,0 +1,725 @@
+"use client";
+
+import React, { useState, useEffect, Suspense, useCallback } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
+import {
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  ShieldCheck,
+  RefreshCw,
+  Mail,
+  ArrowRight,
+  ShieldAlert,
+  Lock,
+  UserX,
+  KeyRound,
+} from "lucide-react";
+
+type AccountStatus =
+  | "UNVERIFIED"
+  | "PENDING"
+  | "ACTIVE"
+  | "REJECTED"
+  | "SUSPENDED"
+  | "DELETED"
+  | "UNAUTHENTICATED"
+  | "UNKNOWN";
+
+function AccountStatusContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tokenFromUrl = searchParams.get("token");
+  const emailParam = searchParams.get("email");
+
+  const [status, setStatus] = useState<AccountStatus>("UNKNOWN");
+  const [maskedEmail, setMaskedEmail] = useState<string>(emailParam || "");
+  const [userName, setUserName] = useState<string>("");
+  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
+  const [suspensionReason, setSuspensionReason] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isChecking, setIsChecking] = useState<boolean>(false);
+  const [isVerifyingToken, setIsVerifyingToken] = useState<boolean>(!!tokenFromUrl);
+  const [tokenVerifiedSuccess, setTokenVerifiedSuccess] = useState<boolean>(false);
+
+  // Resend state
+  const [resendEmailInput, setResendEmailInput] = useState<string>("");
+  const [isResending, setIsResending] = useState<boolean>(false);
+  const [resendFeedback, setResendFeedback] = useState<{
+    type: "success" | "error" | null;
+    message: string;
+  }>({ type: null, message: "" });
+  const [resendCooldown, setResendCooldown] = useState<number>(0);
+
+  // Manual sign-in check state (if no cookie present)
+  const [showSignInModal, setShowSignInModal] = useState<boolean>(false);
+  const [signInEmail, setSignInEmail] = useState<string>("");
+  const [signInPassword, setSignInPassword] = useState<string>("");
+  const [signInError, setSignInError] = useState<string | null>(null);
+  const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
+
+  // Cooldown timer for resend
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const interval = setInterval(() => {
+      setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [resendCooldown]);
+
+  // Fetch Authoritative Server State
+  const fetchStatus = useCallback(async (isManual = false) => {
+    if (isManual) setIsChecking(true);
+    try {
+      const res = await fetch("/api/auth/account-status", {
+        cache: "no-store",
+        headers: { "Cache-Control": "no-cache" },
+      });
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        setStatus(data.status as AccountStatus);
+        if (data.maskedEmail) setMaskedEmail(data.maskedEmail);
+        if (data.name) setUserName(data.name);
+        if (data.rejectionReason) setRejectionReason(data.rejectionReason);
+        if (data.suspensionReason) setSuspensionReason(data.suspensionReason);
+      } else {
+        setStatus(data.status ? (data.status as AccountStatus) : "UNAUTHENTICATED");
+      }
+    } catch {
+      // In case of network error, do not overwrite if we already have a status
+      if (!status || status === "UNKNOWN") {
+        setStatus("UNAUTHENTICATED");
+      }
+    } finally {
+      setIsLoading(false);
+      if (isManual) setIsChecking(false);
+    }
+  }, [status]);
+
+  // Initial token verification or status check
+  useEffect(() => {
+    let isMounted = true;
+
+    async function initialize() {
+      // 1. If a token was provided in the query string, verify it first!
+      if (tokenFromUrl) {
+        try {
+          const verifyRes = await fetch("/api/auth/verify-email", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: tokenFromUrl }),
+          });
+          const verifyData = await verifyRes.json();
+
+          if (!isMounted) return;
+
+          if (verifyRes.ok && verifyData.success) {
+            setTokenVerifiedSuccess(true);
+            setStatus("PENDING");
+            if (verifyData.maskedEmail) setMaskedEmail(verifyData.maskedEmail);
+          } else {
+            // Invalid / expired token
+            setStatus("UNVERIFIED");
+            setResendFeedback({
+              type: "error",
+              message:
+                verifyData.message ||
+                "Verification token is invalid or expired. You can request a new one below.",
+            });
+          }
+        } catch {
+          if (!isMounted) return;
+          setStatus("UNVERIFIED");
+        } finally {
+          setIsVerifyingToken(false);
+          setIsLoading(false);
+        }
+        return;
+      }
+
+      // 2. No token in query -> fetch authoritative status from server
+      await fetchStatus();
+    }
+
+    initialize();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [tokenFromUrl, fetchStatus]);
+
+  // Handle Resend Verification Email
+  const handleResendVerification = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (resendCooldown > 0 || isResending) return;
+
+    const emailToSend = resendEmailInput.trim() || undefined;
+
+    setIsResending(true);
+    setResendFeedback({ type: null, message: "" });
+
+    try {
+      const res = await fetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: emailToSend }),
+      });
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        setResendFeedback({
+          type: "success",
+          message: data.message || "Verification email sent. Check your inbox.",
+        });
+        setResendCooldown(60); // 60s cooldown to prevent spam
+      } else {
+        setResendFeedback({
+          type: "error",
+          message: data.message || data.error || "Failed to resend verification email.",
+        });
+      }
+    } catch {
+      setResendFeedback({
+        type: "error",
+        message: "Network error. Please try again in a few moments.",
+      });
+    } finally {
+      setIsResending(false);
+    }
+  };
+
+  // Handle Manual Sign-In to Check Status
+  const handleManualSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!signInEmail.trim() || !signInPassword || isSigningIn) return;
+
+    setIsSigningIn(true);
+    setSignInError(null);
+
+    try {
+      const res = await fetch("/api/auth/account-status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: signInEmail.trim(),
+          password: signInPassword,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        setStatus(data.status as AccountStatus);
+        if (data.maskedEmail) setMaskedEmail(data.maskedEmail);
+        if (data.name) setUserName(data.name);
+        if (data.rejectionReason) setRejectionReason(data.rejectionReason);
+        if (data.suspensionReason) setSuspensionReason(data.suspensionReason);
+        setShowSignInModal(false);
+      } else {
+        setSignInError(data.error || "Invalid email or password.");
+      }
+    } catch {
+      setSignInError("Unable to verify credentials. Please try again.");
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  // Stepper lifecycle calculation
+  const getLifecycleSteps = () => {
+    const isAccountCreated = status !== "UNAUTHENTICATED" && status !== "DELETED";
+    const isEmailVerified =
+      status === "PENDING" || status === "ACTIVE" || status === "SUSPENDED" || tokenVerifiedSuccess;
+    const isAdminApproved = status === "ACTIVE";
+    const isDeclined = status === "REJECTED";
+
+    return [
+      {
+        id: 1,
+        label: "Account Created",
+        status: isAccountCreated ? "completed" : "pending",
+        badge: "✓",
+      },
+      {
+        id: 2,
+        label: "Email Verification",
+        status: isEmailVerified ? "completed" : status === "UNVERIFIED" ? "required" : "idle",
+        badge: isEmailVerified ? "✓" : "Required",
+      },
+      {
+        id: 3,
+        label: "Admin Approval",
+        status: isAdminApproved
+          ? "completed"
+          : isDeclined
+          ? "declined"
+          : isEmailVerified
+          ? "pending"
+          : "idle",
+        badge: isAdminApproved
+          ? "✓"
+          : isDeclined
+          ? "Declined"
+          : isEmailVerified
+          ? "Pending"
+          : "—",
+      },
+      {
+        id: 4,
+        label: "Access",
+        status: isAdminApproved ? "ready" : "locked",
+        badge: isAdminApproved ? "Ready" : "Locked",
+      },
+    ];
+  };
+
+  return (
+    <main className="min-h-screen flex flex-col items-center justify-center p-4 bg-zinc-950 relative overflow-hidden">
+      {/* Background ambient lighting */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] bg-violet-600/10 rounded-full blur-3xl pointer-events-none" />
+
+      <div className="w-full max-w-md flex flex-col items-center relative z-10 animate-fade-in space-y-6">
+        {/* Brand Header */}
+        <div className="flex flex-col items-center text-center space-y-1">
+          <EdclipseLogo size="lg" showTagline />
+          <p className="text-[11px] text-zinc-500 font-mono tracking-wider uppercase pt-1">
+            Access Verification &amp; Account Status
+          </p>
+        </div>
+
+        {/* Loading Spinner */}
+        {isLoading && (
+          <div className="w-full bg-zinc-900/80 border border-zinc-800 rounded-2xl p-8 flex flex-col items-center justify-center space-y-3">
+            <RefreshCw className="w-8 h-8 text-violet-400 animate-spin" />
+            <p className="text-xs text-zinc-400">Checking authoritative account status...</p>
+          </div>
+        )}
+
+        {!isLoading && (
+          <>
+            {/* Step Progress / Lifecycle Indicator */}
+            {status !== "UNAUTHENTICATED" && (
+              <div className="w-full p-4 rounded-xl bg-zinc-900/60 border border-zinc-800/80 backdrop-blur-sm">
+                <div className="grid grid-cols-4 gap-2 text-center">
+                  {getLifecycleSteps().map((step) => {
+                    let badgeColor = "bg-zinc-800 text-zinc-400 border-zinc-700";
+                    let labelColor = "text-zinc-500";
+
+                    if (step.status === "completed" || step.status === "ready") {
+                      badgeColor = "bg-emerald-950/80 text-emerald-300 border-emerald-800/60";
+                      labelColor = "text-zinc-300 font-medium";
+                    } else if (step.status === "required") {
+                      badgeColor = "bg-amber-950/80 text-amber-300 border-amber-800/60 animate-pulse";
+                      labelColor = "text-amber-300 font-medium";
+                    } else if (step.status === "pending") {
+                      badgeColor = "bg-amber-950/80 text-amber-300 border-amber-800/60 animate-pulse";
+                      labelColor = "text-amber-300 font-medium";
+                    } else if (step.status === "declined") {
+                      badgeColor = "bg-rose-950/80 text-rose-300 border-rose-800/60";
+                      labelColor = "text-rose-300 font-medium";
+                    }
+
+                    return (
+                      <div key={step.id} className="flex flex-col items-center gap-1.5">
+                        <span
+                          className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${badgeColor}`}
+                        >
+                          {step.badge}
+                        </span>
+                        <span className={`text-[10px] leading-tight ${labelColor}`}>
+                          {step.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 1. UNVERIFIED STATE */}
+            {status === "UNVERIFIED" && (
+              <div className="w-full bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-5 animate-fade-in">
+                <div className="flex items-center gap-3 pb-3 border-b border-zinc-800/80">
+                  <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                    <Mail className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-semibold text-zinc-100">Check your email</h2>
+                    <p className="text-[11px] text-zinc-400">Email verification required</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2 text-xs text-zinc-300 leading-relaxed">
+                  <p>We&apos;ve sent a verification link to:</p>
+                  <p className="font-mono text-sm font-bold text-violet-300 bg-violet-950/40 p-2.5 rounded-lg border border-violet-800/40 text-center tracking-wide">
+                    {maskedEmail || "Your registered email"}
+                  </p>
+                  <p className="text-zinc-400 text-[11px] pt-1">
+                    Verify your email address to continue with your Edclipse access request.
+                  </p>
+                </div>
+
+                {/* Resend Feedback */}
+                {resendFeedback.message && (
+                  <div
+                    className={`p-3 rounded-lg text-xs flex items-start gap-2 ${
+                      resendFeedback.type === "success"
+                        ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"
+                        : "bg-rose-500/10 border border-rose-500/30 text-rose-300"
+                    }`}
+                  >
+                    {resendFeedback.type === "success" ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+                    )}
+                    <span>{resendFeedback.message}</span>
+                  </div>
+                )}
+
+                {/* Resend verification & Check Status Buttons */}
+                <div className="space-y-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleResendVerification()}
+                    disabled={isResending || resendCooldown > 0}
+                    className="w-full py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded-xl border border-zinc-700/60 transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>
+                      {isResending
+                        ? "Sending link..."
+                        : resendCooldown > 0
+                        ? `Resend in ${resendCooldown}s`
+                        : "Resend verification email"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => fetchStatus(true)}
+                    disabled={isChecking}
+                    className="w-full py-2.5 px-4 bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-violet-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isChecking ? "animate-spin" : ""}`} />
+                    <span>{isChecking ? "Checking Status..." : "Check Status"}</span>
+                  </button>
+                </div>
+
+                <div className="pt-2 text-center border-t border-zinc-800/80">
+                  <p className="text-xs text-zinc-400">
+                    Already verified?{" "}
+                    <Link
+                      href="/login"
+                      className="text-violet-400 hover:text-violet-300 font-semibold underline"
+                    >
+                      Continue to Login
+                    </Link>
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* 2. PENDING ADMIN APPROVAL STATE */}
+            {status === "PENDING" && (
+              <div className="w-full bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-5 animate-fade-in">
+                {tokenVerifiedSuccess ? (
+                  <div className="p-3.5 rounded-xl bg-emerald-950/50 border border-emerald-800/50 text-emerald-300 text-xs space-y-1">
+                    <div className="flex items-center gap-1.5 font-bold text-sm text-emerald-200">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>Email confirmed ✓</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-400/90">
+                      Your email has been verified successfully. Your Edclipse access request is now
+                      waiting for administrator approval.
+                    </p>
+                  </div>
+                ) : null}
+
+                <div className="flex items-center gap-3 pb-3 border-b border-zinc-800/80">
+                  <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                    <Clock className="w-4 h-4 animate-pulse" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-semibold text-zinc-100">Access pending</h2>
+                    <p className="text-[11px] text-emerald-400 font-medium">✓ Email verified</p>
+                  </div>
+                </div>
+
+                <div className="space-y-3 text-xs text-zinc-300 leading-relaxed">
+                  <p>
+                    Your Edclipse access request is currently waiting for administrator approval.
+                  </p>
+                  <p className="text-zinc-400 text-[11px]">
+                    You will be able to access Edclipse after your account has been approved. The
+                    standard 45-day membership begins only once approved.
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800/60 text-[11px] text-zinc-400 space-y-1">
+                  <div className="font-semibold text-zinc-300">Important Note:</div>
+                  <p>EMAIL VERIFIED ≠ ACCOUNT APPROVED</p>
+                  <p>Administrators manually verify student identities to maintain course quality.</p>
+                </div>
+
+                <div className="space-y-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => fetchStatus(true)}
+                    disabled={isChecking}
+                    className="w-full py-2.5 px-4 bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-violet-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isChecking ? "animate-spin" : ""}`} />
+                    <span>{isChecking ? "Checking Status..." : "Check Status"}</span>
+                  </button>
+
+                  <Link
+                    href="/login"
+                    className="w-full py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold rounded-xl border border-zinc-700/60 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <span>Continue to Login</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {/* 3. ACTIVE STATE */}
+            {status === "ACTIVE" && (
+              <div className="w-full bg-zinc-900/90 border border-emerald-900/40 rounded-2xl p-6 shadow-2xl space-y-5 animate-fade-in">
+                <div className="flex items-center gap-3 pb-3 border-b border-zinc-800/80">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-semibold text-zinc-100">Access approved ✓</h2>
+                    <p className="text-[11px] text-emerald-400">Ready to learn</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2 text-xs text-zinc-300 leading-relaxed">
+                  <p className="font-semibold text-zinc-100">Your Edclipse account is ready.</p>
+                  <p>
+                    Your access has been approved and you can now continue to Edclipse to access
+                    your enrolled courses, video lectures, and learning notes.
+                  </p>
+                </div>
+
+                <div className="pt-2">
+                  <Link
+                    href="/login"
+                    className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2"
+                  >
+                    <span>Continue to Login</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {/* 4. REJECTED STATE */}
+            {status === "REJECTED" && (
+              <div className="w-full bg-zinc-900/90 border border-rose-900/40 rounded-2xl p-6 shadow-2xl space-y-5 animate-fade-in">
+                <div className="flex items-center gap-3 pb-3 border-b border-zinc-800/80">
+                  <div className="w-8 h-8 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400">
+                    <ShieldAlert className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-semibold text-zinc-100">Access request declined</h2>
+                    <p className="text-[11px] text-rose-400">Application not approved</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2 text-xs text-zinc-300 leading-relaxed">
+                  <p>Your Edclipse access request was not approved.</p>
+                  {rejectionReason && (
+                    <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
+                      <span className="font-semibold text-zinc-300">Reason:</span>
+                      <p className="text-rose-300">{rejectionReason}</p>
+                    </div>
+                  )}
+                  <p className="text-[11px] text-zinc-500 pt-1">
+                    If an administrator re-evaluates and approves your request, your status will
+                    update automatically upon checking.
+                  </p>
+                </div>
+
+                <div className="space-y-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => fetchStatus(true)}
+                    disabled={isChecking}
+                    className="w-full py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded-xl border border-zinc-700/60 transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isChecking ? "animate-spin" : ""}`} />
+                    <span>{isChecking ? "Checking Status..." : "Check Status"}</span>
+                  </button>
+
+                  <Link
+                    href="/login"
+                    className="w-full py-2.5 px-4 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 text-xs font-medium rounded-xl border border-zinc-800 text-center block transition-colors"
+                  >
+                    Return to Login
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {/* 5. SUSPENDED STATE */}
+            {status === "SUSPENDED" && (
+              <div className="w-full bg-zinc-900/90 border border-amber-900/40 rounded-2xl p-6 shadow-2xl space-y-5 animate-fade-in">
+                <div className="flex items-center gap-3 pb-3 border-b border-zinc-800/80">
+                  <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-semibold text-zinc-100">Account suspended</h2>
+                    <p className="text-[11px] text-amber-400">Access disabled</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2 text-xs text-zinc-300 leading-relaxed">
+                  <p>Your Edclipse account has been suspended.</p>
+                  {suspensionReason && (
+                    <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
+                      <span className="font-semibold text-zinc-300">Reason:</span>
+                      <p className="text-amber-300">{suspensionReason}</p>
+                    </div>
+                  )}
+                  <p className="text-[11px] text-zinc-400 pt-1">
+                    If you believe this is an error, contact the platform administrator.
+                  </p>
+                </div>
+
+                <div className="pt-2">
+                  <Link
+                    href="/login"
+                    className="w-full py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold rounded-xl border border-zinc-700/60 text-center block transition-colors"
+                  >
+                    Return to Login
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {/* 6. DELETED STATE */}
+            {status === "DELETED" && (
+              <div className="w-full bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-5 animate-fade-in">
+                <div className="flex items-center gap-3 pb-3 border-b border-zinc-800/80">
+                  <div className="w-8 h-8 rounded-xl bg-zinc-800 flex items-center justify-center text-zinc-400">
+                    <UserX className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-semibold text-zinc-100">Account Removed</h2>
+                    <p className="text-[11px] text-zinc-400">No active record</p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  This user account was permanently removed or does not exist. If you wish to join
+                  Edclipse, you can submit a new access request.
+                </p>
+
+                <div className="pt-2">
+                  <Link
+                    href="/register"
+                    className="w-full py-3 px-4 bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold rounded-xl text-center block transition-colors"
+                  >
+                    Register New Account
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {/* 7. UNAUTHENTICATED / LOOKUP FORM */}
+            {status === "UNAUTHENTICATED" && (
+              <div className="w-full bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-5 animate-fade-in">
+                <div className="flex items-center gap-3 pb-3 border-b border-zinc-800/80">
+                  <div className="w-8 h-8 rounded-xl bg-violet-500/10 border border-violet-500/30 flex items-center justify-center text-violet-400">
+                    <KeyRound className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-semibold text-zinc-100">Check Account Status</h2>
+                    <p className="text-[11px] text-zinc-400">Private verification</p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Sign in with your registered credentials to check the authoritative status of your
+                  access request.
+                </p>
+
+                <form onSubmit={handleManualSignIn} className="space-y-3">
+                  <input
+                    type="email"
+                    value={signInEmail}
+                    onChange={(e) => setSignInEmail(e.target.value)}
+                    placeholder="Registered email"
+                    required
+                    className="w-full bg-zinc-950 border border-zinc-800 focus:border-violet-500 rounded-xl px-3 py-2.5 text-xs text-zinc-100 placeholder:text-zinc-500"
+                  />
+
+                  <input
+                    type="password"
+                    value={signInPassword}
+                    onChange={(e) => setSignInPassword(e.target.value)}
+                    placeholder="Password"
+                    required
+                    className="w-full bg-zinc-950 border border-zinc-800 focus:border-violet-500 rounded-xl px-3 py-2.5 text-xs text-zinc-100 placeholder:text-zinc-500"
+                  />
+
+                  {signInError && (
+                    <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
+                      {signInError}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={isSigningIn}
+                    className="w-full py-2.5 px-4 bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-violet-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    {isSigningIn ? "Verifying..." : "Check Status"}
+                  </button>
+                </form>
+
+                <div className="pt-2 text-center border-t border-zinc-800/80">
+                  <Link
+                    href="/login"
+                    className="text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
+                  >
+                    Return to Sign In
+                  </Link>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Minimal Footer */}
+        <div className="pt-4 text-center">
+          <p className="text-[11px] font-mono tracking-widest uppercase text-zinc-600">
+            Private • Secure • Personal
+          </p>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+export default function AccountStatusPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-zinc-950 flex items-center justify-center text-zinc-400 text-xs">
+          Loading account status...
+        </div>
+      }
+    >
+      <AccountStatusContent />
+    </Suspense>
+  );
+}

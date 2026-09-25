@@ -22,6 +22,7 @@ import {
   ShieldAlert,
   Sparkles,
   CreditCard,
+  AlertTriangle,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 
@@ -129,6 +130,12 @@ export default function AdminUserDetailPage() {
   const [suspensionReasonInput, setSuspensionReasonInput] = useState("");
   const [isSubmittingSuspend, setIsSubmittingSuspend] = useState(false);
 
+  // Permanent Delete modal state
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deleteConfirmationInput, setDeleteConfirmationInput] = useState("");
+  const [isSubmittingDelete, setIsSubmittingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   // Reset password state
   const [newPassword, setNewPassword] = useState("");
   const [isResettingPassword, setIsResettingPassword] = useState(false);
@@ -230,6 +237,36 @@ export default function AdminUserDetailPage() {
       setSuspensionReasonInput("");
     } finally {
       setIsSubmittingSuspend(false);
+    }
+  };
+
+  // Permanent Delete Handler
+  const handleConfirmDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (deleteConfirmationInput !== "DELETE" || isSubmittingDelete) return;
+
+    setIsSubmittingDelete(true);
+    setDeleteError(null);
+
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmation: "DELETE" }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        setIsDeleteModalOpen(false);
+        router.push("/admin/users?deleted=true");
+      } else {
+        setDeleteError(data.error || "Failed to delete account.");
+      }
+    } catch {
+      setDeleteError("Network error occurred while attempting deletion.");
+    } finally {
+      setIsSubmittingDelete(false);
     }
   };
 
@@ -939,6 +976,43 @@ export default function AdminUserDetailPage() {
         )}
       </div>
 
+      {/* Danger Zone: Permanent Account Deletion */}
+      <div className="p-6 rounded-2xl bg-rose-950/20 border border-rose-900/40 shadow-xl space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-rose-900/30">
+          <div className="flex items-center gap-2 text-rose-400 text-xs font-bold uppercase tracking-wider">
+            <AlertTriangle className="w-4 h-4" />
+            <span>Danger Zone</span>
+          </div>
+          <span className="text-[10px] text-rose-400 font-mono font-semibold uppercase bg-rose-950/60 px-2 py-0.5 rounded border border-rose-900/40">
+            Irreversible Destructive Action
+          </span>
+        </div>
+
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
+          <div className="space-y-1">
+            <h4 className="font-semibold text-zinc-100 text-sm">
+              Permanently Delete User Account
+            </h4>
+            <p className="text-zinc-400 max-w-xl text-[11px] leading-relaxed">
+              Permanently removes this user account, all course enrollments, lecture progress records, personal notes, bookmarks, and verification tokens. Financial and accounting transactions remain preserved with anonymized references. The user&apos;s email address will be permitted to register again as a completely fresh account.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDeleteConfirmationInput("");
+              setDeleteError(null);
+              setIsDeleteModalOpen(true);
+            }}
+            className="px-4 py-2.5 bg-rose-600/90 hover:bg-rose-500 active:scale-[0.99] text-white text-xs font-bold rounded-xl shadow-lg shadow-rose-950/50 transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>Permanently Delete Account</span>
+          </button>
+        </div>
+      </div>
+
       {/* Grant Course Access Modal */}
       <Modal
         isOpen={isGrantModalOpen}
@@ -1169,6 +1243,73 @@ export default function AdminUserDetailPage() {
               className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl shadow-lg shadow-amber-900/30 transition-all cursor-pointer disabled:opacity-50"
             >
               {isSubmittingSuspend ? "Suspending..." : "Confirm Suspension"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Permanent Delete Modal */}
+      <Modal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        title="Permanently delete account?"
+      >
+        <form onSubmit={handleConfirmDelete} className="space-y-4 text-xs">
+          <div className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-800/40 text-rose-300 space-y-1">
+            <p className="font-semibold text-sm text-rose-200">
+              You are about to permanently delete:
+            </p>
+            <p className="font-mono text-zinc-200 font-bold">
+              {user.name || "Student"} &bull; {user.email || "No email"}
+            </p>
+          </div>
+
+          <div className="space-y-2 text-zinc-400 text-xs leading-relaxed">
+            <p className="text-rose-400 font-semibold">This action cannot be undone.</p>
+            <p>
+              The user&apos;s account and applicable user-owned data will be permanently removed.
+            </p>
+            <p>
+              If this person wants to use Edclipse again, they will need to create a new account and go through email verification and administrator approval again.
+            </p>
+          </div>
+
+          <div className="space-y-1.5 pt-2">
+            <label className="block text-zinc-200 font-medium text-xs">
+              Type <span className="font-mono font-bold text-rose-400 bg-rose-950/60 px-1.5 py-0.5 rounded border border-rose-900/60">DELETE</span> to continue:
+            </label>
+            <input
+              type="text"
+              value={deleteConfirmationInput}
+              onChange={(e) => setDeleteConfirmationInput(e.target.value)}
+              placeholder="Type DELETE"
+              required
+              autoFocus
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3 py-2.5 text-zinc-100 font-mono tracking-widest placeholder:text-zinc-600 uppercase"
+            />
+          </div>
+
+          {deleteError && (
+            <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
+              {deleteError}
+            </div>
+          )}
+
+          <div className="pt-2 flex justify-end gap-2 border-t border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setIsDeleteModalOpen(false)}
+              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={deleteConfirmationInput !== "DELETE" || isSubmittingDelete}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-lg shadow-rose-950/50 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{isSubmittingDelete ? "Deleting..." : "Delete Permanently"}</span>
             </button>
           </div>
         </form>
