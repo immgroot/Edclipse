@@ -202,11 +202,12 @@ export default function AdminUserDetailPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, ...payload }),
       });
+      const data = await res.json();
       if (res.ok) {
         showNotification("success", "Membership updated successfully.");
         loadUserData();
       } else {
-        showNotification("error", "Failed to update membership.");
+        showNotification("error", data.error || "Failed to update membership.");
       }
     } catch {
       showNotification("error", "Network error during membership update.");
@@ -328,6 +329,25 @@ export default function AdminUserDetailPage() {
     );
   }
 
+  const isUnlimited =
+    user.membershipType === "UNLIMITED" || Boolean(user.membership?.isUnlimited);
+  const isMembershipActive =
+    !isUnlimited &&
+    (user.membership?.isActive ??
+      (user.membershipExpiresAt ? new Date(user.membershipExpiresAt) > new Date() : false));
+  const isMembershipExpired = !isUnlimited && !isMembershipActive;
+  const daysRemaining = isUnlimited
+    ? Infinity
+    : (user.membership?.daysRemaining ??
+      (user.membershipExpiresAt
+        ? Math.max(
+            0,
+            Math.ceil(
+              (new Date(user.membershipExpiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+            )
+          )
+        : 0));
+
   return (
     <div className="space-y-8 animate-fade-in max-w-5xl">
       {/* Back button & Header */}
@@ -433,17 +453,17 @@ export default function AdminUserDetailPage() {
             </div>
             <span
               className={`px-2 py-0.5 rounded text-[10px] font-semibold font-mono ${
-                user.membership?.isUnlimited
+                isUnlimited
                   ? "bg-violet-950/60 text-violet-400 border border-violet-800/40"
-                  : user.membership?.isActive
+                  : isMembershipActive
                   ? "bg-emerald-950/60 text-emerald-400 border border-emerald-800/40"
                   : "bg-rose-950/60 text-rose-400 border border-rose-800/40"
               }`}
             >
-              {user.membership?.isUnlimited
+              {isUnlimited
                 ? "UNLIMITED"
-                : user.membership?.isActive
-                ? `${user.membership.daysRemaining} DAYS LEFT`
+                : isMembershipActive
+                ? `${daysRemaining} DAYS LEFT`
                 : "EXPIRED"}
             </span>
           </div>
@@ -452,9 +472,9 @@ export default function AdminUserDetailPage() {
             <div className="flex justify-between text-zinc-400">
               <span>Status:</span>
               <span className="font-semibold text-zinc-200">
-                {user.membership?.isUnlimited
+                {isUnlimited
                   ? "Permanent / Unlimited"
-                  : user.membership?.isActive
+                  : isMembershipActive
                   ? "Active"
                   : "Expired / Inactive"}
               </span>
@@ -462,9 +482,11 @@ export default function AdminUserDetailPage() {
             <div className="flex justify-between text-zinc-400">
               <span>Expiration Date:</span>
               <span className="font-mono text-zinc-200">
-                {user.membershipExpiresAt
+                {isUnlimited
+                  ? "No expiry (Unlimited)"
+                  : user.membershipExpiresAt
                   ? new Date(user.membershipExpiresAt).toLocaleDateString()
-                  : "No expiry (Unlimited)"}
+                  : "Not set / Expired"}
               </span>
             </div>
           </div>
@@ -528,7 +550,7 @@ export default function AdminUserDetailPage() {
                 Make Unlimited Access
               </button>
               <button
-                onClick={() => handleMembershipAction("EXPIRE")}
+                onClick={() => handleMembershipAction("EXPIRE_NOW")}
                 className="py-1.5 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
               >
                 Expire Now

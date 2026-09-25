@@ -62,6 +62,7 @@ export async function GET(
       freeCoursesRemaining: targetUser.isUnlimitedFreeCourses
         ? Infinity
         : Math.max(0, targetUser.freeCourseAllowance - freeUsed),
+      membership,
       membershipDetails: membership,
     },
   });
@@ -151,5 +152,14 @@ export async function PATCH(
     });
   }
 
-  return NextResponse.json({ success: true, user: updatedUser });
+  const membership = checkMembershipActive(updatedUser);
+
+  return NextResponse.json({
+    success: true,
+    user: {
+      ...updatedUser,
+      membership,
+      membershipDetails: membership,
+    },
+  });
 }

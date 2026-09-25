@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { requireAdmin, createAuditLog, checkMembershipActive } from "@/lib/auth-server";
 
 export async function POST(
   req: Request,
@@ -25,7 +25,8 @@ export async function POST(
 
   switch (action) {
     case "EXTEND": {
-      const currentExpiry = targetUser.membershipExpiresAt
+      const isCurrentUnlimited = targetUser.membershipType === "UNLIMITED";
+      const currentExpiry = (!isCurrentUnlimited && targetUser.membershipExpiresAt)
         ? new Date(targetUser.membershipExpiresAt)
         : now;
       const baseTime = currentExpiry > now ? currentExpiry.getTime() : now.getTime();
@@ -40,8 +41,16 @@ export async function POST(
       if (!customDate) {
         return NextResponse.json({ error: "customDate is required" }, { status: 400 });
       }
+      const parsedDate = new Date(customDate);
+      if (isNaN(parsedDate.getTime())) {
+        return NextResponse.json({ error: "Invalid date format for customDate" }, { status: 400 });
+      }
+      // If YYYY-MM-DD was provided, set to end-of-day
+      if (typeof customDate === "string" && customDate.length === 10) {
+        parsedDate.setHours(23, 59, 59, 999);
+      }
       updateData.membershipType = "NORMAL";
-      updateData.membershipExpiresAt = new Date(customDate);
+      updateData.membershipExpiresAt = parsedDate;
       if (!targetUser.membershipStartedAt) updateData.membershipStartedAt = now;
       break;
     }
@@ -67,6 +76,7 @@ export async function POST(
       break;
     }
 
+    case "EXPIRE":
     case "EXPIRE_NOW": {
       updateData.membershipType = "NORMAL";
       updateData.membershipExpiresAt = new Date(now.getTime() - 60 * 1000); // 1 minute in past
@@ -82,12 +92,28 @@ export async function POST(
     data: updateData,
   });
 
+  const membership = checkMembershipActive(updatedUser);
+
   await createAuditLog({
     action: `MEMBERSHIP_${action}`,
     userId: id,
     adminId: admin.id,
-    metadata: { action, days, customDate, newExpiry: updatedUser.membershipExpiresAt },
+    metadata: {
+      action,
+      days,
+      customDate,
+      membershipType: updatedUser.membershipType,
+      newExpiry: updatedUser.membershipExpiresAt,
+    },
   });
 
-  return NextResponse.json({ success: true, user: updatedUser });
+  return NextResponse.json({
+    success: true,
+    user: {
+      ...updatedUser,
+      membership,
+      membershipDetails: membership,
+    },
+    membership,
+  });
 }
