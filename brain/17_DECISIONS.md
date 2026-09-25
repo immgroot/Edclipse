@@ -180,3 +180,39 @@ This document details the key architectural and design decisions, their rational
 - **Decision**: Rebrand the platform identity across UI, metadata, navigation, login/registration portals, email notifications, and system documentation to EDCLIPSE with the tagline "Premium learning. Within reach." Retain the geometric eclipse brand mark (`EdclipseLogo.tsx`).
 - **Rationale**:
   - Cohesive, professional brand identity while maintaining 100% backward compatibility with underlying database records and media streaming pipelines.
+
+---
+
+## ADR-016: Unified `/account-status` & Signed Status Token Architecture
+
+- **Status**: Accepted
+- **Context**: Prospective learners previously experienced fragmented landing pages (`/verify-email`, `/pending-approval`). When unverified or pending learners attempted to check their status, `/pending-approval` called `/api/auth/me` which returned `401 Unauthorized` because they did not hold an active session cookie. Furthermore, newly registered users were dumped back to `/login` without clear guidance.
+- **Decision**: 
+  - Consolidate all non-active lifecycle states into an authoritative `/account-status` destination featuring a 4-step progress indicator (Account Created, Email Verification, Admin Approval, Access).
+  - Issue an HMAC-SHA256 signed `edclipse_account_status_token` cookie upon registration, verification, or non-active login attempt.
+  - Expose `/api/auth/account-status` which accepts this status token or an active session, queries the database authoritatively without caching, and returns masked email and safe status information without leaking PII.
+  - Implement [ Resend verification email ] with cooldown and [ Check Status ] button to eliminate aggressive polling.
+- **Rationale**:
+  - Eliminates the 401 unauthenticated catch-22 loop.
+  - Provides a seamless, confidence-inspiring applicant experience.
+  - Rate-limited and enumeration-protected against brute-force attacks.
+
+---
+
+## ADR-017: Permanent Account Deletion with Anonymized Financial Ledger Preservation
+
+- **Status**: Accepted
+- **Context**: Administrators needed the capability to permanently delete student accounts (e.g. GDPR compliance, test account cleanup, applicant purge). However, hard-deleting the user must not compromise database referential integrity or distort financial accounting records (payments). Furthermore, deleted emails should be able to register again from scratch.
+- **Decision**:
+  - Make `Payment.userId` nullable (`String?`) with `onDelete: SetNull` in Prisma schema.
+  - Implement permanent deletion in `/api/admin/users/[id]` behind a strict modal requiring typing `DELETE` exactly.
+  - Strictly disallow administrator self-deletion (`admin.id === targetId -> 400`).
+  - Execute deletion atomically in a database transaction:
+    - Update `Payment` records for the user: set `userId: null` and `notes: "[Account Deleted - Anonymized Financial Record]"`.
+    - Hard delete all user-owned records: `Progress`, `Note`, `Bookmark`, `Enrollment`, `EmailVerificationToken`, and `AccountAction`.
+    - Create an immutable `AuditLog` entry with action `USER_DELETED_PERMANENTLY`.
+    - Delete the `User` row.
+- **Rationale**:
+  - Financial records retain payment amount, currency, timestamp, and gateway reference for revenue reconciliation while completely stripping student PII.
+  - Prevents orphaned foreign-key violations.
+  - The email is completely freed in PostgreSQL unique constraint, allowing re-registration as a brand-new user with fresh ID and zero inherited state.

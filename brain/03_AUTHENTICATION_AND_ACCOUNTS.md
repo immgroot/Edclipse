@@ -9,13 +9,15 @@ This document describes the complete authentication architecture, verified email
 ```mermaid
 stateDiagram-v2
     [*] --> UNVERIFIED: Student Registers (/register)
-    UNVERIFIED --> PENDING: Student Verifies Email (/verify-email?token=...)
+    UNVERIFIED --> PENDING: Student Verifies Email (/api/auth/verify-email)
     PENDING --> ACTIVE: Admin Approves (/admin/users/[id])
     PENDING --> REJECTED: Admin Rejects (Requires reason)
     REJECTED --> ACTIVE: Admin Re-Approves (Resets 45d membership)
     ACTIVE --> SUSPENDED: Admin Suspends (Requires reason)
     SUSPENDED --> ACTIVE: Admin Reactivates
-    ACTIVE --> [*]: Permanent Delete (optional)
+    ACTIVE --> [*]: Permanent Deletion (Admin Danger Zone, Type 'DELETE')
+    UNVERIFIED --> [*]: Permanent Deletion (Admin Danger Zone)
+    PENDING --> [*]: Permanent Deletion (Admin Danger Zone)
 ```
 
 ### 1.1 Lifecycle States & Transitions
@@ -26,32 +28,50 @@ stateDiagram-v2
    - Password is salted and hashed using bcrypt (10 rounds).
    - An account record is created with `status: "UNVERIFIED"`, `role: "STUDENT"`, and `sessionVersion: 1`.
    - A 256-bit cryptographically secure token is generated via `crypto.randomBytes(32).toString('hex')`. Its SHA-256 hash is saved in `EmailVerificationToken` with a 24-hour expiration window.
-   - A verification email is dispatched containing a direct link to `/verify-email?token=<raw_token>`.
-   - The user is redirected to `/verify-email`.
-   - Any login attempt while `status === "UNVERIFIED"` returns `403 Forbidden` with `{ code: "EMAIL_NOT_VERIFIED", message: "Please verify your email address before logging in." }`.
+   - A verification email is dispatched containing a direct link to `/verify-email?token=<raw_token>` (which forwards seamlessly to `/account-status?token=<raw_token>`).
+   - A signed `edclipse_account_status_token` cookie is issued.
+   - The user is immediately redirected to `/account-status` displaying Step 2: "Check Your Email" with masked email (e.g. `ga***@gmail.com`), resend button with cooldown, and manual status refresh.
+   - Registration does **NOT** start the 45-day membership duration.
+   - Any login attempt while `status === "UNVERIFIED"` returns `403 Forbidden` with `redirectTo: "/account-status"` and sets the signed status token cookie, guiding the user to verify their email.
 
 2. **Email Verification (`PENDING`)**:
-   - The learner navigates to `/verify-email?token=<token>`.
-   - `/api/auth/verify-email` hashes the token with SHA-256, matches it against unconsumed tokens in `EmailVerificationToken`, verifies `expiresAt > now()`, and atomically marks the token as used (`usedAt: now()`).
+   - The learner navigates to `/verify-email?token=<token>` or directly visits `/account-status?token=<token>`.
+   - `/api/auth/verify-email` hashes the token with SHA-256, matches it against unconsumed tokens in `EmailVerificationToken`, verifies `expiresAt > now()`, and atomically marks the token as used / deletes it.
    - The user's status transitions from `UNVERIFIED` &rarr; `PENDING`, and `emailVerifiedAt` is populated.
    - An `AccountAction` audit log is recorded (`VERIFY_EMAIL`).
-   - The user is shown an approval wait notice. Any login attempt while `status === "PENDING"` returns `403 Forbidden` with `"Your account is waiting for administrator approval."`.
+   - The signed `edclipse_account_status_token` is refreshed.
+   - The `/account-status` page displays Step 3: "Waiting for Approval".
+   - **Crucial Rule**: Email verification does **NOT** start the 45-day membership duration.
+   - Any login attempt while `status === "PENDING"` returns `403 Forbidden` with `redirectTo: "/account-status"`.
 
 3. **Administrator Approval (`ACTIVE`)**:
    - An administrator views pending applications at `/admin/users` or `/admin/users/[id]`.
-   - Clicking "Approve" transitions `status: "ACTIVE"`, records `AccountAction` (`APPROVE`), dispatches an approval notification email, and **strictly begins the 45-day membership duration** (`membershipStartedAt: now()`, `membershipExpiresAt: now() + 45 days`).
+   - Clicking "Approve" transitions `status: "ACTIVE"`, records `AccountAction` (`APPROVED`), dispatches an approval notification email, and **strictly begins the 45-day membership duration** (`membershipStartedAt: now()`, `membershipExpiresAt: now() + 45 days`).
+   - Upon clicking "Check Status" on `/account-status` or refreshing, the user sees Step 4: "Access Approved" with a direct link to Log In.
 
 4. **Rejection & Non-Terminal Re-Approval (`REJECTED`)**:
    - An administrator rejects an application via a dedicated modal requiring a structured rejection reason.
-   - The user status transitions to `REJECTED`, `rejectionReason`, `rejectedAt`, and `rejectedByAdminId` are saved, and an `AccountAction` (`REJECT`) is recorded.
-   - Login attempts receive `403 Forbidden` with `{ code: "ACCOUNT_REJECTED", reason: rejectionReason }`.
-   - **Re-Approval**: Unlike legacy systems, rejection is non-terminal. Administrators can click "Re-Approve Account" on `/admin/users/[id]`. This resets `status: "ACTIVE"`, clears or notes prior rejection, records `AccountAction` (`RE_APPROVE`), dispatches an approval email, and resets the 45-day membership window.
+   - The user status transitions to `REJECTED`, `rejectionReason`, `rejectedAt`, and `rejectedByAdminId` are saved, and an `AccountAction` (`REJECTED`) is recorded.
+   - Login attempts receive `403 Forbidden` with `redirectTo: "/account-status"` and display the safe rejection reason.
+   - **Re-Approval**: Rejection is non-terminal. Administrators can click "Re-Approve Account" on `/admin/users/[id]`. This resets `status: "ACTIVE"`, clears prior rejection fields, records `AccountAction` (`APPROVED`), dispatches an approval email, and initializes a fresh 45-day membership window.
 
 5. **Suspension & Reactivation (`SUSPENDED`)**:
    - Admin suspends an active account via modal requiring a mandatory reason.
-   - The user status transitions to `SUSPENDED`, `suspensionReason`, `suspendedAt`, and `suspendedByAdminId` are recorded, and `sessionVersion` is incremented.
-   - All active devices are immediately cut off and receive `403 Forbidden` (`ACCOUNT_SUSPENDED`).
+   - The user status transitions to `SUSPENDED`, `suspensionReason`, `suspendedAt`, and `suspendedByAdminId` are recorded, and `sessionVersion` is incremented to invalidate active sessions across all devices.
+   - Login attempts receive `403 Forbidden` with `redirectTo: "/account-status"` and display the structured suspension reason.
    - Admin can reactivate the account with one click, restoring `ACTIVE` status.
+
+6. **Permanent Account Deletion**:
+   - Admin can permanently delete a student account from `/admin/users/[id]` in the "Danger Zone".
+   - The admin modal enforces typing the exact word `DELETE` before the delete action is enabled.
+   - Self-deletion by the logged-in administrator is strictly prohibited (`400 Bad Request`).
+   - Non-admin callers receive `401 Unauthorized` or `403 Forbidden`.
+   - Deletion executes atomically in a database transaction:
+     - `Payment` records have `userId` set to `null` and notes updated to `[Account Deleted - Anonymized Financial Record]` to preserve revenue records and audit integrity.
+     - `Progress`, `Note`, `Bookmark`, `Enrollment`, `EmailVerificationToken`, and `AccountAction` rows belonging to the user are completely deleted.
+     - An immutable `AuditLog` row (`USER_DELETED_PERMANENTLY`) is saved with administrative metadata.
+     - The `User` record is permanently deleted.
+   - **Re-Registration**: The deleted email address can immediately register again as a brand-new user with fresh ID, starting in `UNVERIFIED` state, with 0 enrollments, 0 progress, and null membership.
 
 ---
 

@@ -69,6 +69,18 @@ Administrators hold universal bypass access (`user.role === "ADMIN"`). In additi
   - Reason / Notes
   - IP Address and User Agent
 
+### 3.7 Danger Zone & Permanent Account Deletion
+- Located at the bottom of `/admin/users/[id]` in a dedicated red-bordered Danger Zone card.
+- Initiates permanent deletion of the learner's account.
+- **Strict Verification Modal**: The action button remains disabled until the administrator explicitly types `DELETE` into the confirmation field.
+- **Self-Deletion Guard**: Administrators cannot delete their own account (`admin.id === targetUser.id` returns `400 Bad Request`).
+- **Atomic Deletion Transaction**:
+  - `Payment` records are anonymized (`userId: null`, notes set to `[Account Deleted - Anonymized Financial Record]`) to preserve revenue accounting and financial reporting.
+  - All user-owned records are permanently deleted: `Progress`, `Note`, `Bookmark`, `Enrollment`, `EmailVerificationToken`, and `AccountAction`.
+  - An immutable `AuditLog` entry is recorded with action `USER_DELETED_PERMANENTLY` and metadata containing the deleted user's details and the acting administrator's ID.
+  - The `User` record is deleted.
+- **Re-Registration**: The deleted email is immediately available for clean re-registration as a fresh user.
+
 ---
 
 ## 4. Settings & Security Management (`/admin/settings`)

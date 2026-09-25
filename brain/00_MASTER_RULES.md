@@ -68,3 +68,23 @@ This document establishes the inviolable architectural, security, and operationa
     - Passwords require a minimum of 8 characters enforced consistently on both frontend and backend.
     - Strict Content Security Policy (CSP), `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, and `Referrer-Policy: strict-origin-when-cross-origin` are enforced.
     - System redirects and error messages use safe predefined reason codes (e.g. `?reason=rejected&code=ACCOUNT_REJECTED`), never unvetted user input strings.
+
+13. **Permanent Account Deletion & Strict Confirmation**:
+    - Administrators can permanently delete user accounts via a dedicated Danger Zone with strong confirmation (must type "DELETE" exactly).
+    - Self-deletion by administrators is strictly blocked (`admin.id === targetId -> 400`).
+    - Non-administrators and unauthenticated callers are strictly blocked (`401` / `403`).
+    - Deletion is executed atomically in a database transaction:
+      - Financial records (`Payment`) have `userId` set to `null` and notes anonymized (`[Account Deleted - Anonymized Financial Record]`) to preserve financial auditability and revenue totals without retaining personal identifying information (PII).
+      - User-owned learning data (`Progress`, `Note`, `Bookmark`, `Enrollment`, `EmailVerificationToken`, `AccountAction`) is completely deleted.
+      - An immutable `AuditLog` entry (`USER_DELETED_PERMANENTLY`) is preserved with deletion metadata.
+      - User row is permanently deleted.
+    - The deleted email address can immediately re-register from scratch as a brand new account without inheriting old progress, enrollments, or membership.
+
+14. **Unified Account Status Architecture**:
+    - Authoritative `/account-status` endpoint and UI page replaces fragmented landing pages (`/verify-email`, `/pending-approval`).
+    - Non-active authenticated users (`UNVERIFIED`, `PENDING`, `REJECTED`, `SUSPENDED`) are issued an HMAC-signed `edclipse_account_status_token` cookie.
+    - Status checks are authoritative, real-time, non-cached, and rate-limited, preventing polling overload and eliminating 401 unauthenticated catch-22 loops.
+
+15. **Official Edclipse Branding & Email Configuration**:
+    - Official logo geometry: Celestial disk with glowing crescent corona and 3 horizontal capsule cuts inside forming the geometric "E", rendered in `src/components/brand/EdclipseLogo.tsx` and `src/app/icon.svg`.
+    - Resend sender configuration: strictly uses `process.env.EMAIL_FROM || "Edclipse <onboarding@resend.dev>"`. No `@edclipse.com` domain is hardcoded.

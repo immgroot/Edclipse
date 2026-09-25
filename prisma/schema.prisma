@@ -202,8 +202,8 @@ model Enrollment {
 
 model Payment {
   id                String       @id @default(cuid())
-  userId            String
-  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String?
+  user              User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
   courseId          String?
   course            Course?      @relation(fields: [courseId], references: [id], onDelete: SetNull)
   amountMinor       Int          // in minor units (e.g. cents)

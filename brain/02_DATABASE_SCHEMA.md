@@ -144,8 +144,24 @@ Key-value store for global platform settings and feature toggles.
 ---
 
 ### 2.7 Payment, Progress, Note, Bookmark & AuditLog
-- **Payment**: `id`, `userId`, `courseId`, `amountMinor`, `currency`, `status`, `paymentMethod`, `externalReference`, `notes`, `verifiedAt`, `verifiedByAdminId`.
-- **Progress**: `userId`, `lectureId`, `currentPosition`, `duration`, `completed`, `lastWatchedAt`. Unique on `[userId, lectureId]`.
-- **Note**: `userId`, `lectureId`, `courseId`, `content`, `timestamp`.
-- **Bookmark**: `userId`, `courseId`, `lectureId`. Unique on `[userId, lectureId]`.
-- **AuditLog**: `action`, `userId`, `adminId`, `courseId`, `metadata`, `createdAt`.
+- **Payment**: `id`, `userId` (`String?`, nullable with `onDelete: SetNull` to safely preserve financial ledgers upon account deletion), `courseId` (`String?` with `onDelete: SetNull`), `amountMinor`, `currency`, `status`, `paymentMethod`, `externalReference`, `notes`, `verifiedAt`, `verifiedByAdminId`.
+- **Progress**: `userId`, `lectureId`, `currentPosition`, `duration`, `completed`, `lastWatchedAt`. Unique on `[userId, lectureId]`. Deleted on account deletion.
+- **Note**: `userId`, `lectureId`, `courseId`, `content`, `timestamp`. Deleted on account deletion.
+- **Bookmark**: `userId`, `courseId`, `lectureId`. Unique on `[userId, lectureId]`. Deleted on account deletion.
+- **AuditLog**: `action`, `userId` (`String?`), `adminId` (`String?`), `courseId`, `metadata` (JSON), `createdAt`. Preserved permanently with action `USER_DELETED_PERMANENTLY`.
+
+---
+
+### 2.8 Permanent Deletion Data Retention Matrix
+
+| Model | On Account Deletion | Rationale |
+| :--- | :--- | :--- |
+| `User` | **Permanently Deleted** | Complete removal of student record. Frees email for fresh re-registration. |
+| `Payment` | **Anonymized & Retained** (`userId: null`, notes set to `[Account Deleted - Anonymized Financial Record]`) | Preserves accounting integrity, platform revenue reconciliation, and historical financial logs without retaining personal identifying information (PII). |
+| `AuditLog` | **Retained Permanently** (`userId: null`, metadata stores snapshot of deletion event) | Legal and administrative traceability of admin mutation. |
+| `Progress` | **Permanently Deleted** | Student-owned learning state wiped. Re-registration starts with 0 progress. |
+| `Note` | **Permanently Deleted** | Student-owned annotations wiped. |
+| `Bookmark` | **Permanently Deleted** | Student-owned bookmarks wiped. |
+| `Enrollment` | **Permanently Deleted** | Course access wiped. Re-registration starts with 0 enrollments. |
+| `EmailVerificationToken` | **Permanently Deleted** | Authentication tokens wiped. |
+| `AccountAction` | **Permanently Deleted** | Student lifecycle logs wiped. |

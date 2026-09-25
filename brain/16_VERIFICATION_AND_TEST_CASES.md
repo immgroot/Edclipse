@@ -6,14 +6,15 @@ This document details the complete automated verification test suites, test case
 
 ## 1. Master Test Suite Summary
 
-The verification framework covers 99 comprehensive automated tests across three specialized test suites:
+The verification framework covers 139 comprehensive automated tests across four specialized test suites:
 
 | Suite Script | Focus Area | Tests | Status |
 | :--- | :--- | :---: | :---: |
-| `scripts/verify_edclipse_security_suite.js` | Security hardening, tokens, rate limiting, TOTP MFA, safe reasons, entitlements, re-approval, audit logging | 40 | **PASSED** |
+| `scripts/verify_lifecycle_and_deletion.js` | Complete account lifecycle, registration redirect, token expiration/consumption, login status guards, 45d approval, re-approval, and permanent deletion (Cases 1-40) | 41 | **PASSED** |
+| `scripts/verify_edclipse_security_suite.js` | Security hardening, tokens, rate limiting, TOTP MFA, safe reasons, entitlements, re-approval, audit logging | 46 | **PASSED** |
 | `scripts/verify_membership_and_registration_fixes.js` | Registration password matching, 45-day membership activation, state machine transitions (M1-M10) | 33 | **PASSED** |
-| `scripts/verify_access_system_e2e.js` | Single session enforcement, approval flow, 5-course allowance, streaming/embed/attachment authorization | 26 | **PASSED** |
-| **Total Automated Tests** | | **99** | **ALL PASSED (0 FAIL)** |
+| `scripts/verify_access_system_e2e.js` | Single session enforcement, approval flow, 5-course allowance, streaming/embed/attachment authorization | 19 | **PASSED** |
+| **Total Automated Tests** | | **139** | **ALL PASSED (0 FAIL)** |
 
 ---
 
