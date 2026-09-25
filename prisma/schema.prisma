@@ -18,6 +18,20 @@ model User {
   mustChangePassword     Boolean      @default(false)
   lastLoginAt            DateTime?
 
+  // Verification & Account Lifecycle
+  emailVerifiedAt        DateTime?
+  rejectionReason        String?
+  rejectedAt             DateTime?
+  rejectedByAdminId      String?
+  suspensionReason       String?
+  suspendedAt            DateTime?
+  suspendedByAdminId     String?
+
+  // Administrator MFA
+  mfaEnabled             Boolean      @default(false)
+  mfaSecret              String?
+  mfaType                String?
+
   // Membership configuration
   membershipType         String       @default("NORMAL") // "NORMAL", "UNLIMITED"
   membershipStartedAt    DateTime?
@@ -36,6 +50,8 @@ model User {
   enrollments            Enrollment[]
   payments               Payment[]
   auditLogs              AuditLog[]
+  verificationTokens     EmailVerificationToken[]
+  accountActions         AccountAction[]
 }
 
 model Course {
@@ -150,12 +166,13 @@ model Attachment {
 }
 
 model SiteSetting {
-  id                   String   @id @default("default")
-  siteName             String   @default("VAULT LEARN")
-  siteDescription      String   @default("Private Personal Learning Space")
-  defaultPlaybackSpeed Float    @default(1.0)
-  autoplayNext         Boolean  @default(true)
-  updatedAt            DateTime @updatedAt
+  id                    String   @id @default("default")
+  siteName              String   @default("Edclipse")
+  siteDescription       String   @default("Premium learning. Within reach.")
+  defaultPlaybackSpeed  Float    @default(1.0)
+  autoplayNext          Boolean  @default(true)
+  videoWatermarkEnabled Boolean  @default(true)
+  updatedAt             DateTime @updatedAt
 }
 
 model Enrollment {
@@ -221,3 +238,32 @@ model AuditLog {
   @@index([action])
   @@index([createdAt])
 }
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
+  usedAt    DateTime?
+
+  @@index([userId])
+  @@index([tokenHash])
+}
+
+model AccountAction {
+  id                 String    @id @default(cuid())
+  userId             String
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action             String    // "APPROVED", "REJECTED", "SUSPENDED", "UNSUSPENDED", "FORCE_LOGOUT", "MEMBERSHIP_EXPIRED", "MEMBERSHIP_EXTENDED", "COURSE_GRANTED", "COURSE_REVOKED", "PASSWORD_RESET"
+  reason             String?
+  performedByAdminId String?
+  metadata           String?   // JSON string
+  createdAt          DateTime  @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+}
+

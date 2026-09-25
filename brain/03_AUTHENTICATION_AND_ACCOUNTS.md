@@ -1,40 +1,57 @@
-# Authentication, Accounts & Session Control — VAULT LEARN
+# Authentication, Accounts & Session Control — EDCLIPSE
 
-This document describes the complete authentication architecture, account approval flow, session validation, password security, and single-session enforcement in **VAULT LEARN**.
+This document describes the complete authentication architecture, verified email onboarding, account approval flow, session validation, password security, two-factor authentication (MFA), and single-session enforcement in **EDCLIPSE** ("Premium learning. Within reach.").
 
 ---
 
-## 1. Account Lifecycle
+## 1. Account Lifecycle & State Machine
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PENDING: Student Registers (/register)
+    [*] --> UNVERIFIED: Student Registers (/register)
+    UNVERIFIED --> PENDING: Student Verifies Email (/verify-email?token=...)
     PENDING --> ACTIVE: Admin Approves (/admin/users/[id])
-    PENDING --> REJECTED: Admin Rejects
-    ACTIVE --> SUSPENDED: Admin Suspends
+    PENDING --> REJECTED: Admin Rejects (Requires reason)
+    REJECTED --> ACTIVE: Admin Re-Approves (Resets 45d membership)
+    ACTIVE --> SUSPENDED: Admin Suspends (Requires reason)
     SUSPENDED --> ACTIVE: Admin Reactivates
     ACTIVE --> [*]: Permanent Delete (optional)
 ```
 
-1. **Registration (`PENDING`)**:
+### 1.1 Lifecycle States & Transitions
+
+1. **Registration (`UNVERIFIED`)**:
    - Prospective students register at `/register` by submitting Name, Email, Password, and Confirm Password.
-   - The client verifies `password === confirmPassword` and sends both `password` and `confirmPassword` in the JSON request payload.
-   - Separate visibility toggles (`showPassword` and `showConfirmPassword`) allow users to verify inputs independently.
-   - Password requirements are enforced uniformly across frontend and backend: minimum 8 characters, non-empty, and strict equality confirmation.
-   - Form inputs include explicit accessibility, `name`, `id`, and `autoComplete` attributes (`autoComplete="new-password"`) to prevent browser autofill corruption.
+   - Frontend and backend enforce minimum 8 characters, non-empty, and strict equality confirmation.
    - Password is salted and hashed using bcrypt (10 rounds).
-   - An account record is created with `status: "PENDING"`, `role: "STUDENT"`, and `sessionVersion: 1`.
-   - The user is redirected to `/pending-approval`.
-   - Any login attempt while `status === "PENDING"` returns `403 Forbidden` with `"Your account is waiting for administrator approval. You will be able to access VAULT LEARN after your account has been approved."`.
+   - An account record is created with `status: "UNVERIFIED"`, `role: "STUDENT"`, and `sessionVersion: 1`.
+   - A 256-bit cryptographically secure token is generated via `crypto.randomBytes(32).toString('hex')`. Its SHA-256 hash is saved in `EmailVerificationToken` with a 24-hour expiration window.
+   - A verification email is dispatched containing a direct link to `/verify-email?token=<raw_token>`.
+   - The user is redirected to `/verify-email`.
+   - Any login attempt while `status === "UNVERIFIED"` returns `403 Forbidden` with `{ code: "EMAIL_NOT_VERIFIED", message: "Please verify your email address before logging in." }`.
 
-2. **Approval (`ACTIVE`)**:
-   - An administrator views pending applications at `/admin/users`.
-   - Clicking "Approve" updates `status: "ACTIVE"`, sets `membershipType: "NORMAL"`, `membershipStartedAt: now()`, and `membershipExpiresAt: now() + 45 days` (unless already configured).
-   - An audit log entry (`USER_APPROVE`) is recorded.
+2. **Email Verification (`PENDING`)**:
+   - The learner navigates to `/verify-email?token=<token>`.
+   - `/api/auth/verify-email` hashes the token with SHA-256, matches it against unconsumed tokens in `EmailVerificationToken`, verifies `expiresAt > now()`, and atomically marks the token as used (`usedAt: now()`).
+   - The user's status transitions from `UNVERIFIED` &rarr; `PENDING`, and `emailVerifiedAt` is populated.
+   - An `AccountAction` audit log is recorded (`VERIFY_EMAIL`).
+   - The user is shown an approval wait notice. Any login attempt while `status === "PENDING"` returns `403 Forbidden` with `"Your account is waiting for administrator approval."`.
 
-3. **Suspension (`SUSPENDED`)**:
-   - If an account is suspended, all subsequent requests by that user return `403 Forbidden` with `"Your account has been suspended."`.
-   - Rotating `sessionVersion` forces immediate termination of active client cookies.
+3. **Administrator Approval (`ACTIVE`)**:
+   - An administrator views pending applications at `/admin/users` or `/admin/users/[id]`.
+   - Clicking "Approve" transitions `status: "ACTIVE"`, records `AccountAction` (`APPROVE`), dispatches an approval notification email, and **strictly begins the 45-day membership duration** (`membershipStartedAt: now()`, `membershipExpiresAt: now() + 45 days`).
+
+4. **Rejection & Non-Terminal Re-Approval (`REJECTED`)**:
+   - An administrator rejects an application via a dedicated modal requiring a structured rejection reason.
+   - The user status transitions to `REJECTED`, `rejectionReason`, `rejectedAt`, and `rejectedByAdminId` are saved, and an `AccountAction` (`REJECT`) is recorded.
+   - Login attempts receive `403 Forbidden` with `{ code: "ACCOUNT_REJECTED", reason: rejectionReason }`.
+   - **Re-Approval**: Unlike legacy systems, rejection is non-terminal. Administrators can click "Re-Approve Account" on `/admin/users/[id]`. This resets `status: "ACTIVE"`, clears or notes prior rejection, records `AccountAction` (`RE_APPROVE`), dispatches an approval email, and resets the 45-day membership window.
+
+5. **Suspension & Reactivation (`SUSPENDED`)**:
+   - Admin suspends an active account via modal requiring a mandatory reason.
+   - The user status transitions to `SUSPENDED`, `suspensionReason`, `suspendedAt`, and `suspendedByAdminId` are recorded, and `sessionVersion` is incremented.
+   - All active devices are immediately cut off and receive `403 Forbidden` (`ACCOUNT_SUSPENDED`).
+   - Admin can reactivate the account with one click, restoring `ACTIVE` status.
 
 ---
 
@@ -46,7 +63,7 @@ To prevent account sharing and credential abuse, each student account is permitt
 1. The `User` database model contains `sessionVersion: Int @default(1)`.
 2. When a user authenticates via `/api/auth/login`:
    - `sessionVersion` is incremented in the database (`user.sessionVersion + 1`).
-   - The signed JWT cookie (`vault_session`) embeds the newly issued `sessionVersion`.
+   - The signed JWT cookie (`private_lms_session`) embeds the newly issued `sessionVersion`.
 3. On every protected request, the server executes `requireAuthenticatedUser()`:
    ```typescript
    if (user.sessionVersion !== sessionToken.sessionVersion) {
@@ -58,21 +75,39 @@ To prevent account sharing and credential abuse, each student account is permitt
    - Student later logs in on **Computer B** (DB increments to `sessionVersion: 3`, Computer B issued `sessionVersion: 3`).
    - Computer A attempts to stream video or save progress with its old token (`sessionVersion: 2`).
    - The server detects `user.sessionVersion (3) !== sessionToken.sessionVersion (2)` and immediately rejects the request with `401 Unauthorized` / `SESSION_EXPIRED`.
-   - Computer A is redirected back to `/login`.
+   - Computer A is redirected back to `/login?reason=session_expired`.
 
-### 2.2 Administrator Force Logout
+### 2.2 Rapid Client-Side Detection (`SessionMonitor`)
+To ensure students do not continue interacting with stale cached pages when another device logs in or an admin suspends/rejects their account:
+- `src/components/SessionMonitor.tsx` runs in the root application layout.
+- Listens to window `focus` events and route navigations, plus an active heartbeat (45-60s).
+- Queries `/api/auth/session-status` which validates current `sessionVersion` and account `status`.
+- If invalidated, immediately logs the client out locally and redirects to `/login` with the appropriate safe reason code (`session_expired`, `suspended`, or `rejected`).
+
+### 2.3 Administrator Force Logout
 - An administrator can click "Force Logout" on `/admin/users/[id]`.
-- This executes `PATCH /api/admin/users/[id]` with `{ forceLogout: true }`, incrementing `user.sessionVersion`.
-- All devices currently holding sessions for that user are immediately invalidated on their next request.
+- This increments `user.sessionVersion` and records `AccountAction` (`FORCE_LOGOUT`).
+- All active devices are immediately evicted on their next heartbeat or network request.
 
 ---
 
-## 3. Session Cookie & Security Attributes
+## 3. Two-Factor Authentication (TOTP MFA)
+
+EDCLIPSE supports RFC 6238 Time-Based One-Time Passwords (TOTP) for high-security administrator accounts:
+- Secret generation: 20-byte cryptographically random secret encoded in Base32.
+- Algorithm: HMAC-SHA1, 30-second time step, 6-digit verification code.
+- Drift tolerance: ±1 time-step window (90-second total validity) to accommodate client clock skew.
+- Setup flow at `/admin/settings`: administrator copies secret, enters code from Google Authenticator / 1Password, and confirms setup.
+- Login flow: if `user.mfaEnabled === true`, password authentication returns `{ requiresMfa: true, mfaType: "TOTP" }`. The login UI renders an MFA challenge screen, verifying the TOTP code before issuing the session cookie.
+
+---
+
+## 4. Session Cookie & Security Configuration
 
 The session token is an encrypted/signed JSON Web Token managed via the `jose` library:
 - **Algorithm**: `HS256`
 - **Secret**: `SESSION_SECRET` environment variable (minimum 32-byte secret)
-- **Cookie Name**: `vault_session`
+- **Cookie Name**: `private_lms_session`
 - **Cookie Options**:
   - `httpOnly: true` (inaccessible to browser JavaScript, preventing XSS token theft)
   - `secure: true` in production (`process.env.NODE_ENV === "production"`)
@@ -82,10 +117,12 @@ The session token is an encrypted/signed JSON Web Token managed via the `jose` l
 
 ---
 
-## 4. Edge Middleware Protection
+## 5. Safe Error & Reason Code Architecture
 
-The edge middleware (`src/middleware.ts`) intercepts all incoming requests before page rendering:
-- Public routes: `/login`, `/register`, `/pending-approval`, `/api/auth/*`
-- Unauthenticated requests to protected routes redirect to `/login`.
-- Authenticated users with `status === "PENDING"` navigating to protected student or admin pages are redirected to `/pending-approval`.
-- Students attempting to access `/admin/*` routes receive `403 Forbidden` or redirect to `/`.
+To prevent reflected cross-site scripting (XSS) or open redirection attacks via URL parameters:
+- Application redirects and login query strings only use strictly typed, whitelisted reason codes:
+  - `session_expired` &rarr; `"Your session has expired or another device logged into your account."`
+  - `suspended` &rarr; `"Your account has been suspended by an administrator."`
+  - `rejected` &rarr; `"Your account application was reviewed and not approved."`
+  - `logged_out` &rarr; `"You have been logged out."`
+- The client UI resolves these codes through a dictionary mapping and never blindly injects arbitrary query parameters into the DOM.

@@ -1,6 +1,6 @@
-# Database Schema Specification — VAULT LEARN
+# Database Schema Specification — EDCLIPSE
 
-This document details the relational data model for **VAULT LEARN**, implemented in Prisma ORM (`prisma/schema.prisma`) targeting PostgreSQL on Neon.
+This document details the relational data model for **EDCLIPSE** ("Premium learning. Within reach."), implemented in Prisma ORM (`prisma/schema.prisma`) targeting PostgreSQL on Neon.
 
 ---
 
@@ -14,6 +14,8 @@ erDiagram
     User ||--o{ Note : "creates"
     User ||--o{ Bookmark : "saves"
     User ||--o{ AuditLog : "initiates/targets"
+    User ||--o{ EmailVerificationToken : "issued to"
+    User ||--o{ AccountAction : "subject of"
 
     Course ||--o{ Section : "contains"
     Course ||--o{ Enrollment : "enrolled in"
@@ -42,19 +44,63 @@ Represents a user account (Student or Administrator) in the private LMS.
 | `passwordHash`| `String` | `@default("")` | bcrypt salt and password hash |
 | `name` | `String` | | Display name |
 | `role` | `String` | `@default("STUDENT")` | `ADMIN` or `STUDENT` |
-| `status` | `String` | `@default("PENDING")` | `PENDING`, `ACTIVE`, `SUSPENDED`, `REJECTED` |
+| `status` | `String` | `@default("PENDING")` | `UNVERIFIED`, `PENDING`, `ACTIVE`, `SUSPENDED`, `REJECTED` |
+| `emailVerifiedAt` | `DateTime?`| | Timestamp of email verification confirmation |
 | `sessionVersion` | `Int` | `@default(1)` | Incremented on login & force-logout to enforce single session |
 | `mustChangePassword`| `Boolean` | `@default(false)` | Flag indicating password reset required |
 | `lastLoginAt` | `DateTime?` | | Timestamp of last successful login |
 | `membershipType` | `String` | `@default("NORMAL")` | `NORMAL` (time-limited) or `UNLIMITED` |
-| `membershipStartedAt`| `DateTime?` | | Start of active membership |
+| `membershipStartedAt`| `DateTime?` | | Start of active membership (starts strictly upon admin approval) |
 | `membershipExpiresAt`| `DateTime?` | | Expiration timestamp (null for UNLIMITED) |
 | `freeCourseAllowance`| `Int` | `@default(5)` | Number of free course slots (default 5) |
 | `isUnlimitedFreeCourses` | `Boolean`| `@default(false)` | Flag bypassing free course slot consumption |
+| `rejectionReason`| `String?` | | Mandatory reason logged upon rejection |
+| `rejectedAt` | `DateTime?`| | Timestamp when application was rejected |
+| `rejectedByAdminId` | `String?`| | Admin user ID who rejected the account |
+| `suspensionReason`| `String?`| | Mandatory reason logged upon suspension |
+| `suspendedAt` | `DateTime?`| | Timestamp when account was suspended |
+| `suspendedByAdminId` | `String?`| | Admin user ID who suspended the account |
+| `mfaEnabled` | `Boolean` | `@default(false)` | Two-factor authentication active flag |
+| `mfaSecret` | `String?` | | RFC 6238 Base32-encoded TOTP secret |
+| `mfaType` | `String?` | | Type of MFA (`TOTP`) |
 | `createdAt` | `DateTime` | `@default(now())` | Registration timestamp |
 | `updatedAt` | `DateTime` | `@updatedAt` | Last modification timestamp |
 
-### 2.2 Enrollment
+---
+
+### 2.2 EmailVerificationToken
+Secure, expiring single-use tokens for email confirmation.
+
+| Field | Type | Attributes | Description |
+| :--- | :--- | :--- | :--- |
+| `id` | `String` | `@id @default(cuid())` | Unique token identifier |
+| `tokenHash` | `String` | `@unique` | SHA-256 hash of the 256-bit cryptographically secure random token |
+| `userId` | `String` | | Foreign key to `User.id` |
+| `email` | `String` | | Associated email address |
+| `expiresAt` | `DateTime` | | Expiration timestamp (24 hours from creation) |
+| `usedAt` | `DateTime?`| | Timestamp when consumed (single-use enforcement) |
+| `createdAt` | `DateTime` | `@default(now())` | Issuance timestamp |
+
+---
+
+### 2.3 AccountAction
+Comprehensive audit trail recording administrative and critical lifecycle mutations.
+
+| Field | Type | Attributes | Description |
+| :--- | :--- | :--- | :--- |
+| `id` | `String` | `@id @default(cuid())` | Unique action log identifier |
+| `userId` | `String` | | Subject user ID |
+| `adminId` | `String?` | | Admin user ID who performed action (null for system/user self-actions) |
+| `action` | `String` | | `REGISTER`, `VERIFY_EMAIL`, `LOGIN`, `APPROVE`, `REJECT`, `RE_APPROVE`, `SUSPEND`, `REACTIVATE`, `MEMBERSHIP_EXTEND`, `PASSWORD_RESET`, etc. |
+| `reason` | `String?` | | Structured reason for the action |
+| `metadata` | `String?` | | JSON stringified metadata object |
+| `ipAddress` | `String?` | | Client IP address |
+| `userAgent` | `String?` | | Client user-agent string |
+| `createdAt` | `DateTime` | `@default(now())` | Timestamp of action |
+
+---
+
+### 2.4 Enrollment
 Represents a user's entitlement to access a specific course.
 
 | Field | Type | Attributes | Description |
@@ -74,47 +120,31 @@ Represents a user's entitlement to access a specific course.
 
 *Unique constraint*: `@@unique([userId, courseId])` — exactly one enrollment record per user-course pair.
 
-### 2.3 Course
-Represents a structured learning course.
+---
+
+### 2.5 SiteSetting
+Key-value store for global platform settings and feature toggles.
 
 | Field | Type | Attributes | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `String` | `@id @default(cuid())` | Unique course identifier |
-| `title` | `String` | | Course title |
-| `slug` | `String` | `@unique` | URL slug |
-| `description` | `String?` | | Overview markdown description |
-| `thumbnailUrl` | `String?` | | Cover image URL |
-| `category` | `String?` | | Subject category tag |
-| `tags` | `String?` | | Comma-separated search tags |
-| `status` | `String` | `@default("DRAFT")` | `DRAFT`, `PUBLISHED`, `ARCHIVED` |
-| `sortOrder` | `Int` | `@default(0)` | Catalog ordering index |
-| `priceMinor` | `Int` | `@default(0)` | Price in cents (0 = free course) |
-| `currency` | `String` | `@default("USD")` | ISO currency code |
-| `accessDurationDays`| `Int`| `@default(90)` | Access window in days upon purchase/enrollment |
+| `id` | `String` | `@id @default(cuid())` | Unique setting identifier |
+| `key` | `String` | `@unique` | Unique configuration key (e.g. `videoWatermarkEnabled`) |
+| `value` | `String` | | Configuration value as string/JSON |
+| `description` | `String?` | | Human-readable setting description |
+| `updatedAt` | `DateTime` | `@updatedAt` | Timestamp of last modification |
 
-### 2.4 Payment
-Represents an administrative or verified payment record for paid course access.
+---
 
-| Field | Type | Attributes | Description |
-| :--- | :--- | :--- | :--- |
-| `id` | `String` | `@id @default(cuid())` | Unique payment identifier |
-| `userId` | `String` | | User who made payment |
-| `courseId` | `String?` | | Course purchased (optional) |
-| `amountMinor` | `Int` | | Amount in cents |
-| `currency` | `String` | `@default("USD")` | Currency code |
-| `status` | `String` | `@default("VERIFIED")` | `PENDING`, `VERIFIED`, `FAILED`, `REFUNDED` |
-| `paymentMethod`| `String` | `@default("MANUAL")` | `BANK_TRANSFER`, `CASH`, `PAYPAL`, `STRIPE`, etc. |
-| `externalReference`| `String?`| | Wire / Transaction ID / Receipt number |
-| `notes` | `String?` | | Verification notes |
-| `verifiedAt` | `DateTime?`| | When payment was validated |
-| `verifiedByAdminId`| `String?`| | Admin who verified payment |
+### 2.6 Course, Section, Lecture & Attachment
+- **Course**: `id`, `title`, `slug`, `description`, `thumbnailUrl`, `category`, `tags`, `status`, `sortOrder`, `priceMinor`, `currency`, `accessDurationDays`.
+- **Section**: `id`, `courseId`, `title`, `sortOrder`, `status`.
+- **Lecture**: `id`, `sectionId`, `title`, `videoProvider`, `videoUrl`, `embedUrl`, `videoMetadata`, `duration`, `status`, `sortOrder`.
+- **Attachment**: `id`, `lectureId`, `title`, `fileUrl`, `fileType`, `fileSize`, `storageType`.
 
-### 2.5 Section, Lecture & Attachment
-- **Section**: Curriculum unit containing lectures (`title`, `sortOrder`, `status`).
-- **Lecture**: Individual learning session (`title`, `videoProvider`, `videoUrl`, `embedUrl`, `videoMetadata`, `duration`, `status`, `sortOrder`).
-- **Attachment**: Lecture resources (`title`, `fileUrl`, `fileType`, `fileSize`, `storageType`).
+---
 
-### 2.6 Progress, Note, Bookmark & AuditLog
+### 2.7 Payment, Progress, Note, Bookmark & AuditLog
+- **Payment**: `id`, `userId`, `courseId`, `amountMinor`, `currency`, `status`, `paymentMethod`, `externalReference`, `notes`, `verifiedAt`, `verifiedByAdminId`.
 - **Progress**: `userId`, `lectureId`, `currentPosition`, `duration`, `completed`, `lastWatchedAt`. Unique on `[userId, lectureId]`.
 - **Note**: `userId`, `lectureId`, `courseId`, `content`, `timestamp`.
 - **Bookmark**: `userId`, `courseId`, `lectureId`. Unique on `[userId, lectureId]`.

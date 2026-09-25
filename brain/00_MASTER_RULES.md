@@ -1,34 +1,37 @@
-# Master System Rules & Invariants — VAULT LEARN
+# Master System Rules & Invariants — EDCLIPSE
 
-This document establishes the inviolable architectural, security, and operational rules of the **VAULT LEARN** private learning management platform. Every developer, agent, and operator working on this codebase must adhere strictly to these principles.
+This document establishes the inviolable architectural, security, and operational rules of the **EDCLIPSE** ("Premium learning. Within reach.") private learning platform. Every developer, agent, and operator working on this codebase must adhere strictly to these principles.
 
 ---
 
 ## 1. Core Platform Principles
 
-1. **Strictly Private Learning Space**:
-   - VAULT LEARN is not a public commercial LMS.
+1. **Strictly Private Learning Space with Verified Identity**:
+   - EDCLIPSE is a high-security, invitation/approval-based private LMS.
    - Public self-registration into an active learning session is strictly prohibited.
-   - All newly registered accounts are created in a `PENDING` state and require explicit administrator approval before any course or media can be accessed.
+   - Registration creates accounts in the `UNVERIFIED` state. Prospective learners must verify their email address via a single-use, 24-hour cryptographically hashed token before entering the administrator approval queue (`PENDING`).
+   - All accounts in `PENDING` require explicit administrator review and approval before any course or media can be accessed.
 
 2. **Zero-Trust Server-Side Authorization**:
    - The frontend is considered untrusted. Visual state hiding in React is not sufficient for access control.
    - Every protected API route (`/api/video/*`, `/api/embed/*`, `/api/attachments/*`, `/api/progress`, `/api/notes`, `/api/bookmarks`) must strictly verify user authentication, active account status, membership validity, and course entitlement on the server before serving content.
+   - Standardized authorization helpers: `getUserCourseEntitlements(userId)`, `authorizeCourseAccess(userId, courseId)`, and `authorizeLessonAccess(userId, lectureId)`.
 
 3. **Media URL Privacy & Obfuscation**:
    - Raw Google Drive URLs, upstream storage identifiers, and direct video file links must **NEVER** be exposed in client-facing JSON payloads to students.
-   - Unenrolled students receive masked video and embed URLs (`null` or `"/api/courses/[slug]"`).
+   - Unenrolled students receive masked video and embed URLs (`null` or `"/courses/[slug]"`).
    - Enrolled students receive server-proxied endpoints (`/api/video/[lectureId]`, `/api/embed/[lectureId]`, `/api/attachments/[id]`).
 
 4. **Single Active Session per Student**:
    - A student account is permitted exactly **ONE** concurrent active session.
-   - If Student A logs in on Computer B, Computer A's active session is immediately invalidated.
-   - Invalidated sessions receive `401 Unauthorized` with `SESSION_EXPIRED` and are redirected to `/login`.
+   - If Student A logs in on Computer B, Computer A's active session is immediately invalidated via `sessionVersion` increments.
+   - Rapid client detection via `SessionMonitor` and `/api/auth/session-status` intercepts suspended, rejected, or displaced sessions upon window focus, navigation, or scheduled heartbeat.
+   - Invalidated sessions receive `401 Unauthorized` with `SESSION_EXPIRED` and are redirected to `/login` with safe error codes (`reason=session_expired`).
 
 5. **Permanent Data Preservation & Non-Destructive Migrations**:
    - The production PostgreSQL database (Neon) must never be reset, cleared, or dropped.
    - Existing course curriculums, sections, lectures, attachments, user notes, bookmarks, and student progress records must be preserved with 100% integrity.
-   - Schema updates must use safe migration patterns (`prisma db push --accept-data-loss` only after verifying zero column drops).
+   - Schema updates must use safe migration patterns (`prisma db push` only with verified non-destructive column definitions).
 
 6. **One-Way Progress Completion Invariant**:
    - Once a lecture is marked as completed by a student (`completed: true`), it **cannot** be reverted to incomplete.
@@ -40,11 +43,28 @@ This document establishes the inviolable architectural, security, and operationa
      2. **Secure Custom HTML5 Player** (Engine B): Provides clean custom playback controls, WebVTT subtitle tracks, playback speed, and keyboard shortcuts.
    - Both engines must support full browser container expansion.
 
-8. **Separation of Membership vs Course Entitlement**:
-   - **Membership** controls general platform access and eligibility to use free course allowance slots. Default duration: 45 days.
-   - **Course Entitlement** (`Enrollment`) controls access to specific courses. Course access can be free, allowance-based, paid, or complimentary admin grant.
+8. **Membership Duration Governed Strictly by Admin Approval**:
+   - **Membership** controls general platform access and eligibility to use free course allowance slots.
+   - Default duration is **45 days**.
+   - The 45-day duration begins **strictly upon administrator approval**, NEVER upon initial registration or email verification.
+   - Re-approval of previously rejected or expired accounts resets and initializes an active 45-day membership window.
 
 9. **Free Course Quota Accounting**:
    - Standard students have an allowance of **5 free courses**.
    - Student self-enrollments in priced courses consume 1 free slot (`consumesFreeSlot: true`).
    - Admin complimentary overrides and verified paid enrollments do **NOT** consume the student's free quota (`consumesFreeSlot: false`).
+
+10. **Anti-Piracy Video Watermarking**:
+    - When enabled via platform settings (`videoWatermarkEnabled`), learning video players display a dynamic, low-opacity, periodically repositioned watermark showing the learner's masked email and student ID.
+    - Watermarking covers both Google Cloud iframe embeds and custom HTML5 video elements.
+
+11. **Structured Reasons & Accountability for Admin Actions**:
+    - Rejections and suspensions require mandatory structured reason inputs from the administrator.
+    - Administrative operations (approvals, rejections, suspensions, reactivations, membership updates, password resets) are recorded in the `AccountAction` audit trail.
+    - Rejection is non-terminal: administrators retain the power to review and re-approve rejected applicants.
+
+12. **Defense-in-Depth & Secure Defaults**:
+    - Rate limiting is enforced across all sensitive endpoints (`login`, `register`, `resendVerification`, `mediaStream`, `adminMutation`).
+    - Passwords require a minimum of 8 characters enforced consistently on both frontend and backend.
+    - Strict Content Security Policy (CSP), `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, and `Referrer-Policy: strict-origin-when-cross-origin` are enforced.
+    - System redirects and error messages use safe predefined reason codes (e.g. `?reason=rejected&code=ACCOUNT_REJECTED`), never unvetted user input strings.

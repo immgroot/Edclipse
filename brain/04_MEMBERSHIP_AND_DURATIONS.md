@@ -1,6 +1,6 @@
-# Membership & Duration System — VAULT LEARN
+# Membership & Duration System — EDCLIPSE
 
-This document details the membership system, platform access windows, expiration rules, duration calculations, and administrative controls in **VAULT LEARN**.
+This document details the membership system, platform access windows, expiration rules, duration calculations, and administrative controls in **EDCLIPSE** ("Premium learning. Within reach.").
 
 ---
 
@@ -8,10 +8,17 @@ This document details the membership system, platform access windows, expiration
 
 Membership controls **overall platform access** and eligibility to use free course allowance slots. It is decoupled from individual course entitlements.
 
-### 1.1 Membership Types
+### 1.1 Inviolable Membership Timing Rule
+> [!IMPORTANT]
+> The **45-day membership duration strictly begins upon administrator approval**, NEVER upon initial registration or email verification.
+> During the `UNVERIFIED` and `PENDING` states, `membershipStartedAt` and `membershipExpiresAt` remain uninitialized (`null`). When an administrator clicks "Approve" (or "Re-Approve"), the system atomically sets:
+> - `membershipStartedAt = now()`
+> - `membershipExpiresAt = now() + 45 days` (unless pre-configured otherwise)
+
+### 1.2 Membership Types
 
 1. **Standard Time-Limited (`membershipType: "NORMAL"`)**:
-   - Accounts are granted a defined access window (default: **45 days** upon approval or creation).
+   - Accounts are granted a defined access window (default: **45 days** upon approval).
    - Starts at `membershipStartedAt` and terminates at `membershipExpiresAt`.
    - Access remains active as long as `membershipExpiresAt > now()`.
 
@@ -65,7 +72,7 @@ To prevent UI and authorization contradictions (e.g. badge showing `EXPIRED` whi
 | `NORMAL` + `expiresAt <= now` | **Expired / Inactive** | `EXPIRED` (rose) | `MM/DD/YYYY` (past date) |
 | `NORMAL` + `null` | **Expired / Inactive** | `EXPIRED` (rose) | `Not set / Expired` |
 
-> [!IMPORTANT]
+> [!NOTE]
 > `No expiry (Unlimited)` is **strictly reserved** for `membershipType === "UNLIMITED"`. A standard account with a missing or elapsed date is never displayed as unlimited.
 
 ---
@@ -82,9 +89,22 @@ Administrators manage user memberships via `POST /api/admin/users/[id]/membershi
 | `MAKE_UNLIMITED` | *none* | Atomically sets `membershipType = "UNLIMITED"` and `membershipExpiresAt = null`. | `UNLIMITED` + `null` |
 | `EXPIRE` / `EXPIRE_NOW` | *none* | Atomically sets `membershipType = "NORMAL"` and `membershipExpiresAt = now - 60s` (elapsed timestamp). Converts `UNLIMITED` &rarr; `NORMAL`. | `NORMAL` + past date (EXPIRED) |
 
+All membership modifications record structured `AccountAction` events for historical auditing.
+
 ---
 
-## 5. Student Visibility
+## 5. Re-Approval & Membership Refresh
+
+When an administrator reviews a previously `REJECTED` account and clicks "Re-Approve Account":
+1. The user's account transitions to `ACTIVE`.
+2. The system checks if `membershipExpiresAt` is null or in the past.
+3. If elapsed or unset, it initializes a fresh 45-day membership window (`membershipStartedAt = now()`, `membershipExpiresAt = now() + 45 days`).
+4. An `AccountAction` of type `RE_APPROVE` is logged with administrative context.
+5. An approval confirmation email is dispatched to the learner.
+
+---
+
+## 6. Student Visibility
 
 On the student account page (`/account`) and dashboard (`/`), the student sees:
 - A prominent status badge: `Active • X days remaining` or `Unlimited Access`.

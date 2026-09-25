@@ -1,14 +1,38 @@
-# Course Access & Enrollment System — VAULT LEARN
+# Course Access & Enrollment System — EDCLIPSE
 
-This document details the course enrollment architecture, entitlement rules, the 5-course free allowance quota, slot consumption mechanics, and enrollment lifecycles in **VAULT LEARN**.
+This document details the course enrollment architecture, authoritative entitlement engine, the 5-course free allowance quota, slot consumption mechanics, and cross-application synchronization in **EDCLIPSE** ("Premium learning. Within reach.").
 
 ---
 
-## 1. Enrollment Overview
+## 1. Centralized Entitlement Engine (`getUserCourseEntitlements`)
 
-Course access is managed through the `Enrollment` database model. An active enrollment record establishes that a user has authorized access to view lectures, stream videos, download attachments, and record progress for that course.
+To prevent inconsistencies across student catalog listings, user profile counters, and admin dashboards, all course access is derived from a canonical server helper:
 
-### 1.1 Enrollment Types
+```typescript
+// src/lib/auth-server.ts
+export async function getUserCourseEntitlements(userId: string): Promise<CourseEntitlementMap>
+```
+
+### 1.1 Entitlement Evaluation Rules
+For any course `courseId`, an entitlement is considered **VALID & ACTIVE** if:
+1. The user has an `Enrollment` record for that course where:
+   - `status === "ACTIVE"`
+   - AND (`isUnlimited === true` OR `expiresAt > now()`)
+2. OR the user is an **ADMIN** (`user.role === "ADMIN"`), granting universal bypass access across all courses.
+
+### 1.2 Cross-Endpoint Synchronization Matrix
+
+| Endpoint / View | Entitlement Source | Attributes Exposed |
+| :--- | :--- | :--- |
+| **`/api/courses`** | `getUserCourseEntitlements(user.id)` | `isEnrolled: boolean`, `enrollmentType: string`, `expiresAt: Date \| null`, `isExpired: boolean` |
+| **`/api/courses/[slug]`** | `authorizeCourseAccess(user.id, course.id)` | Masked vs unmasked video/embed URLs and attachments |
+| **`/api/auth/me`** | `getUserCourseEntitlements(user.id)` | `enrolledCoursesCount`, `freeCoursesUsed`, `membershipStatus` |
+| **`/account`** | `getUserCourseEntitlements(user.id)` | Detailed "My Courses" listing: course title, enrollment type, status badge, granted/expiration dates, real progress bar |
+| **`/admin/users/[id]`** | Direct relation query + `Progress` | Enrollment type, grant date, expiration, `consumesFreeSlot`, live progress %, and revocation controls |
+
+---
+
+## 2. Enrollment Types & Quota Accounting
 
 | `enrollmentType` | Initiated By | Consumes Free Slot | Default Duration |
 | :--- | :--- | :--- | :--- |
@@ -20,11 +44,11 @@ Course access is managed through the `Enrollment` database model. An active enro
 
 ---
 
-## 2. The 5-Free-Course Allowance System
+## 3. The 5-Free-Course Allowance System
 
 Every active student account receives an allowance of **5 free courses** (`freeCourseAllowance: 5`).
 
-### 2.1 Slot Consumption Accounting
+### 3.1 Slot Consumption Accounting
 Free slot utilization is calculated dynamically by counting active enrollments where `consumesFreeSlot === true`:
 ```typescript
 const freeUsed = await prisma.enrollment.count({
@@ -40,7 +64,7 @@ const remainingSlots = user.isUnlimitedFreeCourses
   : Math.max(0, user.freeCourseAllowance - freeUsed);
 ```
 
-### 2.2 Enrollment Eligibility Rules
+### 3.2 Enrollment Eligibility Rules
 When a student attempts to enroll in a course via `POST /api/courses/[slug]/enroll`:
 1. **Course Status**: Course must be `PUBLISHED`.
 2. **Existing Enrollment**: If already enrolled with an active, unexpired enrollment, return `400 Bad Request` (`"Already enrolled"`).
@@ -58,18 +82,22 @@ When a student attempts to enroll in a course via `POST /api/courses/[slug]/enro
 
 ---
 
-## 3. Administrator Complimentary Grants (No Quota Deduction)
+## 4. Administrator Complimentary Grants (No Quota Deduction)
 
 When an administrator manually grants a student access to a course from `/admin/users/[id]`:
 - The checkbox **"Consumes Free Slot"** is **unchecked by default**.
 - The enrollment is created with `enrollmentType: "ADMIN_COMPLIMENTARY"` and `consumesFreeSlot: false`.
 - The student gains full access to the course without losing any of their 5 free course slots.
+- The action is logged to `AccountAction` with grant duration and metadata.
 
 ---
 
-## 4. Revocation & Expiration
+## 5. Revocation & Expiration
 
-- An enrollment is considered valid if:
-  - `status === "ACTIVE"`
-  - `isUnlimited === true` OR `expiresAt > now()`
-- If an enrollment expires, the student can no longer stream videos or access attachments, but their historical completed lecture progress, notes, and bookmarks remain preserved in the database.
+- When an enrollment expires:
+  - Direct video streams (`/api/video/[lectureId]`), embeds (`/api/embed/[lectureId]`), and attachments (`/api/attachments/[id]`) return `403 Forbidden`.
+  - The student's historical completed lecture progress, notes, and bookmarks remain preserved in the database.
+- When an administrator revokes an enrollment:
+  - Status is updated to `REVOKED`.
+  - `consumesFreeSlot` is freed if previously consumed.
+  - An `AccountAction` event is recorded.

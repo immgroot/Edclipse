@@ -1,6 +1,6 @@
-# Architecture Decision Records (ADRs) — VAULT LEARN
+# Architecture Decision Records (ADRs) — EDCLIPSE
 
-This document details the key architectural and design decisions, their rationale, trade-offs, and alternatives considered during the development of **VAULT LEARN**.
+This document details the key architectural and design decisions, their rationale, trade-offs, and alternatives considered during the development of **EDCLIPSE** ("Premium learning. Within reach.").
 
 ---
 
@@ -105,3 +105,78 @@ This document details the key architectural and design decisions, their rational
   - Completely eliminates UI contradictions across all administrator and student views.
   - Eliminates unhandled action failures when administrators click "Expire Now".
   - Preserves platform stability and database integrity without schema changes.
+
+---
+
+## ADR-009: Cryptographic SHA-256 Hashed Tokens for Email Verification
+
+- **Status**: Accepted
+- **Context**: To eliminate disposable fake registrations and prevent token leakage in database compromise scenarios, registration requires verified email confirmation.
+- **Decision**: Generate 256-bit cryptographically secure random tokens (`crypto.randomBytes(32).toString('hex')`). Only the SHA-256 hash of the token is stored in the database (`EmailVerificationToken.tokenHash`). Tokens expire after 24 hours and are consumed atomically with single-use enforcement.
+- **Rationale**:
+  - High-security standard prevents database read compromises from exposing valid verification links.
+  - Single-use and expiration guards prevent replay attacks.
+
+---
+
+## ADR-010: In-Memory Sliding-Window Rate Limiting with IP Extraction
+
+- **Status**: Accepted
+- **Context**: Authentication, registration, and media proxy routes were susceptible to brute-force credential stuffing and scraping attacks.
+- **Decision**: Implement a lightweight in-memory sliding-window rate limiter in `src/lib/rate-limit.ts` with client IP resolution from `x-forwarded-for` and `x-real-ip`. Configure isolated tiers for `login`, `register`, `resendVerification`, `mediaStream`, and `adminMutation`.
+- **Rationale**:
+  - Zero external dependency required (no external Redis or SaaS billing).
+  - Effective per-instance mitigation with automatic garbage collection of expired timestamps.
+
+---
+
+## ADR-011: Authoritative Course Entitlement Derivation (`getUserCourseEntitlements`)
+
+- **Status**: Accepted
+- **Context**: Different views (`/api/courses`, `/api/auth/me`, `/account`, and admin panels) queried enrollments with divergent filtering rules, causing discrepancies in course counts and access states.
+- **Decision**: Create `getUserCourseEntitlements(userId)` in `src/lib/auth-server.ts` as the single authoritative evaluator for active course entitlements. All downstream APIs and UI components derive `isEnrolled`, `freeCoursesUsed`, and `enrolledCoursesCount` exclusively through this engine.
+- **Rationale**:
+  - Complete synchronization across student catalog, account page, and administrative dashboards.
+
+---
+
+## ADR-012: Dynamic Forensic Video Watermarking
+
+- **Status**: Accepted
+- **Context**: Private course videos were vulnerable to unauthorized screen recordings without traceability.
+- **Decision**: Introduce a floating, translucent forensic watermark (`VideoWatermark.tsx`) displaying the student's masked email and student ID. Reposition the watermark dynamically using random drift offsets every 20-30 seconds.
+- **Rationale**:
+  - Strongly deters pirating and credential sharing without degrading the viewing experience.
+  - Watermark drifts to thwart automated removal filters.
+
+---
+
+## ADR-013: Non-Terminal Account Rejection & Structured Reason Auditing
+
+- **Status**: Accepted
+- **Context**: Previously, rejecting an account permanently locked the user out with no path for administrative re-review, and rejections lacked accountability tracking.
+- **Decision**: Require administrators to submit structured reasons when rejecting or suspending accounts. Record all lifecycle events in the `AccountAction` table. Implement a "Re-Approve Account" workflow that revives rejected accounts to `ACTIVE` and refreshes their 45-day membership duration.
+- **Rationale**:
+  - Prevents accidental irreversible administrative lockouts.
+  - Maintains a clear compliance audit trail with timestamps, admin IDs, reasons, client IPs, and user agents.
+
+---
+
+## ADR-014: Two-Factor Authentication via TOTP RFC 6238
+
+- **Status**: Accepted
+- **Context**: Administrator accounts hold critical control over student access, payments, and curriculum content, requiring higher security than single-factor passwords.
+- **Decision**: Implement standard RFC 6238 TOTP using HMAC-SHA1 and Base32 secrets in `src/lib/mfa.ts`. When `mfaEnabled` is true on an admin account, `/api/auth/login` challenges the user for their 6-digit TOTP code before granting a session cookie.
+- **Rationale**:
+  - Compatible with Google Authenticator, 1Password, Bitwarden, and standard authenticator apps.
+  - ±1 time-step drift tolerance accounts for client clock drift.
+
+---
+
+## ADR-015: Rebranding to EDCLIPSE ("Premium learning. Within reach.")
+
+- **Status**: Accepted
+- **Context**: The platform is evolving from internal VAULT LEARN prototype into a premium, accessible course delivery brand named EDCLIPSE.
+- **Decision**: Rebrand the platform identity across UI, metadata, navigation, login/registration portals, email notifications, and system documentation to EDCLIPSE with the tagline "Premium learning. Within reach." Retain the geometric eclipse brand mark (`EdclipseLogo.tsx`).
+- **Rationale**:
+  - Cohesive, professional brand identity while maintaining 100% backward compatibility with underlying database records and media streaming pipelines.
