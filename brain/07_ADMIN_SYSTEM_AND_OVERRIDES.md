@@ -43,10 +43,11 @@ Administrators hold universal bypass access (`user.role === "ADMIN"`). In additi
 - Every active session token held by the student on any browser or mobile device becomes immediately invalid on their next request.
 
 ### 3.2 Membership Manager
-- Extend membership by **+30**, **+45**, or **+90 days**.
-- Set an exact calendar expiration date.
-- Convert account to **Unlimited / Permanent Access**.
-- Expire membership immediately.
+- Extend membership by **+30**, **+45**, or **+90 days** (extends from current expiry if active, or from `now` if expired/unlimited).
+- Set an exact calendar expiration date with automatic end-of-day boundary adjustment.
+- Convert account to **Unlimited / Permanent Access** (`membershipType: "UNLIMITED"`, `membershipExpiresAt: null`).
+- **Expire Now** (`EXPIRE_NOW` / `EXPIRE`): Immediately sets `membershipType = "NORMAL"` and `membershipExpiresAt = now - 60s`, cleanly expiring both standard and unlimited accounts without state contradictions.
+- Real-time notification banners capture and surface backend API error details.
 
 ### 3.3 Free Course Allowance Manager
 - Dynamically adjust the student's free course allowance (e.g. increase from 5 to 10).

@@ -83,3 +83,25 @@ This document details the key architectural and design decisions, their rational
 - **Rationale**:
   - Protects student learning history and prevents accidental progress regression.
   - The UI visually switches the "Mark as Done" button to a permanent `✓ Completed` badge.
+
+---
+
+## ADR-008: Canonical Platform Membership State Machine and Transition Semantics
+
+- **Status**: Accepted
+- **Context**: The administrator user management view previously exhibited visual contradictions (e.g. badge showing `EXPIRED` while expiration date displayed `No expiry (Unlimited)`) and "Expire Now" failed when operating on unlimited accounts due to action mismatch (`EXPIRE` vs `EXPIRE_NOW`).
+- **Decision**:
+  1. Define a strict canonical state contract:
+     - `UNLIMITED` + `null`: status `Permanent / Unlimited`, badge `UNLIMITED`, expiry `No expiry (Unlimited)`.
+     - `NORMAL` + future date: status `Active`, badge `X DAYS LEFT`, expiry `MM/DD/YYYY`.
+     - `NORMAL` + elapsed date: status `Expired / Inactive`, badge `EXPIRED`, expiry `MM/DD/YYYY`.
+     - `NORMAL` + `null`: status `Expired / Inactive`, badge `EXPIRED`, expiry `Not set / Expired`.
+  2. Implement atomic transition semantics in `/api/admin/users/[id]/membership`:
+     - Both `EXPIRE` and `EXPIRE_NOW` are accepted and set `membershipType = "NORMAL"`, `membershipExpiresAt = now - 60s`.
+     - Extending an unlimited or expired user computes base time from `now` and transitions them to `NORMAL` with the specified duration.
+     - Setting a custom date converts `UNLIMITED` &rarr; `NORMAL` with end-of-day boundary handling.
+  3. Ensure `/api/admin/users/[id]` returns both `membership` and `membershipDetails` containing `{ isActive, isUnlimited, daysRemaining }` calculated via the central authorization engine.
+- **Rationale**:
+  - Completely eliminates UI contradictions across all administrator and student views.
+  - Eliminates unhandled action failures when administrators click "Expire Now".
+  - Preserves platform stability and database integrity without schema changes.

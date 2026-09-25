@@ -17,11 +17,15 @@ stateDiagram-v2
 ```
 
 1. **Registration (`PENDING`)**:
-   - Prospective students register at `/register` by submitting Name, Email, and Password.
+   - Prospective students register at `/register` by submitting Name, Email, Password, and Confirm Password.
+   - The client verifies `password === confirmPassword` and sends both `password` and `confirmPassword` in the JSON request payload.
+   - Separate visibility toggles (`showPassword` and `showConfirmPassword`) allow users to verify inputs independently.
+   - Password requirements are enforced uniformly across frontend and backend: minimum 8 characters, non-empty, and strict equality confirmation.
+   - Form inputs include explicit accessibility, `name`, `id`, and `autoComplete` attributes (`autoComplete="new-password"`) to prevent browser autofill corruption.
    - Password is salted and hashed using bcrypt (10 rounds).
    - An account record is created with `status: "PENDING"`, `role: "STUDENT"`, and `sessionVersion: 1`.
    - The user is redirected to `/pending-approval`.
-   - Any login attempt while `status === "PENDING"` returns `403 Forbidden` with `"Your account is pending administrator approval."`.
+   - Any login attempt while `status === "PENDING"` returns `403 Forbidden` with `"Your account is waiting for administrator approval. You will be able to access VAULT LEARN after your account has been approved."`.
 
 2. **Approval (`ACTIVE`)**:
    - An administrator views pending applications at `/admin/users`.

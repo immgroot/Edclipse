@@ -54,21 +54,37 @@ export function checkMembershipActive(user: {
 
 ---
 
-## 3. Administrative Membership Controls
+## 3. Canonical Membership State Machine
 
-Administrators manage user memberships via `POST /api/admin/users/[id]/membership`:
+To prevent UI and authorization contradictions (e.g. badge showing `EXPIRED` while expiration date shows `No expiry`), the system follows four strict state rules:
 
-| Action | Parameters | Description |
-| :--- | :--- | :--- |
-| `EXTEND` | `{ days: number }` | Adds N days (e.g. +30, +45, +90) to the current expiration date (or from today if already expired). |
-| `SET_DATE` | `{ customDate: string }`| Sets an exact calendar expiration timestamp. |
-| `RENEW` | *none* | Resets the start date to now and grants a full fresh 45-day window. |
-| `MAKE_UNLIMITED` | *none* | Converts the account to `UNLIMITED` with `membershipExpiresAt = null`. |
-| `EXPIRE` | *none* | Immediately sets `membershipExpiresAt = now() - 1s`, cutting access instantly. |
+| Condition | Canonical Status | UI Badge | Display Expiry |
+| :--- | :--- | :--- | :--- |
+| `UNLIMITED` + `null` | **Permanent / Unlimited** | `UNLIMITED` (violet) | `No expiry (Unlimited)` |
+| `NORMAL` + `expiresAt > now` | **Active** | `X DAYS LEFT` (emerald) | `MM/DD/YYYY` |
+| `NORMAL` + `expiresAt <= now` | **Expired / Inactive** | `EXPIRED` (rose) | `MM/DD/YYYY` (past date) |
+| `NORMAL` + `null` | **Expired / Inactive** | `EXPIRED` (rose) | `Not set / Expired` |
+
+> [!IMPORTANT]
+> `No expiry (Unlimited)` is **strictly reserved** for `membershipType === "UNLIMITED"`. A standard account with a missing or elapsed date is never displayed as unlimited.
 
 ---
 
-## 4. Student Visibility
+## 4. Administrative Membership Controls & Transitions
+
+Administrators manage user memberships via `POST /api/admin/users/[id]/membership`:
+
+| Action | Parameters | Transition Behavior | Resulting State |
+| :--- | :--- | :--- | :--- |
+| `EXTEND` | `{ days: number }` | Adds N days (+30, +45, +90). If account is active, extends from `currentExpiry`. If expired or unlimited, extends from `now`. Converts `UNLIMITED` &rarr; `NORMAL`. | `NORMAL` + future date |
+| `SET_DATE` | `{ customDate: string }`| Sets custom date (end-of-day 23:59:59.999 for YYYY-MM-DD). Converts `UNLIMITED` &rarr; `NORMAL`. | `NORMAL` + specified date |
+| `RENEW` | *none* | Sets `membershipStartedAt = now` and `membershipExpiresAt = now + 45 days`. Converts `UNLIMITED` &rarr; `NORMAL`. | `NORMAL` + 45 days |
+| `MAKE_UNLIMITED` | *none* | Atomically sets `membershipType = "UNLIMITED"` and `membershipExpiresAt = null`. | `UNLIMITED` + `null` |
+| `EXPIRE` / `EXPIRE_NOW` | *none* | Atomically sets `membershipType = "NORMAL"` and `membershipExpiresAt = now - 60s` (elapsed timestamp). Converts `UNLIMITED` &rarr; `NORMAL`. | `NORMAL` + past date (EXPIRED) |
+
+---
+
+## 5. Student Visibility
 
 On the student account page (`/account`) and dashboard (`/`), the student sees:
 - A prominent status badge: `Active • X days remaining` or `Unlimited Access`.
