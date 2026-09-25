@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { requireActiveUser } from "@/lib/auth-server";
 
 export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
+  const { user, error: authError } = await requireActiveUser();
+  if (authError || !user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -18,7 +18,7 @@ export async function DELETE(
       where: { id },
     });
 
-    if (!note || note.userId !== session.userId) {
+    if (!note || (note.userId !== user.id && user.role !== "ADMIN")) {
       return NextResponse.json({ error: "Note not found" }, { status: 404 });
     }
 

@@ -78,7 +78,16 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const { title, description, category, tags, thumbnailUrl, status } = body;
+    const {
+      title,
+      description,
+      category,
+      tags,
+      thumbnailUrl,
+      status,
+      priceMinor = 0,
+      accessDurationDays = 90,
+    } = body;
 
     if (!title || !title.trim()) {
       return NextResponse.json({ error: "Course title is required" }, { status: 400 });
@@ -107,6 +116,8 @@ export async function POST(req: Request) {
         thumbnailUrl: thumbnailUrl?.trim() || null,
         status: status || "PUBLISHED",
         sortOrder: count + 1,
+        priceMinor: Number(priceMinor) || 0,
+        accessDurationDays: Number(accessDurationDays) || 90,
       },
     });
 

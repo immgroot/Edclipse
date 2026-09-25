@@ -1,0 +1,72 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import {
+  requireActiveUser,
+  verifyPassword,
+  hashPassword,
+  setSessionCookie,
+} from "@/lib/auth-server";
+
+export async function POST(req: Request) {
+  try {
+    const { user, error } = await requireActiveUser();
+    if (error || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const { currentPassword, newPassword, confirmNewPassword } = body;
+
+    if (!newPassword || newPassword.length < 8) {
+      return NextResponse.json(
+        { error: "New password must be at least 8 characters long." },
+        { status: 400 }
+      );
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      return NextResponse.json({ error: "New passwords do not match." }, { status: 400 });
+    }
+
+    // If user already has a passwordHash, verify current password
+    if (user.passwordHash) {
+      if (!currentPassword) {
+        return NextResponse.json(
+          { error: "Current password is required." },
+          { status: 400 }
+        );
+      }
+      const isValid = await verifyPassword(currentPassword, user.passwordHash);
+      if (!isValid) {
+        return NextResponse.json({ error: "Incorrect current password." }, { status: 400 });
+      }
+    }
+
+    const newHash = await hashPassword(newPassword);
+
+    // Update password, clear mustChangePassword, and increment sessionVersion
+    const updated = await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: newHash,
+        mustChangePassword: false,
+        sessionVersion: { increment: 1 },
+      },
+    });
+
+    // Re-issue cookie with updated sessionVersion
+    await setSessionCookie({
+      userId: updated.id,
+      email: updated.email,
+      role: updated.role as any,
+      name: updated.name,
+      status: updated.status as any,
+      sessionVersion: updated.sessionVersion,
+    });
+
+    return NextResponse.json({ success: true, message: "Password updated successfully." });
+  } catch (err) {
+    console.error("Change password error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}

@@ -1,0 +1,589 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import {
+  Users,
+  UserPlus,
+  Search,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  Clock,
+  Shield,
+  LogOut,
+  ExternalLink,
+  ChevronRight,
+  Filter,
+  RefreshCw,
+  Sparkles,
+} from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
+
+interface AdminUserItem {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  status: "PENDING" | "ACTIVE" | "SUSPENDED" | "REJECTED";
+  membershipType: string;
+  membershipStartedAt: string | null;
+  membershipExpiresAt: string | null;
+  freeCourseAllowance: number;
+  isUnlimitedFreeCourses: boolean;
+  freeCoursesUsed: number;
+  freeCoursesRemaining: number;
+  totalEnrollments: number;
+  totalCompletedLectures: number;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export default function AdminUsersPage() {
+  const [users, setUsers] = useState<AdminUserItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+
+  // New user form state
+  const [newUserName, setNewUserName] = useState("");
+  const [newUserEmail, setNewUserEmail] = useState("");
+  const [newUserPassword, setNewUserPassword] = useState("");
+  const [newUserRole, setNewUserRole] = useState("STUDENT");
+  const [newUserStatus, setNewUserStatus] = useState("ACTIVE");
+  const [newUserMembershipDays, setNewUserMembershipDays] = useState(45);
+  const [newUserAllowance, setNewUserAllowance] = useState(5);
+  const [isSubmittingNewUser, setIsSubmittingNewUser] = useState(false);
+  const [createError, setCreateError] = useState("");
+
+  const loadUsers = async () => {
+    try {
+      setIsLoading(true);
+      const url =
+        selectedStatus === "ALL"
+          ? `/api/admin/users?search=${encodeURIComponent(searchQuery)}`
+          : `/api/admin/users?status=${selectedStatus}&search=${encodeURIComponent(searchQuery)}`;
+      const res = await fetch(url, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setUsers(data.users || []);
+      }
+    } catch (err) {
+      console.error("Failed to load users:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadUsers();
+  }, [selectedStatus]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    loadUsers();
+  };
+
+  const handleQuickStatusChange = async (userId: string, newStatus: string) => {
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (res.ok) {
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.id === userId ? { ...u, status: newStatus as any } : u
+          )
+        );
+      }
+    } catch (err) {
+      console.error("Status update error:", err);
+    }
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmittingNewUser) return;
+    setIsSubmittingNewUser(true);
+    setCreateError("");
+
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newUserName.trim(),
+          email: newUserEmail.trim(),
+          password: newUserPassword,
+          role: newUserRole,
+          status: newUserStatus,
+          membershipDays: Number(newUserMembershipDays) || 45,
+          freeCourseAllowance: Number(newUserAllowance) || 5,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setCreateError(data.error || "Failed to create user.");
+        setIsSubmittingNewUser(false);
+        return;
+      }
+
+      setIsCreateModalOpen(false);
+      setNewUserName("");
+      setNewUserEmail("");
+      setNewUserPassword("");
+      loadUsers();
+    } catch {
+      setCreateError("Connection error while creating user.");
+    } finally {
+      setIsSubmittingNewUser(false);
+    }
+  };
+
+  // Metrics counts
+  const totalCount = users.length;
+  const pendingCount = users.filter((u) => u.status === "PENDING").length;
+  const activeCount = users.filter((u) => u.status === "ACTIVE").length;
+  const suspendedCount = users.filter((u) => u.status === "SUSPENDED").length;
+
+  return (
+    <div className="space-y-8 animate-fade-in">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-800">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-mono text-amber-400 uppercase tracking-wider mb-1">
+            <Shield className="w-3.5 h-3.5" />
+            <span>Platform Administration</span>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-100">
+            Users &amp; Access Control
+          </h1>
+          <p className="text-xs text-zinc-400 mt-1">
+            Approve registrations, manage memberships, track active sessions and override course enrollments.
+          </p>
+        </div>
+
+        <button
+          onClick={() => setIsCreateModalOpen(true)}
+          className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto"
+        >
+          <UserPlus className="w-4 h-4" />
+          <span>+ Add User</span>
+        </button>
+      </div>
+
+      {/* Metrics Row */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800">
+          <span className="text-[11px] font-medium text-zinc-400 uppercase">
+            Total Users
+          </span>
+          <div className="text-2xl font-extrabold text-zinc-100 mt-1">
+            {totalCount}
+          </div>
+        </div>
+
+        <div className="p-4 rounded-xl bg-amber-950/20 border border-amber-800/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-amber-300 uppercase">
+              Pending Approvals
+            </span>
+            {pendingCount > 0 && (
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+            )}
+          </div>
+          <div className="text-2xl font-extrabold text-amber-400 mt-1">
+            {pendingCount}
+          </div>
+        </div>
+
+        <div className="p-4 rounded-xl bg-emerald-950/20 border border-emerald-800/40">
+          <span className="text-[11px] font-medium text-emerald-300 uppercase">
+            Active Accounts
+          </span>
+          <div className="text-2xl font-extrabold text-emerald-400 mt-1">
+            {activeCount}
+          </div>
+        </div>
+
+        <div className="p-4 rounded-xl bg-rose-950/20 border border-rose-800/40">
+          <span className="text-[11px] font-medium text-rose-300 uppercase">
+            Suspended
+          </span>
+          <div className="text-2xl font-extrabold text-rose-400 mt-1">
+            {suspendedCount}
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Tabs & Search */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Status Tabs */}
+        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-zinc-900/80 rounded-xl border border-zinc-800 text-xs">
+          {[
+            { id: "ALL", label: "All Users" },
+            { id: "PENDING", label: `Pending (${pendingCount})` },
+            { id: "ACTIVE", label: "Active" },
+            { id: "SUSPENDED", label: "Suspended" },
+            { id: "REJECTED", label: "Rejected" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setSelectedStatus(tab.id)}
+              className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
+                selectedStatus === tab.id
+                  ? "bg-zinc-800 text-zinc-100 shadow"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Search Input */}
+        <form onSubmit={handleSearchSubmit} className="relative w-full sm:w-72">
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search email or name..."
+            className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+          />
+        </form>
+      </div>
+
+      {/* Users Table */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 overflow-hidden shadow-xl">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-zinc-900/90 border-b border-zinc-800 text-zinc-400 uppercase font-mono text-[10px] tracking-wider">
+              <tr>
+                <th className="py-3.5 px-4 font-semibold">User</th>
+                <th className="py-3.5 px-4 font-semibold">Status</th>
+                <th className="py-3.5 px-4 font-semibold">Membership</th>
+                <th className="py-3.5 px-4 font-semibold">Free Allowance</th>
+                <th className="py-3.5 px-4 font-semibold">Enrollments</th>
+                <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-800/60">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-zinc-500">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-zinc-400" />
+                    <span>Loading users...</span>
+                  </td>
+                </tr>
+              ) : users.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-zinc-500">
+                    No users matching criteria.
+                  </td>
+                </tr>
+              ) : (
+                users.map((u) => {
+                  const isPending = u.status === "PENDING";
+                  const isActive = u.status === "ACTIVE";
+                  const isSuspended = u.status === "SUSPENDED";
+
+                  return (
+                    <tr
+                      key={u.id}
+                      className="hover:bg-zinc-900/50 transition-colors group"
+                    >
+                      {/* Name & Email */}
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-lg bg-zinc-800 flex items-center justify-center text-xs font-bold text-zinc-300 shrink-0">
+                            {u.name ? u.name[0].toUpperCase() : "U"}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-zinc-100 group-hover:text-amber-300 transition-colors">
+                                {u.name}
+                              </span>
+                              {u.role === "ADMIN" && (
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                                  ADMIN
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-zinc-400 font-mono">
+                              {u.email}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Status */}
+                      <td className="py-3.5 px-4">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                            u.status === "ACTIVE"
+                              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                              : u.status === "PENDING"
+                              ? "bg-amber-500/10 text-amber-400 border-amber-500/30 animate-pulse"
+                              : u.status === "SUSPENDED"
+                              ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
+                              : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              u.status === "ACTIVE"
+                                ? "bg-emerald-400"
+                                : u.status === "PENDING"
+                                ? "bg-amber-400"
+                                : u.status === "SUSPENDED"
+                                ? "bg-rose-400"
+                                : "bg-zinc-400"
+                            }`}
+                          />
+                          <span>{u.status}</span>
+                        </span>
+                      </td>
+
+                      {/* Membership */}
+                      <td className="py-3.5 px-4 text-zinc-300">
+                        {u.membershipType === "UNLIMITED" ? (
+                          <span className="text-[11px] font-semibold text-violet-400">
+                            Unlimited
+                          </span>
+                        ) : u.membershipExpiresAt ? (
+                          <div>
+                            <span className="font-mono text-zinc-200">
+                              {new Date(u.membershipExpiresAt) > new Date()
+                                ? `${Math.ceil(
+                                    (new Date(u.membershipExpiresAt).getTime() -
+                                      Date.now()) /
+                                      (1000 * 60 * 60 * 24)
+                                  )} days left`
+                                : "Expired"}
+                            </span>
+                            <span className="block text-[10px] text-zinc-500">
+                              until {new Date(u.membershipExpiresAt).toLocaleDateString()}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-zinc-500">Not set</span>
+                        )}
+                      </td>
+
+                      {/* Free Course Allowance */}
+                      <td className="py-3.5 px-4 font-mono text-zinc-300">
+                        {u.isUnlimitedFreeCourses ? (
+                          <span className="text-violet-400">Unlimited</span>
+                        ) : (
+                          <span>
+                            {u.freeCoursesUsed} / {u.freeCourseAllowance} used
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Enrollments Count */}
+                      <td className="py-3.5 px-4 font-mono text-zinc-300">
+                        <span>{u.totalEnrollments} courses</span>
+                      </td>
+
+                      {/* Actions */}
+                      <td className="py-3.5 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {isPending && (
+                            <>
+                              <button
+                                onClick={() => handleQuickStatusChange(u.id, "ACTIVE")}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+                                title="Approve account & activate standard membership"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                onClick={() => handleQuickStatusChange(u.id, "REJECTED")}
+                                className="px-2 py-1 bg-zinc-800 hover:bg-rose-900/60 text-zinc-400 hover:text-rose-300 rounded-lg text-xs transition-colors cursor-pointer"
+                                title="Reject account request"
+                              >
+                                Reject
+                              </button>
+                            </>
+                          )}
+
+                          {isActive && (
+                            <button
+                              onClick={() => handleQuickStatusChange(u.id, "SUSPENDED")}
+                              className="px-2 py-1 text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 rounded-lg text-xs transition-colors cursor-pointer"
+                              title="Suspend account access"
+                            >
+                              Suspend
+                            </button>
+                          )}
+
+                          {isSuspended && (
+                            <button
+                              onClick={() => handleQuickStatusChange(u.id, "ACTIVE")}
+                              className="px-2.5 py-1 bg-zinc-800 hover:bg-emerald-900/60 text-emerald-400 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                              title="Reactivate account"
+                            >
+                              Reactivate
+                            </button>
+                          )}
+
+                          <Link
+                            href={`/admin/users/${u.id}`}
+                            className="px-2.5 py-1 text-zinc-300 hover:text-white bg-zinc-800 hover:bg-zinc-700 rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1"
+                          >
+                            <span>Manage</span>
+                            <ChevronRight className="w-3 h-3" />
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Add User Modal */}
+      <Modal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        title="Add New User"
+      >
+        <form onSubmit={handleCreateUser} className="space-y-4 text-xs">
+          <div>
+            <label className="block text-zinc-400 font-medium mb-1">
+              Full Name
+            </label>
+            <input
+              type="text"
+              value={newUserName}
+              onChange={(e) => setNewUserName(e.target.value)}
+              placeholder="e.g. John Doe"
+              required
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+            />
+          </div>
+
+          <div>
+            <label className="block text-zinc-400 font-medium mb-1">
+              Email Address
+            </label>
+            <input
+              type="email"
+              value={newUserEmail}
+              onChange={(e) => setNewUserEmail(e.target.value)}
+              placeholder="e.g. john@example.com"
+              required
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+            />
+          </div>
+
+          <div>
+            <label className="block text-zinc-400 font-medium mb-1">
+              Initial Password
+            </label>
+            <input
+              type="password"
+              value={newUserPassword}
+              onChange={(e) => setNewUserPassword(e.target.value)}
+              placeholder="Min 6 characters"
+              required
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-zinc-400 font-medium mb-1">
+                Role
+              </label>
+              <select
+                value={newUserRole}
+                onChange={(e) => setNewUserRole(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+              >
+                <option value="STUDENT">Student</option>
+                <option value="ADMIN">Administrator</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-zinc-400 font-medium mb-1">
+                Account Status
+              </label>
+              <select
+                value={newUserStatus}
+                onChange={(e) => setNewUserStatus(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+              >
+                <option value="ACTIVE">Active</option>
+                <option value="PENDING">Pending</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-zinc-400 font-medium mb-1">
+                Membership Duration (Days)
+              </label>
+              <input
+                type="number"
+                value={newUserMembershipDays}
+                onChange={(e) => setNewUserMembershipDays(Number(e.target.value))}
+                min={1}
+                max={3650}
+                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+              />
+            </div>
+
+            <div>
+              <label className="block text-zinc-400 font-medium mb-1">
+                Free Course Allowance
+              </label>
+              <input
+                type="number"
+                value={newUserAllowance}
+                onChange={(e) => setNewUserAllowance(Number(e.target.value))}
+                min={0}
+                max={100}
+                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+              />
+            </div>
+          </div>
+
+          {createError && (
+            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
+              {createError}
+            </div>
+          )}
+
+          <div className="pt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsCreateModalOpen(false)}
+              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmittingNewUser}
+              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
+            >
+              {isSubmittingNewUser ? "Creating..." : "Create Account"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

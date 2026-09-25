@@ -15,6 +15,8 @@ import {
   Menu,
   X,
   ShieldAlert,
+  Users,
+  CreditCard,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 
@@ -38,6 +40,8 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
   const navItems = [
     { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
     { href: "/admin/courses", label: "Courses", icon: BookOpen },
+    { href: "/admin/users", label: "Users & Access", icon: Users },
+    { href: "/admin/payments", label: "Payments", icon: CreditCard },
     { href: "/admin/content", label: "Content Manager", icon: FolderTree },
     { href: "/admin/progress", label: "Student Progress", icon: BarChart3 },
     { href: "/admin/settings", label: "Settings", icon: Settings },

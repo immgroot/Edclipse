@@ -1,10 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { requireActiveUser, checkCourseEntitlement, checkLectureEntitlement } from "@/lib/auth-server";
 
 export async function GET(req: Request) {
-  const session = await getSession();
-  if (!session) {
+  const { user, error: authError } = await requireActiveUser();
+  if (authError || !user) {
+    if (authError === "ACCOUNT_PENDING") {
+      return NextResponse.json({ error: "Your account is pending administrator approval." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_SUSPENDED") {
+      return NextResponse.json({ error: "Your account has been suspended." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_REJECTED") {
+      return NextResponse.json({ error: "Your account application was rejected." }, { status: 403 });
+    }
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -15,7 +24,7 @@ export async function GET(req: Request) {
   try {
     const notes = await prisma.note.findMany({
       where: {
-        userId: session.userId,
+        userId: user.id,
         ...(lectureId ? { lectureId } : {}),
         ...(courseId ? { courseId } : {}),
       },
@@ -54,8 +63,17 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const session = await getSession();
-  if (!session) {
+  const { user, error: authError } = await requireActiveUser();
+  if (authError || !user) {
+    if (authError === "ACCOUNT_PENDING") {
+      return NextResponse.json({ error: "Your account is pending administrator approval." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_SUSPENDED") {
+      return NextResponse.json({ error: "Your account has been suspended." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_REJECTED") {
+      return NextResponse.json({ error: "Your account application was rejected." }, { status: 403 });
+    }
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -70,9 +88,18 @@ export async function POST(req: Request) {
       );
     }
 
+    // Entitlement check
+    const courseEnt = await checkCourseEntitlement(user.id, courseId, user.role);
+    if (!courseEnt.hasAccess) {
+      return NextResponse.json(
+        { error: "Course enrollment required", reason: courseEnt.reason || "NOT_ENROLLED" },
+        { status: 403 }
+      );
+    }
+
     const note = await prisma.note.create({
       data: {
-        userId: session.userId,
+        userId: user.id,
         lectureId,
         courseId,
         content: content.trim(),

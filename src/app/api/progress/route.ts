@@ -1,10 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { requireActiveUser, checkLectureEntitlement } from "@/lib/auth-server";
 
 export async function POST(req: Request) {
-  const session = await getSession();
-  if (!session) {
+  const { user, error: authError } = await requireActiveUser();
+  if (authError || !user) {
+    if (authError === "ACCOUNT_PENDING") {
+      return NextResponse.json({ error: "Your account is pending administrator approval." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_SUSPENDED") {
+      return NextResponse.json({ error: "Your account has been suspended." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_REJECTED") {
+      return NextResponse.json({ error: "Your account application was rejected." }, { status: 403 });
+    }
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -16,6 +25,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "lectureId is required" }, { status: 400 });
     }
 
+    // Security check: Verify user is entitled to this course/lecture
+    const entitlement = await checkLectureEntitlement(user.id, lectureId, user.role);
+    if (!entitlement.hasAccess) {
+      return NextResponse.json(
+        { error: "Course enrollment required", reason: entitlement.reason || "NOT_ENROLLED" },
+        { status: 403 }
+      );
+    }
+
     const pos = Math.max(0, typeof currentPosition === "number" ? currentPosition : 0);
     const dur = Math.max(0, typeof duration === "number" ? duration : 0);
 
@@ -23,7 +41,7 @@ export async function POST(req: Request) {
     const existing = await prisma.progress.findUnique({
       where: {
         userId_lectureId: {
-          userId: session.userId,
+          userId: user.id,
           lectureId,
         },
       },
@@ -39,7 +57,7 @@ export async function POST(req: Request) {
     const record = await prisma.progress.upsert({
       where: {
         userId_lectureId: {
-          userId: session.userId,
+          userId: user.id,
           lectureId,
         },
       },
@@ -50,7 +68,7 @@ export async function POST(req: Request) {
         lastWatchedAt: new Date(),
       },
       create: {
-        userId: session.userId,
+        userId: user.id,
         lectureId,
         currentPosition: pos,
         duration: dur,

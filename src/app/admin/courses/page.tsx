@@ -34,6 +34,9 @@ interface CourseItem {
   sectionsCount: number;
   totalLectures: number;
   totalDuration: number;
+  priceMinor?: number;
+  currency?: string;
+  accessDurationDays?: number;
 }
 
 export default function AdminCoursesPage() {
@@ -54,6 +57,8 @@ export default function AdminCoursesPage() {
   const [formCategory, setFormCategory] = useState("");
   const [formTags, setFormTags] = useState("");
   const [formThumbnailUrl, setFormThumbnailUrl] = useState("");
+  const [formPriceDollars, setFormPriceDollars] = useState("0.00");
+  const [formAccessDurationDays, setFormAccessDurationDays] = useState(90);
   const [formStatus, setFormStatus] = useState<"DRAFT" | "PUBLISHED" | "ARCHIVED">("PUBLISHED");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -91,6 +96,8 @@ export default function AdminCoursesPage() {
     setFormCategory("");
     setFormTags("");
     setFormThumbnailUrl("");
+    setFormPriceDollars("0.00");
+    setFormAccessDurationDays(90);
     setFormStatus("PUBLISHED");
     setIsEditorOpen(true);
   };
@@ -103,6 +110,8 @@ export default function AdminCoursesPage() {
     setFormCategory(course.category || "");
     setFormTags(course.tags || "");
     setFormThumbnailUrl(course.thumbnailUrl || "");
+    setFormPriceDollars(((course.priceMinor || 0) / 100).toFixed(2));
+    setFormAccessDurationDays(course.accessDurationDays || 90);
     setFormStatus(course.status);
     setIsEditorOpen(true);
   };
@@ -128,6 +137,8 @@ export default function AdminCoursesPage() {
           category: formCategory.trim() || null,
           tags: formTags.trim() || null,
           thumbnailUrl: formThumbnailUrl.trim() || null,
+          priceMinor: Math.round(parseFloat(formPriceDollars || "0") * 100),
+          accessDurationDays: Number(formAccessDurationDays) || 90,
           status: formStatus,
         }),
       });
@@ -453,6 +464,44 @@ export default function AdminCoursesPage() {
               placeholder="https://example.com/thumbnail.jpg"
               className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
             />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                Course Price (USD $)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={formPriceDollars}
+                onChange={(e) => setFormPriceDollars(e.target.value)}
+                placeholder="0.00 for free"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+              />
+              <span className="text-[10px] text-zinc-500 mt-0.5 block">
+                0.00 = Free course (or uses 1 free allowance slot).
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                Access Duration (Days)
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="3650"
+                value={formAccessDurationDays}
+                onChange={(e) => setFormAccessDurationDays(Number(e.target.value))}
+                placeholder="90"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+              />
+              <span className="text-[10px] text-zinc-500 mt-0.5 block">
+                Default: 90 days access from enrollment.
+              </span>
+            </div>
           </div>
 
           <div>

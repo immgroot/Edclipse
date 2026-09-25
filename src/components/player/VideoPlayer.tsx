@@ -546,7 +546,11 @@ export function VideoPlayer({
       onContextMenu={(e) => {
         if (playerEngine === "custom-html5") e.preventDefault();
       }}
-      className="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-zinc-800 shadow-2xl group select-none flex items-center justify-center"
+      className={`relative w-full bg-black overflow-hidden shadow-2xl group select-none flex items-center justify-center transition-all ${
+        isFullscreen
+          ? "fixed inset-0 z-50 w-screen h-screen max-w-none rounded-none border-none"
+          : "aspect-video rounded-xl border border-zinc-800"
+      }`}
     >
       {/* 1. Invalid Source Error State */}
       {(!resolved.isValid || hasError) && (
@@ -596,12 +600,12 @@ export function VideoPlayer({
           <iframe
             src={effectiveEmbedUrl}
             className="w-full h-full border-0"
-            allow="autoplay; fullscreen; picture-in-picture"
-            allowFullScreen
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+            allowFullScreen={true}
             title={lectureTitle}
           />
 
-          {/* Top HUD: One-Way Mark as Done + Engine Switcher (No "Open in Drive" links!) */}
+          {/* Top HUD: One-Way Mark as Done + Fullscreen + Engine Switcher (No "Open in Drive" links!) */}
           <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-auto opacity-0 hover:opacity-100 transition-opacity duration-200 bg-zinc-950/85 backdrop-blur-md px-3 py-1.5 rounded-lg border border-zinc-700/60 text-xs text-zinc-300 shadow-xl z-20">
             {/* Left: Mode Badge */}
             <div className="flex items-center gap-2">
@@ -614,7 +618,7 @@ export function VideoPlayer({
               </span>
             </div>
 
-            {/* Right: Engine Switch + One-Way Mark Done */}
+            {/* Right: Engine Switch + Fullscreen + One-Way Mark Done */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -623,7 +627,26 @@ export function VideoPlayer({
                 title="Switch to Custom HTML5 Player (WebVTT subtitles & keyboard shortcuts)"
               >
                 <Film className="w-3.5 h-3.5 text-violet-400" />
-                <span>Switch to Custom Player</span>
+                <span className="hidden sm:inline">Custom Player</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className="px-2.5 py-1 rounded text-xs font-medium bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 border border-zinc-700/50 transition-colors flex items-center gap-1.5 cursor-pointer"
+                title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+              >
+                {isFullscreen ? (
+                  <>
+                    <Minimize className="w-3.5 h-3.5 text-zinc-300" />
+                    <span className="hidden sm:inline">Exit Fullscreen</span>
+                  </>
+                ) : (
+                  <>
+                    <Maximize className="w-3.5 h-3.5 text-zinc-300" />
+                    <span className="hidden sm:inline">Fullscreen</span>
+                  </>
+                )}
               </button>
 
               <button

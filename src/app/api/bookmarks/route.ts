@@ -1,17 +1,26 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { requireActiveUser, checkLectureEntitlement } from "@/lib/auth-server";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session) {
+  const { user, error: authError } = await requireActiveUser();
+  if (authError || !user) {
+    if (authError === "ACCOUNT_PENDING") {
+      return NextResponse.json({ error: "Your account is pending administrator approval." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_SUSPENDED") {
+      return NextResponse.json({ error: "Your account has been suspended." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_REJECTED") {
+      return NextResponse.json({ error: "Your account application was rejected." }, { status: 403 });
+    }
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
     const bookmarks = await prisma.bookmark.findMany({
       where: {
-        userId: session.userId,
+        userId: user.id,
       },
       include: {
         lecture: {
@@ -55,8 +64,17 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await getSession();
-  if (!session) {
+  const { user, error: authError } = await requireActiveUser();
+  if (authError || !user) {
+    if (authError === "ACCOUNT_PENDING") {
+      return NextResponse.json({ error: "Your account is pending administrator approval." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_SUSPENDED") {
+      return NextResponse.json({ error: "Your account has been suspended." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_REJECTED") {
+      return NextResponse.json({ error: "Your account application was rejected." }, { status: 403 });
+    }
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -71,10 +89,18 @@ export async function POST(req: Request) {
       );
     }
 
+    const entitlement = await checkLectureEntitlement(user.id, lectureId, user.role);
+    if (!entitlement.hasAccess) {
+      return NextResponse.json(
+        { error: "Course enrollment required", reason: entitlement.reason || "NOT_ENROLLED" },
+        { status: 403 }
+      );
+    }
+
     const existing = await prisma.bookmark.findUnique({
       where: {
         userId_lectureId: {
-          userId: session.userId,
+          userId: user.id,
           lectureId,
         },
       },
@@ -88,7 +114,7 @@ export async function POST(req: Request) {
     } else {
       await prisma.bookmark.create({
         data: {
-          userId: session.userId,
+          userId: user.id,
           courseId,
           lectureId,
         },

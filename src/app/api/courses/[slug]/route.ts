@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { requireActiveUser, checkCourseEntitlement } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -9,9 +9,10 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, error } = await requireActiveUser();
+  if (error || !user) {
+    const status = error === "ACCOUNT_PENDING" ? 403 : 401;
+    return NextResponse.json({ error: error || "Unauthorized" }, { status });
   }
 
   const { slug } = await params;
@@ -54,24 +55,46 @@ export async function GET(
       return NextResponse.json({ error: "Course not found" }, { status: 404 });
     }
 
-    // Get student progress for this course's lectures
-    const lectureIds = course.sections.flatMap((s) => s.lectures.map((l) => l.id));
-    const userProgress = await prisma.progress.findMany({
+    // Check enrollment entitlement for this user
+    const entitlementResult = await checkCourseEntitlement(user.id, course.id, user.role);
+    const isEnrolled = entitlementResult.hasAccess;
+
+    // Check free enrollment eligibility
+    const freeUsed = await prisma.enrollment.count({
       where: {
-        userId: session.userId,
-        lectureId: { in: lectureIds },
+        userId: user.id,
+        consumesFreeSlot: true,
+        status: "ACTIVE",
       },
     });
+
+    const canEnrollFree =
+      course.priceMinor === 0 ||
+      user.isUnlimitedFreeCourses ||
+      freeUsed < user.freeCourseAllowance;
+
+    // Get student progress for this course's lectures if enrolled
+    const lectureIds = course.sections.flatMap((s) => s.lectures.map((l) => l.id));
+    const userProgress = isEnrolled
+      ? await prisma.progress.findMany({
+          where: {
+            userId: user.id,
+            lectureId: { in: lectureIds },
+          },
+        })
+      : [];
 
     const progressMap = new Map(userProgress.map((p) => [p.lectureId, p]));
 
     // Get user bookmarks for this course
-    const bookmarks = await prisma.bookmark.findMany({
-      where: {
-        userId: session.userId,
-        courseId: course.id,
-      },
-    });
+    const bookmarks = isEnrolled
+      ? await prisma.bookmark.findMany({
+          where: {
+            userId: user.id,
+            courseId: course.id,
+          },
+        })
+      : [];
     const bookmarkSet = new Set(bookmarks.map((b) => b.lectureId));
 
     let totalDuration = 0;
@@ -106,23 +129,25 @@ export async function GET(
           };
         }
 
-        // For privacy, mask Google Drive / direct video links for students
-        const isGoogleDriveOrDirect =
-          lecture.videoProvider === "google-drive" || lecture.videoProvider === "direct";
-        const maskedVideoUrl =
-          session.role !== "ADMIN" && isGoogleDriveOrDirect
-            ? `/api/video/${lecture.id}`
-            : lecture.videoUrl;
-        const maskedEmbedUrl =
-          session.role !== "ADMIN" && isGoogleDriveOrDirect
-            ? `/api/embed/${lecture.id}`
-            : `/api/embed/${lecture.id}`;
+        // If NOT enrolled: Do NOT expose playable video URLs or attachment endpoints!
+        let maskedVideoUrl = "";
+        let maskedEmbedUrl = "";
+        let safeAttachments: any[] = [];
 
-        // Mask attachment URLs to secure authenticated endpoint
-        const safeAttachments = lecture.attachments.map((att) => ({
-          ...att,
-          fileUrl: `/api/attachments/${att.id}`,
-        }));
+        if (isEnrolled) {
+          const isGoogleDriveOrDirect =
+            lecture.videoProvider === "google-drive" || lecture.videoProvider === "direct";
+          maskedVideoUrl =
+            user.role !== "ADMIN" && isGoogleDriveOrDirect
+              ? `/api/video/${lecture.id}`
+              : lecture.videoUrl;
+          maskedEmbedUrl = `/api/embed/${lecture.id}`;
+
+          safeAttachments = lecture.attachments.map((att) => ({
+            ...att,
+            fileUrl: `/api/attachments/${att.id}`,
+          }));
+        }
 
         return {
           id: lecture.id,
@@ -132,7 +157,7 @@ export async function GET(
           videoProvider: lecture.videoProvider,
           videoUrl: maskedVideoUrl,
           embedUrl: maskedEmbedUrl,
-          videoMetadata: lecture.videoMetadata,
+          videoMetadata: isEnrolled ? lecture.videoMetadata : null,
           duration: lecture.duration,
           sortOrder: lecture.sortOrder,
           status: lecture.status,
@@ -176,6 +201,25 @@ export async function GET(
           category: course.category,
           tags: course.tags,
           sortOrder: course.sortOrder,
+          priceMinor: course.priceMinor,
+          currency: course.currency,
+          accessDurationDays: course.accessDurationDays,
+          isEnrolled,
+          canEnrollFree,
+          freeCoursesUsed: freeUsed,
+          freeCourseAllowance: user.freeCourseAllowance,
+          isUnlimitedFreeCourses: user.isUnlimitedFreeCourses,
+          entitlement: entitlementResult.enrollment
+            ? {
+                enrollmentType: entitlementResult.enrollment.enrollmentType,
+                expiresAt: entitlementResult.enrollment.expiresAt
+                  ? entitlementResult.enrollment.expiresAt.toISOString()
+                  : null,
+                isUnlimited: entitlementResult.enrollment.isUnlimited,
+                status: entitlementResult.enrollment.status,
+                consumesFreeSlot: entitlementResult.enrollment.consumesFreeSlot,
+              }
+            : null,
           totalDuration,
           totalLectures,
           completedLectures,
@@ -192,6 +236,6 @@ export async function GET(
     );
   } catch (error) {
     console.error("Course fetch error:", error);
-    return NextResponse.json({ error: "Failed to load course details" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch course" }, { status: 500 });
   }
 }

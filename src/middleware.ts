@@ -9,6 +9,8 @@ const JWT_SECRET = new TextEncoder().encode(
 interface SessionPayload {
   userId: string;
   role: "STUDENT" | "ADMIN";
+  status?: string;
+  sessionVersion?: number;
 }
 
 async function getSessionFromRequest(req: NextRequest): Promise<SessionPayload | null> {
@@ -21,6 +23,8 @@ async function getSessionFromRequest(req: NextRequest): Promise<SessionPayload |
     return {
       userId: payload.userId as string,
       role: payload.role as "STUDENT" | "ADMIN",
+      status: (payload.status as string) || "ACTIVE",
+      sessionVersion: typeof payload.sessionVersion === "number" ? payload.sessionVersion : 1,
     };
   } catch {
     return null;
@@ -40,11 +44,19 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
+  // Public unauthenticated pages
+  if (pathname === "/pending-approval") {
+    return NextResponse.next();
+  }
+
   const session = await getSessionFromRequest(req);
 
-  // 1. Login page routing
-  if (pathname === "/login") {
+  // 1. Login & Register page routing
+  if (pathname === "/login" || pathname === "/register") {
     if (session) {
+      if (session.status === "PENDING") {
+        return NextResponse.redirect(new URL("/pending-approval", req.url));
+      }
       if (session.role === "ADMIN") {
         return NextResponse.redirect(new URL("/admin", req.url));
       }
@@ -69,7 +81,6 @@ export async function middleware(req: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
     if (session.role !== "ADMIN") {
-      // Student attempting to access admin route -> redirect to student home
       return NextResponse.redirect(new URL("/", req.url));
     }
     return NextResponse.next();
@@ -85,6 +96,17 @@ export async function middleware(req: NextRequest) {
       loginUrl.searchParams.set("from", pathname);
     }
     return NextResponse.redirect(loginUrl);
+  }
+
+  // If student is PENDING, block them from protected student routes
+  if (session.status === "PENDING" && session.role !== "ADMIN") {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Your account is pending administrator approval." },
+        { status: 403 }
+      );
+    }
+    return NextResponse.redirect(new URL("/pending-approval", req.url));
   }
 
   return NextResponse.next();

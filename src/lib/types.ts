@@ -1,9 +1,14 @@
 export type UserRole = "STUDENT" | "ADMIN";
+export type AccountStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "REJECTED";
+export type MembershipType = "NORMAL" | "UNLIMITED";
 
 export interface SessionUser {
   userId: string;
+  email?: string | null;
   role: UserRole;
-  name?: string;
+  name?: string | null;
+  status?: AccountStatus;
+  sessionVersion?: number;
 }
 
 export type VideoProvider = "google-drive" | "direct" | "bunny" | "r2" | "youtube" | "vimeo";
@@ -56,6 +61,21 @@ export interface CourseData {
   tags?: string | null;
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   sortOrder: number;
+  priceMinor?: number; // Cents (e.g. 500 = $5.00)
+  currency?: string;
+  accessDurationDays?: number;
+  isEnrolled?: boolean;
+  canEnrollFree?: boolean;
+  freeCoursesUsed?: number;
+  freeCourseAllowance?: number;
+  isUnlimitedFreeCourses?: boolean;
+  entitlement?: {
+    enrollmentType: string;
+    expiresAt?: string | null;
+    isUnlimited: boolean;
+    status: string;
+    consumesFreeSlot: boolean;
+  } | null;
   createdAt: string;
   updatedAt: string;
   sections?: SectionItemData[];
@@ -124,4 +144,73 @@ export interface BookmarkData {
     slug: string;
     thumbnailUrl?: string | null;
   };
+}
+
+export interface EnrollmentData {
+  id: string;
+  userId: string;
+  courseId: string;
+  enrollmentType: string;
+  grantedAt: string;
+  expiresAt?: string | null;
+  isUnlimited: boolean;
+  status: string;
+  consumesFreeSlot: boolean;
+  notes?: string | null;
+  course?: {
+    id: string;
+    title: string;
+    slug: string;
+    thumbnailUrl?: string | null;
+    priceMinor: number;
+  };
+}
+
+export interface UserDetailData {
+  id: string;
+  email: string | null;
+  name: string | null;
+  role: UserRole;
+  status: AccountStatus;
+  sessionVersion: number;
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
+  membershipType: MembershipType;
+  membershipStartedAt: string | null;
+  membershipExpiresAt: string | null;
+  freeCourseAllowance: number;
+  isUnlimitedFreeCourses: boolean;
+  freeCoursesUsed: number;
+  freeCoursesRemaining: number;
+  createdAt: string;
+  enrollments?: EnrollmentData[];
+  _count?: {
+    enrollments?: number;
+    progress?: number;
+    notes?: number;
+    bookmarks?: number;
+  };
+}
+
+export interface PaymentData {
+  id: string;
+  userId: string;
+  courseId?: string | null;
+  amountMinor: number;
+  currency: string;
+  status: string;
+  paymentMethod: string;
+  externalReference?: string | null;
+  notes?: string | null;
+  verifiedAt?: string | null;
+  createdAt: string;
+  user?: {
+    id: string;
+    name: string | null;
+    email: string | null;
+  };
+  course?: {
+    id: string;
+    title: string;
+  } | null;
 }

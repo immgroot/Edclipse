@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { requireActiveUser, checkAttachmentEntitlement } from "@/lib/auth-server";
 import { getSafeAttachmentPath, detectFileType } from "@/lib/storage";
 import { srtToVtt } from "@/lib/vtt-converter";
 import { promises as fsPromises } from "fs";
@@ -12,8 +12,17 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
+  const { user, error: authError } = await requireActiveUser();
+  if (authError || !user) {
+    if (authError === "ACCOUNT_PENDING") {
+      return NextResponse.json({ error: "Your account is pending administrator approval." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_SUSPENDED") {
+      return NextResponse.json({ error: "Your account has been suspended." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_REJECTED") {
+      return NextResponse.json({ error: "Your account application was rejected." }, { status: 403 });
+    }
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -43,8 +52,20 @@ export async function GET(
       return NextResponse.json({ error: "Attachment not found" }, { status: 404 });
     }
 
+    // Security check: course entitlement
+    const entitlement = await checkAttachmentEntitlement(user.id, id, user.role);
+    if (!entitlement.hasAccess) {
+      return NextResponse.json(
+        {
+          error: "Course enrollment required",
+          reason: entitlement.reason || "NOT_ENROLLED",
+        },
+        { status: 403 }
+      );
+    }
+
     // Security check: non-admin must only access published course/section/lecture attachments
-    if (session.role !== "ADMIN") {
+    if (user.role !== "ADMIN") {
       const isLecturePublished = attachment.lecture.status?.toUpperCase() === "PUBLISHED";
       const isSectionPublished = attachment.lecture.section.status?.toUpperCase() === "PUBLISHED";
       const isCoursePublished = attachment.lecture.section.course.status?.toUpperCase() === "PUBLISHED";

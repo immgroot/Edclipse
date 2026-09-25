@@ -56,7 +56,18 @@ export async function PUT(
 
   try {
     const body = await req.json();
-    const { title, slug, description, category, tags, thumbnailUrl, status, sortOrder } = body;
+    const {
+      title,
+      slug,
+      description,
+      category,
+      tags,
+      thumbnailUrl,
+      status,
+      sortOrder,
+      priceMinor,
+      accessDurationDays,
+    } = body;
 
     const existing = await prisma.course.findUnique({ where: { id } });
     if (!existing) {
@@ -86,6 +97,11 @@ export async function PUT(
         thumbnailUrl: thumbnailUrl !== undefined ? thumbnailUrl?.trim() || null : existing.thumbnailUrl,
         status: status || existing.status,
         sortOrder: typeof sortOrder === "number" ? sortOrder : existing.sortOrder,
+        priceMinor: typeof priceMinor === "number" ? Math.max(0, priceMinor) : existing.priceMinor,
+        accessDurationDays:
+          typeof accessDurationDays === "number"
+            ? Math.max(1, accessDurationDays)
+            : existing.accessDurationDays,
       },
     });
 

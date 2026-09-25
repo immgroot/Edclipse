@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { requireActiveUser } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, error } = await requireActiveUser();
+  if (error || !user) {
+    const status = error === "ACCOUNT_PENDING" ? 403 : 401;
+    return NextResponse.json({ error: error || "Unauthorized" }, { status });
   }
 
   try {
-    // Only published courses for students, excluding draft and archived
+    // Only published courses for students
     const courses = await prisma.course.findMany({
       where: {
         status: {
@@ -51,10 +52,10 @@ export async function GET() {
       },
     });
 
-    // Fetch user progress for all published lectures
+    // Fetch user progress
     const userProgress = await prisma.progress.findMany({
       where: {
-        userId: session.userId,
+        userId: user.id,
       },
       include: {
         lecture: {
@@ -77,12 +78,22 @@ export async function GET() {
       },
     });
 
+    // Fetch user enrollments
+    const userEnrollments = await prisma.enrollment.findMany({
+      where: {
+        userId: user.id,
+        status: "ACTIVE",
+      },
+    });
+
     const progressMap = new Map<string, (typeof userProgress)[0]>();
     for (const p of userProgress) {
       progressMap.set(p.lectureId, p);
     }
 
-    // Process courses with computed stats
+    const now = new Date();
+
+    // Process courses with computed stats & enrollment status
     const processedCourses = courses.map((course) => {
       let totalDuration = 0;
       let totalLectures = 0;
@@ -111,7 +122,6 @@ export async function GET() {
       const progressPercentage =
         totalLectures > 0 ? Math.round((completedLectures / totalLectures) * 100) : 0;
 
-      // Find the most recently watched lecture in this course
       const lastWatchedInCourse = userProgress.find(
         (p) => p.lecture.section.courseId === course.id
       );
@@ -126,7 +136,6 @@ export async function GET() {
           duration: lastWatchedInCourse.duration || lastWatchedInCourse.lecture.duration,
         };
       } else if (allCourseLectures.length > 0) {
-        // Fallback to first lecture if never watched
         const first = allCourseLectures[0];
         lastWatchedLecture = {
           id: first.id,
@@ -137,6 +146,15 @@ export async function GET() {
         };
       }
 
+      // Check enrollment
+      const enrollment = userEnrollments.find((e) => e.courseId === course.id);
+      const isEnrolled =
+        user.role === "ADMIN" ||
+        Boolean(
+          enrollment &&
+            (enrollment.isUnlimited || !enrollment.expiresAt || new Date(enrollment.expiresAt) > now)
+        );
+
       return {
         id: course.id,
         title: course.title,
@@ -146,8 +164,22 @@ export async function GET() {
         category: course.category,
         tags: course.tags,
         sortOrder: course.sortOrder,
+        priceMinor: course.priceMinor,
+        currency: course.currency,
+        accessDurationDays: course.accessDurationDays,
+        isEnrolled,
+        entitlement: enrollment
+          ? {
+              enrollmentType: enrollment.enrollmentType,
+              expiresAt: enrollment.expiresAt ? enrollment.expiresAt.toISOString() : null,
+              isUnlimited: enrollment.isUnlimited,
+              status: enrollment.status,
+              consumesFreeSlot: enrollment.consumesFreeSlot,
+            }
+          : null,
         sectionsCount: course.sections.length,
         totalLectures,
+        publishedLectures: totalLectures,
         totalDuration,
         completedLectures,
         progressPercentage,
@@ -155,38 +187,8 @@ export async function GET() {
       };
     });
 
-    // Determine the global "Continue Learning" top course (most recently watched)
-    let heroContinueCourse = null;
-    if (userProgress.length > 0) {
-      for (const p of userProgress) {
-        const match = processedCourses.find(
-          (c) => c.id === p.lecture?.section?.courseId
-        );
-        if (match) {
-          heroContinueCourse = {
-            ...match,
-            lastWatchedLecture: {
-              id: p.lecture.id,
-              title: p.lecture.title,
-              sectionTitle: p.lecture.section.title,
-              currentPosition: p.currentPosition,
-              duration: p.duration || p.lecture.duration,
-            },
-          };
-          break;
-        }
-      }
-    }
-
-    if (!heroContinueCourse && processedCourses.length > 0) {
-      heroContinueCourse = processedCourses[0];
-    }
-
     return NextResponse.json(
-      {
-        courses: processedCourses,
-        heroContinueCourse,
-      },
+      { courses: processedCourses },
       {
         headers: {
           "Cache-Control": "private, no-cache, no-store, max-age=0, must-revalidate",
@@ -194,7 +196,7 @@ export async function GET() {
       }
     );
   } catch (error) {
-    console.error("Courses fetch error:", error);
+    console.error("Courses list fetch error:", error);
     return NextResponse.json({ error: "Failed to fetch courses" }, { status: 500 });
   }
 }

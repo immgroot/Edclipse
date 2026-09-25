@@ -12,6 +12,7 @@ import {
   Menu,
   X,
   Layers,
+  User,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 
@@ -40,6 +41,7 @@ export function Navbar({ user }: NavbarProps) {
     { href: "/", label: "My Learning", icon: BookOpen },
     { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
     { href: "/notes", label: "Notes", icon: FileText },
+    { href: "/account", label: "Account", icon: User },
   ];
 
   return (
@@ -103,10 +105,14 @@ export function Navbar({ user }: NavbarProps) {
               </Link>
             )}
 
-            <div className="px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] font-medium text-zinc-400 flex items-center gap-1.5">
+            <Link
+              href="/account"
+              className="px-2.5 py-1 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-medium text-zinc-300 flex items-center gap-1.5 transition-colors"
+              title="View account & membership details"
+            >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span>{user?.role === "ADMIN" ? "Admin Mode" : "Student"}</span>
-            </div>
+              <span>{user?.name || (user?.role === "ADMIN" ? "Admin" : "Student")}</span>
+            </Link>
 
             <button
               onClick={handleLogout}

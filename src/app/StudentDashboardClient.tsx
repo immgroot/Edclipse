@@ -10,6 +10,10 @@ import {
   BookOpen,
   ArrowRight,
   Sparkles,
+  CheckCircle2,
+  Lock,
+  User,
+  Shield,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { formatDuration, formatTime } from "@/lib/utils";
@@ -24,6 +28,17 @@ interface CourseItem {
   thumbnailUrl?: string;
   category?: string;
   tags?: string;
+  priceMinor?: number;
+  currency?: string;
+  accessDurationDays?: number;
+  isEnrolled?: boolean;
+  entitlement?: {
+    enrollmentType: string;
+    expiresAt: string | null;
+    isUnlimited: boolean;
+    status: string;
+    consumesFreeSlot: boolean;
+  } | null;
   sectionsCount: number;
   totalLectures: number;
   totalDuration: number;
@@ -43,15 +58,25 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
   const [heroCourse, setHeroCourse] = useState<CourseItem | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [membershipData, setMembershipData] = useState<any>(null);
 
   useEffect(() => {
     async function loadData() {
       try {
-        const res = await fetch("/api/courses", { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
+        const [coursesRes, meRes] = await Promise.all([
+          fetch("/api/courses", { cache: "no-store" }),
+          fetch("/api/auth/me", { cache: "no-store" }),
+        ]);
+
+        if (coursesRes.ok) {
+          const data = await coursesRes.json();
           setCourses(data.courses || []);
           setHeroCourse(data.heroContinueCourse || null);
+        }
+
+        if (meRes.ok) {
+          const meData = await meRes.json();
+          setMembershipData(meData.user || null);
         }
       } catch (err) {
         console.error("Dashboard data load error:", err);
@@ -89,9 +114,39 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
   }
 
   return (
-    <div className="space-y-12">
-      {/* 1. Continue Learning Hero Section */}
-      {heroCourse && (
+    <div className="space-y-10">
+      {/* 1. Membership & Allowance Summary Banner */}
+      {membershipData && (
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-violet-950/40 via-zinc-900/60 to-zinc-900/80 border border-violet-800/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xl animate-fade-in">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="font-semibold text-zinc-100">
+              {membershipData.membership?.isUnlimited
+                ? "Unlimited Membership Access"
+                : `Membership Active • ${membershipData.membership?.daysRemaining || 0} days remaining`}
+            </span>
+            <span className="text-zinc-600 hidden sm:inline">•</span>
+            <span className="text-zinc-400">
+              Free Courses:{" "}
+              <strong className="text-zinc-200 font-mono">
+                {membershipData.freeCourseAllowance?.isUnlimited
+                  ? "Unlimited"
+                  : `${membershipData.freeCourseAllowance?.used || 0} / ${membershipData.freeCourseAllowance?.total || 5} used`}
+              </strong>
+            </span>
+          </div>
+
+          <Link
+            href="/account"
+            className="text-violet-400 hover:text-violet-300 font-medium inline-flex items-center gap-1 shrink-0 transition-colors"
+          >
+            <span>Account Details &amp; Quota &rarr;</span>
+          </Link>
+        </div>
+      )}
+
+      {/* 2. Continue Learning Hero Section */}
+      {heroCourse && heroCourse.isEnrolled && (
         <section className="space-y-3">
           <div className="flex items-center gap-2 text-xs font-mono font-medium text-violet-400 uppercase tracking-wider">
             <Sparkles className="w-3.5 h-3.5" />
@@ -180,13 +235,13 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
         </section>
       )}
 
-      {/* 2. My Courses Section */}
+      {/* 3. My Courses Section */}
       <section className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h3 className="text-lg font-bold text-zinc-100">My Courses</h3>
+            <h3 className="text-lg font-bold text-zinc-100">Course Catalog</h3>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Select a course to view syllabus or continue study sessions.
+              Select an enrolled course to study or enroll with your free allowance.
             </p>
           </div>
 
@@ -238,11 +293,28 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
                     </div>
                   )}
 
-                  {course.category && (
-                    <span className="absolute top-2.5 left-2.5 px-2 py-0.5 text-[10px] font-semibold text-zinc-200 bg-black/70 backdrop-blur-md rounded border border-white/10">
-                      {course.category}
-                    </span>
-                  )}
+                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                    {course.category && (
+                      <span className="px-2 py-0.5 text-[10px] font-semibold text-zinc-200 bg-black/70 backdrop-blur-md rounded border border-white/10">
+                        {course.category}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="absolute top-2.5 right-2.5">
+                    {course.isEnrolled ? (
+                      <span className="px-2 py-0.5 text-[10px] font-semibold text-emerald-300 bg-emerald-950/80 backdrop-blur-md rounded border border-emerald-500/40 flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                        <span>Enrolled</span>
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 text-[10px] font-semibold text-zinc-300 bg-black/80 backdrop-blur-md rounded border border-zinc-700">
+                        {course.priceMinor === 0
+                          ? "Free"
+                          : `$${((course.priceMinor || 0) / 100).toFixed(2)}`}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Content */}
@@ -269,34 +341,46 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
 
                   {/* Progress & Actions */}
                   <div className="space-y-3 pt-3 border-t border-zinc-800/80">
-                    <div className="space-y-1">
-                      <div className="flex justify-between items-center text-xs text-zinc-400">
-                        <span>Progress</span>
-                        <span className="font-mono font-medium text-zinc-200">
-                          {course.progressPercentage}%
-                        </span>
+                    {course.isEnrolled && (
+                      <div className="space-y-1">
+                        <div className="flex justify-between items-center text-xs text-zinc-400">
+                          <span>Progress</span>
+                          <span className="font-mono font-medium text-zinc-200">
+                            {course.progressPercentage}%
+                          </span>
+                        </div>
+                        <ProgressBar progress={course.progressPercentage} size="sm" />
                       </div>
-                      <ProgressBar progress={course.progressPercentage} size="sm" />
-                    </div>
+                    )}
 
                     <div className="flex items-center gap-2 pt-1">
                       <Link
                         href={`/courses/${course.slug}`}
                         className="flex-1 py-2 px-3 text-center text-xs font-medium text-zinc-300 hover:text-white bg-zinc-800/80 hover:bg-zinc-800 rounded-lg transition-colors"
                       >
-                        Course Overview
+                        Overview
                       </Link>
-                      <Link
-                        href={
-                          course.lastWatchedLecture
-                            ? `/learn/${course.slug}/${course.lastWatchedLecture.id}`
-                            : `/courses/${course.slug}`
-                        }
-                        className="py-2 px-3 text-center text-xs font-semibold text-white bg-violet-600 hover:bg-violet-500 rounded-lg transition-colors flex items-center gap-1.5"
-                      >
-                        <Play className="w-3 h-3 fill-current" />
-                        <span>Continue</span>
-                      </Link>
+
+                      {course.isEnrolled ? (
+                        <Link
+                          href={
+                            course.lastWatchedLecture
+                              ? `/learn/${course.slug}/${course.lastWatchedLecture.id}`
+                              : `/courses/${course.slug}`
+                          }
+                          className="py-2 px-3.5 text-center text-xs font-semibold text-white bg-violet-600 hover:bg-violet-500 rounded-lg transition-colors flex items-center gap-1.5"
+                        >
+                          <Play className="w-3 h-3 fill-current" />
+                          <span>Continue</span>
+                        </Link>
+                      ) : (
+                        <Link
+                          href={`/courses/${course.slug}`}
+                          className="py-2 px-3.5 text-center text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors flex items-center gap-1.5"
+                        >
+                          <span>Enroll</span>
+                        </Link>
+                      )}
                     </div>
                   </div>
                 </div>

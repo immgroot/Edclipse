@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { requireActiveUser, checkLectureEntitlement } from "@/lib/auth-server";
 import { extractGoogleDriveId } from "@/lib/video-providers";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +9,17 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ lectureId: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
+  const { user, error: authError } = await requireActiveUser();
+  if (authError || !user) {
+    if (authError === "ACCOUNT_PENDING") {
+      return NextResponse.json({ error: "Your account is pending administrator approval." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_SUSPENDED") {
+      return NextResponse.json({ error: "Your account has been suspended." }, { status: 403 });
+    }
+    if (authError === "ACCOUNT_REJECTED") {
+      return NextResponse.json({ error: "Your account application was rejected." }, { status: 403 });
+    }
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -32,8 +41,20 @@ export async function GET(
       return NextResponse.json({ error: "Lecture not found" }, { status: 404 });
     }
 
+    // Security: Strict course entitlement check
+    const entitlement = await checkLectureEntitlement(user.id, lectureId, user.role);
+    if (!entitlement.hasAccess) {
+      return NextResponse.json(
+        {
+          error: "Course enrollment required",
+          reason: entitlement.reason || "NOT_ENROLLED",
+        },
+        { status: 403 }
+      );
+    }
+
     // Security: Student cannot access unpublished courses, sections, or lectures
-    if (session.role !== "ADMIN") {
+    if (user.role !== "ADMIN") {
       const isLecturePub = lecture.status?.toUpperCase() === "PUBLISHED";
       const isSectionPub = lecture.section.status?.toUpperCase() === "PUBLISHED";
       const isCoursePub = lecture.section.course.status?.toUpperCase() === "PUBLISHED";
