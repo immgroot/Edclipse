@@ -8,33 +8,57 @@ datasource db {
 }
 
 model User {
-  id        String     @id @default(cuid())
-  role      String     // "STUDENT" or "ADMIN"
-  name      String?
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  id                     String       @id @default(cuid())
+  email                  String?      @unique
+  passwordHash           String?
+  role                   String       @default("STUDENT") // "STUDENT" or "ADMIN"
+  name                   String?
+  status                 String       @default("PENDING") // "PENDING", "ACTIVE", "SUSPENDED", "REJECTED"
+  sessionVersion         Int          @default(1)
+  mustChangePassword     Boolean      @default(false)
+  lastLoginAt            DateTime?
 
-  progress  Progress[]
-  notes     Note[]
-  bookmarks Bookmark[]
+  // Membership configuration
+  membershipType         String       @default("NORMAL") // "NORMAL", "UNLIMITED"
+  membershipStartedAt    DateTime?
+  membershipExpiresAt    DateTime?
+
+  // Free course allowance
+  freeCourseAllowance    Int          @default(5)
+  isUnlimitedFreeCourses Boolean      @default(false)
+
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  progress               Progress[]
+  notes                  Note[]
+  bookmarks              Bookmark[]
+  enrollments            Enrollment[]
+  payments               Payment[]
+  auditLogs              AuditLog[]
 }
 
 model Course {
-  id           String     @id @default(cuid())
-  title        String
-  slug         String     @unique
-  description  String?
-  thumbnailUrl String?
-  category     String?
-  tags         String?    // e.g. "Security, Linux, Networking"
-  status       String     @default("PUBLISHED") // "DRAFT", "PUBLISHED", "ARCHIVED"
-  sortOrder    Int        @default(0)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id                 String       @id @default(cuid())
+  title              String
+  slug               String       @unique
+  description        String?
+  thumbnailUrl       String?
+  category           String?
+  tags               String?      // e.g. "Security, Linux, Networking"
+  status             String       @default("PUBLISHED") // "DRAFT", "PUBLISHED", "ARCHIVED"
+  sortOrder          Int          @default(0)
+  priceMinor         Int          @default(0) // In minor currency units (cents), e.g. 500 = $5.00, 0 = Free
+  currency           String       @default("USD")
+  accessDurationDays Int          @default(90) // Default paid access duration (3 months = 90 days)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
 
-  sections     Section[]
-  notes        Note[]
-  bookmarks    Bookmark[]
+  sections           Section[]
+  notes              Note[]
+  bookmarks          Bookmark[]
+  enrollments        Enrollment[]
+  payments           Payment[]
 }
 
 model Section {
@@ -132,4 +156,68 @@ model SiteSetting {
   defaultPlaybackSpeed Float    @default(1.0)
   autoplayNext         Boolean  @default(true)
   updatedAt            DateTime @updatedAt
+}
+
+model Enrollment {
+  id               String    @id @default(cuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId         String
+  course           Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrollmentType   String    @default("FREE_ALLOWANCE") // "FREE_ALLOWANCE", "PAID", "ADMIN_COMPLIMENTARY", "ADMIN_FREE", "ADMIN_PAID", "MANUAL"
+  grantedAt        DateTime  @default(now())
+  expiresAt        DateTime? // null if unlimited
+  isUnlimited      Boolean   @default(false)
+  status           String    @default("ACTIVE") // "ACTIVE", "REVOKED", "EXPIRED"
+  consumesFreeSlot Boolean   @default(true)
+  paymentId        String?
+  payment          Payment?  @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  grantedByAdminId String?
+  notes            String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+  @@index([status])
+}
+
+model Payment {
+  id                String       @id @default(cuid())
+  userId            String
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId          String?
+  course            Course?      @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  amountMinor       Int          // in minor units (e.g. cents)
+  currency          String       @default("USD")
+  status            String       @default("MANUALLY_VERIFIED") // "PENDING", "PAID", "FAILED", "REFUNDED", "MANUALLY_VERIFIED"
+  paymentMethod     String       @default("MANUAL") // "MANUAL", "CASH", "TRANSFER", "EXTERNAL", "STRIPE"
+  externalReference String?
+  notes             String?
+  verifiedAt        DateTime?
+  verifiedByAdminId String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  enrollments       Enrollment[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  action    String   // e.g. "USER_APPROVED", "USER_SUSPENDED", "MEMBERSHIP_EXTENDED", "COURSE_GRANTED", "FORCE_LOGOUT", etc.
+  userId    String?  // Target user
+  adminId   String?  // Acting administrator
+  courseId  String?  // If applicable
+  metadata  String?  // JSON string
+  createdAt DateTime @default(now())
+
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
 }
