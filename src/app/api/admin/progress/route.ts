@@ -1,37 +1,178 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth-server";
 
-export async function GET() {
-  const session = await getSession();
-  if (!session || session.role !== "ADMIN") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  const { user: admin, error } = await requireAdmin();
+  if (error || !admin) {
+    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
   }
 
   try {
-    const courses = await prisma.course.findMany({
-      orderBy: { sortOrder: "asc" },
-      include: {
-        sections: {
-          orderBy: { sortOrder: "asc" },
-          include: {
-            lectures: {
-              orderBy: { sortOrder: "asc" },
-              select: {
-                id: true,
-                title: true,
-                duration: true,
-                status: true,
+    const { searchParams } = new URL(req.url);
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
+    const limit = Math.min(100, Math.max(5, parseInt(searchParams.get("limit") || "25", 10)));
+    const search = searchParams.get("search")?.trim() || "";
+    const courseId = searchParams.get("courseId")?.trim() || "";
+    const detailStudentId = searchParams.get("detailStudentId")?.trim();
+    const detailCourseId = searchParams.get("detailCourseId")?.trim();
+
+    // 1. Detailed Lecture-by-Lecture Breakdown for Drill-down Modal
+    if (detailStudentId && detailCourseId) {
+      const student = await prisma.user.findUnique({
+        where: { id: detailStudentId },
+        select: { id: true, name: true, email: true },
+      });
+
+      const course = await prisma.course.findUnique({
+        where: { id: detailCourseId },
+        include: {
+          sections: {
+            orderBy: { sortOrder: "asc" },
+            include: {
+              lectures: {
+                orderBy: { sortOrder: "asc" },
+                select: {
+                  id: true,
+                  title: true,
+                  duration: true,
+                  status: true,
+                },
               },
             },
           },
         },
-      },
-    });
+      });
+
+      if (!student || !course) {
+        return NextResponse.json({ error: "Student or course not found" }, { status: 404 });
+      }
+
+      const progressRecords = await prisma.progress.findMany({
+        where: {
+          userId: detailStudentId,
+          lecture: { section: { courseId: detailCourseId } },
+        },
+      });
+
+      const [notes, bookmarks] = await Promise.all([
+        prisma.note.findMany({
+          where: {
+            userId: detailStudentId,
+            courseId: detailCourseId,
+          },
+          select: { lectureId: true },
+        }),
+        prisma.bookmark.findMany({
+          where: {
+            userId: detailStudentId,
+            lecture: { section: { courseId: detailCourseId } },
+          },
+          select: { lectureId: true },
+        }),
+      ]);
+
+      const progressMap = new Map(progressRecords.map((p) => [p.lectureId, p]));
+      const noteCountMap = new Map<string, number>();
+      for (const n of notes) {
+        noteCountMap.set(n.lectureId, (noteCountMap.get(n.lectureId) || 0) + 1);
+      }
+      const bookmarkSet = new Set(bookmarks.map((b) => b.lectureId));
+
+      const sectionsDetail = course.sections.map((sec) => ({
+        id: sec.id,
+        title: sec.title,
+        lectures: sec.lectures.map((lec) => {
+          const p = progressMap.get(lec.id);
+          return {
+            id: lec.id,
+            title: lec.title,
+            duration: lec.duration,
+            status: lec.status,
+            completed: Boolean(p?.completed),
+            currentPosition: p?.currentPosition || 0,
+            lastWatchedAt: p?.lastWatchedAt ? p.lastWatchedAt.toISOString() : null,
+            notesCount: noteCountMap.get(lec.id) || 0,
+            hasBookmark: bookmarkSet.has(lec.id),
+          };
+        }),
+      }));
+
+      return NextResponse.json({
+        student,
+        course: { id: course.id, title: course.title, slug: course.slug },
+        sections: sectionsDetail,
+      });
+    }
+
+    // 2. Fetch High-Level Summary Metrics
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+    const [
+      totalStudentsCount,
+      activeLearnersCount,
+      totalCompletedLecturesCount,
+      coursesList,
+    ] = await Promise.all([
+      prisma.user.count({ where: { role: "STUDENT" } }),
+      prisma.user.count({
+        where: {
+          role: "STUDENT",
+          progress: { some: { lastWatchedAt: { gte: sevenDaysAgo } } },
+        },
+      }),
+      prisma.progress.count({ where: { completed: true } }),
+      prisma.course.findMany({
+        select: { id: true, title: true, slug: true },
+        orderBy: { sortOrder: "asc" },
+      }),
+    ]);
+
+    // 3. Paginated & Filtered Student Progress Rows
+    const studentWhere: any = { role: "STUDENT" };
+    if (search) {
+      studentWhere.OR = [
+        { name: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+      ];
+    }
+
+    if (courseId) {
+      studentWhere.enrollments = {
+        some: { courseId, status: "ACTIVE" },
+      };
+    }
+
+    const totalMatchingStudents = await prisma.user.count({ where: studentWhere });
 
     const students = await prisma.user.findMany({
-      where: { role: "STUDENT" },
+      where: studentWhere,
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: { createdAt: "desc" },
       include: {
+        enrollments: {
+          where: courseId ? { courseId } : {},
+          include: {
+            course: {
+              select: {
+                id: true,
+                title: true,
+                slug: true,
+                status: true,
+                sections: {
+                  include: {
+                    lectures: {
+                      select: { id: true, title: true, duration: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
         progress: {
           include: {
             lecture: {
@@ -40,52 +181,62 @@ export async function GET() {
                 title: true,
                 duration: true,
                 section: {
-                  select: {
-                    id: true,
-                    title: true,
-                    courseId: true,
-                  },
+                  select: { id: true, title: true, courseId: true },
                 },
               },
             },
           },
-          orderBy: {
-            lastWatchedAt: "desc",
-          },
+          orderBy: { lastWatchedAt: "desc" },
         },
       },
     });
 
-    const progressReports = students.map((student) => {
-      const courseReports = courses.map((course) => {
+    const items: any[] = [];
+    let cumulativeCompletion = 0;
+    let completionEntries = 0;
+
+    for (const student of students) {
+      for (const enr of student.enrollments) {
+        const course = enr.course;
         let totalLectures = 0;
         let completedLectures = 0;
         const lectureIds = new Set<string>();
 
-        course.sections.forEach((sec) => {
-          sec.lectures.forEach((lec) => {
+        for (const sec of course.sections) {
+          for (const lec of sec.lectures) {
             totalLectures++;
             lectureIds.add(lec.id);
-          });
-        });
+          }
+        }
 
-        const studentProgressForCourse = student.progress.filter((p) =>
+        const studentCourseProgress = student.progress.filter((p) =>
           lectureIds.has(p.lectureId)
         );
 
-        studentProgressForCourse.forEach((p) => {
+        for (const p of studentCourseProgress) {
           if (p.completed) completedLectures++;
-        });
+        }
 
-        const lastWatched = studentProgressForCourse[0] || null;
         const progressPercentage =
           totalLectures > 0 ? Math.round((completedLectures / totalLectures) * 100) : 0;
 
-        return {
+        cumulativeCompletion += progressPercentage;
+        completionEntries++;
+
+        const lastWatched = studentCourseProgress[0] || null;
+
+        items.push({
+          studentId: student.id,
+          studentName: student.name || "Student",
+          studentEmail: student.email,
+          studentStatus: student.status,
           courseId: course.id,
           courseTitle: course.title,
           courseSlug: course.slug,
-          courseStatus: course.status,
+          enrollmentType: enr.enrollmentType,
+          enrollmentStatus: enr.status,
+          expiresAt: enr.expiresAt ? enr.expiresAt.toISOString() : null,
+          isUnlimited: enr.isUnlimited,
           totalLectures,
           completedLectures,
           progressPercentage,
@@ -98,19 +249,31 @@ export async function GET() {
                 lastWatchedAt: lastWatched.lastWatchedAt.toISOString(),
               }
             : null,
-        };
-      });
+        });
+      }
+    }
 
-      return {
-        studentId: student.id,
-        studentName: student.name || "Student",
-        courses: courseReports,
-      };
+    const avgCompletionRate =
+      completionEntries > 0 ? Math.round(cumulativeCompletion / completionEntries) : 0;
+
+    return NextResponse.json({
+      summary: {
+        totalStudents: totalStudentsCount,
+        activeLearners7d: activeLearnersCount,
+        avgCompletionRate,
+        totalCompletedLectures: totalCompletedLecturesCount,
+      },
+      courses: coursesList,
+      items,
+      pagination: {
+        page,
+        limit,
+        total: totalMatchingStudents,
+        totalPages: Math.ceil(totalMatchingStudents / limit),
+      },
     });
-
-    return NextResponse.json({ reports: progressReports });
   } catch (error) {
-    console.error("Admin progress error:", error);
-    return NextResponse.json({ error: "Failed to fetch progress" }, { status: 500 });
+    console.error("Admin progress fetch error:", error);
+    return NextResponse.json({ error: "Failed to fetch student progress." }, { status: 500 });
   }
 }

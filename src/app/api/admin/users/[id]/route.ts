@@ -1,6 +1,17 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog, hashPassword, checkMembershipActive } from "@/lib/auth-server";
+import {
+  requireAdmin,
+  createAuditLog,
+  hashPassword,
+  checkMembershipActive,
+  getUserCourseEntitlements,
+} from "@/lib/auth-server";
+import {
+  sendAccountApprovedEmail,
+  sendAccountRejectedEmail,
+  sendAccountSuspendedEmail,
+} from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +46,9 @@ export async function GET(
       payments: {
         orderBy: { createdAt: "desc" },
       },
+      accountActions: {
+        orderBy: { createdAt: "desc" },
+      },
       _count: {
         select: {
           progress: true,
@@ -49,7 +63,29 @@ export async function GET(
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
-  const freeUsed = targetUser.enrollments.filter(
+  // Get authoritative computed entitlements with progress
+  const entitlements = await getUserCourseEntitlements(targetUser.id, {
+    includeAllCoursesForAdmin: true,
+  });
+
+  const entitlementMap = new Map<string, (typeof entitlements)[0]>();
+  for (const ent of entitlements) {
+    entitlementMap.set(ent.courseId, ent);
+  }
+
+  // Enrich enrollments with authoritative progress and computed status
+  const enrichedEnrollments = targetUser.enrollments.map((enr) => {
+    const ent = entitlementMap.get(enr.courseId);
+    return {
+      ...enr,
+      progressPercentage: ent ? ent.progressPercentage : 0,
+      completedLectures: ent ? ent.completedLectures : 0,
+      totalLectures: ent ? ent.totalLectures : 0,
+      authoritativeAccessStatus: ent ? ent.accessStatus : enr.status,
+    };
+  });
+
+  const freeUsed = enrichedEnrollments.filter(
     (e) => e.consumesFreeSlot && e.status === "ACTIVE"
   ).length;
 
@@ -58,6 +94,7 @@ export async function GET(
   return NextResponse.json({
     user: {
       ...targetUser,
+      enrollments: enrichedEnrollments,
       freeCoursesUsed: freeUsed,
       freeCoursesRemaining: targetUser.isUnlimitedFreeCourses
         ? Infinity
@@ -81,6 +118,7 @@ export async function PATCH(
   const body = await req.json();
   const {
     status,
+    reason,
     forceLogout,
     freeCourseAllowance,
     isUnlimitedFreeCourses,
@@ -96,16 +134,108 @@ export async function PATCH(
   const updateData: any = {};
   const actionsTaken: string[] = [];
 
-  // 1. Status Update (e.g. APPROVE, REJECT, SUSPEND, REACTIVATE)
+  // 1. Status Update (APPROVE, REJECT, SUSPEND, REACTIVATE)
   if (status && ["PENDING", "ACTIVE", "SUSPENDED", "REJECTED"].includes(status)) {
     updateData.status = status;
     actionsTaken.push(`STATUS_${status}`);
 
-    // If approving a PENDING user for the first time, initialize membership if not set
-    if (status === "ACTIVE" && user.status === "PENDING" && !user.membershipStartedAt) {
-      const now = new Date();
-      updateData.membershipStartedAt = now;
-      updateData.membershipExpiresAt = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000);
+    const now = new Date();
+
+    if (status === "ACTIVE") {
+      // Re-approving or newly approving
+      if (user.status === "REJECTED" || user.status === "PENDING") {
+        const isExpired =
+          !user.membershipExpiresAt || new Date(user.membershipExpiresAt) <= now;
+        if (isExpired || !user.membershipStartedAt) {
+          updateData.membershipStartedAt = now;
+          updateData.membershipExpiresAt = new Date(
+            now.getTime() + 45 * 24 * 60 * 60 * 1000
+          );
+        }
+        // Clear rejection fields
+        updateData.rejectionReason = null;
+        updateData.rejectedAt = null;
+        updateData.rejectedByAdminId = null;
+
+        await prisma.accountAction.create({
+          data: {
+            userId: id,
+            action: "APPROVED",
+            reason: reason || (user.status === "REJECTED" ? "Account re-approved" : "Account approved"),
+            performedByAdminId: admin.id,
+          },
+        });
+
+        // Send approval notification email
+        if (user.email) {
+          const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+          await sendAccountApprovedEmail({
+            email: user.email,
+            name: user.name || "Student",
+            loginUrl: `${appUrl}/login`,
+          });
+        }
+      } else if (user.status === "SUSPENDED") {
+        // Unsuspending
+        updateData.suspensionReason = null;
+        updateData.suspendedAt = null;
+        updateData.suspendedByAdminId = null;
+
+        await prisma.accountAction.create({
+          data: {
+            userId: id,
+            action: "UNSUSPENDED",
+            reason: reason || "Account suspension lifted",
+            performedByAdminId: admin.id,
+          },
+        });
+      }
+    } else if (status === "REJECTED") {
+      const rejReason = reason?.trim() || "Application did not meet admission requirements";
+      updateData.rejectionReason = rejReason;
+      updateData.rejectedAt = now;
+      updateData.rejectedByAdminId = admin.id;
+      updateData.sessionVersion = { increment: 1 }; // Force logout
+
+      await prisma.accountAction.create({
+        data: {
+          userId: id,
+          action: "REJECTED",
+          reason: rejReason,
+          performedByAdminId: admin.id,
+        },
+      });
+
+      if (user.email) {
+        await sendAccountRejectedEmail({
+          email: user.email,
+          name: user.name || "Applicant",
+          reason: rejReason,
+        });
+      }
+    } else if (status === "SUSPENDED") {
+      const suspReason = reason?.trim() || "Account temporarily suspended by administrator";
+      updateData.suspensionReason = suspReason;
+      updateData.suspendedAt = now;
+      updateData.suspendedByAdminId = admin.id;
+      updateData.sessionVersion = { increment: 1 }; // Force logout
+
+      await prisma.accountAction.create({
+        data: {
+          userId: id,
+          action: "SUSPENDED",
+          reason: suspReason,
+          performedByAdminId: admin.id,
+        },
+      });
+
+      if (user.email) {
+        await sendAccountSuspendedEmail({
+          email: user.email,
+          name: user.name || "Student",
+          reason: suspReason,
+        });
+      }
     }
   }
 
@@ -113,12 +243,30 @@ export async function PATCH(
   if (forceLogout) {
     updateData.sessionVersion = { increment: 1 };
     actionsTaken.push("FORCE_LOGOUT");
+
+    await prisma.accountAction.create({
+      data: {
+        userId: id,
+        action: "FORCE_LOGOUT",
+        reason: reason || "Administrator forced session termination",
+        performedByAdminId: admin.id,
+      },
+    });
   }
 
   // 3. Free course allowance overrides
   if (typeof freeCourseAllowance === "number") {
     updateData.freeCourseAllowance = Math.max(0, freeCourseAllowance);
     actionsTaken.push(`SET_ALLOWANCE_${freeCourseAllowance}`);
+
+    await prisma.accountAction.create({
+      data: {
+        userId: id,
+        action: "ALLOWANCE_UPDATED",
+        reason: `Allowance changed to ${freeCourseAllowance}`,
+        performedByAdminId: admin.id,
+      },
+    });
   }
 
   if (typeof isUnlimitedFreeCourses === "boolean") {
@@ -135,6 +283,15 @@ export async function PATCH(
     updateData.passwordHash = await hashPassword(resetPassword);
     updateData.sessionVersion = { increment: 1 }; // Log them out of old sessions
     actionsTaken.push("RESET_PASSWORD");
+
+    await prisma.accountAction.create({
+      data: {
+        userId: id,
+        action: "PASSWORD_RESET",
+        reason: "Administrator initiated password reset",
+        performedByAdminId: admin.id,
+      },
+    });
   }
 
   const updatedUser = await prisma.user.update({
@@ -148,7 +305,7 @@ export async function PATCH(
       action,
       userId: id,
       adminId: admin.id,
-      metadata: body,
+      metadata: { ...body, reason },
     });
   }
 

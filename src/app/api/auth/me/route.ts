@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { requireAuthenticatedUser, checkMembershipActive } from "@/lib/auth-server";
+import { requireAuthenticatedUser, checkMembershipActive, getUserCourseEntitlements } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
@@ -23,21 +22,10 @@ export async function GET() {
     );
   }
 
-  // Calculate free courses used
-  const freeCoursesUsed = await prisma.enrollment.count({
-    where: {
-      userId: user.id,
-      consumesFreeSlot: true,
-      status: "ACTIVE",
-    },
-  });
-
-  const enrolledCoursesCount = await prisma.enrollment.count({
-    where: {
-      userId: user.id,
-      status: "ACTIVE",
-    },
-  });
+  // Authoritatively compute active course entitlements
+  const entitlements = await getUserCourseEntitlements(user.id);
+  const enrolledCoursesCount = entitlements.filter((e) => e.hasAccess).length;
+  const freeCoursesUsed = entitlements.filter((e) => e.hasAccess && e.consumesFreeSlot).length;
 
   const membership = checkMembershipActive(user);
 

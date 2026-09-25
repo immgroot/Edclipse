@@ -304,6 +304,8 @@ export function LearnPlayerClient({
                   autoplayNext={autoplayNext}
                   onNextLecture={handleNextLecture}
                   attachments={currentLecture.attachments || []}
+                  userEmail={user?.email}
+                  userId={user?.userId}
                   onProgressUpdate={(pos, dur, comp) => {
                     if (comp) {
                       setCourse((prev) => {

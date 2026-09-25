@@ -19,6 +19,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
+import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
 
 export function AdminNav({ user }: { user: SessionUser | null }) {
   const pathname = usePathname();
@@ -52,12 +53,7 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
       {/* Mobile Top Header */}
       <div className="md:hidden flex items-center justify-between p-4 bg-zinc-950 border-b border-zinc-800">
         <Link href="/admin" className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center">
-            <ShieldAlert className="w-4 h-4" />
-          </div>
-          <span className="font-bold text-xs tracking-wider text-zinc-100 uppercase">
-            Admin Console
-          </span>
+          <EdclipseLogo size="sm" subtitle="ADMIN" />
         </Link>
         <button
           onClick={() => setMobileOpen(!mobileOpen)}
@@ -76,17 +72,7 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
         {/* Top Header */}
         <div className="p-6">
           <Link href="/admin" className="flex items-center gap-3 group">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-600 to-amber-400 flex items-center justify-center text-zinc-950 font-bold shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
-              <Layers className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="font-bold text-sm text-zinc-100 tracking-wider uppercase group-hover:text-amber-300 transition-colors">
-                VAULT LEARN
-              </div>
-              <div className="text-[10px] font-mono text-amber-400 tracking-widest uppercase">
-                Admin Console
-              </div>
-            </div>
+            <EdclipseLogo size="md" subtitle="ADMIN CONSOLE" />
           </Link>
 
           {/* Navigation Links */}

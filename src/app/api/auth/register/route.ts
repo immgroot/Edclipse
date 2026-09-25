@@ -1,13 +1,28 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { hashPassword, createAuditLog } from "@/lib/auth-server";
+import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
+import { createVerificationToken } from "@/lib/tokens";
+import { sendVerificationEmail } from "@/lib/email";
+
+export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
+    // 1. Rate limiting
+    const ip = getClientIp(req);
+    const rl = await rateLimit(`register:${ip}`, RATE_LIMIT_CONFIGS.register);
+    if (!rl.success) {
+      return NextResponse.json(
+        { error: "Too many registration attempts. Please wait a few minutes before trying again." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const { name, email, password, confirmPassword } = body;
 
-    // 1. Validation
+    // 2. Validation
     if (!name || typeof name !== "string" || !name.trim()) {
       return NextResponse.json({ error: "Full name is required." }, { status: 400 });
     }
@@ -29,7 +44,7 @@ export async function POST(req: Request) {
 
     const normalizedEmail = email.toLowerCase().trim();
 
-    // 2. Check existing user
+    // 3. Check existing user
     const existing = await prisma.user.findUnique({
       where: { email: normalizedEmail },
     });
@@ -41,7 +56,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Hash password and create user with status PENDING
+    // 4. Hash password and create user with status UNVERIFIED
     const passwordHash = await hashPassword(password);
 
     const user = await prisma.user.create({
@@ -50,27 +65,51 @@ export async function POST(req: Request) {
         email: normalizedEmail,
         passwordHash,
         role: "STUDENT",
-        status: "PENDING",
+        status: "UNVERIFIED",
         sessionVersion: 1,
         freeCourseAllowance: 5,
         isUnlimitedFreeCourses: false,
         membershipType: "NORMAL",
+        membershipStartedAt: null,
+        membershipExpiresAt: null,
       },
     });
 
-    // 4. Audit Log
+    // 5. Generate 256-bit cryptographic verification token
+    const { rawToken } = await createVerificationToken(user.id);
+
+    // 6. Send verification email
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    const verificationUrl = `${appUrl}/verify-email?token=${rawToken}`;
+
+    await sendVerificationEmail({
+      email: user.email || normalizedEmail,
+      name: user.name || name.trim(),
+      verificationUrl,
+    });
+
+    // 7. Audit log & AccountAction
     await createAuditLog({
       action: "USER_REGISTERED",
       userId: user.id,
       metadata: { email: normalizedEmail, name: user.name },
     });
 
+    await prisma.accountAction.create({
+      data: {
+        userId: user.id,
+        action: "REGISTERED",
+        reason: "Account registration submitted, verification token issued",
+      },
+    });
+
     return NextResponse.json(
       {
         success: true,
+        requiresEmailVerification: true,
         message:
-          "Registration submitted. Your account is waiting for administrator approval. You will be able to access VAULT LEARN after your account has been approved.",
-        status: "PENDING",
+          "Account created! We've sent a verification link to your email address. Please click the link to verify your email. Once verified, your account will enter the administrator approval queue.",
+        status: "UNVERIFIED",
       },
       { status: 201 }
     );

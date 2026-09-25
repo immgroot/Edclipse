@@ -26,6 +26,7 @@ import {
 import { VideoProvider, LectureProgress, AttachmentData } from "@/lib/types";
 import { resolveVideoSource } from "@/lib/video-providers";
 import { formatTime } from "@/lib/utils";
+import { VideoWatermark } from "@/components/player/VideoWatermark";
 
 interface VideoPlayerProps {
   provider: VideoProvider;
@@ -41,6 +42,8 @@ interface VideoPlayerProps {
   onNextLecture?: () => void;
   onProgressUpdate?: (pos: number, dur: number, completed: boolean) => void;
   attachments?: AttachmentData[];
+  userEmail?: string | null;
+  userId?: string | null;
 }
 
 export function VideoPlayer({
@@ -57,6 +60,8 @@ export function VideoPlayer({
   onNextLecture,
   onProgressUpdate,
   attachments = [],
+  userEmail,
+  userId,
 }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -552,6 +557,9 @@ export function VideoPlayer({
           : "aspect-video rounded-xl border border-zinc-800"
       }`}
     >
+      {/* Dynamic Drifting Anti-Piracy Watermark */}
+      <VideoWatermark email={userEmail} userId={userId} />
+
       {/* 1. Invalid Source Error State */}
       {(!resolved.isValid || hasError) && (
         <div className="flex flex-col items-center justify-center p-8 text-center bg-zinc-950/90 text-zinc-300 w-full h-full">

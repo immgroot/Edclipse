@@ -35,6 +35,10 @@ interface EnrollmentItem {
   status: string;
   consumesFreeSlot: boolean;
   notes?: string | null;
+  progressPercentage?: number;
+  completedLectures?: number;
+  totalLectures?: number;
+  authoritativeAccessStatus?: string;
   course: {
     id: string;
     title: string;
@@ -58,6 +62,11 @@ interface UserDetail {
   isUnlimitedFreeCourses: boolean;
   freeCoursesUsed: number;
   freeCoursesRemaining: number;
+  rejectionReason?: string | null;
+  rejectedAt?: string | null;
+  suspensionReason?: string | null;
+  suspendedAt?: string | null;
+  emailVerifiedAt?: string | null;
   membership: {
     isActive: boolean;
     isUnlimited: boolean;
@@ -65,6 +74,13 @@ interface UserDetail {
   };
   enrollments: EnrollmentItem[];
   payments: any[];
+  accountActions?: Array<{
+    id: string;
+    action: string;
+    reason?: string | null;
+    createdAt: string;
+    performedByAdminId?: string | null;
+  }>;
   _count: {
     progress: number;
     notes: number;
@@ -102,6 +118,16 @@ export default function AdminUserDetailPage() {
   const [grantConsumesFreeSlot, setGrantConsumesFreeSlot] = useState(false);
   const [grantNotes, setGrantNotes] = useState("");
   const [isGranting, setIsGranting] = useState(false);
+
+  // Reject modal state
+  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
+  const [rejectionReasonInput, setRejectionReasonInput] = useState("");
+  const [isSubmittingReject, setIsSubmittingReject] = useState(false);
+
+  // Suspend modal state
+  const [isSuspendModalOpen, setIsSuspendModalOpen] = useState(false);
+  const [suspensionReasonInput, setSuspensionReasonInput] = useState("");
+  const [isSubmittingSuspend, setIsSubmittingSuspend] = useState(false);
 
   // Reset password state
   const [newPassword, setNewPassword] = useState("");
@@ -157,12 +183,12 @@ export default function AdminUserDetailPage() {
   };
 
   // Status Change (Approve, Suspend, Reactivate, Reject)
-  const handleStatusChange = async (newStatus: string) => {
+  const handleStatusChange = async (newStatus: string, reason?: string) => {
     try {
       const res = await fetch(`/api/admin/users/${userId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({ status: newStatus, reason }),
       });
       if (res.ok) {
         showNotification("success", `Account status changed to ${newStatus}`);
@@ -172,6 +198,38 @@ export default function AdminUserDetailPage() {
       }
     } catch {
       showNotification("error", "Network error updating status.");
+    }
+  };
+
+  const handleConfirmReject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectionReasonInput.trim()) {
+      showNotification("error", "Please provide a rejection reason.");
+      return;
+    }
+    setIsSubmittingReject(true);
+    try {
+      await handleStatusChange("REJECTED", rejectionReasonInput.trim());
+      setIsRejectModalOpen(false);
+      setRejectionReasonInput("");
+    } finally {
+      setIsSubmittingReject(false);
+    }
+  };
+
+  const handleConfirmSuspend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!suspensionReasonInput.trim()) {
+      showNotification("error", "Please provide a suspension reason.");
+      return;
+    }
+    setIsSubmittingSuspend(true);
+    try {
+      await handleStatusChange("SUSPENDED", suspensionReasonInput.trim());
+      setIsSuspendModalOpen(false);
+      setSuspensionReasonInput("");
+    } finally {
+      setIsSubmittingSuspend(false);
     }
   };
 
@@ -386,18 +444,36 @@ export default function AdminUserDetailPage() {
         {/* Global Quick Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
           {user.status === "PENDING" && (
+            <>
+              <button
+                onClick={() => handleStatusChange("ACTIVE", "Application approved by administrator")}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Approve Account</span>
+              </button>
+              <button
+                onClick={() => setIsRejectModalOpen(true)}
+                className="px-3 py-2 bg-zinc-900 hover:bg-rose-950/60 text-zinc-300 hover:text-rose-300 border border-zinc-800 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+              >
+                Reject Application
+              </button>
+            </>
+          )}
+
+          {user.status === "REJECTED" && (
             <button
-              onClick={() => handleStatusChange("ACTIVE")}
+              onClick={() => handleStatusChange("ACTIVE", "Account re-approved by administrator")}
               className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Approve Account</span>
+              <span>Re-Approve Account</span>
             </button>
           )}
 
           {user.status === "ACTIVE" && (
             <button
-              onClick={() => handleStatusChange("SUSPENDED")}
+              onClick={() => setIsSuspendModalOpen(true)}
               className="px-3 py-2 bg-zinc-900 hover:bg-rose-950/60 text-zinc-300 hover:text-rose-300 border border-zinc-800 rounded-xl text-xs font-medium transition-colors cursor-pointer"
             >
               Suspend Account
@@ -406,7 +482,7 @@ export default function AdminUserDetailPage() {
 
           {user.status === "SUSPENDED" && (
             <button
-              onClick={() => handleStatusChange("ACTIVE")}
+              onClick={() => handleStatusChange("ACTIVE", "Account suspension lifted by administrator")}
               className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
             >
               Reactivate Account
@@ -423,6 +499,53 @@ export default function AdminUserDetailPage() {
           </button>
         </div>
       </div>
+
+      {/* Account Status Detail Banners */}
+      {user.status === "REJECTED" && (
+        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-3 text-rose-300 text-xs">
+          <ShieldAlert className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold text-rose-200">Account Application Rejected</p>
+            <p className="text-zinc-300">
+              Reason:{" "}
+              <span className="font-semibold text-rose-300">
+                {user.rejectionReason || "Application did not meet admission requirements"}
+              </span>
+            </p>
+            {user.rejectedAt && (
+              <p className="text-[11px] text-zinc-400 font-mono">
+                Date: {new Date(user.rejectedAt).toLocaleString()}
+              </p>
+            )}
+            <p className="text-[11px] text-zinc-400 pt-1">
+              You can re-approve this account at any time by clicking the &quot;Re-Approve Account&quot; button above.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {user.status === "SUSPENDED" && (
+        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3 text-amber-300 text-xs">
+          <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold text-amber-200">Account Suspended</p>
+            <p className="text-zinc-300">
+              Reason:{" "}
+              <span className="font-semibold text-amber-300">
+                {user.suspensionReason || "Account temporarily suspended by administrator"}
+              </span>
+            </p>
+            {user.suspendedAt && (
+              <p className="text-[11px] text-zinc-400 font-mono">
+                Date: {new Date(user.suspendedAt).toLocaleString()}
+              </p>
+            )}
+            <p className="text-[11px] text-zinc-400 pt-1">
+              All active sessions have been terminated. Click &quot;Reactivate Account&quot; to restore access.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Action Notification Banner */}
       {actionMessage && (
@@ -660,6 +783,7 @@ export default function AdminUserDetailPage() {
                   <th className="py-3 px-3">Course</th>
                   <th className="py-3 px-3">Grant Type</th>
                   <th className="py-3 px-3">Status</th>
+                  <th className="py-3 px-3">Progress</th>
                   <th className="py-3 px-3">Expires</th>
                   <th className="py-3 px-3">Consumes Free Slot</th>
                   <th className="py-3 px-3 text-right">Actions</th>
@@ -690,13 +814,34 @@ export default function AdminUserDetailPage() {
                     <td className="py-3 px-3">
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                          enr.status === "ACTIVE"
+                          (enr.authoritativeAccessStatus || enr.status) === "ACTIVE"
                             ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                             : "bg-rose-500/10 text-rose-400 border-rose-500/30"
                         }`}
                       >
-                        {enr.status}
+                        {enr.authoritativeAccessStatus || enr.status}
                       </span>
+                    </td>
+
+                    <td className="py-3 px-3">
+                      <div className="space-y-1 min-w-[110px]">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-semibold text-zinc-200">
+                            {enr.progressPercentage || 0}%
+                          </span>
+                          {Boolean(enr.totalLectures) && (
+                            <span className="text-zinc-500 font-mono text-[10px]">
+                              {enr.completedLectures || 0}/{enr.totalLectures}
+                            </span>
+                          )}
+                        </div>
+                        <div className="h-1.5 w-full bg-zinc-800 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-amber-500 rounded-full transition-all"
+                            style={{ width: `${Math.min(100, Math.max(0, enr.progressPercentage || 0))}%` }}
+                          />
+                        </div>
+                      </div>
                     </td>
 
                     <td className="py-3 px-3 font-mono text-zinc-300">
@@ -727,6 +872,64 @@ export default function AdminUserDetailPage() {
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Account Actions & Security Audit Section */}
+      <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
+          <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+            <Shield className="w-4 h-4 text-violet-400" />
+            <span>Account Actions &amp; Security History ({user.accountActions?.length || 0})</span>
+          </h3>
+          <span className="text-xs text-zinc-500 font-mono">Immutable Audit Trail</span>
+        </div>
+
+        {(!user.accountActions || user.accountActions.length === 0) ? (
+          <div className="py-8 text-center text-zinc-500 text-xs">
+            No specific account actions recorded yet for this user.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-zinc-950/60 border-b border-zinc-800 text-zinc-400 uppercase font-mono text-[10px]">
+                <tr>
+                  <th className="py-3 px-3">Action</th>
+                  <th className="py-3 px-3">Reason / Details</th>
+                  <th className="py-3 px-3">Timestamp</th>
+                  <th className="py-3 px-3 font-mono">Actor</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/50">
+                {user.accountActions.map((act) => (
+                  <tr key={act.id} className="hover:bg-zinc-900/40 transition-colors">
+                    <td className="py-2.5 px-3">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-semibold ${
+                          act.action === "APPROVED"
+                            ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
+                            : act.action === "REJECTED" || act.action === "SUSPENDED"
+                            ? "bg-rose-500/10 text-rose-400 border border-rose-500/30"
+                            : "bg-zinc-800 text-zinc-300 border border-zinc-700/60"
+                        }`}
+                      >
+                        {act.action}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-zinc-300">
+                      {act.reason || <span className="text-zinc-500 italic">No notes provided</span>}
+                    </td>
+                    <td className="py-2.5 px-3 text-zinc-400 font-mono text-[11px]">
+                      {new Date(act.createdAt).toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-3 text-zinc-500 font-mono text-[10px]">
+                      {act.performedByAdminId ? `Admin (${act.performedByAdminId.slice(0, 8)}...)` : "System"}
                     </td>
                   </tr>
                 ))}
@@ -832,6 +1035,140 @@ export default function AdminUserDetailPage() {
               className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
             >
               {isGranting ? "Granting..." : "Grant Access"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Reject Application Modal */}
+      <Modal
+        isOpen={isRejectModalOpen}
+        onClose={() => setIsRejectModalOpen(false)}
+        title="Reject Student Application"
+      >
+        <form onSubmit={handleConfirmReject} className="space-y-4 text-xs">
+          <p className="text-zinc-400">
+            Specify a structured reason for rejecting this account. The reason will be recorded in the security audit log and shown clearly to the student when attempting to log in.
+          </p>
+
+          <div className="space-y-1.5">
+            <span className="text-[11px] text-zinc-400 font-medium block">
+              Quick Suggestions:
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                "Application details incomplete or inaccurate",
+                "Unable to verify identity or prerequisite qualifications",
+                "Enrollment quota for current cohort is full",
+                "Duplicate or automated account detected",
+              ].map((suggestion) => (
+                <button
+                  type="button"
+                  key={suggestion}
+                  onClick={() => setRejectionReasonInput(suggestion)}
+                  className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] transition-colors cursor-pointer"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-zinc-300 font-medium mb-1">
+              Rejection Reason <span className="text-rose-400">*</span>
+            </label>
+            <textarea
+              value={rejectionReasonInput}
+              onChange={(e) => setRejectionReasonInput(e.target.value)}
+              placeholder="Enter exact reason for rejection..."
+              rows={3}
+              required
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+            />
+          </div>
+
+          <div className="pt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsRejectModalOpen(false)}
+              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmittingReject || !rejectionReasonInput.trim()}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-lg shadow-rose-900/30 transition-all cursor-pointer disabled:opacity-50"
+            >
+              {isSubmittingReject ? "Rejecting..." : "Confirm Rejection"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Suspend Account Modal */}
+      <Modal
+        isOpen={isSuspendModalOpen}
+        onClose={() => setIsSuspendModalOpen(false)}
+        title="Suspend Student Account"
+      >
+        <form onSubmit={handleConfirmSuspend} className="space-y-4 text-xs">
+          <p className="text-zinc-400">
+            Suspending this account will immediately invalidate all active login sessions and prevent login until reactivated.
+          </p>
+
+          <div className="space-y-1.5">
+            <span className="text-[11px] text-zinc-400 font-medium block">
+              Quick Suggestions:
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                "Terms of service violation",
+                "Unauthorized account sharing detected",
+                "Suspicious multiple concurrent video streams",
+                "Account access temporarily paused pending verification",
+              ].map((suggestion) => (
+                <button
+                  type="button"
+                  key={suggestion}
+                  onClick={() => setSuspensionReasonInput(suggestion)}
+                  className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] transition-colors cursor-pointer"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-zinc-300 font-medium mb-1">
+              Suspension Reason <span className="text-amber-400">*</span>
+            </label>
+            <textarea
+              value={suspensionReasonInput}
+              onChange={(e) => setSuspensionReasonInput(e.target.value)}
+              placeholder="Enter exact reason for suspension..."
+              rows={3}
+              required
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+            />
+          </div>
+
+          <div className="pt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsSuspendModalOpen(false)}
+              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmittingSuspend || !suspensionReasonInput.trim()}
+              className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl shadow-lg shadow-amber-900/30 transition-all cursor-pointer disabled:opacity-50"
+            >
+              {isSubmittingSuspend ? "Suspending..." : "Confirm Suspension"}
             </button>
           </div>
         </form>

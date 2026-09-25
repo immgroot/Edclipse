@@ -48,12 +48,27 @@ interface AccountData {
 
 interface EnrolledCourse {
   id: string;
+  courseId: string;
   title: string;
   slug: string;
   thumbnailUrl?: string;
   category?: string;
   isEnrolled: boolean;
+  hasAccess: boolean;
+  accessStatus: "ACTIVE" | "EXPIRED" | "REVOKED" | "NOT_ENROLLED";
+  enrollmentType: string;
+  grantedAt?: string | null;
+  expiresAt?: string | null;
+  isUnlimited: boolean;
+  consumesFreeSlot: boolean;
+  totalLectures: number;
+  completedLectures: number;
   progressPercentage: number;
+  lastWatchedLecture?: {
+    id: string;
+    title: string;
+    sectionTitle: string;
+  } | null;
   entitlement?: {
     enrollmentType: string;
     expiresAt: string | null;
@@ -373,42 +388,103 @@ export default function AccountPage() {
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {enrolledCourses.map((c) => (
-                <div
-                  key={c.id}
-                  className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 flex flex-col justify-between hover:border-zinc-700 transition-colors"
-                >
-                  <div className="space-y-1.5">
-                    <span className="text-[10px] font-mono uppercase text-violet-400 bg-violet-950/50 px-2 py-0.5 rounded border border-violet-800/30">
-                      {c.entitlement?.enrollmentType || "ACTIVE"}
-                    </span>
-                    <h4 className="text-sm font-semibold text-zinc-200 line-clamp-1">
-                      {c.title}
-                    </h4>
-                    <p className="text-xs text-zinc-400">
-                      Progress: {c.progressPercentage}%
-                    </p>
-                  </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {enrolledCourses.map((c) => {
+                const enrollmentType = c.enrollmentType || c.entitlement?.enrollmentType || "ENROLLED";
+                const isUnlimited = c.isUnlimited ?? c.entitlement?.isUnlimited ?? false;
+                const expiresAt = c.expiresAt || c.entitlement?.expiresAt;
+                const grantedAt = c.grantedAt;
+                const status = c.accessStatus || (c.hasAccess ? "ACTIVE" : "EXPIRED");
 
-                  <div className="pt-3 mt-3 border-t border-zinc-800/60 flex items-center justify-between">
-                    <span className="text-[11px] text-zinc-500">
-                      {c.entitlement?.isUnlimited
-                        ? "Unlimited"
-                        : c.entitlement?.expiresAt
-                        ? `Expires: ${new Date(c.entitlement.expiresAt).toLocaleDateString()}`
-                        : "Active"}
-                    </span>
-                    <Link
-                      href={`/courses/${c.slug}`}
-                      className="text-xs font-medium text-violet-400 hover:text-violet-300 flex items-center gap-1"
-                    >
-                      <span>Study</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </Link>
+                return (
+                  <div
+                    key={c.id}
+                    className="p-5 rounded-xl bg-zinc-950/70 border border-zinc-800 hover:border-zinc-700/80 transition-all flex flex-col justify-between space-y-4"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-violet-400 bg-violet-950/50 px-2 py-0.5 rounded border border-violet-800/40">
+                          {enrollmentType.replace(/_/g, " ")}
+                        </span>
+                        <span
+                          className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border ${
+                            status === "ACTIVE"
+                              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                              : status === "EXPIRED"
+                              ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                              : "bg-rose-500/10 text-rose-400 border-rose-500/30"
+                          }`}
+                        >
+                          {status}
+                        </span>
+                      </div>
+
+                      <h4 className="text-sm font-bold text-zinc-100 line-clamp-1">
+                        {c.title}
+                      </h4>
+
+                      {/* Progress bar */}
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                          <span>Progress</span>
+                          <span className="font-semibold text-zinc-200">
+                            {c.progressPercentage}%
+                            {c.totalLectures > 0 && (
+                              <span className="text-zinc-500 font-normal">
+                                {" "}({c.completedLectures || 0}/{c.totalLectures})
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full bg-zinc-800 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-violet-600 to-indigo-500 transition-all duration-300"
+                            style={{ width: `${Math.min(100, Math.max(0, c.progressPercentage))}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Dates meta */}
+                      <div className="grid grid-cols-2 gap-2 text-[11px] text-zinc-400 pt-2 border-t border-zinc-800/60 font-mono">
+                        <div>
+                          <span className="text-zinc-500 block text-[10px] uppercase">Granted</span>
+                          <span>{grantedAt ? new Date(grantedAt).toLocaleDateString() : "Active"}</span>
+                        </div>
+                        <div>
+                          <span className="text-zinc-500 block text-[10px] uppercase">Expires</span>
+                          <span>
+                            {isUnlimited
+                              ? "Unlimited"
+                              : expiresAt
+                              ? new Date(expiresAt).toLocaleDateString()
+                              : "No expiry"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 flex items-center justify-between">
+                      <Link
+                        href={`/courses/${c.slug}`}
+                        className="text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
+                      >
+                        Course Details
+                      </Link>
+                      <Link
+                        href={
+                          c.lastWatchedLecture?.id
+                            ? `/learn/${c.slug}/${c.lastWatchedLecture.id}`
+                            : `/courses/${c.slug}`
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-xs font-semibold shadow-md shadow-violet-900/30 transition-colors"
+                      >
+                        <span>Continue Course</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

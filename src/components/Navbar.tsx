@@ -15,6 +15,7 @@ import {
   User,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
+import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
 
 interface NavbarProps {
   user?: SessionUser | null;
@@ -52,19 +53,9 @@ export function Navbar({ user }: NavbarProps) {
           <div className="flex items-center gap-8">
             <Link
               href="/"
-              className="flex items-center gap-2.5 group focus:outline-none"
+              className="flex items-center group focus:outline-none"
             >
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-violet-600 to-indigo-500 flex items-center justify-center text-white shadow-lg shadow-violet-500/20 group-hover:scale-105 transition-transform">
-                <Layers className="w-4 h-4" />
-              </div>
-              <div className="flex flex-col">
-                <span className="font-bold tracking-wider text-sm text-zinc-100 uppercase group-hover:text-white transition-colors">
-                  VAULT LEARN
-                </span>
-                <span className="text-[10px] text-zinc-400 font-mono tracking-widest uppercase">
-                  Private LMS
-                </span>
-              </div>
+              <EdclipseLogo size="sm" showTagline={false} />
             </Link>
 
             {/* Desktop Navigation Links */}

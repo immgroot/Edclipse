@@ -1,16 +1,27 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Settings, Shield, CheckCircle2, Save, KeyRound, Sparkles } from "lucide-react";
+import {
+  Settings,
+  Shield,
+  CheckCircle2,
+  Save,
+  KeyRound,
+  ShieldCheck,
+  ShieldAlert,
+  Copy,
+  Check,
+} from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 
 export default function AdminSettingsPage() {
   const { success, error } = useToast();
 
-  const [siteName, setSiteName] = useState("VAULT LEARN");
-  const [siteDescription, setSiteDescription] = useState("Private Personal Learning Space");
+  const [siteName, setSiteName] = useState("EDCLIPSE");
+  const [siteDescription, setSiteDescription] = useState("Premium learning. Within reach.");
   const [defaultPlaybackSpeed, setDefaultPlaybackSpeed] = useState(1.0);
   const [autoplayNext, setAutoplayNext] = useState(true);
+  const [videoWatermarkEnabled, setVideoWatermarkEnabled] = useState(true);
 
   const [systemInfo, setSystemInfo] = useState<{
     hasAdminPasscode: boolean;
@@ -21,6 +32,29 @@ export default function AdminSettingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
+  // MFA State
+  const [mfaData, setMfaData] = useState<{
+    mfaEnabled: boolean;
+    secret?: string;
+    otpAuthUrl?: string;
+  } | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const [disablePassword, setDisablePassword] = useState("");
+  const [isSubmittingMfa, setIsSubmittingMfa] = useState(false);
+  const [copiedSecret, setCopiedSecret] = useState(false);
+
+  const loadMfa = async () => {
+    try {
+      const res = await fetch("/api/admin/mfa");
+      if (res.ok) {
+        const data = await res.json();
+        setMfaData(data);
+      }
+    } catch {
+      // MFA load optional
+    }
+  };
+
   useEffect(() => {
     async function load() {
       try {
@@ -28,10 +62,11 @@ export default function AdminSettingsPage() {
         if (res.ok) {
           const data = await res.json();
           if (data.settings) {
-            setSiteName(data.settings.siteName || "VAULT LEARN");
-            setSiteDescription(data.settings.siteDescription || "Private Personal Learning Space");
+            setSiteName(data.settings.siteName || "EDCLIPSE");
+            setSiteDescription(data.settings.siteDescription || "Premium learning. Within reach.");
             setDefaultPlaybackSpeed(data.settings.defaultPlaybackSpeed || 1.0);
             setAutoplayNext(data.settings.autoplayNext !== false);
+            setVideoWatermarkEnabled(data.settings.videoWatermarkEnabled !== false);
           }
           if (data.systemInfo) {
             setSystemInfo(data.systemInfo);
@@ -43,8 +78,10 @@ export default function AdminSettingsPage() {
         setIsLoading(false);
       }
     }
+
     load();
-  }, []);
+    loadMfa();
+  }, [error]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,6 +95,7 @@ export default function AdminSettingsPage() {
           siteDescription: siteDescription.trim(),
           defaultPlaybackSpeed: parseFloat(String(defaultPlaybackSpeed)),
           autoplayNext,
+          videoWatermarkEnabled,
         }),
       });
 
@@ -73,6 +111,74 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const handleEnableMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaData?.secret || !mfaCode.trim() || isSubmittingMfa) return;
+
+    setIsSubmittingMfa(true);
+    try {
+      const res = await fetch("/api/admin/mfa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "enable",
+          secret: mfaData.secret,
+          token: mfaCode.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        success("Two-Factor Authentication enabled!");
+        setMfaCode("");
+        loadMfa();
+      } else {
+        error(data.error || "Failed to verify 2FA code.");
+      }
+    } catch {
+      error("Network error enabling 2FA.");
+    } finally {
+      setIsSubmittingMfa(false);
+    }
+  };
+
+  const handleDisableMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!disablePassword || isSubmittingMfa) return;
+
+    setIsSubmittingMfa(true);
+    try {
+      const res = await fetch("/api/admin/mfa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "disable",
+          password: disablePassword,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        success("Two-Factor Authentication disabled.");
+        setDisablePassword("");
+        loadMfa();
+      } else {
+        error(data.error || "Failed to disable 2FA. Check password.");
+      }
+    } catch {
+      error("Network error disabling 2FA.");
+    } finally {
+      setIsSubmittingMfa(false);
+    }
+  };
+
+  const handleCopySecret = () => {
+    if (!mfaData?.secret) return;
+    navigator.clipboard.writeText(mfaData.secret);
+    setCopiedSecret(true);
+    setTimeout(() => setCopiedSecret(false), 2000);
+  };
+
   return (
     <div className="space-y-6 max-w-3xl animate-fade-in">
       <div>
@@ -81,15 +187,15 @@ export default function AdminSettingsPage() {
           <span>Platform Settings</span>
         </h1>
         <p className="text-xs text-zinc-400 mt-1">
-          Configure site branding, player defaults, and review passcode security status.
+          Configure site branding, anti-piracy watermarking, and administrator two-factor security.
         </p>
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">
-        {/* Branding & Presentation */}
+        {/* Branding & Metadata */}
         <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-4">
           <h2 className="text-sm font-semibold text-zinc-200 border-b border-zinc-800 pb-2">
-            Branding & Metadata
+            Branding &amp; Metadata
           </h2>
 
           <div>
@@ -107,7 +213,7 @@ export default function AdminSettingsPage() {
 
           <div>
             <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-              Website Description / Subtitle
+              Tagline / Subtitle
             </label>
             <input
               type="text"
@@ -118,10 +224,10 @@ export default function AdminSettingsPage() {
           </div>
         </div>
 
-        {/* Video Learning Experience Defaults */}
+        {/* Video Learning Experience Defaults & Watermarking */}
         <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-4">
           <h2 className="text-sm font-semibold text-zinc-200 border-b border-zinc-800 pb-2">
-            Video Player Preferences
+            Video Player &amp; Anti-Piracy Protection
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -154,45 +260,19 @@ export default function AdminSettingsPage() {
               </label>
             </div>
           </div>
-        </div>
 
-        {/* Passcode Security & Access Review */}
-        <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-4">
-          <div className="flex items-center gap-2 border-b border-zinc-800 pb-2">
-            <KeyRound className="w-4 h-4 text-emerald-400" />
-            <h2 className="text-sm font-semibold text-zinc-200">
-              Access & Security Architecture
-            </h2>
-          </div>
-
-          <p className="text-xs text-zinc-400 leading-relaxed">
-            As a private platform, access is controlled via server-side passcodes configured in environment variables. Secret values are never exposed to browser clients.
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
-            <div className="p-3 rounded-lg bg-zinc-950 border border-zinc-850 flex items-center justify-between">
-              <span className="text-zinc-400">Admin Passcode:</span>
-              <span className="text-emerald-400 flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Configured (Server)</span>
-              </span>
-            </div>
-
-            <div className="p-3 rounded-lg bg-zinc-950 border border-zinc-850 flex items-center justify-between">
-              <span className="text-zinc-400">Student Passcode:</span>
-              <span className="text-emerald-400 flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Configured (Server)</span>
-              </span>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-850 text-xs text-zinc-400 space-y-1">
-            <span className="font-semibold text-zinc-300">To update passcodes:</span>
-            <p>
-              Update <code className="text-amber-400 bg-zinc-900 px-1 py-0.5 rounded">ADMIN_PASSCODE</code> or{" "}
-              <code className="text-amber-400 bg-zinc-900 px-1 py-0.5 rounded">STUDENT_PASSCODE</code> in your{" "}
-              <code className="text-violet-400 bg-zinc-900 px-1 py-0.5 rounded">.env</code> file (or Railway environment variables) and restart the server.
+          <div className="pt-2 border-t border-zinc-800">
+            <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-200">
+              <input
+                type="checkbox"
+                checked={videoWatermarkEnabled}
+                onChange={(e) => setVideoWatermarkEnabled(e.target.checked)}
+                className="w-4 h-4 rounded border-zinc-700 bg-zinc-800 text-amber-500 accent-amber-500"
+              />
+              <span className="font-medium">Enable Dynamic Drifting Video Watermark</span>
+            </label>
+            <p className="text-[11px] text-zinc-400 mt-1 pl-6">
+              Renders a translucent, drifting watermark containing the student&apos;s masked email and student ID across video playback to prevent unauthorized screen recordings and piracy.
             </p>
           </div>
         </div>
@@ -201,13 +281,118 @@ export default function AdminSettingsPage() {
           <button
             type="submit"
             disabled={isSaving}
-            className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2"
+            className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer"
           >
             <Save className="w-4 h-4" />
             <span>{isSaving ? "Saving..." : "Save Platform Settings"}</span>
           </button>
         </div>
       </form>
+
+      {/* Administrator Multi-Factor Authentication (MFA) Section */}
+      <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-4">
+        <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
+          <div className="flex items-center gap-2 text-violet-400">
+            <ShieldCheck className="w-4 h-4" />
+            <h2 className="text-sm font-semibold text-zinc-200">
+              Administrator Two-Factor Authentication (2FA / TOTP)
+            </h2>
+          </div>
+          <span
+            className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
+              mfaData?.mfaEnabled
+                ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
+                : "bg-zinc-800 text-zinc-400"
+            }`}
+          >
+            {mfaData?.mfaEnabled ? "Enabled" : "Disabled"}
+          </span>
+        </div>
+
+        <p className="text-xs text-zinc-400 leading-relaxed">
+          Standard RFC 6238 TOTP two-factor authentication compatible with Google Authenticator, Authy, and 1Password.
+        </p>
+
+        {mfaData?.mfaEnabled ? (
+          <div className="space-y-4 p-4 rounded-xl bg-emerald-950/20 border border-emerald-900/40">
+            <div className="flex items-center gap-2 text-emerald-300 text-xs">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <span>Two-factor authentication is active on your administrator account.</span>
+            </div>
+
+            <form onSubmit={handleDisableMfa} className="space-y-2 pt-2 border-t border-emerald-900/40">
+              <label className="block text-[11px] text-zinc-400">
+                To disable 2FA, enter your administrator password:
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  value={disablePassword}
+                  onChange={(e) => setDisablePassword(e.target.value)}
+                  placeholder="Enter password"
+                  required
+                  className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-zinc-100 flex-1 focus:border-rose-500"
+                />
+                <button
+                  type="submit"
+                  disabled={isSubmittingMfa || !disablePassword}
+                  className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-medium rounded-lg text-xs transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isSubmittingMfa ? "Disabling..." : "Disable 2FA"}
+                </button>
+              </div>
+            </form>
+          </div>
+        ) : (
+          <div className="space-y-4 p-4 rounded-xl bg-zinc-950 border border-zinc-800">
+            <div className="space-y-1">
+              <span className="text-xs font-semibold text-zinc-200 block">
+                Step 1: Add Secret to Authenticator App
+              </span>
+              <p className="text-[11px] text-zinc-400">
+                Open your authenticator app and enter the secret key below:
+              </p>
+              <div className="flex items-center gap-2 pt-1 font-mono text-xs">
+                <code className="p-2 rounded bg-zinc-900 border border-zinc-800 text-amber-400 tracking-wider select-all flex-1">
+                  {mfaData?.secret || "Generating secret..."}
+                </code>
+                <button
+                  type="button"
+                  onClick={handleCopySecret}
+                  className="p-2 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors cursor-pointer"
+                  title="Copy secret key"
+                >
+                  {copiedSecret ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <form onSubmit={handleEnableMfa} className="space-y-2 pt-2 border-t border-zinc-800">
+              <span className="text-xs font-semibold text-zinc-200 block">
+                Step 2: Verify 6-Digit Code
+              </span>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
+                  placeholder="000000"
+                  required
+                  className="bg-zinc-900 border border-zinc-800 focus:border-violet-500 rounded-lg px-3 py-1.5 text-xs text-center font-mono tracking-widest text-zinc-100 w-32"
+                />
+                <button
+                  type="submit"
+                  disabled={isSubmittingMfa || mfaCode.length < 6}
+                  className="px-4 py-1.5 bg-violet-600 hover:bg-violet-500 text-white font-semibold rounded-lg text-xs transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isSubmittingMfa ? "Verifying..." : "Verify & Enable 2FA"}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

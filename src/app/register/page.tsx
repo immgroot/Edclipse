@@ -3,7 +3,18 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Eye, EyeOff, Lock, Mail, User, Layers, ArrowRight, ArrowLeft, AlertCircle, ShieldAlert } from "lucide-react";
+import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
+import {
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  User,
+  ArrowRight,
+  ArrowLeft,
+  AlertCircle,
+  ShieldCheck,
+} from "lucide-react";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -63,8 +74,8 @@ export default function RegisterPage() {
         return;
       }
 
-      // Registration successful -> Account created in PENDING status
-      router.push("/pending-approval?registered=true");
+      // Registration successful -> Account created in UNVERIFIED status -> redirect to verify-email
+      router.push("/verify-email");
     } catch {
       setErrorMessage("Unable to connect to server. Please try again.");
       setIsLoading(false);
@@ -72,35 +83,24 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center p-4 bg-[#09090b] relative overflow-hidden">
+    <main className="min-h-screen flex flex-col items-center justify-center p-4 bg-zinc-950 relative overflow-hidden">
       {/* Background ambient lighting */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-violet-600/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-violet-600/10 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="w-full max-w-sm flex flex-col items-center relative z-10 animate-fade-in">
+      <div className="w-full max-w-sm flex flex-col items-center relative z-10 animate-fade-in space-y-6">
         {/* Brand Logo & Title */}
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-500 flex items-center justify-center text-white shadow-xl shadow-violet-500/20 mb-4">
-            <Layers className="w-6 h-6" />
-          </div>
-
-          <h1 className="text-xl font-bold tracking-wider text-zinc-100 uppercase mb-1">
-            VAULT LEARN
-          </h1>
-
-          <p className="text-sm font-medium text-violet-400 mb-2">
-            Request Account Access
-          </p>
-
-          <p className="text-xs text-zinc-400 max-w-[280px] leading-relaxed">
-            Create an account request. An administrator will review and activate your account.
+        <div className="flex flex-col items-center text-center space-y-2">
+          <EdclipseLogo size="lg" showTagline />
+          <p className="text-xs text-zinc-400 max-w-[280px] leading-relaxed pt-1">
+            Request personal student access. Accounts require email verification followed by manual administrator review.
           </p>
         </div>
 
         {/* Informational Notice */}
-        <div className="w-full mb-4 p-3 rounded-xl bg-violet-950/30 border border-violet-800/40 text-xs text-violet-300 flex items-start gap-2.5">
-          <ShieldAlert className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
+        <div className="w-full p-3 rounded-xl bg-violet-950/30 border border-violet-800/40 text-xs text-violet-300 flex items-start gap-2.5">
+          <ShieldCheck className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
           <span className="leading-relaxed">
-            This is a private learning platform. New accounts require manual approval before courses can be accessed.
+            Private Platform: After submitting, you will receive an email verification link. Once confirmed, administrators review your application.
           </span>
         </div>
 
@@ -178,7 +178,7 @@ export default function RegisterPage() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-zinc-500 hover:text-zinc-300 transition-colors"
+              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
               aria-label={showPassword ? "Hide password" : "Show password"}
             >
               {showPassword ? (
@@ -214,7 +214,7 @@ export default function RegisterPage() {
             <button
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-zinc-500 hover:text-zinc-300 transition-colors"
+              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
               aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
             >
               {showConfirmPassword ? (
@@ -243,7 +243,7 @@ export default function RegisterPage() {
               <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
             ) : (
               <>
-                <span>Submit Request</span>
+                <span>Submit Access Request</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
@@ -251,7 +251,7 @@ export default function RegisterPage() {
         </form>
 
         {/* Back to Login Link */}
-        <div className="mt-6 text-center w-full">
+        <div className="text-center w-full">
           <Link
             href="/login"
             className="text-xs text-zinc-400 hover:text-zinc-200 inline-flex items-center gap-1.5 transition-colors"
@@ -262,7 +262,7 @@ export default function RegisterPage() {
         </div>
 
         {/* Minimal Footer */}
-        <div className="mt-12 text-center">
+        <div className="pt-6 text-center">
           <p className="text-[11px] font-mono tracking-widest uppercase text-zinc-600">
             Private • Secure • Personal
           </p>

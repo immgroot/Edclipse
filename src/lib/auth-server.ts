@@ -349,3 +349,268 @@ export async function createAuditLog(params: {
     console.error("Failed to write audit log:", err);
   }
 }
+
+export const authorizeCourseAccess = checkCourseEntitlement;
+export const authorizeLessonAccess = checkLectureEntitlement;
+
+export interface UserCourseEntitlement {
+  id: string;
+  courseId: string;
+  title: string;
+  courseTitle: string;
+  slug: string;
+  courseSlug: string;
+  description: string | null;
+  courseDescription: string | null;
+  thumbnailUrl: string | null;
+  category: string | null;
+  tags: string | null;
+  sortOrder: number;
+  priceMinor: number;
+  currency: string;
+  accessDurationDays: number;
+  sectionsCount: number;
+  isEnrolled: boolean;
+  hasAccess: boolean;
+  accessStatus: "ACTIVE" | "EXPIRED" | "REVOKED" | "NOT_ENROLLED";
+  enrollmentType: "FREE_ALLOWANCE" | "PAID" | "ADMIN_GRANT" | "MEMBERSHIP_ALL_ACCESS" | "NONE";
+  grantedAt: Date | string | null;
+  expiresAt: Date | string | null;
+  isUnlimited: boolean;
+  consumesFreeSlot: boolean;
+  entitlement: {
+    enrollmentType: string;
+    expiresAt: string | null;
+    isUnlimited: boolean;
+    status: string;
+    consumesFreeSlot: boolean;
+  } | null;
+  totalLectures: number;
+  publishedLectures: number;
+  completedLectures: number;
+  progressPercentage: number;
+  totalDuration: number;
+  lastWatchedAt: Date | string | null;
+  lastWatchedLecture?: {
+    id: string;
+    title: string;
+    sectionTitle: string;
+    currentPosition: number;
+    duration: number;
+  } | null;
+}
+
+/**
+ * Authoritative course entitlement and progress calculator for a single user
+ */
+export async function getUserCourseEntitlements(
+  userId: string,
+  options?: { includeAllCoursesForAdmin?: boolean }
+): Promise<UserCourseEntitlement[]> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      role: true,
+      status: true,
+      membershipType: true,
+      membershipExpiresAt: true,
+    },
+  });
+
+  if (!user) return [];
+
+  const isAdmin = user.role === "ADMIN";
+  const courseFilter = isAdmin && options?.includeAllCoursesForAdmin
+    ? {}
+    : { status: { equals: "PUBLISHED", mode: "insensitive" as const } };
+
+  const courses = await prisma.course.findMany({
+    where: courseFilter,
+    orderBy: { sortOrder: "asc" },
+    include: {
+      sections: {
+        where: { status: { equals: "PUBLISHED", mode: "insensitive" as const } },
+        orderBy: { sortOrder: "asc" },
+        include: {
+          lectures: {
+            where: { status: { equals: "PUBLISHED", mode: "insensitive" as const } },
+            orderBy: { sortOrder: "asc" },
+          },
+        },
+      },
+    },
+  });
+
+  const [userEnrollments, userProgress] = await Promise.all([
+    prisma.enrollment.findMany({
+      where: { userId },
+    }),
+    prisma.progress.findMany({
+      where: { userId },
+      include: {
+        lecture: {
+          select: {
+            id: true,
+            title: true,
+            duration: true,
+            section: {
+              select: {
+                id: true,
+                title: true,
+                courseId: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { lastWatchedAt: "desc" },
+    }),
+  ]);
+
+  const progressMap = new Map<string, (typeof userProgress)[0]>();
+  for (const p of userProgress) {
+    progressMap.set(p.lectureId, p);
+  }
+
+  const enrollmentMap = new Map<string, (typeof userEnrollments)[0]>();
+  for (const e of userEnrollments) {
+    enrollmentMap.set(e.courseId, e);
+  }
+
+  const now = new Date();
+
+  return courses.map((course) => {
+    let totalDuration = 0;
+    let totalLectures = 0;
+    let completedLectures = 0;
+    const allCourseLectures: { id: string; title: string; sectionTitle: string; duration: number }[] = [];
+
+    for (const section of course.sections) {
+      for (const lecture of section.lectures) {
+        totalLectures++;
+        totalDuration += lecture.duration || 0;
+        allCourseLectures.push({
+          id: lecture.id,
+          title: lecture.title,
+          sectionTitle: section.title,
+          duration: lecture.duration || 0,
+        });
+
+        const p = progressMap.get(lecture.id);
+        if (p && p.completed) {
+          completedLectures++;
+        }
+      }
+    }
+
+    const progressPercentage =
+      totalLectures > 0 ? Math.round((completedLectures / totalLectures) * 100) : 0;
+
+    const lastWatchedInCourse = userProgress.find(
+      (p) => p.lecture.section.courseId === course.id
+    );
+
+    let lastWatchedLecture: UserCourseEntitlement["lastWatchedLecture"] = null;
+    let lastWatchedAt: Date | null = null;
+
+    if (lastWatchedInCourse) {
+      lastWatchedAt = lastWatchedInCourse.lastWatchedAt;
+      lastWatchedLecture = {
+        id: lastWatchedInCourse.lecture.id,
+        title: lastWatchedInCourse.lecture.title,
+        sectionTitle: lastWatchedInCourse.lecture.section.title,
+        currentPosition: lastWatchedInCourse.currentPosition,
+        duration: lastWatchedInCourse.duration || lastWatchedInCourse.lecture.duration,
+      };
+    } else if (allCourseLectures.length > 0) {
+      const first = allCourseLectures[0];
+      lastWatchedLecture = {
+        id: first.id,
+        title: first.title,
+        sectionTitle: first.sectionTitle,
+        currentPosition: 0,
+        duration: first.duration,
+      };
+    }
+
+    const enrollment = enrollmentMap.get(course.id);
+    let hasAccess = false;
+    let accessStatus: "ACTIVE" | "EXPIRED" | "REVOKED" | "NOT_ENROLLED" = "NOT_ENROLLED";
+    let enrollmentType: UserCourseEntitlement["enrollmentType"] = "NONE";
+    let grantedAt: Date | null = null;
+    let expiresAt: Date | null = null;
+    let isUnlimited = false;
+    let consumesFreeSlot = false;
+
+    if (isAdmin) {
+      hasAccess = true;
+      accessStatus = "ACTIVE";
+      enrollmentType = "ADMIN_GRANT";
+      isUnlimited = true;
+    } else if (enrollment) {
+      grantedAt = enrollment.grantedAt;
+      expiresAt = enrollment.expiresAt;
+      isUnlimited = enrollment.isUnlimited;
+      consumesFreeSlot = enrollment.consumesFreeSlot;
+      enrollmentType = enrollment.enrollmentType as UserCourseEntitlement["enrollmentType"];
+
+      if (enrollment.status !== "ACTIVE") {
+        hasAccess = false;
+        accessStatus = "REVOKED";
+      } else if (!enrollment.isUnlimited && enrollment.expiresAt && new Date(enrollment.expiresAt) <= now) {
+        hasAccess = false;
+        accessStatus = "EXPIRED";
+      } else {
+        hasAccess = true;
+        accessStatus = "ACTIVE";
+      }
+    }
+
+    const entitlement = enrollment
+      ? {
+          enrollmentType: enrollment.enrollmentType,
+          expiresAt: enrollment.expiresAt ? enrollment.expiresAt.toISOString() : null,
+          isUnlimited: enrollment.isUnlimited,
+          status: enrollment.status,
+          consumesFreeSlot: enrollment.consumesFreeSlot,
+        }
+      : null;
+
+    return {
+      id: course.id,
+      courseId: course.id,
+      title: course.title,
+      courseTitle: course.title,
+      slug: course.slug,
+      courseSlug: course.slug,
+      description: course.description,
+      courseDescription: course.description,
+      thumbnailUrl: course.thumbnailUrl,
+      category: course.category,
+      tags: course.tags,
+      sortOrder: course.sortOrder,
+      priceMinor: course.priceMinor,
+      currency: course.currency,
+      accessDurationDays: course.accessDurationDays,
+      sectionsCount: course.sections.length,
+      isEnrolled: hasAccess,
+      hasAccess,
+      accessStatus,
+      enrollmentType,
+      grantedAt,
+      expiresAt,
+      isUnlimited,
+      consumesFreeSlot,
+      entitlement,
+      totalLectures,
+      publishedLectures: totalLectures,
+      completedLectures,
+      progressPercentage,
+      totalDuration,
+      lastWatchedAt,
+      lastWatchedLecture,
+    };
+  });
+}
+

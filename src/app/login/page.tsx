@@ -1,26 +1,53 @@
 "use client";
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Eye, EyeOff, Lock, Mail, Layers, ArrowRight, UserPlus, AlertCircle } from "lucide-react";
+import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
+import {
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  ArrowRight,
+  UserPlus,
+  AlertCircle,
+  ShieldCheck,
+  KeyRound,
+} from "lucide-react";
 
-export default function LoginPage() {
+const REASON_MESSAGES: Record<string, string> = {
+  forced_logout:
+    "Your session was invalidated because another device logged in or an administrator ended your session.",
+  suspended: "Your account has been suspended by an administrator.",
+  rejected: "Your account application was reviewed and not approved.",
+  membership_expired:
+    "Your platform membership has expired. Please contact an administrator for renewal.",
+  session_expired: "Your login session has expired. Please sign in again.",
+};
+
+function LoginContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const reasonParam = searchParams.get("reason");
+  const initialReason = reasonParam ? REASON_MESSAGES[reasonParam] || null : null;
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+  const [requiresMfa, setRequiresMfa] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [isPendingApproval, setIsPendingApproval] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(initialReason);
+  const [errorStatus, setErrorStatus] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if ((!email.trim() && !password.trim()) || isLoading) return;
 
     setIsLoading(true);
-    setErrorMessage("");
-    setIsPendingApproval(false);
+    setErrorMessage(null);
+    setErrorStatus(null);
 
     try {
       const res = await fetch("/api/auth/login", {
@@ -28,24 +55,28 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: email.trim(),
-          password: password,
+          password,
+          totpCode: requiresMfa ? totpCode.trim() : undefined,
         }),
       });
 
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        if (data.status === "PENDING" || data.error?.toLowerCase().includes("pending")) {
-          setIsPendingApproval(true);
-          setErrorMessage(data.error || "Your account is pending administrator approval.");
-        } else {
-          setErrorMessage(data.error || "Invalid email or password.");
+        if (data.requiresMfa) {
+          setRequiresMfa(true);
+          setErrorMessage("Please enter the 6-digit code from your authenticator app.");
+          setIsLoading(false);
+          return;
         }
+
+        setErrorStatus(data.status || null);
+        setErrorMessage(data.error || "Invalid email or password.");
         setIsLoading(false);
         return;
       }
 
-      // Successful login -> Redirect to role target
+      // Successful login -> Redirect
       router.push(data.redirectTo || "/");
       router.refresh();
     } catch {
@@ -55,125 +86,140 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center p-4 bg-[#09090b] relative overflow-hidden">
+    <main className="min-h-screen flex flex-col items-center justify-center p-4 bg-zinc-950 relative overflow-hidden">
       {/* Background ambient lighting */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-violet-600/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-violet-600/10 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="w-full max-w-sm flex flex-col items-center relative z-10 animate-fade-in">
+      <div className="w-full max-w-sm flex flex-col items-center relative z-10 animate-fade-in space-y-6">
         {/* Brand Logo & Title */}
-        <div className="flex flex-col items-center text-center mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-500 flex items-center justify-center text-white shadow-xl shadow-violet-500/20 mb-4">
-            <Layers className="w-6 h-6" />
-          </div>
-
-          <h1 className="text-xl font-bold tracking-wider text-zinc-100 uppercase mb-1">
-            VAULT LEARN
-          </h1>
-
-          <p className="text-sm font-medium text-violet-400 mb-2">
-            Private Learning Space
-          </p>
-
-          <p className="text-xs text-zinc-400 max-w-[280px] leading-relaxed">
-            Sign in with your approved account to access your courses and continue learning.
+        <div className="flex flex-col items-center text-center space-y-2">
+          <EdclipseLogo size="lg" showTagline />
+          <p className="text-xs text-zinc-400 max-w-[280px] leading-relaxed pt-1">
+            Sign in to access your course curriculum, lecture attachments, and personal learning progress.
           </p>
         </div>
 
+        {/* Reason / Security Notification Banner */}
+        {errorMessage && (
+          <div
+            className={`w-full p-3.5 rounded-xl border text-xs flex items-start gap-2.5 animate-slide-down ${
+              errorStatus === "UNVERIFIED"
+                ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                : "bg-rose-500/10 border-rose-500/30 text-rose-300"
+            }`}
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="flex-1 space-y-1.5">
+              <p className="leading-relaxed">{errorMessage}</p>
+              {errorStatus === "UNVERIFIED" && (
+                <div>
+                  <Link
+                    href="/verify-email"
+                    className="inline-flex items-center gap-1 font-semibold text-amber-400 hover:text-amber-300 underline"
+                  >
+                    <span>Go to Email Verification</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Login Form */}
         <form onSubmit={handleSubmit} className="w-full space-y-3.5">
-          {/* Email input */}
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-500">
-              <Mail className="w-4 h-4" />
-            </div>
+          {!requiresMfa ? (
+            <>
+              {/* Email input */}
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-500">
+                  <Mail className="w-4 h-4" />
+                </div>
 
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (errorMessage) setErrorMessage("");
-              }}
-              placeholder="Email address"
-              autoFocus
-              required
-              disabled={isLoading}
-              className={`w-full bg-zinc-900/90 border rounded-xl pl-10 pr-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 transition-all ${
-                errorMessage
-                  ? "border-rose-500/60 focus:border-rose-500"
-                  : "border-zinc-800 focus:border-violet-500/80 focus:ring-1 focus:ring-violet-500/40"
-              }`}
-            />
-          </div>
-
-          {/* Password input */}
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-500">
-              <Lock className="w-4 h-4" />
-            </div>
-
-            <input
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (errorMessage) setErrorMessage("");
-              }}
-              placeholder="Password"
-              required
-              disabled={isLoading}
-              className={`w-full bg-zinc-900/90 border rounded-xl pl-10 pr-10 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 transition-all ${
-                errorMessage
-                  ? "border-rose-500/60 focus:border-rose-500"
-                  : "border-zinc-800 focus:border-violet-500/80 focus:ring-1 focus:ring-violet-500/40"
-              }`}
-            />
-
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-zinc-500 hover:text-zinc-300 transition-colors"
-              aria-label={showPassword ? "Hide password" : "Show password"}
-            >
-              {showPassword ? (
-                <EyeOff className="w-4 h-4" />
-              ) : (
-                <Eye className="w-4 h-4" />
-              )}
-            </button>
-          </div>
-
-          {/* Clean Error Message */}
-          {errorMessage && (
-            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300 flex items-start gap-2 animate-slide-down">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <span>{errorMessage}</span>
-                {isPendingApproval && (
-                  <div className="mt-1.5">
-                    <Link
-                      href="/pending-approval"
-                      className="text-violet-400 hover:text-violet-300 underline font-medium"
-                    >
-                      View pending approval details &rarr;
-                    </Link>
-                  </div>
-                )}
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
+                  placeholder="Email address"
+                  autoFocus
+                  required
+                  disabled={isLoading}
+                  className="w-full bg-zinc-900/90 border border-zinc-800 focus:border-violet-500/80 focus:ring-1 focus:ring-violet-500/40 rounded-xl pl-10 pr-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 transition-all"
+                />
               </div>
+
+              {/* Password input */}
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-500">
+                  <Lock className="w-4 h-4" />
+                </div>
+
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
+                  placeholder="Password"
+                  required
+                  disabled={isLoading}
+                  className="w-full bg-zinc-900/90 border border-zinc-800 focus:border-violet-500/80 focus:ring-1 focus:ring-violet-500/40 rounded-xl pl-10 pr-10 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 transition-all"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+            </>
+          ) : (
+            /* MFA TOTP code step */
+            <div className="space-y-2 p-4 rounded-xl bg-zinc-900/80 border border-violet-500/40 animate-fade-in">
+              <div className="flex items-center gap-2 text-violet-400 text-xs font-semibold">
+                <KeyRound className="w-4 h-4" />
+                <span>Two-Factor Authentication</span>
+              </div>
+              <p className="text-[11px] text-zinc-400">
+                Enter the 6-digit code from your authenticator app (Google Authenticator, Authy, etc.):
+              </p>
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                value={totpCode}
+                onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
+                placeholder="000000"
+                autoFocus
+                required
+                className="w-full bg-zinc-950 border border-zinc-700 focus:border-violet-500 rounded-xl px-4 py-3 text-center text-lg font-mono tracking-widest text-zinc-100"
+              />
             </div>
           )}
 
           {/* Continue Button */}
           <button
             type="submit"
-            disabled={!email.trim() || !password || isLoading}
+            disabled={!email.trim() || !password || isLoading || (requiresMfa && totpCode.length < 6)}
             className="w-full py-3 px-4 bg-violet-600 hover:bg-violet-500 active:scale-[0.99] disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-lg shadow-violet-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             {isLoading ? (
               <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
             ) : (
               <>
-                <span>Sign In</span>
+                <span>{requiresMfa ? "Verify & Sign In" : "Sign In"}</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
@@ -181,7 +227,7 @@ export default function LoginPage() {
         </form>
 
         {/* Register / Request Account Link */}
-        <div className="mt-6 text-center w-full">
+        <div className="text-center w-full space-y-2">
           <p className="text-xs text-zinc-400">
             Don&apos;t have an account?{" "}
             <Link
@@ -192,15 +238,39 @@ export default function LoginPage() {
               <span>Request Access</span>
             </Link>
           </p>
+
+          <p className="text-[11px] text-zinc-500">
+            Need to verify your email?{" "}
+            <Link
+              href="/verify-email"
+              className="text-zinc-400 hover:text-zinc-300 underline"
+            >
+              Verify address
+            </Link>
+          </p>
         </div>
 
         {/* Minimal Footer */}
-        <div className="mt-12 text-center">
+        <div className="pt-6 text-center">
           <p className="text-[11px] font-mono tracking-widest uppercase text-zinc-600">
             Private • Secure • Personal
           </p>
         </div>
       </div>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-zinc-950 flex items-center justify-center text-zinc-500 text-xs">
+          Loading sign in...
+        </div>
+      }
+    >
+      <LoginContent />
+    </Suspense>
   );
 }

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") {
@@ -17,10 +19,11 @@ export async function GET() {
       settings = await prisma.siteSetting.create({
         data: {
           id: "default",
-          siteName: "VAULT LEARN",
-          siteDescription: "Private Personal Learning Space",
+          siteName: "EDCLIPSE",
+          siteDescription: "Premium learning. Within reach.",
           defaultPlaybackSpeed: 1.0,
           autoplayNext: true,
+          videoWatermarkEnabled: true,
         },
       });
     }
@@ -32,7 +35,7 @@ export async function GET() {
         hasAdminPasscode: Boolean(process.env.ADMIN_PASSCODE || process.env.ADMIN_PASSCODE_HASH),
         hasStudentPasscode: Boolean(process.env.STUDENT_PASSCODE || process.env.STUDENT_PASSCODE_HASH),
         nodeEnv: process.env.NODE_ENV,
-        databaseProvider: "SQLite / PostgreSQL ready",
+        databaseProvider: "PostgreSQL (Neon)",
       },
     });
   } catch (error) {
@@ -49,7 +52,13 @@ export async function PUT(req: Request) {
 
   try {
     const body = await req.json();
-    const { siteName, siteDescription, defaultPlaybackSpeed, autoplayNext } = body;
+    const {
+      siteName,
+      siteDescription,
+      defaultPlaybackSpeed,
+      autoplayNext,
+      videoWatermarkEnabled,
+    } = body;
 
     const updated = await prisma.siteSetting.upsert({
       where: { id: "default" },
@@ -59,13 +68,17 @@ export async function PUT(req: Request) {
         defaultPlaybackSpeed:
           typeof defaultPlaybackSpeed === "number" ? defaultPlaybackSpeed : undefined,
         autoplayNext: typeof autoplayNext === "boolean" ? autoplayNext : undefined,
+        videoWatermarkEnabled:
+          typeof videoWatermarkEnabled === "boolean" ? videoWatermarkEnabled : undefined,
       },
       create: {
         id: "default",
-        siteName: siteName || "VAULT LEARN",
-        siteDescription: siteDescription || "Private Personal Learning Space",
+        siteName: siteName || "EDCLIPSE",
+        siteDescription: siteDescription || "Premium learning. Within reach.",
         defaultPlaybackSpeed: defaultPlaybackSpeed || 1.0,
         autoplayNext: autoplayNext !== undefined ? autoplayNext : true,
+        videoWatermarkEnabled:
+          videoWatermarkEnabled !== undefined ? videoWatermarkEnabled : true,
       },
     });
 
