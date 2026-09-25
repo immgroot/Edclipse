@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { getVerificationUrl, getLoginUrl, getPasswordResetUrl } from "./app-url";
 
 export interface EmailPayload {
   to: string;
@@ -62,11 +63,17 @@ export async function sendVerificationEmail({
   email,
   name,
   verificationUrl,
+  token,
 }: {
   email: string;
   name: string;
-  verificationUrl: string;
+  verificationUrl?: string;
+  token?: string;
 }) {
+  const targetUrl = verificationUrl || (token ? getVerificationUrl(token) : "");
+  if (!targetUrl) {
+    throw new Error("sendVerificationEmail requires either verificationUrl or token.");
+  }
   const subject = "Verify your email address — Edclipse";
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; background-color: #09090b; color: #f4f4f5; border-radius: 16px; border: 1px solid #27272a;">
@@ -81,7 +88,7 @@ export async function sendVerificationEmail({
         <p style="color: #d4d4d8; font-size: 14px; line-height: 1.6;">Thank you for requesting access to Edclipse. Please confirm your email address to proceed with your access request:</p>
         
         <div style="text-align: center; margin: 28px 0;">
-          <a href="${verificationUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);">
+          <a href="${targetUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);">
             Verify Email Address
           </a>
         </div>
@@ -97,7 +104,7 @@ export async function sendVerificationEmail({
     </div>
   `;
 
-  const text = `Hello ${name || "there"},\n\nPlease verify your email address for Edclipse by visiting the following link:\n\n${verificationUrl}\n\nThis link is valid for 24 hours.\n\nEdclipse — Premium learning. Within reach.`;
+  const text = `Hello ${name || "there"},\n\nPlease verify your email address for Edclipse by visiting the following link:\n\n${targetUrl}\n\nThis link is valid for 24 hours.\n\nEdclipse — Premium learning. Within reach.`;
 
   return await sendEmail({ to: email, subject, html, text });
 }
@@ -112,8 +119,9 @@ export async function sendAccountApprovedEmail({
 }: {
   email: string;
   name: string;
-  loginUrl: string;
+  loginUrl?: string;
 }) {
+  const targetLoginUrl = loginUrl || getLoginUrl();
   const subject = "Access Approved — Welcome to Edclipse";
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; background-color: #09090b; color: #f4f4f5; border-radius: 16px; border: 1px solid #27272a;">
@@ -128,14 +136,14 @@ export async function sendAccountApprovedEmail({
         <p style="color: #d4d4d8; font-size: 14px; line-height: 1.6;">Great news! An administrator has reviewed and approved your access request to Edclipse. Your platform membership is now active.</p>
         
         <div style="text-align: center; margin: 28px 0;">
-          <a href="${loginUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block;">
+          <a href="${targetLoginUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block;">
             Sign In to Edclipse
           </a>
         </div>
       </div>
     </div>
   `;
-  const text = `Hello ${name || "there"},\n\nYour access request to Edclipse has been approved! Sign in here:\n${loginUrl}\n\nEdclipse — Premium learning. Within reach.`;
+  const text = `Hello ${name || "there"},\n\nYour access request to Edclipse has been approved! Sign in here:\n${targetLoginUrl}\n\nEdclipse — Premium learning. Within reach.`;
 
   return await sendEmail({ to: email, subject, html, text });
 }
@@ -200,11 +208,17 @@ export async function sendPasswordResetEmail({
   email,
   name,
   resetUrl,
+  token,
 }: {
   email: string;
   name: string;
-  resetUrl: string;
+  resetUrl?: string;
+  token?: string;
 }) {
+  const targetResetUrl = resetUrl || (token ? getPasswordResetUrl(token) : "");
+  if (!targetResetUrl) {
+    throw new Error("sendPasswordResetEmail requires either resetUrl or token.");
+  }
   const subject = "Reset your Edclipse password";
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; background-color: #09090b; color: #f4f4f5; border-radius: 16px; border: 1px solid #27272a;">
@@ -212,14 +226,14 @@ export async function sendPasswordResetEmail({
       <p style="color: #d4d4d8; font-size: 14px; line-height: 1.6;">Hello ${name || "there"},</p>
       <p style="color: #d4d4d8; font-size: 14px; line-height: 1.6;">A password reset was requested for your Edclipse account. Click the button below to choose a new password:</p>
       <div style="text-align: center; margin: 24px 0;">
-        <a href="${resetUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block;">
+        <a href="${targetResetUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block;">
           Reset Password
         </a>
       </div>
       <p style="color: #71717a; font-size: 12px;">This link will expire in 1 hour. If you did not request this, you can ignore this email.</p>
     </div>
   `;
-  const text = `Hello ${name || "there"},\n\nReset your Edclipse password here:\n${resetUrl}\n\nThis link will expire in 1 hour.`;
+  const text = `Hello ${name || "there"},\n\nReset your Edclipse password here:\n${targetResetUrl}\n\nThis link will expire in 1 hour.`;
 
   return await sendEmail({ to: email, subject, html, text });
 }

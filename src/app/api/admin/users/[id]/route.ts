@@ -12,6 +12,7 @@ import {
   sendAccountRejectedEmail,
   sendAccountSuspendedEmail,
 } from "@/lib/email";
+import { getLoginUrl } from "@/lib/app-url";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -169,11 +170,10 @@ export async function PATCH(
 
         // Send approval notification email
         if (user.email) {
-          const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
           await sendAccountApprovedEmail({
             email: user.email,
             name: user.name || "Student",
-            loginUrl: `${appUrl}/login`,
+            loginUrl: getLoginUrl(),
           });
         }
       } else if (user.status === "SUSPENDED") {
@@ -394,27 +394,30 @@ export async function DELETE(
     });
 
     // 7. Atomic transaction: anonymize financial payments & remove user-owned records
-    await prisma.$transaction(async (tx) => {
-      // Retain payments with anonymized notes & null userId (financial integrity preserved, PII stripped)
-      await tx.payment.updateMany({
-        where: { userId: targetUser.id },
-        data: {
-          userId: null,
-          notes: "[Account Deleted - Anonymized Financial Record]",
-        },
-      });
+    await prisma.$transaction(
+      async (tx) => {
+        // Retain payments with anonymized notes & null userId (financial integrity preserved, PII stripped)
+        await tx.payment.updateMany({
+          where: { userId: targetUser.id },
+          data: {
+            userId: null,
+            notes: "[Account Deleted - Anonymized Financial Record]",
+          },
+        });
 
-      // Delete user-owned learning data and tokens
-      await tx.progress.deleteMany({ where: { userId: targetUser.id } });
-      await tx.note.deleteMany({ where: { userId: targetUser.id } });
-      await tx.bookmark.deleteMany({ where: { userId: targetUser.id } });
-      await tx.enrollment.deleteMany({ where: { userId: targetUser.id } });
-      await tx.emailVerificationToken.deleteMany({ where: { userId: targetUser.id } });
-      await tx.accountAction.deleteMany({ where: { userId: targetUser.id } });
+        // Delete user-owned learning data and tokens
+        await tx.progress.deleteMany({ where: { userId: targetUser.id } });
+        await tx.note.deleteMany({ where: { userId: targetUser.id } });
+        await tx.bookmark.deleteMany({ where: { userId: targetUser.id } });
+        await tx.enrollment.deleteMany({ where: { userId: targetUser.id } });
+        await tx.emailVerificationToken.deleteMany({ where: { userId: targetUser.id } });
+        await tx.accountAction.deleteMany({ where: { userId: targetUser.id } });
 
-      // Permanently remove the user account row
-      await tx.user.delete({ where: { id: targetUser.id } });
-    });
+        // Permanently remove the user account row
+        await tx.user.delete({ where: { id: targetUser.id } });
+      },
+      { maxWait: 10000, timeout: 20000 }
+    );
 
     return NextResponse.json({
       success: true,

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 import { createVerificationToken } from "@/lib/tokens";
 import { sendVerificationEmail } from "@/lib/email";
+import { getVerificationUrl } from "@/lib/app-url";
 
 export const dynamic = "force-dynamic";
 
@@ -59,8 +60,7 @@ export async function POST(req: Request) {
     // Invalidate existing tokens & generate new 256-bit token
     const { rawToken } = await createVerificationToken(user.id);
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-    const verificationUrl = `${appUrl}/verify-email?token=${rawToken}`;
+    const verificationUrl = getVerificationUrl(rawToken);
 
     await sendVerificationEmail({
       email: user.email || normalizedEmail,

@@ -667,27 +667,30 @@ async function runTestSuite() {
     });
     auditLogIdsToCleanup.push(auditRecord.id);
 
-    await prisma.$transaction(async (tx) => {
-      // Retain payments with anonymized notes & null userId
-      await tx.payment.updateMany({
-        where: { userId: disposableUser.id },
-        data: {
-          userId: null,
-          notes: "[Account Deleted - Anonymized Financial Record]",
-        },
-      });
+    await prisma.$transaction(
+      async (tx) => {
+        // Retain payments with anonymized notes & null userId
+        await tx.payment.updateMany({
+          where: { userId: disposableUser.id },
+          data: {
+            userId: null,
+            notes: "[Account Deleted - Anonymized Financial Record]",
+          },
+        });
 
-      // Delete user-owned learning data and tokens
-      await tx.progress.deleteMany({ where: { userId: disposableUser.id } });
-      await tx.note.deleteMany({ where: { userId: disposableUser.id } });
-      await tx.bookmark.deleteMany({ where: { userId: disposableUser.id } });
-      await tx.enrollment.deleteMany({ where: { userId: disposableUser.id } });
-      await tx.emailVerificationToken.deleteMany({ where: { userId: disposableUser.id } });
-      await tx.accountAction.deleteMany({ where: { userId: disposableUser.id } });
+        // Delete user-owned learning data and tokens
+        await tx.progress.deleteMany({ where: { userId: disposableUser.id } });
+        await tx.note.deleteMany({ where: { userId: disposableUser.id } });
+        await tx.bookmark.deleteMany({ where: { userId: disposableUser.id } });
+        await tx.enrollment.deleteMany({ where: { userId: disposableUser.id } });
+        await tx.emailVerificationToken.deleteMany({ where: { userId: disposableUser.id } });
+        await tx.accountAction.deleteMany({ where: { userId: disposableUser.id } });
 
-      // Permanently remove user account row
-      await tx.user.delete({ where: { id: disposableUser.id } });
-    });
+        // Permanently remove user account row
+        await tx.user.delete({ where: { id: disposableUser.id } });
+      },
+      { maxWait: 10000, timeout: 20000 }
+    );
 
     const deletedUserCheck = await prisma.user.findUnique({ where: { id: disposableUser.id } });
     assert(deletedUserCheck === null, 26, "Admin permanently deleted disposable student account");
