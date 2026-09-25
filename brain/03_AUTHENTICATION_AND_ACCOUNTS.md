@@ -146,3 +146,31 @@ To prevent reflected cross-site scripting (XSS) or open redirection attacks via 
   - `rejected` &rarr; `"Your account application was reviewed and not approved."`
   - `logged_out` &rarr; `"You have been logged out."`
 - The client UI resolves these codes through a dictionary mapping and never blindly injects arbitrary query parameters into the DOM.
+
+---
+
+## 6. Environment-Aware Application Base URL & Transactional Link Generation (`APP_URL`)
+
+All transactional emails, verification links, password reset links, and login redirections are generated through a centralized helper in `src/lib/app-url.ts`.
+
+### 6.1 Base URL Resolution Hierarchy
+1. `process.env.APP_URL` — Primary server-side environment variable (required on production deployments such as Vercel).
+2. `process.env.NEXT_PUBLIC_APP_URL` — Backward compatibility fallback.
+3. `process.env.VERCEL_PROJECT_PRODUCTION_URL` — Vercel system production domain fallback.
+4. `process.env.VERCEL_URL` — Vercel preview deployment fallback.
+5. `"http://localhost:3000"` — Safe development/testing fallback.
+
+### 6.2 Normalization Guarantees
+- **Trailing Slash Stripping**: Handles base URLs configured with or without trailing slashes (`https://edclipse.vercel.app/` &rarr; `https://edclipse.vercel.app`) to eliminate double slashes like `//verify-email`.
+- **Protocol Enforcement**: Automatically prepends `https://` if a naked hostname is provided (e.g. `edclipse.vercel.app`).
+- **Query Parameter Encoding**: Automatically encodes query parameters safely via standard `URL` and `URLSearchParams` APIs.
+
+### 6.3 Link Generation Helpers
+- `getAppUrl()`: Returns the normalized base URL.
+- `getVerificationUrl(token)`: Generates `${APP_URL}/verify-email?token=${token}`.
+- `getLoginUrl(redirectTo?)`: Generates `${APP_URL}/login` or `${APP_URL}/login?from=${redirectTo}`.
+- `getPasswordResetUrl(token)`: Generates `${APP_URL}/reset-password?token=${token}`.
+- `buildAppUrl(path, queryParams?)`: Generic builder for future transactional email actions.
+
+### 6.4 Security Invariant: Token Privacy
+Raw verification and reset tokens are only exposed in the outgoing email link dispatched via Resend. API responses and audit logs never return or expose raw tokens, and the database strictly stores one-way SHA-256 hashes (`tokenHash`).
