@@ -71,6 +71,10 @@ model User {
   walletBalanceMinor     Int          @default(0)
   walletTransactions     WalletTransaction[]
 
+  // Multi-device session control
+  devicePolicy           String       @default("SINGLE_DEVICE") // "SINGLE_DEVICE" or "TWO_DEVICES"
+  sessions               UserSession[]
+
   referralsSent          Referral[]   @relation("ReferralsSent")
   referralReceived       Referral?    @relation("ReferralReceived")
   rewardRedemptions      RewardRedemption[]
@@ -533,6 +537,32 @@ model FAQ {
   @@index([category])
   @@index([displayOrder])
 }
+
+model UserSession {
+  id              String    @id @default(cuid())
+  sessionToken    String    @unique
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  browserFamily   String?   // e.g. "Chrome", "Safari", "Firefox", "Edge"
+  osFamily        String?   // e.g. "Windows", "macOS", "Linux", "iOS", "Android"
+  deviceCategory  String?   // e.g. "Desktop", "Mobile", "Tablet"
+  countryCode     String?   // e.g. "PK", "US", "AE"
+  countryName     String?   // e.g. "Pakistan", "United States", "UAE"
+  ipAddress       String?   // For admin/security audit only; never exposed in student UI
+  userAgent       String?
+  lastSeenAt      DateTime  @default(now())
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  revokeReason    String?   // "REPLACED_BY_NEW_LOGIN", "USER_LOGOUT", "USER_REVOKED_REMOTE", "USER_REVOKED_ALL", "ADMIN_FORCE_LOGOUT", "PASSWORD_CHANGED"
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([sessionToken])
+  @@index([revokedAt])
+  @@index([expiresAt])
+}
+
 
 
 
