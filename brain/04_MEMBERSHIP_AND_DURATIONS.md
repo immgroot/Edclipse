@@ -4,25 +4,38 @@ This document details the membership system, platform access windows, expiration
 
 ---
 
-## 1. Membership Concept
+## 1. Product Model & Membership Architecture
 
-Membership controls **overall platform access** and eligibility to use free course allowance slots. It is decoupled from individual course entitlements.
+In **EDCLIPSE**, account approval is decoupled from paid subscriptions.
 
-### 1.1 Inviolable Membership Timing Rule
+### 1.1 Corrected Product Model: Approval $\to$ Free Tier
 > [!IMPORTANT]
-> The **45-day membership duration strictly begins upon administrator approval**, NEVER upon initial registration or email verification.
-> During the `UNVERIFIED` and `PENDING` states, `membershipStartedAt` and `membershipExpiresAt` remain uninitialized (`null`). When an administrator clicks "Approve" (or "Re-Approve"), the system atomically sets:
-> - `membershipStartedAt = now()`
-> - `membershipExpiresAt = now() + 45 days` (unless pre-configured otherwise)
+> **Account approval is NOT a paid subscription!**
+> A newly approved student enters the **Free Tier**:
+> - `membershipType = "NONE"`
+> - `membershipStartedAt = null`
+> - `membershipExpiresAt = null`
+> - `freeCourseAllowance = 0`
+> 
+> Approval merely verifies student identity and unlocks platform access. It does NOT automatically grant a paid 45-day membership or free course allowances.
+> To access course curricula, Free Tier students have three clear paths:
+> 1. **One-Time 24-Hour Trial**: Exactly 1 lifetime trial for 1 course (timer begins on student activation).
+> 2. **Paid Subscription / Offer**: (e.g. Welcome Offer $5.99 for 45 days + included course quota).
+> 3. **Individual Course Purchase**: Paid independently using stored wallet balance or direct payment (remains active even if subscriptions expire).
 
 ### 1.2 Membership Types
 
-1. **Standard Time-Limited (`membershipType: "NORMAL"`)**:
-   - Accounts are granted a defined access window (default: **45 days** upon approval).
-   - Starts at `membershipStartedAt` and terminates at `membershipExpiresAt`.
-   - Access remains active as long as `membershipExpiresAt > now()`.
+1. **Free Tier (`membershipType: "NONE"`)**:
+   - Newly approved students, or students whose paid subscriptions have expired.
+   - Holds 0 subscription allowance, but retains wallet balance, notes, bookmarks, and independently purchased courses.
+   - Eligible for the lifetime one-time 24-hour course trial.
 
-2. **Unlimited / Permanent (`membershipType: "UNLIMITED"`)**:
+2. **Standard Time-Limited (`membershipType: "NORMAL"`)**:
+   - Activated only when a student purchases an eligible offer (e.g. Welcome Offer) or redeems loyalty points.
+   - Starts at `membershipStartedAt` and terminates at `membershipExpiresAt` (e.g. 45 days).
+   - Allowance is snapshotted into `SubscriptionPeriod`. Unused allowance expires with the subscription.
+
+3. **Unlimited / Permanent (`membershipType: "UNLIMITED"`)**:
    - Granted to administrators, instructors, VIP students, or permanent accounts.
    - `membershipExpiresAt` is `null`.
    - Never expires; `daysRemaining` evaluates to `Infinity`.

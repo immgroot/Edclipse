@@ -34,13 +34,19 @@ model User {
   mfaType                String?
 
   // Membership configuration
-  membershipType         String       @default("NORMAL") // "NORMAL", "UNLIMITED"
+  membershipType         String       @default("NONE") // "NONE", "NORMAL", "UNLIMITED"
   membershipStartedAt    DateTime?
   membershipExpiresAt    DateTime?
 
   // Free course allowance
-  freeCourseAllowance    Int          @default(5)
+  freeCourseAllowance    Int          @default(0)
   isUnlimitedFreeCourses Boolean      @default(false)
+
+  // One-time 24-hour trial
+  trialUsed              Boolean      @default(false)
+  trialCourseId          String?
+  trialStartedAt         DateTime?
+  trialExpiresAt         DateTime?
 
   // Referral & Loyalty
   referralCode           String?      @unique
@@ -60,6 +66,7 @@ model User {
   accountActions         AccountAction[]
   subscriptionPeriods    SubscriptionPeriod[]
   loyaltyTransactions    LoyaltyTransaction[]
+  notifications          Notification[]
   // Student Wallet
   walletBalanceMinor     Int          @default(0)
   walletTransactions     WalletTransaction[]
@@ -472,5 +479,26 @@ model LoyaltySetting {
   pointsPerQualifiedReferral Int      @default(50)
   updatedAt                  DateTime @updatedAt
 }
+
+model Notification {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  message     String
+  type        String    @default("INFO") // "INFO", "PROMOTION", "ACCOUNT", "PAYMENT", "SYSTEM"
+  link        String?
+  isRead      Boolean   @default(false)
+  readAt      DateTime?
+  isPopup     Boolean   @default(false)
+  dismissedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt])
+}
+
 
 

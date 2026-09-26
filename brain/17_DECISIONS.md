@@ -216,3 +216,77 @@ This document details the key architectural and design decisions, their rational
   - Financial records retain payment amount, currency, timestamp, and gateway reference for revenue reconciliation while completely stripping student PII.
   - Prevents orphaned foreign-key violations.
   - The email is completely freed in PostgreSQL unique constraint, allowing re-registration as a brand-new user with fresh ID and zero inherited state.
+
+---
+
+## ADR-018: Account Approval Establishes Free Tier (Not Paid Membership)
+
+- **Status**: Accepted
+- **Context**: In early iterations, approving a pending user erroneously granted a 45-day paid subscription and 5 course allowances for free, collapsing the distinction between platform registration and monetization.
+- **Decision**: 
+  - Administrative approval (`status: ACTIVE`) establishes a student in the **Free Tier**: `membershipType: "NONE"`, `membershipExpiresAt: null`, and `freeCourseAllowance: 0`.
+  - Free Tier students have full platform access to their profile, course catalog, wallet, trial activation, and paid offerings.
+  - In `src/app/api/auth/session-status/route.ts`, removed legacy session invalidation based on membership expiration so Free Tier learners remain permanently authenticated.
+- **Rationale**:
+  - Align product model with commercial reality: platform admission is an application vetting step; subscriptions and course enrollments are paid commercial products.
+  - Fixes bug where Free Tier learners were repeatedly kicked out of the platform to `/login?reason=membership_expired`.
+
+---
+
+## ADR-019: One-Time 24-Hour Course Trial per Student with Preserved Progress
+
+- **Status**: Accepted
+- **Context**: Free Tier students need a low-friction method to sample the learning experience before committing financially, without granting permanent free course access.
+- **Decision**:
+  - Provide every student exactly one lifetime 24-hour trial on 1 course of their choice.
+  - Track trial status on the `User` model using `trialUsed: Boolean`, `trialCourseId: String?`, `trialStartedAt: DateTime?`, and `trialExpiresAt: DateTime?`.
+  - Timer begins strictly upon student activation via `POST /api/courses/[slug]/trial`.
+  - Centralized entitlement engine (`getUserCourseEntitlementStatus`) evaluates `ACTIVE_TRIAL` while `now() < user.trialExpiresAt`.
+  - When the 24-hour window lapses, lecture streaming is locked, but all student progress, notes, and bookmarks are 100% preserved. Subsequent trial activations on other courses are rejected with `trialUsed == true`.
+- **Rationale**:
+  - High conversion utility while completely preventing trial-hopping abuse.
+  - Zero loss of student learning state incentivizes immediate enrollment/purchase to resume where they left off.
+
+---
+
+## ADR-020: Stored Balance / Integer Cents Student Wallet Ledger
+
+- **Status**: Accepted
+- **Context**: Support for promotional credits, wallet deposits, direct course purchases, and refunds required a robust financial tracking system without floating-point rounding errors or balance inconsistencies.
+- **Decision**:
+  - Model wallet balances and transaction amounts strictly as integer cents (`balanceCents`, `amountCents`).
+  - Introduce `WalletTransaction` append-only ledger tracking all credits and debits with transactional references and admin notes.
+  - Enforce atomic transaction blocks (`prisma.$transaction`) with non-negative balance checks (`balanceCents >= deduction`) before debiting.
+  - Expose a live wallet pill in the Navbar (`$X.XX`) for quick balance visibility.
+  - Decouple payment records by introducing explicit `PaymentPurpose` (`WALLET_CREDIT`, `COURSE_PURCHASE`, `SUBSCRIPTION_PURCHASE`, `MANUAL`) so unrelated payments never mutate subscription allowances.
+- **Rationale**:
+  - Guarantees financial ledger integrity, auditable transaction histories, and eliminates floating-point rounding discrepancies.
+
+---
+
+## ADR-021: Forensically Positioned Dynamic Fullscreen Watermark Format
+
+- **Status**: Accepted
+- **Context**: High-value video assets must be protected against screen recording and unauthorized distribution, including when users switch the video player to fullscreen.
+- **Decision**:
+  - Format the dynamic watermark text as: `EDCLIPSE <maskedEmail> • <studentId>` (e.g. `EDCLIPSE pa***@gmail.com • USR-8F21`).
+  - Render the watermark inside the outer `VideoPlayer.tsx` container wrapper element (`containerRef`).
+  - Target the outer container wrapper for the Fullscreen API (`containerRef.current.requestFullscreen()`).
+  - Recalculate random top/left coordinates on a 20-30 second interval with smooth CSS transitions.
+- **Rationale**:
+  - Requesting fullscreen on the outer wrapper ensures the watermark overlay, custom controls, and HUD remain visible across standard browser fullscreen modes.
+  - Dynamic drift defeats static video de-watermarking filters.
+
+---
+
+## ADR-022: Timed Promotional Welcome Offer Modal with Persistent Dismissal
+
+- **Status**: Accepted
+- **Context**: Free Tier students should be proactively informed of the Welcome Offer ($5.99) after familiarizing themselves with the interface, without creating disruptive popups on page load.
+- **Decision**:
+  - Implement `PromotionalPopup.tsx` triggered on student dashboard after a 7.5-second delay.
+  - Restrict eligibility to authenticated students with `membershipType === "NONE"` who have not yet purchased a subscription.
+  - Store dismissal timestamp in browser `localStorage`. Suppress the popup for 24 hours once dismissed.
+- **Rationale**:
+  - Polite, high-conversion promotional timing that respects student focus and avoids spamming users across page refreshes.
+
