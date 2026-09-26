@@ -25,6 +25,8 @@ import {
   Share2,
   Zap,
   Target,
+  Wallet,
+  CreditCard,
 } from "lucide-react";
 
 interface AccountData {
@@ -149,15 +151,32 @@ interface EnrolledCourse {
   } | null;
 }
 
+interface WalletData {
+  walletBalanceMinor: number;
+  walletBalanceFormatted: string;
+  transactions: Array<{
+    id: string;
+    amountMinor: number;
+    currency: string;
+    type: string;
+    status: string;
+    source: string;
+    description?: string | null;
+    createdAt: string;
+  }>;
+}
+
 export default function AccountPage() {
   const router = useRouter();
   const [account, setAccount] = useState<AccountData | null>(null);
   const [enrolledCourses, setEnrolledCourses] = useState<EnrolledCourse[]>([]);
   const [loyaltyData, setLoyaltyData] = useState<LoyaltyData | null>(null);
   const [availableOffers, setAvailableOffers] = useState<OfferOption[]>([]);
+  const [walletData, setWalletData] = useState<WalletData | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isRedeeming, setIsRedeeming] = useState<string | null>(null);
   const [isSubscribing, setIsSubscribing] = useState<string | null>(null);
+  const [isPurchasingOfferWithWallet, setIsPurchasingOfferWithWallet] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -173,11 +192,12 @@ export default function AccountPage() {
 
   const loadAccountData = async () => {
     try {
-      const [meRes, coursesRes, loyaltyRes, offersRes] = await Promise.all([
+      const [meRes, coursesRes, loyaltyRes, offersRes, walletRes] = await Promise.all([
         fetch("/api/auth/me", { cache: "no-store" }),
         fetch("/api/courses", { cache: "no-store" }),
         fetch("/api/loyalty", { cache: "no-store" }),
         fetch("/api/offers", { cache: "no-store" }),
+        fetch("/api/wallet", { cache: "no-store" }).catch(() => null),
       ]);
 
       if (meRes.ok) {
@@ -204,6 +224,11 @@ export default function AccountPage() {
       if (offersRes.ok) {
         const offersJson = await offersRes.json();
         setAvailableOffers(offersJson.offers || []);
+      }
+
+      if (walletRes && walletRes.ok) {
+        const walletJson = await walletRes.json();
+        setWalletData(walletJson);
       }
     } catch (err) {
       console.error("Account load error:", err);
@@ -266,6 +291,34 @@ export default function AccountPage() {
       setActionNotice({ type: "error", text: "Network error activating offer." });
     } finally {
       setIsSubscribing(null);
+    }
+  };
+
+  const handlePurchaseOfferWithWallet = async (offerId: string, offerName: string) => {
+    if (isPurchasingOfferWithWallet) return;
+    try {
+      setIsPurchasingOfferWithWallet(offerId);
+      setActionNotice(null);
+      const res = await fetch(`/api/offers/${offerId}/purchase-with-wallet`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setActionNotice({
+          type: "success",
+          text: `Successfully activated ${offerName} using your wallet balance!`,
+        });
+        await loadAccountData();
+      } else {
+        setActionNotice({
+          type: "error",
+          text: data.error || "Failed to purchase subscription with wallet.",
+        });
+      }
+    } catch {
+      setActionNotice({ type: "error", text: "Network error processing wallet purchase." });
+    } finally {
+      setIsPurchasingOfferWithWallet(null);
     }
   };
 
@@ -429,8 +482,8 @@ export default function AccountPage() {
           </div>
         </div>
 
-        {/* Membership & Free Quota Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Membership, Free Allowance & Wallet Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Membership Card */}
           <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl flex flex-col justify-between space-y-4">
             <div className="flex items-center justify-between">
@@ -521,6 +574,35 @@ export default function AccountPage() {
               <span>Remaining Slots:</span>
               <span className="font-mono text-zinc-300 font-semibold">
                 {allowance?.isUnlimited ? "∞" : allowance?.remaining ?? 0}
+              </span>
+            </div>
+          </div>
+
+          {/* Edclipse Wallet Card */}
+          <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl flex flex-col justify-between space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-amber-400 text-xs font-semibold uppercase tracking-wider">
+                <Wallet className="w-4 h-4" />
+                <span>Edclipse Wallet</span>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                Stored Balance
+              </span>
+            </div>
+
+            <div>
+              <div className="text-3xl font-extrabold text-emerald-400 tracking-tight font-mono">
+                {walletData?.walletBalanceFormatted || "$0.00"}
+              </div>
+              <p className="text-xs text-zinc-400 mt-1">
+                Available to purchase courses or activate memberships anytime.
+              </p>
+            </div>
+
+            <div className="pt-2 border-t border-zinc-800/80 text-[11px] text-zinc-500 flex items-center justify-between">
+              <span>Ledger Records:</span>
+              <span className="font-mono text-zinc-300 font-semibold">
+                {walletData?.transactions?.length ?? 0}
               </span>
             </div>
           </div>
@@ -765,6 +847,109 @@ export default function AccountPage() {
           </div>
         </div>
 
+        {/* Edclipse Wallet & Transaction History */}
+        <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800/80">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+                <Wallet className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                  <span>Edclipse Wallet &amp; Balance</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono">
+                    {walletData?.walletBalanceFormatted || "$0.00"}
+                  </span>
+                </h3>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Stored funds you can use to purchase courses directly or activate platform memberships.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-zinc-400">Available:</span>
+              <span className="text-lg font-extrabold text-emerald-400 font-mono">
+                {walletData?.walletBalanceFormatted || "$0.00"}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold text-zinc-200">
+                <BookOpen className="w-4 h-4 text-violet-400" />
+                <span>Buy Individual Courses</span>
+              </div>
+              <p className="text-[11px] text-zinc-400">
+                On any course page, click <strong>&quot;Buy with Balance&quot;</strong> to gain paid access without touching your subscription free course allowance.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold text-zinc-200">
+                <Zap className="w-4 h-4 text-amber-400" />
+                <span>Activate Memberships</span>
+              </div>
+              <p className="text-[11px] text-zinc-400">
+                When your subscription expires, activate new membership plans instantly using your stored balance below.
+              </p>
+            </div>
+          </div>
+
+          {/* Wallet Transaction Ledger */}
+          <div className="space-y-2 pt-2">
+            <span className="text-[11px] font-mono text-zinc-400 uppercase tracking-wider block">
+              Recent Wallet Transactions
+            </span>
+
+            {(!walletData?.transactions || walletData.transactions.length === 0) ? (
+              <p className="text-xs text-zinc-500 italic py-2">
+                No wallet transactions recorded yet. Contact an administrator to add funds to your wallet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-zinc-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-zinc-950 text-zinc-400 font-mono text-[10px] uppercase">
+                    <tr>
+                      <th className="py-2.5 px-3">Date</th>
+                      <th className="py-2.5 px-3">Type</th>
+                      <th className="py-2.5 px-3">Description</th>
+                      <th className="py-2.5 px-3 font-right">Amount</th>
+                      <th className="py-2.5 px-3 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-800/60">
+                    {walletData.transactions.slice(0, 10).map((tx) => (
+                      <tr key={tx.id} className="hover:bg-zinc-900/40">
+                        <td className="py-2.5 px-3 font-mono text-zinc-400 text-[11px]">
+                          {new Date(tx.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-zinc-800 text-zinc-300 border border-zinc-700">
+                            {tx.type}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-zinc-300 max-w-xs truncate">
+                          {tx.description || tx.source}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono font-bold">
+                          <span className={tx.amountMinor >= 0 ? "text-emerald-400" : "text-rose-400"}>
+                            {tx.amountMinor >= 0 ? "+" : ""}${(tx.amountMinor / 100).toFixed(2)}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono text-[10px] text-zinc-400">
+                          {tx.status}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* Membership Subscription / Renewal Options */}
         {(!membership?.isActive || !user?.activeSubscription) && availableOffers.length > 0 && (
           <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
@@ -783,7 +968,11 @@ export default function AccountPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               {availableOffers.map((offer) => {
                 const isSubbingThis = isSubscribing === offer.id;
+                const isPurchasingWalletThis = isPurchasingOfferWithWallet === offer.id;
                 const totalAllowed = offer.baseAllowance + offer.bonusAllowance;
+                const priceDollars = (offer.priceMinor || 0) / 100;
+                const walletBalance = walletData?.walletBalanceMinor ?? 0;
+                const canAffordWithWallet = offer.priceMinor > 0 && walletBalance >= offer.priceMinor;
 
                 return (
                   <div
@@ -806,7 +995,13 @@ export default function AccountPage() {
                         </p>
                       )}
 
-                      <div className="pt-2 border-t border-zinc-800/60 grid grid-cols-2 gap-2 text-[11px] text-zinc-400 font-mono">
+                      <div className="pt-2 border-t border-zinc-800/60 grid grid-cols-3 gap-2 text-[11px] text-zinc-400 font-mono">
+                        <div>
+                          <span className="text-zinc-500 block text-[10px] uppercase">Price</span>
+                          <span className="text-emerald-400 font-bold">
+                            {offer.priceMinor === 0 ? "Free" : `$${priceDollars.toFixed(2)}`}
+                          </span>
+                        </div>
                         <div>
                           <span className="text-zinc-500 block text-[10px] uppercase">Duration</span>
                           <span>{offer.durationDays} Days</span>
@@ -825,20 +1020,53 @@ export default function AccountPage() {
                       )}
                     </div>
 
-                    <button
-                      onClick={() => handleSubscribeOffer(offer.id, offer.name)}
-                      disabled={Boolean(isSubscribing)}
-                      className="w-full py-2.5 px-3 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-md shadow-violet-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      {isSubbingThis ? (
-                        <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      ) : (
-                        <>
-                          <span>Activate {offer.name}</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </>
+                    <div className="space-y-2">
+                      {offer.priceMinor > 0 && canAffordWithWallet && (
+                        <button
+                          onClick={() => handlePurchaseOfferWithWallet(offer.id, offer.name)}
+                          disabled={Boolean(isPurchasingWalletThis || isSubscribing)}
+                          className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          {isPurchasingWalletThis ? (
+                            <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          ) : (
+                            <>
+                              <Wallet className="w-3.5 h-3.5" />
+                              <span>Pay with Wallet (${priceDollars.toFixed(2)})</span>
+                            </>
+                          )}
+                        </button>
                       )}
-                    </button>
+
+                      <button
+                        onClick={() => handleSubscribeOffer(offer.id, offer.name)}
+                        disabled={Boolean(isSubscribing || isPurchasingWalletThis)}
+                        className={`w-full py-2.5 px-3 rounded-xl text-xs font-semibold shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                          offer.priceMinor > 0 && canAffordWithWallet
+                            ? "bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700"
+                            : "bg-violet-600 hover:bg-violet-500 text-white shadow-violet-600/20"
+                        }`}
+                      >
+                        {isSubbingThis ? (
+                          <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        ) : (
+                          <>
+                            <span>
+                              {offer.priceMinor === 0
+                                ? `Activate ${offer.name} (Free)`
+                                : `Activate ${offer.name}`}
+                            </span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </>
+                        )}
+                      </button>
+
+                      {offer.priceMinor > 0 && !canAffordWithWallet && (
+                        <p className="text-[10px] text-zinc-500 text-center">
+                          Wallet balance: {walletData?.walletBalanceFormatted || "$0.00"} (Need ${(priceDollars - (walletBalance / 100)).toFixed(2)} more)
+                        </p>
+                      )}
+                    </div>
                   </div>
                 );
               })}

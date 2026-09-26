@@ -40,6 +40,8 @@ function LoginContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(initialReason);
   const [errorStatus, setErrorStatus] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const passwordInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,6 +50,7 @@ function LoginContent() {
     setIsLoading(true);
     setErrorMessage(null);
     setErrorStatus(null);
+    setErrorCode(null);
 
     try {
       const res = await fetch("/api/auth/login", {
@@ -79,6 +82,7 @@ function LoginContent() {
         }
 
         setErrorStatus(data.status || null);
+        setErrorCode(data.code || null);
         setErrorMessage(data.error || "Invalid email or password.");
         setIsLoading(false);
         return;
@@ -108,6 +112,7 @@ function LoginContent() {
         </div>
 
         {/* Reason / Security Notification Banner */}
+        {/* Reason / Security Notification Banner */}
         {errorMessage && (
           <div
             className={`w-full p-3.5 rounded-xl border text-xs flex items-start gap-2.5 animate-slide-down ${
@@ -119,6 +124,8 @@ function LoginContent() {
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <div className="flex-1 space-y-1.5">
               <p className="leading-relaxed">{errorMessage}</p>
+
+              {/* Special action for UNVERIFIED email */}
               {errorStatus === "UNVERIFIED" && (
                 <div>
                   <Link
@@ -128,6 +135,37 @@ function LoginContent() {
                     <span>Go to Email Verification</span>
                     <ArrowRight className="w-3 h-3" />
                   </Link>
+                </div>
+              )}
+
+              {/* Special action for ACCOUNT_NOT_FOUND */}
+              {errorCode === "ACCOUNT_NOT_FOUND" && (
+                <div className="pt-1">
+                  <Link
+                    href="/register"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-600 hover:bg-violet-500 text-white font-medium rounded-lg text-[11px] shadow-sm transition-all"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Request Access</span>
+                  </Link>
+                </div>
+              )}
+
+              {/* Special action for INVALID_PASSWORD */}
+              {errorCode === "INVALID_PASSWORD" && (
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPassword("");
+                      setErrorMessage(null);
+                      setErrorCode(null);
+                      passwordInputRef.current?.focus();
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium rounded-lg text-[11px] transition-colors cursor-pointer"
+                  >
+                    <span>Try Again</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -149,7 +187,10 @@ function LoginContent() {
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
-                    if (errorMessage) setErrorMessage(null);
+                    if (errorMessage) {
+                      setErrorMessage(null);
+                      setErrorCode(null);
+                    }
                   }}
                   placeholder="Email address"
                   autoFocus
@@ -166,11 +207,15 @@ function LoginContent() {
                 </div>
 
                 <input
+                  ref={passwordInputRef}
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
-                    if (errorMessage) setErrorMessage(null);
+                    if (errorMessage) {
+                      setErrorMessage(null);
+                      setErrorCode(null);
+                    }
                   }}
                   placeholder="Password"
                   required

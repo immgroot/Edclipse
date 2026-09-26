@@ -33,9 +33,28 @@ export async function POST(req: Request) {
         where: { email: normalizedEmail },
       });
 
-      if (!user || !user.passwordHash) {
+      if (!user) {
+        // Timing attack mitigation: run constant-time comparison
+        await verifyPassword(
+          String(password),
+          "$2a$10$wE9J77c7xsmk.H0u8O7V4OG7dG0rN5jVf3E2c6o0m0p1q2r3s4t5u"
+        ).catch(() => false);
+
         return NextResponse.json(
-          { error: "Invalid email or password." },
+          {
+            error: "No account found with this email.",
+            code: "ACCOUNT_NOT_FOUND",
+          },
+          { status: 401 }
+        );
+      }
+
+      if (!user.passwordHash) {
+        return NextResponse.json(
+          {
+            error: "Incorrect password.",
+            code: "INVALID_PASSWORD",
+          },
           { status: 401 }
         );
       }
@@ -43,7 +62,10 @@ export async function POST(req: Request) {
       const isValidPassword = await verifyPassword(String(password), user.passwordHash);
       if (!isValidPassword) {
         return NextResponse.json(
-          { error: "Invalid email or password." },
+          {
+            error: "Incorrect password.",
+            code: "INVALID_PASSWORD",
+          },
           { status: 401 }
         );
       }

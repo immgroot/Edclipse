@@ -18,6 +18,7 @@ import {
   Paperclip,
   Lock,
   AlertCircle,
+  Wallet,
 } from "lucide-react";
 import { CourseData, SessionUser } from "@/lib/types";
 import { formatDuration, formatTime } from "@/lib/utils";
@@ -38,6 +39,8 @@ export function CourseOverviewClient({
   const [isEnrolling, setIsEnrolling] = useState(false);
   const [enrollError, setEnrollError] = useState("");
   const [enrollSuccess, setEnrollSuccess] = useState("");
+  const [walletBalanceMinor, setWalletBalanceMinor] = useState<number | null>(null);
+  const [isPurchasingWithWallet, setIsPurchasingWithWallet] = useState(false);
 
   const handleEnroll = async () => {
     setIsEnrolling(true);
@@ -64,17 +67,54 @@ export function CourseOverviewClient({
     }
   };
 
+  const handlePurchaseWithWallet = async () => {
+    if (isPurchasingWithWallet || !course) return;
+    setIsPurchasingWithWallet(true);
+    setEnrollError("");
+    setEnrollSuccess("");
+
+    try {
+      const res = await fetch(`/api/courses/${course.slug}/purchase`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEnrollError(data.error || "Failed to purchase course with wallet.");
+        setIsPurchasingWithWallet(false);
+        return;
+      }
+      setEnrollSuccess(`Successfully purchased "${course.title}"! Loading course...`);
+      setTimeout(() => {
+        window.location.reload();
+      }, 800);
+    } catch {
+      setEnrollError("Failed to connect to server. Please try again.");
+      setIsPurchasingWithWallet(false);
+    }
+  };
+
   useEffect(() => {
     async function loadCourse() {
       try {
-        const res = await fetch(`/api/courses/${slug}`, { cache: "no-store" });
-        if (!res.ok) {
+        const [courseRes, walletRes] = await Promise.all([
+          fetch(`/api/courses/${slug}`, { cache: "no-store" }),
+          fetch("/api/wallet", { cache: "no-store" }).catch(() => null),
+        ]);
+
+        if (!courseRes.ok) {
           setError("Course not found or unavailable.");
           setIsLoading(false);
           return;
         }
-        const data = await res.json();
+        const data = await courseRes.json();
         setCourse(data.course);
+
+        if (walletRes && walletRes.ok) {
+          const wData = await walletRes.json();
+          if (typeof wData.walletBalanceMinor === "number") {
+            setWalletBalanceMinor(wData.walletBalanceMinor);
+          }
+        }
 
         // Open all sections by default
         const initialOpen: Record<string, boolean> = {};
@@ -305,11 +345,12 @@ export function CourseOverviewClient({
                     </div>
                   )}
 
-                  {course.priceMinor === 0 || course.canEnrollFree ? (
+                  {/* Free Allowance Enrollment Button */}
+                  {(course.priceMinor === 0 || course.canEnrollFree) && (
                     <button
                       type="button"
                       onClick={handleEnroll}
-                      disabled={isEnrolling}
+                      disabled={isEnrolling || isPurchasingWithWallet}
                       className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] disabled:opacity-50 text-white font-semibold text-sm rounded-xl shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {isEnrolling ? (
@@ -325,12 +366,54 @@ export function CourseOverviewClient({
                         </>
                       )}
                     </button>
-                  ) : (
-                    <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-zinc-400 text-center space-y-1.5">
-                      <p className="font-semibold text-zinc-200">Paid Course</p>
-                      <p>
-                        Free course allowance exhausted. Please contact an administrator to purchase or unlock access.
-                      </p>
+                  )}
+
+                  {/* Buy with Wallet Balance Option */}
+                  {(course.priceMinor ?? 0) > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      {walletBalanceMinor !== null && walletBalanceMinor >= (course.priceMinor ?? 0) ? (
+                        <button
+                          type="button"
+                          onClick={handlePurchaseWithWallet}
+                          disabled={isPurchasingWithWallet || isEnrolling}
+                          className="w-full py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 active:scale-[0.98] disabled:opacity-50 text-zinc-100 font-semibold text-xs rounded-xl border border-zinc-700 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          {isPurchasingWithWallet ? (
+                            <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          ) : (
+                            <>
+                              <Wallet className="w-3.5 h-3.5 text-amber-400" />
+                              <span>
+                                Buy with Balance (${((course.priceMinor || 0) / 100).toFixed(2)})
+                              </span>
+                            </>
+                          )}
+                        </button>
+                      ) : !course.canEnrollFree ? (
+                        <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-center space-y-1.5">
+                          <p className="font-semibold text-zinc-200">Paid Course</p>
+                          <p className="text-zinc-400 text-[11px]">
+                            Allowance exhausted. Wallet balance:{" "}
+                            <span className="font-mono text-amber-400">
+                              ${(((walletBalanceMinor || 0)) / 100).toFixed(2)}
+                            </span>
+                            {walletBalanceMinor !== null && (
+                              <span>
+                                {" "}
+                                (Need $
+                                {(
+                                  ((course.priceMinor || 0) - (walletBalanceMinor || 0)) /
+                                  100
+                                ).toFixed(2)}{" "}
+                                more)
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[10px] text-zinc-500">
+                            Contact an administrator to add funds to your wallet.
+                          </p>
+                        </div>
+                      ) : null}
                     </div>
                   )}
                 </div>

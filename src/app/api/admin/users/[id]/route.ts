@@ -59,6 +59,10 @@ export async function GET(
       loyaltyTransactions: {
         orderBy: { createdAt: "desc" },
       },
+      walletTransactions: {
+        orderBy: { createdAt: "desc" },
+        take: 50,
+      },
       _count: {
         select: {
           progress: true,

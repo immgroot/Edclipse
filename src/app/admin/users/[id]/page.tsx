@@ -23,6 +23,9 @@ import {
   Sparkles,
   CreditCard,
   AlertTriangle,
+  Wallet,
+  ArrowDownLeft,
+  ArrowUpRight,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 
@@ -103,6 +106,18 @@ interface UserDetail {
   }>;
   enrollments: EnrollmentItem[];
   payments: any[];
+  walletBalanceMinor?: number;
+  walletTransactions?: Array<{
+    id: string;
+    amountMinor: number;
+    currency: string;
+    type: string;
+    status: string;
+    source: string;
+    description?: string | null;
+    referenceId?: string | null;
+    createdAt: string;
+  }>;
   accountActions?: Array<{
     id: string;
     action: string;
@@ -180,6 +195,19 @@ export default function AdminUserDetailPage() {
   const [adjustPointsDelta, setAdjustPointsDelta] = useState(50);
   const [adjustPointsReason, setAdjustPointsReason] = useState("");
   const [isSubmittingAdjustPoints, setIsSubmittingAdjustPoints] = useState(false);
+
+  // Student Wallet state
+  const [isAddFundsModalOpen, setIsAddFundsModalOpen] = useState(false);
+  const [addFundsAmount, setAddFundsAmount] = useState("50.00");
+  const [addFundsReason, setAddFundsReason] = useState("");
+  const [addFundsRef, setAddFundsRef] = useState("");
+  const [isSubmittingAddFunds, setIsSubmittingAddFunds] = useState(false);
+
+  const [isDebitFundsModalOpen, setIsDebitFundsModalOpen] = useState(false);
+  const [debitFundsAmount, setDebitFundsAmount] = useState("10.00");
+  const [debitFundsReason, setDebitFundsReason] = useState("");
+  const [isSubmittingDebitFunds, setIsSubmittingDebitFunds] = useState(false);
+  const [walletError, setWalletError] = useState("");
 
   const loadUserData = async () => {
     try {
@@ -480,6 +508,110 @@ export default function AdminUserDetailPage() {
       showNotification("error", "Network error adjusting points.");
     } finally {
       setIsSubmittingAdjustPoints(false);
+    }
+  };
+
+  // Add Funds to Student Wallet
+  const handleAddFunds = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmittingAddFunds) return;
+
+    const amountMinor = Math.round(parseFloat(addFundsAmount) * 100);
+    if (isNaN(amountMinor) || amountMinor <= 0) {
+      setWalletError("Please enter a valid positive dollar amount.");
+      return;
+    }
+
+    if (!addFundsReason.trim()) {
+      setWalletError("A reason or description is required.");
+      return;
+    }
+
+    setIsSubmittingAddFunds(true);
+    setWalletError("");
+
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/wallet`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "CREDIT",
+          amountMinor,
+          reason: addFundsReason.trim(),
+          referenceId: addFundsRef.trim() || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setWalletError(data.error || "Failed to add funds.");
+        setIsSubmittingAddFunds(false);
+        return;
+      }
+
+      setIsAddFundsModalOpen(false);
+      setAddFundsReason("");
+      setAddFundsRef("");
+      showNotification(
+        "success",
+        `Successfully credited $${(amountMinor / 100).toFixed(2)} to student wallet.`
+      );
+      loadUserData();
+    } catch {
+      setWalletError("Connection error while adding funds.");
+    } finally {
+      setIsSubmittingAddFunds(false);
+    }
+  };
+
+  // Debit Funds from Student Wallet
+  const handleDebitFunds = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmittingDebitFunds) return;
+
+    const amountMinor = Math.round(parseFloat(debitFundsAmount) * 100);
+    if (isNaN(amountMinor) || amountMinor <= 0) {
+      setWalletError("Please enter a valid positive dollar amount.");
+      return;
+    }
+
+    if (!debitFundsReason.trim()) {
+      setWalletError("A reason or description is required.");
+      return;
+    }
+
+    setIsSubmittingDebitFunds(true);
+    setWalletError("");
+
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/wallet`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "DEBIT",
+          amountMinor,
+          reason: debitFundsReason.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setWalletError(data.error || "Failed to debit funds.");
+        setIsSubmittingDebitFunds(false);
+        return;
+      }
+
+      setIsDebitFundsModalOpen(false);
+      setDebitFundsReason("");
+      showNotification(
+        "success",
+        `Successfully debited $${(amountMinor / 100).toFixed(2)} from student wallet.`
+      );
+      loadUserData();
+    } catch {
+      setWalletError("Connection error while debiting funds.");
+    } finally {
+      setIsSubmittingDebitFunds(false);
     }
   };
 
@@ -857,6 +989,101 @@ export default function AdminUserDetailPage() {
               </button>
             </form>
           </div>
+        </div>
+      </div>
+
+      {/* Student Wallet & Balance Manager */}
+      <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800/80">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+              <Wallet className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                <span>Student Wallet &amp; Monetary Balance</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono">
+                  ${(((user.walletBalanceMinor || 0)) / 100).toFixed(2)} USD
+                </span>
+              </h3>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Stored balance available for the student to purchase individual courses or activate memberships.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                setIsAddFundsModalOpen(true);
+                setWalletError("");
+              }}
+              className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Funds</span>
+            </button>
+            <button
+              onClick={() => {
+                setIsDebitFundsModalOpen(true);
+                setWalletError("");
+              }}
+              className="px-3 py-2 bg-zinc-800 hover:bg-rose-950/60 text-zinc-300 hover:text-rose-300 border border-zinc-700/60 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <span>Debit Funds</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Recent Wallet Transactions */}
+        <div className="space-y-2">
+          <span className="text-[11px] font-mono text-zinc-400 uppercase tracking-wider block">
+            Recent Wallet Ledger Entries
+          </span>
+          {(!user.walletTransactions || user.walletTransactions.length === 0) ? (
+            <p className="text-xs text-zinc-500 italic py-2">
+              No wallet transactions recorded yet. Use &quot;Add Funds&quot; or record a verified payment to credit this student.
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-zinc-800">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-zinc-950 text-zinc-400 font-mono text-[10px] uppercase">
+                  <tr>
+                    <th className="py-2.5 px-3">Date</th>
+                    <th className="py-2.5 px-3">Type</th>
+                    <th className="py-2.5 px-3">Description</th>
+                    <th className="py-2.5 px-3">Amount</th>
+                    <th className="py-2.5 px-3 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/60">
+                  {user.walletTransactions.slice(0, 10).map((tx) => (
+                    <tr key={tx.id} className="hover:bg-zinc-900/40">
+                      <td className="py-2.5 px-3 font-mono text-zinc-400 text-[11px]">
+                        {new Date(tx.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-zinc-800 text-zinc-300 border border-zinc-700">
+                          {tx.type}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-zinc-300 max-w-xs truncate">
+                        {tx.description || tx.source || "Wallet Adjustment"}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono font-bold">
+                        <span className={tx.amountMinor >= 0 ? "text-emerald-400" : "text-rose-400"}>
+                          {tx.amountMinor >= 0 ? "+" : ""}${(tx.amountMinor / 100).toFixed(2)}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono text-[10px] text-zinc-400">
+                        {tx.status}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1521,6 +1748,155 @@ export default function AdminUserDetailPage() {
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>{isSubmittingDelete ? "Deleting..." : "Delete Permanently"}</span>
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Add Funds to Wallet Modal */}
+      <Modal
+        isOpen={isAddFundsModalOpen}
+        onClose={() => setIsAddFundsModalOpen(false)}
+        title="Credit Student Wallet"
+      >
+        <form onSubmit={handleAddFunds} className="space-y-4 text-xs">
+          <p className="text-zinc-400">
+            Credit stored funds to <strong>{user.name}</strong>&apos;s wallet. Current balance:{" "}
+            <span className="font-mono font-bold text-emerald-400">
+              ${(((user.walletBalanceMinor || 0)) / 100).toFixed(2)} USD
+            </span>
+          </p>
+
+          <div>
+            <label className="block text-zinc-300 font-medium mb-1">
+              Credit Amount (USD $)
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              value={addFundsAmount}
+              onChange={(e) => setAddFundsAmount(e.target.value)}
+              required
+              autoFocus
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500 rounded-xl px-3 py-2 text-zinc-100 font-mono text-sm transition-colors"
+            />
+          </div>
+
+          <div>
+            <label className="block text-zinc-300 font-medium mb-1">
+              Reason / Description (Required)
+            </label>
+            <input
+              type="text"
+              value={addFundsReason}
+              onChange={(e) => setAddFundsReason(e.target.value)}
+              placeholder="e.g. Bank wire deposit verified / Promotional credit"
+              required
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+            />
+          </div>
+
+          <div>
+            <label className="block text-zinc-300 font-medium mb-1">
+              External Reference ID (Optional)
+            </label>
+            <input
+              type="text"
+              value={addFundsRef}
+              onChange={(e) => setAddFundsRef(e.target.value)}
+              placeholder="e.g. TXN-104928"
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+            />
+          </div>
+
+          {walletError && (
+            <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
+              {walletError}
+            </div>
+          )}
+
+          <div className="pt-2 flex justify-end gap-2 border-t border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setIsAddFundsModalOpen(false)}
+              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmittingAddFunds}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
+            >
+              {isSubmittingAddFunds ? "Crediting..." : "Add Funds to Wallet"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Debit Funds from Wallet Modal */}
+      <Modal
+        isOpen={isDebitFundsModalOpen}
+        onClose={() => setIsDebitFundsModalOpen(false)}
+        title="Debit Student Wallet"
+      >
+        <form onSubmit={handleDebitFunds} className="space-y-4 text-xs">
+          <p className="text-zinc-400">
+            Debit funds from <strong>{user.name}</strong>&apos;s wallet. Available balance:{" "}
+            <span className="font-mono font-bold text-amber-400">
+              ${(((user.walletBalanceMinor || 0)) / 100).toFixed(2)} USD
+            </span>
+          </p>
+
+          <div>
+            <label className="block text-zinc-300 font-medium mb-1">
+              Debit Amount (USD $)
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              value={debitFundsAmount}
+              onChange={(e) => setDebitFundsAmount(e.target.value)}
+              required
+              autoFocus
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3 py-2 text-zinc-100 font-mono text-sm transition-colors"
+            />
+          </div>
+
+          <div>
+            <label className="block text-zinc-300 font-medium mb-1">
+              Reason / Justification (Required)
+            </label>
+            <input
+              type="text"
+              value={debitFundsReason}
+              onChange={(e) => setDebitFundsReason(e.target.value)}
+              placeholder="e.g. Administrative balance adjustment / Charge correction"
+              required
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+            />
+          </div>
+
+          {walletError && (
+            <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
+              {walletError}
+            </div>
+          )}
+
+          <div className="pt-2 flex justify-end gap-2 border-t border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setIsDebitFundsModalOpen(false)}
+              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmittingDebitFunds}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
+            >
+              {isSubmittingDebitFunds ? "Debiting..." : "Debit Funds from Wallet"}
             </button>
           </div>
         </form>
