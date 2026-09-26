@@ -57,8 +57,20 @@ export async function POST(req: Request) {
       );
     }
 
-    // 4. Hash password and create user with status UNVERIFIED
+    // 4. Hash password and generate unique referral code
     const passwordHash = await hashPassword(password);
+    const incomingRef = (body.referralCode || body.ref)?.toString().trim().toUpperCase();
+
+    let referrerUser = null;
+    if (incomingRef) {
+      referrerUser = await prisma.user.findUnique({
+        where: { referralCode: incomingRef },
+      });
+    }
+
+    const prefix = name.trim().replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6) || "ED";
+    const suffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+    const myReferralCode = `${prefix}-${suffix}`;
 
     const user = await prisma.user.create({
       data: {
@@ -73,8 +85,22 @@ export async function POST(req: Request) {
         membershipType: "NORMAL",
         membershipStartedAt: null,
         membershipExpiresAt: null,
+        referralCode: myReferralCode,
+        referredByCode: referrerUser ? referrerUser.referralCode : null,
       },
     });
+
+    // Anti-Abuse: Create PENDING referral. 0 points are awarded until student activates eligible subscription/purchase!
+    if (referrerUser && referrerUser.referralCode) {
+      await prisma.referral.create({
+        data: {
+          referrerId: referrerUser.id,
+          referredUserId: user.id,
+          referralCode: referrerUser.referralCode,
+          status: "PENDING",
+        },
+      });
+    }
 
     // 5. Generate 256-bit cryptographic verification token
     const { rawToken } = await createVerificationToken(user.id);

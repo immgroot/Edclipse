@@ -114,7 +114,11 @@ export async function GET(
         }
 
         // If requesting raw text content for the in-app reader
-        if (wantContent && ["txt", "markdown", "code"].includes(fileType)) {
+        const isTextualFile = [
+          "txt", "text", "log", "markdown", "md", "code", "json", "csv", "sql", "sh", "bash", "py", "js", "ts", "html", "css", "yaml", "yml"
+        ].includes(fileType.toLowerCase());
+
+        if (wantContent && isTextualFile) {
           const text = await fsPromises.readFile(filePath, "utf8");
           return NextResponse.json({
             id: attachment.id,
@@ -188,7 +192,11 @@ export async function GET(
     }
 
     // For in-app text content
-    if (wantContent && ["txt", "markdown", "code"].includes(fileType)) {
+    const isRemoteTextual = [
+      "txt", "text", "log", "markdown", "md", "code", "json", "csv", "sql", "sh", "bash", "py", "js", "ts", "html", "css", "yaml", "yml"
+    ].includes(fileType.toLowerCase());
+
+    if (wantContent && isRemoteTextual) {
       try {
         const remoteRes = await fetch(fetchUrl);
         if (remoteRes.ok) {

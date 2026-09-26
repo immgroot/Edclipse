@@ -561,41 +561,92 @@ export function LearnPlayerClient({
               {/* Tab 3: Shortcuts Guide */}
               {activeTab === "shortcuts" && (
                 <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl p-5 space-y-4 animate-fade-in">
-                  <h4 className="text-xs font-mono font-medium text-zinc-400 uppercase tracking-wider">
-                    Player Keyboard Shortcuts
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
-                      <span className="text-zinc-400">Play / Pause</span>
-                      <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
-                        Space
-                      </kbd>
-                    </div>
-                    <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
-                      <span className="text-zinc-400">Seek Backward (5s)</span>
-                      <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
-                        ←
-                      </kbd>
-                    </div>
-                    <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
-                      <span className="text-zinc-400">Seek Forward (5s)</span>
-                      <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
-                        →
-                      </kbd>
-                    </div>
-                    <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
-                      <span className="text-zinc-400">Toggle Fullscreen</span>
-                      <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
-                        F
-                      </kbd>
-                    </div>
-                    <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
-                      <span className="text-zinc-400">Mute / Unmute</span>
-                      <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
-                        M
-                      </kbd>
-                    </div>
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-mono font-medium text-zinc-400 uppercase tracking-wider">
+                      Player Keyboard Shortcuts
+                    </h4>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
+                      Engine: {currentLecture.videoProvider === "google-drive" || !currentLecture.videoProvider ? "Google Drive" : "HTML5"}
+                    </span>
                   </div>
+
+                  {currentLecture.videoProvider === "google-drive" || !currentLecture.videoProvider ? (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between p-2.5 rounded bg-zinc-950 border border-zinc-850 text-xs">
+                        <div>
+                          <span className="text-zinc-200 font-medium block">Toggle Fullscreen</span>
+                          <span className="text-[11px] text-zinc-500">Toggles fullscreen on entire Edclipse player wrapper with security watermark</span>
+                        </div>
+                        <kbd className="px-2.5 py-1 bg-zinc-800 text-zinc-200 rounded font-mono text-xs font-bold border border-zinc-700">
+                          F
+                        </kbd>
+                      </div>
+
+                      <div className="p-3 rounded-lg bg-zinc-950/70 border border-zinc-800/80 text-xs text-zinc-400 space-y-1.5">
+                        <p className="font-semibold text-zinc-300">Google Drive Native Controls:</p>
+                        <p className="text-[11px] text-zinc-400 leading-relaxed">
+                          Click inside the Google Drive video frame to focus and use native controls:
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 font-mono text-[11px]">
+                          <div className="flex items-center justify-between px-2 py-1 rounded bg-zinc-900 border border-zinc-800">
+                            <span className="text-zinc-400">Play / Pause</span>
+                            <span className="text-zinc-300 font-semibold">Space / K</span>
+                          </div>
+                          <div className="flex items-center justify-between px-2 py-1 rounded bg-zinc-900 border border-zinc-800">
+                            <span className="text-zinc-400">Seek (5s)</span>
+                            <span className="text-zinc-300 font-semibold">← / →</span>
+                          </div>
+                          <div className="flex items-center justify-between px-2 py-1 rounded bg-zinc-900 border border-zinc-800">
+                            <span className="text-zinc-400">Mute / Unmute</span>
+                            <span className="text-zinc-300 font-semibold">M</span>
+                          </div>
+                          <div className="flex items-center justify-between px-2 py-1 rounded bg-zinc-900 border border-zinc-800">
+                            <span className="text-zinc-400">Subtitles / CC</span>
+                            <span className="text-zinc-300 font-semibold">C</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
+                        <span className="text-zinc-400">Play / Pause</span>
+                        <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
+                          Space
+                        </kbd>
+                      </div>
+                      <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
+                        <span className="text-zinc-400">Seek Backward (5s)</span>
+                        <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
+                          ←
+                        </kbd>
+                      </div>
+                      <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
+                        <span className="text-zinc-400">Seek Forward (5s)</span>
+                        <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
+                          →
+                        </kbd>
+                      </div>
+                      <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
+                        <span className="text-zinc-400">Toggle Fullscreen</span>
+                        <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
+                          F
+                        </kbd>
+                      </div>
+                      <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
+                        <span className="text-zinc-400">Mute / Unmute</span>
+                        <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
+                          M
+                        </kbd>
+                      </div>
+                      <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
+                        <span className="text-zinc-400">Toggle Captions</span>
+                        <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
+                          C
+                        </kbd>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

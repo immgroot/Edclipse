@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
 import {
@@ -14,14 +14,19 @@ import {
   ArrowLeft,
   AlertCircle,
   ShieldCheck,
+  Gift,
 } from "lucide-react";
 
-export default function RegisterPage() {
+function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialRef = (searchParams.get("ref") || "").trim().toUpperCase();
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [referralCode, setReferralCode] = useState(initialRef);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -63,6 +68,7 @@ export default function RegisterPage() {
           email: email.trim().toLowerCase(),
           password,
           confirmPassword,
+          referralCode: referralCode.trim().toUpperCase() || undefined,
         }),
       });
 
@@ -225,6 +231,24 @@ export default function RegisterPage() {
             </button>
           </div>
 
+          {/* Referral Code (Optional) */}
+          <div className="relative">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-500">
+              <Gift className="w-4 h-4 text-violet-400" />
+            </div>
+
+            <input
+              id="register-referral"
+              name="referralCode"
+              type="text"
+              value={referralCode}
+              onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+              placeholder="Referral Code (optional)"
+              disabled={isLoading}
+              className="w-full bg-zinc-900/90 border border-zinc-800 focus:border-violet-500/80 focus:ring-1 focus:ring-violet-500/40 rounded-xl pl-10 pr-4 py-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 uppercase font-mono tracking-wider transition-all"
+            />
+          </div>
+
           {/* Error Message */}
           {errorMessage && (
             <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300 flex items-start gap-2 animate-slide-down">
@@ -269,5 +293,19 @@ export default function RegisterPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen flex items-center justify-center p-4 bg-zinc-950 text-zinc-400">
+          <div className="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />
+        </main>
+      }
+    >
+      <RegisterForm />
+    </Suspense>
   );
 }

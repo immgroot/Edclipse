@@ -73,6 +73,34 @@ interface UserDetail {
     isUnlimited: boolean;
     daysRemaining: number;
   };
+  referralCode?: string | null;
+  referredByCode?: string | null;
+  loyaltyPoints?: number;
+  activeSubscription?: {
+    id: string;
+    offerName: string;
+    durationDays: number;
+    totalAllowance: number;
+    startedAt: string;
+    expiresAt: string;
+  } | null;
+  subscriptionPeriods?: Array<{
+    id: string;
+    offerNameSnapshot: string;
+    durationDaysSnapshot: number;
+    totalAllowanceSnapshot: number;
+    status: string;
+    startedAt: string;
+    expiresAt: string;
+  }>;
+  loyaltyTransactions?: Array<{
+    id: string;
+    pointsDelta: number;
+    type: string;
+    source: string;
+    description?: string | null;
+    createdAt: string;
+  }>;
   enrollments: EnrollmentItem[];
   payments: any[];
   accountActions?: Array<{
@@ -146,6 +174,12 @@ export default function AdminUserDetailPage() {
 
   // Custom expiry date state
   const [customExpiryDate, setCustomExpiryDate] = useState("");
+
+  // Adjust loyalty points state
+  const [isAdjustPointsModalOpen, setIsAdjustPointsModalOpen] = useState(false);
+  const [adjustPointsDelta, setAdjustPointsDelta] = useState(50);
+  const [adjustPointsReason, setAdjustPointsReason] = useState("");
+  const [isSubmittingAdjustPoints, setIsSubmittingAdjustPoints] = useState(false);
 
   const loadUserData = async () => {
     try {
@@ -415,6 +449,40 @@ export default function AdminUserDetailPage() {
     }
   };
 
+  // Adjust Loyalty Points
+  const handleAdjustPoints = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || isSubmittingAdjustPoints) return;
+    setIsSubmittingAdjustPoints(true);
+    try {
+      const res = await fetch("/api/admin/loyalty/adjust", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: user.id,
+          pointsDelta: Number(adjustPointsDelta),
+          reason: adjustPointsReason.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showNotification(
+          "success",
+          `Adjusted loyalty points by ${Number(adjustPointsDelta) > 0 ? "+" : ""}${adjustPointsDelta}.`
+        );
+        setIsAdjustPointsModalOpen(false);
+        setAdjustPointsReason("");
+        loadUserData();
+      } else {
+        showNotification("error", data.error || "Failed to adjust points.");
+      }
+    } catch {
+      showNotification("error", "Network error adjusting points.");
+    } finally {
+      setIsSubmittingAdjustPoints(false);
+    }
+  };
+
   if (isLoading || !user) {
     return (
       <div className="py-20 text-center text-zinc-500">
@@ -640,6 +708,12 @@ export default function AdminUserDetailPage() {
               </span>
             </div>
             <div className="flex justify-between text-zinc-400">
+              <span>Active Plan:</span>
+              <span className="font-semibold text-violet-300">
+                {user.activeSubscription?.offerName || "Standard Membership"}
+              </span>
+            </div>
+            <div className="flex justify-between text-zinc-400">
               <span>Expiration Date:</span>
               <span className="font-mono text-zinc-200">
                 {isUnlimited
@@ -784,6 +858,86 @@ export default function AdminUserDetailPage() {
             </form>
           </div>
         </div>
+      </div>
+
+      {/* Referral & Loyalty Card */}
+      <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800/80">
+          <div>
+            <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-400" />
+              <span>Referral &amp; Loyalty Ledger</span>
+            </h3>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Student referral code attribution, earned loyalty points, and ledger adjustment.
+            </p>
+          </div>
+
+          <button
+            onClick={() => setIsAdjustPointsModalOpen(true)}
+            className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Adjust Points</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+          <div className="p-4 bg-zinc-950/60 border border-zinc-800/80 rounded-xl">
+            <span className="text-[10px] text-zinc-500 uppercase block font-medium">Referral Code</span>
+            <span className="text-sm font-bold font-mono text-zinc-200">
+              {user.referralCode || "None"}
+            </span>
+          </div>
+
+          <div className="p-4 bg-zinc-950/60 border border-zinc-800/80 rounded-xl">
+            <span className="text-[10px] text-zinc-500 uppercase block font-medium">Referred By</span>
+            <span className="text-sm font-semibold font-mono text-zinc-300">
+              {user.referredByCode || "Direct Registration"}
+            </span>
+          </div>
+
+          <div className="p-4 bg-zinc-950/60 border border-zinc-800/80 rounded-xl flex items-center justify-between">
+            <div>
+              <span className="text-[10px] text-zinc-500 uppercase block font-medium">Loyalty Balance</span>
+              <span className="text-lg font-bold font-mono text-amber-400">
+                {user.loyaltyPoints ?? 0} <span className="text-xs font-normal text-zinc-400">pts</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {user.loyaltyTransactions && user.loyaltyTransactions.length > 0 && (
+          <div className="pt-2 border-t border-zinc-800/60">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+              Recent Points Transactions
+            </h4>
+            <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+              {user.loyaltyTransactions.slice(0, 5).map((tx) => (
+                <div
+                  key={tx.id}
+                  className="flex items-center justify-between p-2.5 bg-zinc-950/40 border border-zinc-800/60 rounded-lg text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <span className="font-medium text-zinc-200 block">{tx.description || tx.type}</span>
+                    <span className="text-[10px] text-zinc-500 font-mono">
+                      {new Date(tx.createdAt).toLocaleString()} • {tx.source}
+                    </span>
+                  </div>
+                  <span
+                    className={`font-mono font-bold text-xs px-2 py-0.5 rounded ${
+                      tx.pointsDelta > 0
+                        ? "text-emerald-400 bg-emerald-500/10 border border-emerald-500/20"
+                        : "text-rose-400 bg-rose-500/10 border border-rose-500/20"
+                    }`}
+                  >
+                    {tx.pointsDelta > 0 ? `+${tx.pointsDelta}` : tx.pointsDelta} pts
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Course Access / Enrollments Table */}
@@ -1109,6 +1263,63 @@ export default function AdminUserDetailPage() {
               className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
             >
               {isGranting ? "Granting..." : "Grant Access"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Adjust Loyalty Points Modal */}
+      <Modal
+        isOpen={isAdjustPointsModalOpen}
+        onClose={() => setIsAdjustPointsModalOpen(false)}
+        title="Adjust Student Loyalty Points"
+      >
+        <form onSubmit={handleAdjustPoints} className="space-y-4 text-xs">
+          <p className="text-zinc-400 leading-relaxed">
+            Manually credit or debit loyalty reward points for <strong className="text-zinc-200">{user.name}</strong>.
+            All manual adjustments are permanently logged in the audit trail.
+          </p>
+
+          <div>
+            <label className="block text-zinc-400 font-medium mb-1">
+              Points Adjustment Delta (Use positive to add, negative to subtract)
+            </label>
+            <input
+              type="number"
+              value={adjustPointsDelta}
+              onChange={(e) => setAdjustPointsDelta(Number(e.target.value))}
+              required
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 font-mono transition-colors"
+            />
+          </div>
+
+          <div>
+            <label className="block text-zinc-400 font-medium mb-1">
+              Reason / Admin Note
+            </label>
+            <input
+              type="text"
+              value={adjustPointsReason}
+              onChange={(e) => setAdjustPointsReason(e.target.value)}
+              placeholder="e.g. Compensation, promotional award, correction"
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+            />
+          </div>
+
+          <div className="pt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsAdjustPointsModalOpen(false)}
+              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmittingAdjustPoints || adjustPointsDelta === 0}
+              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
+            >
+              {isSubmittingAdjustPoints ? "Saving..." : "Apply Adjustment"}
             </button>
           </div>
         </form>

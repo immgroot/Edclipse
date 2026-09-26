@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
-import { requireAuthenticatedUser, checkMembershipActive, getUserCourseEntitlements } from "@/lib/auth-server";
+import {
+  requireAuthenticatedUser,
+  getUserCourseEntitlements,
+  getUserSubscriptionAndAllowance,
+} from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { user, error } = await requireAuthenticatedUser();
+  const { user: authUser, error } = await requireAuthenticatedUser();
 
-  if (error || !user) {
+  if (error || !authUser) {
     return NextResponse.json(
       {
         authenticated: false,
@@ -22,12 +26,16 @@ export async function GET() {
     );
   }
 
+  const subData = await getUserSubscriptionAndAllowance(authUser.id);
+  if (!subData) {
+    return NextResponse.json({ authenticated: false, error: "NOT_FOUND" }, { status: 404 });
+  }
+
+  const { user, activeSubscription, membership, allowance } = subData;
+
   // Authoritatively compute active course entitlements
   const entitlements = await getUserCourseEntitlements(user.id);
   const enrolledCoursesCount = entitlements.filter((e) => e.hasAccess).length;
-  const freeCoursesUsed = entitlements.filter((e) => e.hasAccess && e.consumesFreeSlot).length;
-
-  const membership = checkMembershipActive(user);
 
   return NextResponse.json(
     {
@@ -38,6 +46,9 @@ export async function GET() {
         name: user.name,
         role: user.role,
         status: user.status,
+        referralCode: user.referralCode,
+        referredByCode: user.referredByCode,
+        loyaltyPoints: user.loyaltyPoints || 0,
         membership: {
           type: user.membershipType,
           isActive: membership.isActive,
@@ -46,16 +57,19 @@ export async function GET() {
           expiresAt: user.membershipExpiresAt,
           daysRemaining: membership.daysRemaining,
         },
-        freeCourseAllowance: {
-          total: user.freeCourseAllowance,
-          used: freeCoursesUsed,
-          remaining: user.isUnlimitedFreeCourses
-            ? Infinity
-            : Math.max(0, user.freeCourseAllowance - freeCoursesUsed),
-          isUnlimited: user.isUnlimitedFreeCourses,
-        },
+        activeSubscription: activeSubscription
+          ? {
+              id: activeSubscription.id,
+              offerName: activeSubscription.offerNameSnapshot,
+              durationDays: activeSubscription.durationDaysSnapshot,
+              totalAllowance: activeSubscription.totalAllowanceSnapshot,
+              startedAt: activeSubscription.startedAt,
+              expiresAt: activeSubscription.expiresAt,
+            }
+          : null,
+        freeCourseAllowance: allowance,
         enrolledCoursesCount,
-        mustChangePassword: user.mustChangePassword,
+        mustChangePassword: authUser.mustChangePassword,
       },
     },
     {

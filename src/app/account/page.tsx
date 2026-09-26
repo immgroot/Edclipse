@@ -18,6 +18,12 @@ import {
   ArrowRight,
   ExternalLink,
   Sparkles,
+  Copy,
+  Check,
+  Gift,
+  Award,
+  Share2,
+  Zap,
 } from "lucide-react";
 
 interface AccountData {
@@ -27,6 +33,9 @@ interface AccountData {
     name: string;
     role: string;
     status: string;
+    referralCode?: string;
+    referredByCode?: string;
+    loyaltyPoints?: number;
     membership: {
       type: string;
       isActive: boolean;
@@ -35,15 +44,57 @@ interface AccountData {
       expiresAt: string | null;
       daysRemaining: number;
     };
+    activeSubscription?: {
+      id: string;
+      offerName: string;
+      durationDays: number;
+      totalAllowance: number;
+      startedAt: string;
+      expiresAt: string;
+    } | null;
     freeCourseAllowance: {
       total: number;
       used: number;
       remaining: number;
       isUnlimited: boolean;
+      offerName?: string | null;
     };
     enrolledCoursesCount: number;
     mustChangePassword?: boolean;
   };
+}
+
+interface LoyaltyData {
+  loyaltyPoints: number;
+  referralCode: string | null;
+  referralLink: string | null;
+  stats: {
+    totalReferrals: number;
+    qualifiedReferrals: number;
+    pendingReferrals: number;
+  };
+  rewards: Array<{
+    id: string;
+    name: string;
+    description: string | null;
+    badge: string | null;
+    costPoints: number;
+    rewardType: string;
+    value: number;
+  }>;
+}
+
+interface OfferOption {
+  id: string;
+  name: string;
+  badge: string | null;
+  studentDescription: string | null;
+  durationDays: number;
+  baseAllowance: number;
+  bonusAllowance: number;
+  priceMinor: number;
+  bonusLoyaltyPoints: number;
+  eligibility: string;
 }
 
 interface EnrolledCourse {
@@ -82,6 +133,12 @@ export default function AccountPage() {
   const router = useRouter();
   const [account, setAccount] = useState<AccountData | null>(null);
   const [enrolledCourses, setEnrolledCourses] = useState<EnrolledCourse[]>([]);
+  const [loyaltyData, setLoyaltyData] = useState<LoyaltyData | null>(null);
+  const [availableOffers, setAvailableOffers] = useState<OfferOption[]>([]);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [isRedeeming, setIsRedeeming] = useState<string | null>(null);
+  const [isSubscribing, setIsSubscribing] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // Change Password state
@@ -94,38 +151,103 @@ export default function AccountPage() {
   }>({ type: null, message: "" });
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
-  useEffect(() => {
-    async function loadAccountData() {
-      try {
-        const [meRes, coursesRes] = await Promise.all([
-          fetch("/api/auth/me", { cache: "no-store" }),
-          fetch("/api/courses", { cache: "no-store" }),
-        ]);
+  const loadAccountData = async () => {
+    try {
+      const [meRes, coursesRes, loyaltyRes, offersRes] = await Promise.all([
+        fetch("/api/auth/me", { cache: "no-store" }),
+        fetch("/api/courses", { cache: "no-store" }),
+        fetch("/api/loyalty", { cache: "no-store" }),
+        fetch("/api/offers", { cache: "no-store" }),
+      ]);
 
-        if (meRes.ok) {
-          const meData = await meRes.json();
-          setAccount(meData);
-        } else {
-          router.push("/login");
-          return;
-        }
-
-        if (coursesRes.ok) {
-          const coursesData = await coursesRes.json();
-          const enrolled = (coursesData.courses || []).filter(
-            (c: EnrolledCourse) => c.isEnrolled
-          );
-          setEnrolledCourses(enrolled);
-        }
-      } catch (err) {
-        console.error("Account load error:", err);
-      } finally {
-        setIsLoading(false);
+      if (meRes.ok) {
+        const meData = await meRes.json();
+        setAccount(meData);
+      } else {
+        router.push("/login");
+        return;
       }
-    }
 
+      if (coursesRes.ok) {
+        const coursesData = await coursesRes.json();
+        const enrolled = (coursesData.courses || []).filter(
+          (c: EnrolledCourse) => c.isEnrolled
+        );
+        setEnrolledCourses(enrolled);
+      }
+
+      if (loyaltyRes.ok) {
+        const loyaltyJson = await loyaltyRes.json();
+        setLoyaltyData(loyaltyJson);
+      }
+
+      if (offersRes.ok) {
+        const offersJson = await offersRes.json();
+        setAvailableOffers(offersJson.offers || []);
+      }
+    } catch (err) {
+      console.error("Account load error:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
     loadAccountData();
   }, [router]);
+
+  const handleCopyReferral = () => {
+    if (!loyaltyData?.referralLink) return;
+    navigator.clipboard.writeText(loyaltyData.referralLink);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
+  };
+
+  const handleRedeemReward = async (rewardId: string, rewardName: string) => {
+    if (isRedeeming) return;
+    try {
+      setIsRedeeming(rewardId);
+      setActionNotice(null);
+      const res = await fetch("/api/loyalty/redeem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rewardId }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setActionNotice({ type: "success", text: `Redeemed ${rewardName} successfully!` });
+        await loadAccountData();
+      } else {
+        setActionNotice({ type: "error", text: data.error || "Failed to redeem reward." });
+      }
+    } catch {
+      setActionNotice({ type: "error", text: "Network error redeeming reward." });
+    } finally {
+      setIsRedeeming(null);
+    }
+  };
+
+  const handleSubscribeOffer = async (offerId: string, offerName: string) => {
+    if (isSubscribing) return;
+    try {
+      setIsSubscribing(offerId);
+      setActionNotice(null);
+      const res = await fetch(`/api/offers/${offerId}/subscribe`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setActionNotice({ type: "success", text: `Subscribed to ${offerName} successfully!` });
+        await loadAccountData();
+      } else {
+        setActionNotice({ type: "error", text: data.error || "Failed to activate subscription." });
+      }
+    } catch {
+      setActionNotice({ type: "error", text: "Network error activating offer." });
+    } finally {
+      setIsSubscribing(null);
+    }
+  };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -240,6 +362,32 @@ export default function AccountPage() {
           </button>
         </div>
 
+        {/* Action Notice */}
+        {actionNotice && (
+          <div
+            className={`p-4 rounded-2xl text-xs flex items-center justify-between gap-3 animate-fade-in ${
+              actionNotice.type === "success"
+                ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"
+                : "bg-rose-500/10 border border-rose-500/30 text-rose-300"
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              {actionNotice.type === "success" ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              )}
+              <span>{actionNotice.text}</span>
+            </div>
+            <button
+              onClick={() => setActionNotice(null)}
+              className="text-zinc-400 hover:text-zinc-200 text-sm font-bold px-1"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {/* User Profile Card */}
         <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
@@ -310,9 +458,9 @@ export default function AccountPage() {
             </div>
 
             <div className="pt-2 border-t border-zinc-800/80 text-[11px] text-zinc-500 flex items-center justify-between">
-              <span>Account Type:</span>
-              <span className="font-mono text-zinc-300 uppercase">
-                {membership?.type || "NORMAL"}
+              <span>Subscription Plan:</span>
+              <span className="font-medium text-violet-300">
+                {user?.activeSubscription?.offerName || "Standard Membership"}
               </span>
             </div>
           </div>
@@ -325,7 +473,7 @@ export default function AccountPage() {
                 <span>Free Course Allowance</span>
               </div>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">
-                {allowance?.isUnlimited ? "Unlimited" : "5 Allowance"}
+                {allowance?.isUnlimited ? "Unlimited" : `${allowance?.total ?? 5} Allowance`}
               </span>
             </div>
 
@@ -335,9 +483,9 @@ export default function AccountPage() {
                   "Unlimited"
                 ) : (
                   <>
-                    {allowance?.used}{" "}
+                    {allowance?.used ?? 0}{" "}
                     <span className="text-sm font-normal text-zinc-400">
-                      of {allowance?.total} used
+                      of {allowance?.total ?? 5} used
                     </span>
                   </>
                 )}
@@ -345,18 +493,251 @@ export default function AccountPage() {
               <p className="text-xs text-zinc-400 mt-1">
                 {allowance?.isUnlimited
                   ? "You can enroll in any course without consuming free slots."
-                  : `${allowance?.remaining} free course enrollment slot(s) remaining.`}
+                  : `${allowance?.remaining ?? 0} free course enrollment slot(s) remaining.`}
               </p>
             </div>
 
             <div className="pt-2 border-t border-zinc-800/80 text-[11px] text-zinc-500 flex items-center justify-between">
               <span>Remaining Slots:</span>
               <span className="font-mono text-zinc-300 font-semibold">
-                {allowance?.isUnlimited ? "∞" : allowance?.remaining}
+                {allowance?.isUnlimited ? "∞" : allowance?.remaining ?? 0}
               </span>
             </div>
           </div>
         </div>
+
+        {/* Loyalty & Referral Rewards */}
+        <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+                <Award className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                  <span>Loyalty &amp; Referral Rewards</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                    {loyaltyData?.loyaltyPoints ?? 0} Pts
+                  </span>
+                </h3>
+                <p className="text-xs text-zinc-400">
+                  Earn 50 points whenever a referred friend activates a subscription or buys a course.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 bg-zinc-950/80 border border-zinc-800 px-3 py-1.5 rounded-xl text-xs">
+              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+              <span className="text-zinc-400">Balance:</span>
+              <span className="font-bold text-amber-300 font-mono">
+                {loyaltyData?.loyaltyPoints ?? 0}
+              </span>
+              <span className="text-zinc-500 text-[11px]">pts</span>
+            </div>
+          </div>
+
+          {/* Referral Link & Stats */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="md:col-span-2 space-y-2">
+              <label className="block text-xs font-medium text-zinc-400">
+                Your Personal Referral Link &amp; Code ({loyaltyData?.referralCode || "Generating..."})
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={loyaltyData?.referralLink || ""}
+                  className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-mono text-zinc-300 select-all"
+                />
+                <button
+                  onClick={handleCopyReferral}
+                  disabled={!loyaltyData?.referralLink}
+                  className="px-3.5 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-md shadow-violet-600/20 shrink-0"
+                >
+                  {copiedLink ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-300" />
+                      <span>Copied!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy Link</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="text-[11px] text-zinc-500">
+                Share this link with friends. Anti-abuse verification applies: points award upon eligible subscription or course purchase.
+              </p>
+            </div>
+
+            {/* Referral Counts */}
+            <div className="grid grid-cols-3 gap-2 p-3 bg-zinc-950/60 border border-zinc-800/80 rounded-xl text-center">
+              <div>
+                <span className="text-[10px] text-zinc-500 uppercase block font-medium">Invites</span>
+                <span className="text-base font-bold text-zinc-200 font-mono">
+                  {loyaltyData?.stats?.totalReferrals ?? 0}
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] text-emerald-400 uppercase block font-medium">Qualified</span>
+                <span className="text-base font-bold text-emerald-300 font-mono">
+                  {loyaltyData?.stats?.qualifiedReferrals ?? 0}
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] text-amber-400 uppercase block font-medium">Pending</span>
+                <span className="text-base font-bold text-amber-300 font-mono">
+                  {loyaltyData?.stats?.pendingReferrals ?? 0}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Reward Catalog */}
+          <div className="space-y-3 pt-2 border-t border-zinc-800/60">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+              <Gift className="w-3.5 h-3.5 text-violet-400" />
+              <span>Redeem Rewards</span>
+            </h4>
+
+            {(!loyaltyData?.rewards || loyaltyData.rewards.length === 0) ? (
+              <p className="text-xs text-zinc-500 italic">No rewards currently configured in the catalog.</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {loyaltyData.rewards.map((reward) => {
+                  const userPoints = loyaltyData.loyaltyPoints ?? 0;
+                  const canAfford = userPoints >= reward.costPoints;
+                  const isBeingRedeemed = isRedeeming === reward.id;
+
+                  return (
+                    <div
+                      key={reward.id}
+                      className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 flex flex-col justify-between space-y-3 hover:border-zinc-700/60 transition-colors"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-zinc-100">{reward.name}</span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                            {reward.costPoints} Pts
+                          </span>
+                        </div>
+                        {reward.description && (
+                          <p className="text-[11px] text-zinc-400 leading-relaxed">
+                            {reward.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        onClick={() => handleRedeemReward(reward.id, reward.name)}
+                        disabled={!canAfford || Boolean(isRedeeming)}
+                        className={`w-full py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                          canAfford
+                            ? "bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 cursor-pointer"
+                            : "bg-zinc-800/40 text-zinc-500 border border-zinc-800 cursor-not-allowed"
+                        }`}
+                      >
+                        {isBeingRedeemed ? (
+                          <span className="w-3.5 h-3.5 border-2 border-amber-300/40 border-t-amber-300 rounded-full animate-spin" />
+                        ) : canAfford ? (
+                          <>
+                            <Gift className="w-3.5 h-3.5" />
+                            <span>Redeem Reward</span>
+                          </>
+                        ) : (
+                          <span>Need {reward.costPoints - userPoints} more pts</span>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Membership Subscription / Renewal Options */}
+        {(!membership?.isActive || !user?.activeSubscription) && availableOffers.length > 0 && (
+          <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-violet-400" />
+                  <span>Choose a Membership Plan</span>
+                </h3>
+                <p className="text-xs text-zinc-400">
+                  Select a subscription plan to unlock course allowances and full catalog access.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+              {availableOffers.map((offer) => {
+                const isSubbingThis = isSubscribing === offer.id;
+                const totalAllowed = offer.baseAllowance + offer.bonusAllowance;
+
+                return (
+                  <div
+                    key={offer.id}
+                    className="p-5 rounded-xl bg-zinc-950/70 border border-zinc-800 hover:border-violet-500/40 transition-all flex flex-col justify-between space-y-4"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-zinc-100">{offer.name}</span>
+                        {offer.badge && (
+                          <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-400 border border-violet-500/30">
+                            {offer.badge}
+                          </span>
+                        )}
+                      </div>
+
+                      {offer.studentDescription && (
+                        <p className="text-xs text-zinc-400 leading-relaxed">
+                          {offer.studentDescription}
+                        </p>
+                      )}
+
+                      <div className="pt-2 border-t border-zinc-800/60 grid grid-cols-2 gap-2 text-[11px] text-zinc-400 font-mono">
+                        <div>
+                          <span className="text-zinc-500 block text-[10px] uppercase">Duration</span>
+                          <span>{offer.durationDays} Days</span>
+                        </div>
+                        <div>
+                          <span className="text-zinc-500 block text-[10px] uppercase">Allowance</span>
+                          <span>{totalAllowed} Courses</span>
+                        </div>
+                      </div>
+
+                      {offer.bonusLoyaltyPoints > 0 && (
+                        <div className="text-[11px] text-amber-300 font-medium flex items-center gap-1">
+                          <Award className="w-3 h-3 text-amber-400" />
+                          <span>Includes +{offer.bonusLoyaltyPoints} Bonus Loyalty Points</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      onClick={() => handleSubscribeOffer(offer.id, offer.name)}
+                      disabled={Boolean(isSubscribing)}
+                      className="w-full py-2.5 px-3 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-md shadow-violet-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {isSubbingThis ? (
+                        <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      ) : (
+                        <>
+                          <span>Activate {offer.name}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Active Enrolled Courses */}
         <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">

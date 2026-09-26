@@ -6,6 +6,7 @@ import {
   hashPassword,
   checkMembershipActive,
   getUserCourseEntitlements,
+  getUserSubscriptionAndAllowance,
 } from "@/lib/auth-server";
 import {
   sendAccountApprovedEmail,
@@ -51,6 +52,13 @@ export async function GET(
       accountActions: {
         orderBy: { createdAt: "desc" },
       },
+      subscriptionPeriods: {
+        include: { offer: true },
+        orderBy: { createdAt: "desc" },
+      },
+      loyaltyTransactions: {
+        orderBy: { createdAt: "desc" },
+      },
       _count: {
         select: {
           progress: true,
@@ -66,9 +74,12 @@ export async function GET(
   }
 
   // Get authoritative computed entitlements with progress
-  const entitlements = await getUserCourseEntitlements(targetUser.id, {
-    includeAllCoursesForAdmin: true,
-  });
+  const [entitlements, subData] = await Promise.all([
+    getUserCourseEntitlements(targetUser.id, {
+      includeAllCoursesForAdmin: true,
+    }),
+    getUserSubscriptionAndAllowance(targetUser.id),
+  ]);
 
   const entitlementMap = new Map<string, (typeof entitlements)[0]>();
   for (const ent of entitlements) {
@@ -87,20 +98,26 @@ export async function GET(
     };
   });
 
-  const freeUsed = enrichedEnrollments.filter(
+  const totalAllowance = subData ? subData.allowance.total : targetUser.freeCourseAllowance;
+  const freeUsed = subData ? subData.allowance.used : enrichedEnrollments.filter(
     (e) => e.consumesFreeSlot && e.status === "ACTIVE"
   ).length;
+  const freeRemaining = subData ? subData.allowance.remaining : (
+    targetUser.isUnlimitedFreeCourses ? Infinity : Math.max(0, totalAllowance - freeUsed)
+  );
 
-  const membership = checkMembershipActive(targetUser);
+  const membership = subData ? subData.membership : checkMembershipActive(targetUser);
 
   return NextResponse.json({
     user: {
       ...targetUser,
       enrollments: enrichedEnrollments,
+      subscriptionPeriods: targetUser.subscriptionPeriods,
+      loyaltyTransactions: targetUser.loyaltyTransactions,
+      activeSubscription: subData?.activeSubscription || null,
+      freeCourseAllowance: totalAllowance,
       freeCoursesUsed: freeUsed,
-      freeCoursesRemaining: targetUser.isUnlimitedFreeCourses
-        ? Infinity
-        : Math.max(0, targetUser.freeCourseAllowance - freeUsed),
+      freeCoursesRemaining: freeRemaining,
       membership,
       membershipDetails: membership,
     },

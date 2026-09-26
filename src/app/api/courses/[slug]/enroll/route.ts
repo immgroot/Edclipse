@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireActiveUser, checkCourseEntitlement, createAuditLog } from "@/lib/auth-server";
+import {
+  requireActiveUser,
+  checkCourseEntitlement,
+  createAuditLog,
+  getUserSubscriptionAndAllowance,
+} from "@/lib/auth-server";
 
 export async function POST(
   req: Request,
@@ -32,25 +37,21 @@ export async function POST(
       );
     }
 
-    // 2. Check Free Course Eligibility
-    const isGloballyFree = course.priceMinor === 0;
+    // 2. Fetch authoritative user subscription and allowance
+    const subData = await getUserSubscriptionAndAllowance(user.id);
+    if (!subData) {
+      return NextResponse.json({ error: "User record not found" }, { status: 404 });
+    }
 
-    const freeUsed = await prisma.enrollment.count({
-      where: {
-        userId: user.id,
-        consumesFreeSlot: true,
-        status: "ACTIVE",
-      },
-    });
+    const { activeSubscription, membership, allowance } = subData;
+    const now = new Date();
 
-    const hasFreeAllowance =
-      user.isUnlimitedFreeCourses || freeUsed < user.freeCourseAllowance;
-
-    if (!isGloballyFree && !hasFreeAllowance) {
+    // Check membership requirement
+    if (!membership.isActive && user.role !== "ADMIN") {
       return NextResponse.json(
         {
-          error:
-            "Free enrollment allowance reached (5 of 5 used). This course requires payment or administrator grant.",
+          error: "Your membership has expired. Please renew your membership or purchase this course.",
+          requiresMembershipRenewal: true,
           requiresPayment: true,
           priceMinor: course.priceMinor,
         },
@@ -58,10 +59,25 @@ export async function POST(
       );
     }
 
-    // 3. Create Enrollment record
-    const now = new Date();
-    const durationDays = course.accessDurationDays || 90;
-    const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+    // Check allowance
+    const hasRemainingAllowance = allowance.isUnlimited || allowance.remaining > 0;
+    if (!hasRemainingAllowance && user.role !== "ADMIN") {
+      return NextResponse.json(
+        {
+          error: `Free enrollment allowance reached (${allowance.used} of ${allowance.total} used). This course requires payment or a membership extension.`,
+          requiresPayment: true,
+          priceMinor: course.priceMinor,
+        },
+        { status: 403 }
+      );
+    }
+
+    // 3. Create Subscription Allowance Enrollment
+    // Course expires with the student's active subscription period
+    const subExpiry = activeSubscription ? activeSubscription.expiresAt : user.membershipExpiresAt;
+    const expiresAt = user.membershipType === "UNLIMITED"
+      ? null
+      : (subExpiry || new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000));
 
     const enrollment = await prisma.enrollment.upsert({
       where: {
@@ -73,23 +89,28 @@ export async function POST(
       create: {
         userId: user.id,
         courseId: course.id,
-        enrollmentType: isGloballyFree ? "FREE_COURSE" : "FREE_ALLOWANCE",
+        enrollmentType: "FREE_ALLOWANCE",
         grantedAt: now,
         expiresAt,
-        isUnlimited: false,
+        isUnlimited: user.membershipType === "UNLIMITED",
         status: "ACTIVE",
-        consumesFreeSlot: !isGloballyFree, // Consumes free slot only if course is not globally $0
-        notes: isGloballyFree
-          ? "Free course enrollment"
-          : `Free allowance slot used (${freeUsed + 1} of ${user.freeCourseAllowance})`,
+        consumesFreeSlot: true,
+        subscriptionPeriodId: activeSubscription ? activeSubscription.id : null,
+        notes: `Free allowance course (${allowance.used + 1} of ${allowance.total})${
+          activeSubscription ? ` under ${activeSubscription.offerNameSnapshot}` : ""
+        }`,
       },
       update: {
-        enrollmentType: isGloballyFree ? "FREE_COURSE" : "FREE_ALLOWANCE",
+        enrollmentType: "FREE_ALLOWANCE",
         grantedAt: now,
         expiresAt,
-        isUnlimited: false,
+        isUnlimited: user.membershipType === "UNLIMITED",
         status: "ACTIVE",
-        consumesFreeSlot: !isGloballyFree,
+        consumesFreeSlot: true,
+        subscriptionPeriodId: activeSubscription ? activeSubscription.id : null,
+        notes: `Free allowance course (${allowance.used + 1} of ${allowance.total})${
+          activeSubscription ? ` under ${activeSubscription.offerNameSnapshot}` : ""
+        }`,
       },
     });
 
@@ -99,8 +120,10 @@ export async function POST(
       courseId: course.id,
       metadata: {
         courseTitle: course.title,
-        consumesFreeSlot: !isGloballyFree,
-        freeSlotsUsedNow: isGloballyFree ? freeUsed : freeUsed + 1,
+        consumesFreeSlot: true,
+        subscriptionPeriodId: activeSubscription?.id || null,
+        freeSlotsUsedNow: allowance.used + 1,
+        freeSlotsTotal: allowance.total,
       },
     });
 

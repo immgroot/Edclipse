@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin, verifyPassword } from "@/lib/auth-server";
-import { generateMfaSecret, getMfaOtpAuthUrl, verifyTotpToken } from "@/lib/mfa";
+import { generateMfaSecret, getMfaOtpAuthUrl, verifyTotpToken, generateMfaQrCode } from "@/lib/mfa";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +17,8 @@ export async function GET() {
       id: true,
       email: true,
       mfaEnabled: true,
+      mfaSecret: true,
+      mfaPendingSecret: true,
       mfaType: true,
     },
   });
@@ -32,18 +34,30 @@ export async function GET() {
     });
   }
 
-  // Generate new secret for initial setup
-  const secret = generateMfaSecret();
+  // Reuse pending secret across page reloads or generate a new persistent one
+  let secret = user.mfaPendingSecret;
+  if (!secret) {
+    secret = generateMfaSecret();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { mfaPendingSecret: secret },
+    });
+  }
+
   const otpAuthUrl = getMfaOtpAuthUrl({
     secret,
     accountName: user.email || "admin@edclipse.internal",
     issuer: "Edclipse Admin",
   });
 
+  const qr = generateMfaQrCode(otpAuthUrl);
+
   return NextResponse.json({
     mfaEnabled: false,
     secret,
     otpAuthUrl,
+    qrSvg: qr.svg,
+    qrDataUrl: qr.dataUrl,
   });
 }
 
@@ -65,15 +79,40 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    if (action === "reset-setup") {
+      const newSecret = generateMfaSecret();
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { mfaPendingSecret: newSecret },
+      });
+
+      const otpAuthUrl = getMfaOtpAuthUrl({
+        secret: newSecret,
+        accountName: user.email || "admin@edclipse.internal",
+        issuer: "Edclipse Admin",
+      });
+
+      const qr = generateMfaQrCode(otpAuthUrl);
+
+      return NextResponse.json({
+        success: true,
+        secret: newSecret,
+        otpAuthUrl,
+        qrSvg: qr.svg,
+        qrDataUrl: qr.dataUrl,
+      });
+    }
+
     if (action === "enable") {
-      if (!secret || !token) {
+      const targetSecret = secret || user.mfaPendingSecret;
+      if (!targetSecret || !token) {
         return NextResponse.json(
           { error: "Secret and 6-digit verification code are required." },
           { status: 400 }
         );
       }
 
-      const isValid = verifyTotpToken(secret, token);
+      const isValid = verifyTotpToken(targetSecret, token);
       if (!isValid) {
         return NextResponse.json(
           { error: "Invalid verification code. Please check your authenticator app and try again." },
@@ -85,7 +124,8 @@ export async function POST(req: Request) {
         where: { id: user.id },
         data: {
           mfaEnabled: true,
-          mfaSecret: secret,
+          mfaSecret: targetSecret,
+          mfaPendingSecret: null,
           mfaType: "TOTP",
         },
       });

@@ -37,6 +37,8 @@ export default function AdminSettingsPage() {
     mfaEnabled: boolean;
     secret?: string;
     otpAuthUrl?: string;
+    qrSvg?: string;
+    qrDataUrl?: string;
   } | null>(null);
   const [mfaCode, setMfaCode] = useState("");
   const [disablePassword, setDisablePassword] = useState("");
@@ -52,6 +54,26 @@ export default function AdminSettingsPage() {
       }
     } catch {
       // MFA load optional
+    }
+  };
+
+  const handleResetSecret = async () => {
+    try {
+      setIsSubmittingMfa(true);
+      const res = await fetch("/api/admin/mfa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset-setup" }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMfaData(data);
+        success("New MFA secret generated.");
+      }
+    } catch {
+      error("Failed to generate new secret.");
+    } finally {
+      setIsSubmittingMfa(false);
     }
   };
 
@@ -344,30 +366,67 @@ export default function AdminSettingsPage() {
             </form>
           </div>
         ) : (
-          <div className="space-y-4 p-4 rounded-xl bg-zinc-950 border border-zinc-800">
-            <div className="space-y-1">
-              <span className="text-xs font-semibold text-zinc-200 block">
-                Step 1: Add Secret to Authenticator App
-              </span>
-              <p className="text-[11px] text-zinc-400">
-                Open your authenticator app and enter the secret key below:
-              </p>
-              <div className="flex items-center gap-2 pt-1 font-mono text-xs">
-                <code className="p-2 rounded bg-zinc-900 border border-zinc-800 text-amber-400 tracking-wider select-all flex-1">
-                  {mfaData?.secret || "Generating secret..."}
-                </code>
-                <button
-                  type="button"
-                  onClick={handleCopySecret}
-                  className="p-2 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors cursor-pointer"
-                  title="Copy secret key"
-                >
-                  {copiedSecret ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                </button>
+          <div className="space-y-4 p-5 rounded-xl bg-zinc-950 border border-zinc-800">
+            <div className="space-y-3">
+              <div>
+                <span className="text-xs font-semibold text-zinc-100 block">
+                  Step 1: Scan QR Code with Authenticator App
+                </span>
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  Scan this QR code using Google Authenticator, Authy, 1Password, or Apple Passwords:
+                </p>
               </div>
+
+              {mfaData?.qrDataUrl ? (
+                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 p-3 rounded-xl bg-zinc-900/50 border border-zinc-800/80">
+                  <div className="bg-white p-2.5 rounded-xl shadow-lg border border-zinc-700 shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={mfaData.qrDataUrl}
+                      alt="TOTP Setup QR Code"
+                      className="w-40 h-40 object-contain"
+                    />
+                  </div>
+                  <div className="space-y-2 text-xs flex-1 w-full">
+                    <span className="text-[11px] text-zinc-400 font-medium block">
+                      Manual Secret Key:
+                    </span>
+                    <div className="flex items-center gap-2 font-mono text-xs">
+                      <code className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-amber-400 tracking-wider select-all flex-1 break-all">
+                        {mfaData?.secret || "Generating secret..."}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={handleCopySecret}
+                        className="p-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors cursor-pointer shrink-0"
+                        title="Copy secret key"
+                      >
+                        {copiedSecret ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-zinc-500">
+                      Issuer: <strong className="text-zinc-400">Edclipse Admin</strong> • Algorithm: SHA-1 • 6 Digits
+                    </p>
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={handleResetSecret}
+                        disabled={isSubmittingMfa}
+                        className="text-[11px] text-zinc-500 hover:text-zinc-300 underline transition-colors cursor-pointer"
+                      >
+                        Generate new secret key
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-6 text-center rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-500 text-xs">
+                  Loading QR Code...
+                </div>
+              )}
             </div>
 
-            <form onSubmit={handleEnableMfa} className="space-y-2 pt-2 border-t border-zinc-800">
+            <form onSubmit={handleEnableMfa} className="space-y-2 pt-3 border-t border-zinc-800">
               <span className="text-xs font-semibold text-zinc-200 block">
                 Step 2: Verify 6-Digit Code
               </span>
