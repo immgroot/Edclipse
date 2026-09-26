@@ -44,6 +44,7 @@ interface VideoPlayerProps {
   attachments?: AttachmentData[];
   userEmail?: string | null;
   userId?: string | null;
+  watermarkEnabled?: boolean;
 }
 
 export function VideoPlayer({
@@ -62,6 +63,7 @@ export function VideoPlayer({
   attachments = [],
   userEmail,
   userId,
+  watermarkEnabled = true,
 }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -562,9 +564,6 @@ export function VideoPlayer({
           : "aspect-video rounded-xl border border-zinc-800"
       }`}
     >
-      {/* Dynamic Drifting Anti-Piracy Watermark */}
-      <VideoWatermark email={userEmail} userId={userId} />
-
       {/* 1. Invalid Source Error State */}
       {(!resolved.isValid || hasError) && (
         <div className="flex flex-col items-center justify-center p-8 text-center bg-zinc-950/90 text-zinc-300 w-full h-full">
@@ -1197,6 +1196,8 @@ export function VideoPlayer({
           </div>
         </div>
       )}
+      {/* Dynamic Drifting Anti-Piracy Watermark (Layered over custom HTML5 and Google Drive wrapper in both standard & fullscreen) */}
+      <VideoWatermark email={userEmail} userId={userId} enabled={watermarkEnabled} />
     </div>
   );
 }

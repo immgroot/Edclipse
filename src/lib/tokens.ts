@@ -41,7 +41,7 @@ export async function createVerificationToken(userId: string): Promise<{
 
 export type TokenVerificationResult =
   | { success: true; user: any }
-  | { success: false; reason: "INVALID_TOKEN" | "ALREADY_USED" | "EXPIRED" };
+  | { success: false; reason: "INVALID_TOKEN" | "ALREADY_USED" | "EXPIRED"; user?: any };
 
 export async function verifyEmailToken(rawToken: string): Promise<TokenVerificationResult> {
   if (!rawToken || typeof rawToken !== "string" || rawToken.length < 16) {
@@ -60,7 +60,7 @@ export async function verifyEmailToken(rawToken: string): Promise<TokenVerificat
   }
 
   if (tokenRecord.usedAt) {
-    return { success: false, reason: "ALREADY_USED" };
+    return { success: false, reason: "ALREADY_USED", user: tokenRecord.user };
   }
 
   if (new Date(tokenRecord.expiresAt) < new Date()) {

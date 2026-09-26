@@ -8,6 +8,7 @@ const PUBLIC_ROUTES = [
   "/register",
   "/pending-approval",
   "/verify-email",
+  "/account-status",
 ];
 
 export function SessionMonitor() {

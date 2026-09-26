@@ -9,15 +9,15 @@ interface VideoWatermarkProps {
 }
 
 /**
- * Masks an email for safe watermarking (e.g. "xciel.99@gmail.com" -> "xc***@gmail.com")
+ * Masks an email for safe watermarking (e.g. "paul.smith@gmail.com" -> "pa***@gmail.com")
  */
 function maskEmail(email?: string | null): string {
-  if (!email || !email.includes("@")) return "ED-STUDENT";
+  if (!email || !email.includes("@")) return "student@edclipse.com";
   const [name, domain] = email.split("@");
   if (name.length <= 2) {
     return `${name}***@${domain}`;
   }
-  return `${name.slice(0, 2)}***${name.slice(-1)}@${domain}`;
+  return `${name.slice(0, 2)}***@${domain}`;
 }
 
 const POSITIONS = [
@@ -51,17 +51,22 @@ export function VideoWatermark({
   if (!enabled) return null;
 
   const masked = maskEmail(email);
-  const shortId = userId ? `ED-${userId.slice(-5).toUpperCase()}` : "ED-LEARNER";
+  // Short ID format: USR-8F21
+  const shortId = userId
+    ? `USR-${userId.replace(/[^a-zA-Z0-9]/g, "").slice(-4).toUpperCase()}`
+    : "USR-STUDENT";
 
   return (
     <div
-      className={`absolute z-30 pointer-events-none select-none transition-all duration-1000 ease-in-out ${POSITIONS[posIndex]}`}
+      className={`absolute z-40 pointer-events-none select-none transition-all duration-1000 ease-in-out ${POSITIONS[posIndex]}`}
       aria-hidden="true"
     >
-      <div className="flex items-center gap-2 px-2.5 py-1 rounded bg-black/20 backdrop-blur-[1px] border border-white/5 text-[11px] font-mono tracking-wider text-white/20">
+      <div className="flex items-center gap-2 px-3 py-1 rounded bg-black/40 backdrop-blur-[2px] border border-white/10 text-[11px] font-mono tracking-wider text-white/35 shadow-sm">
+        <span className="font-semibold text-white/45">Edclipse</span>
+        <span className="text-white/20">•</span>
         <span>{masked}</span>
-        <span className="text-white/10">•</span>
-        <span>{shortId}</span>
+        <span className="text-white/20">•</span>
+        <span className="font-semibold">{shortId}</span>
       </div>
     </div>
   );
