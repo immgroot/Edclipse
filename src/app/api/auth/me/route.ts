@@ -8,7 +8,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { user: authUser, error } = await requireAuthenticatedUser();
+  const { user: authUser, error, revokeReason, newSignInContext } = await requireAuthenticatedUser();
 
   if (error || !authUser) {
     return NextResponse.json(
@@ -16,6 +16,9 @@ export async function GET() {
         authenticated: false,
         error: error || "UNAUTHENTICATED",
         sessionExpired: error === "SESSION_EXPIRED",
+        sessionRevoked: error === "SESSION_REVOKED",
+        revokeReason,
+        newSignInContext,
       },
       {
         status: 401,
@@ -50,6 +53,8 @@ export async function GET() {
         referredByCode: user.referredByCode,
         loyaltyPoints: user.loyaltyPoints || 0,
         walletBalanceMinor: user.walletBalanceMinor || 0,
+        mfaEnabled: Boolean((user as any).mfaEnabled),
+        devicePolicy: (user as any).devicePolicy || "SINGLE_DEVICE",
         trial: {
           used: Boolean(user.trialUsed),
           courseId: user.trialCourseId || null,

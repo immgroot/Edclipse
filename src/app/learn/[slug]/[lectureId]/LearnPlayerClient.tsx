@@ -290,7 +290,7 @@ export function LearnPlayerClient({
           {/* Left Column: Video & Tabs area */}
           <div className="flex-1 flex flex-col min-w-0">
             {/* Video Player Container */}
-            <div className="w-full bg-black/95 p-2 sm:p-4 lg:p-6 flex justify-center">
+            <div className="w-full bg-black/95 p-0 sm:p-3 lg:p-6 flex justify-center">
               <div className="w-full max-w-5xl">
                 <VideoPlayer
                   key={currentLecture.id}
@@ -343,87 +343,94 @@ export function LearnPlayerClient({
             </div>
 
             {/* Lecture Controls & Metadata Header */}
-            <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+            <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-800">
-                <div className="space-y-1">
+                <div className="space-y-1 min-w-0">
                   <span className="text-xs font-mono text-violet-400">
                     {currentItem?.sectionTitle}
                   </span>
-                  <h1 className="text-lg sm:text-xl font-bold text-zinc-100">
+                  <h1 className="text-lg sm:text-xl font-bold text-zinc-100 break-words">
                     {currentLecture.title}
                   </h1>
                 </div>
 
                 {/* Action Buttons: Mark as Done, Prev, Bookmark, Next */}
-                <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                  {/* ONE-WAY Mark as Done Button */}
-                  <button
-                    type="button"
-                    onClick={handleMarkLectureDone}
-                    disabled={isLectureDone}
-                    className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border transition-all ${
-                      isLectureDone
-                        ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 cursor-default"
-                        : "bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200 active:scale-95 cursor-pointer"
-                    }`}
-                    title={
-                      isLectureDone
-                        ? "Lecture is marked as completed (Permanent)"
-                        : "Mark this lecture as completed"
-                    }
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>{isLectureDone ? "✓ Completed" : "Mark as Done"}</span>
-                  </button>
-
-                  <button
-                    onClick={handlePrevLecture}
-                    disabled={!prevLecture}
-                    className="flex items-center gap-1 px-3 py-2 text-xs font-medium text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 rounded-lg transition-colors disabled:opacity-30 disabled:pointer-events-none"
-                    title={prevLecture ? `Previous: ${prevLecture.title}` : "First lecture"}
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                    <span className="hidden sm:inline">Previous</span>
-                  </button>
-
-                  <button
-                    onClick={handleToggleBookmark}
-                    disabled={isTogglingBookmark}
-                    className={`flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border transition-colors ${
-                      isBookmarked
-                        ? "bg-amber-950/40 border-amber-600/40 text-amber-300 hover:bg-amber-950/60"
-                        : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200"
-                    }`}
-                    title={isBookmarked ? "Remove bookmark" : "Bookmark this lecture"}
-                  >
-                    <Bookmark
-                      className={`w-3.5 h-3.5 ${
-                        isBookmarked ? "fill-amber-400 text-amber-400" : ""
+                {/* On mobile: 2 neat rows with 42px touch targets. On desktop: clean inline flex row */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
+                  <div className="flex items-center gap-2 flex-1 sm:flex-none">
+                    {/* ONE-WAY Mark as Done Button */}
+                    <button
+                      type="button"
+                      onClick={handleMarkLectureDone}
+                      disabled={isLectureDone}
+                      className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-3.5 py-2.5 min-h-[42px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-all ${
+                        isLectureDone
+                          ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 cursor-default"
+                          : "bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200 active:scale-95 cursor-pointer shadow-sm"
                       }`}
-                    />
-                    <span className="hidden sm:inline">
-                      {isBookmarked ? "Bookmarked" : "Bookmark"}
-                    </span>
-                  </button>
+                      title={
+                        isLectureDone
+                          ? "Lecture is marked as completed (Permanent)"
+                          : "Mark this lecture as completed"
+                      }
+                    >
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>{isLectureDone ? "✓ Completed" : "Mark as Done"}</span>
+                    </button>
 
-                  <button
-                    onClick={handleNextLecture}
-                    disabled={!nextLecture}
-                    className="flex items-center gap-1 px-3 py-2 text-xs font-medium text-white bg-violet-600 hover:bg-violet-500 rounded-lg shadow-md transition-colors disabled:opacity-30 disabled:pointer-events-none"
-                    title={nextLecture ? `Next: ${nextLecture.title}` : "Course finished"}
-                  >
-                    <span>Next</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+                    {/* Bookmark Button */}
+                    <button
+                      onClick={handleToggleBookmark}
+                      disabled={isTogglingBookmark}
+                      className={`flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-colors ${
+                        isBookmarked
+                          ? "bg-amber-950/40 border-amber-600/40 text-amber-300 hover:bg-amber-950/60"
+                          : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                      }`}
+                      title={isBookmarked ? "Remove bookmark" : "Bookmark this lecture"}
+                      aria-label={isBookmarked ? "Remove bookmark" : "Bookmark lecture"}
+                    >
+                      <Bookmark
+                        className={`w-4 h-4 ${
+                          isBookmarked ? "fill-amber-400 text-amber-400" : ""
+                        }`}
+                      />
+                      <span>{isBookmarked ? "Saved" : "Save"}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-1 sm:flex-none">
+                    {/* Previous Button */}
+                    <button
+                      onClick={handlePrevLecture}
+                      disabled={!prevLecture}
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] sm:min-h-[36px] text-xs font-medium text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 rounded-lg transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                      title={prevLecture ? `Previous: ${prevLecture.title}` : "First lecture"}
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      <span>Previous</span>
+                    </button>
+
+                    {/* Next Button */}
+                    <button
+                      onClick={handleNextLecture}
+                      disabled={!nextLecture}
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[42px] sm:min-h-[36px] text-xs font-medium text-white bg-violet-600 hover:bg-violet-500 rounded-lg shadow-md transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                      title={nextLecture ? `Next: ${nextLecture.title}` : "Course finished"}
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
             {/* Below-Player Content Tabs */}
             <div className="space-y-6">
-              <div className="flex items-center gap-2 border-b border-zinc-800 pb-2">
+              <div className="flex items-center gap-2 border-b border-zinc-800 pb-2 overflow-x-auto no-scrollbar scroll-smooth">
                 <button
                   onClick={() => setActiveTab("overview")}
-                  className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                  className={`flex items-center gap-2 px-3 py-2 sm:py-1.5 text-xs font-medium rounded-lg shrink-0 transition-colors ${
                     activeTab === "overview"
                       ? "bg-zinc-800 text-zinc-100 font-semibold"
                       : "text-zinc-400 hover:text-zinc-200"
@@ -435,7 +442,7 @@ export function LearnPlayerClient({
 
                 <button
                   onClick={() => setActiveTab("notes")}
-                  className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                  className={`flex items-center gap-2 px-3 py-2 sm:py-1.5 text-xs font-medium rounded-lg shrink-0 transition-colors ${
                     activeTab === "notes"
                       ? "bg-zinc-800 text-zinc-100 font-semibold"
                       : "text-zinc-400 hover:text-zinc-200"
@@ -447,7 +454,7 @@ export function LearnPlayerClient({
 
                 <button
                   onClick={() => setActiveTab("shortcuts")}
-                  className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                  className={`flex items-center gap-2 px-3 py-2 sm:py-1.5 text-xs font-medium rounded-lg shrink-0 transition-colors ${
                     activeTab === "shortcuts"
                       ? "bg-zinc-800 text-zinc-100 font-semibold"
                       : "text-zinc-400 hover:text-zinc-200"

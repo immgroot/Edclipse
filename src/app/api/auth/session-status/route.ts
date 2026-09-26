@@ -18,6 +18,36 @@ export async function GET() {
       );
     }
 
+    // 0. Server-Authoritative Session Validation
+    if (session.sessionId) {
+      const { validateServerSession } = await import("@/lib/session");
+      const val = await validateServerSession(session.sessionId, session.sessionToken);
+
+      if (!val.valid) {
+        if (val.error === "SESSION_REVOKED") {
+          return NextResponse.json(
+            {
+              authenticated: false,
+              reason: val.revokeReason === "REPLACED_BY_NEW_LOGIN" ? "session_replaced" : "session_revoked",
+              code: val.revokeReason === "REPLACED_BY_NEW_LOGIN" ? "SESSION_REPLACED" : "SESSION_REVOKED",
+              details: val.revokeReason,
+              newSignInContext: val.newSignInContext,
+            },
+            { status: 200, headers: { "Cache-Control": "no-store, max-age=0" } }
+          );
+        }
+
+        return NextResponse.json(
+          {
+            authenticated: false,
+            reason: "session_expired",
+            code: "SESSION_EXPIRED",
+          },
+          { status: 200, headers: { "Cache-Control": "no-store, max-age=0" } }
+        );
+      }
+    }
+
     const user = await prisma.user.findUnique({
       where: { id: session.userId },
       select: {
@@ -35,15 +65,15 @@ export async function GET() {
 
     if (!user) {
       return NextResponse.json(
-        { authenticated: false, reason: "account_disabled" },
+        { authenticated: false, reason: "account_disabled", code: "ACCOUNT_DISABLED" },
         { status: 200, headers: { "Cache-Control": "no-store, max-age=0" } }
       );
     }
 
-    // 1. Session Version Invalidation (Force logout or new login on another device)
+    // 1. Session Version Invalidation (Legacy check & admin force logout)
     if (user.sessionVersion !== session.sessionVersion) {
       return NextResponse.json(
-        { authenticated: false, reason: "forced_logout" },
+        { authenticated: false, reason: "forced_logout", code: "SESSION_EXPIRED" },
         { status: 200, headers: { "Cache-Control": "no-store, max-age=0" } }
       );
     }

@@ -131,6 +131,15 @@ export async function POST(req: Request) {
           );
         }
 
+        // Rate limit MFA code attempts: max 5 per minute per user
+        const mfaRl = await rateLimit(`mfa-login:${user.id}`, RATE_LIMIT_CONFIGS.mfa);
+        if (!mfaRl.success) {
+          return NextResponse.json(
+            { error: "Too many two-factor authentication attempts. Please wait a minute." },
+            { status: 429 }
+          );
+        }
+
         const isValidMfa = verifyTotpToken(user.mfaSecret, totpCode);
         if (!isValidMfa) {
           return NextResponse.json(
@@ -140,14 +149,20 @@ export async function POST(req: Request) {
         }
       }
 
-      // 4. Single Active Session Enforcement:
-      // Increment sessionVersion so any previous active session becomes invalid immediately
+      // 4. Server-Authoritative UserSession & Multi-Device Policy:
+      const { createServerSession } = await import("@/lib/session");
+      const serverSession = await createServerSession(user.id, req);
+
+      const userUpdateData: any = {
+        lastLoginAt: new Date(),
+      };
+      if (user.devicePolicy !== "TWO_DEVICES") {
+        userUpdateData.sessionVersion = { increment: 1 };
+      }
+
       const updatedUser = await prisma.user.update({
         where: { id: user.id },
-        data: {
-          sessionVersion: { increment: 1 },
-          lastLoginAt: new Date(),
-        },
+        data: userUpdateData,
       });
 
       // Record login action in history
@@ -159,7 +174,7 @@ export async function POST(req: Request) {
         },
       });
 
-      // 5. Set secure HTTP-only cookie with new sessionVersion
+      // 5. Set secure HTTP-only cookie with new session details
       await setSessionCookie({
         userId: updatedUser.id,
         email: updatedUser.email,
@@ -167,6 +182,8 @@ export async function POST(req: Request) {
         name: updatedUser.name || (updatedUser.role === "ADMIN" ? "Administrator" : "Student"),
         status: updatedUser.status as any,
         sessionVersion: updatedUser.sessionVersion,
+        sessionId: serverSession.sessionId,
+        sessionToken: serverSession.sessionToken,
       });
 
       const redirectTo = updatedUser.role === "ADMIN" ? "/admin" : "/";
