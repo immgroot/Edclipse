@@ -26,6 +26,7 @@ import {
   Wallet,
   ArrowDownLeft,
   ArrowUpRight,
+  Zap,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 
@@ -75,6 +76,26 @@ interface UserDetail {
     isActive: boolean;
     isUnlimited: boolean;
     daysRemaining: number;
+    planName?: string;
+    isFreeTier?: boolean;
+  };
+  accessTier?: "FREE_TIER" | "PAID_MEMBERSHIP" | "UNLIMITED";
+  hasActiveMembership?: boolean;
+  planName?: string;
+  trial?: {
+    status: "AVAILABLE" | "ACTIVE" | "EXPIRED";
+    used: boolean;
+    allowanceUsed: number;
+    allowanceTotal: number;
+    allowanceFormatted: string;
+    courseId?: string | null;
+    courseTitle?: string;
+    courseSlug?: string | null;
+    startedAt?: string | null;
+    expiresAt?: string | null;
+    isTrialActive: boolean;
+    isTrialExpired: boolean;
+    timeRemainingFormatted?: string | null;
   };
   referralCode?: string | null;
   referredByCode?: string | null;
@@ -804,124 +825,234 @@ export default function AdminUserDetailPage() {
 
       {/* Grid: Membership Manager & Allowance Manager */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* 1. Membership Duration Manager */}
+        {/* 1. Membership Duration & Access Tier Manager */}
+        {(() => {
+          const isFreeTier = user.accessTier === "FREE_TIER" || (!isMembershipActive && !isUnlimited && !user.membershipExpiresAt);
+
+          return (
+            <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
+                <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
+                  <Clock className="w-4 h-4" />
+                  <span>Platform Access &amp; Membership</span>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-semibold font-mono ${
+                    isUnlimited
+                      ? "bg-violet-950/60 text-violet-400 border border-violet-800/40"
+                      : isMembershipActive
+                      ? "bg-emerald-950/60 text-emerald-400 border border-emerald-800/40"
+                      : isFreeTier
+                      ? "bg-zinc-800 text-zinc-300 border border-zinc-700"
+                      : "bg-rose-950/60 text-rose-400 border border-rose-800/40"
+                  }`}
+                >
+                  {isUnlimited
+                    ? "UNLIMITED"
+                    : isMembershipActive
+                    ? `${daysRemaining} DAYS LEFT`
+                    : isFreeTier
+                    ? "FREE TIER"
+                    : "EXPIRED"}
+                </span>
+              </div>
+
+              <div className="space-y-1.5 text-xs">
+                <div className="flex justify-between text-zinc-400">
+                  <span>Account Status:</span>
+                  <span className={`font-semibold uppercase ${
+                    user.status === "ACTIVE" ? "text-emerald-400" : "text-amber-400"
+                  }`}>
+                    {user.status}
+                  </span>
+                </div>
+                <div className="flex justify-between text-zinc-400">
+                  <span>Access Tier:</span>
+                  <span className="font-semibold text-zinc-200">
+                    {isUnlimited ? "Unlimited Access" : isMembershipActive ? "Paid Membership" : "Free Tier"}
+                  </span>
+                </div>
+                <div className="flex justify-between text-zinc-400">
+                  <span>Membership:</span>
+                  <span className="font-semibold text-zinc-200">
+                    {isUnlimited ? "Unlimited" : isMembershipActive ? "Active" : "None"}
+                  </span>
+                </div>
+                <div className="flex justify-between text-zinc-400">
+                  <span>Active Plan:</span>
+                  <span className="font-semibold text-violet-300">
+                    {user.planName || user.activeSubscription?.offerName || (isFreeTier ? "None (Free Tier)" : isUnlimited ? "Unlimited Access" : "Standard Membership")}
+                  </span>
+                </div>
+                <div className="flex justify-between text-zinc-400">
+                  <span>Expiration Date:</span>
+                  <span className="font-mono text-zinc-200">
+                    {isUnlimited
+                      ? "No expiry (Unlimited)"
+                      : isMembershipActive && user.membershipExpiresAt
+                      ? new Date(user.membershipExpiresAt).toLocaleDateString()
+                      : isFreeTier
+                      ? "Permanent Platform Access"
+                      : user.membershipExpiresAt
+                      ? new Date(user.membershipExpiresAt).toLocaleDateString()
+                      : "Not set / Expired"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Extend or Grant Buttons */}
+              <div className="space-y-2 pt-2 border-t border-zinc-800/60">
+                <span className="text-[11px] font-medium text-zinc-400 block">
+                  {isFreeTier ? "Grant Paid Membership Duration:" : "Quick Extension:"}
+                </span>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <button
+                    onClick={() => handleMembershipAction("EXTEND", { days: 30 })}
+                    className="py-1.5 px-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
+                  >
+                    +30 Days
+                  </button>
+                  <button
+                    onClick={() => handleMembershipAction("EXTEND", { days: 45 })}
+                    className="py-1.5 px-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
+                  >
+                    +45 Days
+                  </button>
+                  <button
+                    onClick={() => handleMembershipAction("EXTEND", { days: 90 })}
+                    className="py-1.5 px-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
+                  >
+                    +90 Days
+                  </button>
+                </div>
+              </div>
+
+              {/* Custom Date & Unlimited Controls */}
+              <div className="space-y-3 pt-2 border-t border-zinc-800/60">
+                <div className="flex gap-2 text-xs">
+                  <input
+                    type="date"
+                    value={customExpiryDate}
+                    onChange={(e) => setCustomExpiryDate(e.target.value)}
+                    className="flex-1 bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-zinc-200"
+                  />
+                  <button
+                    onClick={() => {
+                      if (customExpiryDate) {
+                        handleMembershipAction("SET_DATE", {
+                          customDate: customExpiryDate,
+                        });
+                      }
+                    }}
+                    disabled={!customExpiryDate}
+                    className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-zinc-950 font-bold rounded-lg cursor-pointer transition-colors"
+                  >
+                    Set Date
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                  <button
+                    onClick={() => handleMembershipAction("MAKE_UNLIMITED")}
+                    className="flex-1 py-1.5 px-2 bg-violet-950/40 hover:bg-violet-900/60 text-violet-300 border border-violet-800/40 rounded-lg font-medium transition-colors cursor-pointer"
+                  >
+                    Make Unlimited Access
+                  </button>
+                  {isMembershipActive && (
+                    <button
+                      onClick={() => handleMembershipAction("EXPIRE_NOW")}
+                      className="py-1.5 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
+                    >
+                      Expire Now
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* 2. One-Time 24-Hour Trial Card */}
         <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-5">
           <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
             <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
-              <Clock className="w-4 h-4" />
-              <span>Platform Membership</span>
+              <Zap className="w-4 h-4" />
+              <span>One-Time 24-Hour Free Trial</span>
             </div>
             <span
               className={`px-2 py-0.5 rounded text-[10px] font-semibold font-mono ${
-                isUnlimited
-                  ? "bg-violet-950/60 text-violet-400 border border-violet-800/40"
-                  : isMembershipActive
-                  ? "bg-emerald-950/60 text-emerald-400 border border-emerald-800/40"
-                  : "bg-rose-950/60 text-rose-400 border border-rose-800/40"
+                user.trial?.status === "ACTIVE"
+                  ? "bg-amber-950/60 text-amber-400 border border-amber-800/40 animate-pulse"
+                  : user.trial?.status === "EXPIRED"
+                  ? "bg-zinc-800 text-zinc-400 border border-zinc-700"
+                  : "bg-emerald-950/60 text-emerald-400 border border-emerald-800/40"
               }`}
             >
-              {isUnlimited
-                ? "UNLIMITED"
-                : isMembershipActive
-                ? `${daysRemaining} DAYS LEFT`
-                : "EXPIRED"}
+              {user.trial?.status === "ACTIVE"
+                ? "TRIAL ACTIVE"
+                : user.trial?.status === "EXPIRED"
+                ? "TRIAL EXPIRED"
+                : "TRIAL AVAILABLE"}
             </span>
           </div>
 
-          <div className="space-y-1 text-xs">
+          <div className="space-y-2 text-xs">
             <div className="flex justify-between text-zinc-400">
-              <span>Status:</span>
-              <span className="font-semibold text-zinc-200">
-                {isUnlimited
-                  ? "Permanent / Unlimited"
-                  : isMembershipActive
-                  ? "Active"
-                  : "Expired / Inactive"}
+              <span>Trial Status:</span>
+              <span className={`font-semibold ${
+                user.trial?.status === "ACTIVE"
+                  ? "text-amber-400"
+                  : user.trial?.status === "AVAILABLE"
+                  ? "text-emerald-400"
+                  : "text-zinc-400"
+              }`}>
+                {user.trial?.status || "AVAILABLE"}
               </span>
             </div>
             <div className="flex justify-between text-zinc-400">
-              <span>Active Plan:</span>
-              <span className="font-semibold text-violet-300">
-                {user.activeSubscription?.offerName || "Standard Membership"}
+              <span>Trial Allowance:</span>
+              <span className="font-mono font-semibold text-zinc-200">
+                {user.trial?.allowanceFormatted || (user.trial?.used ? "1 / 1 used" : "0 / 1 used")}
               </span>
             </div>
             <div className="flex justify-between text-zinc-400">
-              <span>Expiration Date:</span>
+              <span>Trial Course:</span>
+              <span className="font-semibold text-violet-300 truncate max-w-[220px]" title={user.trial?.courseTitle || "Not Selected"}>
+                {user.trial?.courseTitle || (user.trial?.used ? "Course Selected" : "NOT SELECTED")}
+              </span>
+            </div>
+            <div className="flex justify-between text-zinc-400">
+              <span>Trial Start:</span>
               <span className="font-mono text-zinc-200">
-                {isUnlimited
-                  ? "No expiry (Unlimited)"
-                  : user.membershipExpiresAt
-                  ? new Date(user.membershipExpiresAt).toLocaleDateString()
-                  : "Not set / Expired"}
+                {user.trial?.startedAt
+                  ? new Date(user.trial.startedAt).toLocaleString()
+                  : "NOT STARTED"}
               </span>
             </div>
-          </div>
-
-          {/* Quick Extend Buttons */}
-          <div className="space-y-2 pt-2 border-t border-zinc-800/60">
-            <span className="text-[11px] font-medium text-zinc-400 block">
-              Quick Extension:
-            </span>
-            <div className="grid grid-cols-3 gap-2 text-xs">
-              <button
-                onClick={() => handleMembershipAction("EXTEND", { days: 30 })}
-                className="py-1.5 px-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
-              >
-                +30 Days
-              </button>
-              <button
-                onClick={() => handleMembershipAction("EXTEND", { days: 45 })}
-                className="py-1.5 px-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
-              >
-                +45 Days
-              </button>
-              <button
-                onClick={() => handleMembershipAction("EXTEND", { days: 90 })}
-                className="py-1.5 px-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
-              >
-                +90 Days
-              </button>
+            <div className="flex justify-between text-zinc-400">
+              <span>Trial Expiration:</span>
+              <span className="font-mono text-zinc-200">
+                {user.trial?.expiresAt
+                  ? new Date(user.trial.expiresAt).toLocaleString()
+                  : "STARTS AFTER COURSE SELECTION"}
+              </span>
             </div>
-          </div>
-
-          {/* Custom Date & Unlimited Controls */}
-          <div className="space-y-3 pt-2 border-t border-zinc-800/60">
-            <div className="flex gap-2 text-xs">
-              <input
-                type="date"
-                value={customExpiryDate}
-                onChange={(e) => setCustomExpiryDate(e.target.value)}
-                className="flex-1 bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-zinc-200"
-              />
-              <button
-                onClick={() => {
-                  if (customExpiryDate) {
-                    handleMembershipAction("SET_DATE", {
-                      customDate: customExpiryDate,
-                    });
-                  }
-                }}
-                disabled={!customExpiryDate}
-                className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-zinc-950 font-bold rounded-lg cursor-pointer transition-colors"
-              >
-                Set Date
-              </button>
-            </div>
-
-            <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-              <button
-                onClick={() => handleMembershipAction("MAKE_UNLIMITED")}
-                className="flex-1 py-1.5 px-2 bg-violet-950/40 hover:bg-violet-900/60 text-violet-300 border border-violet-800/40 rounded-lg font-medium transition-colors cursor-pointer"
-              >
-                Make Unlimited Access
-              </button>
-              <button
-                onClick={() => handleMembershipAction("EXPIRE_NOW")}
-                className="py-1.5 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
-              >
-                Expire Now
-              </button>
-            </div>
+            {user.trial?.isTrialActive && (
+              <div className="flex justify-between text-zinc-400 pt-1 border-t border-zinc-800/40">
+                <span className="text-amber-400 font-semibold">Time Remaining:</span>
+                <span className="font-mono font-bold text-amber-300">
+                  {user.trial?.timeRemainingFormatted || "Under 24h"}
+                </span>
+              </div>
+            )}
+            {user.trial?.isTrialExpired && (
+              <div className="flex justify-between text-zinc-400 pt-1 border-t border-zinc-800/40">
+                <span className="text-zinc-500 font-semibold">Expired:</span>
+                <span className="font-mono text-zinc-400">
+                  {user.trial?.expiresAt ? new Date(user.trial.expiresAt).toLocaleString() : "Yes"}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -935,7 +1066,9 @@ export default function AdminUserDetailPage() {
                 <span>Free Course Allowance</span>
               </div>
               <span className="font-mono text-xs text-zinc-300">
-                {user.freeCoursesUsed} / {user.freeCourseAllowance} used
+                {user.accessTier === "FREE_TIER" && !user.freeCourseAllowance
+                  ? "0 / 0 (Free Tier • No active subscription)"
+                  : `${user.freeCoursesUsed} / ${user.freeCourseAllowance} used`}
               </span>
             </div>
 

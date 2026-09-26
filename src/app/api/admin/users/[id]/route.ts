@@ -112,9 +112,75 @@ export async function GET(
 
   const membership = subData ? subData.membership : checkMembershipActive(targetUser);
 
+  const now = new Date();
+  let trialCourse = null;
+  if (targetUser.trialCourseId) {
+    trialCourse = await prisma.course.findUnique({
+      where: { id: targetUser.trialCourseId },
+      select: { id: true, title: true, slug: true, thumbnailUrl: true },
+    });
+  }
+
+  const hasActiveMembership =
+    targetUser.membershipType === "UNLIMITED" ||
+    Boolean(targetUser.membershipExpiresAt && targetUser.membershipExpiresAt > now);
+
+  const accessTier =
+    targetUser.membershipType === "UNLIMITED"
+      ? "UNLIMITED"
+      : hasActiveMembership
+      ? "PAID_MEMBERSHIP"
+      : "FREE_TIER";
+
+  const isTrialActive = Boolean(targetUser.trialUsed && targetUser.trialExpiresAt && targetUser.trialExpiresAt > now);
+  const isTrialExpired = Boolean(targetUser.trialUsed && targetUser.trialExpiresAt && targetUser.trialExpiresAt <= now);
+  const trialStatus = !targetUser.trialUsed
+    ? "AVAILABLE"
+    : isTrialActive
+    ? "ACTIVE"
+    : "EXPIRED";
+
+  let trialTimeRemainingFormatted: string | null = null;
+  if (isTrialActive && targetUser.trialExpiresAt) {
+    const diffMs = targetUser.trialExpiresAt.getTime() - now.getTime();
+    const hours = Math.floor(diffMs / (1000 * 60 * 60));
+    const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+    trialTimeRemainingFormatted = `${hours}h ${minutes}m`;
+  } else if (isTrialExpired) {
+    trialTimeRemainingFormatted = "Expired";
+  }
+
+  const trialData = {
+    status: trialStatus,
+    used: targetUser.trialUsed,
+    allowanceUsed: targetUser.trialUsed ? 1 : 0,
+    allowanceTotal: 1,
+    allowanceFormatted: targetUser.trialUsed ? "1 / 1 used" : "0 / 1 used",
+    courseId: targetUser.trialCourseId,
+    courseTitle: trialCourse?.title || (targetUser.trialUsed ? "Course Not Found" : "Not Selected"),
+    courseSlug: trialCourse?.slug || null,
+    startedAt: targetUser.trialStartedAt,
+    expiresAt: targetUser.trialExpiresAt,
+    isTrialActive,
+    isTrialExpired,
+    timeRemainingFormatted: trialTimeRemainingFormatted,
+  };
+
+  const planName = subData?.activeSubscription
+    ? (subData.activeSubscription.offerNameSnapshot || "Membership")
+    : targetUser.membershipType === "UNLIMITED"
+    ? "Unlimited Access"
+    : hasActiveMembership
+    ? "Standard Membership"
+    : "None (Free Tier)";
+
   return NextResponse.json({
     user: {
       ...targetUser,
+      accessTier,
+      hasActiveMembership,
+      trial: trialData,
+      planName,
       enrollments: enrichedEnrollments,
       subscriptionPeriods: targetUser.subscriptionPeriods,
       loyaltyTransactions: targetUser.loyaltyTransactions,
@@ -122,7 +188,11 @@ export async function GET(
       freeCourseAllowance: totalAllowance,
       freeCoursesUsed: freeUsed,
       freeCoursesRemaining: freeRemaining,
-      membership,
+      membership: {
+        ...membership,
+        planName,
+        isFreeTier: accessTier === "FREE_TIER",
+      },
       membershipDetails: membership,
     },
   });

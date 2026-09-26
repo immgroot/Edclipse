@@ -58,6 +58,9 @@ export async function PUT(req: Request) {
       defaultPlaybackSpeed,
       autoplayNext,
       videoWatermarkEnabled,
+      discordSupportUrl,
+      paymentInstructions,
+      paymentTicketInstructions,
     } = body;
 
     const updated = await prisma.siteSetting.upsert({
@@ -70,6 +73,12 @@ export async function PUT(req: Request) {
         autoplayNext: typeof autoplayNext === "boolean" ? autoplayNext : undefined,
         videoWatermarkEnabled:
           typeof videoWatermarkEnabled === "boolean" ? videoWatermarkEnabled : undefined,
+        discordSupportUrl:
+          discordSupportUrl !== undefined ? discordSupportUrl.trim() : undefined,
+        paymentInstructions:
+          paymentInstructions !== undefined ? paymentInstructions.trim() : undefined,
+        paymentTicketInstructions:
+          paymentTicketInstructions !== undefined ? paymentTicketInstructions.trim() : undefined,
       },
       create: {
         id: "default",
@@ -79,6 +88,9 @@ export async function PUT(req: Request) {
         autoplayNext: autoplayNext !== undefined ? autoplayNext : true,
         videoWatermarkEnabled:
           videoWatermarkEnabled !== undefined ? videoWatermarkEnabled : true,
+        discordSupportUrl: discordSupportUrl || "https://discord.gg/edclipse",
+        paymentInstructions: paymentInstructions || null,
+        paymentTicketInstructions: paymentTicketInstructions || null,
       },
     });
 

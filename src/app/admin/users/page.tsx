@@ -37,6 +37,20 @@ interface AdminUserItem {
   totalCompletedLectures: number;
   lastLoginAt: string | null;
   createdAt: string;
+  // Free Tier & Trial fields
+  accessTier?: "FREE_TIER" | "PAID_MEMBERSHIP" | "UNLIMITED";
+  hasActiveMembership?: boolean;
+  trialUsed?: boolean;
+  trialStatus?: "AVAILABLE" | "ACTIVE" | "EXPIRED";
+  isTrialActive?: boolean;
+  isTrialExpired?: boolean;
+  trialAllowanceUsed?: number;
+  trialAllowanceTotal?: number;
+  trialAllowanceFormatted?: string;
+  trialCourseTitle?: string | null;
+  trialCourseSlug?: string | null;
+  trialStartedAt?: string | null;
+  trialExpiresAt?: string | null;
 }
 
 export default function AdminUsersPage() {
@@ -268,8 +282,8 @@ export default function AdminUsersPage() {
               <tr>
                 <th className="py-3.5 px-4 font-semibold">User</th>
                 <th className="py-3.5 px-4 font-semibold">Status</th>
-                <th className="py-3.5 px-4 font-semibold">Membership</th>
-                <th className="py-3.5 px-4 font-semibold">Free Allowance</th>
+                <th className="py-3.5 px-4 font-semibold">Access / Plan</th>
+                <th className="py-3.5 px-4 font-semibold">Trial / Allowance</th>
                 <th className="py-3.5 px-4 font-semibold">Enrollments</th>
                 <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
               </tr>
@@ -355,36 +369,68 @@ export default function AdminUsersPage() {
                         </span>
                       </td>
 
-                      {/* Membership */}
+                      {/* Access / Plan */}
                       <td className="py-3.5 px-4 text-zinc-300">
                         {u.membershipType === "UNLIMITED" ? (
-                          <span className="text-[11px] font-semibold text-violet-400">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/30">
                             Unlimited
                           </span>
-                        ) : u.membershipExpiresAt ? (
+                        ) : u.hasActiveMembership && u.membershipExpiresAt ? (
                           <div>
-                            <span className="font-mono text-zinc-200">
-                              {new Date(u.membershipExpiresAt) > new Date()
-                                ? `${Math.ceil(
-                                    (new Date(u.membershipExpiresAt).getTime() -
-                                      Date.now()) /
-                                      (1000 * 60 * 60 * 24)
-                                  )} days left`
-                                : "Expired"}
+                            <span className="font-mono text-emerald-400 font-medium">
+                              {Math.ceil(
+                                (new Date(u.membershipExpiresAt).getTime() - Date.now()) /
+                                  (1000 * 60 * 60 * 24)
+                              )}d left
                             </span>
                             <span className="block text-[10px] text-zinc-500">
                               until {new Date(u.membershipExpiresAt).toLocaleDateString()}
                             </span>
                           </div>
+                        ) : u.accessTier === "FREE_TIER" || (!u.hasActiveMembership && !u.membershipExpiresAt) ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 whitespace-nowrap">
+                            <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
+                            <span>Free Tier</span>
+                          </span>
                         ) : (
-                          <span className="text-zinc-500">Not set</span>
+                          <div>
+                            <span className="font-mono text-rose-400 text-[11px]">Expired</span>
+                            <span className="block text-[10px] text-zinc-500">
+                              {u.membershipExpiresAt ? new Date(u.membershipExpiresAt).toLocaleDateString() : ""}
+                            </span>
+                          </div>
                         )}
                       </td>
 
-                      {/* Free Course Allowance */}
+                      {/* Trial / Allowance */}
                       <td className="py-3.5 px-4 font-mono text-zinc-300">
                         {u.isUnlimitedFreeCourses ? (
                           <span className="text-violet-400">Unlimited</span>
+                        ) : u.accessTier === "FREE_TIER" || !u.hasActiveMembership ? (
+                          u.trialStatus === "ACTIVE" ? (
+                            <div>
+                              <span className="text-amber-400 font-semibold text-xs flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                                <span>Trial Active</span>
+                              </span>
+                              <span
+                                className="text-[10px] text-zinc-400 block truncate max-w-[130px]"
+                                title={u.trialCourseTitle || "Course Selected"}
+                              >
+                                1/1 • {u.trialCourseTitle || "Selected"}
+                              </span>
+                            </div>
+                          ) : u.trialStatus === "EXPIRED" ? (
+                            <div>
+                              <span className="text-zinc-500 font-medium text-xs">Trial Used</span>
+                              <span className="text-[10px] text-zinc-500 block">1 / 1 used</span>
+                            </div>
+                          ) : (
+                            <div>
+                              <span className="text-emerald-400 font-semibold text-xs">Available</span>
+                              <span className="text-[10px] text-zinc-400 block">0 / 1 used</span>
+                            </div>
+                          )
                         ) : (
                           <span>
                             {u.freeCoursesUsed} / {u.freeCourseAllowance} used

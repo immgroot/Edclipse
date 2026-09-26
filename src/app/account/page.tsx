@@ -27,7 +27,13 @@ import {
   Target,
   Wallet,
   CreditCard,
+  FileText,
+  Printer,
+  MessageSquare,
+  HelpCircle,
+  X,
 } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
 
 interface AccountData {
   user: {
@@ -174,6 +180,33 @@ interface WalletData {
   }>;
 }
 
+interface StudentOrder {
+  id: string;
+  orderNumber: string;
+  displayType: string;
+  isVerifiedReceipt: boolean;
+  description: string;
+  amountMinor: number;
+  amountFormatted: string;
+  currency: string;
+  purpose: string;
+  status: string;
+  paymentMethod: string;
+  durationDays?: number | null;
+  allowance?: number | null;
+  loyaltyBonus?: number | null;
+  rejectionReason?: string | null;
+  verifiedAt?: string | null;
+  rejectedAt?: string | null;
+  createdAt: string;
+}
+
+interface SiteSettingsData {
+  discordSupportUrl: string;
+  paymentInstructions: string;
+  paymentTicketInstructions: string;
+}
+
 export default function AccountPage() {
   const router = useRouter();
   const [account, setAccount] = useState<AccountData | null>(null);
@@ -181,6 +214,17 @@ export default function AccountPage() {
   const [loyaltyData, setLoyaltyData] = useState<LoyaltyData | null>(null);
   const [availableOffers, setAvailableOffers] = useState<OfferOption[]>([]);
   const [walletData, setWalletData] = useState<WalletData | null>(null);
+  const [orders, setOrders] = useState<StudentOrder[]>([]);
+  const [siteSettings, setSiteSettings] = useState<SiteSettingsData | null>(null);
+
+  // Modals state
+  const [selectedOfferForPurchase, setSelectedOfferForPurchase] = useState<OfferOption | null>(null);
+  const [isQuickPurchasing, setIsQuickPurchasing] = useState(false);
+  const [orderConfirmation, setOrderConfirmation] = useState<any | null>(null);
+  const [selectedReceiptOrder, setSelectedReceiptOrder] = useState<any | null>(null);
+  const [isLoadingReceipt, setIsLoadingReceipt] = useState(false);
+  const [copiedOrderId, setCopiedOrderId] = useState(false);
+
   const [copiedLink, setCopiedLink] = useState(false);
   const [isRedeeming, setIsRedeeming] = useState<string | null>(null);
   const [isSubscribing, setIsSubscribing] = useState<string | null>(null);
@@ -200,12 +244,14 @@ export default function AccountPage() {
 
   const loadAccountData = async () => {
     try {
-      const [meRes, coursesRes, loyaltyRes, offersRes, walletRes] = await Promise.all([
+      const [meRes, coursesRes, loyaltyRes, offersRes, walletRes, ordersRes, settingsRes] = await Promise.all([
         fetch("/api/auth/me", { cache: "no-store" }),
         fetch("/api/courses", { cache: "no-store" }),
         fetch("/api/loyalty", { cache: "no-store" }),
         fetch("/api/offers", { cache: "no-store" }),
         fetch("/api/wallet", { cache: "no-store" }).catch(() => null),
+        fetch("/api/orders", { cache: "no-store" }).catch(() => null),
+        fetch("/api/settings", { cache: "no-store" }).catch(() => null),
       ]);
 
       if (meRes.ok) {
@@ -237,6 +283,16 @@ export default function AccountPage() {
       if (walletRes && walletRes.ok) {
         const walletJson = await walletRes.json();
         setWalletData(walletJson);
+      }
+
+      if (ordersRes && ordersRes.ok) {
+        const ordersJson = await ordersRes.json();
+        setOrders(ordersJson.orders || []);
+      }
+
+      if (settingsRes && settingsRes.ok) {
+        const settingsJson = await settingsRes.json();
+        setSiteSettings(settingsJson);
       }
     } catch (err) {
       console.error("Account load error:", err);
@@ -328,6 +384,56 @@ export default function AccountPage() {
     } finally {
       setIsPurchasingOfferWithWallet(null);
     }
+  };
+
+  const handleQuickPurchase = async (offerId: string) => {
+    if (isQuickPurchasing) return;
+    try {
+      setIsQuickPurchasing(true);
+      setActionNotice(null);
+      const res = await fetch(`/api/offers/${offerId}/quick-purchase`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setActionNotice({
+          type: "error",
+          text: data.error || "Failed to create quick purchase request.",
+        });
+        return;
+      }
+
+      setSelectedOfferForPurchase(null);
+      setOrderConfirmation(data);
+      await loadAccountData();
+    } catch {
+      setActionNotice({ type: "error", text: "Network error creating quick purchase order." });
+    } finally {
+      setIsQuickPurchasing(false);
+    }
+  };
+
+  const handleViewReceipt = async (orderId: string) => {
+    try {
+      setIsLoadingReceipt(true);
+      const res = await fetch(`/api/orders/${orderId}`);
+      if (!res.ok) {
+        setActionNotice({ type: "error", text: "Failed to load order receipt details." });
+        return;
+      }
+      const data = await res.json();
+      setSelectedReceiptOrder(data);
+    } catch {
+      setActionNotice({ type: "error", text: "Network error loading receipt details." });
+    } finally {
+      setIsLoadingReceipt(false);
+    }
+  };
+
+  const handleCopyOrderId = (orderNum: string) => {
+    navigator.clipboard.writeText(orderNum);
+    setCopiedOrderId(true);
+    setTimeout(() => setCopiedOrderId(false), 2000);
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
@@ -970,6 +1076,95 @@ export default function AccountPage() {
           </div>
         </div>
 
+        {/* Payment & Order History */}
+        <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-zinc-800/80">
+            <div>
+              <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                <FileText className="w-4 h-4 text-violet-400" />
+                <span>Payment &amp; Order History</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/30 font-mono">
+                  {orders.length}
+                </span>
+              </h3>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Review your subscription requests, payment receipts, and order statuses.
+              </p>
+            </div>
+          </div>
+
+          {orders.length === 0 ? (
+            <p className="text-xs text-zinc-500 italic py-2">
+              No orders or payments recorded yet.
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-zinc-800">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-zinc-950 text-zinc-400 font-mono text-[10px] uppercase">
+                  <tr>
+                    <th className="py-2.5 px-3">Order #</th>
+                    <th className="py-2.5 px-3">Plan / Purpose</th>
+                    <th className="py-2.5 px-3">Amount</th>
+                    <th className="py-2.5 px-3">Date</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/60">
+                  {orders.map((o) => {
+                    const isReceipt = o.isVerifiedReceipt;
+                    const isRejected = o.status === "REJECTED";
+
+                    return (
+                      <tr key={o.id} className="hover:bg-zinc-900/40">
+                        <td className="py-2.5 px-3 font-mono font-bold text-amber-400">
+                          {o.orderNumber}
+                        </td>
+                        <td className="py-2.5 px-3 text-zinc-200 font-medium">
+                          {o.description}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-emerald-400">
+                          {o.amountFormatted}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-zinc-400 text-[11px]">
+                          {new Date(o.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          {isReceipt ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>VERIFIED</span>
+                            </span>
+                          ) : isRejected ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30">
+                              <AlertCircle className="w-3 h-3" />
+                              <span>REJECTED</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                              <Clock className="w-3 h-3" />
+                              <span>AWAITING PAYMENT</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <button
+                            onClick={() => handleViewReceipt(o.id)}
+                            disabled={isLoadingReceipt}
+                            className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-medium transition-colors cursor-pointer"
+                          >
+                            View Receipt / Request
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
         {/* Membership Subscription / Renewal Options */}
         {(!membership?.isActive || !user?.activeSubscription) && availableOffers.length > 0 && (
           <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
@@ -988,11 +1183,8 @@ export default function AccountPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               {availableOffers.map((offer) => {
                 const isSubbingThis = isSubscribing === offer.id;
-                const isPurchasingWalletThis = isPurchasingOfferWithWallet === offer.id;
                 const totalAllowed = offer.baseAllowance + offer.bonusAllowance;
                 const priceDollars = (offer.priceMinor || 0) / 100;
-                const walletBalance = walletData?.walletBalanceMinor ?? 0;
-                const canAffordWithWallet = offer.priceMinor > 0 && walletBalance >= offer.priceMinor;
 
                 return (
                   <div
@@ -1041,31 +1233,16 @@ export default function AccountPage() {
                     </div>
 
                     <div className="space-y-2">
-                      {offer.priceMinor > 0 && canAffordWithWallet && (
-                        <button
-                          onClick={() => handlePurchaseOfferWithWallet(offer.id, offer.name)}
-                          disabled={Boolean(isPurchasingWalletThis || isSubscribing)}
-                          className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          {isPurchasingWalletThis ? (
-                            <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                          ) : (
-                            <>
-                              <Wallet className="w-3.5 h-3.5" />
-                              <span>Pay with Wallet (${priceDollars.toFixed(2)})</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-
                       <button
-                        onClick={() => handleSubscribeOffer(offer.id, offer.name)}
-                        disabled={Boolean(isSubscribing || isPurchasingWalletThis)}
-                        className={`w-full py-2.5 px-3 rounded-xl text-xs font-semibold shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                          offer.priceMinor > 0 && canAffordWithWallet
-                            ? "bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700"
-                            : "bg-violet-600 hover:bg-violet-500 text-white shadow-violet-600/20"
-                        }`}
+                        onClick={() => {
+                          if (offer.priceMinor === 0) {
+                            handleSubscribeOffer(offer.id, offer.name);
+                          } else {
+                            setSelectedOfferForPurchase(offer);
+                          }
+                        }}
+                        disabled={Boolean(isSubscribing || isPurchasingOfferWithWallet || isQuickPurchasing)}
+                        className="w-full py-2.5 px-3 rounded-xl text-xs font-semibold shadow-md bg-violet-600 hover:bg-violet-500 text-white shadow-violet-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         {isSubbingThis ? (
                           <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -1074,17 +1251,18 @@ export default function AccountPage() {
                             <span>
                               {offer.priceMinor === 0
                                 ? `Activate ${offer.name} (Free)`
-                                : `Activate ${offer.name}`}
+                                : `Subscribe — $${priceDollars.toFixed(2)}`}
                             </span>
                             <ArrowRight className="w-3.5 h-3.5" />
                           </>
                         )}
                       </button>
 
-                      {offer.priceMinor > 0 && !canAffordWithWallet && (
-                        <p className="text-[10px] text-zinc-500 text-center">
-                          Wallet balance: {walletData?.walletBalanceFormatted || "$0.00"} (Need ${(priceDollars - (walletBalance / 100)).toFixed(2)} more)
-                        </p>
+                      {offer.priceMinor > 0 && (
+                        <div className="flex items-center justify-between text-[10px] text-zinc-500 px-1">
+                          <span>Wallet: {walletData?.walletBalanceFormatted || "$0.00"}</span>
+                          <span>Discord / Card / Crypto accepted</span>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -1308,6 +1486,379 @@ export default function AccountPage() {
             </button>
           </form>
         </div>
+
+        {/* Subscribe & Payment Choice Modal */}
+        {selectedOfferForPurchase && (
+          <Modal
+            isOpen={Boolean(selectedOfferForPurchase)}
+            onClose={() => setSelectedOfferForPurchase(null)}
+            title={`Subscribe to ${selectedOfferForPurchase.name}`}
+            maxWidth="max-w-md"
+          >
+            <div className="p-6 space-y-5">
+              {/* Offer details snapshot */}
+              <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-zinc-200">
+                    {selectedOfferForPurchase.name}
+                  </span>
+                  <span className="text-sm font-bold text-emerald-400 font-mono">
+                    ${(selectedOfferForPurchase.priceMinor / 100).toFixed(2)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-zinc-400 font-mono">
+                  <div>
+                    <span className="text-zinc-500 block text-[10px] uppercase">Duration</span>
+                    <span>{selectedOfferForPurchase.durationDays} Days</span>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500 block text-[10px] uppercase">Course Slots</span>
+                    <span>{selectedOfferForPurchase.baseAllowance + selectedOfferForPurchase.bonusAllowance} Courses</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Option A: Pay with Wallet */}
+              {(() => {
+                const offerPriceMinor = selectedOfferForPurchase.priceMinor;
+                const walletBal = walletData?.walletBalanceMinor ?? 0;
+                const canAfford = walletBal >= offerPriceMinor;
+                const diffDollars = ((offerPriceMinor - walletBal) / 100).toFixed(2);
+
+                return (
+                  <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-xs font-bold text-zinc-200">
+                        <Wallet className="w-4 h-4 text-emerald-400" />
+                        <span>Option A: Edclipse Wallet</span>
+                      </div>
+                      <span className="text-xs font-mono font-semibold text-emerald-400">
+                        {walletData?.walletBalanceFormatted || "$0.00"}
+                      </span>
+                    </div>
+
+                    {canAfford ? (
+                      <button
+                        onClick={async () => {
+                          await handlePurchaseOfferWithWallet(selectedOfferForPurchase.id, selectedOfferForPurchase.name);
+                          setSelectedOfferForPurchase(null);
+                        }}
+                        disabled={Boolean(isPurchasingOfferWithWallet)}
+                        className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        {isPurchasingOfferWithWallet ? (
+                          <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        ) : (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Confirm &amp; Pay ${(offerPriceMinor / 100).toFixed(2)} from Wallet</span>
+                          </>
+                        )}
+                      </button>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <button
+                          disabled
+                          className="w-full py-2.5 px-3 bg-zinc-800/60 text-zinc-500 border border-zinc-800 rounded-xl text-xs font-semibold cursor-not-allowed flex items-center justify-center gap-1.5"
+                        >
+                          <Wallet className="w-3.5 h-3.5 text-zinc-600" />
+                          <span>Need ${diffDollars} More Balance</span>
+                        </button>
+                        <p className="text-[10px] text-zinc-500 text-center">
+                          Wallet balance: {walletData?.walletBalanceFormatted || "$0.00"}. Use Quick Purchase below.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Divider */}
+              <div className="relative flex py-1 items-center">
+                <div className="flex-grow border-t border-zinc-800" />
+                <span className="flex-shrink mx-3 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                  OR
+                </span>
+                <div className="flex-grow border-t border-zinc-800" />
+              </div>
+
+              {/* Option B: Quick Purchase / Discord External Payment */}
+              <div className="p-4 rounded-xl bg-violet-950/20 border border-violet-800/40 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-violet-300">
+                  <CreditCard className="w-4 h-4 text-violet-400" />
+                  <span>Option B: Quick Purchase (Discord / External)</span>
+                </div>
+                <p className="text-[11px] text-zinc-400 leading-relaxed">
+                  Pay externally via PayPal, Crypto, Card, or Bank Transfer. An instant Order ID will be generated for you to submit to our Discord support desk.
+                </p>
+
+                <button
+                  onClick={() => handleQuickPurchase(selectedOfferForPurchase.id)}
+                  disabled={isQuickPurchasing}
+                  className="w-full py-2.5 px-3 bg-violet-600 hover:bg-violet-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-violet-600/30 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {isQuickPurchasing ? (
+                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Request Quick Purchase Order</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </Modal>
+        )}
+
+        {/* Quick Purchase Order Confirmation Modal */}
+        {orderConfirmation && (
+          <Modal
+            isOpen={Boolean(orderConfirmation)}
+            onClose={() => setOrderConfirmation(null)}
+            title="Order Created • Awaiting Payment"
+            maxWidth="max-w-lg"
+          >
+            <div className="p-6 space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>AWAITING PAYMENT</span>
+                </span>
+                <span className="text-lg font-mono font-extrabold text-emerald-400">
+                  {orderConfirmation.order?.amountFormatted || "$5.99"}
+                </span>
+              </div>
+
+              <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-center space-y-2">
+                <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-500 block">
+                  Your Unique Order ID
+                </span>
+                <div className="flex items-center justify-center gap-2">
+                  <span className="text-xl sm:text-2xl font-mono font-black text-amber-400 tracking-wider">
+                    {orderConfirmation.order?.orderNumber}
+                  </span>
+                  <button
+                    onClick={() => handleCopyOrderId(orderConfirmation.order?.orderNumber)}
+                    className="p-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg transition-colors cursor-pointer"
+                    title="Copy Order ID"
+                  >
+                    {copiedOrderId ? (
+                      <Check className="w-4 h-4 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+                <p className="text-[11px] text-zinc-400">
+                  Plan: <strong>{orderConfirmation.order?.offerName}</strong> • {orderConfirmation.order?.durationDays} Days • {orderConfirmation.order?.allowance} Course Slots
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-2.5 text-xs">
+                <h4 className="font-semibold text-zinc-200 flex items-center gap-1.5">
+                  <MessageSquare className="w-4 h-4 text-indigo-400" />
+                  <span>Payment Instructions:</span>
+                </h4>
+                <ol className="list-decimal list-inside space-y-1.5 text-zinc-400 text-[11px] leading-relaxed">
+                  <li>Copy your Order ID: <strong className="font-mono text-amber-300">{orderConfirmation.order?.orderNumber}</strong></li>
+                  <li>Join the Edclipse Discord server via the button below.</li>
+                  <li>Open a payment support ticket and send your Order ID.</li>
+                  <li>Complete payment using PayPal, Crypto, Card, or Bank Transfer.</li>
+                  <li>An Administrator will verify your payment and activate your membership immediately.</li>
+                </ol>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
+                <a
+                  href={orderConfirmation.discordSupportUrl || siteSettings?.discordSupportUrl || "https://discord.gg/edclipse"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full sm:flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/30 transition-all flex items-center justify-center gap-2"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>Open Edclipse Discord Support</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+
+                <button
+                  onClick={() => setOrderConfirmation(null)}
+                  className="w-full sm:w-auto py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </Modal>
+        )}
+
+        {/* Order / Receipt Detail Modal */}
+        {selectedReceiptOrder && (
+          <Modal
+            isOpen={Boolean(selectedReceiptOrder)}
+            onClose={() => setSelectedReceiptOrder(null)}
+            title={selectedReceiptOrder.order?.isVerifiedReceipt ? "Payment Receipt" : "Payment Request"}
+            maxWidth="max-w-2xl"
+          >
+            <div className="p-6 space-y-6">
+              {/* Header Document Badge */}
+              <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
+                <div>
+                  <span className="text-xs font-mono uppercase tracking-wider text-zinc-500 block">
+                    Edclipse LMS Billing
+                  </span>
+                  <h3 className="text-xl font-black text-zinc-100">
+                    {selectedReceiptOrder.order?.documentTitle || "ORDER CONFIRMATION"}
+                  </h3>
+                </div>
+
+                <div>
+                  {selectedReceiptOrder.order?.isVerifiedReceipt ? (
+                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>VERIFIED / PAID</span>
+                    </span>
+                  ) : selectedReceiptOrder.order?.status === "REJECTED" ? (
+                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30 flex items-center gap-1.5">
+                      <AlertCircle className="w-4 h-4" />
+                      <span>REJECTED</span>
+                    </span>
+                  ) : (
+                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center gap-1.5">
+                      <Clock className="w-4 h-4" />
+                      <span>PAYMENT REQUEST</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Document Notice */}
+              {!selectedReceiptOrder.order?.isVerifiedReceipt && (
+                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <p>
+                    <strong>Notice:</strong> This is a payment request document, not a verified receipt of payment. Your subscription benefits and course allowances will be activated once verified by an administrator.
+                  </p>
+                </div>
+              )}
+
+              {selectedReceiptOrder.order?.status === "REJECTED" && (
+                <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300 flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <div>
+                    <strong>Rejection Reason:</strong>
+                    <p className="mt-0.5">{selectedReceiptOrder.order?.rejectionReason || "Payment could not be verified."}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Details Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs">
+                <div>
+                  <span className="text-zinc-500 text-[10px] uppercase block">Order #</span>
+                  <span className="text-zinc-200 font-bold">{selectedReceiptOrder.order?.orderNumber}</span>
+                </div>
+                <div>
+                  <span className="text-zinc-500 text-[10px] uppercase block">Date</span>
+                  <span className="text-zinc-300">
+                    {selectedReceiptOrder.order?.createdAt ? new Date(selectedReceiptOrder.order.createdAt).toLocaleDateString() : "—"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-zinc-500 text-[10px] uppercase block">Method</span>
+                  <span className="text-zinc-300">{selectedReceiptOrder.order?.paymentMethod || "EXTERNAL"}</span>
+                </div>
+                <div>
+                  <span className="text-zinc-500 text-[10px] uppercase block">Status</span>
+                  <span className="text-zinc-300">{selectedReceiptOrder.order?.status}</span>
+                </div>
+              </div>
+
+              {/* Student Info */}
+              <div className="text-xs text-zinc-400 space-y-1">
+                <div>Student: <strong className="text-zinc-200">{selectedReceiptOrder.order?.studentName}</strong></div>
+                <div>Email: <strong className="text-zinc-200 font-mono">{selectedReceiptOrder.order?.studentEmail}</strong></div>
+              </div>
+
+              {/* Line Items Table */}
+              <div className="overflow-x-auto rounded-xl border border-zinc-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-zinc-950 text-zinc-400 font-mono text-[10px] uppercase">
+                    <tr>
+                      <th className="py-2.5 px-3">Item / Description</th>
+                      <th className="py-2.5 px-3">Duration</th>
+                      <th className="py-2.5 px-3">Allowance</th>
+                      <th className="py-2.5 px-3 text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-800/60">
+                    <tr>
+                      <td className="py-3 px-3 text-zinc-200 font-medium">
+                        {selectedReceiptOrder.order?.planName}
+                      </td>
+                      <td className="py-3 px-3 text-zinc-400 font-mono">
+                        {selectedReceiptOrder.order?.durationDays ? `${selectedReceiptOrder.order.durationDays} Days` : "—"}
+                      </td>
+                      <td className="py-3 px-3 text-zinc-400 font-mono">
+                        {selectedReceiptOrder.order?.courseAllowance ? `${selectedReceiptOrder.order.courseAllowance} Courses` : "—"}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono font-bold text-emerald-400">
+                        {selectedReceiptOrder.order?.amountFormatted}
+                      </td>
+                    </tr>
+                  </tbody>
+                  <tfoot className="border-t border-zinc-800 bg-zinc-950/60 font-semibold">
+                    <tr>
+                      <td colSpan={3} className="py-3 px-3 text-zinc-300 text-right">Total:</td>
+                      <td className="py-3 px-3 text-right font-mono text-sm text-emerald-400 font-extrabold">
+                        {selectedReceiptOrder.order?.amountFormatted}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              {/* If Awaiting Payment, show instructions & Discord CTA */}
+              {!selectedReceiptOrder.order?.isVerifiedReceipt && selectedReceiptOrder.order?.status !== "REJECTED" && (
+                <div className="p-4 rounded-xl bg-indigo-950/20 border border-indigo-800/40 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-indigo-300">Need help completing this payment?</span>
+                    <a
+                      href={selectedReceiptOrder.discordSupportUrl || siteSettings?.discordSupportUrl || "https://discord.gg/edclipse"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                    >
+                      <span>Discord Support</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                  <p className="text-[11px] text-zinc-400">
+                    Provide Order ID <strong className="font-mono text-amber-300">{selectedReceiptOrder.order?.orderNumber}</strong> in your ticket.
+                  </p>
+                </div>
+              )}
+
+              {/* Modal Actions */}
+              <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
+                <button
+                  onClick={() => window.print()}
+                  className="px-3.5 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Print / Save PDF</span>
+                </button>
+
+                <button
+                  onClick={() => setSelectedReceiptOrder(null)}
+                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </Modal>
+        )}
       </main>
     </div>
   );

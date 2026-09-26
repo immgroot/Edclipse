@@ -18,13 +18,16 @@ import {
   BookOpen,
   Calendar,
   X,
+  Clock,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 
 interface PaymentRecord {
   id: string;
+  orderNumber?: string | null;
   userId: string | null;
   courseId?: string | null;
+  offerId?: string | null;
   amountMinor: number;
   currency: string;
   purpose: string;
@@ -34,7 +37,13 @@ interface PaymentRecord {
   notes?: string | null;
   voidReason?: string | null;
   voidedAt?: string | null;
+  rejectionReason?: string | null;
+  rejectedAt?: string | null;
   verifiedAt: string | null;
+  offerNameSnapshot?: string | null;
+  durationDaysSnapshot?: number | null;
+  allowanceSnapshot?: number | null;
+  loyaltyBonusSnapshot?: number | null;
   createdAt: string;
   user?: {
     id: string;
@@ -115,6 +124,14 @@ export default function AdminPaymentsPage() {
   const [voidReason, setVoidReason] = useState("");
   const [isVoiding, setIsVoiding] = useState(false);
   const [voidError, setVoidError] = useState("");
+
+  // Verification & Rejection state
+  const [isVerifyingPayment, setIsVerifyingPayment] = useState<string | null>(null);
+  const [rejectPaymentModal, setRejectPaymentModal] = useState<PaymentRecord | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [isRejectingPayment, setIsRejectingPayment] = useState(false);
+  const [rejectError, setRejectError] = useState("");
+  const [actionNotice, setActionNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const loadData = async () => {
     try {
@@ -356,15 +373,91 @@ export default function AdminPaymentsPage() {
     }
   };
 
+  const handleVerifyPayment = async (paymentId: string) => {
+    if (isVerifyingPayment) return;
+    setIsVerifyingPayment(paymentId);
+    setActionNotice(null);
+    try {
+      const res = await fetch(`/api/admin/payments/${paymentId}/verify`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setActionNotice({
+          type: "success",
+          text: `Payment verified successfully! Subscription activated for ${data.subscriptionPeriod?.durationDays || 45} days.`,
+        });
+        await loadData();
+        if (viewPayment?.id === paymentId) {
+          setViewPayment(null);
+        }
+      } else {
+        setActionNotice({
+          type: "error",
+          text: data.error || "Failed to verify payment.",
+        });
+      }
+    } catch {
+      setActionNotice({ type: "error", text: "Network error verifying payment." });
+    } finally {
+      setIsVerifyingPayment(null);
+    }
+  };
+
+  const handleRejectPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectPaymentModal || isRejectingPayment) return;
+    if (!rejectReason.trim()) {
+      setRejectError("A rejection reason is required.");
+      return;
+    }
+    setIsRejectingPayment(true);
+    setRejectError("");
+    try {
+      const res = await fetch(`/api/admin/payments/${rejectPaymentModal.id}/reject`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: rejectReason.trim() }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setActionNotice({
+          type: "success",
+          text: `Payment ${rejectPaymentModal.orderNumber || rejectPaymentModal.id} has been rejected.`,
+        });
+        setRejectPaymentModal(null);
+        setRejectReason("");
+        await loadData();
+        if (viewPayment?.id === rejectPaymentModal.id) {
+          setViewPayment(null);
+        }
+      } else {
+        setRejectError(data.error || "Failed to reject payment.");
+      }
+    } catch {
+      setRejectError("Network error rejecting payment.");
+    } finally {
+      setIsRejectingPayment(false);
+    }
+  };
+
   // Filtered Payments
   const filteredPayments = payments.filter((p) => {
-    if (statusFilter !== "ALL" && p.status !== statusFilter) return false;
+    if (statusFilter !== "ALL") {
+      if (statusFilter === "VERIFIED") {
+        if (!["VERIFIED", "MANUALLY_VERIFIED", "COMPLETED", "PAID"].includes(p.status)) return false;
+      } else if (p.status !== statusFilter) {
+        return false;
+      }
+    }
     if (!searchQuery.trim()) return true;
 
     const query = searchQuery.toLowerCase();
     const studentName = p.user?.name?.toLowerCase() || "";
     const studentEmail = p.user?.email?.toLowerCase() || "";
     const courseTitle = p.course?.title?.toLowerCase() || "";
+    const offerTitle = p.offerNameSnapshot?.toLowerCase() || "";
+    const orderNum = p.orderNumber?.toLowerCase() || "";
     const ref = p.externalReference?.toLowerCase() || "";
     const notes = p.notes?.toLowerCase() || "";
     const purpose = p.purpose?.toLowerCase() || "";
@@ -373,6 +466,8 @@ export default function AdminPaymentsPage() {
       studentName.includes(query) ||
       studentEmail.includes(query) ||
       courseTitle.includes(query) ||
+      offerTitle.includes(query) ||
+      orderNum.includes(query) ||
       ref.includes(query) ||
       notes.includes(query) ||
       purpose.includes(query)
@@ -380,10 +475,11 @@ export default function AdminPaymentsPage() {
   });
 
   const totalCollectedMinor = payments
-    .filter((p) => p.status !== "VOIDED")
+    .filter((p) => p.status !== "VOIDED" && p.status !== "REJECTED")
     .reduce((acc, p) => acc + (p.amountMinor || 0), 0);
 
   const totalVoidedCount = payments.filter((p) => p.status === "VOIDED").length;
+  const totalAwaitingCount = payments.filter((p) => p.status === "AWAITING_PAYMENT" || p.status === "UNDER_REVIEW").length;
 
   return (
     <div className="space-y-8 animate-fade-in max-w-6xl">
@@ -414,13 +510,39 @@ export default function AdminPaymentsPage() {
         </button>
       </div>
 
+      {/* Action Notice */}
+      {actionNotice && (
+        <div
+          className={`p-4 rounded-2xl text-xs flex items-center justify-between gap-3 animate-fade-in ${
+            actionNotice.type === "success"
+              ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"
+              : "bg-rose-500/10 border border-rose-500/30 text-rose-300"
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            {actionNotice.type === "success" ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            )}
+            <span>{actionNotice.text}</span>
+          </div>
+          <button
+            onClick={() => setActionNotice(null)}
+            className="text-zinc-400 hover:text-zinc-200 text-sm font-bold px-1"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {/* Metrics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <div className="p-5 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl">
           <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
             Total Payments
           </span>
-          <div className="text-2xl font-extrabold text-zinc-100 mt-1">
+          <div className="text-2xl font-extrabold text-zinc-100 mt-1 font-mono">
             {payments.length}
             {totalVoidedCount > 0 && (
               <span className="text-xs font-normal text-rose-400 ml-2">
@@ -440,11 +562,20 @@ export default function AdminPaymentsPage() {
         </div>
 
         <div className="p-5 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl">
-          <span className="text-[11px] font-medium text-violet-400 uppercase tracking-wider">
-            Concept Integrity
+          <span className="text-[11px] font-medium text-amber-400 uppercase tracking-wider">
+            Awaiting Verification
           </span>
-          <div className="text-sm font-semibold text-zinc-200 mt-1">
-            Separated Wallet &amp; Subscriptions
+          <div className="text-2xl font-extrabold text-amber-400 mt-1 font-mono">
+            {totalAwaitingCount}
+          </div>
+        </div>
+
+        <div className="p-5 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl">
+          <span className="text-[11px] font-medium text-violet-400 uppercase tracking-wider">
+            Integrity Model
+          </span>
+          <div className="text-xs font-semibold text-zinc-200 mt-2">
+            Isolated Wallet &amp; Subscriptions
           </div>
         </div>
       </div>
@@ -457,7 +588,7 @@ export default function AdminPaymentsPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by student, course, reference..."
+            placeholder="Search by student, course, order #, ref..."
             className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
           />
         </div>
@@ -470,8 +601,10 @@ export default function AdminPaymentsPage() {
             className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-zinc-200 focus:border-amber-500 transition-colors"
           >
             <option value="ALL">All Statuses</option>
-            <option value="MANUALLY_VERIFIED">Verified</option>
-            <option value="COMPLETED">Completed</option>
+            <option value="AWAITING_PAYMENT">Awaiting Payment</option>
+            <option value="UNDER_REVIEW">Under Review</option>
+            <option value="VERIFIED">Verified / Completed</option>
+            <option value="REJECTED">Rejected</option>
             <option value="VOIDED">Voided</option>
           </select>
 
@@ -529,9 +662,16 @@ export default function AdminPaymentsPage() {
                     >
                       <td className="py-3.5 px-4">
                         <div>
-                          <span className="font-semibold text-zinc-200 block">
-                            {p.user?.name || "Anonymized / Deleted"}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-zinc-200 block">
+                              {p.user?.name || "Anonymized / Deleted"}
+                            </span>
+                            {p.orderNumber && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                                {p.orderNumber}
+                              </span>
+                            )}
+                          </div>
                           <span className="text-[11px] text-zinc-500 font-mono">
                             {p.user?.email || "—"}
                           </span>
@@ -566,7 +706,14 @@ export default function AdminPaymentsPage() {
                       </td>
 
                       <td className="py-3.5 px-4 text-zinc-300">
-                        {p.course?.title ? (
+                        {p.offerNameSnapshot ? (
+                          <div>
+                            <span className="font-medium text-violet-300 block">{p.offerNameSnapshot}</span>
+                            <span className="text-[10px] text-zinc-500 font-mono">
+                              {p.durationDaysSnapshot}d • {p.allowanceSnapshot} courses
+                            </span>
+                          </div>
+                        ) : p.course?.title ? (
                           <span className="font-medium text-zinc-200">{p.course.title}</span>
                         ) : p.purpose === "WALLET_CREDIT" ? (
                           <span className="text-zinc-400 italic">Student Wallet Balance</span>
@@ -578,7 +725,7 @@ export default function AdminPaymentsPage() {
                       <td className="py-3.5 px-4 font-mono font-bold">
                         <span
                           className={
-                            isVoided
+                            isVoided || p.status === "REJECTED"
                               ? "line-through text-zinc-500"
                               : "text-emerald-400"
                           }
@@ -610,10 +757,28 @@ export default function AdminPaymentsPage() {
                             <Ban className="w-3 h-3" />
                             <span>VOIDED</span>
                           </span>
+                        ) : p.status === "REJECTED" ? (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30"
+                            title={p.rejectionReason ? `Reason: ${p.rejectionReason}` : "Rejected order"}
+                          >
+                            <AlertCircle className="w-3 h-3" />
+                            <span>REJECTED</span>
+                          </span>
+                        ) : p.status === "AWAITING_PAYMENT" ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30 animate-pulse">
+                            <Clock className="w-3 h-3" />
+                            <span>AWAITING PAYMENT</span>
+                          </span>
+                        ) : p.status === "UNDER_REVIEW" ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/30">
+                            <Clock className="w-3 h-3" />
+                            <span>UNDER REVIEW</span>
+                          </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                             <CheckCircle2 className="w-3 h-3" />
-                            <span>{p.status}</span>
+                            <span>VERIFIED</span>
                           </span>
                         )}
                       </td>
@@ -628,23 +793,57 @@ export default function AdminPaymentsPage() {
                             <Eye className="w-3.5 h-3.5" />
                           </button>
 
-                          <button
-                            onClick={() => openEditModal(p)}
-                            disabled={isVoided}
-                            title={isVoided ? "Cannot edit voided payment" : "Edit Safe Fields"}
-                            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
+                          {(p.status === "AWAITING_PAYMENT" || p.status === "UNDER_REVIEW") && (
+                            <>
+                              <button
+                                onClick={() => handleVerifyPayment(p.id)}
+                                disabled={Boolean(isVerifyingPayment)}
+                                title="Verify Payment & Activate Subscription"
+                                className="p-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 hover:text-emerald-200 border border-emerald-700/50 transition-colors cursor-pointer"
+                              >
+                                {isVerifyingPayment === p.id ? (
+                                  <span className="w-3.5 h-3.5 border-2 border-emerald-300/40 border-t-emerald-300 rounded-full animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                                )}
+                              </button>
 
-                          <button
-                            onClick={() => openVoidModal(p)}
-                            disabled={isVoided}
-                            title={isVoided ? "Payment already voided" : "Void Payment"}
-                            className="p-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 hover:text-rose-200 border border-rose-800/40 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                          >
-                            <Ban className="w-3.5 h-3.5" />
-                          </button>
+                              <button
+                                onClick={() => {
+                                  setRejectPaymentModal(p);
+                                  setRejectReason("");
+                                  setRejectError("");
+                                }}
+                                disabled={Boolean(isVerifyingPayment)}
+                                title="Reject Payment Request"
+                                className="p-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 hover:text-rose-200 border border-rose-800/40 transition-colors cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5 text-rose-400" />
+                              </button>
+                            </>
+                          )}
+
+                          {p.status !== "AWAITING_PAYMENT" && p.status !== "UNDER_REVIEW" && (
+                            <>
+                              <button
+                                onClick={() => openEditModal(p)}
+                                disabled={isVoided}
+                                title={isVoided ? "Cannot edit voided payment" : "Edit Safe Fields"}
+                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+
+                              <button
+                                onClick={() => openVoidModal(p)}
+                                disabled={isVoided}
+                                title={isVoided ? "Payment already voided" : "Void Payment"}
+                                className="p-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 hover:text-rose-200 border border-rose-800/40 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                              >
+                                <Ban className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -927,6 +1126,12 @@ export default function AdminPaymentsPage() {
                 <span className="text-zinc-400 font-mono text-[11px]">Payment ID:</span>
                 <span className="font-mono text-zinc-300 select-all">{viewPayment.id}</span>
               </div>
+              {viewPayment.orderNumber && (
+                <div className="flex items-center justify-between">
+                  <span className="text-zinc-400 font-mono text-[11px]">Order #:</span>
+                  <span className="font-mono font-bold text-amber-300 select-all">{viewPayment.orderNumber}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span className="text-zinc-400">Student:</span>
                 <span className="font-medium text-zinc-100">
@@ -957,12 +1162,22 @@ export default function AdminPaymentsPage() {
                   {new Date(viewPayment.createdAt).toLocaleString()}
                 </span>
               </div>
+              {viewPayment.verifiedAt && (
+                <div className="flex items-center justify-between">
+                  <span className="text-zinc-400">Verified Date:</span>
+                  <span className="font-mono text-emerald-400">
+                    {new Date(viewPayment.verifiedAt).toLocaleString()}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span className="text-zinc-400">Status:</span>
                 <span
                   className={`font-semibold ${
-                    viewPayment.status === "VOIDED"
+                    viewPayment.status === "VOIDED" || viewPayment.status === "REJECTED"
                       ? "text-rose-400 font-mono"
+                      : viewPayment.status === "AWAITING_PAYMENT"
+                      ? "text-amber-400 font-mono"
                       : "text-emerald-400"
                   }`}
                 >
@@ -970,6 +1185,17 @@ export default function AdminPaymentsPage() {
                 </span>
               </div>
             </div>
+
+            {viewPayment.offerNameSnapshot && (
+              <div className="p-3 rounded-xl bg-violet-950/20 border border-violet-800/40 space-y-1">
+                <span className="text-violet-300 font-semibold block">Membership Plan Snapshot:</span>
+                <p className="text-zinc-200 font-medium">{viewPayment.offerNameSnapshot}</p>
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-zinc-400 font-mono pt-1">
+                  <span>Duration: {viewPayment.durationDaysSnapshot} Days</span>
+                  <span>Allowance: {viewPayment.allowanceSnapshot} Courses</span>
+                </div>
+              </div>
+            )}
 
             {viewPayment.course && (
               <div className="p-3 rounded-xl bg-violet-950/20 border border-violet-800/40 space-y-1">
@@ -982,6 +1208,23 @@ export default function AdminPaymentsPage() {
               <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1">
                 <span className="text-zinc-400 font-medium block">Notes:</span>
                 <p className="text-zinc-300">{viewPayment.notes}</p>
+              </div>
+            )}
+
+            {viewPayment.status === "REJECTED" && (
+              <div className="p-3 rounded-xl bg-rose-950/20 border border-rose-800/40 space-y-1">
+                <div className="flex items-center gap-1.5 text-rose-400 font-semibold">
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  <span>Rejection Information</span>
+                </div>
+                <p className="text-zinc-300">
+                  Reason: <strong>{viewPayment.rejectionReason || "None provided"}</strong>
+                </p>
+                {viewPayment.rejectedAt && (
+                  <p className="text-zinc-500 text-[11px] font-mono">
+                    Rejected At: {new Date(viewPayment.rejectedAt).toLocaleString()}
+                  </p>
+                )}
               </div>
             )}
 
@@ -1002,7 +1245,39 @@ export default function AdminPaymentsPage() {
               </div>
             )}
 
-            <div className="flex justify-end pt-2">
+            <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
+              {(viewPayment.status === "AWAITING_PAYMENT" || viewPayment.status === "UNDER_REVIEW") ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleVerifyPayment(viewPayment.id)}
+                    disabled={Boolean(isVerifyingPayment)}
+                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {isVerifyingPayment === viewPayment.id ? (
+                      <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="w-4 h-4" />
+                    )}
+                    <span>Verify &amp; Activate</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRejectPaymentModal(viewPayment);
+                      setRejectReason("");
+                      setRejectError("");
+                    }}
+                    disabled={Boolean(isVerifyingPayment)}
+                    className="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <X className="w-4 h-4" />
+                    <span>Reject</span>
+                  </button>
+                </div>
+              ) : <div />}
+
               <button
                 type="button"
                 onClick={() => setViewPayment(null)}
@@ -1012,6 +1287,69 @@ export default function AdminPaymentsPage() {
               </button>
             </div>
           </div>
+        </Modal>
+      )}
+
+      {/* Reject Payment Modal */}
+      {rejectPaymentModal && (
+        <Modal
+          isOpen={Boolean(rejectPaymentModal)}
+          onClose={() => setRejectPaymentModal(null)}
+          title="Reject Payment Request"
+          maxWidth="max-w-md"
+        >
+          <form onSubmit={handleRejectPayment} className="p-6 space-y-4">
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              Reject external payment request for{" "}
+              <strong className="text-zinc-100">{rejectPaymentModal.user?.name || "Student"}</strong>{" "}
+              ({rejectPaymentModal.orderNumber || rejectPaymentModal.id}).
+            </p>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">
+                Rejection Reason <span className="text-rose-400">*</span>
+              </label>
+              <textarea
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="e.g. Payment not received in Discord support ticket, incorrect transaction ID..."
+                rows={4}
+                required
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-rose-500 transition-colors resize-y"
+              />
+            </div>
+
+            {rejectError && (
+              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+                <span>{rejectError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setRejectPaymentModal(null)}
+                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isRejectingPayment}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-rose-600/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {isRejectingPayment ? (
+                  <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <X className="w-3.5 h-3.5" />
+                    <span>Confirm Rejection</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
         </Modal>
       )}
 

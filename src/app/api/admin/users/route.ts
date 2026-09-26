@@ -42,11 +42,47 @@ export async function GET(req: Request) {
     },
   });
 
+  // Fetch trial courses for users
+  const trialCourseIds = users
+    .map((u) => u.trialCourseId)
+    .filter(Boolean) as string[];
+
+  const trialCourses = trialCourseIds.length > 0
+    ? await prisma.course.findMany({
+        where: { id: { in: trialCourseIds } },
+        select: { id: true, title: true, slug: true },
+      })
+    : [];
+  const courseMap = new Map(trialCourses.map((c) => [c.id, c]));
+
+  const now = new Date();
+
   const formatted = users.map((u) => {
     const freeUsed = u.enrollments.length;
     const remaining = u.isUnlimitedFreeCourses
       ? Infinity
       : Math.max(0, u.freeCourseAllowance - freeUsed);
+
+    const hasActiveMembership =
+      u.membershipType === "UNLIMITED" ||
+      Boolean(u.membershipExpiresAt && u.membershipExpiresAt > now);
+
+    const accessTier =
+      u.membershipType === "UNLIMITED"
+        ? "UNLIMITED"
+        : hasActiveMembership
+        ? "PAID_MEMBERSHIP"
+        : "FREE_TIER";
+
+    const isTrialActive = Boolean(u.trialUsed && u.trialExpiresAt && u.trialExpiresAt > now);
+    const isTrialExpired = Boolean(u.trialUsed && u.trialExpiresAt && u.trialExpiresAt <= now);
+    const trialStatus = !u.trialUsed
+      ? "AVAILABLE"
+      : isTrialActive
+      ? "ACTIVE"
+      : "EXPIRED";
+
+    const trialCourse = u.trialCourseId ? courseMap.get(u.trialCourseId) || null : null;
 
     return {
       id: u.id,
@@ -54,6 +90,8 @@ export async function GET(req: Request) {
       name: u.name,
       role: u.role,
       status: u.status,
+      accessTier,
+      hasActiveMembership,
       membershipType: u.membershipType,
       membershipStartedAt: u.membershipStartedAt,
       membershipExpiresAt: u.membershipExpiresAt,
@@ -61,6 +99,18 @@ export async function GET(req: Request) {
       isUnlimitedFreeCourses: u.isUnlimitedFreeCourses,
       freeCoursesUsed: freeUsed,
       freeCoursesRemaining: remaining,
+      // One-time 24-hour trial fields (0/1 allowance)
+      trialUsed: u.trialUsed,
+      trialStatus,
+      isTrialActive,
+      isTrialExpired,
+      trialAllowanceUsed: u.trialUsed ? 1 : 0,
+      trialAllowanceTotal: 1,
+      trialAllowanceFormatted: u.trialUsed ? "1 / 1 used" : "0 / 1 used",
+      trialCourseTitle: trialCourse?.title || null,
+      trialCourseSlug: trialCourse?.slug || null,
+      trialStartedAt: u.trialStartedAt,
+      trialExpiresAt: u.trialExpiresAt,
       totalEnrollments: u._count.enrollments,
       totalCompletedLectures: u._count.progress,
       lastLoginAt: u.lastLoginAt,
