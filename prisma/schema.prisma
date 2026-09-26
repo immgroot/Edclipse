@@ -60,6 +60,10 @@ model User {
   accountActions         AccountAction[]
   subscriptionPeriods    SubscriptionPeriod[]
   loyaltyTransactions    LoyaltyTransaction[]
+  // Student Wallet
+  walletBalanceMinor     Int          @default(0)
+  walletTransactions     WalletTransaction[]
+
   referralsSent          Referral[]   @relation("ReferralsSent")
   referralReceived       Referral?    @relation("ReferralReceived")
   rewardRedemptions      RewardRedemption[]
@@ -222,10 +226,14 @@ model Payment {
   course              Course?              @relation(fields: [courseId], references: [id], onDelete: SetNull)
   amountMinor         Int                  // in minor units (e.g. cents)
   currency            String               @default("USD")
-  status              String               @default("MANUALLY_VERIFIED") // "PENDING", "PAID", "FAILED", "REFUNDED", "MANUALLY_VERIFIED"
-  paymentMethod       String               @default("MANUAL") // "MANUAL", "CASH", "TRANSFER", "EXTERNAL", "STRIPE"
+  purpose             String               @default("COURSE_PURCHASE") // "WALLET_CREDIT", "COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "MANUAL"
+  status              String               @default("MANUALLY_VERIFIED") // "PENDING", "PAID", "FAILED", "REFUNDED", "MANUALLY_VERIFIED", "VOIDED"
+  paymentMethod       String               @default("MANUAL") // "MANUAL", "CASH", "TRANSFER", "EXTERNAL", "STRIPE", "WALLET"
   externalReference   String?
   notes               String?
+  voidReason          String?
+  voidedAt            DateTime?
+  voidedByAdminId     String?
   verifiedAt          DateTime?
   verifiedByAdminId   String?
   createdAt           DateTime             @default(now())
@@ -234,9 +242,34 @@ model Payment {
   enrollments         Enrollment[]
   subscriptionPeriods SubscriptionPeriod[]
   referrals           Referral[]
+  walletTransactions  WalletTransaction[]
 
   @@index([userId])
   @@index([status])
+  @@index([purpose])
+}
+
+model WalletTransaction {
+  id                 String    @id @default(cuid())
+  userId             String
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amountMinor        Int       // positive for credit, negative for debit
+  currency           String    @default("USD")
+  type               String    // "ADMIN_CREDIT", "ADMIN_DEBIT", "PAYMENT_CREDIT", "COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "REFUND", "REVERSAL", "ADJUSTMENT"
+  status             String    @default("COMPLETED") // "COMPLETED", "VOIDED"
+  source             String?   // "MANUAL_PAYMENT", "ADMIN_ADJUSTMENT", "STUDENT_CHECKOUT"
+  referenceId        String?   // paymentId, courseId, subscriptionPeriodId
+  paymentId          String?
+  payment            Payment?  @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  description        String?
+  createdByAdminId   String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([type])
+  @@index([status])
+  @@index([createdAt])
 }
 
 model AuditLog {
