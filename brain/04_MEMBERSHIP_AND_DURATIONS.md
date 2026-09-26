@@ -182,3 +182,39 @@ To prevent double-billing and overlapping quotas, a student may hold **at most O
   - **Free 45-Day Subscription Extension** (100 points, `FREE_SUBSCRIPTION`): Extends active membership by 45 days.
   - **Bonus Course Selection** (40 points, `BONUS_COURSE_ALLOWANCE`): Grants +1 bonus course allowance slot immediately.
 - Administrators can manually adjust points via `POST /api/admin/loyalty/adjust` with audit trail recording.
+
+---
+
+## 10. Secure Subscription Purchase Flow & Quick Purchase Architecture
+
+### 10.1 Authoritative Wallet Purchase (`/api/offers/[id]/subscribe` & `/purchase-with-wallet`)
+- **Server-Authoritative**: Executes `purchaseOfferWithWallet(userId, offerId)` where offer details and pricing are pulled strictly from the database. Client prices are never trusted.
+- **Anti-Stacking**: Rejects requests if student holds an active subscription period (`expiresAt > now`).
+- **Strict Balance Enforcement**:
+  - If `offer.priceMinor > 0` and `user.walletBalanceMinor < offer.priceMinor`, immediately returns:
+    `{ success: false, code: "INSUFFICIENT_FUNDS", error: "...", requiredMinor, currentBalanceMinor }`
+  - Zero database mutations occur (no subscription period, no allowance change, no loyalty points, no balance change).
+- **Atomic Transaction**:
+  1. Validates funds and atomically decrements `walletBalanceMinor`.
+  2. Creates verified `Payment` record with unique order receipt (`EDC-PAY-XXXXXX`).
+  3. Records `SUBSCRIPTION_PURCHASE` in `WalletTransaction` ledger.
+  4. Creates `SubscriptionPeriod` with immutable snapshots (`durationDaysSnapshot`, `baseAllowanceSnapshot`, `totalAllowanceSnapshot`, etc.).
+  5. Updates user membership duration and course allowance quota.
+  6. Awards loyalty bonus points and records in `LoyaltyTransaction`.
+  7. Increments offer redemptions, generates notification, and records `AuditLog`.
+
+### 10.2 Quick Purchase Flow (`/api/offers/[id]/quick-purchase`)
+- Designed for learners paying externally via Discord support tickets or manual bank/crypto transfers.
+- Generates an `AWAITING_PAYMENT` order (`EDC-SUB-XXXXXX`).
+- Snapshots offer name, regular price, purchase price, duration days, allowance, and loyalty bonus.
+- **Critical Security Invariant**: Quick Purchase does **NOT** grant memberships, activate allowances, or increment loyalty points. The student remains in their current state until manual admin verification.
+- Pre-verification receipts are prominently stamped **"Order / Payment Request"** (not a paid receipt) and provide copyable order numbers and direct Discord ticket instructions.
+
+### 10.3 Admin Verification & Rejection
+- **Verification (`POST /api/admin/payments/[id]/verify`)**:
+  - Atomically marks payment `VERIFIED`, creates `SubscriptionPeriod`, sets user membership dates and allowance, awards loyalty bonus, and qualifies referrals.
+  - Idempotent: repeated calls safely return without duplicate activations.
+- **Rejection (`POST /api/admin/payments/[id]/reject`)**:
+  - Requires mandatory rejection reason from administrator.
+  - Marks payment `REJECTED`, records rejection timestamp and admin ID, and notifies the student.
+

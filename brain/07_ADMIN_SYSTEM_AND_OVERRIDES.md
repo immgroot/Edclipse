@@ -81,6 +81,15 @@ Administrators hold universal bypass access (`user.role === "ADMIN"`). In additi
   - The `User` record is deleted.
 - **Re-Registration**: The deleted email is immediately available for clean re-registration as a fresh user.
 
+### 3.8 Free Tier & 24-Hour Trial Admin Inspection
+- `/admin/users` and `/admin/users/[id]` provide dedicated cards and badges for Free Tier and Trial learners:
+  - **Plan Name**: Cleanly renders `"None (Free Tier)"` when no active membership subscription exists (eliminating "Standard Membership" confusion).
+  - **Trial Status Card**:
+    - Usage: `0 / 1 used` (Available) or `1 / 1 used` (Active / Expired).
+    - Status Badge: `Available`, `Active Trial` (amber pulse), or `Trial Expired`.
+    - Live Countdown: Displays exact hours and minutes remaining while trial is active.
+    - Start & End Timestamps: Accurately reflects 24-hour window.
+
 ---
 
 ## 4. Settings & Security Management (`/admin/settings`)
@@ -94,3 +103,42 @@ Administrators hold universal bypass access (`user.role === "ADMIN"`). In additi
 - Displays standard Base32 secret key with copy helper.
 - Requires verifying a 6-digit TOTP code before activating `mfaEnabled: true`.
 - Allows disabling MFA by confirming with the current TOTP code.
+
+### 4.3 Support & External Payment Settings
+- `discordSupportUrl`: Configurable link to the official community/support server (defaults to `https://discord.gg/edclipse`).
+- `paymentInstructions`: General payment instructions displayed on receipts and checkout screens.
+- `paymentTicketInstructions`: Specific instructions for opening Discord tickets for Quick Purchase verification.
+
+---
+
+## 5. Payments & Order Requests Management (`/admin/payments`)
+
+The administrative payment console manages both verified wallet transactions and awaiting external payment orders:
+- **Filtering Tabs**: `ALL`, `AWAITING_PAYMENT`, `UNDER_REVIEW`, `VERIFIED`, `REJECTED`, `VOIDED`.
+- **Metrics Bar**: Highlights real-time count of orders `Awaiting Verification`.
+- **Order Details Modal**:
+  - Displays Order Number (`EDC-SUB-XXXXXX` or `EDC-PAY-XXXXXX`).
+  - Snapshots of offer name, regular price, purchase price, duration days, and course allowance.
+  - External references and admin notes.
+- **Verification Workflow (`POST /api/admin/payments/[id]/verify`)**:
+  - Transitions payment to `VERIFIED`.
+  - Atomically creates `SubscriptionPeriod`, updates user membership and course allowance, and awards loyalty points.
+  - Idempotent: safe against duplicate clicks.
+- **Rejection Workflow (`POST /api/admin/payments/[id]/reject`)**:
+  - Opens modal requiring mandatory structured rejection reason.
+  - Transitions payment to `REJECTED`, recording admin ID and rejection timestamp.
+
+---
+
+## 6. FAQ / Help Center Management (`/admin/faq`)
+
+Administrators curate the platform's self-service knowledge base:
+- **Metrics**: Total FAQs, Published, Draft, and Category Breakdown.
+- **Category Tabs**: Filter by 8 core categories (`ALL`, `FREE_TRIAL`, `MEMBERSHIPS`, `COURSES`, `WALLET_AND_PAYMENTS`, `LOYALTY_AND_REFERRALS`, `ACCOUNT_AND_SECURITY`, `TECHNICAL_SUPPORT`).
+- **Live Search**: Instant keyword search matching questions and answers.
+- **Status Toggle**: One-click toggle between `PUBLISHED` and `DRAFT`.
+- **CRUD Operations**:
+  - Create new FAQ with category, question, rich markdown answer, and display order.
+  - Edit existing FAQ with instant live preview.
+  - Delete obsolete FAQs with confirmation modal.
+

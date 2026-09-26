@@ -290,3 +290,49 @@ This document details the key architectural and design decisions, their rational
 - **Rationale**:
   - Polite, high-conversion promotional timing that respects student focus and avoids spamming users across page refreshes.
 
+---
+
+## ADR-023: Server-Authoritative Wallet Purchase with Zero-Balance Invariant
+
+- **Status**: Accepted
+- **Context**: A critical bug previously allowed students with a $0.00 wallet balance to activate a $5.99 membership offer. Furthermore, client-side requests could potentially pass arbitrary pricing parameters.
+- **Decision**:
+  - Centralize offer purchases in `src/lib/membership-purchase.ts` via `purchaseOfferWithWallet(userId, offerId)`.
+  - Fetch offer pricing and parameters authoritatively from the database; never trust client-sent amounts.
+  - Strictly enforce balance checks: `if (requiredMinor > 0 && user.walletBalanceMinor < requiredMinor)`, immediately reject with `{ success: false, code: "INSUFFICIENT_FUNDS" }` and calculate required additional funds.
+  - Zero database mutations occur when funds are insufficient.
+  - Wrap successful purchases in an atomic transaction (`prisma.$transaction`) with timeout guarantees (25s) to handle serverless database round-trips.
+- **Rationale**:
+  - Eliminates financial leaks and guarantees that subscriptions cannot be activated without sufficient funds.
+
+---
+
+## ADR-024: Two-Phase External Payment & Quick Purchase Workflow
+
+- **Status**: Accepted
+- **Context**: Learners often prefer paying via external payment rails (Discord support tickets, manual transfers, crypto) rather than pre-loading a wallet balance.
+- **Decision**:
+  - Implement a Quick Purchase endpoint (`/api/offers/[id]/quick-purchase`) generating an `AWAITING_PAYMENT` order (`EDC-SUB-XXXXXX`).
+  - Capture immutable snapshots of offer benefits (`offerNameSnapshot`, `regularPriceSnapshot`, `purchasePriceSnapshot`, `durationDaysSnapshot`, `allowanceSnapshot`, `loyaltyBonusSnapshot`).
+  - **Inviolable Invariant**: Quick Purchase does NOT create a `SubscriptionPeriod`, does NOT alter `membershipExpiresAt`, and does NOT increase `freeCourseAllowance`.
+  - Distinguish pre-verification documents ("Order / Payment Request") from post-verification documents ("Verified Paid Receipt") in both UI and PDF/print outputs.
+  - Provide an administrative verification route (`/api/admin/payments/[id]/verify`) that atomically transitions payment to `VERIFIED`, creates the `SubscriptionPeriod`, updates user membership and allowance, and awards loyalty points.
+  - Provide an administrative rejection route (`/api/admin/payments/[id]/reject`) with mandatory rejection reasons.
+- **Rationale**:
+  - Offers a high-conversion, frictionless checkout path for external payers while preserving 100% security against unauthorized access.
+
+---
+
+## ADR-025: Authoritative Knowledge Base (FAQ System) with Categorized Search
+
+- **Status**: Accepted
+- **Context**: Students needed quick clarity regarding Free Tier limits, 24-hour trial usage, subscription renewals, wallet payments, course allowance rules, and technical support.
+- **Decision**:
+  - Create a dedicated `FAQ` model in Prisma with categories (`FREE_TRIAL`, `MEMBERSHIPS`, `COURSES`, `WALLET_AND_PAYMENTS`, `LOYALTY_AND_REFERRALS`, `ACCOUNT_AND_SECURITY`, `TECHNICAL_SUPPORT`).
+  - Pre-seed 36 authoritative FAQs covering common student scenarios.
+  - Implement a public `/faq` page with instant search, category filtering, and direct Discord support CTA.
+  - Implement an admin console at `/admin/faq` allowing full CRUD, publish/draft toggles, and live search.
+- **Rationale**:
+  - Drastically reduces administrative support load while providing transparent, authoritative documentation directly inside the application.
+
+

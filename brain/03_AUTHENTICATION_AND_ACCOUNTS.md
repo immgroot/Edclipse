@@ -174,3 +174,33 @@ All transactional emails, verification links, password reset links, and login re
 
 ### 6.4 Security Invariant: Token Privacy
 Raw verification and reset tokens are only exposed in the outgoing email link dispatched via Resend. API responses and audit logs never return or expose raw tokens, and the database strictly stores one-way SHA-256 hashes (`tokenHash`).
+
+---
+
+## 7. Account Tiers & Trial State Resolution
+
+### 7.1 Access Tier Hierarchy
+1. **Free Tier (`FREE_TIER`)**:
+   - Accounts without an active membership subscription (`membershipExpiresAt === null || membershipExpiresAt < now()`).
+   - The user's membership plan name is authoritatively resolved as **`"None (Free Tier)"`**.
+   - **Crucial Rule**: The string `"Standard Membership"` must NEVER be displayed as a default or fallback for free tier users.
+   - Free tier users can access free sample lectures and activate the one-time 24-hour trial.
+
+2. **24-Hour Trial Tier (`TRIAL_ACTIVE`)**:
+   - While the 24-hour trial is active (`trialStartedAt <= now() && trialExpiresAt > now()`), the student enjoys full trial access to one chosen course.
+   - Admin UI displays:
+     - Badge: `Active Trial`
+     - Allowance: `1 / 1 used`
+     - Countdown: Live hours/minutes remaining until `trialExpiresAt`.
+
+3. **Active Membership Tier (`PAID_ACTIVE`)**:
+   - Students with an active paid or admin-granted membership (`membershipExpiresAt > now()`).
+   - Plan name displays the snapshot name of the active `SubscriptionPeriod` (e.g. `"Pro Learner Monthly"` or `"Welcome Offer"`).
+   - Unlocks full access according to their course allowance.
+
+### 7.2 Trial Lifecycle Accounting
+- Before activation: `trialUsed: false`, displayed in Admin Console as `0 / 1 used (Available)`.
+- Upon activation: `trialUsed: true`, `trialStartedAt: now()`, `trialExpiresAt: now() + 24h`, displayed as `1 / 1 used (Active)`.
+- Post-expiration: `trialUsed: true`, `trialExpiresAt <= now()`, displayed as `1 / 1 used (Expired)`.
+- Re-activation of trial is blocked at the database level (`trialUsed === true -> 400 TRIAL_ALREADY_USED`).
+

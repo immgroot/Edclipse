@@ -88,3 +88,23 @@ This document establishes the inviolable architectural, security, and operationa
 15. **Official Edclipse Branding & Email Configuration**:
     - Official logo geometry: Celestial disk with glowing crescent corona and 3 horizontal capsule cuts inside forming the geometric "E", rendered in `src/components/brand/EdclipseLogo.tsx` and `src/app/icon.svg`.
     - Resend sender configuration: strictly uses `process.env.EMAIL_FROM || "Edclipse <onboarding@resend.dev>"`. No `@edclipse.com` domain is hardcoded.
+
+16. **Authoritative Wallet & Zero-Balance Purchase Invariant**:
+    - Membership and offer purchases cannot be made with insufficient wallet funds.
+    - If an offer costs $5.99 and a student has $0.00 or $5.98, the transaction is rejected immediately on the server (`INSUFFICIENT_FUNDS`) with ZERO database mutations or side effects.
+    - Never trust client-sent monetary values. Offer pricing and balance calculations must be derived server-side.
+
+17. **Quick Purchase & Two-Phase External Payment Invariant**:
+    - Quick Purchase requests create an `AWAITING_PAYMENT` order (`EDC-SUB-XXXXXX`) capturing offer snapshot benefits.
+    - Quick Purchases do **NOT** grant memberships, activate allowances, or increment loyalty points until an administrator explicitly reviews and verifies the payment.
+    - Pre-verification receipts are labeled "Order / Payment Request" with instructions to pay via Discord ticket, preventing fraudulent access claims.
+
+18. **Idempotent Admin Payment Verification & Rejection**:
+    - Admin verification atomically transitions payment to `VERIFIED`, creates a single active `SubscriptionPeriod`, updates user membership and course allowance, and awards loyalty points.
+    - Re-verification of an already verified payment is idempotent and rejected to prevent duplicate activations or allowance inflation.
+    - Payment rejection requires an admin reason, timestamps, and preserves the rejected order in history.
+
+19. **Strict Free Tier & 24-Hour Trial Admin Representation**:
+    - Inactive members are strictly labeled "Free Tier" (plan name: "None (Free Tier)"), never falsely presented as "Standard Membership".
+    - 24-Hour Trial status reflects available (0/1 used), active (1/1 used with exact countdown timer), or consumed (1/1 used, expired).
+

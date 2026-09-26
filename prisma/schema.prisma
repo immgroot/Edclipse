@@ -188,13 +188,16 @@ model Attachment {
 }
 
 model SiteSetting {
-  id                    String   @id @default("default")
-  siteName              String   @default("Edclipse")
-  siteDescription       String   @default("Premium learning. Within reach.")
-  defaultPlaybackSpeed  Float    @default(1.0)
-  autoplayNext          Boolean  @default(true)
-  videoWatermarkEnabled Boolean  @default(true)
-  updatedAt             DateTime @updatedAt
+  id                        String   @id @default("default")
+  siteName                  String   @default("Edclipse")
+  siteDescription           String   @default("Premium learning. Within reach.")
+  defaultPlaybackSpeed      Float    @default(1.0)
+  autoplayNext              Boolean  @default(true)
+  videoWatermarkEnabled     Boolean  @default(true)
+  discordSupportUrl         String?  @default("https://discord.gg/edclipse")
+  paymentInstructions       String?
+  paymentTicketInstructions String?
+  updatedAt                 DateTime @updatedAt
 }
 
 model Enrollment {
@@ -226,34 +229,47 @@ model Enrollment {
 }
 
 model Payment {
-  id                  String               @id @default(cuid())
-  userId              String?
-  user                User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
-  courseId            String?
-  course              Course?              @relation(fields: [courseId], references: [id], onDelete: SetNull)
-  amountMinor         Int                  // in minor units (e.g. cents)
-  currency            String               @default("USD")
-  purpose             String               @default("COURSE_PURCHASE") // "WALLET_CREDIT", "COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "MANUAL"
-  status              String               @default("MANUALLY_VERIFIED") // "PENDING", "PAID", "FAILED", "REFUNDED", "MANUALLY_VERIFIED", "VOIDED"
-  paymentMethod       String               @default("MANUAL") // "MANUAL", "CASH", "TRANSFER", "EXTERNAL", "STRIPE", "WALLET"
-  externalReference   String?
-  notes               String?
-  voidReason          String?
-  voidedAt            DateTime?
-  voidedByAdminId     String?
-  verifiedAt          DateTime?
-  verifiedByAdminId   String?
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
+  id                    String               @id @default(cuid())
+  userId                String?
+  user                  User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  courseId              String?
+  course                Course?              @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  orderNumber           String?              @unique
+  offerId               String?
+  offer                 Offer?               @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  offerNameSnapshot     String?
+  regularPriceSnapshot  Int?
+  purchasePriceSnapshot Int?
+  durationDaysSnapshot  Int?
+  allowanceSnapshot     Int?
+  loyaltyBonusSnapshot  Int?
+  amountMinor           Int                  // in minor units (e.g. cents)
+  currency              String               @default("USD")
+  purpose               String               @default("COURSE_PURCHASE") // "WALLET_CREDIT", "COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "MANUAL"
+  status                String               @default("MANUALLY_VERIFIED") // "PENDING", "PAID", "FAILED", "REFUNDED", "MANUALLY_VERIFIED", "VOIDED", "AWAITING_PAYMENT", "UNDER_REVIEW", "VERIFIED", "REJECTED", "CANCELLED"
+  paymentMethod         String               @default("MANUAL") // "MANUAL", "CASH", "TRANSFER", "EXTERNAL", "STRIPE", "WALLET"
+  externalReference     String?
+  notes                 String?
+  rejectionReason       String?
+  rejectedAt            DateTime?
+  rejectedByAdminId     String?
+  voidReason            String?
+  voidedAt              DateTime?
+  voidedByAdminId       String?
+  verifiedAt            DateTime?
+  verifiedByAdminId     String?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
 
-  enrollments         Enrollment[]
-  subscriptionPeriods SubscriptionPeriod[]
-  referrals           Referral[]
-  walletTransactions  WalletTransaction[]
+  enrollments           Enrollment[]
+  subscriptionPeriods   SubscriptionPeriod[]
+  referrals             Referral[]
+  walletTransactions    WalletTransaction[]
 
   @@index([userId])
   @@index([status])
   @@index([purpose])
+  @@index([orderNumber])
 }
 
 model WalletTransaction {
@@ -346,6 +362,7 @@ model Offer {
   updatedAt           DateTime             @updatedAt
 
   subscriptions       SubscriptionPeriod[]
+  payments            Payment[]
 
   @@index([status])
   @@index([eligibility])
@@ -498,6 +515,23 @@ model Notification {
   @@index([userId])
   @@index([isRead])
   @@index([createdAt])
+}
+
+model FAQ {
+  id               String   @id @default(cuid())
+  question         String
+  answer           String
+  category         String   @default("GETTING_STARTED") // "GETTING_STARTED", "FREE_TRIAL", "MEMBERSHIPS", "COURSES", "WALLET_AND_PAYMENTS", "LOYALTY_AND_REFERRALS", "ACCOUNT_AND_SECURITY", "SUPPORT"
+  status           String   @default("PUBLISHED") // "DRAFT", "PUBLISHED", "ARCHIVED"
+  displayOrder     Int      @default(0)
+  createdByAdminId String?
+  updatedByAdminId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([status])
+  @@index([category])
+  @@index([displayOrder])
 }
 
 

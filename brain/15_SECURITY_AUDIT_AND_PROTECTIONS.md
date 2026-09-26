@@ -89,6 +89,12 @@ EDCLIPSE employs a defense-in-depth security model designed specifically for pri
 | **68** | Media Protection | Concealed Google Drive and upstream video source URLs | Direct download or scraping of master media assets | `/api/video/[id]` and `/api/embed/[id]` server proxying | **VERIFIED** |
 | **69** | Media Protection | HTTP 206 Partial Content byte range streaming | Forcing full file downloads to local disk | `src/app/api/video/[lectureId]/route.ts`: Range support | **VERIFIED** |
 | **70** | Media Protection | Per-chunk entitlement verification before streaming | Sharing lecture video endpoints with unauthorized users | `src/app/api/video/[lectureId]/route.ts`: Pre-flight auth | **VERIFIED** |
+| **71** | Financial Integrity | Server-side insufficient funds rejection (`INSUFFICIENT_FUNDS`) | Activating memberships with $0.00 or insufficient wallet balance | `src/lib/membership-purchase.ts`: Pre-flight & in-tx balance checks | **VERIFIED** |
+| **72** | Financial Integrity | Quick Purchase isolation (`AWAITING_PAYMENT` state) | Activating membership or course quota prior to payment verification | `src/app/api/offers/[id]/quick-purchase`: Zero side-effect order creation | **VERIFIED** |
+| **73** | Authorization | Order & Receipt IDOR protection | Unauthorized cross-student inspection of orders or payment requests | `src/app/api/orders/[id]/route.ts`: Checks `payment.userId === user.id` | **VERIFIED** |
+| **74** | Anti-Tamper | Server-authoritative offer pricing | Client manipulation of offer duration, price, or allowance | `src/lib/membership-purchase.ts`: Loads offer record from database | **VERIFIED** |
+| **75** | Concurrency | Idempotent Admin Payment Verification | Double activation of memberships or multiple allowance grants | `src/app/api/admin/payments/[id]/verify`: Atomic transaction & idempotent guard | **VERIFIED** |
+| **76** | Access Integrity | Accurate Free Tier Plan Naming | Presenting inactive Free Tier members as "Standard Membership" | `/api/admin/users`: Enforces `"None (Free Tier)"` plan naming | **VERIFIED** |
 
 ---
 
