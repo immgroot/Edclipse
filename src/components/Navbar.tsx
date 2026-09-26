@@ -14,6 +14,9 @@ import {
   Layers,
   User,
   Wallet,
+  HelpCircle,
+  Zap,
+  Clock,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
@@ -30,6 +33,8 @@ export function Navbar({ user }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [walletBalanceMinor, setWalletBalanceMinor] = useState<number | null>(null);
+  const [hasActiveMembership, setHasActiveMembership] = useState<boolean | null>(null);
+  const [daysRemaining, setDaysRemaining] = useState<number>(0);
 
   React.useEffect(() => {
     if (!user) return;
@@ -40,6 +45,12 @@ export function Navbar({ user }: NavbarProps) {
           const data = await res.json();
           if (typeof data.walletBalanceMinor === "number") {
             setWalletBalanceMinor(data.walletBalanceMinor);
+          }
+          if (typeof data.hasActiveMembership === "boolean") {
+            setHasActiveMembership(data.hasActiveMembership);
+          }
+          if (typeof data.daysRemaining === "number") {
+            setDaysRemaining(data.daysRemaining);
           }
         }
       } catch {
@@ -65,6 +76,7 @@ export function Navbar({ user }: NavbarProps) {
     { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
     { href: "/notes", label: "Notes", icon: FileText },
     { href: "/account", label: "Account", icon: User },
+    { href: "/faq", label: "Help & FAQ", icon: HelpCircle },
   ];
 
   return (
@@ -130,6 +142,29 @@ export function Navbar({ user }: NavbarProps) {
               </Link>
             )}
 
+            {/* Subscribe CTA or Membership Indicator */}
+            {user && user.role !== "ADMIN" && (
+              hasActiveMembership === false ? (
+                <Link
+                  href="/account#membership"
+                  className="px-2.5 py-1 rounded-full bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-semibold flex items-center gap-1 shadow-sm shadow-violet-600/20 transition-all cursor-pointer whitespace-nowrap"
+                  title="Subscribe to unlock courses"
+                >
+                  <Zap className="w-3 h-3 fill-current text-white" />
+                  <span>Subscribe</span>
+                </Link>
+              ) : hasActiveMembership === true ? (
+                <Link
+                  href="/account"
+                  className="px-2.5 py-1 rounded-full bg-violet-950/40 hover:bg-violet-900/40 border border-violet-500/30 text-[10px] font-mono font-medium text-violet-300 flex items-center gap-1 transition-colors whitespace-nowrap"
+                  title="Active membership period"
+                >
+                  <Clock className="w-3 h-3 text-violet-400" />
+                  <span>Membership • {daysRemaining}d</span>
+                </Link>
+              ) : null
+            )}
+
             {/* Notification Center */}
             {user && <NotificationCenter />}
 
@@ -162,6 +197,16 @@ export function Navbar({ user }: NavbarProps) {
               >
                 <Wallet className="w-3 h-3 text-emerald-400" />
                 <span>${((walletBalanceMinor ?? 0) / 100).toFixed(2)}</span>
+              </Link>
+            )}
+
+            {user && user.role !== "ADMIN" && hasActiveMembership === false && (
+              <Link
+                href="/account#membership"
+                className="px-2 py-0.5 rounded-full bg-violet-600 text-white text-[10px] font-semibold flex items-center gap-1 whitespace-nowrap"
+              >
+                <Zap className="w-2.5 h-2.5 fill-current" />
+                <span>Sub</span>
               </Link>
             )}
 

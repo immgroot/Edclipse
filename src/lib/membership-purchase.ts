@@ -1,0 +1,336 @@
+import { prisma } from "@/lib/db";
+import { generateOrderNumber } from "@/lib/order-utils";
+
+export interface PurchaseOfferResult {
+  success: boolean;
+  code?: string;
+  error?: string;
+  receiptNumber?: string;
+  paymentId?: string;
+  subscriptionPeriodId?: string;
+  requiredMinor?: number;
+  currentBalanceMinor?: number;
+  subscription?: {
+    offerName: string;
+    durationDays: number;
+    totalAllowance: number;
+    expiresAt: Date;
+    priceMinor: number;
+  };
+}
+
+/**
+ * Server-authoritative purchase validation and atomic execution for
+ * subscribing to an Offer using stored Edclipse Wallet balance.
+ */
+export async function purchaseOfferWithWallet(
+  userId: string,
+  offerId: string
+): Promise<PurchaseOfferResult> {
+  const now = new Date();
+
+  // 1. Validate User
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      status: true,
+      walletBalanceMinor: true,
+    },
+  });
+
+  if (!user || user.status !== "ACTIVE") {
+    return {
+      success: false,
+      code: "ACCOUNT_INACTIVE",
+      error: "User account is not active.",
+    };
+  }
+
+  // 2. Validate Offer (Authoritative from DB)
+  const offer = await prisma.offer.findUnique({
+    where: { id: offerId },
+  });
+
+  if (!offer || offer.status !== "ACTIVE") {
+    return {
+      success: false,
+      code: "OFFER_NOT_FOUND",
+      error: "Offer is not available or has expired.",
+    };
+  }
+
+  // Date windows
+  if (offer.startDate && now < offer.startDate) {
+    return {
+      success: false,
+      code: "OFFER_NOT_STARTED",
+      error: "This offer promotion has not started yet.",
+    };
+  }
+  if (offer.endDate && now > offer.endDate) {
+    return {
+      success: false,
+      code: "OFFER_EXPIRED",
+      error: "This offer promotion has concluded.",
+    };
+  }
+
+  // 3. Strict Anti-Stacking Rule: Exactly ONE Active Subscription
+  const activeSub = await prisma.subscriptionPeriod.findFirst({
+    where: {
+      userId: user.id,
+      status: "ACTIVE",
+      expiresAt: { gt: now },
+    },
+  });
+
+  if (activeSub) {
+    return {
+      success: false,
+      code: "ACTIVE_SUBSCRIPTION_EXISTS",
+      error: "An active membership subscription already exists. Early renewal or stacking is not permitted.",
+    };
+  }
+
+  // 4. Eligibility: FIRST_SUBSCRIPTION_ONLY & RETURNING_SUBSCRIBERS
+  const priorSubscriptionsCount = await prisma.subscriptionPeriod.count({
+    where: { userId: user.id },
+  });
+
+  if (offer.eligibility === "FIRST_SUBSCRIPTION_ONLY" && priorSubscriptionsCount > 0) {
+    return {
+      success: false,
+      code: "INELIGIBLE_FOR_OFFER",
+      error: "The Welcome Offer is only available for your first subscription period.",
+    };
+  }
+
+  if (offer.eligibility === "RETURNING_SUBSCRIBERS" && priorSubscriptionsCount === 0) {
+    return {
+      success: false,
+      code: "INELIGIBLE_FOR_OFFER",
+      error: "This offer is reserved for returning subscribers.",
+    };
+  }
+
+  // 5. Per-User Limit
+  const userRedemptions = await prisma.subscriptionPeriod.count({
+    where: { userId: user.id, offerId: offer.id },
+  });
+
+  if (userRedemptions >= offer.perUserLimit) {
+    return {
+      success: false,
+      code: "USER_LIMIT_REACHED",
+      error: "You have reached the maximum allowed activations for this offer.",
+    };
+  }
+
+  // 6. Max Redemptions
+  if (offer.maxRedemptions && offer.redemptionCount >= offer.maxRedemptions) {
+    return {
+      success: false,
+      code: "OFFER_SOLD_OUT",
+      error: "This promotion has reached its maximum global redemption limit.",
+    };
+  }
+
+  // 7. Authoritative Wallet Balance Check (ZERO SIDE EFFECTS IF INSUFFICIENT)
+  const requiredMinor = offer.priceMinor;
+  if (requiredMinor > 0 && user.walletBalanceMinor < requiredMinor) {
+    const neededDollars = ((requiredMinor - user.walletBalanceMinor) / 100).toFixed(2);
+    return {
+      success: false,
+      code: "INSUFFICIENT_FUNDS",
+      error: `Insufficient wallet balance. You need an additional $${neededDollars} to subscribe.`,
+      requiredMinor,
+      currentBalanceMinor: user.walletBalanceMinor,
+    };
+  }
+
+  // 8. Calculations
+  const durationDays = offer.durationDays || 45;
+  const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+  const totalAllowance = offer.baseAllowance + offer.bonusAllowance;
+  const receiptNumber = generateOrderNumber("EDC-PAY");
+
+  // 9. Atomic Transaction
+  return await prisma.$transaction(
+    async (tx) => {
+      // Re-verify wallet with non-negative check
+      if (requiredMinor > 0) {
+        const refreshedUser = await tx.user.findUnique({
+          where: { id: user.id },
+          select: { walletBalanceMinor: true },
+        });
+
+        if (!refreshedUser || refreshedUser.walletBalanceMinor < requiredMinor) {
+          throw new Error("INSUFFICIENT_FUNDS_RACE");
+        }
+      }
+
+      // Create Verified Payment Record
+      const payment = await tx.payment.create({
+        data: {
+          userId: user.id,
+          orderNumber: receiptNumber,
+          amountMinor: requiredMinor,
+          currency: offer.currency || "USD",
+          purpose: "SUBSCRIPTION_PURCHASE",
+          status: "PAID",
+          paymentMethod: "WALLET",
+          offerId: offer.id,
+          offerNameSnapshot: offer.name,
+          regularPriceSnapshot: offer.priceMinor,
+          purchasePriceSnapshot: offer.priceMinor,
+          durationDaysSnapshot: durationDays,
+          allowanceSnapshot: totalAllowance,
+          loyaltyBonusSnapshot: offer.bonusLoyaltyPoints,
+          notes: `Wallet membership purchase: ${offer.name} (${receiptNumber})`,
+          verifiedAt: now,
+        },
+      });
+
+      // Record Wallet Transaction if funds spent
+      if (requiredMinor > 0) {
+        await tx.walletTransaction.create({
+          data: {
+            userId: user.id,
+            amountMinor: -requiredMinor,
+            currency: offer.currency || "USD",
+            type: "SUBSCRIPTION_PURCHASE",
+            status: "COMPLETED",
+            source: "STUDENT_CHECKOUT",
+            referenceId: receiptNumber,
+            paymentId: payment.id,
+            description: `Purchased membership: ${offer.name} (${receiptNumber})`,
+          },
+        });
+      }
+
+      // Create Subscription Period with benefit snapshots
+      const subscriptionPeriod = await tx.subscriptionPeriod.create({
+        data: {
+          userId: user.id,
+          offerId: offer.id,
+          paymentId: payment.id,
+          status: "ACTIVE",
+          startedAt: now,
+          expiresAt,
+          offerNameSnapshot: offer.name,
+          durationDaysSnapshot: durationDays,
+          baseAllowanceSnapshot: offer.baseAllowance,
+          bonusAllowanceSnapshot: offer.bonusAllowance,
+          totalAllowanceSnapshot: totalAllowance,
+          priceSnapshot: offer.priceMinor,
+          currencySnapshot: offer.currency,
+          source: "PURCHASE",
+          notes: `Activated via wallet purchase ($${(requiredMinor / 100).toFixed(2)}) • ${receiptNumber}`,
+        },
+      });
+
+      // Update User Membership, Balance Debit, Allowance, and Loyalty Points in single atomic step
+      const userUpdateData: any = {
+        membershipType: "NORMAL",
+        membershipStartedAt: now,
+        membershipExpiresAt: expiresAt,
+        freeCourseAllowance: totalAllowance,
+      };
+
+      if (requiredMinor > 0) {
+        userUpdateData.walletBalanceMinor = { decrement: requiredMinor };
+      }
+
+      if (offer.bonusLoyaltyPoints > 0) {
+        userUpdateData.loyaltyPoints = { increment: offer.bonusLoyaltyPoints };
+      }
+
+      await tx.user.update({
+        where: { id: user.id },
+        data: userUpdateData,
+      });
+
+      // Award loyalty transaction if applicable
+      if (offer.bonusLoyaltyPoints > 0) {
+        await tx.loyaltyTransaction.create({
+          data: {
+            userId: user.id,
+            pointsDelta: offer.bonusLoyaltyPoints,
+            type: "PROMOTION_BONUS",
+            source: "SUBSCRIPTION_PURCHASE",
+            reference: receiptNumber,
+            description: `Promotion bonus for subscribing to ${offer.name}`,
+          },
+        });
+      }
+
+      // Increment Offer Redemptions
+      await tx.offer.update({
+        where: { id: offer.id },
+        data: { redemptionCount: { increment: 1 } },
+      });
+
+      // Create Notification
+      await tx.notification.create({
+        data: {
+          userId: user.id,
+          title: "Membership Activated",
+          message: `Your ${offer.name} is now active! Duration: ${durationDays} days with ${totalAllowance} course selections. Receipt: ${receiptNumber}`,
+          type: "PAYMENT",
+          link: "/account",
+        },
+      });
+
+      // Create Audit Log
+      await tx.auditLog.create({
+        data: {
+          action: "SUBSCRIPTION_PURCHASED_WALLET",
+          userId: user.id,
+          metadata: JSON.stringify({
+            offerId: offer.id,
+            offerName: offer.name,
+            receiptNumber,
+            amountMinor: requiredMinor,
+            durationDays,
+            allowance: totalAllowance,
+          }),
+        },
+      });
+
+      return {
+        success: true,
+        receiptNumber,
+        paymentId: payment.id,
+        subscriptionPeriodId: subscriptionPeriod.id,
+        subscription: {
+          offerName: offer.name,
+          durationDays,
+          totalAllowance,
+          expiresAt,
+          priceMinor: requiredMinor,
+        },
+      };
+    },
+    {
+      timeout: 25000,
+      maxWait: 15000,
+    }
+  ).catch((err) => {
+    if (err.message === "INSUFFICIENT_FUNDS_RACE") {
+      return {
+        success: false,
+        code: "INSUFFICIENT_FUNDS",
+        error: "Insufficient wallet balance during concurrent purchase.",
+      };
+    }
+    console.error("Wallet purchase transaction failed:", err);
+    return {
+      success: false,
+      code: "TRANSACTION_FAILED",
+      error: "Purchase failed due to a database error. No funds were debited.",
+    };
+  });
+}

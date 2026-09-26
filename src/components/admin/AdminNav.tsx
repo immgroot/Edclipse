@@ -19,6 +19,7 @@ import {
   CreditCard,
   Sparkles,
   Gift,
+  HelpCircle,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
@@ -49,6 +50,7 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
     { href: "/admin/payments", label: "Payments", icon: CreditCard },
     { href: "/admin/content", label: "Content Manager", icon: FolderTree },
     { href: "/admin/progress", label: "Student Progress", icon: BarChart3 },
+    { href: "/admin/faq", label: "FAQ / Help Center", icon: HelpCircle },
     { href: "/admin/settings", label: "Settings", icon: Settings },
   ];
 
