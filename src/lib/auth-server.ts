@@ -272,6 +272,7 @@ export async function checkCourseEntitlement(
  */
 export type CourseEntitlementStatus =
   | "NONE"
+  | "ACTIVE_TRIAL"
   | "ACTIVE_SUBSCRIPTION"
   | "ACTIVE_PAID"
   | "ACTIVE_COMPLIMENTARY"
@@ -286,7 +287,7 @@ export interface UserCourseEntitlementStatusResult {
 
 /**
  * Authoritative check for a user's entitlement state for a specific course.
- * Distinguishes NONE, ACTIVE_SUBSCRIPTION, ACTIVE_PAID, ACTIVE_COMPLIMENTARY, and EXPIRED_ONLY.
+ * Distinguishes NONE, ACTIVE_TRIAL, ACTIVE_SUBSCRIPTION, ACTIVE_PAID, ACTIVE_COMPLIMENTARY, and EXPIRED_ONLY.
  */
 export async function getUserCourseEntitlementStatus(
   userId: string,
@@ -344,6 +345,25 @@ export async function getUserCourseEntitlementStatus(
   // Check enrollment expiration date if not unlimited
   const isExpiredByDate =
     !enrollment.isUnlimited && enrollment.expiresAt && new Date(enrollment.expiresAt) <= now;
+
+  // 24-Hour Trial access
+  if (enrollment.enrollmentType === "TRIAL") {
+    if (isExpiredByDate) {
+      return {
+        status: "EXPIRED_ONLY",
+        hasActiveAccess: false,
+        enrollment,
+        message: "24-hour trial period has expired.",
+      };
+    }
+
+    return {
+      status: "ACTIVE_TRIAL",
+      hasActiveAccess: true,
+      enrollment,
+      message: "Student has active 24-hour trial access to this course.",
+    };
+  }
 
   // Subscription-tied course access
   if (
@@ -551,7 +571,7 @@ export interface UserCourseEntitlement {
   isEnrolled: boolean;
   hasAccess: boolean;
   accessStatus: "ACTIVE" | "EXPIRED" | "REVOKED" | "NOT_ENROLLED";
-  enrollmentType: "FREE_ALLOWANCE" | "PAID" | "ADMIN_GRANT" | "MEMBERSHIP_ALL_ACCESS" | "NONE";
+  enrollmentType: "FREE_ALLOWANCE" | "PAID" | "ADMIN_GRANT" | "MEMBERSHIP_ALL_ACCESS" | "TRIAL" | "NONE";
   grantedAt: Date | string | null;
   expiresAt: Date | string | null;
   isUnlimited: boolean;
@@ -821,6 +841,11 @@ export async function getUserSubscriptionAndAllowance(userId: string) {
       loyaltyPoints: true,
       referralCode: true,
       referredByCode: true,
+      walletBalanceMinor: true,
+      trialUsed: true,
+      trialCourseId: true,
+      trialStartedAt: true,
+      trialExpiresAt: true,
       subscriptionPeriods: {
         where: { status: "ACTIVE" },
         orderBy: { createdAt: "desc" },

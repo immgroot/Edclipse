@@ -13,9 +13,12 @@ import {
   X,
   Layers,
   User,
+  Wallet,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
+import { PromotionalPopup } from "@/components/notifications/PromotionalPopup";
 
 interface NavbarProps {
   user?: SessionUser | null;
@@ -26,6 +29,25 @@ export function Navbar({ user }: NavbarProps) {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [walletBalanceMinor, setWalletBalanceMinor] = useState<number | null>(null);
+
+  React.useEffect(() => {
+    if (!user) return;
+    async function loadWallet() {
+      try {
+        const res = await fetch("/api/wallet", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data.walletBalanceMinor === "number") {
+            setWalletBalanceMinor(data.walletBalanceMinor);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+    loadWallet();
+  }, [user]);
 
   const handleLogout = async () => {
     try {
@@ -85,7 +107,7 @@ export function Navbar({ user }: NavbarProps) {
           </div>
 
           {/* Right Section: Role badge, Admin Switch, Logout */}
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden md:flex items-center gap-2.5">
             {user?.role === "ADMIN" && (
               <Link
                 href="/admin"
@@ -95,6 +117,21 @@ export function Navbar({ user }: NavbarProps) {
                 <span>Admin Panel</span>
               </Link>
             )}
+
+            {/* Student Wallet Pill */}
+            {user && (
+              <Link
+                href="/account"
+                className="px-2.5 py-1 rounded-full bg-emerald-950/40 hover:bg-emerald-900/40 border border-emerald-500/30 text-[11px] font-mono font-bold text-emerald-400 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                title="Student Wallet Balance"
+              >
+                <Wallet className="w-3.5 h-3.5 text-emerald-400" />
+                <span>${((walletBalanceMinor ?? 0) / 100).toFixed(2)}</span>
+              </Link>
+            )}
+
+            {/* Notification Center */}
+            {user && <NotificationCenter />}
 
             <Link
               href="/account"
@@ -108,7 +145,7 @@ export function Navbar({ user }: NavbarProps) {
             <button
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-rose-400 hover:bg-zinc-900 rounded-lg transition-colors border border-transparent hover:border-zinc-800"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-rose-400 hover:bg-zinc-900 rounded-lg transition-colors border border-transparent hover:border-zinc-800 cursor-pointer"
               title="Logout from private space"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -116,8 +153,20 @@ export function Navbar({ user }: NavbarProps) {
             </button>
           </div>
 
-          {/* Mobile menu button */}
+          {/* Mobile right items & menu button */}
           <div className="flex md:hidden items-center gap-2">
+            {user && (
+              <Link
+                href="/account"
+                className="px-2 py-0.5 rounded-full bg-emerald-950/40 border border-emerald-500/30 text-[10px] font-mono font-bold text-emerald-400 flex items-center gap-1 whitespace-nowrap"
+              >
+                <Wallet className="w-3 h-3 text-emerald-400" />
+                <span>${((walletBalanceMinor ?? 0) / 100).toFixed(2)}</span>
+              </Link>
+            )}
+
+            {user && <NotificationCenter />}
+
             {user?.role === "ADMIN" && (
               <Link
                 href="/admin"
@@ -176,6 +225,9 @@ export function Navbar({ user }: NavbarProps) {
           </div>
         </div>
       )}
+
+      {/* Timed Promotional Popup for eligible students */}
+      <PromotionalPopup user={user} />
     </nav>
   );
 }

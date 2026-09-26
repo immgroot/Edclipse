@@ -61,9 +61,8 @@ export function VideoWatermark({
       className={`absolute z-40 pointer-events-none select-none transition-all duration-1000 ease-in-out ${POSITIONS[posIndex]}`}
       aria-hidden="true"
     >
-      <div className="flex items-center gap-2 px-3 py-1 rounded bg-black/40 backdrop-blur-[2px] border border-white/10 text-[11px] font-mono tracking-wider text-white/35 shadow-sm">
-        <span className="font-semibold text-white/45">Edclipse</span>
-        <span className="text-white/20">•</span>
+      <div className="flex items-center gap-2 px-3 py-1 rounded bg-black/40 backdrop-blur-[2px] border border-white/10 text-[11px] font-mono tracking-wider text-white/40 shadow-sm">
+        <span className="font-bold text-white/50">EDCLIPSE</span>
         <span>{masked}</span>
         <span className="text-white/20">•</span>
         <span className="font-semibold">{shortId}</span>
