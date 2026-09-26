@@ -155,7 +155,14 @@ export async function POST(
       });
     }
 
-    // 9. Referral Qualification: Qualifying subscription activation
+    // 9. Referral Qualification: Qualifying subscription activation (once per referred user)
+    const loyaltySetting = await prisma.loyaltySetting.findUnique({
+      where: { id: "default" },
+    });
+
+    const isReferralEnabled = loyaltySetting ? loyaltySetting.referralProgramEnabled : true;
+    const pointsToAward = loyaltySetting ? loyaltySetting.pointsPerQualifiedReferral : 50;
+
     const pendingReferral = await prisma.referral.findFirst({
       where: {
         referredUserId: user.id,
@@ -163,7 +170,7 @@ export async function POST(
       },
     });
 
-    if (pendingReferral) {
+    if (pendingReferral && isReferralEnabled && pointsToAward > 0) {
       await prisma.referral.update({
         where: { id: pendingReferral.id },
         data: {
@@ -172,20 +179,27 @@ export async function POST(
         },
       });
 
-      // Award 50 loyalty points to referrer
+      // Award configured loyalty points to referrer
       await prisma.user.update({
         where: { id: pendingReferral.referrerId },
-        data: { loyaltyPoints: { increment: 50 } },
+        data: { loyaltyPoints: { increment: pointsToAward } },
       });
 
       await prisma.loyaltyTransaction.create({
         data: {
           userId: pendingReferral.referrerId,
-          pointsDelta: 50,
+          pointsDelta: pointsToAward,
           type: "REFERRAL_REWARD",
           source: "REFERRAL",
           reference: subscriptionPeriod.id,
-          description: `Referral reward points for qualified subscription by student ${user.name || user.email}`,
+          description: `Referral reward points (${pointsToAward} pts) for qualified subscription by student ${user.name || user.email}`,
+        },
+      });
+    } else if (pendingReferral && !isReferralEnabled) {
+      await prisma.referral.update({
+        where: { id: pendingReferral.id },
+        data: {
+          status: "QUALIFIED",
         },
       });
     }

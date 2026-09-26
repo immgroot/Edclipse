@@ -27,14 +27,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Reward is not available." }, { status: 404 });
     }
 
+    if (reward.maxRedemptions && reward.redemptionCount >= reward.maxRedemptions) {
+      return NextResponse.json(
+        { error: "This reward has reached its maximum redemption limit." },
+        { status: 400 }
+      );
+    }
+
     const freshUser = await prisma.user.findUnique({
       where: { id: user.id },
-      include: {
-        subscriptionPeriods: {
-          where: { status: "ACTIVE" },
-          orderBy: { createdAt: "desc" },
-          take: 1,
-        },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        loyaltyPoints: true,
       },
     });
 
@@ -52,52 +58,67 @@ export async function POST(req: Request) {
     }
 
     const now = new Date();
-    const newPoints = freshUser.loyaltyPoints - reward.costPoints;
 
-    // 1. Deduct points & record loyalty transaction
-    await prisma.user.update({
-      where: { id: freshUser.id },
-      data: { loyaltyPoints: newPoints },
-    });
-
-    await prisma.loyaltyTransaction.create({
-      data: {
-        userId: freshUser.id,
-        pointsDelta: -reward.costPoints,
-        type: "REWARD_REDEMPTION",
-        source: "REWARD_CATALOG",
-        reference: reward.id,
-        description: `Redeemed reward: ${reward.name}`,
-      },
-    });
-
-    // 2. Apply Reward Benefit
-    const activeSub = freshUser.subscriptionPeriods[0];
-    const isSubActive = activeSub && new Date(activeSub.expiresAt) > now;
-
+    // 1. Anti-Stacking Rule for Subscriptions: Cannot redeem Free Subscription if already holding an active subscription
     if (reward.rewardType === "FREE_SUBSCRIPTION") {
-      const durationDays = reward.value || 45;
+      const activeSub = await prisma.subscriptionPeriod.findFirst({
+        where: {
+          userId: freshUser.id,
+          status: "ACTIVE",
+          expiresAt: { gt: now },
+        },
+      });
 
-      if (isSubActive) {
-        // Extend existing subscription
-        const baseTime = new Date(activeSub.expiresAt).getTime();
-        const newExpiry = new Date(baseTime + durationDays * 24 * 60 * 60 * 1000);
+      if (activeSub) {
+        return NextResponse.json(
+          {
+            error:
+              "You currently have an active subscription. You can redeem this reward once your current subscription expires.",
+            code: "ACTIVE_SUBSCRIPTION_EXISTS",
+            activeSubscriptionExpiresAt: activeSub.expiresAt,
+          },
+          { status: 400 }
+        );
+      }
+    }
 
-        await prisma.subscriptionPeriod.update({
-          where: { id: activeSub.id },
-          data: { expiresAt: newExpiry },
-        });
+    const newPointsBalance = freshUser.loyaltyPoints - reward.costPoints;
 
-        await prisma.user.update({
-          where: { id: freshUser.id },
-          data: { membershipExpiresAt: newExpiry },
-        });
-      } else {
-        // Create new active subscription period
+    // 2. Atomic Transaction Execution
+    const result = await prisma.$transaction(async (tx) => {
+      // Deduct points from user
+      await tx.user.update({
+        where: { id: freshUser.id },
+        data: { loyaltyPoints: newPointsBalance },
+      });
+
+      // Record loyalty ledger transaction
+      await tx.loyaltyTransaction.create({
+        data: {
+          userId: freshUser.id,
+          pointsDelta: -reward.costPoints,
+          type: "REWARD_REDEMPTION",
+          source: "REWARD_CATALOG",
+          reference: reward.id,
+          description: `Redeemed reward: ${reward.name}`,
+        },
+      });
+
+      // Increment redemption count
+      await tx.reward.update({
+        where: { id: reward.id },
+        data: { redemptionCount: { increment: 1 } },
+      });
+
+      let subscriptionPeriodId: string | null = null;
+
+      // Handle Automatic Free Subscription
+      if (reward.rewardType === "FREE_SUBSCRIPTION") {
+        const durationDays = reward.durationDays || reward.value || 45;
+        const allowance = reward.courseAllowance || 3;
         const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
-        const allowance = 3;
 
-        await prisma.subscriptionPeriod.create({
+        const newSub = await tx.subscriptionPeriod.create({
           data: {
             userId: freshUser.id,
             status: "ACTIVE",
@@ -115,7 +136,9 @@ export async function POST(req: Request) {
           },
         });
 
-        await prisma.user.update({
+        subscriptionPeriodId = newSub.id;
+
+        await tx.user.update({
           where: { id: freshUser.id },
           data: {
             membershipType: "NORMAL",
@@ -125,26 +148,28 @@ export async function POST(req: Request) {
           },
         });
       }
-    } else if (reward.rewardType === "BONUS_COURSE_ALLOWANCE") {
-      const bonusCourses = reward.value || 1;
 
-      await prisma.user.update({
-        where: { id: freshUser.id },
+      // Determine fulfillment status
+      const isManual = reward.fulfillmentType === "MANUAL" || reward.rewardType === "CUSTOM";
+      const redemptionStatus = isManual ? "PENDING_FULFILLMENT" : "FULFILLED";
+
+      // Create authoritative RewardRedemption record
+      const redemption = await tx.rewardRedemption.create({
         data: {
-          freeCourseAllowance: { increment: bonusCourses },
+          userId: freshUser.id,
+          rewardId: reward.id,
+          pointsSpent: reward.costPoints,
+          rewardNameSnapshot: reward.name,
+          rewardTypeSnapshot: reward.rewardType,
+          fulfillmentType: reward.fulfillmentType || (isManual ? "MANUAL" : "AUTOMATIC"),
+          status: redemptionStatus,
+          fulfilledAt: isManual ? null : now,
+          subscriptionPeriodId,
         },
       });
 
-      if (isSubActive) {
-        await prisma.subscriptionPeriod.update({
-          where: { id: activeSub.id },
-          data: {
-            bonusAllowanceSnapshot: { increment: bonusCourses },
-            totalAllowanceSnapshot: { increment: bonusCourses },
-          },
-        });
-      }
-    }
+      return { redemption, isManual };
+    });
 
     await createAuditLog({
       action: "REWARD_REDEEMED",
@@ -154,14 +179,22 @@ export async function POST(req: Request) {
         rewardName: reward.name,
         rewardType: reward.rewardType,
         costPoints: reward.costPoints,
-        newPointsBalance: newPoints,
+        newPointsBalance,
+        redemptionId: result.redemption.id,
+        fulfillmentType: result.redemption.fulfillmentType,
+        status: result.redemption.status,
       },
     });
 
+    const successMessage = result.isManual
+      ? `Successfully redeemed ${reward.name}! Your request has been queued for fulfillment.`
+      : `Successfully redeemed ${reward.name}! Your new 45-day subscription is active.`;
+
     return NextResponse.json({
       success: true,
-      message: `Successfully redeemed ${reward.name}!`,
-      newPointsBalance: newPoints,
+      message: successMessage,
+      newPointsBalance,
+      redemption: result.redemption,
     });
   } catch (err) {
     console.error("Redeem reward error:", err);

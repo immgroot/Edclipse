@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense, useCallback } from "react";
+import React, { useState, useEffect, Suspense, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
@@ -60,6 +60,8 @@ function AccountStatusContent() {
   const [signInError, setSignInError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
 
+  const tokenProcessedRef = useRef(false);
+
   // Cooldown timer for resend
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -90,22 +92,21 @@ function AccountStatusContent() {
       }
     } catch {
       // In case of network error, do not overwrite if we already have a status
-      if (!status || status === "UNKNOWN") {
-        setStatus("UNAUTHENTICATED");
-      }
+      setStatus((prev) => (!prev || prev === "UNKNOWN" ? "UNAUTHENTICATED" : prev));
     } finally {
       setIsLoading(false);
       if (isManual) setIsChecking(false);
     }
-  }, [status]);
+  }, []);
 
   // Initial token verification or status check
   useEffect(() => {
     let isMounted = true;
 
     async function initialize() {
-      // 1. If a token was provided in the query string, verify it first!
-      if (tokenFromUrl) {
+      // 1. If a token was provided in the query string, verify it once!
+      if (tokenFromUrl && !tokenProcessedRef.current) {
+        tokenProcessedRef.current = true;
         try {
           const verifyRes = await fetch("/api/auth/verify-email", {
             method: "POST",
@@ -116,9 +117,15 @@ function AccountStatusContent() {
 
           if (!isMounted) return;
 
+          // Strip token from browser address bar immediately to prevent re-runs
+          if (typeof window !== "undefined") {
+            window.history.replaceState(null, "", "/account-status");
+          }
+
           if (verifyRes.ok && verifyData.success) {
             setTokenVerifiedSuccess(true);
-            setStatus("PENDING");
+            const serverStatus = (verifyData.status as AccountStatus) || "PENDING";
+            setStatus(serverStatus);
             if (verifyData.maskedEmail) setMaskedEmail(verifyData.maskedEmail);
           } else {
             // Invalid / expired token

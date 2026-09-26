@@ -32,12 +32,14 @@ interface LearnPlayerClientProps {
   slug: string;
   lectureId: string;
   user: SessionUser | null;
+  watermarkEnabled?: boolean;
 }
 
 export function LearnPlayerClient({
   slug,
   lectureId,
   user,
+  watermarkEnabled = true,
 }: LearnPlayerClientProps) {
   const router = useRouter();
   const { success, error } = useToast();
@@ -306,6 +308,7 @@ export function LearnPlayerClient({
                   attachments={currentLecture.attachments || []}
                   userEmail={user?.email}
                   userId={user?.userId}
+                  watermarkEnabled={watermarkEnabled}
                   onProgressUpdate={(pos, dur, comp) => {
                     if (comp) {
                       setCourse((prev) => {

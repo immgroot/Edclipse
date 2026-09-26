@@ -29,15 +29,38 @@ export async function POST(req: Request) {
 
     if (!result.success) {
       if (result.reason === "ALREADY_USED") {
-        return NextResponse.json(
+        const user = (result as any).user;
+        const currentStatus = user?.status || "PENDING";
+        const isApproved = currentStatus === "ACTIVE";
+
+        const { signStatusToken, maskEmail } = await import("@/lib/tokens");
+        const statusToken = user ? await signStatusToken(user.id, user.email || "") : null;
+        const masked = maskEmail(user?.email);
+
+        const response = NextResponse.json(
           {
             success: true,
             alreadyVerified: true,
-            status: "PENDING",
-            message: "Your email is already verified and your application is pending administrator review.",
+            status: currentStatus,
+            maskedEmail: masked,
+            message: isApproved
+              ? "Your email is verified and your Edclipse account is approved."
+              : "Your email is already verified and your application is pending administrator review.",
           },
           { status: 200 }
         );
+
+        if (statusToken) {
+          response.cookies.set("edclipse_account_status_token", statusToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/",
+            maxAge: 7 * 24 * 60 * 60,
+          });
+        }
+
+        return response;
       }
 
       if (result.reason === "EXPIRED") {
@@ -64,13 +87,16 @@ export async function POST(req: Request) {
     const { signStatusToken, maskEmail } = await import("@/lib/tokens");
     const statusToken = await signStatusToken(result.user.id, result.user.email || "");
     const masked = maskEmail(result.user.email);
+    const userStatus = result.user.status || "PENDING";
+    const isApproved = userStatus === "ACTIVE";
 
     const response = NextResponse.json({
       success: true,
-      status: "PENDING",
+      status: userStatus,
       maskedEmail: masked,
-      message:
-        "Your email has been verified successfully. Your Edclipse access request is now waiting for administrator approval.",
+      message: isApproved
+        ? "Your email has been verified successfully and your Edclipse account is active!"
+        : "Your email has been verified successfully. Your Edclipse access request is now waiting for administrator approval.",
     });
 
     response.cookies.set("edclipse_account_status_token", statusToken, {
@@ -116,11 +142,15 @@ export async function GET(req: Request) {
 
     if (!result.success) {
       if (result.reason === "ALREADY_USED") {
+        const user = (result as any).user;
+        const currentStatus = user?.status || "PENDING";
         return NextResponse.json({
           success: true,
           alreadyVerified: true,
-          status: "PENDING",
-          message: "Email was already verified.",
+          status: currentStatus,
+          message: currentStatus === "ACTIVE"
+            ? "Email is verified and account is active."
+            : "Email was already verified and awaiting approval.",
         });
       }
 
@@ -137,10 +167,13 @@ export async function GET(req: Request) {
       );
     }
 
+    const currentStatus = result.user.status || "PENDING";
     return NextResponse.json({
       success: true,
-      status: "PENDING",
-      message: "Email successfully verified! Awaiting administrator approval.",
+      status: currentStatus,
+      message: currentStatus === "ACTIVE"
+        ? "Email successfully verified! Your account is active."
+        : "Email successfully verified! Awaiting administrator approval.",
     });
   } catch (error) {
     console.error("GET verify email error:", error);

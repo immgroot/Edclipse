@@ -24,6 +24,7 @@ import {
   Award,
   Share2,
   Zap,
+  Target,
 } from "lucide-react";
 
 interface AccountData {
@@ -68,6 +69,12 @@ interface LoyaltyData {
   loyaltyPoints: number;
   referralCode: string | null;
   referralLink: string | null;
+  hasActiveSubscription?: boolean;
+  activeSubscriptionExpiresAt?: string | null;
+  loyaltySetting?: {
+    referralProgramEnabled: boolean;
+    pointsPerQualifiedReferral: number;
+  };
   stats: {
     totalReferrals: number;
     qualifiedReferrals: number;
@@ -77,10 +84,23 @@ interface LoyaltyData {
     id: string;
     name: string;
     description: string | null;
-    badge: string | null;
+    badge?: string | null;
     costPoints: number;
     rewardType: string;
-    value: number;
+    fulfillmentType?: string;
+    durationDays?: number | null;
+    courseAllowance?: number | null;
+    instructions?: string | null;
+    status?: string;
+  }>;
+  redemptions?: Array<{
+    id: string;
+    rewardNameSnapshot: string;
+    pointsSpent: number;
+    fulfillmentType: string;
+    status: string;
+    createdAt: string;
+    fulfilledAt?: string | null;
   }>;
 }
 
@@ -521,7 +541,7 @@ export default function AccountPage() {
                   </span>
                 </h3>
                 <p className="text-xs text-zinc-400">
-                  Earn 50 points whenever a referred friend activates a subscription or buys a course.
+                  Earn {loyaltyData?.loyaltySetting?.pointsPerQualifiedReferral || 50} points whenever a referred friend activates an eligible platform subscription.
                 </p>
               </div>
             </div>
@@ -536,7 +556,68 @@ export default function AccountPage() {
             </div>
           </div>
 
-          {/* Referral Link & Stats */}
+          {/* Referral Progress UX Banner */}
+          {(() => {
+            const subReward = loyaltyData?.rewards?.find((r) => r.rewardType === "FREE_SUBSCRIPTION") || {
+              name: "Free 45-Day Subscription",
+              costPoints: 250,
+            };
+            const goalPoints = subReward.costPoints || 250;
+            const currentPoints = loyaltyData?.loyaltyPoints ?? 0;
+            const pointsPerRef = loyaltyData?.loyaltySetting?.pointsPerQualifiedReferral || 50;
+            const qualifiedCount = loyaltyData?.stats?.qualifiedReferrals ?? 0;
+            const targetRefs = Math.ceil(goalPoints / pointsPerRef);
+            const remainingRefs = Math.max(0, Math.ceil((goalPoints - currentPoints) / pointsPerRef));
+            const progressPct = Math.min(100, Math.round((currentPoints / goalPoints) * 100));
+
+            return (
+              <div className="p-4 rounded-xl bg-gradient-to-br from-violet-950/30 via-zinc-950/60 to-amber-950/20 border border-zinc-800/90 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <Target className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span className="text-zinc-300 font-medium">Next Milestone Reward:</span>
+                    <strong className="text-zinc-100 font-semibold">{subReward.name}</strong>
+                  </div>
+
+                  <div className="flex items-center gap-3 text-[11px] font-mono">
+                    <span className="text-zinc-400">
+                      Qualified: <strong className="text-amber-300">{qualifiedCount}/{targetRefs}</strong>
+                    </span>
+                    <span className="text-zinc-600">•</span>
+                    <span className="text-zinc-400">
+                      Points: <strong className="text-amber-300">{currentPoints}/{goalPoints} pts</strong>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Progress Bar */}
+                <div className="w-full bg-zinc-800/80 rounded-full h-2.5 overflow-hidden">
+                  <div
+                    className="bg-gradient-to-r from-amber-500 via-violet-500 to-emerald-400 h-full rounded-full transition-all duration-500 shadow-sm"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] text-zinc-400 pt-0.5">
+                  <span>
+                    {currentPoints >= goalPoints ? (
+                      <span className="text-emerald-400 font-medium flex items-center gap-1">
+                        <Check className="w-3.5 h-3.5" />
+                        You have earned enough points to claim {subReward.name}!
+                      </span>
+                    ) : (
+                      <span>
+                        <strong className="text-amber-300">{remainingRefs}</strong> more successful referral{remainingRefs === 1 ? "" : "s"} to earn this reward
+                      </span>
+                    )}
+                  </span>
+                  <span className="font-mono text-zinc-500">{progressPct}%</span>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Referral Link & Authoritative Counts */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2 space-y-2">
               <label className="block text-xs font-medium text-zinc-400">
@@ -568,11 +649,11 @@ export default function AccountPage() {
                 </button>
               </div>
               <p className="text-[11px] text-zinc-500">
-                Share this link with friends. Anti-abuse verification applies: points award upon eligible subscription or course purchase.
+                Share this link with friends. Anti-abuse verification applies: points award upon eligible subscription activation.
               </p>
             </div>
 
-            {/* Referral Counts */}
+            {/* Authoritative Referral Counts */}
             <div className="grid grid-cols-3 gap-2 p-3 bg-zinc-950/60 border border-zinc-800/80 rounded-xl text-center">
               <div>
                 <span className="text-[10px] text-zinc-500 uppercase block font-medium">Invites</span>
@@ -610,6 +691,11 @@ export default function AccountPage() {
                   const userPoints = loyaltyData.loyaltyPoints ?? 0;
                   const canAfford = userPoints >= reward.costPoints;
                   const isBeingRedeemed = isRedeeming === reward.id;
+                  const isSubReward = reward.rewardType === "FREE_SUBSCRIPTION";
+                  const hasActiveSub = Boolean(loyaltyData.hasActiveSubscription);
+
+                  // Anti-stacking rule for subscriptions
+                  const isBlockedByActiveSub = isSubReward && hasActiveSub;
 
                   return (
                     <div
@@ -628,28 +714,49 @@ export default function AccountPage() {
                             {reward.description}
                           </p>
                         )}
+                        {reward.instructions && reward.rewardType === "CUSTOM" && (
+                          <p className="text-[10px] text-zinc-500 italic">
+                            Fulfillment: {reward.instructions}
+                          </p>
+                        )}
                       </div>
 
-                      <button
-                        onClick={() => handleRedeemReward(reward.id, reward.name)}
-                        disabled={!canAfford || Boolean(isRedeeming)}
-                        className={`w-full py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                          canAfford
-                            ? "bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 cursor-pointer"
-                            : "bg-zinc-800/40 text-zinc-500 border border-zinc-800 cursor-not-allowed"
-                        }`}
-                      >
-                        {isBeingRedeemed ? (
-                          <span className="w-3.5 h-3.5 border-2 border-amber-300/40 border-t-amber-300 rounded-full animate-spin" />
-                        ) : canAfford ? (
-                          <>
-                            <Gift className="w-3.5 h-3.5" />
-                            <span>Redeem Reward</span>
-                          </>
-                        ) : (
-                          <span>Need {reward.costPoints - userPoints} more pts</span>
+                      <div className="space-y-1.5">
+                        <button
+                          onClick={() => handleRedeemReward(reward.id, reward.name)}
+                          disabled={!canAfford || Boolean(isRedeeming) || isBlockedByActiveSub}
+                          className={`w-full py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                            isBlockedByActiveSub
+                              ? "bg-zinc-800/40 text-zinc-500 border border-zinc-800 cursor-not-allowed"
+                              : canAfford
+                              ? "bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 cursor-pointer"
+                              : "bg-zinc-800/40 text-zinc-500 border border-zinc-800 cursor-not-allowed"
+                          }`}
+                        >
+                          {isBeingRedeemed ? (
+                            <span className="w-3.5 h-3.5 border-2 border-amber-300/40 border-t-amber-300 rounded-full animate-spin" />
+                          ) : isBlockedByActiveSub ? (
+                            <span>Available after current subscription expires</span>
+                          ) : canAfford ? (
+                            <>
+                              <Gift className="w-3.5 h-3.5" />
+                              <span>Redeem Reward</span>
+                            </>
+                          ) : (
+                            <span>Need {reward.costPoints - userPoints} more pts</span>
+                          )}
+                        </button>
+
+                        {isBlockedByActiveSub && loyaltyData.activeSubscriptionExpiresAt && (
+                          <p className="text-[10px] text-zinc-500 text-center">
+                            Your active subscription expires on{" "}
+                            <span className="font-mono text-zinc-400">
+                              {new Date(loyaltyData.activeSubscriptionExpiresAt).toLocaleDateString()}
+                            </span>
+                            . Subscriptions cannot be stacked.
+                          </p>
                         )}
-                      </button>
+                      </div>
                     </div>
                   );
                 })}
