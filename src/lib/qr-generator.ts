@@ -190,7 +190,7 @@ export class SimpleQrCode {
 
   private drawFormatBits(mask: number) {
     // Format bits for ECL 'M' (00) and mask (000 to 111)
-    const formatData = (0 << 3) | mask;
+    const formatData = (0 << 3) | (mask & 7);
     // BCH (15, 5) code for format bits
     let rem = formatData << 10;
     const gen = 0x537;
@@ -200,22 +200,33 @@ export class SimpleQrCode {
       }
     }
     const bits = ((formatData << 10) | rem) ^ 0x5412;
+    const getBit = (k: number) => ((bits >>> k) & 1) === 1;
 
-    // Draw around top-left finder
-    for (let i = 0; i < 6; i++) this.setFunctionModule(8, i, ((bits >>> i) & 1) === 1);
-    this.setFunctionModule(8, 7, ((bits >>> 6) & 1) === 1);
-    this.setFunctionModule(8, 8, ((bits >>> 7) & 1) === 1);
-    this.setFunctionModule(7, 8, ((bits >>> 8) & 1) === 1);
-    for (let i = 9; i < 15; i++) {
-      this.setFunctionModule(14 - i, 8, ((bits >>> i) & 1) === 1);
+    // 1. Draw around top-left finder (ISO/IEC 18004 Table 23: b14 at (8,0), b0 at (0,8))
+    this.setFunctionModule(8, 0, getBit(14));
+    this.setFunctionModule(8, 1, getBit(13));
+    this.setFunctionModule(8, 2, getBit(12));
+    this.setFunctionModule(8, 3, getBit(11));
+    this.setFunctionModule(8, 4, getBit(10));
+    this.setFunctionModule(8, 5, getBit(9));
+    this.setFunctionModule(8, 7, getBit(8));
+    this.setFunctionModule(8, 8, getBit(7));
+    this.setFunctionModule(7, 8, getBit(6));
+    this.setFunctionModule(5, 8, getBit(5));
+    this.setFunctionModule(4, 8, getBit(4));
+    this.setFunctionModule(3, 8, getBit(3));
+    this.setFunctionModule(2, 8, getBit(2));
+    this.setFunctionModule(1, 8, getBit(1));
+    this.setFunctionModule(0, 8, getBit(0));
+
+    // 2. Draw around bottom-left finder (7 modules: b0 to b6)
+    for (let i = 0; i < 7; i++) {
+      this.setFunctionModule(this.size - 1 - i, 8, getBit(i));
     }
 
-    // Draw around top-right & bottom-left finders
+    // 3. Draw around top-right finder (8 modules: b7 to b14)
     for (let i = 0; i < 8; i++) {
-      this.setFunctionModule(this.size - 1 - i, 8, ((bits >>> i) & 1) === 1);
-    }
-    for (let i = 8; i < 15; i++) {
-      this.setFunctionModule(8, this.size - 15 + i, ((bits >>> i) & 1) === 1);
+      this.setFunctionModule(8, this.size - 8 + i, getBit(7 + i));
     }
   }
 
@@ -390,7 +401,8 @@ export class SimpleQrCode {
 
   public toDataUrl(size = 240, margin = 4): string {
     const svg = this.toSvg(size, margin);
-    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+    const base64 = Buffer.from(svg).toString("base64");
+    return `data:image/svg+xml;base64,${base64}`;
   }
 }
 

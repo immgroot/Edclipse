@@ -468,22 +468,18 @@ export function VideoPlayer({
     return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, []);
 
-  // One-way Mark as Done button click
-  const handleMarkDone = () => {
-    if (isCompleted) return; // Non-interactive once completed
-    setIsCompleted(true);
-    setHasTriggeredCompletion(true);
-    saveProgress(currentTime || videoDuration || 100, videoDuration || 100, true);
-  };
 
   // Keyboard Shortcuts (Space, Arrows, F, M, C)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
+      const target = e.target as HTMLElement | null;
       if (
+        !target ||
         target.tagName === "INPUT" ||
         target.tagName === "TEXTAREA" ||
-        target.isContentEditable
+        target.tagName === "SELECT" ||
+        target.isContentEditable ||
+        Boolean(target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"], .notes-editor'))
       ) {
         return;
       }
@@ -608,7 +604,7 @@ export function VideoPlayer({
       {/* 2. MODE A: Google Drive Native Player (Original Experience) */}
       {/* Provides real cloud-transcoded 1080p, 720p, 480p, 360p quality selection and Google CC */}
       {resolved.isValid && !hasError && isGoogleDriveLecture && playerEngine === "google-embed" && (
-        <div className="relative w-full h-full">
+        <div className="relative w-full h-full group">
           <iframe
             src={effectiveEmbedUrl}
             className="w-full h-full border-0"
@@ -617,70 +613,20 @@ export function VideoPlayer({
             title={lectureTitle}
           />
 
-          {/* Top HUD: One-Way Mark as Done + Fullscreen + Engine Switcher (No "Open in Drive" links!) */}
-          <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-auto opacity-0 hover:opacity-100 transition-opacity duration-200 bg-zinc-950/85 backdrop-blur-md px-3 py-1.5 rounded-lg border border-zinc-700/60 text-xs text-zinc-300 shadow-xl z-20">
-            {/* Left: Mode Badge */}
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="font-medium text-zinc-200 hidden sm:inline">
-                Google Cloud Player
-              </span>
-              <span className="text-[10px] text-zinc-400 bg-zinc-800/80 px-1.5 py-0.5 rounded font-mono">
-                1080p • 720p • 480p • 360p • CC
-              </span>
-            </div>
-
-            {/* Right: Engine Switch + Fullscreen + One-Way Mark Done */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleSwitchEngine("custom-html5")}
-                className="px-2.5 py-1 rounded text-xs font-medium bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 border border-zinc-700/50 transition-colors flex items-center gap-1.5 cursor-pointer"
-                title="Switch to Custom HTML5 Player (WebVTT subtitles & keyboard shortcuts)"
-              >
-                <Film className="w-3.5 h-3.5 text-violet-400" />
-                <span className="hidden sm:inline">Custom Player</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                className="px-2.5 py-1 rounded text-xs font-medium bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 border border-zinc-700/50 transition-colors flex items-center gap-1.5 cursor-pointer"
-                title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              >
-                {isFullscreen ? (
-                  <>
-                    <Minimize className="w-3.5 h-3.5 text-zinc-300" />
-                    <span className="hidden sm:inline">Exit Fullscreen</span>
-                  </>
-                ) : (
-                  <>
-                    <Maximize className="w-3.5 h-3.5 text-zinc-300" />
-                    <span className="hidden sm:inline">Fullscreen</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleMarkDone}
-                disabled={isCompleted}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
-                  isCompleted
-                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-default"
-                    : "bg-violet-600 hover:bg-violet-500 text-white shadow-md active:scale-95 cursor-pointer"
-                }`}
-                title={
-                  isCompleted
-                    ? "Lecture is marked as completed (Permanent)"
-                    : "Click to mark lecture as completed"
-                }
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>{isCompleted ? "✓ Completed" : "Mark as Done"}</span>
-              </button>
-            </div>
-          </div>
+          {/* Discreet container fullscreen button with watermark preservation */}
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="absolute bottom-3 right-3 p-2 rounded-lg bg-zinc-950/80 hover:bg-zinc-900 text-zinc-300 border border-zinc-700/50 backdrop-blur-md opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity duration-200 z-20 cursor-pointer shadow-lg"
+            title={isFullscreen ? "Exit Fullscreen (F)" : "Container Fullscreen with Watermark (F)"}
+            aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+          >
+            {isFullscreen ? (
+              <Minimize className="w-4 h-4 text-zinc-200" />
+            ) : (
+              <Maximize className="w-4 h-4 text-zinc-200" />
+            )}
+          </button>
         </div>
       )}
 
@@ -840,27 +786,8 @@ export function VideoPlayer({
                 </span>
               </div>
 
-              {/* Right Controls: Mark as Done, Subtitles (CC), Settings, PiP, Fullscreen */}
+              {/* Right Controls: Subtitles (CC), Settings, PiP, Fullscreen */}
               <div className="flex items-center gap-1.5 sm:gap-2">
-                {/* ONE-WAY "Mark as Done" / "✓ Completed" button */}
-                <button
-                  type="button"
-                  onClick={handleMarkDone}
-                  disabled={isCompleted}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
-                    isCompleted
-                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-default"
-                      : "bg-zinc-800 hover:bg-zinc-700 text-zinc-200 active:scale-95 cursor-pointer"
-                  }`}
-                  title={
-                    isCompleted
-                      ? "Lecture is marked as completed (Permanent)"
-                      : "Click to mark lecture as completed"
-                  }
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>{isCompleted ? "✓ Completed" : "Mark as Done"}</span>
-                </button>
 
                 {/* Subtitles / CC Toggle */}
                 <button

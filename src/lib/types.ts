@@ -9,6 +9,8 @@ export interface SessionUser {
   name?: string | null;
   status?: AccountStatus;
   sessionVersion?: number;
+  sessionId?: string | null;
+  sessionToken?: string | null;
 }
 
 export type VideoProvider = "google-drive" | "direct" | "bunny" | "r2" | "youtube" | "vimeo";

@@ -73,6 +73,7 @@ export function Navbar({ user }: NavbarProps) {
 
   const navLinks = [
     { href: "/", label: "My Learning", icon: BookOpen },
+    { href: "/subscribe", label: "Subscribe", icon: Zap },
     { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
     { href: "/notes", label: "Notes", icon: FileText },
     { href: "/account", label: "Account", icon: User },
@@ -133,7 +134,7 @@ export function Navbar({ user }: NavbarProps) {
             {/* Student Wallet Pill */}
             {user && (
               <Link
-                href="/account"
+                href="/account#wallet"
                 className="px-2.5 py-1 rounded-full bg-emerald-950/40 hover:bg-emerald-900/40 border border-emerald-500/30 text-[11px] font-mono font-bold text-emerald-400 flex items-center gap-1.5 transition-colors whitespace-nowrap"
                 title="Student Wallet Balance"
               >
@@ -146,7 +147,7 @@ export function Navbar({ user }: NavbarProps) {
             {user && user.role !== "ADMIN" && (
               hasActiveMembership === false ? (
                 <Link
-                  href="/account#membership"
+                  href="/subscribe"
                   className="px-2.5 py-1 rounded-full bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-semibold flex items-center gap-1 shadow-sm shadow-violet-600/20 transition-all cursor-pointer whitespace-nowrap"
                   title="Subscribe to unlock courses"
                 >
@@ -155,7 +156,7 @@ export function Navbar({ user }: NavbarProps) {
                 </Link>
               ) : hasActiveMembership === true ? (
                 <Link
-                  href="/account"
+                  href="/subscribe"
                   className="px-2.5 py-1 rounded-full bg-violet-950/40 hover:bg-violet-900/40 border border-violet-500/30 text-[10px] font-mono font-medium text-violet-300 flex items-center gap-1 transition-colors whitespace-nowrap"
                   title="Active membership period"
                 >
@@ -202,7 +203,7 @@ export function Navbar({ user }: NavbarProps) {
 
             {user && user.role !== "ADMIN" && hasActiveMembership === false && (
               <Link
-                href="/account#membership"
+                href="/subscribe"
                 className="px-2 py-0.5 rounded-full bg-violet-600 text-white text-[10px] font-semibold flex items-center gap-1 whitespace-nowrap"
               >
                 <Zap className="w-2.5 h-2.5 fill-current" />

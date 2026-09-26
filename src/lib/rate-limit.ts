@@ -83,4 +83,5 @@ export const RATE_LIMIT_CONFIGS = {
   passwordReset: { windowMs: 15 * 60 * 1000, max: 5 }, // 5 resets per 15 mins
   adminMutation: { windowMs: 60 * 1000, max: 60 },    // 60 admin actions per minute
   mediaStream: { windowMs: 60 * 1000, max: 300 },     // 300 chunks per minute (generous for range streaming)
+  mfa: { windowMs: 60 * 1000, max: 5 },               // 5 MFA verification attempts per minute
 };

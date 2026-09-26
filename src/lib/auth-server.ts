@@ -24,7 +24,7 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 }
 
 /**
- * Creates and signs a secure JWT session token containing userId, role, and sessionVersion
+ * Creates and signs a secure JWT session token containing userId, role, sessionVersion, and sessionId
  */
 export async function signSessionToken(payload: SessionUser): Promise<string> {
   return await new SignJWT({
@@ -34,6 +34,8 @@ export async function signSessionToken(payload: SessionUser): Promise<string> {
     name: payload.name,
     status: payload.status,
     sessionVersion: payload.sessionVersion || 1,
+    sessionId: payload.sessionId || null,
+    sessionToken: payload.sessionToken || null,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -55,6 +57,8 @@ export async function verifySessionToken(token: string): Promise<SessionUser | n
       name: (payload.name as string) || null,
       status: (payload.status as AccountStatus) || "ACTIVE",
       sessionVersion: typeof payload.sessionVersion === "number" ? payload.sessionVersion : 1,
+      sessionId: (payload.sessionId as string) || null,
+      sessionToken: (payload.sessionToken as string) || null,
     };
   } catch {
     return null;
@@ -100,15 +104,41 @@ export async function getSession(): Promise<SessionUser | null> {
 }
 
 /**
- * Validates the session cookie against the database sessionVersion to enforce ONE active login per student
+ * Validates the session cookie against server sessions and database sessionVersion
  */
 export async function requireAuthenticatedUser(): Promise<{
   user: any | null;
-  error?: "UNAUTHENTICATED" | "SESSION_EXPIRED" | "NOT_FOUND";
+  error?: "UNAUTHENTICATED" | "SESSION_EXPIRED" | "SESSION_REVOKED" | "NOT_FOUND";
+  revokeReason?: string | null;
+  newSignInContext?: {
+    browserFamily?: string | null;
+    osFamily?: string | null;
+    countryName?: string | null;
+  } | null;
+  session?: any;
 }> {
   const session = await getSession();
   if (!session || !session.userId) {
     return { user: null, error: "UNAUTHENTICATED" };
+  }
+
+  // 1. Server-authoritative UserSession validation
+  if (session.sessionId) {
+    const { validateServerSession } = await import("./session");
+    const val = await validateServerSession(session.sessionId, session.sessionToken);
+
+    if (!val.valid) {
+      if (val.error === "SESSION_REVOKED") {
+        return {
+          user: null,
+          error: "SESSION_REVOKED",
+          revokeReason: val.revokeReason,
+          newSignInContext: val.newSignInContext,
+          session: val.session,
+        };
+      }
+      return { user: null, error: val.error === "SESSION_EXPIRED" ? "SESSION_EXPIRED" : "UNAUTHENTICATED" };
+    }
   }
 
   const user = await prisma.user.findUnique({
@@ -119,13 +149,12 @@ export async function requireAuthenticatedUser(): Promise<{
     return { user: null, error: "NOT_FOUND" };
   }
 
-  // Single-session validation:
-  // If sessionVersion does not match the database sessionVersion, another device has logged in
+  // 2. Global sessionVersion check (for administrative Force Logout & password change revocation)
   if (user.sessionVersion !== session.sessionVersion) {
     return { user: null, error: "SESSION_EXPIRED" };
   }
 
-  return { user };
+  return { user, session };
 }
 
 /**
@@ -136,6 +165,7 @@ export async function requireActiveUser(): Promise<{
   error?:
     | "UNAUTHENTICATED"
     | "SESSION_EXPIRED"
+    | "SESSION_REVOKED"
     | "ACCOUNT_PENDING"
     | "ACCOUNT_SUSPENDED"
     | "ACCOUNT_REJECTED"
@@ -846,6 +876,8 @@ export async function getUserSubscriptionAndAllowance(userId: string) {
       trialCourseId: true,
       trialStartedAt: true,
       trialExpiresAt: true,
+      mfaEnabled: true,
+      devicePolicy: true,
       subscriptionPeriods: {
         where: { status: "ACTIVE" },
         orderBy: { createdAt: "desc" },
