@@ -268,6 +268,168 @@ export async function checkCourseEntitlement(
 }
 
 /**
+ * Centralized Course Entitlement Status Enum & Helper
+ */
+export type CourseEntitlementStatus =
+  | "NONE"
+  | "ACTIVE_SUBSCRIPTION"
+  | "ACTIVE_PAID"
+  | "ACTIVE_COMPLIMENTARY"
+  | "EXPIRED_ONLY";
+
+export interface UserCourseEntitlementStatusResult {
+  status: CourseEntitlementStatus;
+  hasActiveAccess: boolean;
+  enrollment: any | null;
+  message?: string;
+}
+
+/**
+ * Authoritative check for a user's entitlement state for a specific course.
+ * Distinguishes NONE, ACTIVE_SUBSCRIPTION, ACTIVE_PAID, ACTIVE_COMPLIMENTARY, and EXPIRED_ONLY.
+ */
+export async function getUserCourseEntitlementStatus(
+  userId: string,
+  courseId: string
+): Promise<UserCourseEntitlementStatusResult> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      role: true,
+      membershipType: true,
+      membershipExpiresAt: true,
+    },
+  });
+
+  if (!user) {
+    return { status: "NONE", hasActiveAccess: false, enrollment: null, message: "User not found" };
+  }
+
+  // Admins have universal active access
+  if (user.role === "ADMIN") {
+    return {
+      status: "ACTIVE_COMPLIMENTARY",
+      hasActiveAccess: true,
+      enrollment: null,
+      message: "Administrator access",
+    };
+  }
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: {
+      userId_courseId: {
+        userId,
+        courseId,
+      },
+    },
+  });
+
+  if (!enrollment) {
+    return { status: "NONE", hasActiveAccess: false, enrollment: null };
+  }
+
+  const now = new Date();
+
+  // If status is not ACTIVE (e.g. REVOKED or EXPIRED)
+  if (enrollment.status !== "ACTIVE") {
+    return {
+      status: "EXPIRED_ONLY",
+      hasActiveAccess: false,
+      enrollment,
+      message: "Previous access is no longer active",
+    };
+  }
+
+  // Check enrollment expiration date if not unlimited
+  const isExpiredByDate =
+    !enrollment.isUnlimited && enrollment.expiresAt && new Date(enrollment.expiresAt) <= now;
+
+  // Subscription-tied course access
+  if (
+    enrollment.consumesFreeSlot ||
+    enrollment.enrollmentType === "FREE_ALLOWANCE" ||
+    enrollment.enrollmentType === "MEMBERSHIP_ALL_ACCESS"
+  ) {
+    const isMembershipExpired =
+      user.membershipType !== "UNLIMITED" &&
+      user.membershipExpiresAt &&
+      new Date(user.membershipExpiresAt) <= now;
+
+    if (isExpiredByDate || isMembershipExpired) {
+      return {
+        status: "EXPIRED_ONLY",
+        hasActiveAccess: false,
+        enrollment,
+        message: "Subscription course access expired",
+      };
+    }
+
+    return {
+      status: "ACTIVE_SUBSCRIPTION",
+      hasActiveAccess: true,
+      enrollment,
+      message: "Student already has active access to this course through their subscription.",
+    };
+  }
+
+  // Paid course access
+  if (enrollment.enrollmentType === "PAID") {
+    if (isExpiredByDate) {
+      return {
+        status: "EXPIRED_ONLY",
+        hasActiveAccess: false,
+        enrollment,
+        message: "Paid course access expired",
+      };
+    }
+
+    return {
+      status: "ACTIVE_PAID",
+      hasActiveAccess: true,
+      enrollment,
+      message: "Student already has active paid access to this course.",
+    };
+  }
+
+  // Complimentary / Admin grant access
+  if (enrollment.enrollmentType === "ADMIN_GRANT") {
+    if (isExpiredByDate) {
+      return {
+        status: "EXPIRED_ONLY",
+        hasActiveAccess: false,
+        enrollment,
+        message: "Complimentary course access expired",
+      };
+    }
+
+    return {
+      status: "ACTIVE_COMPLIMENTARY",
+      hasActiveAccess: true,
+      enrollment,
+      message: "Student already has active complimentary access to this course.",
+    };
+  }
+
+  // Fallback for other active enrollments
+  if (isExpiredByDate) {
+    return {
+      status: "EXPIRED_ONLY",
+      hasActiveAccess: false,
+      enrollment,
+      message: "Course access expired",
+    };
+  }
+
+  return {
+    status: "ACTIVE_PAID",
+    hasActiveAccess: true,
+    enrollment,
+    message: "Active course access",
+  };
+}
+
+/**
  * Checks entitlement for a specific lecture by looking up its course
  */
 export async function checkLectureEntitlement(
