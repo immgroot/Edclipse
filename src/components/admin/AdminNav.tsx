@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   Users,
   CreditCard,
+  Sparkles,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
@@ -42,6 +43,7 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
     { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
     { href: "/admin/courses", label: "Courses", icon: BookOpen },
     { href: "/admin/users", label: "Users & Access", icon: Users },
+    { href: "/admin/offers", label: "Offers & Promos", icon: Sparkles },
     { href: "/admin/payments", label: "Payments", icon: CreditCard },
     { href: "/admin/content", label: "Content Manager", icon: FolderTree },
     { href: "/admin/progress", label: "Student Progress", icon: BarChart3 },

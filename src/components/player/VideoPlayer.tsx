@@ -476,8 +476,6 @@ export function VideoPlayer({
 
   // Keyboard Shortcuts (Space, Arrows, F, M, C)
   useEffect(() => {
-    if (playerEngine !== "custom-html5") return;
-
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (
@@ -488,6 +486,16 @@ export function VideoPlayer({
         return;
       }
 
+      // 'F' key toggles fullscreen for ALL engines (Google Drive & Custom HTML5)
+      if (e.code === "KeyF") {
+        e.preventDefault();
+        toggleFullscreen();
+        return;
+      }
+
+      // The following video-control shortcuts only apply to the custom HTML5 video element
+      if (playerEngine !== "custom-html5") return;
+
       if (e.code === "Space") {
         e.preventDefault();
         togglePlay();
@@ -497,9 +505,6 @@ export function VideoPlayer({
       } else if (e.code === "ArrowLeft") {
         e.preventDefault();
         skipTime(-5);
-      } else if (e.code === "KeyF") {
-        e.preventDefault();
-        toggleFullscreen();
       } else if (e.code === "KeyM") {
         e.preventDefault();
         toggleMute();

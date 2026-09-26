@@ -34,10 +34,12 @@ export function AttachmentViewerModal({
 
   const fileType = attachment?.fileType?.toLowerCase() || "file";
   const isPdf = fileType === "pdf";
-  const isText = ["txt", "log", "text"].includes(fileType);
+  const isText = ["txt", "log", "text", "csv"].includes(fileType);
   const isMarkdown = ["md", "markdown"].includes(fileType);
   const isCode = ["code", "js", "ts", "py", "sh", "bash", "html", "css", "json", "sql"].includes(fileType);
   const isTextual = isText || isMarkdown || isCode;
+  const isLink = fileType === "link" || (!attachment?.fileUrl?.startsWith("local:") && (attachment?.fileUrl?.startsWith("http://") || attachment?.fileUrl?.startsWith("https://")));
+  const isDoc = ["doc", "docx", "word", "document"].includes(fileType);
 
   // Load textual content for in-app reader
   useEffect(() => {
@@ -263,8 +265,101 @@ export function AttachmentViewerModal({
                 </pre>
               )}
             </div>
+          ) : isLink ? (
+            /* 3. External Web Link / Resource Card */
+            <div className="flex flex-col items-center justify-center h-full p-8 text-center space-y-5">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-violet-600/20 to-indigo-600/20 border border-violet-500/30 flex items-center justify-center text-violet-400 shadow-xl shadow-violet-600/10">
+                <ExternalLink className="w-8 h-8" />
+              </div>
+              <div className="max-w-md space-y-2">
+                <h4 className="text-base font-bold text-zinc-100">
+                  {attachment.title}
+                </h4>
+                <p className="text-xs text-zinc-400">
+                  This study material is an external resource or reference provided for this lecture.
+                </p>
+                <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-300 break-all select-all">
+                  {attachment.fileUrl}
+                </div>
+              </div>
+              <div className="flex items-center gap-3 pt-2">
+                <a
+                  href={attachment.fileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-medium text-xs shadow-lg shadow-violet-600/30 transition-transform active:scale-95"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  <span>Open Resource</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(attachment.fileUrl);
+                    setHasCopied(true);
+                    setTimeout(() => setHasCopied(false), 2000);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium text-xs border border-zinc-700 transition-colors"
+                >
+                  {hasCopied ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-400" />
+                      <span className="text-emerald-400">URL Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" />
+                      <span>Copy URL</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          ) : isDoc ? (
+            /* 4. Word / Office Document Card */
+            <div className="flex flex-col items-center justify-center h-full p-8 text-center space-y-5">
+              <div className="w-16 h-16 rounded-2xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 shadow-xl shadow-blue-500/10">
+                <FileText className="w-8 h-8" />
+              </div>
+              <div className="max-w-md space-y-2">
+                <div className="flex items-center justify-center gap-2">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                    {fileType.toUpperCase()} DOCUMENT
+                  </span>
+                  {attachment.fileSize && (
+                    <span className="text-xs text-zinc-400">• {attachment.fileSize}</span>
+                  )}
+                </div>
+                <h4 className="text-base font-bold text-zinc-100">
+                  {attachment.title}
+                </h4>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Microsoft Word and Office documents can be downloaded directly to your device and opened in Microsoft Word, Google Docs, or LibreOffice.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <a
+                  href={`/api/attachments/${attachment.id}?download=true`}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs shadow-lg shadow-blue-600/30 transition-transform active:scale-95"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Document</span>
+                </a>
+                {attachment.fileUrl && !attachment.fileUrl.startsWith("local:") && (
+                  <a
+                    href={`https://docs.google.com/viewer?url=${encodeURIComponent(attachment.fileUrl)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium text-xs border border-zinc-700 transition-colors"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span>View in Google Docs</span>
+                  </a>
+                )}
+              </div>
+            </div>
           ) : (
-            /* 3. Unsupported / Binary File Fallback */
+            /* 5. Unsupported / Binary File Fallback */
             <div className="flex flex-col items-center justify-center h-full p-8 text-center space-y-4">
               <div className="w-14 h-14 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-500">
                 <FileText className="w-7 h-7" />

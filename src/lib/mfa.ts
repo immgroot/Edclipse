@@ -60,6 +60,8 @@ export function generateMfaSecret(): string {
   return base32Encode(buffer);
 }
 
+import { generateQrSvg, generateQrDataUrl } from "./qr-generator";
+
 /**
  * Generates the standard otpauth:// URI for QR code generators
  */
@@ -75,6 +77,16 @@ export function getMfaOtpAuthUrl({
   const encodedIssuer = encodeURIComponent(issuer);
   const encodedAccount = encodeURIComponent(accountName);
   return `otpauth://totp/${encodedIssuer}:${encodedAccount}?secret=${secret}&issuer=${encodedIssuer}&algorithm=SHA1&digits=6&period=30`;
+}
+
+/**
+ * Generates both raw SVG and data URL QR codes for TOTP setup
+ */
+export function generateMfaQrCode(otpAuthUrl: string): { svg: string; dataUrl: string } {
+  return {
+    svg: generateQrSvg(otpAuthUrl, 220),
+    dataUrl: generateQrDataUrl(otpAuthUrl, 220),
+  };
 }
 
 /**

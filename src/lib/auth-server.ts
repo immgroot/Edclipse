@@ -248,6 +248,22 @@ export async function checkCourseEntitlement(
     }
   }
 
+  // If this enrollment is tied to a subscription (consumesFreeSlot), ensure user's membership is still active
+  if (enrollment.consumesFreeSlot) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { membershipType: true, membershipExpiresAt: true },
+    });
+    if (
+      user &&
+      user.membershipType !== "UNLIMITED" &&
+      user.membershipExpiresAt &&
+      new Date(user.membershipExpiresAt) < new Date()
+    ) {
+      return { hasAccess: false, reason: "EXPIRED", enrollment };
+    }
+  }
+
   return { hasAccess: true, enrollment };
 }
 
@@ -561,6 +577,14 @@ export async function getUserCourseEntitlements(
       } else if (!enrollment.isUnlimited && enrollment.expiresAt && new Date(enrollment.expiresAt) <= now) {
         hasAccess = false;
         accessStatus = "EXPIRED";
+      } else if (
+        enrollment.consumesFreeSlot &&
+        user.membershipType !== "UNLIMITED" &&
+        user.membershipExpiresAt &&
+        new Date(user.membershipExpiresAt) <= now
+      ) {
+        hasAccess = false;
+        accessStatus = "EXPIRED";
       } else {
         hasAccess = true;
         accessStatus = "ACTIVE";
@@ -612,5 +636,96 @@ export async function getUserCourseEntitlements(
       lastWatchedLecture,
     };
   });
+}
+
+/**
+ * Single Authoritative Source of Truth for a student's active subscription,
+ * total course allowance, used allowance, and remaining allowance.
+ */
+export async function getUserSubscriptionAndAllowance(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      status: true,
+      membershipType: true,
+      membershipStartedAt: true,
+      membershipExpiresAt: true,
+      freeCourseAllowance: true,
+      isUnlimitedFreeCourses: true,
+      loyaltyPoints: true,
+      referralCode: true,
+      referredByCode: true,
+      subscriptionPeriods: {
+        where: { status: "ACTIVE" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      },
+    },
+  });
+
+  if (!user) return null;
+
+  const now = new Date();
+  const activeSubscription = user.subscriptionPeriods[0] || null;
+  const isSubscriptionActive = Boolean(
+    activeSubscription && new Date(activeSubscription.expiresAt) > now
+  );
+
+  let totalAllowance = user.freeCourseAllowance;
+  let activeSubId: string | null = null;
+  let offerNameSnapshot: string | null = null;
+
+  if (isSubscriptionActive && activeSubscription) {
+    totalAllowance = activeSubscription.totalAllowanceSnapshot;
+    activeSubId = activeSubscription.id;
+    offerNameSnapshot = activeSubscription.offerNameSnapshot;
+  }
+
+  // Count active enrollments that consume free slots
+  const usedEnrollments = await prisma.enrollment.findMany({
+    where: {
+      userId: user.id,
+      status: "ACTIVE",
+      consumesFreeSlot: true,
+      OR: [
+        ...(activeSubId ? [{ subscriptionPeriodId: activeSubId }] : []),
+        { subscriptionPeriodId: null },
+      ],
+    },
+    select: {
+      id: true,
+      courseId: true,
+      subscriptionPeriodId: true,
+      expiresAt: true,
+    },
+  });
+
+  // Filter out any enrollments whose expiration date has already passed
+  const activeUsedCount = usedEnrollments.filter(
+    (e) => !e.expiresAt || new Date(e.expiresAt) > now
+  ).length;
+
+  const remainingAllowance = user.isUnlimitedFreeCourses
+    ? Infinity
+    : Math.max(0, totalAllowance - activeUsedCount);
+
+  const membership = checkMembershipActive(user);
+
+  return {
+    user,
+    activeSubscription: isSubscriptionActive ? activeSubscription : null,
+    membership,
+    allowance: {
+      total: totalAllowance,
+      used: activeUsedCount,
+      remaining: remainingAllowance,
+      isUnlimited: user.isUnlimitedFreeCourses,
+      offerName: offerNameSnapshot,
+    },
+  };
 }
 
