@@ -49,6 +49,14 @@ export async function GET() {
         referralCode: user.referralCode,
         referredByCode: user.referredByCode,
         loyaltyPoints: user.loyaltyPoints || 0,
+        walletBalanceMinor: user.walletBalanceMinor || 0,
+        trial: {
+          used: Boolean(user.trialUsed),
+          courseId: user.trialCourseId || null,
+          startedAt: user.trialStartedAt || null,
+          expiresAt: user.trialExpiresAt || null,
+          isActive: Boolean(user.trialExpiresAt && new Date(user.trialExpiresAt) > new Date()),
+        },
         membership: {
           type: user.membershipType,
           isActive: membership.isActive,

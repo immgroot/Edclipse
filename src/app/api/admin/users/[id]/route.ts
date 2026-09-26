@@ -166,15 +166,16 @@ export async function PATCH(
 
     if (status === "ACTIVE") {
       // Re-approving or newly approving
-      if (user.status === "REJECTED" || user.status === "PENDING") {
-        const isExpired =
-          !user.membershipExpiresAt || new Date(user.membershipExpiresAt) <= now;
-        if (isExpired || !user.membershipStartedAt) {
-          updateData.membershipStartedAt = now;
-          updateData.membershipExpiresAt = new Date(
-            now.getTime() + 45 * 24 * 60 * 60 * 1000
-          );
+      if (user.status === "REJECTED" || user.status === "PENDING" || user.status === "UNVERIFIED") {
+        // Product Model Correction: Account approval is NOT a paid subscription!
+        // A newly approved student is Free Tier (membershipType: "NONE", no 45-day membership, 0 allowance).
+        // If user already had a paid subscription record, keep it; otherwise maintain Free Tier.
+        if (!user.membershipStartedAt && (!user.membershipExpiresAt || user.membershipExpiresAt <= now)) {
+          updateData.membershipType = user.membershipType === "UNLIMITED" ? "UNLIMITED" : "NONE";
+          updateData.membershipStartedAt = null;
+          updateData.membershipExpiresAt = null;
         }
+
         // Clear rejection fields
         updateData.rejectionReason = null;
         updateData.rejectedAt = null;

@@ -119,21 +119,31 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
       {membershipData && (
         <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-violet-950/40 via-zinc-900/60 to-zinc-900/80 border border-violet-800/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xl animate-fade-in">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className={`w-2 h-2 rounded-full ${membershipData.membership?.isActive ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"}`} />
             <span className="font-semibold text-zinc-100">
               {membershipData.membership?.isUnlimited
                 ? "Unlimited Membership Access"
-                : `Membership Active • ${membershipData.membership?.daysRemaining || 0} days remaining`}
+                : membershipData.membership?.isActive
+                ? `Membership Active • ${membershipData.membership?.daysRemaining || 0} days remaining`
+                : membershipData.trial?.isActive
+                ? "24-Hour Trial Active"
+                : !membershipData.trial?.used
+                ? "Free Tier • 1-Time 24-Hour Trial Available"
+                : "Free Tier • Pay-As-You-Go"}
             </span>
-            <span className="text-zinc-600 hidden sm:inline">•</span>
-            <span className="text-zinc-400">
-              Free Courses:{" "}
-              <strong className="text-zinc-200 font-mono">
-                {membershipData.freeCourseAllowance?.isUnlimited
-                  ? "Unlimited"
-                  : `${membershipData.freeCourseAllowance?.used || 0} / ${membershipData.freeCourseAllowance?.total || 5} used`}
-              </strong>
-            </span>
+            {membershipData.membership?.isActive && (
+              <>
+                <span className="text-zinc-600 hidden sm:inline">•</span>
+                <span className="text-zinc-400">
+                  Included Courses:{" "}
+                  <strong className="text-zinc-200 font-mono">
+                    {membershipData.freeCourseAllowance?.isUnlimited
+                      ? "Unlimited"
+                      : `${membershipData.freeCourseAllowance?.used || 0} / ${membershipData.freeCourseAllowance?.total || 0} used`}
+                  </strong>
+                </span>
+              </>
+            )}
           </div>
 
           <Link

@@ -85,16 +85,8 @@ export async function GET() {
       );
     }
 
-    // 3. Platform Membership Expiration Check (Students only)
-    if (user.role !== "ADMIN") {
-      const membership = checkMembershipActive(user);
-      if (!membership.isActive) {
-        return NextResponse.json(
-          { authenticated: false, reason: "membership_expired" },
-          { status: 200, headers: { "Cache-Control": "no-store, max-age=0" } }
-        );
-      }
-    }
+    // 3. Platform Membership Status (active students stay authenticated regardless of membership tier)
+    const membership = checkMembershipActive(user);
 
     return NextResponse.json(
       {
@@ -102,6 +94,8 @@ export async function GET() {
         status: user.status,
         role: user.role,
         sessionVersion: user.sessionVersion,
+        membershipActive: membership.isActive,
+        membershipType: user.membershipType,
       },
       { status: 200, headers: { "Cache-Control": "no-store, max-age=0" } }
     );

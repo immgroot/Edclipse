@@ -85,9 +85,9 @@ export async function POST(req: Request) {
       password,
       status = "ACTIVE",
       role = "STUDENT",
-      membershipType = "NORMAL",
-      membershipDays = 45,
-      freeCourseAllowance = 5,
+      membershipType = "NONE",
+      membershipDays = 0,
+      freeCourseAllowance = 0,
       isUnlimitedFreeCourses = false,
       mustChangePassword = false,
     } = body;
@@ -121,10 +121,13 @@ export async function POST(req: Request) {
 
     const passwordHash = await hashPassword(password);
     const now = new Date();
+    const hasActiveSubscription = membershipType !== "NONE" && (membershipDays > 0 || membershipType === "UNLIMITED");
     const expiresAt =
       membershipType === "UNLIMITED"
         ? null
-        : new Date(now.getTime() + (membershipDays || 45) * 24 * 60 * 60 * 1000);
+        : hasActiveSubscription
+        ? new Date(now.getTime() + (membershipDays || 45) * 24 * 60 * 60 * 1000)
+        : null;
 
     const newUser = await prisma.user.create({
       data: {
@@ -134,9 +137,9 @@ export async function POST(req: Request) {
         role,
         status,
         membershipType,
-        membershipStartedAt: now,
+        membershipStartedAt: hasActiveSubscription ? now : null,
         membershipExpiresAt: expiresAt,
-        freeCourseAllowance: Number(freeCourseAllowance) || 5,
+        freeCourseAllowance: Number(freeCourseAllowance) || 0,
         isUnlimitedFreeCourses: Boolean(isUnlimitedFreeCourses),
         mustChangePassword: Boolean(mustChangePassword),
         sessionVersion: 1,

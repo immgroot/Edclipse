@@ -404,7 +404,7 @@ export default function AdminOffersPage() {
 
                       <td className="py-3.5 px-4">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase ${
+                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase whitespace-nowrap ${
                             item.eligibility === "FIRST_SUBSCRIPTION_ONLY"
                               ? "bg-indigo-500/10 text-indigo-300 border border-indigo-500/30"
                               : item.eligibility === "RETURNING_SUBSCRIBERS"
@@ -418,7 +418,7 @@ export default function AdminOffersPage() {
 
                       <td className="py-3.5 px-4">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase border ${
+                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase border whitespace-nowrap ${
                             item.status === "ACTIVE"
                               ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                               : item.status === "PAUSED"

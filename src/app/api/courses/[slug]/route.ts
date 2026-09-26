@@ -209,6 +209,10 @@ export async function GET(
           freeCoursesUsed: freeUsed,
           freeCourseAllowance: user.freeCourseAllowance,
           isUnlimitedFreeCourses: user.isUnlimitedFreeCourses,
+          trialEligible: !user.trialUsed && !isEnrolled,
+          trialUsed: Boolean(user.trialUsed),
+          isTrialActive: isEnrolled && entitlementResult.enrollment?.enrollmentType === "TRIAL",
+          trialExpiresAt: user.trialExpiresAt ? user.trialExpiresAt.toISOString() : null,
           entitlement: entitlementResult.enrollment
             ? {
                 enrollmentType: entitlementResult.enrollment.enrollmentType,

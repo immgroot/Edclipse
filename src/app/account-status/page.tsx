@@ -43,6 +43,7 @@ function AccountStatusContent() {
   const [isChecking, setIsChecking] = useState<boolean>(false);
   const [isVerifyingToken, setIsVerifyingToken] = useState<boolean>(!!tokenFromUrl);
   const [tokenVerifiedSuccess, setTokenVerifiedSuccess] = useState<boolean>(false);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
 
   // Resend state
   const [resendEmailInput, setResendEmailInput] = useState<string>("");
@@ -83,12 +84,14 @@ function AccountStatusContent() {
 
       if (res.ok && data.success) {
         setStatus(data.status as AccountStatus);
+        setIsAuthenticated(Boolean(data.authenticated));
         if (data.maskedEmail) setMaskedEmail(data.maskedEmail);
         if (data.name) setUserName(data.name);
         if (data.rejectionReason) setRejectionReason(data.rejectionReason);
         if (data.suspensionReason) setSuspensionReason(data.suspensionReason);
       } else {
         setStatus(data.status ? (data.status as AccountStatus) : "UNAUTHENTICATED");
+        setIsAuthenticated(false);
       }
     } catch {
       // In case of network error, do not overwrite if we already have a status
@@ -461,8 +464,8 @@ function AccountStatusContent() {
                     Your Edclipse access request is currently waiting for administrator approval.
                   </p>
                   <p className="text-zinc-400 text-[11px]">
-                    You will be able to access Edclipse after your account has been approved. The
-                    standard 45-day membership begins only once approved.
+                    Once approved, you will have access to the Free Tier, including a one-time 24-hour
+                    course trial, your student wallet, and the ability to enroll in courses and subscriptions.
                   </p>
                 </div>
 
@@ -511,16 +514,16 @@ function AccountStatusContent() {
                   <p className="font-semibold text-zinc-100">Your Edclipse account is ready.</p>
                   <p>
                     Your access has been approved and you can now continue to Edclipse to access
-                    your enrolled courses, video lectures, and learning notes.
+                    your enrolled courses, 24-hour trial, video lectures, and learning notes.
                   </p>
                 </div>
 
                 <div className="pt-2">
                   <Link
-                    href="/login"
+                    href={isAuthenticated ? "/" : "/login"}
                     className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2"
                   >
-                    <span>Continue to Login</span>
+                    <span>{isAuthenticated ? "Continue to Dashboard" : "Continue to Login"}</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                 </div>

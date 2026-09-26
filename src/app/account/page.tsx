@@ -62,6 +62,14 @@ interface AccountData {
       isUnlimited: boolean;
       offerName?: string | null;
     };
+    trial?: {
+      used: boolean;
+      courseId: string | null;
+      startedAt: string | null;
+      expiresAt: string | null;
+      isActive: boolean;
+    };
+    walletBalanceMinor?: number;
     enrolledCoursesCount: number;
     mustChangePassword?: boolean;
   };
@@ -492,9 +500,13 @@ export default function AccountPage() {
                 <span>Platform Membership</span>
               </div>
               <span
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                  membership?.isActive
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border whitespace-nowrap ${
+                  membership?.isUnlimited
+                    ? "bg-violet-500/10 text-violet-300 border-violet-500/30"
+                    : membership?.isActive
                     ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                    : membership?.type === "NONE" || !membership?.expiresAt
+                    ? "bg-zinc-800 text-zinc-300 border-zinc-700"
                     : "bg-rose-500/10 text-rose-300 border-rose-500/30"
                 }`}
               >
@@ -502,6 +514,8 @@ export default function AccountPage() {
                   ? "Unlimited"
                   : membership?.isActive
                   ? "Active"
+                  : membership?.type === "NONE" || !membership?.expiresAt
+                  ? "Free Tier"
                   : "Expired"}
               </span>
             </div>
@@ -510,30 +524,36 @@ export default function AccountPage() {
               <div className="text-3xl font-extrabold text-zinc-100 tracking-tight">
                 {membership?.isUnlimited ? (
                   "Unlimited Access"
-                ) : (
+                ) : membership?.isActive ? (
                   <>
                     {membership?.daysRemaining}{" "}
                     <span className="text-sm font-normal text-zinc-400">
                       days remaining
                     </span>
                   </>
+                ) : (
+                  "Free Tier"
                 )}
               </div>
               <p className="text-xs text-zinc-400 mt-1">
                 {membership?.isUnlimited
                   ? "Permanent access granted by administrator."
-                  : membership?.expiresAt
+                  : membership?.isActive && membership?.expiresAt
                   ? `Access valid until ${new Date(
                       membership.expiresAt
                     ).toLocaleDateString()}`
-                  : "Standard membership"}
+                  : user?.trial?.isActive && user.trial.expiresAt
+                  ? `24-Hour Trial Active until ${new Date(user.trial.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`
+                  : !user?.trial?.used
+                  ? "1 Free 24-Hour Course Trial available for activation."
+                  : "Trial expired. Purchase an offer or course to unlock access."}
               </p>
             </div>
 
             <div className="pt-2 border-t border-zinc-800/80 text-[11px] text-zinc-500 flex items-center justify-between">
               <span>Subscription Plan:</span>
-              <span className="font-medium text-violet-300">
-                {user?.activeSubscription?.offerName || "Standard Membership"}
+              <span className="font-medium text-violet-300 truncate max-w-[180px] text-right">
+                {user?.activeSubscription?.offerName || (membership?.isActive ? "Standard Membership" : "Free Tier (Pay-As-You-Go)")}
               </span>
             </div>
           </div>
@@ -545,8 +565,8 @@ export default function AccountPage() {
                 <BookOpen className="w-4 h-4" />
                 <span>Free Course Allowance</span>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">
-                {allowance?.isUnlimited ? "Unlimited" : `${allowance?.total ?? 5} Allowance`}
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 whitespace-nowrap">
+                {allowance?.isUnlimited ? "Unlimited" : `${allowance?.total ?? 0} Allowance`}
               </span>
             </div>
 
@@ -558,7 +578,7 @@ export default function AccountPage() {
                   <>
                     {allowance?.used ?? 0}{" "}
                     <span className="text-sm font-normal text-zinc-400">
-                      of {allowance?.total ?? 5} used
+                      of {allowance?.total ?? 0} used
                     </span>
                   </>
                 )}
@@ -585,7 +605,7 @@ export default function AccountPage() {
                 <Wallet className="w-4 h-4" />
                 <span>Edclipse Wallet</span>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
                 Stored Balance
               </span>
             </div>

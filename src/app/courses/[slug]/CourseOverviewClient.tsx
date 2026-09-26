@@ -41,6 +41,33 @@ export function CourseOverviewClient({
   const [enrollSuccess, setEnrollSuccess] = useState("");
   const [walletBalanceMinor, setWalletBalanceMinor] = useState<number | null>(null);
   const [isPurchasingWithWallet, setIsPurchasingWithWallet] = useState(false);
+  const [isActivatingTrial, setIsActivatingTrial] = useState(false);
+
+  const handleActivateTrial = async () => {
+    if (isActivatingTrial || !course) return;
+    setIsActivatingTrial(true);
+    setEnrollError("");
+    setEnrollSuccess("");
+
+    try {
+      const res = await fetch(`/api/courses/${course.slug}/trial`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEnrollError(data.error || "Failed to activate 24-hour trial.");
+        setIsActivatingTrial(false);
+        return;
+      }
+      setEnrollSuccess("24-hour free trial activated! Loading course...");
+      setTimeout(() => {
+        window.location.reload();
+      }, 800);
+    } catch {
+      setEnrollError("Failed to connect to server. Please try again.");
+      setIsActivatingTrial(false);
+    }
+  };
 
   const handleEnroll = async () => {
     setIsEnrolling(true);
@@ -273,10 +300,18 @@ export function CourseOverviewClient({
             <div className="p-5 space-y-4">
               {course.isEnrolled ? (
                 <>
-                  <div className="flex items-center justify-between text-xs text-emerald-400 font-semibold bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20">
+                  <div className={`flex items-center justify-between text-xs font-semibold px-3 py-1.5 rounded-lg border ${
+                    (course as any).isTrialActive
+                      ? "text-amber-300 bg-amber-500/10 border-amber-500/20"
+                      : "text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
+                  }`}>
                     <span className="flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Enrolled</span>
+                      {(course as any).isTrialActive ? (
+                        <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      ) : (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>{(course as any).isTrialActive ? "24-Hour Trial Active" : "Enrolled"}</span>
                     </span>
                     <span className="font-mono text-[11px] text-zinc-400">
                       {course.entitlement?.isUnlimited
@@ -343,6 +378,25 @@ export function CourseOverviewClient({
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                       <span>{enrollSuccess}</span>
                     </div>
+                  )}
+
+                  {/* One-Time 24-Hour Free Trial Option */}
+                  {(course as any).trialEligible && (
+                    <button
+                      type="button"
+                      onClick={handleActivateTrial}
+                      disabled={isActivatingTrial || isEnrolling || isPurchasingWithWallet}
+                      className="w-full py-2.5 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-[0.98] disabled:opacity-50 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {isActivatingTrial ? (
+                        <span className="w-3.5 h-3.5 border-2 border-zinc-950/30 border-t-zinc-950 rounded-full animate-spin" />
+                      ) : (
+                        <>
+                          <Sparkles className="w-3.5 h-3.5 text-zinc-950 fill-current" />
+                          <span>Activate 24-Hour Free Trial</span>
+                        </>
+                      )}
+                    </button>
                   )}
 
                   {/* Free Allowance Enrollment Button */}

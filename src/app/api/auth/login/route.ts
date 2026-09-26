@@ -171,13 +171,17 @@ export async function POST(req: Request) {
 
       const redirectTo = updatedUser.role === "ADMIN" ? "/admin" : "/";
 
-      return NextResponse.json({
+      const response = NextResponse.json({
         success: true,
         role: updatedUser.role,
         redirectTo,
         userName: updatedUser.name,
         mustChangePassword: updatedUser.mustChangePassword,
       });
+
+      // Clear any pending/unverified status cookie now that user is actively logged in
+      response.cookies.delete("edclipse_account_status_token");
+      return response;
     }
 
     // 6. Legacy Passcode Fallback (for admin bootstrap or legacy test access)

@@ -136,6 +136,8 @@ export async function GET(
         else if (fileType === "markdown") mimeType = "text/markdown; charset=utf-8";
         else if (fileType === "code") mimeType = "text/plain; charset=utf-8";
         else if (fileType === "image") mimeType = "image/png";
+        else if (fileType === "doc") mimeType = "application/msword";
+        else if (fileType === "docx") mimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
         const disposition = wantDownload ? "attachment" : "inline";
 
@@ -220,10 +222,33 @@ export async function GET(
         return NextResponse.json({ error: "Remote resource unreachable" }, { status: 502 });
       }
 
+      // If it is a web link, validate protocol to prevent javascript: or data: XSS
+      if (fileType === "link" || attachment.fileUrl.startsWith("http://") || attachment.fileUrl.startsWith("https://")) {
+        try {
+          const parsed = new URL(attachment.fileUrl);
+          if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            return NextResponse.json({ error: "Unsafe link protocol rejected." }, { status: 400 });
+          }
+          if (wantContent) {
+            return NextResponse.json({
+              id: attachment.id,
+              title: attachment.title,
+              fileType: "link",
+              url: parsed.toString(),
+            });
+          }
+          return NextResponse.redirect(parsed.toString(), 302);
+        } catch {
+          return NextResponse.json({ error: "Invalid link URL." }, { status: 400 });
+        }
+      }
+
       let mimeType = remoteRes.headers.get("content-type") || "application/octet-stream";
       if (fileType === "pdf") mimeType = "application/pdf";
       else if (fileType === "txt") mimeType = "text/plain; charset=utf-8";
       else if (fileType === "markdown") mimeType = "text/markdown; charset=utf-8";
+      else if (fileType === "doc") mimeType = "application/msword";
+      else if (fileType === "docx") mimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
       const disposition = wantDownload ? "attachment" : "inline";
       const headers = new Headers();
