@@ -1,6 +1,6 @@
-# Video Player Architecture — VAULT LEARN
+# Video Player & Material Viewer Architecture — EDCLIPSE
 
-This document details the dual-engine video player architecture implemented in `src/components/player/VideoPlayer.tsx`.
+This document details the dual-engine video player architecture implemented in `src/components/player/VideoPlayer.tsx` and the lecture material previewer in `src/components/player/AttachmentViewerModal.tsx`.
 
 ---
 
@@ -10,80 +10,57 @@ For Google Drive video lectures, learners have different requirements:
 1. Some need Google's server-transcoded resolutions (**1080p, 720p, 480p, 360p**) and Google Cloud CC for low-bandwidth connections.
 2. Others need custom local controls, WebVTT subtitle files from course attachments, custom playback speed, and keyboard navigation.
 
-To provide the best of both worlds, VAULT LEARN features a **Dual-Engine Player Architecture**:
+To provide the best of both worlds, EDCLIPSE features a **Dual-Engine Player Architecture**:
 
 ```mermaid
 graph TD
     Lecture[Google Drive Video Lecture] --> Decision{Preferred Engine}
-    Decision -->|Mode A| GoogleEmbed["Google Cloud Player (iframe)\n• 1080p / 720p / 480p / 360p\n• Google Cloud CC\n• Fullscreen HUD"]
-    Decision -->|Mode B| CustomHTML5["Secure Custom HTML5 Player\n• WebVTT Subtitle Tracks\n• Custom Seeking & Speed\n• Keyboard Shortcuts (Space, F, M, C)"]
+    Decision -->|Mode A| GoogleEmbed["Google Cloud Player (iframe)\n• 1080p / 720p / 480p / 360p\n• Google Cloud CC\n• Fullscreen HUD & Security Watermark"]
+    Decision -->|Mode B| CustomHTML5["Secure Custom HTML5 Player\n• WebVTT Subtitle Tracks\n• Custom Seeking & Speed\n• Dynamic Keyboard Shortcuts"]
     
     GoogleEmbed -.->|Switch Engine| CustomHTML5
     CustomHTML5 -.->|Switch Engine| GoogleEmbed
 ```
 
-User preference is persisted in `localStorage.getItem("vault_preferred_engine")` across sessions.
+User preference is persisted in `localStorage.getItem("edclipse_preferred_engine")` across sessions.
 
 ---
 
-## 2. Mode A: Google Cloud Player
+## 2. Universal Container Fullscreen (`F` Key)
 
-Renders the original Google Drive cloud-transcoded video player inside an optimized sandbox iframe:
-- **Iframe Permissions**:
-  ```html
-  <iframe
-    src="/api/embed/[lectureId]"
-    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-    allowFullScreen
-  />
-  ```
-- **Top HUD Overlay**:
-  - Badge: `Google Cloud Player • 1080p • 720p • 480p • 360p • CC`
-  - Engine Switcher button: `"Switch to Custom Player"`
-  - Fullscreen button: Triggers `containerRef.current.requestFullscreen()`
-  - Permanent One-Way `"Mark as Done"` button.
-
----
-
-## 3. Mode B: Secure Custom HTML5 Player
-
-Features a custom, dark-themed HTML5 video player:
-- **Custom Controls**:
-  - Play/Pause toggle
-  - Scrubbing / Seek bar with buffered range indicators
-  - Skip forward (+5s) / rewind (-5s) buttons
-  - Volume slider and Mute toggle
-  - Playback speed selector (`0.75x`, `1x`, `1.25x`, `1.5x`, `1.75x`, `2x`)
-  - Subtitle / Closed Caption toggle with attached WebVTT/SRT track selection
-  - Quality selector (when multi-rendition metadata is defined)
-  - Picture-in-Picture toggle
-  - Fullscreen button
-  - Permanent `"Mark as Done"` button
-
----
-
-## 4. Container Fullscreen Expansion & Responsive Styling
-
-To ensure the video player expands to full screen in both engines:
-- Dynamic CSS based on `isFullscreen` state:
+To guarantee that learners can toggle fullscreen regardless of whether Google Drive or custom HTML5 is active:
+- The `F` key event handler is mounted on `window` and handled at the top of the keydown listener, before engine branching:
   ```tsx
-  className={`relative w-full bg-black overflow-hidden shadow-2xl group select-none flex items-center justify-center transition-all ${
-    isFullscreen
-      ? "fixed inset-0 z-50 w-screen h-screen max-w-none rounded-none border-none"
-      : "aspect-video rounded-xl border border-zinc-800"
-  }`}
+  if (e.code === "KeyF") {
+    e.preventDefault();
+    toggleFullscreen();
+    return;
+  }
   ```
-- Listens to native `fullscreenchange` events to keep HUD and controls synchronized with browser state.
+- `toggleFullscreen()` acts on `containerRef.current`, expanding the outer container. This keeps the dynamic security watermark visible and renders correctly in both engines.
 
 ---
 
-## 5. Keyboard Navigation Shortcuts
+## 3. Dynamic Keyboard Shortcuts Guide
 
-| Key | Action |
-| :--- | :--- |
-| `Space` / `K` | Toggle Play / Pause |
-| `ArrowRight` | Skip forward 5 seconds |
-| `ArrowLeft` | Skip backward 5 seconds |
-| `F` | Toggle Fullscreen (Custom & Cloud HUD) |
-| `M` | Toggle Mute |
-| `C` | Toggle Subtitles / Captions |
+In `src/app/learn/[slug]/[lectureId]/LearnPlayerClient.tsx`, the Shortcuts tab inspects the active lecture's engine:
+- **Google Drive Native Engine**: Explains that `F` toggles wrapper fullscreen with watermarking, while internal controls (Space, K, arrows, M, C) activate once the user clicks inside the Google Drive iframe.
+- **HTML5 Player Engine**: Displays full direct player shortcuts (Space, Left/Right arrows, F, M, C).
+
+---
+
+## 4. Attachment & Course Material Previewer
+
+Implemented in `src/components/player/AttachmentViewerModal.tsx` and `/api/attachments/[id]`:
+1. **PDF Documents**: Direct inline rendering with zoom controls, download action, and embedded PDF viewer.
+2. **Word & Office Documents (`.doc`, `.docx`, `.odt`, `.rtf`)**:
+   - Dedicated Office Document card with file metadata.
+   - One-click Download button.
+   - Instant online preview via Google Docs Viewer for accessible cloud viewing.
+3. **External Link Resources (`.url`, web links)**:
+   - Dedicated Link Resource card.
+   - Clean display of resource URL.
+   - "Open Resource" in secure new tab (`rel="noopener noreferrer"`).
+   - "Copy URL" button with clipboard feedback.
+4. **Code, Data & Text Files (`.txt`, `.py`, `.js`, `.ts`, `.json`, `.sql`, `.csv`, `.md`, `.log`)**:
+   - High-performance text preview with line wrap toggle and syntax highlighting styling.

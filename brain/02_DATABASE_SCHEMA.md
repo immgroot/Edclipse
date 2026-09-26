@@ -165,3 +165,28 @@ Key-value store for global platform settings and feature toggles.
 | `Enrollment` | **Permanently Deleted** | Course access wiped. Re-registration starts with 0 enrollments. |
 | `EmailVerificationToken` | **Permanently Deleted** | Authentication tokens wiped. |
 | `AccountAction` | **Permanently Deleted** | Student lifecycle logs wiped. |
+
+---
+
+### 2.9 Subscriptions, Offers, Loyalty & Referrals
+
+#### 2.9.1 Offer
+Catalog-level subscription plans and promotions.
+- `id`, `name`, `internalDescription`, `studentDescription`, `badge`, `status` (`ACTIVE`, `PAUSED`, `ARCHIVED`), `durationDays`, `baseAllowance`, `bonusAllowance`, `priceMinor`, `currency`, `bonusLoyaltyPoints`, `eligibility` (`ALL`, `FIRST_TIME_ONLY`, `RETURNING_ONLY`), `startDate`, `endDate`, `maxRedemptions`, `perUserLimit`, `redemptionCount`, timestamps.
+
+#### 2.9.2 SubscriptionPeriod
+Student-level active or past subscription instances capturing immutable benefit snapshots.
+- `id`, `userId`, `offerId`, `status` (`ACTIVE`, `EXPIRED`, `CANCELLED`), `startedAt`, `expiresAt`, `cancelledAt`.
+- **Immutable Snapshots**: `offerNameSnapshot`, `durationDaysSnapshot`, `baseAllowanceSnapshot`, `bonusAllowanceSnapshot`, `totalAllowanceSnapshot`, `priceSnapshot`, `currencySnapshot`.
+
+#### 2.9.3 LoyaltyTransaction
+Append-only points transaction ledger.
+- `id`, `userId`, `pointsDelta`, `type` (`WELCOME_BONUS`, `REFERRAL_QUALIFIED`, `REWARD_REDEMPTION`, `SUBSCRIPTION_BONUS`, `ADMIN_ADJUSTMENT`), `source`, `sourceReferenceId`, `adminActorId`, `description`, `createdAt`.
+
+#### 2.9.4 Referral
+Tracks referral attribution and anti-abuse qualification status.
+- `id`, `referrerId`, `referredUserId`, `referralCode`, `status` (`PENDING`, `QUALIFIED`, `REJECTED`), `pointsAwarded`, `qualifiedAt`, `qualificationReason`, `createdAt`.
+
+#### 2.9.5 Reward
+Redeemable reward items in the student loyalty catalog.
+- `id`, `name`, `description`, `badge`, `costPoints`, `rewardType` (`FREE_SUBSCRIPTION`, `BONUS_COURSE_ALLOWANCE`), `value`, `status` (`ACTIVE`, `INACTIVE`), timestamps.

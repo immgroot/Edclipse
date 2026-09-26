@@ -110,3 +110,62 @@ On the student account page (`/account`) and dashboard (`/`), the student sees:
 - A prominent status badge: `Active • X days remaining` or `Unlimited Access`.
 - Exact calendar expiration date (`Access valid until MM/DD/YYYY`).
 - Transparent warning when fewer than 5 days remain.
+- Active subscription plan name (`Welcome Offer`, `Standard Membership`).
+- Free course allowance quota with exact used and remaining counts (`X of Y used`).
+- Loyalty points balance, personal referral link, and reward catalog with one-click redemption.
+
+---
+
+## 7. Subscription Period & Offer Architecture
+
+To decouple marketing promotions from historical user access, the system introduces a two-tier subscription architecture:
+1. **`Offer`**: Defines the promotional package in the catalog (`code`, `durationDays`, `baseAllowance`, `bonusAllowance`, `priceMinor`, `currency`, `bonusLoyaltyPoints`, `eligibility`).
+2. **`SubscriptionPeriod`**: Stores an active or historical grant for a student.
+
+### 7.1 Immutable Benefit Snapshots
+`SubscriptionPeriod` captures immutable benefit snapshots at activation time:
+- `offerNameSnapshot`
+- `durationDaysSnapshot`
+- `baseAllowanceSnapshot`
+- `bonusAllowanceSnapshot`
+- `totalAllowanceSnapshot`
+- `priceSnapshot`
+- `currencySnapshot`
+
+> [!IMPORTANT]
+> If an administrator alters or pauses an Offer in `/admin/offers`, existing active and historical student subscriptions **never change**. The student keeps exactly what was granted.
+
+---
+
+## 8. Anti-Stacking, Course Expiration & Paid Course Independence
+
+### 8.1 Strict Anti-Stacking Rule
+To prevent double-billing and overlapping quotas, a student may hold **at most ONE active subscription period** at any given time.
+- Attempting to subscribe while holding an active subscription period immediately returns `{ error: "ACTIVE_SUBSCRIPTION_EXISTS" }`.
+- Renewals and plan switches occur seamlessly when the active subscription expires.
+
+### 8.2 Subscription-Tied Course Expiration
+- Courses enrolled via subscription allowances have `consumesFreeSlot = true` and `subscriptionPeriodId = period.id`.
+- The enrollment's `expiresAt` is set directly to `subscriptionPeriod.expiresAt`.
+- Unused course allowance slots expire with the subscription period and do not roll over.
+
+### 8.3 Paid Course Independence
+- Courses purchased independently (`enrollmentType: "PAID"`) consume **0 subscription allowance slots**.
+- Paid enrollments have independent durations (e.g. 90 days or unlimited) and **remain fully accessible** even if the student's platform membership or subscription period expires.
+
+---
+
+## 9. Loyalty & Referral System
+
+### 9.1 Referral Flow & Anti-Abuse
+1. Every user is provisioned a unique referral code (`referralCode`).
+2. Students share their referral link: `${APP_URL}/register?ref=${code}`.
+3. Registration creates a `PENDING` referral record in `prisma.referral`. **0 points are awarded**.
+4. **Anti-Abuse Qualification**: Points (+50) are only awarded when the referred friend activates an eligible subscription or purchases a course.
+5. All points are recorded in the `LoyaltyTransaction` immutable ledger.
+
+### 9.2 Reward Redemption Catalog
+- Pre-seeded rewards:
+  - **Free 45-Day Subscription Extension** (100 points, `FREE_SUBSCRIPTION`): Extends active membership by 45 days.
+  - **Bonus Course Selection** (40 points, `BONUS_COURSE_ALLOWANCE`): Grants +1 bonus course allowance slot immediately.
+- Administrators can manually adjust points via `POST /api/admin/loyalty/adjust` with audit trail recording.

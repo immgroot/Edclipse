@@ -30,6 +30,7 @@ model User {
   // Administrator MFA
   mfaEnabled             Boolean      @default(false)
   mfaSecret              String?
+  mfaPendingSecret       String?
   mfaType                String?
 
   // Membership configuration
@@ -40,6 +41,11 @@ model User {
   // Free course allowance
   freeCourseAllowance    Int          @default(5)
   isUnlimitedFreeCourses Boolean      @default(false)
+
+  // Referral & Loyalty
+  referralCode           String?      @unique
+  referredByCode         String?
+  loyaltyPoints          Int          @default(0)
 
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
@@ -52,6 +58,10 @@ model User {
   auditLogs              AuditLog[]
   verificationTokens     EmailVerificationToken[]
   accountActions         AccountAction[]
+  subscriptionPeriods    SubscriptionPeriod[]
+  loyaltyTransactions    LoyaltyTransaction[]
+  referralsSent          Referral[]   @relation("ReferralsSent")
+  referralReceived       Referral?    @relation("ReferralReceived")
 }
 
 model Course {
@@ -176,48 +186,53 @@ model SiteSetting {
 }
 
 model Enrollment {
-  id               String    @id @default(cuid())
-  userId           String
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  courseId         String
-  course           Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  enrollmentType   String    @default("FREE_ALLOWANCE") // "FREE_ALLOWANCE", "PAID", "ADMIN_COMPLIMENTARY", "ADMIN_FREE", "ADMIN_PAID", "MANUAL"
-  grantedAt        DateTime  @default(now())
-  expiresAt        DateTime? // null if unlimited
-  isUnlimited      Boolean   @default(false)
-  status           String    @default("ACTIVE") // "ACTIVE", "REVOKED", "EXPIRED"
-  consumesFreeSlot Boolean   @default(true)
-  paymentId        String?
-  payment          Payment?  @relation(fields: [paymentId], references: [id], onDelete: SetNull)
-  grantedByAdminId String?
-  notes            String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  id                   String              @id @default(cuid())
+  userId               String
+  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId             String
+  course               Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrollmentType       String              @default("FREE_ALLOWANCE") // "FREE_ALLOWANCE", "PAID", "ADMIN_COMPLIMENTARY", "ADMIN_FREE", "ADMIN_PAID", "MANUAL", "FREE_COURSE"
+  grantedAt            DateTime            @default(now())
+  expiresAt            DateTime?           // null if unlimited
+  isUnlimited          Boolean             @default(false)
+  status               String              @default("ACTIVE") // "ACTIVE", "REVOKED", "EXPIRED"
+  consumesFreeSlot     Boolean             @default(true)
+  subscriptionPeriodId String?
+  subscriptionPeriod   SubscriptionPeriod? @relation(fields: [subscriptionPeriodId], references: [id], onDelete: SetNull)
+  paymentId            String?
+  payment              Payment?            @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  grantedByAdminId     String?
+  notes                String?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
 
   @@unique([userId, courseId])
   @@index([userId])
   @@index([courseId])
   @@index([status])
+  @@index([subscriptionPeriodId])
 }
 
 model Payment {
-  id                String       @id @default(cuid())
-  userId            String?
-  user              User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
-  courseId          String?
-  course            Course?      @relation(fields: [courseId], references: [id], onDelete: SetNull)
-  amountMinor       Int          // in minor units (e.g. cents)
-  currency          String       @default("USD")
-  status            String       @default("MANUALLY_VERIFIED") // "PENDING", "PAID", "FAILED", "REFUNDED", "MANUALLY_VERIFIED"
-  paymentMethod     String       @default("MANUAL") // "MANUAL", "CASH", "TRANSFER", "EXTERNAL", "STRIPE"
-  externalReference String?
-  notes             String?
-  verifiedAt        DateTime?
-  verifiedByAdminId String?
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  id                  String               @id @default(cuid())
+  userId              String?
+  user                User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  courseId            String?
+  course              Course?              @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  amountMinor         Int                  // in minor units (e.g. cents)
+  currency            String               @default("USD")
+  status              String               @default("MANUALLY_VERIFIED") // "PENDING", "PAID", "FAILED", "REFUNDED", "MANUALLY_VERIFIED"
+  paymentMethod       String               @default("MANUAL") // "MANUAL", "CASH", "TRANSFER", "EXTERNAL", "STRIPE"
+  externalReference   String?
+  notes               String?
+  verifiedAt          DateTime?
+  verifiedByAdminId   String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
-  enrollments       Enrollment[]
+  enrollments         Enrollment[]
+  subscriptionPeriods SubscriptionPeriod[]
+  referrals           Referral[]
 
   @@index([userId])
   @@index([status])
@@ -266,4 +281,117 @@ model AccountAction {
   @@index([action])
   @@index([createdAt])
 }
+
+model Offer {
+  id                  String               @id @default(cuid())
+  name                String               // e.g. "Welcome Offer", "Standard Membership"
+  internalDescription String?
+  studentDescription  String?
+  badge               String?              // e.g. "WELCOME OFFER", "MOST POPULAR", "SPECIAL"
+  status              String               @default("ACTIVE") // "DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"
+  durationDays        Int                  @default(45)
+  baseAllowance       Int                  @default(3)
+  bonusAllowance      Int                  @default(0)
+  priceMinor          Int                  @default(0)
+  currency            String               @default("USD")
+  bonusLoyaltyPoints  Int                  @default(0)
+  eligibility         String               @default("EVERYONE") // "FIRST_SUBSCRIPTION_ONLY", "RETURNING_SUBSCRIBERS", "EVERYONE"
+  startDate           DateTime?
+  endDate             DateTime?
+  maxRedemptions      Int?
+  perUserLimit        Int                  @default(1)
+  redemptionCount     Int                  @default(0)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  subscriptions       SubscriptionPeriod[]
+
+  @@index([status])
+  @@index([eligibility])
+}
+
+model SubscriptionPeriod {
+  id                     String       @id @default(cuid())
+  userId                 String
+  user                   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  offerId                String?
+  offer                  Offer?       @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  status                 String       @default("ACTIVE") // "ACTIVE", "EXPIRED", "CANCELLED"
+  startedAt              DateTime     @default(now())
+  expiresAt              DateTime
+
+  // Benefit snapshots
+  offerNameSnapshot      String
+  durationDaysSnapshot   Int
+  baseAllowanceSnapshot  Int
+  bonusAllowanceSnapshot Int          @default(0)
+  totalAllowanceSnapshot Int
+  priceSnapshot          Int          @default(0)
+  currencySnapshot       String       @default("USD")
+
+  source                 String       @default("PURCHASE") // "PURCHASE", "ADMIN_OVERRIDE", "REWARD_REDEMPTION", "WELCOME_BONUS"
+  paymentId              String?
+  payment                Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  notes                  String?
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  enrollments            Enrollment[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([expiresAt])
+}
+
+model LoyaltyTransaction {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pointsDelta  Int      // positive for earned, negative for spent/reversed
+  type         String   // "REFERRAL_REWARD", "PURCHASE_REWARD", "PROMOTION_BONUS", "REWARD_REDEMPTION", "ADMIN_ADJUSTMENT", "REVERSAL"
+  source       String?
+  reference    String?
+  description  String?
+  adminActorId String?
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([type])
+  @@index([createdAt])
+}
+
+model Referral {
+  id             String    @id @default(cuid())
+  referrerId     String
+  referrer       User      @relation("ReferralsSent", fields: [referrerId], references: [id], onDelete: Cascade)
+  referredUserId String    @unique
+  referredUser   User      @relation("ReferralReceived", fields: [referredUserId], references: [id], onDelete: Cascade)
+  referralCode   String
+  status         String    @default("PENDING") // "PENDING", "QUALIFIED", "REWARDED"
+  rewardIssuedAt DateTime?
+  paymentId      String?
+  payment        Payment?  @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([referrerId])
+  @@index([referralCode])
+  @@index([status])
+}
+
+model Reward {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  badge       String?
+  costPoints  Int
+  rewardType  String   // "FREE_SUBSCRIPTION", "BONUS_COURSE_ALLOWANCE"
+  value       Int      @default(1) // duration in days for subscription or number of bonus courses
+  status      String   @default("ACTIVE") // "ACTIVE", "PAUSED", "ARCHIVED"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status])
+}
+
 
