@@ -62,6 +62,7 @@ model User {
   loyaltyTransactions    LoyaltyTransaction[]
   referralsSent          Referral[]   @relation("ReferralsSent")
   referralReceived       Referral?    @relation("ReferralReceived")
+  rewardRedemptions      RewardRedemption[]
 }
 
 model Course {
@@ -337,6 +338,7 @@ model SubscriptionPeriod {
   updatedAt              DateTime     @updatedAt
 
   enrollments            Enrollment[]
+  rewardRedemptions      RewardRedemption[]
 
   @@index([userId])
   @@index([status])
@@ -380,18 +382,62 @@ model Referral {
 }
 
 model Reward {
-  id          String   @id @default(cuid())
-  name        String
-  description String?
-  badge       String?
-  costPoints  Int
-  rewardType  String   // "FREE_SUBSCRIPTION", "BONUS_COURSE_ALLOWANCE"
-  value       Int      @default(1) // duration in days for subscription or number of bonus courses
-  status      String   @default("ACTIVE") // "ACTIVE", "PAUSED", "ARCHIVED"
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id              String             @id @default(cuid())
+  name            String
+  description     String?
+  badge           String?            // "POPULAR", "LIMITED", "VIP", etc.
+  icon            String?
+  costPoints      Int                @default(250)
+  rewardType      String             @default("FREE_SUBSCRIPTION") // "FREE_SUBSCRIPTION", "CUSTOM"
+  fulfillmentType String             @default("AUTOMATIC") // "AUTOMATIC", "MANUAL"
+  value           Int                @default(45) // duration in days for subscription or custom value
+  durationDays    Int                @default(45)
+  courseAllowance Int                @default(3)
+  instructions    String?            // Redemption instructions for student
+  displayOrder    Int                @default(0)
+  status          String             @default("ACTIVE") // "DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"
+  maxRedemptions  Int?
+  redemptionCount Int                @default(0)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  redemptions     RewardRedemption[]
 
   @@index([status])
+  @@index([displayOrder])
+}
+
+model RewardRedemption {
+  id                   String              @id @default(cuid())
+  userId               String
+  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rewardId             String
+  reward               Reward              @relation(fields: [rewardId], references: [id], onDelete: Cascade)
+  pointsSpent          Int
+  rewardNameSnapshot   String
+  rewardTypeSnapshot   String
+  fulfillmentType      String              @default("AUTOMATIC") // "AUTOMATIC", "MANUAL"
+  status               String              @default("FULFILLED") // "PENDING_FULFILLMENT", "FULFILLED", "CANCELLED", "REJECTED"
+  adminNotes           String?
+  fulfilledAt          DateTime?
+  fulfilledByAdminId   String?
+  subscriptionPeriodId String?
+  subscriptionPeriod   SubscriptionPeriod? @relation(fields: [subscriptionPeriodId], references: [id], onDelete: SetNull)
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  @@index([userId])
+  @@index([rewardId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model LoyaltySetting {
+  id                         String   @id @default("default")
+  referralProgramEnabled     Boolean  @default(true)
+  referralQualificationRule  String   @default("SUBSCRIPTION_PURCHASE")
+  pointsPerQualifiedReferral Int      @default(50)
+  updatedAt                  DateTime @updatedAt
 }
 
 
