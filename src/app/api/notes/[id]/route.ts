@@ -1,3 +1,4 @@
+import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser } from "@/lib/auth-server";
@@ -18,7 +19,7 @@ export async function DELETE(
       where: { id },
     });
 
-    if (!note || (note.userId !== user.id && user.role !== "ADMIN")) {
+    if (!note || (note.userId !== user.id && !isPlatformStaffRole(user.role))) {
       return NextResponse.json({ error: "Note not found" }, { status: 404 });
     }
 

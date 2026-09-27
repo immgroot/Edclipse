@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Sparkles, X, ArrowRight, ShieldCheck, Clock } from "lucide-react";
-import { SessionUser } from "@/lib/types";
+import { SessionUser, isPlatformStaffRole } from "@/lib/types";
 
 interface PromotionalPopupProps {
   user?: SessionUser | null;
@@ -14,8 +14,8 @@ export function PromotionalPopup({ user }: PromotionalPopupProps) {
   const [welcomeOffer, setWelcomeOffer] = useState<any>(null);
 
   useEffect(() => {
-    // Only target active students, ignore admins or unauthenticated visitors
-    if (!user || user.role === "ADMIN") return;
+    // Only target active students, ignore platform staff or unauthenticated visitors
+    if (!user || isPlatformStaffRole(user.role)) return;
 
     // Check persistent dismissal in localStorage (suppress popup if dismissed in past 24 hours)
     const dismissedUntil = localStorage.getItem("edclipse_promo_dismissed_until");

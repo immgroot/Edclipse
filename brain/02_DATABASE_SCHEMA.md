@@ -230,3 +230,25 @@ Server-authoritative runtime feature flags and emergency circuit breakers.
 - **FeatureOverride**: `id`, `featureKey`, `userId`, `enabled`, `reason`, `expiresAt`, timestamps.
 - Unique constraint: `@@unique([featureKey, userId])`.
 
+---
+
+### 2.11 Trusted Devices (30-Day MFA Trust)
+
+#### 2.11.1 TrustedDevice
+Represents a browser profile that has completed primary password + secondary TOTP verification and has been explicitly marked as trusted for 30 days.
+- `id` (`cuid`, `@id`): Unique identifier for the trusted device record.
+- `userId` (`String`): Foreign key referencing `User.id` (cascading delete).
+- `tokenHash` (`String`, `@unique`): Deterministic SHA-256 hash of the 256-bit raw random token stored in the client's `edclipse_trusted_device` HttpOnly cookie.
+- `deviceLabel` (`String`): Human-readable device string (e.g. "Chrome 122 on Windows 11").
+- `browser` (`String?`): Detected client browser family and version.
+- `operatingSystem` (`String?`): Detected client OS.
+- `ipAddress` (`String?`): Client IP address recorded at creation/last verification.
+- `userAgent` (`String?`): Raw User-Agent string.
+- `createdAt` (`DateTime`, `@default(now())`): Creation timestamp.
+- `expiresAt` (`DateTime`): Expiration timestamp (30 days from creation, non-sliding to prevent eternal bypass).
+- `lastUsedAt` (`DateTime`, `@default(now())`): Timestamp of the most recent login where MFA was skipped using this trust token.
+- `revokedAt` (`DateTime?`): Timestamp when trust was invalidated (user action or automated security event).
+- `revokeReason` (`String?`): Reason code for invalidation (`USER_REVOKED`, `SECURITY_RESET`, `MFA_DISABLED`, `EXPIRED`).
+- **Indexes**: `@@index([userId])`, `@@index([tokenHash])`, `@@index([userId, revokedAt, expiresAt])`.
+
+

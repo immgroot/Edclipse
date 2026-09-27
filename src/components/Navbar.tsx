@@ -18,7 +18,7 @@ import {
   Zap,
   Clock,
 } from "lucide-react";
-import { SessionUser } from "@/lib/types";
+import { SessionUser, isPlatformStaffRole } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PromotionalPopup } from "@/components/notifications/PromotionalPopup";
@@ -121,7 +121,7 @@ export function Navbar({ user }: NavbarProps) {
 
           {/* RIGHT / ACCOUNT & ADMIN */}
           <div className="hidden md:flex items-center gap-2 lg:gap-2.5 ml-auto flex-nowrap shrink-0">
-            {user?.role === "ADMIN" && (
+            {user && isPlatformStaffRole(user.role) && (
               <Link
                 href="/admin"
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-300 bg-amber-950/40 hover:bg-amber-950/60 border border-amber-600/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
@@ -144,7 +144,7 @@ export function Navbar({ user }: NavbarProps) {
             )}
 
             {/* Subscribe CTA or Membership Indicator */}
-            {user && user.role !== "ADMIN" && (
+            {user && !isPlatformStaffRole(user.role) && (
               hasActiveMembership === false ? (
                 <Link
                   href="/subscribe"
@@ -175,7 +175,7 @@ export function Navbar({ user }: NavbarProps) {
               title="View account & membership details"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-              <span className="whitespace-nowrap truncate max-w-[120px]">{user?.name || (user?.role === "ADMIN" ? "Admin" : "Student")}</span>
+              <span className="whitespace-nowrap truncate max-w-[120px]">{user?.name || (isPlatformStaffRole(user?.role) ? "Admin" : "Student")}</span>
             </Link>
 
             <button
@@ -201,7 +201,7 @@ export function Navbar({ user }: NavbarProps) {
               </Link>
             )}
 
-            {user && user.role !== "ADMIN" && hasActiveMembership === false && (
+            {user && !isPlatformStaffRole(user.role) && hasActiveMembership === false && (
               <Link
                 href="/subscribe"
                 className="px-2 py-0.5 rounded-full bg-violet-600 text-white text-[10px] font-semibold flex items-center gap-1 whitespace-nowrap"
@@ -213,7 +213,7 @@ export function Navbar({ user }: NavbarProps) {
 
             {user && <NotificationCenter />}
 
-            {user?.role === "ADMIN" && (
+            {user && isPlatformStaffRole(user.role) && (
               <Link
                 href="/admin"
                 className="p-1.5 text-xs font-medium text-amber-300 bg-amber-950/40 border border-amber-600/30 rounded-lg"
@@ -257,7 +257,7 @@ export function Navbar({ user }: NavbarProps) {
             );
           })}
 
-          {user?.role === "ADMIN" && (
+          {user && isPlatformStaffRole(user.role) && (
             <Link
               href="/admin"
               onClick={() => setMobileMenuOpen(false)}

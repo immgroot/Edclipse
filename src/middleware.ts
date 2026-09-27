@@ -8,9 +8,19 @@ const JWT_SECRET = new TextEncoder().encode(
 
 interface SessionPayload {
   userId: string;
-  role: "STUDENT" | "ADMIN";
+  role: string;
   status?: string;
   sessionVersion?: number;
+}
+
+function isStaffRole(role?: string): boolean {
+  return (
+    role === "ADMIN" ||
+    role === "SUPER_ADMIN" ||
+    role === "PLATFORM_ADMIN" ||
+    role === "BILLING_ADMIN" ||
+    role === "SUPPORT_AGENT"
+  );
 }
 
 async function getSessionFromRequest(req: NextRequest): Promise<SessionPayload | null> {
@@ -22,7 +32,7 @@ async function getSessionFromRequest(req: NextRequest): Promise<SessionPayload |
     if (!payload.userId || !payload.role) return null;
     return {
       userId: payload.userId as string,
-      role: payload.role as "STUDENT" | "ADMIN",
+      role: payload.role as string,
       status: (payload.status as string) || "ACTIVE",
       sessionVersion: typeof payload.sessionVersion === "number" ? payload.sessionVersion : 1,
     };
@@ -48,7 +58,8 @@ export async function middleware(req: NextRequest) {
   if (
     pathname === "/pending-approval" ||
     pathname === "/account-status" ||
-    pathname === "/verify-email"
+    pathname === "/verify-email" ||
+    pathname.startsWith("/invite")
   ) {
     return NextResponse.next();
   }
@@ -61,7 +72,7 @@ export async function middleware(req: NextRequest) {
       if (session.status === "PENDING") {
         return NextResponse.redirect(new URL("/account-status", req.url));
       }
-      if (session.role === "ADMIN") {
+      if (isStaffRole(session.role)) {
         return NextResponse.redirect(new URL("/admin", req.url));
       }
       return NextResponse.redirect(new URL("/", req.url));
@@ -71,7 +82,7 @@ export async function middleware(req: NextRequest) {
 
   // 2. Admin API endpoints
   if (pathname.startsWith("/api/admin")) {
-    if (!session || session.role !== "ADMIN") {
+    if (!session || !isStaffRole(session.role)) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
     }
     return NextResponse.next();
@@ -84,7 +95,7 @@ export async function middleware(req: NextRequest) {
       loginUrl.searchParams.set("from", pathname);
       return NextResponse.redirect(loginUrl);
     }
-    if (session.role !== "ADMIN") {
+    if (!isStaffRole(session.role)) {
       return NextResponse.redirect(new URL("/", req.url));
     }
     return NextResponse.next();
@@ -103,7 +114,7 @@ export async function middleware(req: NextRequest) {
   }
 
   // If student is PENDING, block them from protected student routes
-  if (session.status === "PENDING" && session.role !== "ADMIN") {
+  if (session.status === "PENDING" && !isStaffRole(session.role)) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(
         { error: "Your account is pending administrator approval." },

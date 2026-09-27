@@ -387,5 +387,37 @@ This document details the key architectural and design decisions, their rational
 - **Rationale**:
   - Operational resilience and instant disaster recovery during third-party dependency outages.
 
+---
+
+## ADR-030: 30-Day Trusted Device MFA Architecture with Invalidation Triggers
+
+- **Status**: Accepted
+- **Context**: Requiring a 6-digit TOTP code on every browser login creates significant friction for legitimate platform staff and students while adding negligible security value for known, personal devices. However, trusting a device must not bypass passwords, must not be susceptible to database token theft, and must automatically revoke upon critical security events.
+- **Decision**:
+  - Add `TrustedDevice` model to database with fields: `id`, `userId`, `tokenHash`, `deviceLabel`, `browser`, `operatingSystem`, `ipAddress`, `userAgent`, `createdAt`, `expiresAt`, `lastUsedAt`, `revokedAt`, `revokeReason`.
+  - Generate 256-bit cryptographically secure raw token stored exclusively in `edclipse_trusted_device` HttpOnly cookie (30-day max-age). The database stores strictly `sha256(rawToken)`.
+  - On login with valid email + password: if user has MFA enabled and a valid, unexpired, unrevoked `TrustedDevice` matches the hashed cookie, bypass the TOTP prompt and issue the session immediately.
+  - If user requests "Trust this device for 30 days" during TOTP prompt, create `TrustedDevice` record and attach cookie.
+  - **Security Invariant**: Primary password entry is NEVER bypassed.
+  - **Step-up Invariant**: High-risk operations (password change, email change, MFA disable, owner actions) strictly require fresh TOTP re-authentication.
+  - **Automatic Invalidation**: Password change, email change, and MFA disable immediately revoke all active trusted devices for that user.
+- **Rationale**:
+  - Provides frictionless day-to-day login on trusted machines while retaining zero-trust defense-in-depth and total token security.
+
+---
+
+## ADR-031: Staff Edge Route Guard Alignment & Idempotent Session Revocation
+
+- **Status**: Accepted
+- **Context**: Claiming `SUPER_ADMIN` caused edge middleware and the navbar to lock the owner out of `/admin*` due to legacy hardcoded `role !== "ADMIN"` checks. Concurrently, session revocation in `/account/security` triggered `alert("Network error.")` due to missing HTTP `DELETE` handlers and 404/405 errors on already-revoked or historical sessions.
+- **Decision**:
+  - Standardize all edge route guards (`src/middleware.ts`), client navbar (`src/components/Navbar.tsx`), and API handlers to use `isPlatformStaffRole` (`SUPER_ADMIN`, `PLATFORM_ADMIN`, `BILLING_ADMIN`, `SUPPORT_AGENT`).
+  - Add `DELETE` handler to `/api/auth/sessions` and create route alias `/api/auth/sessions/revoke-others`.
+  - Make session revocation endpoints strictly idempotent: return HTTP 200 with `{ success: true, alreadyRevoked: true }` when targeting already expired or revoked sessions.
+  - Replaced raw browser alerts with accessible, styled inline feedback banners and clear visual badges differentiating active vs signed-out sessions.
+- **Rationale**:
+  - Eliminates lockout bugs across modern staff roles and provides clean, error-tolerant session management.
+
+
 
 

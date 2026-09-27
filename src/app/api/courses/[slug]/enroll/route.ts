@@ -1,3 +1,4 @@
+import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import {
@@ -47,7 +48,7 @@ export async function POST(
     const now = new Date();
 
     // Check membership requirement
-    if (!membership.isActive && user.role !== "ADMIN") {
+    if (!membership.isActive && !isPlatformStaffRole(user.role)) {
       return NextResponse.json(
         {
           error: "Your membership has expired. Please renew your membership or purchase this course.",
@@ -61,7 +62,7 @@ export async function POST(
 
     // Check allowance
     const hasRemainingAllowance = allowance.isUnlimited || allowance.remaining > 0;
-    if (!hasRemainingAllowance && user.role !== "ADMIN") {
+    if (!hasRemainingAllowance && !isPlatformStaffRole(user.role)) {
       return NextResponse.json(
         {
           error: `Free enrollment allowance reached (${allowance.used} of ${allowance.total} used). This course requires payment or a membership extension.`,

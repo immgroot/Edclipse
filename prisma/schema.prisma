@@ -89,6 +89,7 @@ model User {
   supportMessages        SupportMessage[]
   featureOverrides       FeatureOverride[]
   createdInvitations     PlatformInvitation[]       @relation("StaffInviter")
+  trustedDevices         TrustedDevice[]
 }
 
 model Course {
@@ -694,6 +695,28 @@ model FeatureOverride {
   @@unique([featureKey, userId])
   @@index([userId])
   @@index([featureKey])
+}
+
+model TrustedDevice {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash       String    @unique
+  deviceLabel     String?   // e.g. "Chrome on Windows"
+  browser         String?   // e.g. "Chrome"
+  operatingSystem String?   // e.g. "Windows"
+  ipAddress       String?   // For security auditing
+  userAgent       String?
+  createdAt       DateTime  @default(now())
+  expiresAt       DateTime
+  lastUsedAt      DateTime  @default(now())
+  revokedAt       DateTime?
+  revokeReason    String?   // "USER_REMOVED", "USER_REMOVED_ALL", "MFA_DISABLED", "MFA_RESET", "PASSWORD_CHANGED"
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+  @@index([revokedAt])
 }
 
 

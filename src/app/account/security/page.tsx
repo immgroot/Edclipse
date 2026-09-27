@@ -31,6 +31,18 @@ interface SessionItem {
   countryName: string | null;
   lastSeenAt: string;
   isCurrent: boolean;
+  isActive?: boolean;
+}
+
+interface TrustedDeviceItem {
+  id: string;
+  deviceLabel: string;
+  browser: string;
+  operatingSystem: string;
+  createdAt: string;
+  expiresAt: string;
+  lastUsedAt: string;
+  isCurrent: boolean;
 }
 
 // Minimal reusable modal
@@ -98,16 +110,22 @@ export default function SecurityPage() {
   const [isRevokingSession, setIsRevokingSession] = useState<string | null>(null);
   const [isRevokingAllOther, setIsRevokingAllOther] = useState(false);
 
+  // Trusted Devices State
+  const [trustedDevices, setTrustedDevices] = useState<TrustedDeviceItem[]>([]);
+  const [isRevokingTrusted, setIsRevokingTrusted] = useState<string | null>(null);
+  const [isRevokingAllTrusted, setIsRevokingAllTrusted] = useState(false);
+
   // Notifications/Notice
   const [notice, setNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const fetchSecurityData = async () => {
     try {
       setLoading(true);
-      const [meRes, sessionsRes, policyRes] = await Promise.all([
+      const [meRes, sessionsRes, policyRes, trustedRes] = await Promise.all([
         fetch("/api/auth/me", { cache: "no-store" }),
         fetch("/api/auth/sessions", { cache: "no-store" }),
         fetch("/api/auth/device-policy", { cache: "no-store" }),
+        fetch("/api/auth/trusted-devices", { cache: "no-store" }),
       ]);
 
       if (meRes.ok) {
@@ -127,6 +145,11 @@ export default function SecurityPage() {
         if (pData.policy) {
           setDevicePolicy(pData.policy);
         }
+      }
+
+      if (trustedRes.ok) {
+        const tData = await trustedRes.json();
+        setTrustedDevices(tData.trustedDevices || []);
       }
     } catch (err) {
       console.error("Failed to load security data:", err);
@@ -257,15 +280,23 @@ export default function SecurityPage() {
         method: "DELETE",
       });
 
+      let data: any = null;
+      try {
+        data = await res.json();
+      } catch {
+        // non-json response
+      }
+
       if (res.ok) {
-        setSessions((prev) => prev.filter((s) => s.id !== sessionId));
-        setNotice({ type: "success", message: "Session signed out successfully." });
+        setSessions((prev) =>
+          prev.map((s) => (s.id === sessionId ? { ...s, isActive: false } : s))
+        );
+        setNotice({ type: "success", message: data?.message || "Session signed out successfully." });
       } else {
-        const err = await res.json();
-        alert(err.error || "Failed to revoke session.");
+        setNotice({ type: "error", message: data?.error || "Failed to sign out session." });
       }
     } catch {
-      alert("Network error.");
+      setNotice({ type: "error", message: "Network connection error while signing out session." });
     } finally {
       setIsRevokingSession(null);
     }
@@ -276,21 +307,105 @@ export default function SecurityPage() {
 
     try {
       setIsRevokingAllOther(true);
-      const res = await fetch("/api/auth/sessions/revoke-others", {
+      const res = await fetch("/api/auth/sessions/revoke-all", {
         method: "POST",
       });
 
+      let data: any = null;
+      try {
+        data = await res.json();
+      } catch {
+        // non-json response
+      }
+
       if (res.ok) {
-        setSessions((prev) => prev.filter((s) => s.isCurrent));
-        setNotice({ type: "success", message: "All other devices signed out." });
+        setSessions((prev) =>
+          prev.map((s) => (s.isCurrent ? s : { ...s, isActive: false }))
+        );
+        setNotice({ type: "success", message: data?.message || "All other devices signed out." });
       } else {
-        const err = await res.json();
-        alert(err.error || "Failed to sign out other devices.");
+        setNotice({ type: "error", message: data?.error || "Failed to sign out other devices." });
       }
     } catch {
-      alert("Network error.");
+      setNotice({ type: "error", message: "Network connection error while signing out other devices." });
     } finally {
       setIsRevokingAllOther(false);
+    }
+  };
+
+  const handleRevokeTrustedDevice = async (deviceId: string) => {
+    try {
+      setIsRevokingTrusted(deviceId);
+      const res = await fetch(`/api/auth/trusted-devices?id=${deviceId}`, {
+        method: "DELETE",
+      });
+
+      let data: any = null;
+      try {
+        data = await res.json();
+      } catch {}
+
+      if (res.ok) {
+        setTrustedDevices((prev) => prev.filter((d) => d.id !== deviceId));
+        setNotice({
+          type: "success",
+          message: data?.message || "Trusted device removed successfully.",
+        });
+      } else {
+        setNotice({
+          type: "error",
+          message: data?.error || "Failed to remove trusted device.",
+        });
+      }
+    } catch {
+      setNotice({
+        type: "error",
+        message: "Network connection error while removing trusted device.",
+      });
+    } finally {
+      setIsRevokingTrusted(null);
+    }
+  };
+
+  const handleRevokeAllTrustedDevices = async () => {
+    if (
+      !confirm(
+        "Are you sure you want to remove trust from ALL browsers? Every browser will require two-factor verification on the next login."
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setIsRevokingAllTrusted(true);
+      const res = await fetch("/api/auth/trusted-devices?all=true", {
+        method: "DELETE",
+      });
+
+      let data: any = null;
+      try {
+        data = await res.json();
+      } catch {}
+
+      if (res.ok) {
+        setTrustedDevices([]);
+        setNotice({
+          type: "success",
+          message: data?.message || "All trusted devices removed successfully.",
+        });
+      } else {
+        setNotice({
+          type: "error",
+          message: data?.error || "Failed to remove all trusted devices.",
+        });
+      }
+    } catch {
+      setNotice({
+        type: "error",
+        message: "Network connection error while removing trusted devices.",
+      });
+    } finally {
+      setIsRevokingAllTrusted(false);
     }
   };
 
@@ -589,23 +704,140 @@ export default function SecurityPage() {
                       </div>
 
                       {!sess.isCurrent && (
-                        <button
-                          type="button"
-                          onClick={() => handleRevokeSession(sess.id)}
-                          disabled={isRevokingSession === sess.id}
-                          className="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-rose-300 hover:bg-rose-950/40 border border-transparent hover:border-rose-800/50 transition-colors shrink-0 cursor-pointer disabled:opacity-50"
-                          title="Sign out this device"
-                        >
-                          {isRevokingSession === sess.id ? (
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <span>Sign Out</span>
-                          )}
-                        </button>
+                        sess.isActive === false ? (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-zinc-800 text-zinc-500 shrink-0">
+                            Signed Out
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleRevokeSession(sess.id)}
+                            disabled={isRevokingSession === sess.id}
+                            className="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-rose-300 hover:bg-rose-950/40 border border-transparent hover:border-rose-800/50 transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                            title="Sign out this device"
+                          >
+                            {isRevokingSession === sess.id ? (
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <span>Sign Out</span>
+                            )}
+                          </button>
+                        )
                       )}
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </div>
+
+          {/* 4. Trusted Devices (30-Day MFA Trust) Card */}
+          <div className="lg:col-span-2 p-6 sm:p-7 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <h4 className="text-sm font-bold text-zinc-100">
+                  Trusted Devices ({trustedDevices.length})
+                </h4>
+              </div>
+
+              {trustedDevices.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleRevokeAllTrustedDevices}
+                  disabled={isRevokingAllTrusted}
+                  className="self-start sm:self-auto px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-rose-950/60 hover:text-rose-300 hover:border-rose-700/50 border border-zinc-700 text-zinc-300 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {isRevokingAllTrusted ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <X className="w-3.5 h-3.5" />
+                  )}
+                  <span>Remove All Trusted Devices</span>
+                </button>
+              )}
+            </div>
+
+            <p className="text-xs text-zinc-400">
+              Browsers that skip two-factor authentication for up to 30 days. You can remove trust anytime.
+            </p>
+
+            {trustedDevices.length === 0 ? (
+              <div className="p-4 rounded-xl bg-zinc-950/40 border border-zinc-800/60 text-center space-y-1">
+                <p className="text-xs text-zinc-400 font-medium">No trusted devices registered.</p>
+                <p className="text-[11px] text-zinc-500">
+                  You can choose &ldquo;Trust this device for 30 days&rdquo; during your next two-factor login.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                {trustedDevices.map((dev) => (
+                  <div
+                    key={dev.id}
+                    className={`p-4 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
+                      dev.isCurrent
+                        ? "bg-emerald-950/20 border-emerald-700/40"
+                        : "bg-zinc-950/60 border-zinc-800/80"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`p-2.5 rounded-xl ${
+                          dev.isCurrent
+                            ? "bg-emerald-600/20 text-emerald-400"
+                            : "bg-zinc-800/80 text-zinc-400"
+                        }`}
+                      >
+                        <Laptop className="w-4 h-4" />
+                      </div>
+
+                      <div className="min-w-0 text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-zinc-100 truncate">
+                            {dev.deviceLabel}
+                          </span>
+                          {dev.isCurrent && (
+                            <span className="px-2 py-0.2 rounded-full text-[9px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                              THIS BROWSER
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 mt-0.5">
+                          <span>
+                            Trusted until{" "}
+                            {new Date(dev.expiresAt).toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            })}
+                          </span>
+                          <span>•</span>
+                          <span>
+                            Last used{" "}
+                            {new Date(dev.lastUsedAt).toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRevokeTrustedDevice(dev.id)}
+                      disabled={isRevokingTrusted === dev.id}
+                      className="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-rose-300 hover:bg-rose-950/40 border border-transparent hover:border-rose-800/50 transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                      title="Remove trust for this browser"
+                    >
+                      {isRevokingTrusted === dev.id ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <span>Remove Trust</span>
+                      )}
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
           </div>

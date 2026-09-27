@@ -1,3 +1,4 @@
+import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, checkAttachmentEntitlement } from "@/lib/auth-server";
@@ -65,7 +66,7 @@ export async function GET(
     }
 
     // Security check: non-admin must only access published course/section/lecture attachments
-    if (user.role !== "ADMIN") {
+    if (!isPlatformStaffRole(user.role)) {
       const isLecturePublished = attachment.lecture.status?.toUpperCase() === "PUBLISHED";
       const isSectionPublished = attachment.lecture.section.status?.toUpperCase() === "PUBLISHED";
       const isCoursePublished = attachment.lecture.section.course.status?.toUpperCase() === "PUBLISHED";

@@ -240,3 +240,37 @@ The platform enforces that **EXACTLY ONE** `SUPER_ADMIN` account may exist:
 - The matching code is atomically removed from the database array, preventing replay attacks.
 - If fewer than 3 recovery codes remain, a warning alert prompts the admin to regenerate their recovery codes.
 
+### 8.5 30-Day Trusted Device MFA Architecture
+To balance zero-trust security with seamless operator/student experience, EDCLIPSE implements optional 30-day device trust for MFA-enabled accounts:
+1. **Cryptographic Token Mechanics**:
+   - High-entropy 256-bit raw random hex token generated via `crypto.randomBytes(32).toString("hex")`.
+   - The raw token is stored exclusively in the browser's `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/` cookie: `edclipse_trusted_device` (max-age: 30 days / 2,592,000s).
+   - The database (`TrustedDevice`) stores strictly the deterministic SHA-256 hash (`tokenHash`), preventing token compromise even if database records are dumped.
+2. **Login Verification Sequence**:
+   - **Step 1**: User submits email & password. Primary credentials must always be valid (passwords are NEVER skipped).
+   - **Step 2**: If `mfaEnabled: true`, server inspects `edclipse_trusted_device` cookie:
+     - Extracts cookie value, computes SHA-256 hash, and queries `TrustedDevice` for `tokenHash`, `userId`, `revokedAt: null`, `expiresAt > now()`.
+     - **If valid trust token found**: Server updates `lastUsedAt = now()`, issues the full `edclipse_session` token immediately, and records `LOGIN_MFA_SKIPPED_TRUSTED_DEVICE` in the audit log. The user bypasses the TOTP prompt.
+     - **If invalid, expired, revoked, or absent**: Server issues temporary MFA token and prompts for 6-digit TOTP / recovery code with a `[ ] Trust this device for 30 days` checkbox.
+   - **Step 3**: Upon successful TOTP verification with trust requested:
+     - Server creates a `TrustedDevice` record, computes `expiresAt = now() + 30 days`, captures client device label, browser, OS, IP, and User-Agent, and attaches the 30-day `edclipse_trusted_device` cookie.
+3. **Automated Security Invalidation Triggers**:
+   - Changing password (`/api/auth/change-password`): Immediately calls `revokeAllTrustedDevices(userId, "SECURITY_RESET")`.
+   - Changing email (`/api/auth/change-email`): Immediately calls `revokeAllTrustedDevices(userId, "SECURITY_RESET")`.
+   - Disabling MFA (`/api/auth/mfa/disable`): Immediately calls `revokeAllTrustedDevices(userId, "MFA_DISABLED")`.
+4. **Mandatory Step-Up Re-Authentication**:
+   - Trusted device status exempts users *only* from the secondary factor during initial session login.
+   - High-risk operations (changing password, updating email, disabling MFA, assigning staff roles, or executing Super Admin owner actions) strictly mandate fresh TOTP re-authentication regardless of browser trust.
+5. **Decoupled Lifecycle**:
+   - Active session tokens (`edclipse_session` / `UserSession`) and browser trust tokens (`edclipse_trusted_device` / `TrustedDevice`) are decoupled. Signing out of an active session invalidates the session token, but retains browser trust for subsequent logins on that trusted computer until explicit removal or security reset.
+
+### 8.6 Idempotent Session Revocation & Edge Guard Alignment
+1. **Remote Session Invalidation**:
+   - Endpoints: `DELETE /api/auth/sessions?sessionId=...`, `POST /api/auth/sessions/revoke-others`, and `POST /api/auth/sessions/[id]/revoke`.
+   - All session revocation endpoints are fully idempotent. If a session was already revoked or expired, the endpoint returns HTTP 200 with `{ success: true, alreadyRevoked: true }` instead of failing with 404/405.
+   - User security UI (`/account/security`) cleanly handles non-JSON network drops, shows inline confirmation banners, and visually distinguishes active sessions from past historical sessions.
+2. **Staff Edge Guard Alignment**:
+   - Middleware (`src/middleware.ts`) and client navigation guards (`src/components/Navbar.tsx`) evaluate staff permissions using `isPlatformStaffRole` (`SUPER_ADMIN`, `PLATFORM_ADMIN`, `BILLING_ADMIN`, `SUPPORT_AGENT`).
+   - Obsolete checks testing strictly `role === "ADMIN"` have been replaced to ensure `SUPER_ADMIN` and other staff roles have continuous, unhindered access to administrative routes and controls.
+
+

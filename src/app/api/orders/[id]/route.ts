@@ -1,3 +1,4 @@
+import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser } from "@/lib/auth-server";
@@ -54,7 +55,7 @@ export async function GET(
     }
 
     // IDOR Protection: Student can only view their own order; Admins can view any order
-    if (payment.userId !== user.id && user.role !== "ADMIN") {
+    if (payment.userId !== user.id && !isPlatformStaffRole(user.role)) {
       return NextResponse.json(
         { error: "Forbidden: You do not have permission to view this order." },
         { status: 403 }

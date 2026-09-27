@@ -134,4 +134,14 @@ EDCLIPSE employs a defense-in-depth security model designed specifically for pri
    - `/api/support/[id]` verifies `conversation.userId === user.id`. Non-authors are blocked unless possessing staff authorization (`support.view` or `support.resolve`).
 6. **Feature Circuit Breakers**:
    - When `isKillSwitch: true`, feature access is rejected globally regardless of user role, subscription tier, or beta overrides.
+7. **30-Day Trusted Device MFA Security**:
+   - High-entropy 256-bit random tokens are kept exclusively in the client's `HttpOnly`, `Secure`, `SameSite=Lax` cookie.
+   - The database stores strictly deterministic SHA-256 hashes (`tokenHash`). Database dumps cannot be converted into valid browser cookies.
+   - Bypasses *only* the second factor (TOTP) during standard login; primary email + password credentials remain mandatory at all times.
+   - High-risk operations (changing password, email, disabling MFA, owner-only actions) strictly require fresh TOTP re-authentication regardless of trusted device presence.
+   - Automatic cascade revocation: Password change, email change, or MFA disable triggers immediate revocation of all trusted devices (`revokedAt = now()`).
+8. **Staff Edge Route Security & Idempotent Session Revocation**:
+   - Edge middleware strictly enforces `isPlatformStaffRole` before permitting access to `/admin*` and `/api/admin*`.
+   - Session revocation endpoints are hardened against replay errors and 404/405 faults, guaranteeing idempotent execution across active and historical sessions.
+
 

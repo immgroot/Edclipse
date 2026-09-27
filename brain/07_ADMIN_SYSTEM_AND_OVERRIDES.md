@@ -191,4 +191,21 @@ Administrators curate the platform's self-service knowledge base:
 - **Emergency Kill Switch**: Instantly trips circuit breakers across all clients during outages, superseding all global states and beta overrides.
 - **User Beta Overrides**: Allows granular enablement for specific learner IDs with optional expiration dates.
 
+---
+
+## 11. Staff Edge Routing, Navigation & Access Guards
+
+### 11.1 Universal Staff Role Checking
+- In legacy versions, edge middleware and client navigation tested `session.role !== "ADMIN"` or `user.role === "ADMIN"`. When the owner claimed the `SUPER_ADMIN` role, edge middleware redirected requests to `/` and the navbar hid the "Admin Panel" link.
+- Modern implementation standardizes on:
+  - `isPlatformStaffRole(role)`: Returns true for `SUPER_ADMIN`, `PLATFORM_ADMIN`, `BILLING_ADMIN`, and `SUPPORT_AGENT`.
+  - Used in: `src/middleware.ts` (edge path protection for `/admin*` and `/api/admin*`), `src/components/Navbar.tsx` (desktop & mobile Admin Panel links), and all `/api/admin/*` route handlers.
+
+### 11.2 Content Entitlement Bypass
+- `SUPER_ADMIN` and `PLATFORM_ADMIN` automatically receive global entitlement bypass for all course curriculum, video playback, and lecture attachments in `src/lib/auth-server.ts`:
+  - `checkCourseEntitlement`: Staff always returns `{ allowed: true, reason: "ADMIN_OVERRIDE" }`.
+  - `checkLectureEntitlement`: Staff always returns `{ allowed: true, reason: "ADMIN_OVERRIDE" }`.
+  - `checkAttachmentEntitlement`: Staff always returns `{ allowed: true, reason: "ADMIN_OVERRIDE" }`.
+
+
 

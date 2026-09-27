@@ -62,6 +62,11 @@ export async function POST(req: Request) {
 
     const newHash = await hashPassword(newPassword);
 
+    // Invalidate all trusted devices upon password change for account security
+    const { revokeAllTrustedDevices, clearTrustedDeviceCookie } = await import("@/lib/trusted-device");
+    await revokeAllTrustedDevices(user.id, "PASSWORD_CHANGED");
+    await clearTrustedDeviceCookie();
+
     // Update password, clear mustChangePassword, and increment sessionVersion
     const updated = await prisma.user.update({
       where: { id: user.id },

@@ -1,3 +1,4 @@
+import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, checkCourseEntitlement } from "@/lib/auth-server";
@@ -138,7 +139,7 @@ export async function GET(
           const isGoogleDriveOrDirect =
             lecture.videoProvider === "google-drive" || lecture.videoProvider === "direct";
           maskedVideoUrl =
-            user.role !== "ADMIN" && isGoogleDriveOrDirect
+            !isPlatformStaffRole(user.role) && isGoogleDriveOrDirect
               ? `/api/video/${lecture.id}`
               : lecture.videoUrl;
           maskedEmbedUrl = `/api/embed/${lecture.id}`;

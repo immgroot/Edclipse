@@ -35,6 +35,7 @@ function LoginContent() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");
+  const [trustDevice, setTrustDevice] = useState(false);
   const [requiresMfa, setRequiresMfa] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -60,6 +61,7 @@ function LoginContent() {
           email: email.trim(),
           password,
           totpCode: requiresMfa ? totpCode.trim() : undefined,
+          trustDevice: requiresMfa ? trustDevice : false,
         }),
       });
 
@@ -259,6 +261,21 @@ function LoginContent() {
                 required
                 className="w-full bg-zinc-950 border border-zinc-700 focus:border-violet-500 rounded-xl px-4 py-3 text-center text-lg font-mono tracking-widest text-zinc-100"
               />
+
+              <label className="flex items-start gap-2.5 pt-2 text-xs text-zinc-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={trustDevice}
+                  onChange={(e) => setTrustDevice(e.target.checked)}
+                  className="mt-0.5 rounded border-zinc-700 bg-zinc-950 text-violet-600 focus:ring-violet-500/40"
+                />
+                <div>
+                  <span className="font-medium text-zinc-200">Trust this device for 30 days</span>
+                  <p className="text-[11px] text-zinc-400 font-normal mt-0.5 leading-relaxed">
+                    Skip two-factor verification on this browser for 30 days. You can revoke trusted devices anytime from Security Settings.
+                  </p>
+                </div>
+              </label>
             </div>
           )}
 

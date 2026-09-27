@@ -1,3 +1,4 @@
+import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, checkLectureEntitlement } from "@/lib/auth-server";
@@ -54,7 +55,7 @@ export async function GET(
     }
 
     // Security check for published status
-    if (user.role !== "ADMIN") {
+    if (!isPlatformStaffRole(user.role)) {
       const isLecturePub = lecture.status?.toUpperCase() === "PUBLISHED";
       const isSectionPub = lecture.section.status?.toUpperCase() === "PUBLISHED";
       const isCoursePub = lecture.section.course.status?.toUpperCase() === "PUBLISHED";

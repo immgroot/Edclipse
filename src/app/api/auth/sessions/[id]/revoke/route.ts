@@ -22,14 +22,15 @@ export async function POST(
   const revoked = await revokeServerSession(user.id, targetSessionId, "USER_REVOKED_REMOTE");
 
   if (!revoked) {
-    return NextResponse.json(
-      { error: "Session not found or already revoked" },
-      { status: 404 }
-    );
+    return NextResponse.json({
+      success: true,
+      alreadyRevoked: true,
+      message: "Session is already signed out.",
+    });
   }
 
   return NextResponse.json({
     success: true,
-    message: "Session has been signed out remotely",
+    message: "Session has been signed out remotely.",
   });
 }

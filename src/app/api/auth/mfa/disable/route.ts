@@ -63,6 +63,11 @@ export async function POST(req: Request) {
       },
     });
 
+    // Invalidate all trusted devices for this user
+    const { revokeAllTrustedDevices, clearTrustedDeviceCookie } = await import("@/lib/trusted-device");
+    await revokeAllTrustedDevices(user.id, "MFA_DISABLED");
+    await clearTrustedDeviceCookie();
+
     await prisma.accountAction.create({
       data: {
         userId: user.id,

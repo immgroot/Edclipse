@@ -357,8 +357,8 @@ export async function getUserCourseEntitlementStatus(
     return { status: "NONE", hasActiveAccess: false, enrollment: null, message: "User not found" };
   }
 
-  // Admins have universal active access
-  if (user.role === "ADMIN") {
+  // Staff admins have universal active access
+  if (user.role === "ADMIN" || user.role === "SUPER_ADMIN" || user.role === "PLATFORM_ADMIN") {
     return {
       status: "ACTIVE_COMPLIMENTARY",
       hasActiveAccess: true,
@@ -511,7 +511,7 @@ export async function checkLectureEntitlement(
   reason?: string;
   lecture?: any;
 }> {
-  if (userRole === "ADMIN") {
+  if (userRole === "ADMIN" || userRole === "SUPER_ADMIN" || userRole === "PLATFORM_ADMIN") {
     return { hasAccess: true };
   }
 
@@ -544,7 +544,7 @@ export async function checkAttachmentEntitlement(
   reason?: string;
   attachment?: any;
 }> {
-  if (userRole === "ADMIN") {
+  if (userRole === "ADMIN" || userRole === "SUPER_ADMIN" || userRole === "PLATFORM_ADMIN") {
     return { hasAccess: true };
   }
 
@@ -668,7 +668,7 @@ export async function getUserCourseEntitlements(
 
   if (!user) return [];
 
-  const isAdmin = user.role === "ADMIN";
+  const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN" || user.role === "PLATFORM_ADMIN";
   const courseFilter = isAdmin && options?.includeAllCoursesForAdmin
     ? {}
     : { status: { equals: "PUBLISHED", mode: "insensitive" as const } };

@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { email, password, passcode, totpCode, recoveryCode } = body;
+    const { email, password, passcode, totpCode, recoveryCode, trustDevice } = body;
 
     // 1. Standard Email + Password Authentication
     if (email && password) {
@@ -122,54 +122,82 @@ export async function POST(req: Request) {
       }
 
       // 3. Multi-Factor Authentication (MFA) check if enabled
+      let mfaSkippedViaTrustedDevice = false;
+      let registeredTrustedDevice = false;
+
       if (user.mfaEnabled && user.mfaSecret) {
+        const {
+          verifyTrustedDevice,
+          createTrustedDevice,
+          setTrustedDeviceCookie,
+        } = await import("@/lib/trusted-device");
+
         const candidateTotp = totpCode ? String(totpCode).trim() : null;
         const candidateRecovery = recoveryCode ? String(recoveryCode).trim() : null;
 
+        // If neither TOTP nor recovery code was supplied, check if current browser has a valid trusted device cookie
         if (!candidateTotp && !candidateRecovery) {
-          return NextResponse.json(
-            {
-              requiresMfa: true,
-              message: "Two-factor authentication code is required.",
-            },
-            { status: 200 }
-          );
-        }
-
-        // Rate limit MFA code attempts: max 5 per minute per user
-        const mfaRl = await rateLimit(`mfa-login:${user.id}`, RATE_LIMIT_CONFIGS.mfa);
-        if (!mfaRl.success) {
-          return NextResponse.json(
-            { error: "Too many two-factor authentication attempts. Please wait a minute." },
-            { status: 429 }
-          );
-        }
-
-        let mfaPassed = false;
-        let usedRecovery = false;
-
-        // Try TOTP first if it looks like a 6-digit TOTP code
-        if (candidateTotp && /^\d{6}$/.test(candidateTotp.replace(/\s+/g, ""))) {
-          mfaPassed = verifyTotpToken(user.mfaSecret, candidateTotp.replace(/\s+/g, ""));
-        }
-
-        // If TOTP did not pass (or code was formatted as a recovery code), attempt recovery code consumption
-        if (!mfaPassed) {
-          const testCode = candidateRecovery || candidateTotp;
-          if (testCode) {
-            const consumed = await verifyAndConsumeRecoveryCode(user.id, testCode);
-            if (consumed) {
-              mfaPassed = true;
-              usedRecovery = true;
-            }
+          const trustCheck = await verifyTrustedDevice(user.id, req);
+          if (trustCheck.isValid) {
+            mfaSkippedViaTrustedDevice = true;
+          } else {
+            return NextResponse.json(
+              {
+                requiresMfa: true,
+                message: "Two-factor authentication code is required.",
+              },
+              { status: 200 }
+            );
           }
         }
 
-        if (!mfaPassed) {
-          return NextResponse.json(
-            { error: "Invalid two-factor authentication code or recovery code. Please check your authenticator app or recovery list." },
-            { status: 401 }
-          );
+        if (!mfaSkippedViaTrustedDevice) {
+          // Rate limit MFA code attempts: max 5 per minute per user
+          const mfaRl = await rateLimit(`mfa-login:${user.id}`, RATE_LIMIT_CONFIGS.mfa);
+          if (!mfaRl.success) {
+            return NextResponse.json(
+              { error: "Too many two-factor authentication attempts. Please wait a minute." },
+              { status: 429 }
+            );
+          }
+
+          let mfaPassed = false;
+          let usedRecovery = false;
+
+          // Try TOTP first if it looks like a 6-digit TOTP code
+          if (candidateTotp && /^\d{6}$/.test(candidateTotp.replace(/\s+/g, ""))) {
+            mfaPassed = verifyTotpToken(user.mfaSecret, candidateTotp.replace(/\s+/g, ""));
+          }
+
+          // If TOTP did not pass (or code was formatted as a recovery code), attempt recovery code consumption
+          if (!mfaPassed) {
+            const testCode = candidateRecovery || candidateTotp;
+            if (testCode) {
+              const consumed = await verifyAndConsumeRecoveryCode(user.id, testCode);
+              if (consumed) {
+                mfaPassed = true;
+                usedRecovery = true;
+              }
+            }
+          }
+
+          if (!mfaPassed) {
+            return NextResponse.json(
+              { error: "Invalid two-factor authentication code or recovery code. Please check your authenticator app or recovery list." },
+              { status: 401 }
+            );
+          }
+
+          // If user checked "Trust this device for 30 days", create TrustedDevice record and set cookie
+          if (Boolean(trustDevice)) {
+            try {
+              const td = await createTrustedDevice(user.id, req);
+              await setTrustedDeviceCookie(td.rawToken);
+              registeredTrustedDevice = true;
+            } catch (tdErr) {
+              console.error("[Trusted Device Creation Error]:", tdErr);
+            }
+          }
         }
       }
 
@@ -193,8 +221,12 @@ export async function POST(req: Request) {
       await prisma.accountAction.create({
         data: {
           userId: updatedUser.id,
-          action: "LOGIN",
-          reason: "User authenticated successfully",
+          action: mfaSkippedViaTrustedDevice ? "LOGIN_MFA_SKIPPED_TRUSTED_DEVICE" : "LOGIN",
+          reason: mfaSkippedViaTrustedDevice
+            ? "User authenticated with password; MFA skipped via valid 30-day trusted device"
+            : registeredTrustedDevice
+            ? "User authenticated with password + MFA; registered new 30-day trusted device"
+            : "User authenticated successfully",
         },
       });
 

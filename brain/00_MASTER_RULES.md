@@ -131,4 +131,18 @@ This document establishes the inviolable architectural, security, and operationa
     - Strict IDOR authorization: students can only access their own tickets; staff access requires explicit platform permissions (`support.view`, `support.reply`, `support.resolve`, `support.assign`).
     - Discord community support link is maintained alongside first-party tickets.
 
+24. **30-Day Trusted Device MFA & Invalidation Invariants**:
+    - Raw trusted device tokens are cryptographically high-entropy 256-bit hex strings stored exclusively in the client's `HttpOnly`, `SameSite=Lax`, `Path=/` cookie (`edclipse_trusted_device`) with a strict 30-day max-age.
+    - The database (`TrustedDevice`) stores strictly the deterministic SHA-256 hash (`tokenHash`), preventing token exposure in the event of database leaks.
+    - Device trust NEVER bypasses primary password entry. Valid email and password credentials are strictly required on every fresh login. Only the secondary 2FA (TOTP) prompt is bypassed during the 30-day trust window.
+    - High-risk operations (password change, email change, MFA disable, Super Admin owner actions) strictly mandate fresh TOTP re-authentication regardless of trusted device status.
+    - Automated Trust Revocation: Any password change, email change, MFA disable, or security reset triggers an immediate server-side revocation of all active trusted devices for that user (`revokedAt = now()`, `revokeReason = "SECURITY_RESET"`).
+    - Device trust is scoped per-browser profile; user-initiated revocation is supported per-device and globally ("Remove All Trusted Devices").
+
+25. **Staff Edge Route Guard Alignment & Session Revocation Invariants**:
+    - All edge middleware (`src/middleware.ts`), layout wrappers, and navigation elements (`src/components/Navbar.tsx`) must evaluate staff membership via `isPlatformStaffRole` (`SUPER_ADMIN`, `PLATFORM_ADMIN`, `BILLING_ADMIN`, `SUPPORT_AGENT`) rather than obsolete hardcoded `role === "ADMIN"` checks.
+    - Trusted devices are decoupled from active session tokens: revoking an active session invalidates that session token immediately (`sessionVersion` or `revokedAt`), but leaves browser device trust intact unless the user explicitly removes the trusted device or performs a security-critical reset.
+    - Session revocation endpoints (`DELETE /api/auth/sessions`, `POST /api/auth/sessions/revoke-others`, `POST /api/auth/sessions/[id]/revoke`) are fully idempotent and return structured JSON responses without throwing 405 or 404 on already-revoked sessions.
+
+
 

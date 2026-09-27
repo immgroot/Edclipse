@@ -96,6 +96,11 @@ export async function POST(req: Request) {
       },
     });
 
+    // Invalidate trusted devices upon email change
+    const { revokeAllTrustedDevices, clearTrustedDeviceCookie } = await import("@/lib/trusted-device");
+    await revokeAllTrustedDevices(user.id, "EMAIL_CHANGED");
+    await clearTrustedDeviceCookie();
+
     // 5. Log audit trail
     await prisma.auditLog.create({
       data: {

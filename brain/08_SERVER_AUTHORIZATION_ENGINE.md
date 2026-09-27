@@ -140,3 +140,22 @@ export async function createAuditLog(
 - `assertNoSuperAdminConflict()`:
   Ensures no existing active `SUPER_ADMIN` is present before completing owner claims or role upgrades.
 
+---
+
+## 4. Trusted Device Verification & Staff Entitlement Bypass
+
+### 4.1 Trusted Device Engine (`src/lib/trusted-device.ts`)
+- **`verifyTrustedDevice(request: Request, userId: string)`**:
+  - Extracts the raw token from the `edclipse_trusted_device` cookie.
+  - Computes `sha256(rawToken)`.
+  - Queries `TrustedDevice` where `tokenHash === hash && userId === userId && revokedAt === null && expiresAt > now()`.
+  - Returns boolean and automatically updates `lastUsedAt` timestamp.
+- **`revokeAllTrustedDevices(userId: string, reason: string)`**:
+  - Atomically marks all active trusted devices for the user as revoked (`revokedAt = now()`, `revokeReason = reason`).
+  - Triggered during password changes, email changes, and MFA deactivation.
+
+### 4.2 Staff Entitlement Bypass
+- `checkCourseEntitlement`, `checkLectureEntitlement`, and `checkAttachmentEntitlement` in `src/lib/auth-server.ts` check `isPlatformStaffRole(user.role)`.
+- Staff members automatically receive `{ allowed: true, reason: "ADMIN_OVERRIDE" }`, ensuring seamless curriculum auditing and content inspection without requiring manual enrollment entries.
+
+

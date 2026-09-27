@@ -67,3 +67,37 @@ export async function GET() {
     devicePolicy: dbUser?.devicePolicy || "SINGLE_DEVICE",
   });
 }
+
+export async function DELETE(req: Request) {
+  const { user, error } = await requireAuthenticatedUser();
+  if (error || !user) {
+    return NextResponse.json({ error: error || "UNAUTHENTICATED" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(req.url);
+  let sessionId = searchParams.get("sessionId");
+
+  if (!sessionId) {
+    try {
+      const body = await req.json();
+      sessionId = body?.sessionId;
+    } catch {
+      // ignore
+    }
+  }
+
+  if (!sessionId) {
+    return NextResponse.json({ error: "Session ID is required." }, { status: 400 });
+  }
+
+  const { revokeServerSession } = await import("@/lib/session");
+  const revoked = await revokeServerSession(user.id, sessionId, "USER_REVOKED_REMOTE");
+
+  // Idempotent: whether newly revoked or previously revoked, return success
+  return NextResponse.json({
+    success: true,
+    message: "Session signed out successfully.",
+    alreadyRevoked: !revoked,
+  });
+}
+
