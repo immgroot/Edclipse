@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireActiveUser } from "@/lib/auth-server";
+import { requireActiveUser, checkMembershipActive } from "@/lib/auth-server";
 import { getUserWalletBalance, getUserWalletTransactions } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
@@ -43,24 +43,14 @@ export async function GET() {
     ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"].includes(t.status)
   ) || null;
 
-  const now = new Date();
-  const hasActiveMembership =
-    user.membershipType === "UNLIMITED" ||
-    Boolean(user.membershipExpiresAt && user.membershipExpiresAt > now);
-
-  let daysRemaining = 0;
-  if (user.membershipExpiresAt && user.membershipExpiresAt > now) {
-    daysRemaining = Math.ceil(
-      (user.membershipExpiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
-    );
-  }
+  const membership = checkMembershipActive(user);
 
   return NextResponse.json({
     walletBalanceMinor: balance.walletBalanceMinor,
     walletBalanceFormatted: balance.walletBalanceFormatted,
-    hasActiveMembership,
-    isUnlimited: user.membershipType === "UNLIMITED",
-    daysRemaining,
+    hasActiveMembership: membership.isActive,
+    isUnlimited: membership.isUnlimited,
+    daysRemaining: membership.daysRemaining,
     transactions,
     pendingTopup: pendingTopup
       ? {

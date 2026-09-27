@@ -27,28 +27,51 @@ export async function GET() {
       browserFamily: true,
       osFamily: true,
       deviceCategory: true,
+      countryCode: true,
       countryName: true,
+      city: true,
       lastSeenAt: true,
       createdAt: true,
+      expiresAt: true,
       revokedAt: true,
       revokeReason: true,
     },
   });
 
-  const formattedSessions = sessions.map((s) => ({
-    id: s.id,
-    browser: s.browserFamily || "Browser",
-    os: s.osFamily || "Unknown OS",
-    deviceType: s.deviceCategory || "Desktop",
-    location: s.countryName || "Unknown location",
-    lastSeenAt: s.lastSeenAt,
-    signedInAt: s.createdAt,
-    isCurrent: s.id === currentSessionId,
-    isActive: !s.revokedAt,
-    revokeReason: s.revokeReason,
-  }));
+  const now = new Date();
 
-  // Sort so current session is always at top
+  const formattedSessions = sessions.map((s) => {
+    const locationParts: string[] = [];
+    if (s.city) locationParts.push(s.city);
+    if (s.countryName && s.countryName !== "Unknown location") {
+      locationParts.push(s.countryName);
+    } else if (s.countryCode) {
+      locationParts.push(s.countryCode);
+    }
+    const location = locationParts.length > 0 ? locationParts.join(", ") : "Location unavailable";
+    const isActive = !s.revokedAt && new Date(s.expiresAt) > now;
+
+    return {
+      id: s.id,
+      browser: s.browserFamily || "Browser",
+      browserFamily: s.browserFamily || "Browser",
+      os: s.osFamily || "Unknown OS",
+      osFamily: s.osFamily || "Unknown OS",
+      deviceType: s.deviceCategory || "Desktop",
+      deviceCategory: s.deviceCategory || "Desktop",
+      location,
+      countryName: location,
+      countryCode: s.countryCode,
+      city: s.city,
+      lastSeenAt: s.lastSeenAt,
+      signedInAt: s.createdAt,
+      isCurrent: s.id === currentSessionId,
+      isActive,
+      revokeReason: s.revokeReason,
+    };
+  });
+
+  // Sort so current session is always at top, followed by active sessions, then history
   formattedSessions.sort((a, b) => {
     if (a.isCurrent) return -1;
     if (b.isCurrent) return 1;
@@ -57,6 +80,8 @@ export async function GET() {
     return new Date(b.lastSeenAt).getTime() - new Date(a.lastSeenAt).getTime();
   });
 
+  const activeCount = formattedSessions.filter((s) => s.isActive).length;
+
   const dbUser = await prisma.user.findUnique({
     where: { id: user.id },
     select: { devicePolicy: true },
@@ -64,6 +89,7 @@ export async function GET() {
 
   return NextResponse.json({
     sessions: formattedSessions,
+    activeCount,
     devicePolicy: dbUser?.devicePolicy || "SINGLE_DEVICE",
   });
 }

@@ -78,8 +78,17 @@ This document details the administrative console pages, tools, modals, and manag
 
 ### 2.5 Staff Support Center (`/admin/support`)
 - **Triage & Queue Filtering**: Filters by status (`Waiting on Staff`, `Waiting on Student`, `Resolved`, `Closed`), priority (`Urgent`, `High`, `Normal`, `Low`), and assignment (`Me`, `Unassigned`, `All`).
-- **Live Queue & Thread Revalidation**: Automatic background revalidation (4s visibility-aware polling + immediate tab focus catch-up) ensures staff see incoming student replies and newly filed tickets in real-time without manual page refreshes.
-- **Interactive Conversation Thread**: Back-and-forth chat history with student metadata badge.
+- **Non-Disruptive Silent Real-Time Polling**:
+  - Background 4s polling executes silently (`isSilent = true`), never triggering `loadingThread(true)` or unmounting the thread component.
+  - Staff typing drafts, text cursor position, and input focus remain completely stable and uninterrupted.
+  - Smart scroll preservation maintains reading position, auto-scrolling to newest messages only if the user was already scrolled near the bottom ($< 120\text{px}$).
+- **Staff Image Attachments & Lightbox**:
+  - Staff can attach screenshots/diagrams up to 5 MB (`image/jpeg`, `image/png`, `image/webp`) directly into replies.
+  - Preview bubbles with instant full-resolution Lightbox viewer.
+- **5-Hour Retention Purge Synchronization**:
+  - Resolving a ticket schedules attachment file purging for `resolvedAt + 5 hours`.
+  - Reopening a ticket automatically cancels pending purge dates.
+  - Purged attachments display clean 410 tombstone badges ("Attachment expired & purged").
 - **Assignment & Resolution**: Staff can assign tickets or mark as resolved/closed.
 
 ### 2.6 Feature Controls & Circuit Breakers (`/admin/features`)

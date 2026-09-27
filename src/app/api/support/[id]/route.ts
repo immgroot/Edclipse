@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireActiveUser } from "@/lib/auth-server";
 import { isPlatformStaffRole } from "@/lib/types";
 import { hasPlatformPermission } from "@/lib/permissions/service";
+import { syncTicketAttachmentsPurgeSchedule } from "@/lib/support-attachments";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,33 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
             sender: {
               select: { id: true, name: true, email: true, role: true },
             },
+            attachments: {
+              select: {
+                id: true,
+                filename: true,
+                originalName: true,
+                mimeType: true,
+                fileSizeBytes: true,
+                isPurged: true,
+                purgedAt: true,
+                purgeAfter: true,
+                createdAt: true,
+              },
+            },
+          },
+        },
+        attachments: {
+          select: {
+            id: true,
+            messageId: true,
+            filename: true,
+            originalName: true,
+            mimeType: true,
+            fileSizeBytes: true,
+            isPurged: true,
+            purgedAt: true,
+            purgeAfter: true,
+            createdAt: true,
           },
         },
       },
@@ -64,6 +92,29 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
           senderType: m.senderType,
           createdAt: m.createdAt.toISOString(),
           sender: m.sender,
+          attachments: (m.attachments || []).map((a) => ({
+            id: a.id,
+            filename: a.filename,
+            originalName: a.originalName,
+            mimeType: a.mimeType,
+            fileSizeBytes: a.fileSizeBytes,
+            isPurged: a.isPurged,
+            purgedAt: a.purgedAt?.toISOString() || null,
+            purgeAfter: a.purgeAfter?.toISOString() || null,
+            createdAt: a.createdAt.toISOString(),
+          })),
+        })),
+        attachments: (conversation.attachments || []).map((a) => ({
+          id: a.id,
+          messageId: a.messageId,
+          filename: a.filename,
+          originalName: a.originalName,
+          mimeType: a.mimeType,
+          fileSizeBytes: a.fileSizeBytes,
+          isPurged: a.isPurged,
+          purgedAt: a.purgedAt?.toISOString() || null,
+          purgeAfter: a.purgeAfter?.toISOString() || null,
+          createdAt: a.createdAt.toISOString(),
         })),
       },
     });
@@ -101,10 +152,10 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
     }
 
     const body = await req.json().catch(() => ({}));
-    const { content } = body;
+    const { content, attachmentIds } = body;
 
-    if (!content || typeof content !== "string" || !content.trim()) {
-      return NextResponse.json({ error: "Message content is required" }, { status: 400 });
+    if ((!content || typeof content !== "string" || !content.trim()) && (!Array.isArray(attachmentIds) || attachmentIds.length === 0)) {
+      return NextResponse.json({ error: "Message content or attachment is required" }, { status: 400 });
     }
 
     const senderType = isAuthor ? "USER" : "STAFF";
@@ -116,7 +167,7 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
           conversationId: id,
           senderId: user.id,
           senderType,
-          body: content.trim(),
+          body: (content || "").trim(),
         },
         include: {
           sender: {
@@ -133,6 +184,39 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
       }),
     ]);
 
+    // Link any pending attachments to this new message
+    if (Array.isArray(attachmentIds) && attachmentIds.length > 0) {
+      await prisma.supportAttachment.updateMany({
+        where: {
+          id: { in: attachmentIds },
+          conversationId: id,
+        },
+        data: {
+          messageId: newMessage.id,
+        },
+      });
+    }
+
+    // Cancel purge schedule if ticket was reopened
+    if (conversation.status === "RESOLVED" || conversation.status === "CLOSED") {
+      await syncTicketAttachmentsPurgeSchedule(id, nextStatus);
+    }
+
+    const attachments = await prisma.supportAttachment.findMany({
+      where: { messageId: newMessage.id },
+      select: {
+        id: true,
+        filename: true,
+        originalName: true,
+        mimeType: true,
+        fileSizeBytes: true,
+        isPurged: true,
+        purgedAt: true,
+        purgeAfter: true,
+        createdAt: true,
+      },
+    });
+
     return NextResponse.json({
       success: true,
       message: {
@@ -143,6 +227,17 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
         senderType: newMessage.senderType,
         createdAt: newMessage.createdAt.toISOString(),
         sender: newMessage.sender,
+        attachments: attachments.map((a) => ({
+          id: a.id,
+          filename: a.filename,
+          originalName: a.originalName,
+          mimeType: a.mimeType,
+          fileSizeBytes: a.fileSizeBytes,
+          isPurged: a.isPurged,
+          purgedAt: a.purgedAt?.toISOString() || null,
+          purgeAfter: a.purgeAfter?.toISOString() || null,
+          createdAt: a.createdAt.toISOString(),
+        })),
       },
     });
   } catch (err: any) {

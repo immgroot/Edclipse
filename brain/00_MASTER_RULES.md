@@ -190,5 +190,37 @@ This document establishes the inviolable architectural, security, and operationa
     - PopOutBlocker recalibrated to `w-14 sm:w-16 h-12 sm:h-14 z-20 [touch-action:none]` to shield popout button without impeding playback controls.
     - Admin Settings width expanded to `w-full max-w-6xl` with smooth-scrolling tab rail (`scrollIntoView`) and responsive header stacking to eliminate tab label clipping.
 
+35. **Google Drive Mobile Player Hard Reset & Native Control Ownership**:
+    - For Google Drive lectures, playback is delegated to dedicated `GoogleDrivePlayer.tsx` with a single geometry container (`relative w-full aspect-video bg-black overflow-hidden rounded-xl border border-zinc-800`) and direct iframe (`absolute inset-0 w-full h-full border-0 pointer-events-auto`).
+    - Zero `PopOutBlocker` touch interceptors or overlay wrappers.
+    - Zero `FullscreenIsland` touch interception on Google or Bunny engines; Google native controls own fullscreen, eliminating gesture interception on mobile touch screens.
+    - Stationary non-blocking `VideoWatermark` (`pointer-events-none`).
+    - Truthful status on real mobile Safari: `PENDING REAL-DEVICE TEST`.
+
+36. **Authoritative Subscription State Consistency**:
+    - All platform surfaces must derive membership status strictly from canonical `checkMembershipActive(user)` in `@/lib/auth-server`.
+    - `/api/auth/me` explicitly exposes authoritative top-level properties directly on `user`: `membershipType`, `membershipStartedAt`, `membershipExpiresAt`, `hasActiveMembership`, `daysRemaining`, and `isUnlimited`.
+    - `/account` and `/api/wallet` read authoritative `user.membership` / top-level flags, eliminating any contradiction between navbar and account overview.
+
+37. **Admin Support Non-Disruptive Real-Time UX**:
+    - Background 4s polling in `/admin/support` MUST NOT set `loadingThread(true)` or unmount thread DOM with a loading spinner.
+    - Conversation thread remains mounted, draft reply text is preserved, text cursor position is preserved, and scroll position is preserved using threshold-aware auto-scrolling.
+
+38. **Support Image Attachments & 5-Hour Post-Resolution Purge**:
+    - Support tickets accept up to 5 MB image attachments (`image/jpeg`, `image/png`, `image/webp`).
+    - Server-side magic bytes validation (`FF D8 FF`, `89 50 4E 47`, `RIFF...WEBP`) enforced before writing to disk.
+    - Private authenticated serving (`/api/support/attachments/[id]`) with IDOR authorization and 410 Gone tombstones.
+    - 5-hour post-resolution purge policy: `purgeAfter = resolvedAt + 5 hours`. Cancelled if ticket is reopened. Idempotent purge cleanup worker (`/api/support/attachments/purge`).
+
+39. **Device & Session Metadata Truthfulness & Aliasing**:
+    - Sessions capture real device headers (`browserFamily`, `osFamily`, `deviceCategory`, `city`, `countryName`). Zero fabricated geolocation.
+    - Property aliases returned on `/api/auth/sessions` for client compatibility (`browser` & `browserFamily`, `os` & `osFamily`, `deviceType` & `deviceCategory`, `location` & `countryName`).
+    - Location string formatted cleanly as `"City, Country"` (e.g. `"San Jose, United States"`) or `"Country"`, never showing empty `" on "` or `"Unknown Location"`.
+    - Active session count strictly counts non-revoked sessions. Signed-out sessions are presented separately in security history.
+
+40. **Universal Brand Consistency**:
+    - Footer and all public touchpoints must render the canonical `<EdclipseLogo />` component. Generic purple letter boxes or placeholder icons are strictly prohibited.
+
+
 
 

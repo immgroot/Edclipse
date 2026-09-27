@@ -35,9 +35,9 @@ This document details the student-facing user interface, page routes, client com
 ### 2.2 Account Overview Dashboard (`/account`)
 - Clean, modular overview without oversized vertical stacking:
   - **Profile Header**: Name, email, role, status badge.
-  - **Membership Snapshot**: Current access tier, days remaining, link to `/subscribe`.
+  - **Authoritative Membership Snapshot**: Evaluates `user.membership?.isActive ?? user.hasActiveMembership` to display accurate tier (e.g. `Standard (45 Days)`), days remaining, and expiration date. Completely aligns with Navbar pill.
   - **Wallet Snapshot**: Available stored balance ($XX.XX), link to `/wallet`.
-  - **Security Snapshot**: 2FA status, active device count, link to `/account/security`.
+  - **Security Snapshot**: 2FA status, active device count (`sData.activeCount`, strictly non-revoked sessions), link to `/account/security`.
   - **Rewards Snapshot**: Loyalty points balance, referral count, link to `/rewards`.
   - **Enrolled Courses**: Course cards with progress percentage and resume link.
 
@@ -45,8 +45,9 @@ This document details the student-facing user interface, page routes, client com
 - Dedicated security management:
   - **Two-Factor Authentication (2FA)**: RFC 6238 TOTP matrix QR generator, manual key fallback, 6-digit verification, and password-protected disable flow.
   - **Device Sign-In Policy**: Real-time server switch between `SINGLE_DEVICE` and `TWO_DEVICES`.
-  - **Active Sessions Ledger**: Lists device category, browser, OS, privacy-safe country, and last seen date.
-  - **Remote Revocation**: Sign out individual devices or "Sign Out All Other Devices".
+  - **Active Sessions Ledger**: Lists currently active sessions (`revokedAt === null`). Resolves device category icon (Smartphone for mobile/tablet, Monitor for desktop), browser and OS without empty `' on '`, and formatted location (`City, Country` or `Country`).
+  - **Recently Signed Out Devices**: Separate collapsible history listing terminated or revoked sessions with clear "Signed Out" badges.
+  - **Remote Revocation**: Sign out individual devices or "Sign Out All Other Devices". Idempotent API endpoints.
 
 ### 2.4 Edclipse Wallet (`/wallet`)
 - Dedicated student wallet center:
@@ -123,6 +124,11 @@ This document details the student-facing user interface, page routes, client com
 - **Real-Time Synchronized Conversation**:
   - Transport: Server-Sent Events (`/api/support/[id]/events`) combined with adaptive bounded polling (4s active, 20s background) and immediate catch-up on window `focus` and `online`.
   - Optimistic UI message dispatch (`sending`, `sent`, `failed` with retry). Monotonic message ordering and deduplication by `id`.
+- **Support Image Attachments & 5-Hour Retention Purge**:
+  - Students can attach screenshots and photos up to 5 MB per file (`image/jpeg`, `image/png`, `image/webp`).
+  - Server performs magic bytes verification before storing files.
+  - Image preview bubbles in message stream with click-to-enlarge Lightbox modal.
+  - 5-hour post-resolution purge badge displays scheduled expiry when ticket is resolved (`Purges in 5h`). Purge is automatically cancelled if the ticket is reopened.
 
 ### 3.7 Pending Approval & Discord Onboarding (`/account-status` & `/pending-approval`)
 - Dedicated waiting room for `PENDING` accounts following email verification.

@@ -7,6 +7,7 @@ export interface DeviceMetadata {
   deviceCategory: string;
   countryCode: string | null;
   countryName: string;
+  city: string | null;
   ipAddress?: string | null;
   userAgent?: string | null;
 }
@@ -38,6 +39,13 @@ export function parseDeviceMetadata(req: Request): DeviceMetadata {
     req.headers.get("cf-ipcountry") ||
     req.headers.get("x-country-code") ||
     null;
+
+  const rawCity =
+    req.headers.get("x-vercel-ip-city") ||
+    req.headers.get("cf-ipcity") ||
+    req.headers.get("x-city") ||
+    null;
+  const city = rawCity ? decodeURIComponent(rawCity).trim() : null;
 
   const countryName = getCountryName(countryCode);
 
@@ -91,6 +99,7 @@ export function parseDeviceMetadata(req: Request): DeviceMetadata {
     deviceCategory,
     countryCode,
     countryName,
+    city,
     ipAddress,
     userAgent: ua.slice(0, 500),
   };
@@ -167,6 +176,7 @@ export async function createServerSession(
       deviceCategory: metadata.deviceCategory,
       countryCode: metadata.countryCode,
       countryName: metadata.countryName,
+      city: metadata.city,
       ipAddress: metadata.ipAddress,
       userAgent: metadata.userAgent,
       lastSeenAt: now,

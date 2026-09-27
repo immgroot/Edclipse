@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
 
 export function Footer() {
   const { settings, isLoading } = useSiteSettings();
@@ -31,13 +32,8 @@ export function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-12">
           {/* Brand & Platform Identity */}
           <div className="lg:col-span-2 space-y-4">
-            <Link href="/" className="inline-flex items-center gap-2.5 group">
-              <div className="w-8 h-8 rounded-lg bg-violet-600 flex items-center justify-center text-white font-bold text-base shadow-md shadow-violet-600/30 group-hover:scale-105 transition-transform">
-                E
-              </div>
-              <span className="font-bold text-lg text-zinc-100 tracking-tight">
-                EDCLIPSE
-              </span>
+            <Link href="/" className="inline-flex items-center group focus:outline-none">
+              <EdclipseLogo size="md" showTagline={false} />
             </Link>
 
             <p className="text-xs sm:text-sm text-zinc-400 max-w-sm leading-relaxed">

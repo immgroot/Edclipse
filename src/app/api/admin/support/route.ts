@@ -138,6 +138,11 @@ export async function PATCH(req: Request) {
       },
     });
 
+    if (status) {
+      const { syncTicketAttachmentsPurgeSchedule } = await import("@/lib/support-attachments");
+      await syncTicketAttachmentsPurgeSchedule(ticketId, status, dataToUpdate.resolvedAt);
+    }
+
     return NextResponse.json({
       success: true,
       ticket: {

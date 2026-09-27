@@ -22,6 +22,9 @@ import {
   Sparkles,
   ChevronDown,
   ChevronUp,
+  Paperclip,
+  Image as ImageIcon,
+  Eye,
 } from "lucide-react";
 
 interface TicketMessage {
@@ -38,6 +41,17 @@ interface TicketMessage {
     role: string;
   };
   status?: "sending" | "sent" | "failed";
+  attachments?: Array<{
+    id: string;
+    filename: string;
+    originalName: string;
+    mimeType: string;
+    fileSizeBytes: number;
+    isPurged: boolean;
+    purgedAt?: string | null;
+    purgeAfter?: string | null;
+    createdAt: string;
+  }>;
 }
 
 interface TicketConversation {
@@ -107,11 +121,15 @@ export default function StudentSupportDesk() {
   const [replyText, setReplyText] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [pendingAttachments, setPendingAttachments] = useState<any[]>([]);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const [enlargedImage, setEnlargedImage] = useState<{ src: string; title: string } | null>(null);
 
   // Collapsible Past Resolved Tickets
   const [showResolvedHistory, setShowResolvedHistory] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -338,12 +356,60 @@ export default function StudentSupportDesk() {
     }
   };
 
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeTicket) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      setSendError("Image file size exceeds the 5 MB limit.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      setSendError("Only JPG, PNG, and WEBP images are supported.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    setUploadingAttachment(true);
+    setSendError(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const res = await fetch(`/api/support/${activeTicket.id}/attachments`, {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (res.ok && data.attachment) {
+        setPendingAttachments((prev) => [...prev, data.attachment]);
+      } else {
+        setSendError(data.error || "Failed to upload image");
+      }
+    } catch {
+      setSendError("Network error uploading image attachment");
+    } finally {
+      setUploadingAttachment(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleRemovePendingAttachment = (attId: string) => {
+    setPendingAttachments((prev) => prev.filter((a) => a.id !== attId));
+  };
+
   // Handle Reply Send with Optimistic UI
   const handleSendReply = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!activeTicket || !replyText.trim() || isSending) return;
+    if (!activeTicket || (!replyText.trim() && pendingAttachments.length === 0) || isSending) return;
 
     const content = replyText.trim();
+    const attachmentIds = pendingAttachments.map((a) => a.id);
+    const sentAttachments = [...pendingAttachments];
     const tempId = `temp-${Date.now()}`;
     const optimisticMessage: TicketMessage = {
       id: tempId,
@@ -353,11 +419,13 @@ export default function StudentSupportDesk() {
       senderType: "USER",
       createdAt: new Date().toISOString(),
       status: "sending",
+      attachments: sentAttachments,
     };
 
     // Optimistic append
     setMessages((prev) => [...prev, optimisticMessage]);
     setReplyText("");
+    setPendingAttachments([]);
     setIsSending(true);
     setSendError(null);
 
@@ -365,7 +433,7 @@ export default function StudentSupportDesk() {
       const res = await fetch(`/api/support/${activeTicket.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({ content, attachmentIds }),
       });
 
       const data = await res.json();
@@ -378,6 +446,9 @@ export default function StudentSupportDesk() {
         setActiveTicket((prev) =>
           prev ? { ...prev, status: "WAITING_FOR_SUPPORT", updatedAt: new Date().toISOString() } : null
         );
+        setTimeout(() => {
+          messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+        }, 50);
       } else {
         setMessages((prev) =>
           prev.map((m) => (m.id === tempId ? { ...m, status: "failed" as const } : m))
@@ -487,7 +558,49 @@ export default function StudentSupportDesk() {
                               : "bg-zinc-800/90 text-zinc-100 border border-zinc-700/60 rounded-bl-sm shadow-md"
                           }`}
                         >
-                          <p>{msg.content || msg.body}</p>
+                          {msg.content && <p>{msg.content || msg.body}</p>}
+
+                          {/* Image Attachments */}
+                          {msg.attachments && msg.attachments.length > 0 && (
+                            <div className={`${msg.content ? "mt-2.5" : ""} space-y-2`}>
+                              {msg.attachments.map((att: any) => (
+                                <div
+                                  key={att.id}
+                                  className="overflow-hidden rounded-xl border border-zinc-700/60 bg-zinc-950/80 shadow-md max-w-sm"
+                                >
+                                  {att.isPurged ? (
+                                    <div className="p-2.5 text-[11px] text-zinc-400 italic flex items-center gap-2 bg-zinc-900/90">
+                                      <Clock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                                      <span>[Image purged after 5h per retention policy]</span>
+                                    </div>
+                                  ) : (
+                                    <div
+                                      className="group relative cursor-pointer"
+                                      onClick={() =>
+                                        setEnlargedImage({
+                                          src: `/api/support/attachments/${att.id}`,
+                                          title: att.originalName,
+                                        })
+                                      }
+                                    >
+                                      <img
+                                        src={`/api/support/attachments/${att.id}`}
+                                        alt={att.originalName}
+                                        className="max-h-60 w-full object-contain hover:opacity-90 transition-opacity bg-black/40"
+                                        loading="lazy"
+                                      />
+                                      <div className="px-2.5 py-1.5 flex items-center justify-between text-[10px] text-zinc-300 bg-zinc-950/90 border-t border-zinc-800">
+                                        <span className="truncate max-w-[180px] font-mono">{att.originalName}</span>
+                                        <span className="font-mono text-zinc-500">
+                                          {(att.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB
+                                        </span>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
 
                         {/* Status feedback for optimistic sends */}
@@ -518,6 +631,29 @@ export default function StudentSupportDesk() {
                 <div ref={messagesEndRef} />
               </div>
 
+              {/* Pending Attachment Chips Preview */}
+              {pendingAttachments.length > 0 && (
+                <div className="px-4 py-2 bg-zinc-900/90 border-t border-zinc-800 flex flex-wrap gap-2">
+                  {pendingAttachments.map((att) => (
+                    <div
+                      key={att.id}
+                      className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-xs text-zinc-200"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5 text-violet-400" />
+                      <span className="font-mono text-[11px] truncate max-w-[160px]">{att.originalName}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePendingAttachment(att.id)}
+                        className="text-zinc-400 hover:text-rose-400 cursor-pointer ml-1"
+                        title="Remove attachment"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {/* Composer */}
               <div className="p-3 sm:p-4 bg-zinc-950 border-t border-zinc-800">
                 {sendError && (
@@ -527,6 +663,26 @@ export default function StudentSupportDesk() {
                   </div>
                 )}
                 <form onSubmit={handleSendReply} className="flex items-end gap-2">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingAttachment}
+                    className="p-3 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-zinc-800 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                    title="Attach Image (Max 5 MB - JPG, PNG, WEBP)"
+                  >
+                    {uploadingAttachment ? (
+                      <Clock className="w-4 h-4 animate-spin text-violet-400" />
+                    ) : (
+                      <Paperclip className="w-4 h-4" />
+                    )}
+                  </button>
                   <textarea
                     rows={2}
                     value={replyText}
@@ -542,7 +698,7 @@ export default function StudentSupportDesk() {
                   />
                   <button
                     type="submit"
-                    disabled={isSending || !replyText.trim()}
+                    disabled={isSending || (!replyText.trim() && pendingAttachments.length === 0)}
                     className="px-4 py-3 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
                     <Send className="w-3.5 h-3.5" />
@@ -754,6 +910,36 @@ export default function StudentSupportDesk() {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* Lightbox Image Preview Modal */}
+        {enlargedImage && (
+          <div
+            className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4"
+            onClick={() => setEnlargedImage(null)}
+          >
+            <div
+              className="relative max-w-4xl max-h-[90vh] bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="p-3 border-b border-zinc-800 flex items-center justify-between">
+                <span className="text-xs font-mono text-zinc-300 truncate">{enlargedImage.title}</span>
+                <button
+                  onClick={() => setEnlargedImage(null)}
+                  className="p-1 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="p-2 flex-1 overflow-auto flex items-center justify-center bg-black/60">
+                <img
+                  src={enlargedImage.src}
+                  alt={enlargedImage.title}
+                  className="max-h-[80vh] max-w-full object-contain rounded-lg"
+                />
+              </div>
             </div>
           </div>
         )}

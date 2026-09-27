@@ -25,6 +25,7 @@ import { VideoProvider, LectureProgress, AttachmentData } from "@/lib/types";
 import { resolveVideoSource } from "@/lib/video-providers";
 import { formatTime } from "@/lib/utils";
 import { VideoWatermark } from "@/components/player/VideoWatermark";
+import { GoogleDrivePlayer } from "@/components/player/GoogleDrivePlayer";
 
 export type PlayerEngineType = "google-embed" | "custom-html5" | "bunny-embed";
 
@@ -585,6 +586,20 @@ export function VideoPlayer({
   // Decide effective iframe URL for embed mode
   const effectiveEmbedUrl = embedUrl || resolved.embedUrl || `/api/embed/${lectureId}`;
 
+  // 1. HARD RESET: Dedicated Google Drive Player Engine
+  // Isolates Google Drive iframe into a single geometry container without nested aspect-ratio wrappers,
+  // without PopOutBlocker, without FullscreenIsland, and with minimal allow permissions.
+  if (resolved.isValid && !hasError && playerEngine === "google-embed") {
+    return (
+      <GoogleDrivePlayer
+        lectureId={lectureId}
+        lectureTitle={lectureTitle}
+        userName={userName}
+        watermarkEnabled={watermarkEnabled}
+      />
+    );
+  }
+
   return (
     <div
       ref={containerRef}
@@ -604,16 +619,17 @@ export function VideoPlayer({
           : "aspect-video rounded-xl border border-zinc-800"
       }`}
     >
-      {/* Top-Center Fullscreen Island (Auto-hiding notch) */}
-      <div
-        className={`absolute top-2.5 left-1/2 -translate-x-1/2 z-40 transition-all duration-300 ease-in-out ${
-          showFullscreenIsland || !isPlaying || isIslandHovered
-            ? "opacity-100 translate-y-0 pointer-events-auto"
-            : "opacity-0 -translate-y-2 pointer-events-none"
-        }`}
-        onMouseEnter={() => setIsIslandHovered(true)}
-        onMouseLeave={() => setIsIslandHovered(false)}
-      >
+      {/* Top-Center Fullscreen Island (Auto-hiding notch strictly for custom HTML5 player) */}
+      {playerEngine === "custom-html5" && (
+        <div
+          className={`absolute top-2.5 left-1/2 -translate-x-1/2 z-40 transition-all duration-300 ease-in-out ${
+            showFullscreenIsland || !isPlaying || isIslandHovered
+              ? "opacity-100 translate-y-0 pointer-events-auto"
+              : "opacity-0 -translate-y-2 pointer-events-none"
+          }`}
+          onMouseEnter={() => setIsIslandHovered(true)}
+          onMouseLeave={() => setIsIslandHovered(false)}
+        >
         <button
           type="button"
           onClick={toggleFullscreen}
@@ -634,6 +650,7 @@ export function VideoPlayer({
           )}
         </button>
       </div>
+      )}
 
       {/* 1. Invalid Source / Video Unavailable State */}
       {(!resolved.isValid || hasError) && (
@@ -673,47 +690,7 @@ export function VideoPlayer({
         </div>
       )}
 
-      {/* 2. MODE A: Google Drive Player */}
-      {/* Provides real cloud-transcoded 1080p, 720p, 480p, 360p quality selection and Google CC */}
-      {resolved.isValid && !hasError && playerEngine === "google-embed" && (
-        <div className="relative w-full h-full max-w-full max-h-full aspect-video overflow-hidden bg-black select-none">
-          <iframe
-            src={`/api/embed/${lectureId}?provider=google-drive`}
-            className="absolute inset-0 w-full h-full border-0 pointer-events-auto"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-            allowFullScreen={true}
-            title={lectureTitle}
-            scrolling="no"
-          />
 
-          {/* Top-Right Presentation Mask: Minimizes convenient Google Drive pop-out control access without blocking video playback */}
-          <div
-            className="absolute top-0 right-0 w-14 sm:w-16 h-12 sm:h-14 z-20 pointer-events-auto bg-black/0 cursor-default select-none [touch-action:none]"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-            onTouchStart={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-            onTouchMove={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-            onTouchEnd={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-            title="Protected Player"
-            aria-hidden="true"
-          />
-        </div>
-      )}
 
       {/* 3. MODE C: Bunny Stream Player */}
       {resolved.isValid && !hasError && playerEngine === "bunny-embed" && (

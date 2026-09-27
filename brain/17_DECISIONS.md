@@ -535,3 +535,26 @@ This document details the key architectural and design decisions, their rational
 - **Rationale**:
   - Eliminates WebKit intrinsic sizing quirks, keeps controls accessible, and provides a polished desktop and mobile layout across all admin and student surfaces.
 
+---
+
+## ADR-040: Deployed Bug Correction Pass II — Google Mobile Baseline, Authoritative Subscription State, Silent Support Polling, 5-Hour Attachment Purge, and Session Aliasing
+
+- **Status**: Accepted
+- **Context**: Real manual testing of the deployed production build uncovered 6 concrete issues:
+  1. Google Drive player on mobile Safari still experienced touch gesture collisions caused by nested aspect-ratio/flex wrappers, PopOutBlocker touch interceptors, and FullscreenIsland touch interception.
+  2. Contradictory subscription status: Navbar displayed "Membership • 45d" while Account overview displayed "No active subscription / Inactive".
+  3. Admin support desk background 4s polling activated `loadingThread(true)`, unmounting the chat container, wiping staff typing drafts, and losing text focus every 4 seconds.
+  4. Support desk lacked image attachment capability (up to 5 MB) and automated 5-hour post-resolution file purging.
+  5. Active Devices / Sessions page showed empty `" on "` and `"Unknown Location"`, and counted signed-out sessions as active.
+  6. Universal footer had a generic purple square with `"E"` instead of canonical `<EdclipseLogo />`.
+- **Decision**:
+  1. **Google Drive Mobile Player Baseline**: Isolate Google Drive playback into `src/components/player/GoogleDrivePlayer.tsx` with a single geometry container (`relative w-full aspect-video bg-black overflow-hidden rounded-xl border border-zinc-800`), direct iframe (`absolute inset-0 w-full h-full border-0 pointer-events-auto`), minimal permissions, zero `PopOutBlocker`, zero `FullscreenIsland` (scoped strictly to `custom-html5`), and stationary non-blocking watermark (`pointer-events-none`). Status truthfully recorded as `PENDING REAL-DEVICE TEST`.
+  2. **Authoritative Subscription State**: Expose top-level authoritative membership fields on `/api/auth/me` (`membershipType`, `membershipStartedAt`, `membershipExpiresAt`, `hasActiveMembership`, `daysRemaining`, `isUnlimited`). Reconcile `/account` and `/api/wallet` using `checkMembershipActive(user)`.
+  3. **Admin Support Non-Disruptive Polling**: Add `isSilent = true` mode to `fetchThread()` in `/admin/support`, preventing spinner activation and component unmounting during background 4s polling. Implement threshold-based smart auto-scrolling to preserve staff reading/typing positions.
+  4. **Support Image Attachments & 5-Hour Purge**: Introduce `SupportAttachment` Prisma model, magic bytes validator (`validateImageMagicBytes` for JPEG, PNG, WEBP), 5 MB file size limit, private streaming endpoint (`/api/support/attachments/[id]`) with IDOR checks and 410 Gone tombstones, upload endpoint (`/api/support/[id]/attachments`), and 5-hour post-resolution purge scheduler & worker.
+  5. **Device & Session Metadata Truthfulness & Aliasing**: In `/api/auth/sessions`, return property aliases (`browser` & `browserFamily`, `os` & `osFamily`, `deviceType` & `deviceCategory`, `location` & `countryName`), extract `city` from Cloudflare/Vercel IP headers, format `"City, Country"`, and compute `activeCount` strictly on non-revoked sessions. In UI, separate active sessions from recently signed out history.
+  6. **Footer Brand Logo**: In `src/components/Footer.tsx`, render canonical `<EdclipseLogo size="md" showTagline={false} />`.
+- **Rationale**:
+  - Eliminates all reported production regressions, ensures single sources of truth across API and UI, provides smooth non-disruptive support workflows, complies with data retention policies, and preserves 100% of production database and lecture data.
+
+

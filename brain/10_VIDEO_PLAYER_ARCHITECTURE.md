@@ -39,9 +39,10 @@ The anti-piracy watermark is strictly designed for subtle identity attribution w
 
 ---
 
-## 3. Auto-Hiding Top-Center Fullscreen Island
+## 3. Auto-Hiding Top-Center Fullscreen Island (Custom HTML5 Engine Only)
 
-Fullscreen interaction is unified across all engines via an auto-hiding top-center notch/island:
+Fullscreen interaction for the Custom HTML5 engine is handled via an auto-hiding top-center notch/island:
+- **Engine Restriction**: Restricted **strictly** to `playerEngine === "custom-html5"`. It is NOT rendered on Google Drive (`google-embed`) or Bunny Stream (`bunny-embed`), where provider-native controls own fullscreen. This eliminates touch interceptor conflicts on mobile devices.
 - **Location**: `absolute top-2.5 left-1/2 -translate-x-1/2 z-40`.
 - **Integrated Design**: Small pill button (`px-3 py-1 rounded-full bg-zinc-900/90 text-zinc-300 border border-zinc-700/60 shadow-lg backdrop-blur-md text-[11px]`).
 - **Inactivity Auto-Hide**:
@@ -66,15 +67,19 @@ All engine-switch buttons have been removed from the video viewport:
 
 ---
 
-## 5. Google Drive Mode & Top-Right Mask
+## 5. Google Drive Mode & Dedicated Baseline (`GoogleDrivePlayer`)
 
-1. **Pop-Out Minimization Mask**:
-   - Google Drive's cross-origin `/preview` iframe embeds a native pop-out icon (`↗`) that links to the raw Drive file view.
-   - A transparent click interception overlay (`absolute top-0 right-0 w-14 sm:w-16 h-12 sm:h-14 z-20 pointer-events-auto bg-transparent`) captures and prevents clicks on the pop-out trigger.
-   - **Realistic Security Boundary**: The Edclipse wrapper blocks/minimizes the convenient Google Drive pop-out control, while authorization remains the real access boundary. Cross-origin provider/source details cannot be guaranteed undiscoverable via browser developer tools.
-2. **Native Controls Cleanliness**:
-   - The redundant bottom presentation bar has been eliminated.
-   - Google's native play/pause, timeline seeking, volume, settings, quality, and Closed Captions (CC) are completely unblocked and functional across all responsive viewports.
+1. **Dedicated Baseline Isolation (`GoogleDrivePlayer.tsx`)**:
+   - Google Drive playback is isolated into its own dedicated component `src/components/player/GoogleDrivePlayer.tsx`.
+   - Single geometry container: `relative w-full aspect-video bg-black overflow-hidden rounded-xl border border-zinc-800`.
+   - Direct iframe: `absolute inset-0 w-full h-full border-0 pointer-events-auto` with minimal required permissions (`allow="autoplay; encrypted-media; fullscreen"`).
+   - Non-blocking anti-piracy attribution: `<VideoWatermark />` pinned top-left with `pointer-events-none`.
+
+2. **Removal of PopOutBlocker & Native Control Ownership**:
+   - `PopOutBlocker` touch interceptors and overlays were completely removed from Google Drive playback because touch event interception interfered with native mobile video controls and gestures in Apple WebKit/iOS Safari.
+   - Native Google Drive controls own fullscreen, play/pause, volume, seeking, quality selection, and captions directly.
+   - The top-center `FullscreenIsland` is suppressed on Google Drive and restricted exclusively to `custom-html5`.
+   - **Real-Device Testing Status**: Status on real physical iPhone Safari devices is truthfully recorded as **PENDING REAL-DEVICE TEST**. Bunny Stream remains the definitive zero-popout first-party architectural solution.
 
 ---
 
@@ -111,22 +116,17 @@ All engine-switch buttons have been removed from the video viewport:
 
 ## 8. Responsive Mobile Optimization, Geometry Hardening & Pop-Out Protections
 
-- **Strict 16:9 Wrapper & Non-Flex Parent Container**:
-  - The outer player container avoids flexbox in standard (non-fullscreen) mode, using `relative w-full aspect-video rounded-xl border border-zinc-800 bg-black overflow-hidden`.
-  - In Google Drive mode, the inner container uses `relative w-full h-full max-w-full max-h-full aspect-video overflow-hidden bg-black select-none`.
-  - The iframe uses `absolute inset-0 w-full h-full border-0 pointer-events-auto scrolling="no"`.
+- **Single Geometry Baseline Container & Direct Iframe**:
+  - The outer player container avoids nested wrappers, using `relative w-full aspect-video rounded-xl border border-zinc-800 bg-black overflow-hidden`.
+  - For Google Drive lectures, `GoogleDrivePlayer.tsx` embeds the iframe directly at `absolute inset-0 w-full h-full border-0 pointer-events-auto` without nested aspect-ratio or `h-full` wrapper layers.
   - This eliminates WebKit's intrinsic body-expansion bug in iOS Safari, where iframes inside flex containers can expand beyond bounds and distort playback seek bars.
-- **Compact Mobile Fullscreen Island**:
-  - On narrow screens ($< 640\text{px}$), the auto-hiding Fullscreen Island renders as an ultra-compact circular pill button (`p-1.5 sm:px-3 sm:py-1 rounded-full`).
-  - Text label is hidden on mobile (`hidden sm:inline sm:ml-1.5`), completely eliminating visual collision with the top-left student watermark (`EDCLIPSE@{username}`).
-- **Calibrated Touch-Hardened Google Drive Mask (PopOutBlocker)**:
-  - Presentation mask calibrated to `w-14 sm:w-16 h-12 sm:h-14 z-20 pointer-events-auto bg-black/0 cursor-default select-none [touch-action:none]`.
-  - Positioned exactly over the top-right pop-out glyph without occluding video seek/progress or control bars.
-  - Intercepts `onTouchStart`, `onTouchMove`, `onTouchEnd`, `onPointerDown`, and `onClick` with `e.preventDefault()` and `e.stopPropagation()`.
-  - **iOS Safari Cross-Origin Technical Reality & Honest Status**:
-    - The Google Drive `/preview` iframe is hosted cross-origin (`https://drive.google.com`).
-    - Cross-origin iframes on Apple WebKit can occasionally prioritize internal gesture recognizers during orientation flips or pinch zooms.
-    - Status: **PENDING REAL-DEVICE TEST** on physical iOS devices. Bunny Stream remains the definitive zero-popout solution.
+- **Fullscreen Island Scope**:
+  - The auto-hiding top-center Fullscreen Island is strictly scoped to the `custom-html5` player engine.
+  - Native Google Drive and Bunny Stream players manage fullscreen via their own embedded controls, preventing touch gesture conflicts on mobile screens.
+- **Pass II Hard Reset — PopOutBlocker Removal**:
+  - All touch interceptor overlays (`PopOutBlocker`) have been removed from the Google Drive player. Previous attempts to intercept clicks or touches caused touch interference on mobile screens.
+  - Native Google controls are left completely uninhibited.
+  - **Real-Device Testing Status**: Status on real physical iPhone Safari devices is truthfully recorded as **PENDING REAL-DEVICE TEST**. Bunny Stream remains the definitive zero-popout first-party architectural solution.
 - **Responsive 2-Row Action Bar Structure**:
   - On mobile screens, the action row splits into a clean, predictable 2-row layout:
     - **Row 1**: `[ Player: Provider ▾ ] [ ✓ Mark Done ] [ Save ]`

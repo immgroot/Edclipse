@@ -55,6 +55,13 @@ export async function GET() {
         walletBalanceMinor: user.walletBalanceMinor || 0,
         mfaEnabled: Boolean((user as any).mfaEnabled),
         devicePolicy: (user as any).devicePolicy || "SINGLE_DEVICE",
+        // Authoritative top-level membership and subscription state
+        membershipType: user.membershipType,
+        membershipStartedAt: user.membershipStartedAt,
+        membershipExpiresAt: user.membershipExpiresAt,
+        hasActiveMembership: membership.isActive,
+        daysRemaining: membership.daysRemaining,
+        isUnlimited: membership.isUnlimited,
         trial: {
           used: Boolean(user.trialUsed),
           courseId: user.trialCourseId || null,

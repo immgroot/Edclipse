@@ -96,7 +96,8 @@ export default function AccountOverviewPage() {
 
       if (sessionsRes?.ok) {
         const sData = await sessionsRes.json();
-        setActiveSessionsCount((sData.sessions || []).length || 1);
+        const activeCount = sData.activeCount ?? (sData.sessions || []).filter((s: any) => s.isActive !== false).length;
+        setActiveSessionsCount(activeCount || 1);
       }
     } catch (err) {
       console.error("Failed to load account overview:", err);
@@ -113,16 +114,25 @@ export default function AccountOverviewPage() {
   const isMfaEnabled = Boolean(user?.mfaEnabled);
   const devicePolicy = user?.devicePolicy || "SINGLE_DEVICE";
 
-  // Membership calculation
+  // Authoritative Membership calculation
   const now = new Date();
-  const hasActiveMembership =
-    user?.membershipType === "UNLIMITED" ||
-    Boolean(user?.membershipExpiresAt && new Date(user.membershipExpiresAt) > now);
+  const membershipType = user?.membership?.type || user?.membershipType || "NONE";
+  const membershipExpiresAt = user?.membership?.expiresAt || user?.membershipExpiresAt;
 
-  let membershipDaysRemaining = 0;
-  if (user?.membershipExpiresAt && new Date(user.membershipExpiresAt) > now) {
+  const hasActiveMembership =
+    user?.membership?.isActive ??
+    user?.hasActiveMembership ??
+    (membershipType === "UNLIMITED" ||
+      Boolean(membershipExpiresAt && new Date(membershipExpiresAt) > now));
+
+  let membershipDaysRemaining =
+    user?.membership?.daysRemaining ??
+    user?.daysRemaining ??
+    0;
+
+  if (!membershipDaysRemaining && membershipExpiresAt && new Date(membershipExpiresAt) > now) {
     membershipDaysRemaining = Math.ceil(
-      (new Date(user.membershipExpiresAt).getTime() - now.getTime()) /
+      (new Date(membershipExpiresAt).getTime() - now.getTime()) /
         (1000 * 60 * 60 * 24)
     );
   }
@@ -225,7 +235,7 @@ export default function AccountOverviewPage() {
                       : "bg-zinc-800 text-zinc-400 border-zinc-700"
                   }`}
                 >
-                  {user?.membershipType === "UNLIMITED"
+                  {membershipType === "UNLIMITED"
                     ? "Unlimited Access"
                     : hasActiveMembership
                     ? "Active Plan"
@@ -237,7 +247,7 @@ export default function AccountOverviewPage() {
                 {hasActiveMembership ? (
                   <div className="space-y-1">
                     <p className="text-2xl font-black font-mono text-zinc-100">
-                      {user?.membershipType === "UNLIMITED" ? "Lifetime Unlimited" : `${membershipDaysRemaining} Days Left`}
+                      {membershipType === "UNLIMITED" ? "Lifetime Unlimited" : `${membershipDaysRemaining} Days Left`}
                     </p>
                     <p className="text-xs text-zinc-400">
                       Course Selection Allowance:{" "}
@@ -257,8 +267,10 @@ export default function AccountOverviewPage() {
 
             <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
               <span className="text-[11px] text-zinc-500 font-mono">
-                {user?.membershipExpiresAt
-                  ? `Expires: ${new Date(user.membershipExpiresAt).toLocaleDateString()}`
+                {membershipType === "UNLIMITED"
+                  ? "Status: Lifetime Unlimited"
+                  : membershipExpiresAt
+                  ? `Expires: ${new Date(membershipExpiresAt).toLocaleDateString()}`
                   : "Status: Inactive"}
               </span>
               <Link
