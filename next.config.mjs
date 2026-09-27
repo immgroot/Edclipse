@@ -7,7 +7,7 @@ const cspDirectives = [
   "font-src 'self' data:",
   "connect-src 'self' https:",
   "media-src 'self' blob: https:",
-  "frame-src 'self' https://drive.google.com https://docs.google.com",
+  "frame-src 'self' https://drive.google.com https://docs.google.com https://player.mediadelivery.net https://*.mediadelivery.net https://video.bunnycdn.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -48,6 +48,7 @@ const securityHeaders = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false, // Prevents X-Powered-By: Next.js leakage
+  output: process.env.NEXT_OUTPUT_STANDALONE === "true" ? "standalone" : undefined,
   async headers() {
     return [
       {

@@ -23,6 +23,8 @@ import {
   FileText,
   FileCode,
   File,
+  AlertCircle,
+  Check,
 } from "lucide-react";
 import { DragDropList, DragHandle } from "@/components/admin/DragDropList";
 import { Modal } from "@/components/ui/Modal";
@@ -104,6 +106,11 @@ export default function AdminContentPage() {
   const [lectureStatus, setLectureStatus] = useState<"DRAFT" | "PUBLISHED">("PUBLISHED");
   const [isSavingLecture, setIsSavingLecture] = useState(false);
 
+  // Bunny Stream states
+  const [isBunnyConfigured, setIsBunnyConfigured] = useState(false);
+  const [bunnyUploadProgress, setBunnyUploadProgress] = useState<number | null>(null);
+  const [bunnyUploadState, setBunnyUploadState] = useState<"idle" | "uploading" | "processing" | "ready" | "failed">("idle");
+
   // Manage Attachments Modal State
   const [attachmentLecture, setAttachmentLecture] = useState<LectureData | null>(null);
   const [attachmentsList, setAttachmentsList] = useState<AttachmentItem[]>([]);
@@ -147,7 +154,19 @@ export default function AdminContentPage() {
         setIsLoading(false);
       }
     }
+    async function checkBunny() {
+      try {
+        const res = await fetch("/api/admin/videos/bunny");
+        if (res.ok) {
+          const data = await res.json();
+          setIsBunnyConfigured(Boolean(data.isConfigured));
+        }
+      } catch {
+        setIsBunnyConfigured(false);
+      }
+    }
     loadCourses();
+    checkBunny();
   }, [searchParams]);
 
   // Load curriculum sections and lectures with scroll and expansion state preservation
@@ -310,6 +329,79 @@ export default function AdminContentPage() {
     }
   };
 
+  // Direct client-to-Bunny upload with progress tracking
+  const handleBunnyFileUpload = async (file: File) => {
+    if (!file) return;
+    try {
+      setBunnyUploadState("uploading");
+      setBunnyUploadProgress(0);
+
+      const initRes = await fetch("/api/admin/videos/bunny", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: lectureTitle || file.name.replace(/\.[^/.]+$/, "") }),
+      });
+
+      if (!initRes.ok) {
+        const data = await initRes.json();
+        throw new Error(data.error || "Failed to initialize Bunny upload.");
+      }
+
+      const { videoId, libraryId, directPutUrl, signature, expiration } = await initRes.json();
+
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", directPutUrl);
+        xhr.setRequestHeader("AccessKey", signature);
+        xhr.setRequestHeader("AuthorizationSignature", signature);
+        xhr.setRequestHeader("AuthorizationExpire", String(expiration));
+
+        xhr.upload.onprogress = (evt) => {
+          if (evt.lengthComputable) {
+            const pct = Math.round((evt.loaded / evt.total) * 100);
+            setBunnyUploadProgress(pct);
+          }
+        };
+
+        xhr.onload = () => {
+          resolve();
+        };
+
+        xhr.onerror = () => reject(new Error("Network error during direct upload to Bunny."));
+        xhr.send(file);
+      });
+
+      setLectureUrl(`https://player.mediadelivery.net/embed/${libraryId}/${videoId}`);
+      setBunnyUploadProgress(100);
+      setBunnyUploadState("processing");
+
+      let pollCount = 0;
+      const interval = setInterval(async () => {
+        pollCount++;
+        try {
+          const statusRes = await fetch(`/api/admin/videos/bunny?videoId=${videoId}`);
+          if (statusRes.ok) {
+            const statusData = await statusRes.json();
+            if (statusData.status === "READY") {
+              setBunnyUploadState("ready");
+              clearInterval(interval);
+              success("Bunny video processing complete!");
+            } else if (statusData.status === "FAILED") {
+              setBunnyUploadState("failed");
+              clearInterval(interval);
+            }
+          }
+        } catch {
+          // ignore transient poll error
+        }
+        if (pollCount > 30) clearInterval(interval);
+      }, 3000);
+    } catch (err: any) {
+      setBunnyUploadState("failed");
+      error(err.message || "Failed to upload video to Bunny.");
+    }
+  };
+
   // Lecture CRUD operations
   const handleOpenAddLecture = (sectionId: string) => {
     setTargetSectionId(sectionId);
@@ -321,6 +413,8 @@ export default function AdminContentPage() {
     setLectureDurationStr("");
     setLectureThumbnailUrl("");
     setLectureStatus("PUBLISHED");
+    setBunnyUploadProgress(null);
+    setBunnyUploadState("idle");
     // Explicitly guarantee the working section is expanded in client state
     setExpandedSections((prev) => ({ ...prev, [sectionId]: true }));
     setIsLectureModalOpen(true);
@@ -336,6 +430,8 @@ export default function AdminContentPage() {
     setLectureDurationStr(formatTime(lecture.duration));
     setLectureThumbnailUrl(lecture.thumbnailUrl || "");
     setLectureStatus(lecture.status);
+    setBunnyUploadProgress(null);
+    setBunnyUploadState(lecture.videoUrl ? "ready" : "idle");
     setIsLectureModalOpen(true);
   };
 
@@ -963,6 +1059,56 @@ export default function AdminContentPage() {
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleSaveLecture} className="space-y-4">
+          {/* Video & Caption Status Overview Panel */}
+          <div className="p-3.5 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-zinc-400 font-mono uppercase text-[10px] tracking-wider">Video Status</span>
+              <div className="flex items-center gap-1.5">
+                <span className={`w-2 h-2 rounded-full ${
+                  bunnyUploadState === "uploading"
+                    ? "bg-amber-400 animate-ping"
+                    : bunnyUploadState === "processing"
+                    ? "bg-violet-400 animate-pulse"
+                    : lectureUrl
+                    ? "bg-emerald-400"
+                    : "bg-zinc-600"
+                }`} />
+                <span className="font-semibold text-zinc-200">
+                  {bunnyUploadState === "uploading"
+                    ? `Uploading (${bunnyUploadProgress || 0}%)`
+                    : bunnyUploadState === "processing"
+                    ? "Processing on Bunny..."
+                    : lectureUrl
+                    ? "Ready ✓"
+                    : "No Video Attached"}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-zinc-800/80 text-[11px]">
+              <div>
+                <span className="text-zinc-500 block text-[10px] uppercase font-mono">Provider</span>
+                <span className="font-medium text-zinc-300 capitalize">{lectureProvider.replace("-", " ")}</span>
+              </div>
+              <div>
+                <span className="text-zinc-500 block text-[10px] uppercase font-mono">Captions / Subtitles</span>
+                <span className="font-medium text-zinc-300">
+                  {lectureProvider === "google-drive"
+                    ? "Google Drive Native CC"
+                    : editingLecture?.attachments?.some(
+                        (a) =>
+                          (a.fileType || "").toLowerCase() === "vtt" ||
+                          (a.fileType || "").toLowerCase() === "srt" ||
+                          a.title.endsWith(".vtt") ||
+                          a.title.endsWith(".srt")
+                      )
+                    ? "WebVTT Track Attached"
+                    : "None Attached (Add in Materials)"}
+                </span>
+              </div>
+            </div>
+          </div>
+
           <div>
             <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
               Lecture Title *
@@ -1010,28 +1156,125 @@ export default function AdminContentPage() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-              Video URL / Drive Link *
-            </label>
-            <input
-              type="text"
-              required
-              value={lectureUrl}
-              onChange={(e) => setLectureUrl(e.target.value)}
-              placeholder={
-                lectureProvider === "google-drive"
-                  ? "https://drive.google.com/file/d/1BxiMVs0X.../view"
-                  : "https://your-bucket.r2.cloudflarestorage.com/video.mp4"
-              }
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
-            />
-            {lectureProvider === "google-drive" && (
-              <p className="text-[11px] text-zinc-500 mt-1">
-                Paste any standard Google Drive sharing link, preview link, or file ID. Make sure file sharing is enabled for viewers.
-              </p>
-            )}
-          </div>
+          {/* Provider-Specific Video Attachment Area */}
+          {lectureProvider === "bunny" ? (
+            <div className="space-y-3">
+              {!isBunnyConfigured ? (
+                <div className="p-4 rounded-xl bg-amber-950/20 border border-amber-800/40 space-y-2">
+                  <div className="flex items-center gap-2 text-amber-400 font-semibold text-xs">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>Bunny Stream is not configured</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400 leading-relaxed">
+                    To enable direct video uploads and automated HLS streaming, set{" "}
+                    <code className="text-amber-300 font-mono">BUNNY_STREAM_LIBRARY_ID</code> and{" "}
+                    <code className="text-amber-300 font-mono">BUNNY_STREAM_API_KEY</code> in your environment variables.
+                  </p>
+                  <p className="text-[10px] text-zinc-500">
+                    Existing Google Drive and custom stream lectures continue operating normally without Bunny.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <label className="block text-xs font-semibold text-zinc-300 uppercase">
+                    Upload Video to Bunny Stream
+                  </label>
+
+                  {bunnyUploadState === "uploading" ? (
+                    <div className="p-4 rounded-xl bg-zinc-950 border border-violet-500/40 space-y-3 text-center">
+                      <div className="flex items-center justify-between text-xs font-medium text-zinc-300">
+                        <span>Uploading to Bunny Stream...</span>
+                        <span className="font-mono text-violet-400 font-semibold">{bunnyUploadProgress || 0}%</span>
+                      </div>
+                      <div className="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-violet-600 transition-all duration-200"
+                          style={{ width: `${bunnyUploadProgress || 0}%` }}
+                        />
+                      </div>
+                      <p className="text-[10px] text-zinc-500 font-mono">Uploading directly to video ingest endpoint</p>
+                    </div>
+                  ) : bunnyUploadState === "processing" ? (
+                    <div className="p-4 rounded-xl bg-zinc-950 border border-amber-500/40 flex items-center justify-center gap-2 text-xs text-amber-300 font-medium animate-pulse">
+                      <Clock className="w-4 h-4" />
+                      <span>Bunny Stream is processing and transcoding video...</span>
+                    </div>
+                  ) : (
+                    <div
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                          handleBunnyFileUpload(e.dataTransfer.files[0]);
+                        }
+                      }}
+                      className="p-6 border-2 border-dashed border-zinc-700 hover:border-violet-500/80 rounded-xl bg-zinc-950/60 text-center space-y-2 transition-colors cursor-pointer"
+                      onClick={() => {
+                        const fileInput = document.getElementById("bunny-file-input") as HTMLInputElement;
+                        if (fileInput) fileInput.click();
+                      }}
+                    >
+                      <Upload className="w-8 h-8 text-zinc-500 mx-auto" />
+                      <p className="text-xs font-medium text-zinc-200">
+                        Drop video here or click to choose
+                      </p>
+                      <p className="text-[10px] text-zinc-500 font-mono">
+                        Direct client-to-Bunny upload (preserves server bandwidth)
+                      </p>
+                      <input
+                        id="bunny-file-input"
+                        type="file"
+                        accept="video/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            handleBunnyFileUpload(e.target.files[0]);
+                          }
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  Bunny Stream Video URL or GUID *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={lectureUrl}
+                  onChange={(e) => setLectureUrl(e.target.value)}
+                  placeholder="https://player.mediadelivery.net/embed/123456/abcdef-guid or GUID"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+                />
+              </div>
+            </div>
+          ) : (
+            <div>
+              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                {lectureProvider === "google-drive" ? "Google Drive URL / File ID *" : "Video Stream URL *"}
+              </label>
+              <input
+                type="text"
+                required
+                value={lectureUrl}
+                onChange={(e) => setLectureUrl(e.target.value)}
+                placeholder={
+                  lectureProvider === "google-drive"
+                    ? "https://drive.google.com/file/d/1BxiMVs0X.../view"
+                    : "https://your-bucket.r2.cloudflarestorage.com/video.mp4"
+                }
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+              />
+              {lectureProvider === "google-drive" && (
+                <p className="text-[11px] text-zinc-500 mt-1">
+                  Paste any standard Google Drive sharing link, preview link, or file ID. Make sure file sharing is set to Anyone with the link.
+                </p>
+              )}
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">

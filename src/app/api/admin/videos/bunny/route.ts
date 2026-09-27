@@ -1,0 +1,107 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSession } from "@/lib/auth-server";
+import {
+  isBunnyConfigured,
+  getBunnyPublicConfig,
+  createBunnyVideo,
+  generateBunnyUploadAuth,
+  getBunnyVideoStatus,
+} from "@/lib/bunny";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * GET /api/admin/videos/bunny
+ * Checks configuration status or polls video processing status.
+ */
+export async function GET(req: NextRequest) {
+  const session = await getSession();
+  if (!session || session.role !== "ADMIN") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(req.url);
+  const videoId = searchParams.get("videoId");
+
+  // If videoId is provided, fetch processing status
+  if (videoId) {
+    if (!isBunnyConfigured()) {
+      return NextResponse.json(
+        { error: "Bunny Stream is not configured", isConfigured: false },
+        { status: 400 }
+      );
+    }
+    const result = await getBunnyVideoStatus(videoId);
+    return NextResponse.json(result);
+  }
+
+  // Otherwise return general safe config
+  const config = getBunnyPublicConfig();
+  return NextResponse.json({
+    isConfigured: config.isConfigured,
+    libraryId: config.libraryId,
+    cdnHostname: config.cdnHostname,
+  });
+}
+
+/**
+ * POST /api/admin/videos/bunny
+ * Creates a video entry in Bunny Stream and returns presigned direct upload credentials.
+ */
+export async function POST(req: NextRequest) {
+  const session = await getSession();
+  if (!session || session.role !== "ADMIN") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (!isBunnyConfigured()) {
+    return NextResponse.json(
+      {
+        error: "Bunny Stream is not configured on this server.",
+        code: "BUNNY_NOT_CONFIGURED",
+        isConfigured: false,
+      },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const body = await req.json();
+    const title = (body.title || "Untitled Lecture Video").trim();
+
+    // 1. Create video object in Bunny Library
+    const createResult = await createBunnyVideo(title);
+    if (!createResult.success || !createResult.videoId) {
+      return NextResponse.json(
+        { error: createResult.error || "Failed to create video object in Bunny Stream." },
+        { status: 500 }
+      );
+    }
+
+    const videoId = createResult.videoId;
+
+    // 2. Generate presigned upload signature for direct client-to-Bunny upload
+    const authResult = generateBunnyUploadAuth(videoId);
+    if (!authResult.success) {
+      return NextResponse.json(
+        { error: authResult.error || "Failed to generate upload authorization." },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      videoId,
+      libraryId: authResult.libraryId,
+      signature: authResult.signature,
+      expiration: authResult.expiration,
+      endpoint: authResult.endpoint,
+      directPutUrl: `https://video.bunnycdn.com/library/${authResult.libraryId}/videos/${videoId}`,
+    });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err.message || "Failed to initialize Bunny upload." },
+      { status: 500 }
+    );
+  }
+}

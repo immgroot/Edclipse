@@ -26,6 +26,8 @@ import { resolveVideoSource } from "@/lib/video-providers";
 import { formatTime } from "@/lib/utils";
 import { VideoWatermark } from "@/components/player/VideoWatermark";
 
+export type PlayerEngineType = "google-embed" | "custom-html5" | "bunny-embed";
+
 interface VideoPlayerProps {
   provider: VideoProvider;
   videoUrl: string;
@@ -41,8 +43,11 @@ interface VideoPlayerProps {
   onProgressUpdate?: (pos: number, dur: number, completed: boolean) => void;
   attachments?: AttachmentData[];
   userEmail?: string | null;
+  userName?: string | null;
   userId?: string | null;
   watermarkEnabled?: boolean;
+  preferredEngine?: PlayerEngineType;
+  onEngineChange?: (engine: PlayerEngineType) => void;
 }
 
 export function VideoPlayer({
@@ -60,25 +65,42 @@ export function VideoPlayer({
   onProgressUpdate,
   attachments = [],
   userEmail,
+  userName,
   userId,
   watermarkEnabled = true,
+  preferredEngine,
+  onEngineChange,
 }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  // Engine mode: For Google Drive lectures, allow choosing between:
-  // 1. "google-embed": Original Google player with cloud-transcoded 1080p, 720p, 480p, 360p, and Google CC
-  // 2. "custom-html5": Secure custom player with WebVTT subtitles, custom controls, and multi-quality API support
+  // Engine mode:
+  // - "google-embed": Original Google player with cloud-transcoded 1080p, 720p, 480p, 360p, and Google CC
+  // - "bunny-embed": Bunny Stream iframe player
+  // - "custom-html5": Secure custom player with WebVTT subtitles, custom controls, and multi-quality API support
   const isGoogleDriveLecture = provider === "google-drive";
-  const [playerEngine, setPlayerEngine] = useState<"google-embed" | "custom-html5">(() => {
+  const isBunnyLecture = provider === "bunny";
+
+  const getInitialEngine = (): PlayerEngineType => {
+    if (preferredEngine) return preferredEngine;
     if (typeof window !== "undefined") {
-      const savedEngine = localStorage.getItem("vault_preferred_engine");
+      const savedEngine = localStorage.getItem("edclipse_preferred_player") || localStorage.getItem("vault_preferred_engine");
       if (savedEngine === "custom-html5") return "custom-html5";
-      if (savedEngine === "google-embed") return "google-embed";
+      if (savedEngine === "google-embed" && isGoogleDriveLecture) return "google-embed";
+      if (savedEngine === "bunny-embed" && isBunnyLecture) return "bunny-embed";
     }
-    // Default to google-embed for Google Drive to restore the original 1080p/720p/480p/360p behavior
-    return isGoogleDriveLecture ? "google-embed" : "custom-html5";
-  });
+    if (isBunnyLecture) return "bunny-embed";
+    if (isGoogleDriveLecture) return "google-embed";
+    return "custom-html5";
+  };
+
+  const [playerEngine, setPlayerEngine] = useState<PlayerEngineType>(getInitialEngine);
+
+  useEffect(() => {
+    if (preferredEngine && preferredEngine !== playerEngine) {
+      setPlayerEngine(preferredEngine);
+    }
+  }, [preferredEngine]);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -88,6 +110,32 @@ export function VideoPlayer({
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
+
+  // Top-Center Fullscreen Island auto-hide state
+  const [showFullscreenIsland, setShowFullscreenIsland] = useState(false);
+  const [isIslandHovered, setIsIslandHovered] = useState(false);
+  const islandTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const resetIslandTimer = useCallback(() => {
+    setShowFullscreenIsland(true);
+    if (islandTimeoutRef.current) {
+      clearTimeout(islandTimeoutRef.current);
+    }
+    if (isPlaying && !isIslandHovered) {
+      islandTimeoutRef.current = setTimeout(() => {
+        setShowFullscreenIsland(false);
+      }, 2500);
+    }
+  }, [isPlaying, isIslandHovered]);
+
+  useEffect(() => {
+    if (!isPlaying) {
+      setShowFullscreenIsland(true);
+      if (islandTimeoutRef.current) clearTimeout(islandTimeoutRef.current);
+    } else {
+      resetIslandTimer();
+    }
+  }, [isPlaying, resetIslandTimer]);
 
   // Multi-quality parsing from metadata
   const qualityOptions = useMemo(() => {
@@ -181,11 +229,15 @@ export function VideoPlayer({
   }, [initialProgress, lectureId, playerEngine]);
 
   // Toggle player engine preference
-  const handleSwitchEngine = (newEngine: "google-embed" | "custom-html5") => {
+  const handleSwitchEngine = (newEngine: PlayerEngineType) => {
     setPlayerEngine(newEngine);
     setShowSettingsMenu(false);
     if (typeof window !== "undefined") {
+      localStorage.setItem("edclipse_preferred_player", newEngine);
       localStorage.setItem("vault_preferred_engine", newEngine);
+    }
+    if (onEngineChange) {
+      onEngineChange(newEngine);
     }
   };
 
@@ -539,12 +591,50 @@ export function VideoPlayer({
       onContextMenu={(e) => {
         if (playerEngine === "custom-html5") e.preventDefault();
       }}
+      onMouseMove={resetIslandTimer}
+      onMouseEnter={resetIslandTimer}
+      onMouseLeave={() => {
+        if (isPlaying && !isIslandHovered) {
+          setShowFullscreenIsland(false);
+        }
+      }}
       className={`relative w-full bg-black overflow-hidden shadow-2xl group select-none flex items-center justify-center transition-all ${
         isFullscreen
           ? "fixed inset-0 z-50 w-screen h-screen max-w-none rounded-none border-none"
           : "aspect-video rounded-xl border border-zinc-800"
       }`}
     >
+      {/* Top-Center Fullscreen Island (Auto-hiding notch) */}
+      <div
+        className={`absolute top-2.5 left-1/2 -translate-x-1/2 z-40 transition-all duration-300 ease-in-out ${
+          showFullscreenIsland || !isPlaying || isIslandHovered
+            ? "opacity-100 translate-y-0 pointer-events-auto"
+            : "opacity-0 -translate-y-2 pointer-events-none"
+        }`}
+        onMouseEnter={() => setIsIslandHovered(true)}
+        onMouseLeave={() => setIsIslandHovered(false)}
+      >
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-700/60 shadow-lg backdrop-blur-md text-[11px] font-medium transition-all active:scale-95 cursor-pointer"
+          title={isFullscreen ? "Exit Fullscreen (F)" : "Enter Fullscreen (F)"}
+          aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+        >
+          {isFullscreen ? (
+            <>
+              <Minimize className="w-3.5 h-3.5 text-zinc-200" />
+              <span className="hidden sm:inline">Exit Fullscreen</span>
+            </>
+          ) : (
+            <>
+              <Maximize className="w-3.5 h-3.5 text-zinc-200" />
+              <span className="hidden sm:inline">Fullscreen</span>
+            </>
+          )}
+        </button>
+      </div>
+
       {/* 1. Invalid Source Error State */}
       {(!resolved.isValid || hasError) && (
         <div className="flex flex-col items-center justify-center p-8 text-center bg-zinc-950/90 text-zinc-300 w-full h-full">
@@ -573,15 +663,6 @@ export function VideoPlayer({
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Retry Stream</span>
             </button>
-            {isGoogleDriveLecture && (
-              <button
-                onClick={() => handleSwitchEngine("google-embed")}
-                className="px-4 py-2 text-xs font-medium text-violet-300 bg-violet-950/60 border border-violet-700/50 hover:bg-violet-900/60 rounded-lg transition-colors flex items-center gap-2"
-              >
-                <Zap className="w-3.5 h-3.5" />
-                <span>Switch to Google Player</span>
-              </button>
-            )}
           </div>
         </div>
       )}
@@ -598,63 +679,34 @@ export function VideoPlayer({
             title={lectureTitle}
           />
 
-          {/* Top-Right Presentation Mask: Prevents clicking Google Drive cross-origin pop-out button and exposing source */}
+          {/* Top-Right Presentation Mask: Minimizes convenient Google Drive pop-out control access without blocking video playback */}
           <div
-            className="absolute top-0 right-0 w-16 h-14 z-20 pointer-events-auto bg-black cursor-default select-none flex items-center justify-center opacity-0 hover:opacity-10 transition-opacity"
+            className="absolute top-0 right-0 w-14 sm:w-16 h-12 sm:h-14 z-20 pointer-events-auto bg-transparent cursor-default select-none"
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
             }}
-            title="Edclipse Protected Player"
+            title="Protected Player"
             aria-hidden="true"
           />
-
-          {/* Bottom Presentation Controls Bar for Google Drive Mode */}
-          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-4 py-2 flex items-center justify-between z-20 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
-            {/* Left: Switch Engine prompt */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleSwitchEngine("custom-html5")}
-                className="px-2.5 py-1 text-[11px] font-medium text-violet-300 bg-violet-950/70 hover:bg-violet-900/70 border border-violet-700/50 rounded-md transition-colors flex items-center gap-1.5 cursor-pointer"
-                title="Switch to HTML5 Custom Player"
-              >
-                <Zap className="w-3 h-3 text-violet-400" />
-                <span>Switch to Custom Player</span>
-              </button>
-            </div>
-
-            {/* Right: Settings & Fullscreen beside each other */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleSwitchEngine("custom-html5")}
-                className="p-1.5 text-zinc-400 hover:text-white rounded-lg transition-colors cursor-pointer"
-                title="Player Engine Options"
-              >
-                <Settings className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                className="p-1.5 text-zinc-300 hover:text-white rounded-lg transition-colors cursor-pointer"
-                title={isFullscreen ? "Exit Fullscreen (F)" : "Container Fullscreen (F)"}
-                aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              >
-                {isFullscreen ? (
-                  <Minimize className="w-4 h-4 text-zinc-200" />
-                ) : (
-                  <Maximize className="w-4 h-4 text-zinc-200" />
-                )}
-              </button>
-            </div>
-          </div>
         </div>
       )}
 
-      {/* 3. MODE B: Secure Custom Player (HTML5 / HLS / WebVTT) */}
-      {resolved.isValid && !hasError && (playerEngine === "custom-html5" || !isGoogleDriveLecture) && (
+      {/* 3. MODE C: Bunny Stream Native Player */}
+      {resolved.isValid && !hasError && (isBunnyLecture || playerEngine === "bunny-embed") && playerEngine !== "custom-html5" && (
+        <div className="relative w-full h-full group">
+          <iframe
+            src={resolved.embedUrl || embedUrl || videoUrl}
+            className="w-full h-full border-0"
+            allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen={true}
+            title={lectureTitle}
+          />
+        </div>
+      )}
+
+      {/* 4. MODE B: Secure Custom Player (HTML5 / HLS / WebVTT) */}
+      {resolved.isValid && !hasError && (playerEngine === "custom-html5" || (!isGoogleDriveLecture && !isBunnyLecture)) && (
         <>
           <video
             ref={videoRef}
@@ -918,22 +970,6 @@ export function VideoPlayer({
                               <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
                             </div>
                           </button>
-
-                          {/* Player Engine Option for Google Drive */}
-                          {isGoogleDriveLecture && (
-                            <div className="border-t border-zinc-800 mt-1 pt-1">
-                              <button
-                                onClick={() => handleSwitchEngine("google-embed")}
-                                className="w-full flex items-center justify-between px-3 py-2 text-zinc-300 hover:bg-zinc-800/80 transition-colors cursor-pointer text-left"
-                              >
-                                <div>
-                                  <p className="font-medium text-violet-300">Switch to Google Player</p>
-                                  <p className="text-[10px] text-zinc-500">1080p, 720p, 480p, 360p cloud streams</p>
-                                </div>
-                                <Zap className="w-3.5 h-3.5 text-violet-400 shrink-0" />
-                              </button>
-                            </div>
-                          )}
                         </>
                       )}
 
@@ -1017,25 +1053,10 @@ export function VideoPlayer({
                                 <div>
                                   <p className="font-medium text-zinc-200">Source Stream (Original)</p>
                                   <p className="text-[10px] text-zinc-400 mt-0.5 leading-relaxed">
-                                    Direct progressive stream via authenticated proxy.
+                                    Direct progressive stream via authenticated proxy. Switch players anytime from the lesson bar below.
                                   </p>
                                 </div>
                               </div>
-
-                              {isGoogleDriveLecture && (
-                                <div className="pt-2 border-t border-zinc-800">
-                                  <p className="text-[10px] text-zinc-400 mb-2 leading-relaxed">
-                                    Need 720p, 480p, or 360p lower resolutions? Switch to Google Cloud Player.
-                                  </p>
-                                  <button
-                                    onClick={() => handleSwitchEngine("google-embed")}
-                                    className="w-full px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-violet-600 hover:bg-violet-500 text-white transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-md"
-                                  >
-                                    <Zap className="w-3.5 h-3.5" />
-                                    <span>Switch to Google Player</span>
-                                  </button>
-                                </div>
-                              )}
                             </div>
                           )}
                         </>
@@ -1149,8 +1170,8 @@ export function VideoPlayer({
           </div>
         </div>
       )}
-      {/* Dynamic Drifting Anti-Piracy Watermark (Layered over custom HTML5 and Google Drive wrapper in both standard & fullscreen) */}
-      <VideoWatermark email={userEmail} userId={userId} enabled={watermarkEnabled} />
+      {/* Fixed Top-Left Anti-Piracy Watermark: EDCLIPSE@username */}
+      <VideoWatermark userName={userName} enabled={watermarkEnabled} />
     </div>
   );
 }

@@ -1,0 +1,57 @@
+# ==============================================================================
+# EDCLIPSE — PRODUCTION CADDY CONFIGURATION
+# Optimized for OVH VPS-2 behind Cloudflare (Full SSL)
+# ==============================================================================
+
+{
+    admin off
+    email admin@edclipse.com
+    servers {
+        trusted_proxies cloudflare
+    }
+}
+
+# Production Domain: edclipse.com & www.edclipse.com
+edclipse.com, www.edclipse.com {
+    # 1. Reverse Proxy to Next.js Application Container
+    reverse_proxy web:3000 {
+        # Streaming and buffer tuning for smooth API & video metadata responses
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+
+        # WebSocket support for dynamic features
+        header_up Connection {>Connection}
+        header_up Upgrade {>Upgrade}
+
+        # Timeout configurations
+        transport http {
+            response_header_timeout 60s
+            read_timeout 60s
+        }
+    }
+
+    # 2. Modern Compression
+    encode zstd gzip
+
+    # 3. Production Security Headers (Complements Next.js headers)
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        -Server
+    }
+
+    # 4. Access and Error Logging
+    log {
+        output file /var/log/caddy/access.log {
+            roll_size 50mb
+            roll_keep 5
+            roll_keep_for 14d
+        }
+        format json
+    }
+}

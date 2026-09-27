@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+.github
+.env*.local
+.env
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.vercel
+README.md
+*.md
+scripts/
+test-suite.mjs
+tests/

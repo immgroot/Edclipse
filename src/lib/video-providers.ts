@@ -64,6 +64,31 @@ export function extractVimeoId(url: string): string | null {
 }
 
 /**
+ * Extracts a Bunny Stream Video ID (GUID) and optional Library ID from:
+ * - Direct GUID: 9f8e7d6c-5b4a-3210-fedc-ba9876543210
+ * - Embed URL: https://player.mediadelivery.net/embed/{libraryId}/{videoId}
+ * - Direct Play URL: https://{cdnHostname}/{videoId}/playlist.m3u8
+ */
+export function extractBunnyVideoId(urlOrId: string): { libraryId?: string; videoId: string } | null {
+  if (!urlOrId) return null;
+  const trimmed = urlOrId.trim();
+
+  // Check embed pattern: /embed/{libraryId}/{videoId}
+  const embedMatch = trimmed.match(/\/embed\/(\d+)\/([a-f0-9-]+)/i);
+  if (embedMatch && embedMatch[1] && embedMatch[2]) {
+    return { libraryId: embedMatch[1], videoId: embedMatch[2] };
+  }
+
+  // Standard UUID/GUID pattern
+  const guidMatch = trimmed.match(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i);
+  if (guidMatch && guidMatch[0]) {
+    return { videoId: guidMatch[0] };
+  }
+
+  return null;
+}
+
+/**
  * Resolves any configured video source into player-ready URLs and flags
  */
 export function resolveVideoSource(
@@ -167,7 +192,54 @@ export function resolveVideoSource(
       };
     }
 
-    case "bunny":
+    case "bunny": {
+      if (url.includes("mediadelivery.net/embed/")) {
+        return {
+          provider,
+          isEmbed: true,
+          embedUrl: url,
+          isValid: true,
+          posterUrl: thumbnailUrl || undefined,
+        };
+      }
+
+      const extracted = extractBunnyVideoId(url);
+      if (extracted) {
+        const libId = extracted.libraryId || process.env.BUNNY_STREAM_LIBRARY_ID || "";
+        const cdnHost = process.env.BUNNY_STREAM_CDN_HOSTNAME || "vz-default.b-cdn.net";
+        const embedUrl = libId ? `https://player.mediadelivery.net/embed/${libId}/${extracted.videoId}` : undefined;
+        const streamUrl = `https://${cdnHost}/${extracted.videoId}/playlist.m3u8`;
+
+        return {
+          provider,
+          isEmbed: Boolean(embedUrl),
+          embedUrl: embedUrl || url,
+          streamUrl,
+          fileId: extracted.videoId,
+          isValid: true,
+          posterUrl: thumbnailUrl || undefined,
+        };
+      }
+
+      if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("/")) {
+        return {
+          provider,
+          isEmbed: false,
+          streamUrl: url,
+          isValid: true,
+          posterUrl: thumbnailUrl || undefined,
+        };
+      }
+
+      return {
+        provider,
+        isEmbed: false,
+        isValid: false,
+        errorMessage: "Invalid Bunny Stream video ID or URL format.",
+        posterUrl: thumbnailUrl || undefined,
+      };
+    }
+
     case "r2":
     case "direct":
     default: {

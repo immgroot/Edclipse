@@ -1,0 +1,119 @@
+# ==============================================================================
+# EDCLIPSE — PRODUCTION DOCKER STACK (OVH VPS-2 / Ubuntu 24.04 Target)
+# Target Hardware: 4 vCores, 8 GB RAM, 75 GB NVMe SSD (Germany/Limburg Region)
+# ==============================================================================
+
+version: "3.8"
+
+services:
+  # 1. Reverse Proxy (Caddy: Automatic HTTPS, WebSocket, Cloudflare Proxy Compatible)
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: edclipse_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    networks:
+      - edclipse-public
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+
+  # 2. Next.js 15 Web Application
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: edclipse_web
+    restart: unless-stopped
+    expose:
+      - "3000"
+    env_file:
+      - .env.production
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - edclipse-public
+      - edclipse-internal
+    deploy:
+      resources:
+        limits:
+          cpus: "2.00"
+          memory: 2560M
+        reservations:
+          cpus: "0.50"
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # 3. PostgreSQL Database (PostgreSQL 16 on persistent NVMe volume)
+  db:
+    image: postgres:16-alpine
+    container_name: edclipse_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-edclipse_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_strong_password}
+      POSTGRES_DB: ${POSTGRES_DB:-edclipse_prod}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    command: >
+      postgres
+      -c shared_buffers=512MB
+      -c work_mem=4MB
+      -c maintenance_work_mem=128MB
+      -c effective_cache_size=1536MB
+      -c max_connections=60
+      -c wal_buffers=16MB
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/backup_db.sh:/usr/local/bin/backup_db.sh:ro
+      - ./scripts/restore_db.sh:/usr/local/bin/restore_db.sh:ro
+    networks:
+      - edclipse-internal
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 2560M
+        reservations:
+          cpus: "0.50"
+          memory: 512M
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-edclipse_admin} -d ${POSTGRES_DB:-edclipse_prod}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  postgres_data:
+    name: edclipse_postgres_data
+  caddy_data:
+    name: edclipse_caddy_data
+  caddy_config:
+    name: edclipse_caddy_config
+
+networks:
+  edclipse-public:
+    name: edclipse_public_net
+  edclipse-internal:
+    name: edclipse_internal_net
+    internal: true

@@ -1,80 +1,108 @@
 # Video Player & Material Viewer Architecture — EDCLIPSE
 
-This document details the dual-engine video player architecture implemented in `src/components/player/VideoPlayer.tsx` and the lecture material previewer in `src/components/player/AttachmentViewerModal.tsx`.
+This document details the multi-provider video player architecture implemented in `src/components/player/VideoPlayer.tsx`, the watermark in `src/components/player/VideoWatermark.tsx`, the lesson action bar in `src/app/learn/[slug]/[lectureId]/LearnPlayerClient.tsx`, and the lecture material previewer in `src/components/player/AttachmentViewerModal.tsx`.
 
 ---
 
-## 1. Dual-Engine Concept
+## 1. Multi-Provider Architecture
 
-For Google Drive video lectures, learners have different requirements:
-1. Some need Google's server-transcoded resolutions (**1080p, 720p, 480p, 360p**) and Google Cloud CC for low-bandwidth connections.
-2. Others need custom local controls, WebVTT subtitle files from course attachments, custom playback speed, and keyboard navigation.
-
-To provide the best of both worlds, EDCLIPSE features a **Dual-Engine Player Architecture**:
+EDCLIPSE supports three primary playback engines:
+1. **Google Drive Native Player (`google-embed`)**: Original Google player with cloud-transcoded resolutions (**1080p, 720p, 480p, 360p**) and Google Cloud CC.
+2. **Bunny Stream Player (`bunny-embed`)**: High-performance, global CDN video streaming with automated HLS transcoding, byte-range caching, and token-based protection (future-ready; optional).
+3. **Secure Custom HTML5 Player (`custom-html5`)**: Custom HTML5 media engine with custom seeking, speed control, multi-bitrate switching, and WebVTT subtitle support.
 
 ```mermaid
 graph TD
-    Lecture[Google Drive Video Lecture] --> Decision{Preferred Engine}
-    Decision -->|Mode A| GoogleEmbed["Google Cloud Player (iframe)\n• 1080p / 720p / 480p / 360p\n• Google Cloud CC\n• Fullscreen HUD & Security Watermark"]
-    Decision -->|Mode B| CustomHTML5["Secure Custom HTML5 Player\n• WebVTT Subtitle Tracks\n• Custom Seeking & Speed\n• Dynamic Keyboard Shortcuts"]
-    
-    GoogleEmbed -.->|Switch Engine| CustomHTML5
-    CustomHTML5 -.->|Switch Engine| GoogleEmbed
+    Lecture[Course Lecture] --> Provider{Configured Provider}
+    Provider -->|google-drive| GoogleEngine["Google Cloud Player (iframe)\n• 1080p/720p/480p/360p\n• Native Google CC\n• Pop-Out Minimization Mask"]
+    Provider -->|bunny| BunnyEngine["Bunny Stream Player (iframe/HLS)\n• Global CDN Delivery\n• Automated Transcoding\n• Token Authentication"]
+    Provider -->|direct / r2| CustomEngine["Secure Custom HTML5 Player\n• WebVTT Subtitle Tracks\n• Range Requests / Proxy\n• Multi-Quality Metadata"]
+
+    GoogleEngine -.->|Switch in Lesson Bar| CustomEngine
+    BunnyEngine -.->|Switch in Lesson Bar| CustomEngine
 ```
 
-User preference is persisted in `localStorage.getItem("edclipse_preferred_engine")` across sessions.
+---
+
+## 2. Stationary Top-Left Watermark (`EDCLIPSE@username`)
+
+The anti-piracy watermark is strictly designed for subtle identity attribution with zero visual decoration:
+- **Format**: Pinned to `EDCLIPSE@username` (e.g. `EDCLIPSE@pakero`).
+- **Server-Authoritative Identity Source**: Derived exclusively from the authenticated account's safe display name (`user.name`).
+- **Deliberate Safe Fallback**: If `user.name` is missing or empty, it falls back strictly to `EDCLIPSE@student`.
+- **Identity Invariant**: It NEVER falls back to `studentIdentifier`, database IDs, UUIDs, `USR-XXXX`, email addresses, email prefixes, or client-provided URL query parameters.
+- **Zero Decoration**:
+  - No animated dot, pulse, icon, or badge border.
+  - No distracting movement: The watermark is permanently pinned at `top-2.5 left-3` with `pointer-events-none`.
+  - Styled with subtle, readable typography: `text-[11px] sm:text-xs font-mono font-medium tracking-wider text-white/40 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]`.
+- **Fullscreen Visibility**: Placed inside the player container, remaining visible in top-left during fullscreen playback across all engines.
 
 ---
 
-## 2. Universal Container Fullscreen & Controls Placement
+## 3. Auto-Hiding Top-Center Fullscreen Island
 
-To guarantee that learners can toggle fullscreen cleanly regardless of whether Google Drive or custom HTML5 is active:
-- Floating fullscreen buttons have been eliminated.
-- **Controls Layout**: Fullscreen sits strictly inside the bottom controls bar beside Settings:
-  `[Play] [−10] [+10] [0:19 / 7:21] ........ [Volume] [CC] [1x] [Settings] [Fullscreen]`
-- For Google Drive mode, a clean presentation bar sits at the bottom edge containing Engine Switch, Settings, and Fullscreen.
-- The `F` key event handler is mounted on `window` and handled at the top of the keydown listener, before engine branching:
-  ```tsx
-  if (e.code === "KeyF") {
-    e.preventDefault();
-    toggleFullscreen();
-    return;
-  }
-  ```
-- `toggleFullscreen()` acts on `containerRef.current`, expanding the outer container. This keeps the dynamic security watermark visible and renders correctly in both engines.
+Fullscreen interaction is unified across all engines via an auto-hiding top-center notch/island:
+- **Location**: `absolute top-2.5 left-1/2 -translate-x-1/2 z-40`.
+- **Integrated Design**: Small pill button (`px-3 py-1 rounded-full bg-zinc-900/90 text-zinc-300 border border-zinc-700/60 shadow-lg backdrop-blur-md text-[11px]`).
+- **Inactivity Auto-Hide**:
+  - Mouse movement over the player smoothly reveals the island.
+  - After 2.5 seconds of user inactivity while video is playing, the island smoothly fades out.
+  - Hovering directly over the island keeps it visible.
+  - When video playback is paused, the island remains visible.
+  - Works identically in fullscreen mode (clicking exits fullscreen).
+- **Target**: Operates on `containerRef.current`, ensuring the watermark, video frame, and controls expand together.
 
 ---
 
-## 3. Google Drive Pop-Out Blocker & Source Privacy
+## 4. Player Selector Relocation (Outside Video)
 
-Google Drive's preview iframe (`/preview`) natively renders a top-right pop-out icon (`↗`) that links to the Drive file viewer. Because Google Drive is cross-origin, parent DOM scripts cannot manipulate internal iframe elements directly.
-- **Presentation-Layer Mask**: Edclipse positions a surgical overlay (`absolute top-0 right-0 w-16 h-14 z-20 pointer-events-auto bg-black`) over the exact pop-out corner zone.
-- Any click in this top-right region is intercepted and blocked by the wrapper (`e.preventDefault()`, `e.stopPropagation()`).
-- This completely prevents learners from opening Google Drive source files or navigating away from Edclipse, without blocking center video playback or bottom controls.
-- Watermark (`VideoWatermark`) drifts continuously over both engines and is server-derived from session identity.
-
----
-
-## 3. Dynamic Keyboard Shortcuts Guide
-
-In `src/app/learn/[slug]/[lectureId]/LearnPlayerClient.tsx`, the Shortcuts tab inspects the active lecture's engine:
-- **Google Drive Native Engine**: Explains that `F` toggles wrapper fullscreen with watermarking, while internal controls (Space, K, arrows, M, C) activate once the user clicks inside the Google Drive iframe.
-- **HTML5 Player Engine**: Displays full direct player shortcuts (Space, Left/Right arrows, F, M, C).
+All engine-switch buttons have been removed from the video viewport:
+- **Relocation**: Positioned directly below the video inside the lesson action bar:
+  `[Player: Google ▾]   [Completed]   [Save]   [Previous]   [Next]`
+- **Adaptive Availability**:
+  - For Google Drive lectures: Options are `Google Player` and `Custom Player`.
+  - For Bunny Stream lectures: Options are `Bunny Player` and `Custom Player` (when Bunny is configured and video is ready).
+- **UX Preference Only**: User preference is stored in `localStorage.getItem("edclipse_preferred_player")`. It is purely a UI convenience and is NOT an authorization or security mechanism.
 
 ---
 
-## 4. Attachment & Course Material Previewer
+## 5. Google Drive Mode & Top-Right Mask
 
-Implemented in `src/components/player/AttachmentViewerModal.tsx` and `/api/attachments/[id]`:
-1. **PDF Documents**: Direct inline rendering with zoom controls, download action, and embedded PDF viewer.
-2. **Word & Office Documents (`.doc`, `.docx`, `.odt`, `.rtf`)**:
-   - Dedicated Office Document card with file metadata.
-   - One-click Download button.
-   - Instant online preview via Google Docs Viewer for accessible cloud viewing.
-3. **External Link Resources (`.url`, web links)**:
-   - Dedicated Link Resource card.
-   - Clean display of resource URL.
-   - "Open Resource" in secure new tab (`rel="noopener noreferrer"`).
-   - "Copy URL" button with clipboard feedback.
-4. **Code, Data & Text Files (`.txt`, `.py`, `.js`, `.ts`, `.json`, `.sql`, `.csv`, `.md`, `.log`)**:
-   - High-performance text preview with line wrap toggle and syntax highlighting styling.
+1. **Pop-Out Minimization Mask**:
+   - Google Drive's cross-origin `/preview` iframe embeds a native pop-out icon (`↗`) that links to the raw Drive file view.
+   - A transparent click interception overlay (`absolute top-0 right-0 w-14 sm:w-16 h-12 sm:h-14 z-20 pointer-events-auto bg-transparent`) captures and prevents clicks on the pop-out trigger.
+   - **Realistic Security Boundary**: The Edclipse wrapper blocks/minimizes the convenient Google Drive pop-out control, while authorization remains the real access boundary. Cross-origin provider/source details cannot be guaranteed undiscoverable via browser developer tools.
+2. **Native Controls Cleanliness**:
+   - The redundant bottom presentation bar has been eliminated.
+   - Google's native play/pause, timeline seeking, volume, settings, quality, and Closed Captions (CC) are completely unblocked and functional across all responsive viewports.
+
+---
+
+## 6. Custom Player Captions Architecture
+
+- Custom Player CC activates **only** when an authentic Edclipse-accessible subtitle track (WebVTT `.vtt` or `.srt` attachment) is attached to the lecture.
+- No fake-enabled state or scraping of cross-origin captions.
+- If no subtitle tracks exist, the CC button is safely disabled with an informative tooltip.
+
+---
+
+## 7. Bunny Stream Integration Architecture & Testing Status
+
+- **Status**: Architecture implemented and verified against current official Bunny Stream documentation. Real end-to-end integration testing remains pending until real Bunny Stream credentials are provisioned.
+- **Optional by Design**: When Bunny environment variables are absent, Edclipse functions completely normally on Google Drive and Custom Player with zero runtime errors.
+- **Server-Side API**: Module `src/lib/bunny.ts` manages Bunny Stream API interactions using server environment variables (`BUNNY_STREAM_LIBRARY_ID`, `BUNNY_STREAM_API_KEY`, `BUNNY_STREAM_CDN_HOSTNAME`).
+- **Direct Client Upload Architecture**:
+  - Video creation endpoint: `POST https://video.bunnycdn.com/library/{libraryId}/videos`
+  - Signature formula: `SHA256(LibraryID + APIKey + ExpirationTimestamp + VideoID)`
+  - Presigned headers: `AuthorizationSignature`, `AuthorizationExpire`, `VideoId`, `LibraryId`
+  - Upload endpoints: Direct PUT `https://video.bunnycdn.com/library/{libraryId}/videos/{videoId}` or TUS `https://video.bunnycdn.com/tusupload`
+  - Zero server bandwidth relay: Browsers upload directly to Bunny's ingest network.
+- **Processing Status Mapping**:
+  - Status `0` (Created): `UPLOADING`
+  - Status `1` (Uploaded), `2` (Processing), `3` (Transcoding), `7` (JitSegmenting), `8` (JitPlaylistsCreated): `PROCESSING`
+  - Status `4` (Finished): `READY`
+  - Status `5` (Error), `6` (UploadFailed): `FAILED`
+- **Embed & Stream URLs**:
+  - Standard Embed: `https://iframe.mediadelivery.net/embed/{libraryId}/{videoId}`
+  - HLS Stream: `https://{cdnHostname}/{videoId}/playlist.m3u8`
+- **Zero Automatic AI Fees**: Paid AI automatic transcription or translation APIs are never invoked automatically.

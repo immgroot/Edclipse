@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Bookmark,
   CheckCircle2,
   FileText,
@@ -22,7 +23,7 @@ import {
   Paperclip,
 } from "lucide-react";
 import { CourseData, LectureItemData, SessionUser, AttachmentData } from "@/lib/types";
-import { VideoPlayer } from "@/components/player/VideoPlayer";
+import { VideoPlayer, PlayerEngineType } from "@/components/player/VideoPlayer";
 import { CourseSidebar } from "@/components/player/CourseSidebar";
 import { LectureNotes } from "@/components/player/LectureNotes";
 import { AttachmentViewerModal } from "@/components/player/AttachmentViewerModal";
@@ -116,6 +117,54 @@ export function LearnPlayerClient({
       setIsBookmarked(Boolean(currentLecture.isBookmarked));
     }
   }, [currentLecture]);
+
+  // Dynamic player options based on lecture provider and video source
+  const availableEngines = useMemo(() => {
+    if (!currentLecture) return [];
+    const options: { id: PlayerEngineType; label: string }[] = [];
+
+    if (currentLecture.videoProvider === "google-drive") {
+      options.push({ id: "google-embed", label: "Google" });
+      options.push({ id: "custom-html5", label: "Custom" });
+    } else if (currentLecture.videoProvider === "bunny") {
+      options.push({ id: "bunny-embed", label: "Bunny" });
+      options.push({ id: "custom-html5", label: "Custom" });
+    } else {
+      options.push({ id: "custom-html5", label: "Custom" });
+    }
+    return options;
+  }, [currentLecture]);
+
+  // Selected player engine with localStorage persistence & safe fallback
+  const [selectedEngine, setSelectedEngine] = useState<PlayerEngineType>(() => {
+    if (typeof window !== "undefined") {
+      const saved = (localStorage.getItem("edclipse_preferred_player") ||
+        localStorage.getItem("vault_preferred_engine")) as PlayerEngineType | null;
+      if (saved === "custom-html5") return "custom-html5";
+      if (saved === "google-embed") return "google-embed";
+      if (saved === "bunny-embed") return "bunny-embed";
+    }
+    return currentLecture?.videoProvider === "bunny"
+      ? "bunny-embed"
+      : currentLecture?.videoProvider === "google-drive"
+      ? "google-embed"
+      : "custom-html5";
+  });
+
+  // Effective engine guaranteed to be in availableEngines
+  const effectiveEngine = useMemo(() => {
+    const isSupported = availableEngines.some((opt) => opt.id === selectedEngine);
+    if (isSupported) return selectedEngine;
+    return availableEngines[0]?.id || "custom-html5";
+  }, [availableEngines, selectedEngine]);
+
+  const handleSelectEngine = (engine: PlayerEngineType) => {
+    setSelectedEngine(engine);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("edclipse_preferred_player", engine);
+      localStorage.setItem("vault_preferred_engine", engine);
+    }
+  };
 
   const handleNextLecture = () => {
     if (nextLecture) {
@@ -307,8 +356,11 @@ export function LearnPlayerClient({
                   onNextLecture={handleNextLecture}
                   attachments={currentLecture.attachments || []}
                   userEmail={user?.email}
+                  userName={user?.name}
                   userId={user?.userId}
                   watermarkEnabled={watermarkEnabled}
+                  preferredEngine={effectiveEngine}
+                  onEngineChange={handleSelectEngine}
                   onProgressUpdate={(pos, dur, comp) => {
                     if (comp) {
                       setCourse((prev) => {
@@ -354,9 +406,28 @@ export function LearnPlayerClient({
                   </h1>
                 </div>
 
-                {/* Action Buttons: Mark as Done, Prev, Bookmark, Next */}
-                {/* On mobile: 2 neat rows with 42px touch targets. On desktop: clean inline flex row */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
+                {/* Action Buttons: [Player: Google ▾] [Completed] [Save] [Previous] [Next] */}
+                {/* On mobile: wraps neatly with 42px touch targets. On desktop: clean inline flex row */}
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
+                  {/* Player Selector Dropdown */}
+                  {availableEngines.length > 1 && (
+                    <div className="relative flex-1 sm:flex-none">
+                      <select
+                        value={effectiveEngine}
+                        onChange={(e) => handleSelectEngine(e.target.value as PlayerEngineType)}
+                        className="w-full sm:w-auto appearance-none bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-600 text-zinc-200 text-xs font-medium rounded-lg pl-3 pr-7 py-2 min-h-[42px] sm:min-h-[36px] cursor-pointer focus:outline-none focus:ring-1 focus:ring-violet-500 transition-colors shadow-sm"
+                        title="Select video player engine"
+                      >
+                        {availableEngines.map((opt) => (
+                          <option key={opt.id} value={opt.id} className="bg-zinc-900 text-zinc-200">
+                            Player: {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                  )}
+
                   <div className="flex items-center gap-2 flex-1 sm:flex-none">
                     {/* ONE-WAY Mark as Done Button */}
                     <button

@@ -60,15 +60,15 @@ async function runTestSuite() {
   assert(!hasDuplicateActiveSubs, "No student has more than ONE active pending subscription order per offer.");
   console.log(`- Active pending subscription orders: ${activePendingSubs.length}`);
 
-  // Check cancelled orders were preserved
+  // Check cancelled/voided orders were preserved
   const cancelledSubs = await prisma.payment.findMany({
     where: {
       purpose: "SUBSCRIPTION_PURCHASE",
-      status: "CANCELLED",
+      status: { in: ["CANCELLED", "VOIDED"] },
     },
   });
-  console.log(`- Preserved cancelled subscription orders: ${cancelledSubs.length}`);
-  assert(cancelledSubs.length >= 3, "Historical duplicate records preserved in database with CANCELLED status.");
+  console.log(`- Preserved cancelled/voided subscription orders: ${cancelledSubs.length}`);
+  assert(cancelledSubs.length >= 3, "Historical duplicate records preserved in database with CANCELLED/VOIDED status.");
 
   // -------------------------------------------------------------
   // TEST 3: Order Number Generation
@@ -272,7 +272,7 @@ async function runTestSuite() {
   const playerContent = fs.readFileSync(path.join(process.cwd(), "src/components/player/VideoPlayer.tsx"), "utf-8");
   assert(playerContent.includes("Top-Right Presentation Mask"), "Player has top-right presentation mask protecting Google Drive source.");
   assert(!playerContent.includes("Discreet container fullscreen button"), "Floating fullscreen button removed from player.");
-  assert(playerContent.includes("Bottom Presentation Controls Bar for Google Drive Mode"), "Google Drive player has presentation controls bar.");
+  assert(playerContent.includes("Top-Center Fullscreen Island"), "Player has top-center fullscreen island notch.");
 
   const navbarContent = fs.readFileSync(path.join(process.cwd(), "src/components/Navbar.tsx"), "utf-8");
   assert(navbarContent.includes('href="/wallet"'), "Navbar wallet pill links to /wallet.");
