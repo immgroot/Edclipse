@@ -207,5 +207,25 @@ Administrators curate the platform's self-service knowledge base:
   - `checkLectureEntitlement`: Staff always returns `{ allowed: true, reason: "ADMIN_OVERRIDE" }`.
   - `checkAttachmentEntitlement`: Staff always returns `{ allowed: true, reason: "ADMIN_OVERRIDE" }`.
 
+---
+
+## 12. Global Site Settings Management (`/admin/settings`)
+
+- **Single Source of Truth**: Full administrative console for controlling global parameters:
+  - **Support & Channels**: Support display name, support email, support offline notice, Discord invite URL, Discord button label, Discord enabled toggle.
+  - **Branding & Presentation**: Platform name, site description, tagline, copyright notice.
+  - **Player Defaults**: Default playback speed (1.0x), autoplay next lecture toggle, forensic video watermark toggle.
+- **Propagation Matrix**: Interactive table in `/admin/settings` illustrating real-time consumer touchpoints across Floating Support Widget, Universal Footer, Help & FAQ, Contact Us, and Account pages.
+- **Strict Validation**: Server-side URL format verification (`https://discord.gg/...`, `https://discord.com/...`) and valid email format verification with comprehensive audit logging upon mutation.
+
+---
+
+## 13. Course Tag & Taxonomy Management (`/admin/courses` & `/api/admin/tags`)
+
+- **Central Tag Repository**: Platform staff can create, edit, and delete normalized tags with display names, lowercase slugs, and aesthetic color badges.
+- **Course Editor Integration**: Admins assign and unassign tags directly within the Course Edit modal in `/admin/courses`.
+- **Duplicate Prevention**: Backed by unique constraints on `Tag.slug` and composite primary key on `CourseTag(courseId, tagId)`.
+
+
 
 

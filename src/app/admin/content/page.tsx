@@ -905,8 +905,39 @@ export default function AdminContentPage() {
                                   </span>
                                   <span>•</span>
                                   <span className="truncate max-w-xs text-zinc-400">
-                                    {lecture.videoUrl}
+                                    {lecture.videoUrl || "No video URL"}
                                   </span>
+                                </div>
+
+                                {/* Video Source Provider Readiness Badges */}
+                                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                  {(Boolean((lecture as any).bunnyVideoId || lecture.videoProvider === "bunny" || (lecture.videoUrl && (lecture.videoUrl.includes("mediadelivery.net") || lecture.videoUrl.includes("b-cdn.net"))))) ? (
+                                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-violet-950/60 border border-violet-800/40 text-violet-300">
+                                      Bunny: Ready
+                                    </span>
+                                  ) : (
+                                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-zinc-950 border border-zinc-800 text-zinc-500">
+                                      Bunny: None
+                                    </span>
+                                  )}
+
+                                  {(Boolean((lecture as any).googleDriveId || lecture.videoProvider === "google-drive" || (lecture.videoUrl && (lecture.videoUrl.includes("drive.google.com") || lecture.videoUrl.includes("/file/d/"))))) ? (
+                                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-950/60 border border-emerald-800/40 text-emerald-300">
+                                      Google: Ready
+                                    </span>
+                                  ) : (
+                                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-zinc-950 border border-zinc-800 text-zinc-500">
+                                      Google: None
+                                    </span>
+                                  )}
+
+                                  {(!Boolean((lecture as any).bunnyVideoId || lecture.videoProvider === "bunny" || (lecture.videoUrl && (lecture.videoUrl.includes("mediadelivery.net") || lecture.videoUrl.includes("b-cdn.net"))))) &&
+                                   (!Boolean((lecture as any).googleDriveId || lecture.videoProvider === "google-drive" || (lecture.videoUrl && (lecture.videoUrl.includes("drive.google.com") || lecture.videoUrl.includes("/file/d/"))))) && (
+                                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-rose-950/70 border border-rose-800/60 text-rose-300 flex items-center gap-1">
+                                      <AlertCircle className="w-2.5 h-2.5" />
+                                      <span>0 Sources (Unavailable)</span>
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -1273,6 +1304,16 @@ export default function AdminContentPage() {
                   Paste any standard Google Drive sharing link, preview link, or file ID. Make sure file sharing is set to Anyone with the link.
                 </p>
               )}
+            </div>
+          )}
+
+          {/* Missing Video Stream Warning */}
+          {!lectureUrl.trim() && (
+            <div className="p-3 rounded-lg bg-amber-950/40 border border-amber-600/40 flex items-start gap-2.5 text-xs text-amber-300">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+              <span>
+                <strong>Notice:</strong> This lecture does not currently have a playable video stream configured. If published, students will see the clean &quot;Video unavailable&quot; state with a Contact Support action.
+              </span>
             </div>
           )}
 

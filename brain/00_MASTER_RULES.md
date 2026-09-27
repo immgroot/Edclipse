@@ -144,5 +144,32 @@ This document establishes the inviolable architectural, security, and operationa
     - Trusted devices are decoupled from active session tokens: revoking an active session invalidates that session token immediately (`sessionVersion` or `revokedAt`), but leaves browser device trust intact unless the user explicitly removes the trusted device or performs a security-critical reset.
     - Session revocation endpoints (`DELETE /api/auth/sessions`, `POST /api/auth/sessions/revoke-others`, `POST /api/auth/sessions/[id]/revoke`) are fully idempotent and return structured JSON responses without throwing 405 or 404 on already-revoked sessions.
 
+26. **Global Site Settings as Single Source of Truth**:
+    - Centralized site configuration (`SiteSetting`) governs Discord invite URL, support contact email, support offline notice, footer tagline, copyright text, platform title, and contact metadata.
+    - Zero hardcoded values in UI components or pages. Updates made in `/admin/settings` propagate dynamically across Floating Support Widget, Universal Footer, Help & FAQ, Contact Us, and Account pages via `getAuthoritativeSiteSettings()` and `useSiteSettings()`.
+
+27. **Video Provider Availability & Honest Player Fallback**:
+    - Video playback engine resolution is strictly lecture-aware:
+      - Bunny only -> Bunny Stream active.
+      - Google Drive only -> Google Drive active.
+      - Both -> Bunny Stream default, Google Drive selectable in external action row.
+      - Neither -> Clean, dignified "Video unavailable" empty state with "Contact Support" CTA; never broken iframe or infinite spinner.
+    - Remembered provider preference is honored strictly when both sources exist; source availability strictly wins when a preferred source is absent.
+    - Server-side provider validation in `/api/embed/[lectureId]` validates requested `?provider=...` against lecture availability.
+
+28. **Responsive Action Row & Single-Line Completion Button**:
+    - The "✓ Mark Done" / "✓ Completed" button must maintain single-line layout (`whitespace-nowrap`) at all viewport dimensions.
+    - Mobile action bar uses a responsive 2-row layout:
+      - Row 1: `[ Player: Provider ▾ ] [ ✓ Mark Done ] [ Save ]`
+      - Row 2: `[ Previous ] [ Next ]` (Next button visually accented).
+    - Desktop action bar maintains clean inline layout. Fluid down to 320px without horizontal scroll or control clipping.
+
+29. **Normalized Course Tag Architecture**:
+    - Course tags are normalized entities (`Tag` model with lowercase unique `slug`, display `name`, and optional `colorHex`) linked via a composite primary key join model (`CourseTag` with `@@id([courseId, tagId])`).
+    - Admins manage tags centrally and per-course; students filter and search courses dynamically via debounced autocomplete search querying title, description, category, and assigned tags.
+
+30. **Non-Intrusive Support Widget Placement**:
+    - The Floating Support Widget is suppressed on `/learn/*` playback routes to ensure video player controls, subtitles, and fullscreen modes are completely unobstructed.
+
 
 

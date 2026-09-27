@@ -1,7 +1,9 @@
-import { isPlatformStaffRole } from "@/lib/types";
+import { isPlatformStaffRole, isSuperAdmin } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { validateSiteSettings } from "@/lib/site-settings";
+import { hasPlatformPermission } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +11,12 @@ export async function GET() {
   const session = await getSession();
   if (!session || !isPlatformStaffRole(session.role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // Check settings.view permission
+  const canView = isSuperAdmin(session.role) || (await hasPlatformPermission(session.userId, "settings.view"));
+  if (!canView) {
+    return NextResponse.json({ error: "Forbidden: insufficient permissions." }, { status: 403 });
   }
 
   try {
@@ -22,9 +30,22 @@ export async function GET() {
           id: "default",
           siteName: "EDCLIPSE",
           siteDescription: "Premium learning. Within reach.",
+          tagline: "Premium learning. Within reach.",
           defaultPlaybackSpeed: 1.0,
           autoplayNext: true,
           videoWatermarkEnabled: true,
+          discordSupportUrl: "https://discord.gg/edclipse",
+          discordInviteUrl: "https://discord.gg/edclipse",
+          discordButtonLabel: "Join Discord",
+          discordEnabled: true,
+          supportEnabled: true,
+          supportDisplayName: "Edclipse Support",
+          supportEmail: "support@edclipse.com",
+          supportOfflineMessage: "Our support team will reply when available.",
+          footerEnabled: true,
+          copyrightText: "© 2026 Edclipse. All rights reserved.",
+          contactEmail: "support@edclipse.com",
+          contactMessage: "Reach out to our team for course questions, billing inquiries, or technical support.",
         },
       });
     }
@@ -51,47 +72,51 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Check settings.manage permission
+  const canManage = isSuperAdmin(session.role) || (await hasPlatformPermission(session.userId, "settings.manage"));
+  if (!canManage) {
+    return NextResponse.json({ error: "Forbidden: insufficient permissions to manage settings." }, { status: 403 });
+  }
+
   try {
     const body = await req.json();
-    const {
-      siteName,
-      siteDescription,
-      defaultPlaybackSpeed,
-      autoplayNext,
-      videoWatermarkEnabled,
-      discordSupportUrl,
-      paymentInstructions,
-      paymentTicketInstructions,
-    } = body;
+    const validation = validateSiteSettings(body);
+    if (!validation.isValid) {
+      return NextResponse.json(
+        { error: "Validation failed", details: validation.errors },
+        { status: 400 }
+      );
+    }
+
+    const { sanitized } = validation;
 
     const updated = await prisma.siteSetting.upsert({
       where: { id: "default" },
       update: {
-        siteName: siteName !== undefined ? siteName.trim() : undefined,
-        siteDescription: siteDescription !== undefined ? siteDescription.trim() : undefined,
-        defaultPlaybackSpeed:
-          typeof defaultPlaybackSpeed === "number" ? defaultPlaybackSpeed : undefined,
-        autoplayNext: typeof autoplayNext === "boolean" ? autoplayNext : undefined,
-        videoWatermarkEnabled:
-          typeof videoWatermarkEnabled === "boolean" ? videoWatermarkEnabled : undefined,
-        discordSupportUrl:
-          discordSupportUrl !== undefined ? discordSupportUrl.trim() : undefined,
-        paymentInstructions:
-          paymentInstructions !== undefined ? paymentInstructions.trim() : undefined,
-        paymentTicketInstructions:
-          paymentTicketInstructions !== undefined ? paymentTicketInstructions.trim() : undefined,
+        ...sanitized,
       },
       create: {
         id: "default",
-        siteName: siteName || "EDCLIPSE",
-        siteDescription: siteDescription || "Premium learning. Within reach.",
-        defaultPlaybackSpeed: defaultPlaybackSpeed || 1.0,
-        autoplayNext: autoplayNext !== undefined ? autoplayNext : true,
-        videoWatermarkEnabled:
-          videoWatermarkEnabled !== undefined ? videoWatermarkEnabled : true,
-        discordSupportUrl: discordSupportUrl || "https://discord.gg/edclipse",
-        paymentInstructions: paymentInstructions || null,
-        paymentTicketInstructions: paymentTicketInstructions || null,
+        siteName: sanitized.siteName || "EDCLIPSE",
+        siteDescription: sanitized.siteDescription || "Premium learning. Within reach.",
+        tagline: sanitized.tagline || "Premium learning. Within reach.",
+        defaultPlaybackSpeed: sanitized.defaultPlaybackSpeed || 1.0,
+        autoplayNext: sanitized.autoplayNext !== undefined ? sanitized.autoplayNext : true,
+        videoWatermarkEnabled: sanitized.videoWatermarkEnabled !== undefined ? sanitized.videoWatermarkEnabled : true,
+        discordSupportUrl: sanitized.discordInviteUrl || "https://discord.gg/edclipse",
+        discordInviteUrl: sanitized.discordInviteUrl || "https://discord.gg/edclipse",
+        discordButtonLabel: sanitized.discordButtonLabel || "Join Discord",
+        discordEnabled: sanitized.discordEnabled !== undefined ? sanitized.discordEnabled : true,
+        supportEnabled: sanitized.supportEnabled !== undefined ? sanitized.supportEnabled : true,
+        supportDisplayName: sanitized.supportDisplayName || "Edclipse Support",
+        supportEmail: sanitized.supportEmail || "support@edclipse.com",
+        supportOfflineMessage: sanitized.supportOfflineMessage || "Our support team will reply when available.",
+        footerEnabled: sanitized.footerEnabled !== undefined ? sanitized.footerEnabled : true,
+        copyrightText: sanitized.copyrightText || "© 2026 Edclipse. All rights reserved.",
+        contactEmail: sanitized.contactEmail || "support@edclipse.com",
+        contactMessage: sanitized.contactMessage || null,
+        paymentInstructions: body.paymentInstructions ? String(body.paymentInstructions).trim() : null,
+        paymentTicketInstructions: body.paymentTicketInstructions ? String(body.paymentTicketInstructions).trim() : null,
       },
     });
 

@@ -115,9 +115,39 @@ All engine-switch buttons have been removed from the video viewport:
   - On narrow screens ($< 640\text{px}$), the auto-hiding Fullscreen Island renders as an ultra-compact circular pill button (`p-1.5 sm:px-3 sm:py-1 rounded-full`).
   - Text label is hidden on mobile (`hidden sm:inline sm:ml-1.5`), completely eliminating visual collision with the top-left student watermark (`EDCLIPSE@{username}`).
 - **Touch-Hardened Google Drive Mask**:
-  - The top-right presentation mask intercepts `onTouchStart`, `onTouchEnd`, `onPointerDown`, and `onClick` with `e.preventDefault()` and `e.stopPropagation()`.
-  - Prevents mobile touches from reaching the underlying Google Drive iframe pop-out button while allowing normal play/pause interactions.
-- **Fluid Touch Action Bar**:
-  - Lecture navigation buttons (`Previous`, `Next`, `Mark as Done`, `Save`) wrap fluidly with standard minimum $42\text{px}$ touch targets.
-  - Tabs bar uses hardware-accelerated touch scrolling (`overflow-x-auto scroll-smooth`).
+  - Presentation mask placed at top-right (`w-16 sm:w-20 h-14 sm:h-16`) intercepts `onTouchStart`, `onTouchMove`, `onTouchEnd`, `onPointerDown`, and `onClick` with `e.preventDefault()` and `e.stopPropagation()`.
+  - Uses CSS `[touch-action:none]` and `bg-black/0` alpha layer to guarantee pointer and touch capture on mobile engines.
+  - **iOS Safari WKWebView Cross-Origin Technical Realities**:
+    - The Google Drive `/preview` iframe is hosted cross-origin (`https://drive.google.com`).
+    - In Apple iOS Safari WKWebView, hardware compositing can occasionally elevate child iframe gesture recognizers above parent DOM overlays.
+    - While the presentation mask blocks 99%+ of standard touch events and clicks, complete cryptographic denial of the native pop-out is an inherent limitation of embedding third-party Google Drive iframes.
+    - Bunny Stream completely eliminates this concern by providing 100% first-party player control without Google's pop-out iconography.
+- **Responsive 2-Row Action Bar Structure**:
+  - On mobile screens, the action row splits into a clean, predictable 2-row layout:
+    - **Row 1**: `[ Player: Provider ▾ ] [ ✓ Mark Done ] [ Save ]`
+    - **Row 2**: `[ Previous ] [ Next ]` (Next is visually primary with `bg-violet-600 hover:bg-violet-500`).
+  - **Single-Line Button Invariant**: The "✓ Mark Done" / "✓ Completed" button enforces `whitespace-nowrap`, completely eliminating awkward two-line text wrapping ("Mark\nDone") on narrow viewports down to 320px.
+
+---
+
+## 9. Provider Availability Resolution Engine
+
+The learning player evaluates video source availability adaptively on a per-lecture basis:
+
+| Case | Lecture Video Sources | Resolved Engine | Student Selector Behavior |
+| :--- | :--- | :--- | :--- |
+| **Case A** | Bunny Stream ONLY | Bunny Stream | Selector shows `Player: Bunny Stream (Active)` or single-engine indicator; Google Drive disabled. |
+| **Case B** | Google Drive ONLY | Google Drive | Selector shows `Player: Google Drive (Active)` or single-engine indicator; Bunny Stream disabled. |
+| **Case C** | Both Bunny & Google | Bunny Stream (Default) | Full dropdown selector enabled. Student can switch between Bunny and Google. Remembered preference in `localStorage` honored. |
+| **Case D** | Neither / Invalid | None (Unavailable) | Clean, dignified "Video unavailable" empty state rendered inside player with "Retry" and "Contact Support" buttons. No broken iframes or infinite loading. |
+
+### 9.1 Availability Overrides Preference Invariant
+- If a student previously selected "Google Drive" as their preference on a two-source lecture, and navigates to a lecture that **only** has Bunny Stream, source availability **strictly wins**.
+- The player automatically serves Bunny Stream rather than failing to load.
+- Saved user preference is only consulted when both engines exist for that specific lecture.
+
+### 9.2 Server-Side Provider Validation
+- `/api/embed/[lectureId]?provider={bunny|google-drive}` validates requested provider on the server.
+- If an unsupported provider is requested, the endpoint falls back to the authoritative available source for that lecture.
+
 

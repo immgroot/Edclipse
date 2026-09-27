@@ -118,51 +118,87 @@ export function LearnPlayerClient({
     }
   }, [currentLecture]);
 
-  // Dynamic player options based on lecture provider and video source
-  const availableEngines = useMemo(() => {
-    if (!currentLecture) return [];
-    const options: { id: PlayerEngineType; label: string }[] = [];
-
-    if (currentLecture.videoProvider === "google-drive") {
-      options.push({ id: "google-embed", label: "Google" });
-      options.push({ id: "custom-html5", label: "Custom" });
-    } else if (currentLecture.videoProvider === "bunny") {
-      options.push({ id: "bunny-embed", label: "Bunny" });
-      options.push({ id: "custom-html5", label: "Custom" });
-    } else {
-      options.push({ id: "custom-html5", label: "Custom" });
+  // Dynamic player options based on authoritative lecture provider availability
+  const providerAvailability = useMemo(() => {
+    if (!currentLecture) {
+      return {
+        hasBunny: false,
+        hasGoogle: false,
+        effectiveEngine: "google-embed" as PlayerEngineType,
+        options: [] as Array<{ id: PlayerEngineType; label: string; available: boolean }>,
+        isPlayable: false,
+      };
     }
-    return options;
+
+    const hasBunny = Boolean(
+      currentLecture.hasBunnySource ??
+      (currentLecture.videoProvider === "bunny" ||
+        currentLecture.bunnyVideoId ||
+        (currentLecture.videoMetadata && currentLecture.videoMetadata.includes("bunny")))
+    );
+
+    const hasGoogle = Boolean(
+      currentLecture.hasGoogleSource ??
+      (currentLecture.videoProvider === "google-drive" ||
+        currentLecture.googleDriveId ||
+        (currentLecture.videoUrl &&
+          (currentLecture.videoUrl.includes("drive.google.com") ||
+            currentLecture.videoUrl.includes("/file/d/"))))
+    );
+
+    const options: Array<{ id: PlayerEngineType; label: string; available: boolean }> = [
+      { id: "bunny-embed", label: "Bunny Stream", available: hasBunny },
+      { id: "google-embed", label: "Google Drive", available: hasGoogle },
+    ];
+
+    let preferred: PlayerEngineType | null = null;
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("edclipse_preferred_player") as PlayerEngineType | null;
+      if (saved === "google-embed" || saved === "bunny-embed") {
+        preferred = saved;
+      }
+    }
+
+    let effective: PlayerEngineType = "google-embed";
+    if (hasBunny && hasGoogle) {
+      effective = preferred === "google-embed" ? "google-embed" : "bunny-embed";
+    } else if (hasBunny) {
+      effective = "bunny-embed";
+    } else if (hasGoogle) {
+      effective = "google-embed";
+    }
+
+    return {
+      hasBunny,
+      hasGoogle,
+      effectiveEngine: effective,
+      options,
+      isPlayable: hasBunny || hasGoogle,
+    };
   }, [currentLecture]);
 
-  // Selected player engine with localStorage persistence & safe fallback
-  const [selectedEngine, setSelectedEngine] = useState<PlayerEngineType>(() => {
-    if (typeof window !== "undefined") {
-      const saved = (localStorage.getItem("edclipse_preferred_player") ||
-        localStorage.getItem("vault_preferred_engine")) as PlayerEngineType | null;
-      if (saved === "custom-html5") return "custom-html5";
-      if (saved === "google-embed") return "google-embed";
-      if (saved === "bunny-embed") return "bunny-embed";
-    }
-    return currentLecture?.videoProvider === "bunny"
-      ? "bunny-embed"
-      : currentLecture?.videoProvider === "google-drive"
-      ? "google-embed"
-      : "custom-html5";
-  });
+  const availableEngines = providerAvailability.options;
+  const [selectedEngine, setSelectedEngine] = useState<PlayerEngineType | null>(null);
 
-  // Effective engine guaranteed to be in availableEngines
+  // Effective engine: availability ALWAYS wins over remembered preference
   const effectiveEngine = useMemo(() => {
-    const isSupported = availableEngines.some((opt) => opt.id === selectedEngine);
-    if (isSupported) return selectedEngine;
-    return availableEngines[0]?.id || "custom-html5";
-  }, [availableEngines, selectedEngine]);
+    if (
+      selectedEngine &&
+      ((selectedEngine === "bunny-embed" && providerAvailability.hasBunny) ||
+        (selectedEngine === "google-embed" && providerAvailability.hasGoogle))
+    ) {
+      return selectedEngine;
+    }
+    return providerAvailability.effectiveEngine;
+  }, [selectedEngine, providerAvailability]);
 
   const handleSelectEngine = (engine: PlayerEngineType) => {
+    if (engine === "bunny-embed" && !providerAvailability.hasBunny) return;
+    if (engine === "google-embed" && !providerAvailability.hasGoogle) return;
+
     setSelectedEngine(engine);
     if (typeof window !== "undefined") {
       localStorage.setItem("edclipse_preferred_player", engine);
-      localStorage.setItem("vault_preferred_engine", engine);
     }
   };
 
@@ -406,35 +442,38 @@ export function LearnPlayerClient({
                   </h1>
                 </div>
 
-                {/* Action Buttons: [Player: Google ▾] [Completed] [Save] [Previous] [Next] */}
-                {/* On mobile: wraps neatly with 42px touch targets. On desktop: clean inline flex row */}
-                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
-                  {/* Player Selector Dropdown */}
-                  {availableEngines.length > 1 && (
-                    <div className="relative flex-1 sm:flex-none">
-                      <select
-                        value={effectiveEngine}
-                        onChange={(e) => handleSelectEngine(e.target.value as PlayerEngineType)}
-                        className="w-full sm:w-auto appearance-none bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-600 text-zinc-200 text-xs font-medium rounded-lg pl-3 pr-7 py-2 min-h-[42px] sm:min-h-[36px] cursor-pointer focus:outline-none focus:ring-1 focus:ring-violet-500 transition-colors shadow-sm"
-                        title="Select video player engine"
-                      >
-                        {availableEngines.map((opt) => (
-                          <option key={opt.id} value={opt.id} className="bg-zinc-900 text-zinc-200">
-                            Player: {opt.label}
+                {/* Action Buttons: 2-row mobile structure / inline desktop row */}
+                {/* Row 1: [Player: Bunny ▾] [✓ Mark Done] [Save] */}
+                {/* Row 2: [Previous] [Next] (Next primary) */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto shrink-0">
+                  {/* Row 1 (Mobile & Desktop) */}
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    {/* Player Selector Dropdown */}
+                    {(providerAvailability.hasBunny || providerAvailability.hasGoogle) && (
+                      <div className="relative flex-1 sm:flex-none min-w-[120px]">
+                        <select
+                          value={effectiveEngine}
+                          onChange={(e) => handleSelectEngine(e.target.value as PlayerEngineType)}
+                          className="w-full sm:w-auto appearance-none bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-600 text-zinc-200 text-xs font-medium rounded-lg pl-3 pr-7 py-2 min-h-[42px] sm:min-h-[36px] cursor-pointer focus:outline-none focus:ring-1 focus:ring-violet-500 transition-colors shadow-sm whitespace-nowrap"
+                          title="Select video player engine"
+                        >
+                          <option value="bunny-embed" disabled={!providerAvailability.hasBunny} className="bg-zinc-900 text-zinc-200">
+                            Player: Bunny {!providerAvailability.hasBunny ? "(Unavailable)" : ""}
                           </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
-                  )}
+                          <option value="google-embed" disabled={!providerAvailability.hasGoogle} className="bg-zinc-900 text-zinc-200">
+                            Player: Google {!providerAvailability.hasGoogle ? "(Unavailable)" : ""}
+                          </option>
+                        </select>
+                        <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    )}
 
-                  <div className="flex items-center gap-2 flex-1 sm:flex-none">
-                    {/* ONE-WAY Mark as Done Button */}
+                    {/* ONE-WAY Mark as Done Button (Always 1 line, whitespace-nowrap) */}
                     <button
                       type="button"
                       onClick={handleMarkLectureDone}
                       disabled={isLectureDone}
-                      className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-3.5 py-2.5 min-h-[42px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-all ${
+                      className={`flex items-center justify-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-all shrink-0 whitespace-nowrap ${
                         isLectureDone
                           ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 cursor-default"
                           : "bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200 active:scale-95 cursor-pointer shadow-sm"
@@ -446,14 +485,14 @@ export function LearnPlayerClient({
                       }
                     >
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>{isLectureDone ? "✓ Completed" : "Mark as Done"}</span>
+                      <span className="whitespace-nowrap">{isLectureDone ? "✓ Completed" : "✓ Mark Done"}</span>
                     </button>
 
                     {/* Bookmark Button */}
                     <button
                       onClick={handleToggleBookmark}
                       disabled={isTogglingBookmark}
-                      className={`flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-colors ${
+                      className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[42px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-colors shrink-0 whitespace-nowrap ${
                         isBookmarked
                           ? "bg-amber-950/40 border-amber-600/40 text-amber-300 hover:bg-amber-950/60"
                           : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200"
@@ -462,35 +501,36 @@ export function LearnPlayerClient({
                       aria-label={isBookmarked ? "Remove bookmark" : "Bookmark lecture"}
                     >
                       <Bookmark
-                        className={`w-4 h-4 ${
+                        className={`w-4 h-4 shrink-0 ${
                           isBookmarked ? "fill-amber-400 text-amber-400" : ""
                         }`}
                       />
-                      <span>{isBookmarked ? "Saved" : "Save"}</span>
+                      <span className="whitespace-nowrap">{isBookmarked ? "Saved" : "Save"}</span>
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2 flex-1 sm:flex-none">
+                  {/* Row 2 (Mobile) / Desktop Continuation: Previous & Next */}
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
                     {/* Previous Button */}
                     <button
                       onClick={handlePrevLecture}
                       disabled={!prevLecture}
-                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] sm:min-h-[36px] text-xs font-medium text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 rounded-lg transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-[36px] text-xs font-medium text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 rounded-lg transition-colors disabled:opacity-30 disabled:pointer-events-none whitespace-nowrap"
                       title={prevLecture ? `Previous: ${prevLecture.title}` : "First lecture"}
                     >
-                      <ChevronLeft className="w-4 h-4" />
-                      <span>Previous</span>
+                      <ChevronLeft className="w-4 h-4 shrink-0" />
+                      <span className="whitespace-nowrap">Previous</span>
                     </button>
 
                     {/* Next Button */}
                     <button
                       onClick={handleNextLecture}
                       disabled={!nextLecture}
-                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[42px] sm:min-h-[36px] text-xs font-medium text-white bg-violet-600 hover:bg-violet-500 rounded-lg shadow-md transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[42px] sm:min-h-[36px] text-xs font-medium text-white bg-violet-600 hover:bg-violet-500 rounded-lg shadow-md transition-colors disabled:opacity-30 disabled:pointer-events-none whitespace-nowrap"
                       title={nextLecture ? `Next: ${nextLecture.title}` : "Course finished"}
                     >
-                      <span>Next</span>
-                      <ChevronRight className="w-4 h-4" />
+                      <span className="whitespace-nowrap">Next</span>
+                      <ChevronRight className="w-4 h-4 shrink-0" />
                     </button>
                   </div>
                 </div>

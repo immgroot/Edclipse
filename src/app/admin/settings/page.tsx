@@ -6,19 +6,54 @@ import {
   Shield,
   CheckCircle2,
   Save,
-  KeyRound,
   ShieldCheck,
-  ShieldAlert,
-  Copy,
-  Check,
+  Globe,
+  MessageSquare,
+  Share2,
+  Mail,
+  Video,
+  ExternalLink,
+  Layers,
+  Info,
 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
+
+type SettingsTab = "branding" | "support" | "community" | "footer" | "contact" | "video" | "security";
 
 export default function AdminSettingsPage() {
   const { success, error } = useToast();
 
+  const [activeTab, setActiveTab] = useState<SettingsTab>("branding");
+
+  // Form State
   const [siteName, setSiteName] = useState("EDCLIPSE");
+  const [tagline, setTagline] = useState("Premium learning. Within reach.");
   const [siteDescription, setSiteDescription] = useState("Premium learning. Within reach.");
+
+  // Support
+  const [supportEnabled, setSupportEnabled] = useState(true);
+  const [supportDisplayName, setSupportDisplayName] = useState("Edclipse Support");
+  const [supportEmail, setSupportEmail] = useState("support@edclipse.com");
+  const [supportOfflineMessage, setSupportOfflineMessage] = useState(
+    "Our support team will reply when available."
+  );
+
+  // Discord / Community
+  const [discordEnabled, setDiscordEnabled] = useState(true);
+  const [discordInviteUrl, setDiscordInviteUrl] = useState("https://discord.gg/edclipse");
+  const [discordButtonLabel, setDiscordButtonLabel] = useState("Join Discord");
+
+  // Footer & Legal
+  const [footerEnabled, setFooterEnabled] = useState(true);
+  const [copyrightText, setCopyrightText] = useState("© 2026 Edclipse. All rights reserved.");
+
+  // Contact
+  const [contactEmail, setContactEmail] = useState("support@edclipse.com");
+  const [contactMessage, setContactMessage] = useState(
+    "Reach out to our team for course questions, billing inquiries, or technical support."
+  );
+
+  // Video & Anti-Piracy
   const [defaultPlaybackSpeed, setDefaultPlaybackSpeed] = useState(1.0);
   const [autoplayNext, setAutoplayNext] = useState(true);
   const [videoWatermarkEnabled, setVideoWatermarkEnabled] = useState(true);
@@ -38,12 +73,10 @@ export default function AdminSettingsPage() {
     secret?: string;
     otpAuthUrl?: string;
     qrSvg?: string;
-    qrDataUrl?: string;
   } | null>(null);
   const [mfaCode, setMfaCode] = useState("");
   const [disablePassword, setDisablePassword] = useState("");
   const [isSubmittingMfa, setIsSubmittingMfa] = useState(false);
-  const [copiedSecret, setCopiedSecret] = useState(false);
 
   const loadMfa = async () => {
     try {
@@ -57,26 +90,6 @@ export default function AdminSettingsPage() {
     }
   };
 
-  const handleResetSecret = async () => {
-    try {
-      setIsSubmittingMfa(true);
-      const res = await fetch("/api/admin/mfa", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reset-setup" }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setMfaData(data);
-        success("New MFA secret generated.");
-      }
-    } catch {
-      error("Failed to generate new secret.");
-    } finally {
-      setIsSubmittingMfa(false);
-    }
-  };
-
   useEffect(() => {
     async function load() {
       try {
@@ -85,7 +98,24 @@ export default function AdminSettingsPage() {
           const data = await res.json();
           if (data.settings) {
             setSiteName(data.settings.siteName || "EDCLIPSE");
+            setTagline(data.settings.tagline || data.settings.siteDescription || "Premium learning. Within reach.");
             setSiteDescription(data.settings.siteDescription || "Premium learning. Within reach.");
+            setSupportEnabled(data.settings.supportEnabled !== false);
+            setSupportDisplayName(data.settings.supportDisplayName || "Edclipse Support");
+            setSupportEmail(data.settings.supportEmail || "support@edclipse.com");
+            setSupportOfflineMessage(
+              data.settings.supportOfflineMessage || "Our support team will reply when available."
+            );
+            setDiscordEnabled(data.settings.discordEnabled !== false);
+            setDiscordInviteUrl(data.settings.discordInviteUrl || data.settings.discordSupportUrl || "https://discord.gg/edclipse");
+            setDiscordButtonLabel(data.settings.discordButtonLabel || "Join Discord");
+            setFooterEnabled(data.settings.footerEnabled !== false);
+            setCopyrightText(data.settings.copyrightText || "© 2026 Edclipse. All rights reserved.");
+            setContactEmail(data.settings.contactEmail || data.settings.supportEmail || "support@edclipse.com");
+            setContactMessage(
+              data.settings.contactMessage ||
+                "Reach out to our team for course questions, billing inquiries, or technical support."
+            );
             setDefaultPlaybackSpeed(data.settings.defaultPlaybackSpeed || 1.0);
             setAutoplayNext(data.settings.autoplayNext !== false);
             setVideoWatermarkEnabled(data.settings.videoWatermarkEnabled !== false);
@@ -95,7 +125,7 @@ export default function AdminSettingsPage() {
           }
         }
       } catch {
-        error("Failed to load settings");
+        error("Failed to load platform settings");
       } finally {
         setIsLoading(false);
       }
@@ -114,20 +144,33 @@ export default function AdminSettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           siteName: siteName.trim(),
+          tagline: tagline.trim(),
           siteDescription: siteDescription.trim(),
+          supportEnabled,
+          supportDisplayName: supportDisplayName.trim(),
+          supportEmail: supportEmail.trim(),
+          supportOfflineMessage: supportOfflineMessage.trim(),
+          discordEnabled,
+          discordInviteUrl: discordInviteUrl.trim(),
+          discordButtonLabel: discordButtonLabel.trim(),
+          footerEnabled,
+          copyrightText: copyrightText.trim(),
+          contactEmail: contactEmail.trim(),
+          contactMessage: contactMessage.trim(),
           defaultPlaybackSpeed: parseFloat(String(defaultPlaybackSpeed)),
           autoplayNext,
           videoWatermarkEnabled,
         }),
       });
 
+      const data = await res.json();
       if (res.ok) {
-        success("Settings updated successfully");
+        success("Platform settings updated successfully across Edclipse.");
       } else {
-        error("Failed to update settings");
+        error(data.error || "Failed to update platform settings");
       }
     } catch {
-      error("Error saving settings");
+      error("Error saving platform settings");
     } finally {
       setIsSaving(false);
     }
@@ -194,264 +237,597 @@ export default function AdminSettingsPage() {
     }
   };
 
-  const handleCopySecret = () => {
-    if (!mfaData?.secret) return;
-    navigator.clipboard.writeText(mfaData.secret);
-    setCopiedSecret(true);
-    setTimeout(() => setCopiedSecret(false), 2000);
-  };
+  if (isLoading) {
+    return (
+      <div className="space-y-6 max-w-4xl animate-pulse">
+        <div className="h-8 w-48 bg-zinc-800 rounded-lg" />
+        <div className="h-64 bg-zinc-900/60 rounded-xl border border-zinc-800" />
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6 max-w-3xl animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-zinc-100 flex items-center gap-2">
-          <Settings className="w-6 h-6 text-amber-400" />
-          <span>Platform Settings</span>
-        </h1>
-        <p className="text-xs text-zinc-400 mt-1">
-          Configure site branding, anti-piracy watermarking, and administrator two-factor security.
-        </p>
+    <div className="space-y-6 max-w-4xl animate-fade-in">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+        <div>
+          <h1 className="text-2xl font-bold text-zinc-100 flex items-center gap-2.5">
+            <Settings className="w-6 h-6 text-amber-400" />
+            <span>Platform &amp; Site Settings</span>
+          </h1>
+          <p className="text-xs text-zinc-400 mt-1">
+            Authoritative platform-wide configuration. Changes propagate immediately to all student and public surfaces.
+          </p>
+        </div>
+
+        <button
+          onClick={handleSave}
+          disabled={isSaving}
+          className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
+        >
+          <Save className="w-4 h-4" />
+          <span>{isSaving ? "Saving..." : "Save All Changes"}</span>
+        </button>
+      </div>
+
+      {/* Tabs Navigation */}
+      <div className="flex items-center gap-2 border-b border-zinc-800 pb-1 overflow-x-auto no-scrollbar">
+        <button
+          type="button"
+          onClick={() => setActiveTab("branding")}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+            activeTab === "branding"
+              ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+              : "text-zinc-400 hover:text-zinc-200"
+          }`}
+        >
+          <Globe className="w-3.5 h-3.5" />
+          <span>Branding</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("support")}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+            activeTab === "support"
+              ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+              : "text-zinc-400 hover:text-zinc-200"
+          }`}
+        >
+          <MessageSquare className="w-3.5 h-3.5" />
+          <span>Support Desk</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("community")}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+            activeTab === "community"
+              ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+              : "text-zinc-400 hover:text-zinc-200"
+          }`}
+        >
+          <Share2 className="w-3.5 h-3.5" />
+          <span>Discord &amp; Community</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("footer")}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+            activeTab === "footer"
+              ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+              : "text-zinc-400 hover:text-zinc-200"
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" />
+          <span>Footer &amp; Legal</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("contact")}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+            activeTab === "contact"
+              ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+              : "text-zinc-400 hover:text-zinc-200"
+          }`}
+        >
+          <Mail className="w-3.5 h-3.5" />
+          <span>Contact Info</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("video")}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+            activeTab === "video"
+              ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+              : "text-zinc-400 hover:text-zinc-200"
+          }`}
+        >
+          <Video className="w-3.5 h-3.5" />
+          <span>Video &amp; Watermark</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("security")}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+            activeTab === "security"
+              ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+              : "text-zinc-400 hover:text-zinc-200"
+          }`}
+        >
+          <Shield className="w-3.5 h-3.5" />
+          <span>Admin 2FA Security</span>
+        </button>
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">
-        {/* Branding & Metadata */}
-        <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-4">
-          <h2 className="text-sm font-semibold text-zinc-200 border-b border-zinc-800 pb-2">
-            Branding &amp; Metadata
-          </h2>
-
-          <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-              Website Name
-            </label>
-            <input
-              type="text"
-              required
-              value={siteName}
-              onChange={(e) => setSiteName(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-              Tagline / Subtitle
-            </label>
-            <input
-              type="text"
-              value={siteDescription}
-              onChange={(e) => setSiteDescription(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors"
-            />
-          </div>
-        </div>
-
-        {/* Video Learning Experience Defaults & Watermarking */}
-        <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-4">
-          <h2 className="text-sm font-semibold text-zinc-200 border-b border-zinc-800 pb-2">
-            Video Player &amp; Anti-Piracy Protection
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-                Default Playback Speed
-              </label>
-              <select
-                value={defaultPlaybackSpeed}
-                onChange={(e) => setDefaultPlaybackSpeed(parseFloat(e.target.value))}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500"
-              >
-                <option value={0.75}>0.75x</option>
-                <option value={1.0}>1.0x (Normal)</option>
-                <option value={1.25}>1.25x</option>
-                <option value={1.5}>1.5x</option>
-                <option value={2.0}>2.0x</option>
-              </select>
+        {/* TAB 1: BRANDING */}
+        {activeTab === "branding" && (
+          <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-5 animate-fade-in">
+            <div className="border-b border-zinc-800 pb-3">
+              <h2 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+                <Globe className="w-4 h-4 text-amber-400" />
+                <span>Brand Identity &amp; Positioning</span>
+              </h2>
+              <p className="text-xs text-zinc-400 mt-1">
+                Defines the platform brand, primary title, and authoritative slogan across navigation, titles, and footers.
+              </p>
             </div>
 
-            <div className="flex flex-col justify-end">
-              <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-zinc-200 py-3">
-                <input
-                  type="checkbox"
-                  checked={autoplayNext}
-                  onChange={(e) => setAutoplayNext(e.target.checked)}
-                  className="w-4 h-4 rounded border-zinc-700 bg-zinc-800 text-amber-500 accent-amber-500"
-                />
-                <span>Autoplay Next Lecture when completed</span>
-              </label>
-            </div>
-          </div>
-
-          <div className="pt-2 border-t border-zinc-800">
-            <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-200">
-              <input
-                type="checkbox"
-                checked={videoWatermarkEnabled}
-                onChange={(e) => setVideoWatermarkEnabled(e.target.checked)}
-                className="w-4 h-4 rounded border-zinc-700 bg-zinc-800 text-amber-500 accent-amber-500"
-              />
-              <span className="font-medium">Enable Dynamic Drifting Video Watermark</span>
-            </label>
-            <p className="text-[11px] text-zinc-400 mt-1 pl-6">
-              Renders a translucent, drifting watermark containing the student&apos;s masked email and student ID across video playback to prevent unauthorized screen recordings and piracy.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex justify-end pt-2">
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer"
-          >
-            <Save className="w-4 h-4" />
-            <span>{isSaving ? "Saving..." : "Save Platform Settings"}</span>
-          </button>
-        </div>
-      </form>
-
-      {/* Administrator Multi-Factor Authentication (MFA) Section */}
-      <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-4">
-        <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
-          <div className="flex items-center gap-2 text-violet-400">
-            <ShieldCheck className="w-4 h-4" />
-            <h2 className="text-sm font-semibold text-zinc-200">
-              Administrator Two-Factor Authentication (2FA / TOTP)
-            </h2>
-          </div>
-          <span
-            className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
-              mfaData?.mfaEnabled
-                ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                : "bg-zinc-800 text-zinc-400"
-            }`}
-          >
-            {mfaData?.mfaEnabled ? "Enabled" : "Disabled"}
-          </span>
-        </div>
-
-        <p className="text-xs text-zinc-400 leading-relaxed">
-          Standard RFC 6238 TOTP two-factor authentication compatible with Google Authenticator, Authy, and 1Password.
-        </p>
-
-        {mfaData?.mfaEnabled ? (
-          <div className="space-y-4 p-4 rounded-xl bg-emerald-950/20 border border-emerald-900/40">
-            <div className="flex items-center gap-2 text-emerald-300 text-xs">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>Two-factor authentication is active on your administrator account.</span>
-            </div>
-
-            <form onSubmit={handleDisableMfa} className="space-y-2 pt-2 border-t border-emerald-900/40">
-              <label className="block text-[11px] text-zinc-400">
-                To disable 2FA, enter your administrator password:
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="password"
-                  value={disablePassword}
-                  onChange={(e) => setDisablePassword(e.target.value)}
-                  placeholder="Enter password"
-                  required
-                  className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-zinc-100 flex-1 focus:border-rose-500"
-                />
-                <button
-                  type="submit"
-                  disabled={isSubmittingMfa || !disablePassword}
-                  className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-medium rounded-lg text-xs transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {isSubmittingMfa ? "Disabling..." : "Disable 2FA"}
-                </button>
-              </div>
-            </form>
-          </div>
-        ) : (
-          <div className="space-y-4 p-5 rounded-xl bg-zinc-950 border border-zinc-800">
-            <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <span className="text-xs font-semibold text-zinc-100 block">
-                  Step 1: Scan QR Code with Authenticator App
-                </span>
-                <p className="text-[11px] text-zinc-400 mt-0.5">
-                  Scan this QR code using Google Authenticator, Authy, 1Password, or Apple Passwords:
-                </p>
-              </div>
-
-              {mfaData?.qrDataUrl ? (
-                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 p-3 rounded-xl bg-zinc-900/50 border border-zinc-800/80">
-                  <div className="bg-white p-2.5 rounded-xl shadow-lg border border-zinc-700 shrink-0">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={mfaData.qrDataUrl}
-                      alt="TOTP Setup QR Code"
-                      className="w-40 h-40 object-contain"
-                    />
-                  </div>
-                  <div className="space-y-2 text-xs flex-1 w-full">
-                    <span className="text-[11px] text-zinc-400 font-medium block">
-                      Manual Secret Key:
-                    </span>
-                    <div className="flex items-center gap-2 font-mono text-xs">
-                      <code className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-amber-400 tracking-wider select-all flex-1 break-all">
-                        {mfaData?.secret || "Generating secret..."}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={handleCopySecret}
-                        className="p-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors cursor-pointer shrink-0"
-                        title="Copy secret key"
-                      >
-                        {copiedSecret ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                      </button>
-                    </div>
-                    <p className="text-[10px] text-zinc-500">
-                      Issuer: <strong className="text-zinc-400">Edclipse Admin</strong> • Algorithm: SHA-1 • 6 Digits
-                    </p>
-                    <div className="pt-1">
-                      <button
-                        type="button"
-                        onClick={handleResetSecret}
-                        disabled={isSubmittingMfa}
-                        className="text-[11px] text-zinc-500 hover:text-zinc-300 underline transition-colors cursor-pointer"
-                      >
-                        Generate new secret key
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-6 text-center rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-500 text-xs">
-                  Loading QR Code...
-                </div>
-              )}
-            </div>
-
-            <form onSubmit={handleEnableMfa} className="space-y-2 pt-3 border-t border-zinc-800">
-              <span className="text-xs font-semibold text-zinc-200 block">
-                Step 2: Verify 6-Digit Code
-              </span>
-              <div className="flex gap-2">
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  Website / Platform Name
+                </label>
                 <input
                   type="text"
-                  maxLength={6}
-                  value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
-                  placeholder="000000"
                   required
-                  className="bg-zinc-900 border border-zinc-800 focus:border-violet-500 rounded-lg px-3 py-1.5 text-xs text-center font-mono tracking-widest text-zinc-100 w-32"
+                  value={siteName}
+                  onChange={(e) => setSiteName(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors"
+                  placeholder="EDCLIPSE"
                 />
-                <button
-                  type="submit"
-                  disabled={isSubmittingMfa || mfaCode.length < 6}
-                  className="px-4 py-1.5 bg-violet-600 hover:bg-violet-500 text-white font-semibold rounded-lg text-xs transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {isSubmittingMfa ? "Verifying..." : "Verify & Enable 2FA"}
-                </button>
+                <span className="text-[11px] text-zinc-500 mt-1 block">
+                  Displayed in navbar brand mark and page titles.
+                </span>
               </div>
-            </form>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  Tagline / Brand Slogan
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={tagline}
+                  onChange={(e) => setTagline(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors"
+                  placeholder="Premium learning. Within reach."
+                />
+                <span className="text-[11px] text-zinc-500 mt-1 block">
+                  Displayed in footer, meta descriptions, and header summaries.
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                Site Description / SEO Summary
+              </label>
+              <textarea
+                rows={2}
+                value={siteDescription}
+                onChange={(e) => setSiteDescription(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors resize-none"
+                placeholder="High-security private learning platform with verified enrollment and curated curricula."
+              />
+            </div>
           </div>
         )}
-      </div>
+
+        {/* TAB 2: SUPPORT */}
+        {activeTab === "support" && (
+          <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-5 animate-fade-in">
+            <div className="border-b border-zinc-800 pb-3">
+              <h2 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-amber-400" />
+                <span>Student Support Desk Configuration</span>
+              </h2>
+              <p className="text-xs text-zinc-400 mt-1">
+                Controls support widget visibility, honest availability wording, and official staff display attributes.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between p-3.5 bg-zinc-950/60 border border-zinc-800/80 rounded-xl">
+              <div>
+                <h4 className="text-xs font-semibold text-zinc-200">Enable Floating Support Widget</h4>
+                <p className="text-[11px] text-zinc-400">
+                  Renders the bottom-right floating support button on student surfaces.
+                </p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={supportEnabled}
+                  onChange={(e) => setSupportEnabled(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  Support Display Name
+                </label>
+                <input
+                  type="text"
+                  value={supportDisplayName}
+                  onChange={(e) => setSupportDisplayName(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors"
+                  placeholder="Edclipse Support"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  Internal Support Inbox Email
+                </label>
+                <input
+                  type="email"
+                  value={supportEmail}
+                  onChange={(e) => setSupportEmail(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors"
+                  placeholder="support@edclipse.com"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                Support Availability Message (Truthful Disclaimer)
+              </label>
+              <input
+                type="text"
+                value={supportOfflineMessage}
+                onChange={(e) => setSupportOfflineMessage(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors"
+                placeholder="Our support team will reply when available."
+              />
+              <span className="text-[11px] text-zinc-500 mt-1 block">
+                Never claims &quot;agents online&quot; unless live staffing is tracked. Shown in quick support panel.
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: DISCORD & COMMUNITY */}
+        {activeTab === "community" && (
+          <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-5 animate-fade-in">
+            <div className="border-b border-zinc-800 pb-3">
+              <h2 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+                <Share2 className="w-4 h-4 text-amber-400" />
+                <span>Authoritative Discord &amp; Community Source</span>
+              </h2>
+              <p className="text-xs text-zinc-400 mt-1">
+                Single Source of Truth: Updating this URL automatically updates every Discord button across Edclipse.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between p-3.5 bg-zinc-950/60 border border-zinc-800/80 rounded-xl">
+              <div>
+                <h4 className="text-xs font-semibold text-zinc-200">Enable Discord Integration</h4>
+                <p className="text-[11px] text-zinc-400">
+                  When enabled, renders community join buttons in footer, account page, contact, and support widget.
+                </p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={discordEnabled}
+                  onChange={(e) => setDiscordEnabled(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  Authoritative Discord Invite URL (HTTPS)
+                </label>
+                <input
+                  type="url"
+                  required={discordEnabled}
+                  value={discordInviteUrl}
+                  onChange={(e) => setDiscordInviteUrl(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors font-mono"
+                  placeholder="https://discord.gg/edclipse"
+                />
+                <span className="text-[11px] text-zinc-500 mt-1 block">
+                  Used by: Floating Support widget, Account Help, Contact page, Footer, and Quick Purchase.
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  Default Button Label
+                </label>
+                <input
+                  type="text"
+                  value={discordButtonLabel}
+                  onChange={(e) => setDiscordButtonLabel(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors"
+                  placeholder="Join Discord"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: FOOTER & LEGAL */}
+        {activeTab === "footer" && (
+          <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-5 animate-fade-in">
+            <div className="border-b border-zinc-800 pb-3">
+              <h2 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+                <Layers className="w-4 h-4 text-amber-400" />
+                <span>Footer &amp; Legal Notices</span>
+              </h2>
+              <p className="text-xs text-zinc-400 mt-1">
+                Controls site footer display and copyright notice text across all pages.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between p-3.5 bg-zinc-950/60 border border-zinc-800/80 rounded-xl">
+              <div>
+                <h4 className="text-xs font-semibold text-zinc-200">Enable Professional Footer</h4>
+                <p className="text-[11px] text-zinc-400">
+                  Displays the multi-column footer with links to Help, Contact, Terms, and Privacy.
+                </p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={footerEnabled}
+                  onChange={(e) => setFooterEnabled(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+              </label>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                Copyright Text Notice
+              </label>
+              <input
+                type="text"
+                value={copyrightText}
+                onChange={(e) => setCopyrightText(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors"
+                placeholder="© 2026 Edclipse. All rights reserved."
+              />
+              <span className="text-[11px] text-zinc-500 mt-1 block">
+                Rendered at the bottom of the footer across desktop and mobile.
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: CONTACT */}
+        {activeTab === "contact" && (
+          <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-5 animate-fade-in">
+            <div className="border-b border-zinc-800 pb-3">
+              <h2 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+                <Mail className="w-4 h-4 text-amber-400" />
+                <span>Public Contact Information</span>
+              </h2>
+              <p className="text-xs text-zinc-400 mt-1">
+                Displayed on the public `/contact` page. Never exposes private staff emails.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                Public Inquiries / Support Email
+              </label>
+              <input
+                type="email"
+                required
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors"
+                placeholder="support@edclipse.com"
+              />
+              <span className="text-[11px] text-zinc-500 mt-1 block">
+                Rendered on `/contact` and `/copyright` as the primary address for inquiries.
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                Contact Page Advisory Message
+              </label>
+              <textarea
+                rows={3}
+                value={contactMessage}
+                onChange={(e) => setContactMessage(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors resize-none"
+                placeholder="Reach out to our team for course questions, billing inquiries, or technical support."
+              />
+            </div>
+          </div>
+        )}
+
+        {/* TAB 6: VIDEO & WATERMARK */}
+        {activeTab === "video" && (
+          <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-5 animate-fade-in">
+            <div className="border-b border-zinc-800 pb-3">
+              <h2 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+                <Video className="w-4 h-4 text-amber-400" />
+                <span>Video Learning &amp; Anti-Piracy Settings</span>
+              </h2>
+              <p className="text-xs text-zinc-400 mt-1">
+                Default player playback speeds, autoplay sequence, and dynamic watermark enforcement.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  Default Playback Speed
+                </label>
+                <select
+                  value={defaultPlaybackSpeed}
+                  onChange={(e) => setDefaultPlaybackSpeed(parseFloat(e.target.value))}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500"
+                >
+                  <option value={0.75}>0.75x</option>
+                  <option value={1.0}>1.0x (Normal)</option>
+                  <option value={1.25}>1.25x</option>
+                  <option value={1.5}>1.5x</option>
+                  <option value={2.0}>2.0x</option>
+                </select>
+              </div>
+
+              <div className="flex flex-col justify-end">
+                <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-200 py-3">
+                  <input
+                    type="checkbox"
+                    checked={autoplayNext}
+                    onChange={(e) => setAutoplayNext(e.target.checked)}
+                    className="w-4 h-4 rounded border-zinc-700 bg-zinc-800 text-amber-500 accent-amber-500"
+                  />
+                  <span>Autoplay Next Lecture when finished</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-zinc-800">
+              <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-200">
+                <input
+                  type="checkbox"
+                  checked={videoWatermarkEnabled}
+                  onChange={(e) => setVideoWatermarkEnabled(e.target.checked)}
+                  className="w-4 h-4 rounded border-zinc-700 bg-zinc-800 text-amber-500 accent-amber-500"
+                />
+                <span className="font-medium">Enable Subtle Forensic Video Watermark</span>
+              </label>
+              <p className="text-[11px] text-zinc-400 mt-1 pl-6">
+                Renders stationary anti-piracy attribution (`EDCLIPSE@username`) across all video engines to protect course materials.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 7: SECURITY & 2FA */}
+        {activeTab === "security" && (
+          <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-5 animate-fade-in">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <div className="flex items-center gap-2 text-violet-400">
+                <ShieldCheck className="w-5 h-5" />
+                <h2 className="text-sm font-semibold text-zinc-100">
+                  Administrator Two-Factor Authentication (2FA / TOTP)
+                </h2>
+              </div>
+              <span
+                className={`px-2.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                  mfaData?.mfaEnabled
+                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
+                    : "bg-zinc-800 text-zinc-400"
+                }`}
+              >
+                {mfaData?.mfaEnabled ? "Enabled" : "Disabled"}
+              </span>
+            </div>
+
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Standard RFC 6238 TOTP two-factor authentication compatible with Google Authenticator, Bitwarden, and 1Password.
+            </p>
+
+            {mfaData?.mfaEnabled ? (
+              <div className="space-y-4 p-4 rounded-xl bg-emerald-950/20 border border-emerald-900/40">
+                <div className="flex items-center gap-2 text-emerald-300 text-xs">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  <span>Two-factor authentication is active on your administrator account.</span>
+                </div>
+
+                <div className="pt-2 border-t border-emerald-900/40 space-y-2">
+                  <label className="block text-[11px] text-zinc-400">
+                    To disable 2FA, enter your administrator password:
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      value={disablePassword}
+                      onChange={(e) => setDisablePassword(e.target.value)}
+                      placeholder="Password"
+                      className="bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-xs text-zinc-100 flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleDisableMfa}
+                      disabled={!disablePassword || isSubmittingMfa}
+                      className="px-4 py-2 bg-rose-900/40 hover:bg-rose-900/60 text-rose-300 text-xs rounded-lg border border-rose-800/40 transition-colors disabled:opacity-50"
+                    >
+                      Disable 2FA
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4 p-4 rounded-xl bg-zinc-950 border border-zinc-800">
+                {mfaData?.qrSvg && (
+                  <div
+                    className="p-3 bg-white rounded-lg inline-block"
+                    dangerouslySetInnerHTML={{ __html: mfaData.qrSvg }}
+                  />
+                )}
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold text-zinc-300 uppercase">
+                    Enter 6-Digit Authenticator Code
+                  </label>
+                  <div className="flex gap-2 max-w-xs">
+                    <input
+                      type="text"
+                      maxLength={6}
+                      value={mfaCode}
+                      onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
+                      placeholder="123456"
+                      className="bg-zinc-900 border border-zinc-800 rounded-lg p-2 text-sm text-zinc-100 text-center tracking-widest font-mono flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleEnableMfa}
+                      disabled={mfaCode.length !== 6 || isSubmittingMfa}
+                      className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold rounded-lg transition-colors disabled:opacity-50"
+                    >
+                      Verify &amp; Enable
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Global Propagation Preview Card */}
+        <div className="p-4 bg-zinc-950/70 border border-zinc-800/60 rounded-xl space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
+            <Info className="w-3.5 h-3.5 text-amber-400" />
+            <span>Settings Propagation Matrix</span>
+          </div>
+          <p className="text-[11px] text-zinc-400 leading-relaxed">
+            Changing <strong className="text-zinc-200">Discord URL</strong>, <strong className="text-zinc-200">Support Email</strong>, or <strong className="text-zinc-200">Tagline</strong> here immediately updates the floating Support Widget, Student Account overview, Public Contact page, Help/FAQ, and site Footer without touching any source code.
+          </p>
+        </div>
+      </form>
     </div>
   );
 }

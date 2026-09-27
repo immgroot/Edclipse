@@ -143,5 +143,15 @@ EDCLIPSE employs a defense-in-depth security model designed specifically for pri
 8. **Staff Edge Route Security & Idempotent Session Revocation**:
    - Edge middleware strictly enforces `isPlatformStaffRole` before permitting access to `/admin*` and `/api/admin*`.
    - Session revocation endpoints are hardened against replay errors and 404/405 faults, guaranteeing idempotent execution across active and historical sessions.
+9. **Server-Side Video Provider Validation**:
+   - `/api/embed/[lectureId]?provider={bunny|google-drive}` validates the requested provider against the lecture's actual available streams on the server.
+   - Prevents bypass of DRM / embed protections or injecting arbitrary stream providers.
+10. **Site Settings Injection & Exposure Sanitization**:
+    - `/api/settings` exposes strictly public, sanitized platform properties (`supportDisplayName`, `discordInviteUrl`, `copyrightText`, etc.).
+    - Administrative diagnostics, database credentials, server environment keys, and internal URLs are never leaked via public settings endpoints.
+11. **Normalized Tag Slug & Input Sanitization**:
+    - Tag slugs are normalized with regex `^[a-z0-9-]+$` and validated to avoid XSS, SQL injection, or routing ambiguities.
+    - Database composite key `@@id([courseId, tagId])` prevents relation duplication.
+
 
 

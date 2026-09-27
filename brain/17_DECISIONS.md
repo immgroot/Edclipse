@@ -418,6 +418,60 @@ This document details the key architectural and design decisions, their rational
 - **Rationale**:
   - Eliminates lockout bugs across modern staff roles and provides clean, error-tolerant session management.
 
+---
 
+## ADR-032: Centralized Global Site Settings Single Source of Truth
 
+- **Status**: Accepted
+- **Context**: Critical platform variables (Discord invite URLs, support email, support offline notices, brand tagline, and copyright information) were previously hardcoded or inconsistently defined across multiple UI components and pages.
+- **Decision**:
+  - Introduce `SiteSetting` model in PostgreSQL with single source of truth helpers in `src/lib/site-settings.ts`.
+  - Provide a client hook `useSiteSettings()` featuring in-memory caching and request deduplication.
+  - Implement full administrative console at `/admin/settings` with a Propagation Matrix illustrating real-time consumer touchpoints.
+  - Server-side validation enforces URL patterns (`https://discord.gg/...`) and email formats.
+- **Rationale**:
+  - Operators can update support contacts and Discord links instantly without code edits or Vercel redeployments.
+  - Zero risk of mismatched contact info across footer, support widget, help pages, or email links.
 
+---
+
+## ADR-033: Video Provider Availability & Adaptive Fallback
+
+- **Status**: Accepted
+- **Context**: Lectures across the 143-lecture catalog vary in provider readiness: 142 syllabus lectures are on Google Drive, 1 test lecture is on Bunny Stream, and future lectures may have both or neither. Previously, hardcoded engine selectors led to broken player states if a source was missing.
+- **Decision**:
+  - The player automatically inspects the lecture's available streams:
+    - **Bunny Stream Only**: Serves Bunny Stream; Google Drive option disabled.
+    - **Google Drive Only**: Serves Google Drive; Bunny Stream option disabled.
+    - **Both Available**: Defaults to Bunny Stream; Google Drive selectable in external action row.
+    - **Neither Available**: Renders a clean, dignified "Video unavailable" empty state with "Retry" and "Contact Support" buttons.
+  - **Availability Overrides Preference**: User's remembered preference in `localStorage` is consulted *only* when both streams exist; source availability strictly wins when a preferred stream is absent.
+  - **Server-Side Validation**: `/api/embed/[lectureId]?provider=...` validates requested providers against available streams on the server.
+- **Rationale**:
+  - Completely prevents broken iframes, infinite spinners, or misleading error messages for students.
+
+---
+
+## ADR-034: Google Drive Touch Masking and iOS Safari Cross-Origin Tradeoffs
+
+- **Status**: Accepted
+- **Context**: Google Drive `/preview` embeds feature a top-right "pop-out" button that opens `drive.google.com`. While an overlay presentation mask successfully blocks desktop clicks, mobile browsers (specifically iOS Safari WKWebView) use native gesture compositing that can sometimes route touches into child cross-origin iframes.
+- **Decision**:
+  - Apply `touch-action: none`, `bg-black/0` alpha layering, responsive sizing (`w-16 sm:w-20 h-14 sm:h-16`), and explicit event listeners (`onTouchStart`, `onTouchMove`, `onTouchEnd`, `onPointerDown`, `onClick`) with `preventDefault()` and `stopPropagation()` on the presentation mask.
+  - Truthfully document that cross-origin iframe security on iOS Safari has fundamental OS-level limitations.
+  - Transition curriculum delivery to Bunny Stream as the ultimate first-party architectural solution, where Edclipse owns 100% of the player interface without third-party pop-out vectors.
+- **Rationale**:
+  - Maximizes protection against accidental pop-outs on mobile while avoiding false claims of cryptographic impossibility on third-party cross-origin iframes.
+
+---
+
+## ADR-035: Normalized Course Tag Taxonomy with Composite Key
+
+- **Status**: Accepted
+- **Context**: Students needed structured topic filtering and autocomplete search across the course catalog, while platform admins needed a clean way to manage taxonomy without duplicating string tags.
+- **Decision**:
+  - Create normalized `Tag` model (`id`, `name`, `slug` unique lowercase, `color`) and `CourseTag` join table with composite primary key `@@id([courseId, tagId])`.
+  - Expose `/api/courses/search?q=...` performing debounced autocomplete lookups across titles, descriptions, categories, and assigned tag names.
+  - Implement dynamic tag chips and status tabs on the My Learning dashboard, and integrate a Tag Manager inside the admin Course Editor.
+- **Rationale**:
+  - Eliminates data duplication and orphan tags, ensures zero duplicate tag assignments via composite key, and delivers snappy, debounced live search for learners.

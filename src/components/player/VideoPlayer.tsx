@@ -635,19 +635,19 @@ export function VideoPlayer({
         </button>
       </div>
 
-      {/* 1. Invalid Source Error State */}
+      {/* 1. Invalid Source / Video Unavailable State */}
       {(!resolved.isValid || hasError) && (
         <div className="flex flex-col items-center justify-center p-8 text-center bg-zinc-950/90 text-zinc-300 w-full h-full">
           <div className="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center mb-4">
             <AlertCircle className="w-6 h-6" />
           </div>
           <h4 className="text-base font-semibold text-zinc-100 mb-1">
-            Unable to stream this video
+            Video unavailable
           </h4>
-          <p className="text-sm text-zinc-400 max-w-md mb-4">
+          <p className="text-sm text-zinc-400 max-w-md mb-5 leading-relaxed">
             {errorMessage ||
               resolved.errorMessage ||
-              "The video stream may be initializing, private, or temporarily unreachable."}
+              "This lecture does not currently have a playable video source configured or it is temporarily unreachable."}
           </p>
           <div className="flex items-center gap-3">
             <button
@@ -658,21 +658,27 @@ export function VideoPlayer({
                   videoRef.current.load();
                 }
               }}
-              className="px-4 py-2 text-xs font-medium text-white bg-zinc-800 hover:bg-zinc-700 rounded-lg transition-colors flex items-center gap-2"
+              className="px-4 py-2 text-xs font-medium text-white bg-zinc-800 hover:bg-zinc-700 rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Retry Stream</span>
+              <span>Retry</span>
             </button>
+            <a
+              href="/contact"
+              className="px-4 py-2 text-xs font-medium text-violet-300 bg-violet-950/50 hover:bg-violet-900/50 border border-violet-700/50 rounded-lg transition-colors flex items-center gap-2"
+            >
+              <span>Contact Support</span>
+            </a>
           </div>
         </div>
       )}
 
-      {/* 2. MODE A: Google Drive Native Player (Original Experience) */}
+      {/* 2. MODE A: Google Drive Player */}
       {/* Provides real cloud-transcoded 1080p, 720p, 480p, 360p quality selection and Google CC */}
-      {resolved.isValid && !hasError && isGoogleDriveLecture && playerEngine === "google-embed" && (
+      {resolved.isValid && !hasError && playerEngine === "google-embed" && (
         <div className="relative w-full h-full group">
           <iframe
-            src={effectiveEmbedUrl}
+            src={`/api/embed/${lectureId}?provider=google-drive`}
             className="w-full h-full border-0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
             allowFullScreen={true}
@@ -681,7 +687,7 @@ export function VideoPlayer({
 
           {/* Top-Right Presentation Mask: Minimizes convenient Google Drive pop-out control access without blocking video playback */}
           <div
-            className="absolute top-0 right-0 w-14 sm:w-16 h-12 sm:h-14 z-20 pointer-events-auto bg-transparent cursor-default select-none"
+            className="absolute top-0 right-0 w-16 sm:w-20 h-14 sm:h-16 z-20 pointer-events-auto bg-black/0 cursor-default select-none [touch-action:none]"
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -691,6 +697,10 @@ export function VideoPlayer({
               e.stopPropagation();
             }}
             onTouchStart={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onTouchMove={(e) => {
               e.preventDefault();
               e.stopPropagation();
             }}
@@ -704,11 +714,11 @@ export function VideoPlayer({
         </div>
       )}
 
-      {/* 3. MODE C: Bunny Stream Native Player */}
-      {resolved.isValid && !hasError && (isBunnyLecture || playerEngine === "bunny-embed") && playerEngine !== "custom-html5" && (
+      {/* 3. MODE C: Bunny Stream Player */}
+      {resolved.isValid && !hasError && playerEngine === "bunny-embed" && (
         <div className="relative w-full h-full group">
           <iframe
-            src={resolved.embedUrl || embedUrl || videoUrl}
+            src={`/api/embed/${lectureId}?provider=bunny`}
             className="w-full h-full border-0"
             allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
             allowFullScreen={true}
@@ -718,7 +728,7 @@ export function VideoPlayer({
       )}
 
       {/* 4. MODE B: Secure Custom Player (HTML5 / HLS / WebVTT) */}
-      {resolved.isValid && !hasError && (playerEngine === "custom-html5" || (!isGoogleDriveLecture && !isBunnyLecture)) && (
+      {resolved.isValid && !hasError && playerEngine === "custom-html5" && (
         <>
           <video
             ref={videoRef}

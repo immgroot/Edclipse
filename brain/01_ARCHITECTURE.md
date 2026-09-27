@@ -93,36 +93,69 @@ flowchart TD
 
 ```
 Udemy AI Website/
-├── brain/                       # Permanent architectural & operational documentation (18 files)
+├── brain/                       # Permanent architectural & operational documentation
 ├── prisma/
-│   └── schema.prisma            # Database schema with 11 core models
-├── scripts/
-│   ├── migrate_existing_users.js# Migration script for existing accounts
-│   └── verify_access_system_e2e.js # End-to-end automated verification suite
+│   └── schema.prisma            # Database schema with 26 models (including Tag, CourseTag, SiteSetting)
+├── scripts/                     # Automated migration, seed, and verification test suites
 ├── src/
 │   ├── app/
-│   │   ├── (auth)/
-│   │   │   ├── login/           # Email & password login
-│   │   │   ├── register/        # Account application
-│   │   │   └── pending-approval/# Waiting room for admin review
-│   │   ├── account/             # Student profile, membership, quota, password
-│   │   ├── admin/               # Admin console (users, courses, content, payments)
-│   │   ├── api/                 # 30+ server API route handlers
+│   │   ├── (auth)/              # Authentication & onboarding routes
+│   │   ├── account/             # Student profile, membership, wallet, security, help
+│   │   ├── admin/               # Platform Admin suite (users, courses, content, payments, staff, settings)
+│   │   ├── api/                 # 40+ protected & public API route handlers
+│   │   │   ├── admin/tags/      # Tag CRUD & course-tag associations
+│   │   │   ├── courses/search/  # Debounced autocomplete search API
+│   │   │   ├── embed/[lectureId]# Server-side validated dual-engine embed endpoint
+│   │   │   └── settings/        # Public & admin authoritative site settings
+│   │   ├── contact/             # Public contact page with ticket & discord links
+│   │   ├── copyright/           # Copyright & DMCA policy
 │   │   ├── courses/[slug]/      # Public/enrolled course syllabus & overview
-│   │   ├── learn/[slug]/[lectureId]/ # Dual-engine player experience
-│   │   ├── layout.tsx           # Root HTML and metadata layout
-│   │   └── page.tsx             # Student dashboard (My Learning)
+│   │   ├── faq/                 # Dynamic FAQ & student guide
+│   │   ├── learn/[slug]/[lectureId]/ # Dual-engine player experience with 2-row action bar
+│   │   ├── privacy/             # Comprehensive privacy policy
+│   │   ├── terms/               # Terms of Service
+│   │   ├── layout.tsx           # Root layout with Navbar, FloatingSupportWidget
+│   │   └── page.tsx             # Student dashboard (My Learning) with live search & tags
 │   ├── components/
-│   │   ├── admin/AdminNav.tsx   # Admin navigation sidebar
-│   │   ├── player/VideoPlayer.tsx # Dual-engine video player component
-│   │   ├── ui/                  # Reusable UI primitives (Modal, ProgressBar, etc.)
+│   │   ├── Footer.tsx           # Universal dynamic footer reading from SiteSettings
+│   │   ├── support/
+│   │   │   └── FloatingSupportWidget.tsx # Bottom-right quick support launcher
+│   │   ├── player/VideoPlayer.tsx # Video player with presentation mask & empty state
 │   │   └── Navbar.tsx           # Student navigation bar
+│   ├── hooks/
+│   │   └── useSiteSettings.ts   # Cached client hook for authoritative site settings
 │   ├── lib/
 │   │   ├── auth-server.ts       # Central authorization and entitlement engine
-│   │   ├── auth.ts              # Session and token utilities
-│   │   ├── db.ts                # Prisma client singleton
-│   │   ├── types.ts             # TypeScript interface definitions
-│   │   └── video-providers.ts   # Video URL parsers and proxy extractors
+│   │   ├── site-settings.ts     # Authoritative site settings types, defaults, validation
+│   │   ├── tags.ts              # Normalized tag helpers and slugification
+│   │   └── video-providers.ts   # Video source resolution & extraction
 │   └── middleware.ts            # Edge session validation and redirection
 └── package.json
 ```
+
+---
+
+## 4. Subsystem Architectures
+
+### 4.1 Global Site Settings Single Source of Truth
+- **Database Model**: `SiteSetting` key-value pairs with typed schema keys (`supportDisplayName`, `supportEmail`, `supportOfflineMessage`, `discordInviteUrl`, `footerTagline`, `copyrightText`, `platformTitle`).
+- **Server Module** (`src/lib/site-settings.ts`): Provides `getAuthoritativeSiteSettings()` with fallback defaults and `validateSiteSettings(input)` with strict URL/email validation.
+- **Client Hook** (`src/hooks/useSiteSettings.ts`): Caches settings in memory with in-flight deduplication to avoid repetitive fetches.
+- **Propagation**: UI components (`Footer`, `FloatingSupportWidget`, `/contact`, `/faq`, `/account`) consume settings reactively. Updates in `/admin/settings` take effect immediately platform-wide.
+
+### 4.2 Normalized Course Tag System
+- **Models**:
+  - `Tag`: `id`, `name`, `slug` (unique lowercase), `colorHex`, timestamps.
+  - `CourseTag`: `courseId`, `tagId` with composite primary key `@@id([courseId, tagId])`.
+- **Search & Filtering**: `/api/courses/search?q=...` performs indexed case-insensitive lookups across course titles, descriptions, categories, and normalized tag names. My Learning dashboard provides tag filter chips and debounced autocomplete suggestions.
+
+### 4.3 Video Provider Availability & Player Architecture
+- **Dual-Engine Architecture**: Bunny Stream (Engine A) and Google Drive (Engine B).
+- **Adaptive Provider Availability**:
+  - Automatically identifies existing streams per lecture.
+  - Defaults to Bunny when available; falls back to Google Drive when Bunny is absent; displays clear "Video unavailable" empty state when neither exists.
+  - Remembers user's manual engine choice only when both options exist.
+- **Mobile Responsive Action Bar**:
+  - Two-row structure on mobile devices: Row 1 carries provider dropdown, Mark Done (`whitespace-nowrap`), and Save; Row 2 carries Previous and Next buttons.
+  - Google Drive presentation mask prevents unauthorized pop-outs on touch and pointer interactions.
+

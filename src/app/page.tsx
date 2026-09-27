@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
 import { StudentDashboardClient } from "./StudentDashboardClient";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ export default async function StudentDashboardPage() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <StudentDashboardClient user={session} />
       </main>
+      <Footer />
     </div>
   );
 }

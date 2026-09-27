@@ -613,6 +613,7 @@ export interface UserCourseEntitlement {
   thumbnailUrl: string | null;
   category: string | null;
   tags: string | null;
+  courseTags?: Array<{ id: string; name: string; slug: string; color?: string | null }>;
   sortOrder: number;
   priceMinor: number;
   currency: string;
@@ -677,6 +678,9 @@ export async function getUserCourseEntitlements(
     where: courseFilter,
     orderBy: { sortOrder: "asc" },
     include: {
+      courseTags: {
+        include: { tag: true },
+      },
       sections: {
         where: { status: { equals: "PUBLISHED", mode: "insensitive" as const } },
         orderBy: { sortOrder: "asc" },
@@ -845,6 +849,12 @@ export async function getUserCourseEntitlements(
       thumbnailUrl: course.thumbnailUrl,
       category: course.category,
       tags: course.tags,
+      courseTags: (course as any).courseTags?.map((ct: any) => ({
+        id: ct.tag.id,
+        name: ct.tag.name,
+        slug: ct.tag.slug,
+        color: ct.tag.color,
+      })) || [],
       sortOrder: course.sortOrder,
       priceMinor: course.priceMinor,
       currency: course.currency,

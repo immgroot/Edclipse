@@ -113,6 +113,7 @@ model Course {
   bookmarks          Bookmark[]
   enrollments        Enrollment[]
   payments           Payment[]
+  courseTags         CourseTag[]
 }
 
 model Section {
@@ -138,6 +139,9 @@ model Lecture {
   videoProvider String       @default("google-drive") // "google-drive", "direct", "bunny", "r2", "youtube", "vimeo"
   videoUrl      String
   videoMetadata String?
+  bunnyVideoId  String?
+  bunnyLibraryId String?
+  googleDriveId String?
   duration      Int          @default(0) // In seconds
   thumbnailUrl  String?
   sortOrder     Int          @default(0)
@@ -207,10 +211,22 @@ model SiteSetting {
   id                        String   @id @default("default")
   siteName                  String   @default("Edclipse")
   siteDescription           String   @default("Premium learning. Within reach.")
+  tagline                   String   @default("Premium learning. Within reach.")
   defaultPlaybackSpeed      Float    @default(1.0)
   autoplayNext              Boolean  @default(true)
   videoWatermarkEnabled     Boolean  @default(true)
   discordSupportUrl         String?  @default("https://discord.gg/edclipse")
+  discordInviteUrl          String?  @default("https://discord.gg/edclipse")
+  discordButtonLabel        String   @default("Join Discord")
+  discordEnabled            Boolean  @default(true)
+  supportEnabled            Boolean  @default(true)
+  supportDisplayName        String   @default("Edclipse Support")
+  supportEmail              String?  @default("support@edclipse.com")
+  supportOfflineMessage     String?  @default("Our support team will reply when available.")
+  footerEnabled             Boolean  @default(true)
+  copyrightText             String?  @default("© 2026 Edclipse. All rights reserved.")
+  contactEmail              String?  @default("support@edclipse.com")
+  contactMessage            String?
   paymentInstructions       String?
   paymentTicketInstructions String?
   updatedAt                 DateTime @updatedAt
@@ -719,7 +735,28 @@ model TrustedDevice {
   @@index([revokedAt])
 }
 
+model Tag {
+  id        String      @id @default(cuid())
+  name      String      // Display name, e.g. "Cybersecurity", "Beginner"
+  slug      String      @unique // Normalized lowercase unique slug, e.g. "cybersecurity"
+  color     String?     // Optional accent color, e.g. "violet", "emerald", "amber", "cyan", "rose"
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
 
+  courses   CourseTag[]
 
+  @@index([slug])
+}
 
+model CourseTag {
+  courseId   String
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  tagId      String
+  tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  assignedAt DateTime @default(now())
+
+  @@id([courseId, tagId])
+  @@index([courseId])
+  @@index([tagId])
+}
 

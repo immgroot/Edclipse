@@ -1,0 +1,203 @@
+"use client";
+
+import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  HelpCircle,
+  X,
+  MessageSquare,
+  ExternalLink,
+  BookOpen,
+  Mail,
+  ShieldCheck,
+  Headphones,
+} from "lucide-react";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
+
+export function FloatingSupportWidget() {
+  const pathname = usePathname();
+  const { settings, isLoading } = useSiteSettings();
+  const [isOpen, setIsOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Close widget when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    if (isOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isOpen]);
+
+  // Close on route change
+  useEffect(() => {
+    setIsOpen(false);
+  }, [pathname]);
+
+  // Completely suppress on video player pages to prevent obstructing video controls
+  if (pathname.startsWith("/learn")) {
+    return null;
+  }
+
+  // If support is disabled in site settings, do not render
+  if (!isLoading && settings.supportEnabled === false) {
+    return null;
+  }
+
+  return (
+    <div ref={panelRef} className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 select-none">
+      {/* Quick Action Panel */}
+      {isOpen && (
+        <div className="absolute bottom-14 right-0 w-[310px] sm:w-[340px] bg-zinc-900 border border-zinc-700/80 rounded-2xl shadow-2xl overflow-hidden animate-fade-in divide-y divide-zinc-800">
+          {/* Header */}
+          <div className="p-4 bg-gradient-to-r from-violet-950/60 to-zinc-900 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full bg-violet-600/20 border border-violet-500/30 flex items-center justify-center text-violet-400">
+                <Headphones className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="text-xs font-bold text-zinc-100">
+                  {settings.supportDisplayName || "Edclipse Support"}
+                </h4>
+                <p className="text-[10px] text-zinc-400">Student Help Desk</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              className="text-zinc-400 hover:text-white p-1 rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
+              title="Close"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Honest Availability Notice */}
+          <div className="p-3 bg-zinc-950/50">
+            <p className="text-[11px] text-zinc-400 leading-relaxed bg-zinc-900/80 p-2.5 rounded-lg border border-zinc-800/80">
+              {settings.supportOfflineMessage || "Our support team will reply when available."}
+            </p>
+          </div>
+
+          {/* Quick Actions List */}
+          <div className="p-2 space-y-1 bg-zinc-900">
+            {/* 1. Chat with Support */}
+            <Link
+              href="/support"
+              onClick={() => setIsOpen(false)}
+              className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-800/80 text-zinc-200 transition-colors group"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-lg bg-violet-950/60 border border-violet-800/50 flex items-center justify-center text-violet-400 group-hover:bg-violet-600 group-hover:text-white transition-colors">
+                  <MessageSquare className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-zinc-200 group-hover:text-white">
+                    Chat with Support
+                  </p>
+                  <p className="text-[10px] text-zinc-400">
+                    Open our platform ticket desk
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs text-zinc-500 group-hover:text-zinc-300">→</span>
+            </Link>
+
+            {/* 2. Join Discord (if configured & enabled) */}
+            {settings.discordEnabled && settings.discordInviteUrl && (
+              <a
+                href={settings.discordInviteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-800/80 text-zinc-200 transition-colors group"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-indigo-950/60 border border-indigo-800/50 flex items-center justify-center text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-zinc-200 group-hover:text-white">
+                      {settings.discordButtonLabel || "Join Official Discord"}
+                    </p>
+                    <p className="text-[10px] text-zinc-400">
+                      Community discussions &amp; help
+                    </p>
+                  </div>
+                </div>
+                <ExternalLink className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300" />
+              </a>
+            )}
+
+            {/* 3. Help & FAQ */}
+            <Link
+              href="/faq"
+              onClick={() => setIsOpen(false)}
+              className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-800/80 text-zinc-200 transition-colors group"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-lg bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 group-hover:bg-zinc-700 transition-colors">
+                  <BookOpen className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-zinc-200 group-hover:text-white">
+                    Help &amp; FAQ
+                  </p>
+                  <p className="text-[10px] text-zinc-400">
+                    Frequently asked questions
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs text-zinc-500 group-hover:text-zinc-300">→</span>
+            </Link>
+
+            {/* 4. Contact Us */}
+            <Link
+              href="/contact"
+              onClick={() => setIsOpen(false)}
+              className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-800/80 text-zinc-200 transition-colors group"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-lg bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 group-hover:bg-zinc-700 transition-colors">
+                  <Mail className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-zinc-200 group-hover:text-white">
+                    Contact Us
+                  </p>
+                  <p className="text-[10px] text-zinc-400">
+                    {settings.contactEmail || "Email direct support"}
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs text-zinc-500 group-hover:text-zinc-300">→</span>
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Trigger Button */}
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-12 h-12 rounded-full bg-violet-600 hover:bg-violet-500 text-white flex items-center justify-center shadow-xl shadow-violet-600/30 transition-all transform hover:scale-105 active:scale-95 cursor-pointer border border-violet-400/40"
+        title={isOpen ? "Close Support" : "Open Support"}
+        aria-label="Support Assistant"
+      >
+        {isOpen ? (
+          <X className="w-5 h-5" />
+        ) : (
+          <HelpCircle className="w-5 h-5" />
+        )}
+      </button>
+    </div>
+  );
+}

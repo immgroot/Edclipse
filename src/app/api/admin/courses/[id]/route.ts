@@ -19,6 +19,9 @@ export async function GET(
     const course = await prisma.course.findUnique({
       where: { id },
       include: {
+        courseTags: {
+          include: { tag: true },
+        },
         sections: {
           orderBy: { sortOrder: "asc" },
           include: {

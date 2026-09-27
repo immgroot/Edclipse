@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 
 import { SessionUser } from "@/lib/types";
+import { Footer } from "@/components/Footer";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
 
 interface FAQItem {
   id: string;
@@ -45,8 +47,8 @@ const CATEGORY_MAP: Record<string, { label: string; icon: React.ElementType }> =
 };
 
 export default function FAQPage() {
+  const { settings } = useSiteSettings();
   const [faqs, setFaqs] = useState<FAQItem[]>([]);
-  const [discordSupportUrl, setDiscordSupportUrl] = useState("https://discord.gg/edclipse");
   const [user, setUser] = useState<SessionUser | null>(null);
   const [activeCategory, setActiveCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -64,9 +66,6 @@ export default function FAQPage() {
         if (faqRes.ok) {
           const faqData = await faqRes.json();
           setFaqs(faqData.faqs || []);
-          if (faqData.discordSupportUrl) {
-            setDiscordSupportUrl(faqData.discordSupportUrl);
-          }
           // Default open the first two FAQs
           if (faqData.faqs?.length > 0) {
             setOpenIds(new Set([faqData.faqs[0].id, faqData.faqs[1].id]));
@@ -319,33 +318,37 @@ export default function FAQPage() {
         )}
 
         {/* Discord Support Desk Banner */}
-        <div className="p-8 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-violet-950/30 to-zinc-950 border border-indigo-800/40 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div className="space-y-2 text-center sm:text-left">
-            <div className="flex items-center justify-center sm:justify-start gap-2">
-              <span className="p-1 rounded-md bg-indigo-500/20 text-indigo-400">
-                <MessageSquare className="w-4 h-4" />
-              </span>
-              <h3 className="text-base font-bold text-zinc-100">
-                Still have a question or need payment verification?
-              </h3>
+        {settings.discordEnabled && settings.discordInviteUrl && (
+          <div className="p-8 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-violet-950/30 to-zinc-950 border border-indigo-800/40 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="space-y-2 text-center sm:text-left">
+              <div className="flex items-center justify-center sm:justify-start gap-2">
+                <span className="p-1 rounded-md bg-indigo-500/20 text-indigo-400">
+                  <MessageSquare className="w-4 h-4" />
+                </span>
+                <h3 className="text-base font-bold text-zinc-100">
+                  Still have a question or need payment verification?
+                </h3>
+              </div>
+              <p className="text-xs text-zinc-400 max-w-xl leading-relaxed">
+                {settings.supportOfflineMessage ||
+                  "Our support team is available on Discord to handle quick payment verification, custom membership inquiries, course access questions, and technical help."}
+              </p>
             </div>
-            <p className="text-xs text-zinc-400 max-w-xl leading-relaxed">
-              Our support team is available on Discord to handle quick payment verification, custom membership inquiries, course access questions, and technical help.
-            </p>
-          </div>
 
-          <a
-            href={discordSupportUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-5 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2.5 shrink-0"
-          >
-            <MessageSquare className="w-4 h-4" />
-            <span>Open Edclipse Discord</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        </div>
+            <a
+              href={settings.discordInviteUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-5 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2.5 shrink-0"
+            >
+              <MessageSquare className="w-4 h-4" />
+              <span>{settings.discordButtonLabel || "Open Edclipse Discord"}</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        )}
       </main>
+      <Footer />
     </div>
   );
 }

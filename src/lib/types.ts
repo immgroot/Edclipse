@@ -32,6 +32,14 @@ export interface LectureProgress {
   lastWatchedAt: string;
 }
 
+export interface TagData {
+  id: string;
+  name: string;
+  slug: string;
+  color?: string | null;
+  courseCount?: number;
+}
+
 export interface LectureItemData {
   id: string;
   sectionId: string;
@@ -48,6 +56,11 @@ export interface LectureItemData {
   progress?: LectureProgress | null;
   attachments?: AttachmentData[];
   isBookmarked?: boolean;
+  hasBunnySource?: boolean;
+  hasGoogleSource?: boolean;
+  defaultProvider?: "bunny-embed" | "google-embed" | null;
+  bunnyVideoId?: string | null;
+  googleDriveId?: string | null;
 }
 
 export interface SectionItemData {
@@ -71,6 +84,7 @@ export interface CourseData {
   thumbnailUrl?: string | null;
   category?: string | null;
   tags?: string | null;
+  courseTags?: TagData[];
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   sortOrder: number;
   priceMinor?: number; // Cents (e.g. 500 = $5.00)

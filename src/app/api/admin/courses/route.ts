@@ -14,6 +14,9 @@ export async function GET() {
     const courses = await prisma.course.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
+        courseTags: {
+          include: { tag: true },
+        },
         sections: {
           orderBy: { sortOrder: "asc" },
           include: {
@@ -53,6 +56,7 @@ export async function GET() {
         thumbnailUrl: course.thumbnailUrl,
         category: course.category,
         tags: course.tags,
+        courseTags: course.courseTags.map((ct) => ct.tag),
         status: course.status,
         sortOrder: course.sortOrder,
         createdAt: course.createdAt.toISOString(),

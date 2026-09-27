@@ -209,10 +209,10 @@ async function runSuite() {
   // --------------------------------------------------------------------------
   console.log("\n--- TEST 5: Database & Lecture Data Preservation ---");
   const lectureCount = await prisma.lecture.count();
-  assert(lectureCount === 142, `All 142 lectures remain 100% intact (current: ${lectureCount})`);
+  assert(lectureCount === 143, `All 143 lectures remain 100% intact (142 Google + 1 Bunny, current: ${lectureCount})`);
 
   const publishedLectures = await prisma.lecture.count({ where: { status: "PUBLISHED" } });
-  assert(publishedLectures === 142, `All 142 lectures remain PUBLISHED (current: ${publishedLectures})`);
+  assert(publishedLectures === 143, `All 143 lectures remain PUBLISHED (current: ${publishedLectures})`);
 
   const userCount = await prisma.user.count();
   assert(userCount === 3, `All 3 user accounts remain intact (current: ${userCount})`);

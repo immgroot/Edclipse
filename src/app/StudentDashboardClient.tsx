@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Play,
   Clock,
@@ -11,14 +12,21 @@ import {
   ArrowRight,
   Sparkles,
   CheckCircle2,
-  Lock,
-  User,
-  Shield,
+  Tag as TagIcon,
+  X,
+  Compass,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { formatDuration, formatTime } from "@/lib/utils";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { CourseCardSkeleton, DashboardHeroSkeleton } from "@/components/ui/Skeleton";
+
+interface CourseTagItem {
+  id: string;
+  name: string;
+  slug: string;
+  color?: string | null;
+}
 
 interface CourseItem {
   id: string;
@@ -28,6 +36,7 @@ interface CourseItem {
   thumbnailUrl?: string;
   category?: string;
   tags?: string;
+  courseTags?: CourseTagItem[];
   priceMinor?: number;
   currency?: string;
   accessDurationDays?: number;
@@ -53,12 +62,35 @@ interface CourseItem {
   } | null;
 }
 
+interface SearchSuggestion {
+  id: string;
+  title: string;
+  slug: string;
+  category?: string;
+  priceMinor?: number;
+  tags?: CourseTagItem[];
+}
+
+type FilterTab = "ALL" | "IN_PROGRESS" | "COMPLETED" | "NOT_STARTED";
+
 export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
+  const router = useRouter();
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [heroCourse, setHeroCourse] = useState<CourseItem | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [membershipData, setMembershipData] = useState<any>(null);
+
+  // Search & Suggestions state
+  const [searchQuery, setSearchQuery] = useState("");
+  const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
+
+  // Tab & Tag filter state
+  const [activeTab, setActiveTab] = useState<FilterTab>("ALL");
+  const [selectedTagSlug, setSelectedTagSlug] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadData() {
@@ -70,8 +102,20 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
 
         if (coursesRes.ok) {
           const data = await coursesRes.json();
-          setCourses(data.courses || []);
-          setHeroCourse(data.heroContinueCourse || null);
+          const loadedCourses: CourseItem[] = data.courses || [];
+          setCourses(loadedCourses);
+
+          // Find authoritative continue course
+          const inProgress = loadedCourses.filter(
+            (c) => c.isEnrolled && c.progressPercentage > 0 && c.progressPercentage < 100
+          );
+          if (inProgress.length > 0) {
+            setHeroCourse(inProgress[0]);
+          } else if (data.heroContinueCourse) {
+            setHeroCourse(data.heroContinueCourse);
+          } else if (loadedCourses.some((c) => c.isEnrolled)) {
+            setHeroCourse(loadedCourses.find((c) => c.isEnrolled) || null);
+          }
         }
 
         if (meRes.ok) {
@@ -87,15 +131,131 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
     loadData();
   }, []);
 
-  const filteredCourses = courses.filter((c) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      c.title.toLowerCase().includes(q) ||
-      (c.description && c.description.toLowerCase().includes(q)) ||
-      (c.category && c.category.toLowerCase().includes(q))
-    );
-  });
+  // Debounced search query
+  useEffect(() => {
+    if (!searchQuery.trim() || searchQuery.trim().length < 2) {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      setActiveSuggestionIndex(-1);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setIsSearching(true);
+      try {
+        const res = await fetch(`/api/courses/search?q=${encodeURIComponent(searchQuery.trim())}`);
+        if (res.ok) {
+          const data = await res.json();
+          setSuggestions(data.suggestions || []);
+          setShowSuggestions(true);
+          setActiveSuggestionIndex(-1);
+        }
+      } catch (err) {
+        console.error("Live search failed:", err);
+      } finally {
+        setIsSearching(false);
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Click outside to close suggestions
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(e.target as Node)
+      ) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Keyboard navigation for suggestions
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!showSuggestions || suggestions.length === 0) return;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveSuggestionIndex((prev) =>
+        prev < suggestions.length - 1 ? prev + 1 : 0
+      );
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveSuggestionIndex((prev) =>
+        prev > 0 ? prev - 1 : suggestions.length - 1
+      );
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (activeSuggestionIndex >= 0 && activeSuggestionIndex < suggestions.length) {
+        const selected = suggestions[activeSuggestionIndex];
+        setShowSuggestions(false);
+        router.push(`/courses/${selected.slug}`);
+      }
+    } else if (e.key === "Escape") {
+      setShowSuggestions(false);
+    }
+  };
+
+  // Collect all unique tags across courses for filter chips
+  const allUniqueTags = useMemo(() => {
+    const map = new Map<string, CourseTagItem>();
+    for (const c of courses) {
+      if (c.courseTags && Array.isArray(c.courseTags)) {
+        for (const ct of c.courseTags) {
+          if (ct && ct.slug && !map.has(ct.slug)) {
+            map.set(ct.slug, ct);
+          }
+        }
+      }
+    }
+    return Array.from(map.values());
+  }, [courses]);
+
+  // Filtered courses based on search, tabs, and tags
+  const filteredCourses = useMemo(() => {
+    return courses.filter((c) => {
+      // 1. Text Search Filter
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const matchesTitle = c.title.toLowerCase().includes(q);
+        const matchesDesc = c.description?.toLowerCase().includes(q);
+        const matchesCat = c.category?.toLowerCase().includes(q);
+        const matchesTags = c.courseTags?.some(
+          (t) => t.name.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q)
+        );
+        if (!matchesTitle && !matchesDesc && !matchesCat && !matchesTags) {
+          return false;
+        }
+      }
+
+      // 2. Tab Filter
+      if (activeTab === "IN_PROGRESS") {
+        if (!c.isEnrolled || c.progressPercentage === 0 || c.progressPercentage >= 100) {
+          return false;
+        }
+      } else if (activeTab === "COMPLETED") {
+        if (!c.isEnrolled || c.progressPercentage < 100) {
+          return false;
+        }
+      } else if (activeTab === "NOT_STARTED") {
+        if (!c.isEnrolled || c.progressPercentage > 0) {
+          return false;
+        }
+      }
+
+      // 3. Tag Filter
+      if (selectedTagSlug) {
+        const hasTag = c.courseTags?.some((t) => t.slug === selectedTagSlug);
+        if (!hasTag) return false;
+      }
+
+      return true;
+    });
+  }, [courses, searchQuery, activeTab, selectedTagSlug]);
 
   if (isLoading) {
     return (
@@ -113,14 +273,128 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
     );
   }
 
+  const firstName = user?.name ? user.name.split(" ")[0] : "Student";
+
   return (
-    <div className="space-y-10">
-      {/* 1. Membership & Allowance Summary Banner */}
+    <div className="space-y-8">
+      {/* 1. Compact Dashboard Welcome & Live Search Hero */}
+      <section className="relative overflow-hidden rounded-2xl border border-zinc-800/80 bg-gradient-to-br from-zinc-900/90 via-zinc-900/60 to-zinc-950 p-5 sm:p-7 shadow-xl">
+        <div className="absolute top-0 right-0 w-80 h-80 bg-violet-600/10 rounded-full blur-3xl pointer-events-none -mr-16 -mt-16" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-mono font-medium text-violet-400 uppercase tracking-wider flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+                <span>My Learning</span>
+              </span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold text-zinc-100">
+              Welcome back, {firstName}
+            </h1>
+            <p className="text-xs text-zinc-400">
+              Continue where you left off or explore new courses in the academy.
+            </p>
+          </div>
+
+          {/* Interactive Live Search with Suggestions Dropdown */}
+          <div ref={searchContainerRef} className="relative w-full md:w-80 shrink-0">
+            <div className="relative">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+              <input
+                type="text"
+                placeholder="Search courses, tags, or topics..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => {
+                  if (suggestions.length > 0) setShowSuggestions(true);
+                }}
+                onKeyDown={handleSearchKeyDown}
+                className="w-full bg-zinc-950/80 hover:bg-zinc-950 border border-zinc-700/80 focus:border-violet-500 rounded-xl pl-10 pr-9 py-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-violet-500 transition-all shadow-inner"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setShowSuggestions(false);
+                  }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 cursor-pointer"
+                  title="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Suggestions Dropdown */}
+            {showSuggestions && (
+              <div className="absolute left-0 right-0 mt-2 bg-zinc-900 border border-zinc-700/90 rounded-xl shadow-2xl overflow-hidden z-50 animate-fade-in divide-y divide-zinc-800">
+                <div className="p-2 text-[10px] uppercase font-mono text-zinc-400 tracking-wider flex justify-between items-center bg-zinc-950/50">
+                  <span>Course Suggestions ({suggestions.length})</span>
+                  <span className="text-zinc-500">↑↓ to navigate • ↵ select</span>
+                </div>
+
+                {suggestions.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-zinc-400">
+                    No courses match &quot;{searchQuery}&quot;
+                  </div>
+                ) : (
+                  <div className="max-h-64 overflow-y-auto divide-y divide-zinc-800/60">
+                    {suggestions.map((item, idx) => (
+                      <Link
+                        key={item.id}
+                        href={`/courses/${item.slug}`}
+                        onClick={() => setShowSuggestions(false)}
+                        className={`block p-3 text-left transition-colors ${
+                          idx === activeSuggestionIndex
+                            ? "bg-violet-950/50 text-white"
+                            : "hover:bg-zinc-800/70 text-zinc-200"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-medium text-xs truncate">{item.title}</p>
+                          {item.category && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 shrink-0">
+                              {item.category}
+                            </span>
+                          )}
+                        </div>
+
+                        {item.tags && item.tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1.5">
+                            {item.tags.slice(0, 3).map((t) => (
+                              <span
+                                key={t.id}
+                                className="text-[9px] px-1.5 py-0.2 rounded bg-violet-950/60 border border-violet-800/40 text-violet-300 font-mono"
+                              >
+                                #{t.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Membership & Allowance Strip (if active) */}
       {membershipData && (
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-violet-950/40 via-zinc-900/60 to-zinc-900/80 border border-violet-800/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xl animate-fade-in">
+        <div className="p-3.5 sm:p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-sm">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <span className={`w-2 h-2 rounded-full ${membershipData.membership?.isActive ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"}`} />
-            <span className="font-semibold text-zinc-100">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                membershipData.membership?.isActive
+                  ? "bg-emerald-400 animate-pulse"
+                  : "bg-zinc-500"
+              }`}
+            />
+            <span className="font-semibold text-zinc-200">
               {membershipData.membership?.isUnlimited
                 ? "Unlimited Membership Access"
                 : membershipData.membership?.isActive
@@ -139,7 +413,9 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
                   <strong className="text-zinc-200 font-mono">
                     {membershipData.freeCourseAllowance?.isUnlimited
                       ? "Unlimited"
-                      : `${membershipData.freeCourseAllowance?.used || 0} / ${membershipData.freeCourseAllowance?.total || 0} used`}
+                      : `${membershipData.freeCourseAllowance?.used || 0} / ${
+                          membershipData.freeCourseAllowance?.total || 0
+                        } used`}
                   </strong>
                 </span>
               </>
@@ -150,12 +426,12 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
             href="/account"
             className="text-violet-400 hover:text-violet-300 font-medium inline-flex items-center gap-1 shrink-0 transition-colors"
           >
-            <span>Account Details &amp; Quota &rarr;</span>
+            <span>Account Details &rarr;</span>
           </Link>
         </div>
       )}
 
-      {/* 2. Continue Learning Hero Section */}
+      {/* 3. Continue Learning Hero Section */}
       {heroCourse && heroCourse.isEnrolled && (
         <section className="space-y-3">
           <div className="flex items-center gap-2 text-xs font-mono font-medium text-violet-400 uppercase tracking-wider">
@@ -163,21 +439,29 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
             <span>Continue Learning</span>
           </div>
 
-          <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-gradient-to-br from-zinc-900/90 via-zinc-900/50 to-zinc-950 p-6 sm:p-8 backdrop-blur-sm shadow-2xl">
-            {/* Ambient accent background glow */}
-            <div className="absolute top-0 right-0 w-96 h-96 bg-violet-600/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-
-            <div className="relative z-10 flex flex-col md:flex-row gap-6 md:gap-8 items-start md:items-center justify-between">
+          <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-gradient-to-br from-zinc-900/90 via-zinc-900/50 to-zinc-950 p-6 sm:p-7 backdrop-blur-sm shadow-xl">
+            <div className="relative z-10 flex flex-col md:flex-row gap-6 items-start md:items-center justify-between">
               {/* Left / Center content */}
-              <div className="flex-1 space-y-4 max-w-2xl">
-                {heroCourse.category && (
-                  <span className="inline-block px-2.5 py-0.5 text-[11px] font-medium text-violet-300 bg-violet-950/60 border border-violet-800/40 rounded-full">
-                    {heroCourse.category}
-                  </span>
-                )}
+              <div className="flex-1 space-y-3.5 max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  {heroCourse.category && (
+                    <span className="inline-block px-2.5 py-0.5 text-[11px] font-medium text-violet-300 bg-violet-950/60 border border-violet-800/40 rounded-full">
+                      {heroCourse.category}
+                    </span>
+                  )}
+                  {heroCourse.courseTags &&
+                    heroCourse.courseTags.slice(0, 2).map((t) => (
+                      <span
+                        key={t.id}
+                        className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 font-mono"
+                      >
+                        #{t.name}
+                      </span>
+                    ))}
+                </div>
 
                 <div>
-                  <h2 className="text-xl sm:text-2xl font-bold text-zinc-100 mb-2">
+                  <h2 className="text-lg sm:text-xl font-bold text-zinc-100 mb-1.5">
                     {heroCourse.title}
                   </h2>
                   <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-400">
@@ -196,7 +480,8 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
                 <div className="space-y-1.5 pt-1">
                   <div className="flex justify-between items-center text-xs text-zinc-400">
                     <span>
-                      Progress ({heroCourse.completedLectures} of {heroCourse.totalLectures} lectures completed)
+                      Progress ({heroCourse.completedLectures} of {heroCourse.totalLectures}{" "}
+                      lectures completed)
                     </span>
                     <span className="font-semibold text-zinc-200">
                       {heroCourse.progressPercentage}%
@@ -207,7 +492,7 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
 
                 {/* Continue prompt info */}
                 {heroCourse.lastWatchedLecture && (
-                  <div className="bg-zinc-950/50 border border-zinc-800/80 rounded-xl p-3 text-xs text-zinc-300 flex items-center justify-between gap-4">
+                  <div className="bg-zinc-950/60 border border-zinc-800/90 rounded-xl p-3 text-xs text-zinc-300 flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <span className="text-zinc-500 block text-[10px] uppercase font-mono tracking-wider">
                         Next up:
@@ -245,42 +530,107 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
         </section>
       )}
 
-      {/* 3. My Courses Section */}
-      <section className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* 4. Your Courses Section with Tabs and Dynamic Tag Filters */}
+      <section className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-bold text-zinc-100">Course Catalog</h3>
+            <h3 className="text-lg font-bold text-zinc-100">Your Courses</h3>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Select an enrolled course to study or enroll with your free allowance.
+              Filter by learning status or explore specific technical topics.
             </p>
           </div>
 
-          {/* Search Filter */}
-          {courses.length > 1 && (
-            <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-              <input
-                type="text"
-                placeholder="Search courses..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-9 pr-3 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-violet-500 transition-colors"
-              />
-            </div>
-          )}
+          {/* Status Filter Tabs */}
+          <div className="flex items-center gap-1 bg-zinc-900 border border-zinc-800 p-1 rounded-xl shrink-0 overflow-x-auto no-scrollbar">
+            {(
+              [
+                { id: "ALL", label: "All" },
+                { id: "IN_PROGRESS", label: "In Progress" },
+                { id: "COMPLETED", label: "Completed" },
+                { id: "NOT_STARTED", label: "Not Started" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  activeTab === tab.id
+                    ? "bg-violet-600 text-white shadow-sm"
+                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
+        {/* Dynamic Tag Filter Chips */}
+        {allUniqueTags.length > 0 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            <span className="text-[11px] font-mono text-zinc-500 shrink-0 mr-1 flex items-center gap-1">
+              <TagIcon className="w-3 h-3" />
+              <span>Tags:</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setSelectedTagSlug(null)}
+              className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors shrink-0 cursor-pointer ${
+                selectedTagSlug === null
+                  ? "bg-zinc-200 text-zinc-900 font-semibold"
+                  : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800 hover:border-zinc-700"
+              }`}
+            >
+              All Topics
+            </button>
+
+            {allUniqueTags.map((t) => {
+              const isActive = selectedTagSlug === t.slug;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setSelectedTagSlug(isActive ? null : t.slug)}
+                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors shrink-0 cursor-pointer ${
+                    isActive
+                      ? "bg-violet-600 text-white font-semibold shadow-sm"
+                      : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800 hover:border-zinc-700"
+                  }`}
+                >
+                  #{t.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Courses Cards Grid */}
         {filteredCourses.length === 0 ? (
-          <div className="text-center py-16 bg-zinc-900/30 border border-dashed border-zinc-800 rounded-2xl p-8">
+          <div className="text-center py-14 bg-zinc-900/30 border border-dashed border-zinc-800 rounded-2xl p-8">
             <BookOpen className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
             <h4 className="text-base font-medium text-zinc-300">
-              {searchQuery ? "No matching courses found" : "Your courses will appear here."}
+              No matching courses found
             </h4>
             <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
-              {searchQuery
-                ? "Try searching for another keyword or clear the search filter."
-                : "Ask your administrator to publish courses to start learning."}
+              {searchQuery || activeTab !== "ALL" || selectedTagSlug
+                ? "Try adjusting your search query, status tab, or topic filters."
+                : "Ask your administrator to publish courses to begin learning."}
             </p>
+            {(searchQuery || activeTab !== "ALL" || selectedTagSlug) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setActiveTab("ALL");
+                  setSelectedTagSlug(null);
+                }}
+                className="mt-4 px-4 py-2 text-xs font-medium text-violet-300 bg-violet-950/60 border border-violet-800/50 rounded-lg hover:bg-violet-900/60 transition-colors cursor-pointer"
+              >
+                Reset All Filters
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -340,6 +690,25 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
                       </p>
                     )}
 
+                    {/* Tag badges */}
+                    {course.courseTags && course.courseTags.length > 0 && (
+                      <div className="flex flex-wrap gap-1 pt-0.5">
+                        {course.courseTags.slice(0, 3).map((tag) => (
+                          <span
+                            key={tag.id}
+                            className="text-[9px] px-1.5 py-0.5 rounded bg-zinc-800/80 text-zinc-400 border border-zinc-700/50 font-mono"
+                          >
+                            #{tag.name}
+                          </span>
+                        ))}
+                        {course.courseTags.length > 3 && (
+                          <span className="text-[9px] px-1 py-0.5 text-zinc-500 font-mono">
+                            +{course.courseTags.length - 3}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     <div className="flex items-center gap-2 text-xs text-zinc-500 pt-1">
                       <span>{course.sectionsCount} Sections</span>
                       <span>•</span>
@@ -381,7 +750,13 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
                           className="py-2 px-3.5 text-center text-xs font-semibold text-white bg-violet-600 hover:bg-violet-500 rounded-lg transition-colors flex items-center gap-1.5"
                         >
                           <Play className="w-3 h-3 fill-current" />
-                          <span>Continue</span>
+                          <span>
+                            {course.progressPercentage >= 100
+                              ? "Review"
+                              : course.progressPercentage > 0
+                              ? "Continue"
+                              : "Start"}
+                          </span>
                         </Link>
                       ) : (
                         <Link

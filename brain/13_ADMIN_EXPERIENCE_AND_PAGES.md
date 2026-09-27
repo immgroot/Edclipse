@@ -1,6 +1,6 @@
-# Admin Experience & Management Pages — VAULT LEARN
+# Admin Experience & Management Pages — EDCLIPSE
 
-This document details the administrative console pages, tools, modals, and management interfaces in **VAULT LEARN**.
+This document details the administrative console pages, tools, modals, and management interfaces in **EDCLIPSE**.
 
 ---
 
@@ -12,10 +12,10 @@ This document details the administrative console pages, tools, modals, and manag
 | `/admin/users` | `src/app/admin/users/page.tsx` | User directory with status tabs, quick approve, search, and Add User modal |
 | `/admin/users/[id]`| `src/app/admin/users/[id]/page.tsx` | Granular student management, membership controls, quota, and course grants |
 | `/admin/payments` | `src/app/admin/payments/page.tsx` | Payments ledger and manual payment verification modal |
-| `/admin/courses` | `src/app/admin/courses/page.tsx` | Course editor, pricing ($X.XX), access duration (days), publish toggles |
-| `/admin/content` | `src/app/admin/content/page.tsx` | Multi-section curriculum tree editor, lecture video config, attachments |
+| `/admin/courses` | `src/app/admin/courses/page.tsx` | Course editor, pricing ($X.XX), access duration (days), normalized tag manager |
+| `/admin/content` | `src/app/admin/content/page.tsx` | Curriculum tree editor, stream readiness badges (Bunny / Google), attachments |
 | `/admin/progress`| `src/app/admin/progress/page.tsx`| Cross-course learner progress reports and completion stats |
-| `/admin/settings`| `src/app/admin/settings/page.tsx`| Environment variables, passcodes, and system diagnostics |
+| `/admin/settings`| `src/app/admin/settings/page.tsx`| Global site settings single source of truth, propagation matrix, diagnostics |
 | `/admin/platform-team` | `src/app/admin/platform-team/page.tsx` | Platform staff directory, role permissions matrix, and 3-state overrides |
 | `/admin/support` | `src/app/admin/support/page.tsx` | Staff support center, ticket queues, triage, and conversation threads |
 | `/admin/features` | `src/app/admin/features/page.tsx` | Feature control center, runtime switches, and emergency kill switches |
@@ -92,4 +92,27 @@ This document details the administrative console pages, tools, modals, and manag
   2. Setting strong new password + TOTP 2FA QR code scan & verification.
   3. One-time display of 10 single-use recovery codes with copy and `.txt` download options.
 - **Security Lock**: Permanently disables legacy bootstrap passcodes upon completion and activates the database partial unique index.
+
+### 2.8 Global Site Settings Console (`/admin/settings`)
+- **Tabbed Configuration Panels**:
+  - **Support & Channels**: Support display name, support email, offline notice, Discord invite URL, Discord button label, Discord enabled switch.
+  - **Branding & Footer**: Platform name, site description, tagline, copyright line.
+  - **Video & Player**: Default playback speed, autoplay next lecture, forensic watermark toggle.
+  - **System Diagnostics**: Server environment variables, database connectivity, and runtime metrics.
+- **Propagation Matrix**: Interactive table displaying exact consumer touchpoints (Floating Support Widget, Universal Footer, Help & FAQ, Contact Us, Account Page) and their active configuration values.
+
+### 2.9 Normalized Course Tag Manager (`/admin/courses`)
+- Direct tag management in Course Edit modal:
+  - Add existing tags from dropdown or create new normalized tags inline.
+  - Color-accented badge rendering with remove (x) button.
+  - Unique slug validation and database composite key mapping (`CourseTag`).
+- Tag display in course card grid for instant catalog overview.
+
+### 2.10 Curriculum Stream Readiness Badges (`/admin/content`)
+- Each lecture item in the curriculum tree displays stream readiness pills:
+  - `Bunny: Ready` (emerald) or `Bunny: None` (slate).
+  - `Google: Ready` (emerald) or `Google: None` (slate).
+  - `0 Sources (Unavailable)` warning pill if a published lecture lacks playable streams.
+- Missing stream alert banner displayed inside lecture editor to prevent accidental broken video releases.
+
 

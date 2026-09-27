@@ -1,0 +1,232 @@
+import { prisma } from "@/lib/db";
+
+export interface PublicSiteSettings {
+  siteName: string;
+  siteDescription: string;
+  tagline: string;
+  defaultPlaybackSpeed: number;
+  autoplayNext: boolean;
+  videoWatermarkEnabled: boolean;
+  discordSupportUrl: string | null;
+  discordInviteUrl: string | null;
+  discordButtonLabel: string;
+  discordEnabled: boolean;
+  supportEnabled: boolean;
+  supportDisplayName: string;
+  supportEmail: string | null;
+  supportOfflineMessage: string | null;
+  footerEnabled: boolean;
+  copyrightText: string | null;
+  contactEmail: string | null;
+  contactMessage: string | null;
+  paymentInstructions: string | null;
+  paymentTicketInstructions: string | null;
+}
+
+export const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
+  siteName: "EDCLIPSE",
+  siteDescription: "Premium learning. Within reach.",
+  tagline: "Premium learning. Within reach.",
+  defaultPlaybackSpeed: 1.0,
+  autoplayNext: true,
+  videoWatermarkEnabled: true,
+  discordSupportUrl: "https://discord.gg/edclipse",
+  discordInviteUrl: "https://discord.gg/edclipse",
+  discordButtonLabel: "Join Discord",
+  discordEnabled: true,
+  supportEnabled: true,
+  supportDisplayName: "Edclipse Support",
+  supportEmail: "support@edclipse.com",
+  supportOfflineMessage: "Our support team will reply when available.",
+  footerEnabled: true,
+  copyrightText: "© 2026 Edclipse. All rights reserved.",
+  contactEmail: "support@edclipse.com",
+  contactMessage: "Reach out to our team for course questions, billing inquiries, or technical support.",
+  paymentInstructions: "Complete your external payment and open a Discord support ticket with your Order ID.",
+  paymentTicketInstructions: "Open a ticket in #payment-support, provide your Order ID, and attach your payment receipt.",
+};
+
+/**
+ * Validates editable settings inputs to prevent injection, broken URLs, or invalid email formats.
+ */
+export function validateSiteSettings(input: Record<string, any>): {
+  isValid: boolean;
+  errors: Record<string, string>;
+  sanitized: Record<string, any>;
+} {
+  const errors: Record<string, string> = {};
+  const sanitized: Record<string, any> = {};
+
+  if (input.siteName !== undefined) {
+    const val = String(input.siteName).trim();
+    if (!val || val.length > 50) {
+      errors.siteName = "Site name must be between 1 and 50 characters.";
+    } else {
+      sanitized.siteName = val;
+    }
+  }
+
+  if (input.tagline !== undefined) {
+    const val = String(input.tagline).trim();
+    if (val.length > 120) {
+      errors.tagline = "Tagline must not exceed 120 characters.";
+    } else {
+      sanitized.tagline = val;
+    }
+  }
+
+  if (input.siteDescription !== undefined) {
+    const val = String(input.siteDescription).trim();
+    if (val.length > 250) {
+      errors.siteDescription = "Site description must not exceed 250 characters.";
+    } else {
+      sanitized.siteDescription = val;
+    }
+  }
+
+  if (input.discordInviteUrl !== undefined) {
+    const val = String(input.discordInviteUrl).trim();
+    if (val) {
+      if (!val.startsWith("https://")) {
+        errors.discordInviteUrl = "Discord invite URL must be a valid HTTPS URL (https://...).";
+      } else if (val.length > 250) {
+        errors.discordInviteUrl = "Discord URL must not exceed 250 characters.";
+      } else {
+        sanitized.discordInviteUrl = val;
+        sanitized.discordSupportUrl = val; // Sync legacy alias
+      }
+    } else {
+      sanitized.discordInviteUrl = null;
+      sanitized.discordSupportUrl = null;
+    }
+  }
+
+  if (input.discordButtonLabel !== undefined) {
+    const val = String(input.discordButtonLabel).trim();
+    if (!val || val.length > 40) {
+      errors.discordButtonLabel = "Discord button label must be between 1 and 40 characters.";
+    } else {
+      sanitized.discordButtonLabel = val;
+    }
+  }
+
+  if (input.supportEmail !== undefined) {
+    const val = String(input.supportEmail).trim();
+    if (val) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(val)) {
+        errors.supportEmail = "Please provide a valid support email address.";
+      } else {
+        sanitized.supportEmail = val;
+      }
+    } else {
+      sanitized.supportEmail = null;
+    }
+  }
+
+  if (input.contactEmail !== undefined) {
+    const val = String(input.contactEmail).trim();
+    if (val) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(val)) {
+        errors.contactEmail = "Please provide a valid public contact email address.";
+      } else {
+        sanitized.contactEmail = val;
+      }
+    } else {
+      sanitized.contactEmail = null;
+    }
+  }
+
+  if (input.supportDisplayName !== undefined) {
+    const val = String(input.supportDisplayName).trim();
+    if (!val || val.length > 60) {
+      errors.supportDisplayName = "Support display name must be between 1 and 60 characters.";
+    } else {
+      sanitized.supportDisplayName = val;
+    }
+  }
+
+  if (input.supportOfflineMessage !== undefined) {
+    const val = String(input.supportOfflineMessage).trim();
+    if (val.length > 250) {
+      errors.supportOfflineMessage = "Support message must not exceed 250 characters.";
+    } else {
+      sanitized.supportOfflineMessage = val;
+    }
+  }
+
+  if (input.copyrightText !== undefined) {
+    const val = String(input.copyrightText).trim();
+    if (val.length > 120) {
+      errors.copyrightText = "Copyright text must not exceed 120 characters.";
+    } else {
+      sanitized.copyrightText = val;
+    }
+  }
+
+  if (input.contactMessage !== undefined) {
+    const val = String(input.contactMessage).trim();
+    if (val.length > 500) {
+      errors.contactMessage = "Contact message must not exceed 500 characters.";
+    } else {
+      sanitized.contactMessage = val;
+    }
+  }
+
+  if (typeof input.supportEnabled === "boolean") sanitized.supportEnabled = input.supportEnabled;
+  if (typeof input.discordEnabled === "boolean") sanitized.discordEnabled = input.discordEnabled;
+  if (typeof input.footerEnabled === "boolean") sanitized.footerEnabled = input.footerEnabled;
+  if (typeof input.autoplayNext === "boolean") sanitized.autoplayNext = input.autoplayNext;
+  if (typeof input.videoWatermarkEnabled === "boolean") sanitized.videoWatermarkEnabled = input.videoWatermarkEnabled;
+  if (typeof input.defaultPlaybackSpeed === "number") sanitized.defaultPlaybackSpeed = input.defaultPlaybackSpeed;
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+    sanitized,
+  };
+}
+
+/**
+ * Server-side helper to fetch authoritative site settings.
+ */
+export async function getAuthoritativeSiteSettings(): Promise<PublicSiteSettings> {
+  try {
+    const settings = await prisma.siteSetting.findUnique({
+      where: { id: "default" },
+    });
+
+    if (!settings) {
+      return DEFAULT_SITE_SETTINGS;
+    }
+
+    const discordUrl = settings.discordInviteUrl || settings.discordSupportUrl || DEFAULT_SITE_SETTINGS.discordInviteUrl;
+
+    return {
+      siteName: settings.siteName || DEFAULT_SITE_SETTINGS.siteName,
+      siteDescription: settings.siteDescription || DEFAULT_SITE_SETTINGS.siteDescription,
+      tagline: settings.tagline || DEFAULT_SITE_SETTINGS.tagline,
+      defaultPlaybackSpeed: settings.defaultPlaybackSpeed ?? 1.0,
+      autoplayNext: settings.autoplayNext ?? true,
+      videoWatermarkEnabled: settings.videoWatermarkEnabled ?? true,
+      discordSupportUrl: discordUrl,
+      discordInviteUrl: discordUrl,
+      discordButtonLabel: settings.discordButtonLabel || DEFAULT_SITE_SETTINGS.discordButtonLabel,
+      discordEnabled: settings.discordEnabled ?? true,
+      supportEnabled: settings.supportEnabled ?? true,
+      supportDisplayName: settings.supportDisplayName || DEFAULT_SITE_SETTINGS.supportDisplayName,
+      supportEmail: settings.supportEmail || DEFAULT_SITE_SETTINGS.supportEmail,
+      supportOfflineMessage: settings.supportOfflineMessage || DEFAULT_SITE_SETTINGS.supportOfflineMessage,
+      footerEnabled: settings.footerEnabled ?? true,
+      copyrightText: settings.copyrightText || DEFAULT_SITE_SETTINGS.copyrightText,
+      contactEmail: settings.contactEmail || settings.supportEmail || DEFAULT_SITE_SETTINGS.contactEmail,
+      contactMessage: settings.contactMessage || DEFAULT_SITE_SETTINGS.contactMessage,
+      paymentInstructions: settings.paymentInstructions || DEFAULT_SITE_SETTINGS.paymentInstructions,
+      paymentTicketInstructions: settings.paymentTicketInstructions || DEFAULT_SITE_SETTINGS.paymentTicketInstructions,
+    };
+  } catch (error) {
+    console.error("Error fetching authoritative site settings:", error);
+    return DEFAULT_SITE_SETTINGS;
+  }
+}

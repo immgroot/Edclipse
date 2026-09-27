@@ -64,14 +64,18 @@ This document details the student-facing user interface, page routes, client com
   - Redemption history and referred students tracking.
 
 ### 2.4 My Learning Dashboard (`/`)
-- Top membership notification banner with days remaining and quota summary.
-- **"Continue Learning" Hero Card**:
-  - Highlights most recently accessed course.
-  - Shows progress bar, completed lectures count, and "Resume from MM:SS" button.
-- **Course Catalog**:
-  - Shows course thumbnail, title, category, lectures count, and duration.
-  - If enrolled: green **"Enrolled"** badge and **"Continue"** button.
-  - If unenrolled: pricing tag (e.g. `$49.00` or `Free`) and **"Enroll"** button.
+- **Compact Hero Banner**: Personal greeting ("Welcome back, [Name] • Continue where you left off") with quick membership snapshot.
+- **Live Autocomplete Search**:
+  - Debounced input querying `/api/courses/search?q=...`.
+  - Accessible dropdown with full keyboard navigation (ArrowDown, ArrowUp, Enter, Escape).
+  - Highlights title matches, descriptions, categories, and associated tag pills.
+- **Authoritative "Continue Learning" Section**:
+  - Automatically highlights the most relevant active course.
+  - Displays overall progress percentage, completed lectures count, and "Resume Lecture" button with last-watched title.
+- **Course Status Tabs & Tag Filters**:
+  - Status filters: `All`, `In Progress`, `Completed`, `Not Started`.
+  - Normalized Tag Filter Chips: Dynamically populated from course tags (e.g. `Cybersecurity`, `Ethical Hacking`, `Networking`, `Linux`).
+  - Polished cards with category badges, duration, progress indicators, and instant access CTAs.
 
 ### 2.5 Course Overview & Syllabus (`/courses/[slug]`)
 - Expandable curriculum sections with duration and lecture counts.
@@ -82,3 +86,70 @@ This document details the student-facing user interface, page routes, client com
   - CTA displays pricing and access duration (e.g. `$49.00 • 90 Days Access`).
   - Button: **"Enroll with Free Allowance (X slots left)"** or **"Enroll Free"**.
   - Lectures display **Locked** status with lock icon.
+
+### 2.6 Account Overview & Help Section (`/account`)
+- Profile overview, subscription status, active allowance slots.
+- **Help & Community Support Section**: Fixed at bottom of page, providing direct access to:
+  - First-party Support Desk (`/support`)
+  - Community Discord Server (`discordInviteUrl`)
+  - Platform Help & FAQ (`/faq`)
+
+---
+
+## 3. Public & Legal Pages
+
+### 3.1 Contact Us (`/contact`)
+- Publicly accessible contact center.
+- Channels overview: First-party support tickets, Discord community server, and direct email inquiries.
+- Direct contact inquiry form submitting to configured `contactEmail`.
+- Displays honest support availability notice (`supportOfflineMessage`).
+
+### 3.2 Help & FAQ (`/faq`)
+- Comprehensive student guide organized by categories: Getting Started, Free Trial, Memberships, Courses, Wallet & Payments, Loyalty & Rewards, Account & Security, and Support.
+- Dynamic Discord community button and offline support message powered by `SiteSettings`.
+
+### 3.3 Terms of Service (`/terms`)
+- Rigorously tailored for Edclipse private LMS:
+  - Strict invite/approval-based access model.
+  - Prohibition of account sharing, credentials resale, and automated scraping.
+  - Explicit agreement to forensic video watermarking.
+  - Wallet top-up terms, two-phase payment verification, and non-refundable digital goods policy.
+
+### 3.4 Privacy Policy (`/privacy`)
+- Comprehensive disclosure of data handling practices:
+  - Account data, active sessions, and trusted device tracking (IP, User-Agent, device family).
+  - Anti-piracy forensic watermarking notice.
+  - Third-party sub-processors: Bunny Stream (video CDN), Neon (PostgreSQL), Resend (transactional email), Cloudflare (DNS/DDoS).
+  - Explicit commitment: Zero sale of student PII.
+  - Student rights: Right to account review, export, and permanent deletion.
+
+### 3.5 Copyright & DMCA Policy (`/copyright`)
+- Protection of proprietary curriculum and video materials.
+- Forensic watermarking evidence utilization in copyright enforcement.
+- Formal DMCA notice submission requirements and contact address.
+
+---
+
+## 4. Universal Platform Footer (`src/components/Footer.tsx`)
+
+- Modern 4-column responsive footer rendered across all public and student pages:
+  - **Column 1 (Brand)**: Official Edclipse celestial logo, platform tagline (`footerTagline`), and Discord community link.
+  - **Column 2 (Learning)**: Links to My Learning, Courses, Wallet, and Rewards.
+  - **Column 3 (Support & Help)**: Links to Support Desk, Help & FAQ, Contact Us, and Account Security.
+  - **Column 4 (Legal)**: Links to Terms of Service, Privacy Policy, and Copyright & DMCA.
+- Bottom bar renders dynamic copyright string (`copyrightText`).
+- Fully reactive: updates made in `/admin/settings` reflect immediately without code deployment.
+
+---
+
+## 5. Floating Support Widget (`src/components/support/FloatingSupportWidget.tsx`)
+
+- Persistent bottom-right circular launcher with glowing ambient animation.
+- Expands into a compact quick-action panel:
+  - **Chat with Support**: Quick link to `/support`.
+  - **Join Discord**: Direct link to community server with dynamic label.
+  - **Help & FAQ**: Quick link to `/faq`.
+  - **Contact Us**: Quick link to `/contact`.
+  - **Availability Notice**: Displays authoritative `supportOfflineMessage`.
+- **Playback Route Suppression**: Automatically hides on `/learn/*` routes to prevent obstructing video player controls, subtitles, or fullscreen viewing.
+

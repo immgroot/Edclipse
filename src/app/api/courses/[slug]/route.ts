@@ -2,6 +2,7 @@ import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, checkCourseEntitlement } from "@/lib/auth-server";
+import { extractGoogleDriveId, extractBunnyVideoId } from "@/lib/video-providers";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -22,6 +23,9 @@ export async function GET(
     const course = await prisma.course.findUnique({
       where: { slug },
       include: {
+        courseTags: {
+          include: { tag: true },
+        },
         sections: {
           where: {
             status: {
@@ -135,6 +139,30 @@ export async function GET(
         let maskedEmbedUrl = "";
         let safeAttachments: any[] = [];
 
+        // Detect authoritative video source availability
+        const gId = (lecture as any).googleDriveId || extractGoogleDriveId(lecture.videoUrl);
+        const hasGoogleSource = Boolean(gId || (lecture.videoProvider === "google-drive" && lecture.videoUrl));
+
+        let bId = (lecture as any).bunnyVideoId;
+        if (!bId && lecture.videoProvider === "bunny") {
+          const extracted = extractBunnyVideoId(lecture.videoUrl);
+          bId = extracted?.videoId || (lecture.videoUrl.includes("mediadelivery.net") ? lecture.videoUrl : null);
+        }
+        if (!bId && lecture.videoMetadata) {
+          try {
+            const parsed = JSON.parse(lecture.videoMetadata);
+            bId = parsed.bunnyVideoId || parsed.bunny?.videoId || (parsed.provider === "bunny" ? parsed.videoId : null);
+          } catch {}
+        }
+        const hasBunnySource = Boolean(bId);
+
+        let defaultProvider: "bunny-embed" | "google-embed" | null = null;
+        if (hasBunnySource) {
+          defaultProvider = "bunny-embed";
+        } else if (hasGoogleSource) {
+          defaultProvider = "google-embed";
+        }
+
         if (isEnrolled) {
           const isGoogleDriveOrDirect =
             lecture.videoProvider === "google-drive" || lecture.videoProvider === "direct";
@@ -159,6 +187,11 @@ export async function GET(
           videoUrl: maskedVideoUrl,
           embedUrl: maskedEmbedUrl,
           videoMetadata: isEnrolled ? lecture.videoMetadata : null,
+          hasBunnySource,
+          hasGoogleSource,
+          defaultProvider,
+          bunnyVideoId: bId || null,
+          googleDriveId: gId || null,
           duration: lecture.duration,
           sortOrder: lecture.sortOrder,
           status: lecture.status,
@@ -201,6 +234,7 @@ export async function GET(
           thumbnailUrl: course.thumbnailUrl,
           category: course.category,
           tags: course.tags,
+          courseTags: (course as any).courseTags?.map((ct: any) => ct.tag) || [],
           sortOrder: course.sortOrder,
           priceMinor: course.priceMinor,
           currency: course.currency,

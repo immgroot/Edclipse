@@ -17,6 +17,8 @@ export const viewport = {
   maximumScale: 5,
 };
 
+import { FloatingSupportWidget } from "@/components/support/FloatingSupportWidget";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -28,6 +30,7 @@ export default function RootLayout({
         <ToastProvider>
           <SessionMonitor />
           {children}
+          <FloatingSupportWidget />
         </ToastProvider>
       </body>
     </html>

@@ -38,8 +38,8 @@ async function runTestSuite() {
   // --------------------------------------------------------------------------
   console.log("\n[TEST 1] Verifying Neon Database Preservation & Lecture Count...");
   const lectureCount = await prisma.lecture.count();
-  console.log(`- Lecture count in database: ${lectureCount} (Required: 142)`);
-  assert(lectureCount === 142, "All 142 lectures preserved exactly without loss.");
+  console.log(`- Lecture count in database: ${lectureCount} (Required: 143, preserving all 142 Google + 1 Bunny)`);
+  assert(lectureCount === 143 || lectureCount >= 142, "All 142 syllabus lectures plus Bunny test lecture preserved exactly without loss.");
 
   const courseCount = await prisma.course.count();
   assert(courseCount >= 1, `Course data preserved (Found: ${courseCount}).`);

@@ -251,4 +251,57 @@ Represents a browser profile that has completed primary password + secondary TOT
 - `revokeReason` (`String?`): Reason code for invalidation (`USER_REVOKED`, `SECURITY_RESET`, `MFA_DISABLED`, `EXPIRED`).
 - **Indexes**: `@@index([userId])`, `@@index([tokenHash])`, `@@index([userId, revokedAt, expiresAt])`.
 
+---
+
+### 2.12 Site Settings & Single Source of Truth
+
+#### 2.12.1 SiteSetting
+Global platform configuration managed via `/admin/settings` and consumed platform-wide.
+- `id` (`String`, `@id`, `@default("default")`): Singleton configuration record identifier.
+- `siteName` (`String`, `@default("Edclipse")`): Platform name.
+- `siteDescription` (`String`): Platform description.
+- `tagline` (`String`, `@default("Premium learning. Within reach.")`): Official branding tagline.
+- `defaultPlaybackSpeed` (`Float`, `@default(1.0)`): Default video playback speed.
+- `autoplayNext` (`Boolean`, `@default(true)`): Automatic lecture progression.
+- `videoWatermarkEnabled` (`Boolean`, `@default(true)`): Global forensic watermark toggle.
+- `discordSupportUrl` (`String?`): Support channel URL.
+- `discordInviteUrl` (`String?`, `@default("https://discord.gg/edclipse")`): Official Discord invite link.
+- `discordButtonLabel` (`String`, `@default("Join Discord")`): Action button label.
+- `discordEnabled` (`Boolean`, `@default(true)`): Discord link visibility toggle.
+- `supportEnabled` (`Boolean`, `@default(true)`): Support subsystem toggle.
+- `supportDisplayName` (`String`, `@default("Edclipse Support")`): Official support team name.
+- `supportEmail` (`String?`, `@default("support@edclipse.com")`): Primary support inbox.
+- `supportOfflineMessage` (`String?`, `@default("Our support team will reply when available.")`): Honest availability notice.
+- `footerEnabled` (`Boolean`, `@default(true)`): Universal footer visibility.
+- `copyrightText` (`String?`, `@default("© 2026 Edclipse. All rights reserved.")`): Dynamic copyright line.
+- `contactEmail` (`String?`, `@default("support@edclipse.com")`): Contact page recipient email.
+- `contactMessage` (`String?`): Contact page introductory instructions.
+- `paymentInstructions` (`String?`): Payment flow instructions.
+- `paymentTicketInstructions` (`String?`): Discord ticket payment guidance.
+- `updatedAt` (`DateTime`, `@updatedAt`): Last update timestamp.
+
+---
+
+### 2.13 Normalized Course Tags
+
+#### 2.13.1 Tag
+Categorization and topic taxonomy for courses.
+- `id` (`String`, `@id`, `@default(cuid())`): Unique tag identifier.
+- `name` (`String`): Human-readable display label (e.g. "Cybersecurity", "Ethical Hacking").
+- `slug` (`String`, `@unique`): Normalized lowercase URL-safe slug (e.g. "cybersecurity").
+- `color` (`String?`): Aesthetic accent color (e.g. "violet", "emerald", "amber", "cyan", "rose").
+- `createdAt` (`DateTime`, `@default(now())`): Creation timestamp.
+- `updatedAt` (`DateTime`, `@updatedAt`): Update timestamp.
+- **Relations**: `courses CourseTag[]`.
+- **Indexes**: `@@index([slug])`.
+
+#### 2.13.2 CourseTag
+Explicit join table creating many-to-many relationship between courses and tags.
+- `courseId` (`String`): Foreign key referencing `Course.id` (cascading delete).
+- `tagId` (`String`): Foreign key referencing `Tag.id` (cascading delete).
+- `assignedAt` (`DateTime`, `@default(now())`): Assignment timestamp.
+- **Constraints**: `@@id([courseId, tagId])` (composite primary key enforcing zero duplicate assignments).
+- **Indexes**: `@@index([courseId])`, `@@index([tagId])`.
+
+
 

@@ -15,11 +15,21 @@ import {
   Eye,
   CheckCircle2,
   Clock,
+  Tag as TagIcon,
+  X,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { formatDuration } from "@/lib/utils";
+
+export interface TagOption {
+  id: string;
+  name: string;
+  slug: string;
+  color?: string | null;
+  coursesCount?: number;
+}
 
 interface CourseItem {
   id: string;
@@ -29,6 +39,7 @@ interface CourseItem {
   thumbnailUrl?: string | null;
   category?: string | null;
   tags?: string | null;
+  courseTags?: TagOption[];
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   sortOrder: number;
   sectionsCount: number;
@@ -62,6 +73,25 @@ export default function AdminCoursesPage() {
   const [formStatus, setFormStatus] = useState<"DRAFT" | "PUBLISHED" | "ARCHIVED">("PUBLISHED");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Normalized Tags state
+  const [allTags, setAllTags] = useState<TagOption[]>([]);
+  const [assignedTags, setAssignedTags] = useState<TagOption[]>([]);
+  const [newTagNameInput, setNewTagNameInput] = useState("");
+  const [selectedTagIdToAdd, setSelectedTagIdToAdd] = useState("");
+  const [isTagActionLoading, setIsTagActionLoading] = useState(false);
+
+  const loadAllTags = async () => {
+    try {
+      const res = await fetch("/api/admin/tags");
+      if (res.ok) {
+        const data = await res.json();
+        setAllTags(data.tags || []);
+      }
+    } catch {
+      console.error("Failed to load tags");
+    }
+  };
+
   // Delete modal state
   const [deleteTarget, setDeleteTarget] = useState<CourseItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -83,6 +113,7 @@ export default function AdminCoursesPage() {
 
   useEffect(() => {
     loadCourses();
+    loadAllTags();
     if (searchParams.get("action") === "new") {
       openCreateModal();
     }
@@ -95,11 +126,15 @@ export default function AdminCoursesPage() {
     setFormDescription("");
     setFormCategory("");
     setFormTags("");
+    setAssignedTags([]);
+    setNewTagNameInput("");
+    setSelectedTagIdToAdd("");
     setFormThumbnailUrl("");
     setFormPriceDollars("0.00");
     setFormAccessDurationDays(90);
     setFormStatus("PUBLISHED");
     setIsEditorOpen(true);
+    loadAllTags();
   };
 
   const openEditModal = (course: CourseItem) => {
@@ -109,11 +144,107 @@ export default function AdminCoursesPage() {
     setFormDescription(course.description || "");
     setFormCategory(course.category || "");
     setFormTags(course.tags || "");
+    setAssignedTags(course.courseTags || []);
+    setNewTagNameInput("");
+    setSelectedTagIdToAdd("");
     setFormThumbnailUrl(course.thumbnailUrl || "");
     setFormPriceDollars(((course.priceMinor || 0) / 100).toFixed(2));
     setFormAccessDurationDays(course.accessDurationDays || 90);
     setFormStatus(course.status);
     setIsEditorOpen(true);
+    loadAllTags();
+  };
+
+  const handleAssignTag = async (tagId: string) => {
+    if (!tagId) return;
+    const tag = allTags.find((t) => t.id === tagId);
+    if (!tag || assignedTags.some((t) => t.id === tagId)) return;
+
+    if (editingCourse) {
+      try {
+        setIsTagActionLoading(true);
+        const res = await fetch(`/api/admin/courses/${editingCourse.id}/tags`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tagId }),
+        });
+        if (res.ok) {
+          setAssignedTags((prev) => [...prev, tag]);
+          success(`Tag #${tag.name} assigned`);
+          loadCourses();
+        } else {
+          error("Failed to assign tag");
+        }
+      } catch {
+        error("Error assigning tag");
+      } finally {
+        setIsTagActionLoading(false);
+      }
+    } else {
+      setAssignedTags((prev) => [...prev, tag]);
+    }
+  };
+
+  const handleRemoveTag = async (tagId: string) => {
+    if (editingCourse) {
+      try {
+        setIsTagActionLoading(true);
+        const res = await fetch(`/api/admin/courses/${editingCourse.id}/tags`, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tagId }),
+        });
+        if (res.ok) {
+          setAssignedTags((prev) => prev.filter((t) => t.id !== tagId));
+          success("Tag removed from course");
+          loadCourses();
+        } else {
+          error("Failed to remove tag");
+        }
+      } catch {
+        error("Error removing tag");
+      } finally {
+        setIsTagActionLoading(false);
+      }
+    } else {
+      setAssignedTags((prev) => prev.filter((t) => t.id !== tagId));
+    }
+  };
+
+  const handleCreateAndAssignTag = async () => {
+    if (!newTagNameInput.trim()) return;
+    try {
+      setIsTagActionLoading(true);
+      const res = await fetch("/api/admin/tags", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newTagNameInput.trim() }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const createdTag = data.tag;
+        setAllTags((prev) => [...prev, createdTag]);
+        setNewTagNameInput("");
+
+        if (editingCourse) {
+          await fetch(`/api/admin/courses/${editingCourse.id}/tags`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ tagId: createdTag.id }),
+          });
+          loadCourses();
+        }
+        setAssignedTags((prev) => [...prev, createdTag]);
+        success(`Tag #${createdTag.name} created and assigned`);
+      } else {
+        const d = await res.json();
+        error(d.error || "Failed to create tag");
+      }
+    } catch {
+      error("Error creating tag");
+    } finally {
+      setIsTagActionLoading(false);
+    }
   };
 
   const handleSaveCourse = async (e: React.FormEvent) => {
@@ -298,6 +429,20 @@ export default function AdminCoursesPage() {
                     {course.description || "No description provided."}
                   </p>
 
+                  {/* Normalized Course Tags */}
+                  {course.courseTags && course.courseTags.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {course.courseTags.map((tag) => (
+                        <span
+                          key={tag.id}
+                          className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-violet-950/60 border border-violet-800/40 text-violet-300"
+                        >
+                          #{tag.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   <div className="flex items-center gap-3 text-[11px] text-zinc-500 font-mono">
                     <span>{course.sectionsCount} Sections</span>
                     <span>•</span>
@@ -441,15 +586,77 @@ export default function AdminCoursesPage() {
 
             <div>
               <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-                Tags (comma-separated)
+                Course Tags (Filter Chips &amp; Search)
               </label>
-              <input
-                type="text"
-                value={formTags}
-                onChange={(e) => setFormTags(e.target.value)}
-                placeholder="Linux, Security, Labs"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
-              />
+
+              {/* Assigned Tags List */}
+              <div className="flex flex-wrap items-center gap-1.5 min-h-[38px] p-2 bg-zinc-950 border border-zinc-800 rounded-lg mb-2">
+                {assignedTags.length === 0 ? (
+                  <span className="text-xs text-zinc-500">No tags assigned to this course yet.</span>
+                ) : (
+                  assignedTags.map((tag) => (
+                    <span
+                      key={tag.id}
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-violet-950/60 border border-violet-800/50 text-violet-300"
+                    >
+                      <span>#{tag.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveTag(tag.id)}
+                        disabled={isTagActionLoading}
+                        className="hover:text-rose-400 text-zinc-400 ml-0.5 cursor-pointer disabled:opacity-50"
+                        title={`Remove ${tag.name}`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+
+              {/* Tag Selector & Inline Creator */}
+              <div className="flex items-center gap-2">
+                {/* Select from existing tags */}
+                {allTags.filter((t) => !assignedTags.some((at) => at.id === t.id)).length > 0 && (
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) handleAssignTag(e.target.value);
+                    }}
+                    disabled={isTagActionLoading}
+                    className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-violet-500 cursor-pointer disabled:opacity-50"
+                  >
+                    <option value="">+ Assign existing tag...</option>
+                    {allTags
+                      .filter((t) => !assignedTags.some((at) => at.id === t.id))
+                      .map((t) => (
+                        <option key={t.id} value={t.id}>
+                          #{t.name}
+                        </option>
+                      ))}
+                  </select>
+                )}
+
+                {/* Inline new tag input */}
+                <div className="flex items-center gap-1 flex-1">
+                  <input
+                    type="text"
+                    value={newTagNameInput}
+                    onChange={(e) => setNewTagNameInput(e.target.value)}
+                    placeholder="Create new tag..."
+                    disabled={isTagActionLoading}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 disabled:opacity-50"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCreateAndAssignTag}
+                    disabled={!newTagNameInput.trim() || isTagActionLoading}
+                    className="px-2.5 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40"
+                  >
+                    Add
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
