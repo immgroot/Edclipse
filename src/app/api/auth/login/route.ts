@@ -8,6 +8,8 @@ import {
 } from "@/lib/auth";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 import { verifyTotpToken } from "@/lib/mfa";
+import { verifyAndConsumeRecoveryCode } from "@/lib/mfa-recovery";
+import { isPlatformStaffRole } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +25,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { email, password, passcode, totpCode } = body;
+    const { email, password, passcode, totpCode, recoveryCode } = body;
 
     // 1. Standard Email + Password Authentication
     if (email && password) {
@@ -121,7 +123,10 @@ export async function POST(req: Request) {
 
       // 3. Multi-Factor Authentication (MFA) check if enabled
       if (user.mfaEnabled && user.mfaSecret) {
-        if (!totpCode || typeof totpCode !== "string") {
+        const candidateTotp = totpCode ? String(totpCode).trim() : null;
+        const candidateRecovery = recoveryCode ? String(recoveryCode).trim() : null;
+
+        if (!candidateTotp && !candidateRecovery) {
           return NextResponse.json(
             {
               requiresMfa: true,
@@ -140,10 +145,29 @@ export async function POST(req: Request) {
           );
         }
 
-        const isValidMfa = verifyTotpToken(user.mfaSecret, totpCode);
-        if (!isValidMfa) {
+        let mfaPassed = false;
+        let usedRecovery = false;
+
+        // Try TOTP first if it looks like a 6-digit TOTP code
+        if (candidateTotp && /^\d{6}$/.test(candidateTotp.replace(/\s+/g, ""))) {
+          mfaPassed = verifyTotpToken(user.mfaSecret, candidateTotp.replace(/\s+/g, ""));
+        }
+
+        // If TOTP did not pass (or code was formatted as a recovery code), attempt recovery code consumption
+        if (!mfaPassed) {
+          const testCode = candidateRecovery || candidateTotp;
+          if (testCode) {
+            const consumed = await verifyAndConsumeRecoveryCode(user.id, testCode);
+            if (consumed) {
+              mfaPassed = true;
+              usedRecovery = true;
+            }
+          }
+        }
+
+        if (!mfaPassed) {
           return NextResponse.json(
-            { error: "Invalid two-factor authentication code. Please check your authenticator app." },
+            { error: "Invalid two-factor authentication code or recovery code. Please check your authenticator app or recovery list." },
             { status: 401 }
           );
         }
@@ -179,14 +203,15 @@ export async function POST(req: Request) {
         userId: updatedUser.id,
         email: updatedUser.email,
         role: updatedUser.role as any,
-        name: updatedUser.name || (updatedUser.role === "ADMIN" ? "Administrator" : "Student"),
+        name: updatedUser.name || (isPlatformStaffRole(updatedUser.role) ? "Administrator" : "Student"),
         status: updatedUser.status as any,
         sessionVersion: updatedUser.sessionVersion,
         sessionId: serverSession.sessionId,
         sessionToken: serverSession.sessionToken,
       });
 
-      const redirectTo = updatedUser.role === "ADMIN" ? "/admin" : "/";
+      const isStaff = isPlatformStaffRole(updatedUser.role);
+      const redirectTo = isStaff ? "/admin" : "/";
 
       const response = NextResponse.json({
         success: true,
@@ -203,11 +228,30 @@ export async function POST(req: Request) {
 
     // 6. Legacy Passcode Fallback (for admin bootstrap or legacy test access)
     if (passcode && typeof passcode === "string") {
+      // Check if Super Admin has already been claimed
+      const superAdminClaimed = await prisma.user.findFirst({
+        where: {
+          role: "SUPER_ADMIN",
+          superAdminClaimedAt: { not: null },
+        },
+      });
+
       const verification = await verifyPasscode(passcode);
       if (!verification) {
         return NextResponse.json(
           { error: "Incorrect email/password or passcode." },
           { status: 401 }
+        );
+      }
+
+      // If Super Admin has been claimed, completely retire legacy admin passcodes
+      if (verification.role === "ADMIN" && superAdminClaimed) {
+        return NextResponse.json(
+          {
+            error: "Legacy admin passcode access has been permanently retired. Please sign in with your Super Admin credentials and two-factor authentication.",
+            code: "LEGACY_ADMIN_PASSCODE_RETIRED",
+          },
+          { status: 403 }
         );
       }
 
@@ -239,12 +283,12 @@ export async function POST(req: Request) {
         userId: updatedUser.id,
         email: updatedUser.email,
         role: verification.role,
-        name: updatedUser.name || (verification.role === "ADMIN" ? "Administrator" : "Student"),
+        name: updatedUser.name || (isPlatformStaffRole(verification.role) ? "Administrator" : "Student"),
         status: updatedUser.status as any,
         sessionVersion: updatedUser.sessionVersion,
       });
 
-      const redirectTo = verification.role === "ADMIN" ? "/admin" : "/";
+      const redirectTo = isPlatformStaffRole(verification.role) ? "/admin" : "/";
 
       return NextResponse.json({
         success: true,

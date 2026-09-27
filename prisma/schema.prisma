@@ -27,11 +27,16 @@ model User {
   suspendedAt            DateTime?
   suspendedByAdminId     String?
 
-  // Administrator MFA
+  // Administrator MFA & Super Admin Claim
   mfaEnabled             Boolean      @default(false)
   mfaSecret              String?
   mfaPendingSecret       String?
   mfaType                String?
+  mfaRecoveryCodes       String?      // JSON array of bcrypt-hashed single-use recovery codes
+  superAdminClaimedAt    DateTime?
+  ownerClaimTokenHash    String?      @unique
+  ownerClaimPendingEmail String?
+  ownerClaimExpiresAt    DateTime?
 
   // Membership configuration
   membershipType         String       @default("NONE") // "NONE", "NORMAL", "UNLIMITED"
@@ -78,6 +83,12 @@ model User {
   referralsSent          Referral[]   @relation("ReferralsSent")
   referralReceived       Referral?    @relation("ReferralReceived")
   rewardRedemptions      RewardRedemption[]
+  staffOverrides         StaffPermissionOverride[]
+  supportConversations   SupportConversation[]
+  assignedSupportTickets SupportConversation[]      @relation("StaffAssignedTickets")
+  supportMessages        SupportMessage[]
+  featureOverrides       FeatureOverride[]
+  createdInvitations     PlatformInvitation[]       @relation("StaffInviter")
 }
 
 model Course {
@@ -562,6 +573,129 @@ model UserSession {
   @@index([revokedAt])
   @@index([expiresAt])
 }
+
+// ------------------------------------------------------------------------------
+// PLATFORM STAFF, PERMISSIONS, SUPPORT & FEATURE CONTROL MODELS
+// ------------------------------------------------------------------------------
+
+model RolePermission {
+  id         String   @id @default(cuid())
+  role       String   // "PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT"
+  permission String   // e.g. "users.view", "payments.verify"
+  enabled    Boolean  @default(true)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([role, permission])
+  @@index([role])
+}
+
+model StaffPermissionOverride {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission       String   // e.g. "wallet.adjust"
+  effect           String   // "ALLOW" or "DENY"
+  reason           String?
+  createdByAdminId String?
+  updatedAt        DateTime @updatedAt
+
+  @@unique([userId, permission])
+  @@index([userId])
+}
+
+model PlatformInvitation {
+  id               String    @id @default(cuid())
+  email            String
+  role             String    // "PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT" (NEVER SUPER_ADMIN)
+  tokenHash        String    @unique
+  note             String?
+  invitedByAdminId String
+  inviter          User      @relation("StaffInviter", fields: [invitedByAdminId], references: [id], onDelete: Cascade)
+  status           String    @default("PENDING") // "PENDING", "ACCEPTED", "REVOKED", "EXPIRED"
+  expiresAt        DateTime
+  acceptedAt       DateTime?
+  acceptedByUserId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([email])
+  @@index([tokenHash])
+  @@index([status])
+}
+
+model SupportConversation {
+  id                String           @id @default(cuid())
+  userId            String
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject           String
+  category          String           // "ACCOUNT", "COURSE_VIDEO", "PAYMENT", "WALLET", "SUBSCRIPTION", "TECHNICAL", "OTHER"
+  status            String           @default("OPEN") // "OPEN", "WAITING_FOR_USER", "WAITING_FOR_SUPPORT", "RESOLVED", "CLOSED"
+  priority          String           @default("NORMAL")
+  assignedToStaffId String?
+  assignedStaff     User?            @relation("StaffAssignedTickets", fields: [assignedToStaffId], references: [id], onDelete: SetNull)
+  relatedOrderId    String?
+  relatedPaymentId  String?
+  relatedCourseId   String?
+  resolvedAt        DateTime?
+  resolvedByStaffId String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  messages          SupportMessage[]
+
+  @@index([userId])
+  @@index([assignedToStaffId])
+  @@index([status])
+  @@index([category])
+  @@index([createdAt])
+}
+
+model SupportMessage {
+  id             String              @id @default(cuid())
+  conversationId String
+  conversation   SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User                @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  senderType     String              @default("USER") // "USER" or "STAFF"
+  body           String
+  isInternalNote Boolean             @default(false)
+  createdAt      DateTime            @default(now())
+
+  @@index([conversationId])
+  @@index([senderId])
+  @@index([createdAt])
+}
+
+model FeatureDefinition {
+  key              String            @id
+  name             String
+  description      String?
+  enabled          Boolean           @default(true)
+  isKillSwitch     Boolean           @default(false)
+  killReason       String?
+  updatedByAdminId String?
+  updatedAt        DateTime          @updatedAt
+
+  overrides        FeatureOverride[]
+}
+
+model FeatureOverride {
+  id         String            @id @default(cuid())
+  featureKey String
+  feature    FeatureDefinition @relation(fields: [featureKey], references: [key], onDelete: Cascade)
+  userId     String
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled    Boolean           @default(true)
+  reason     String?
+  expiresAt  DateTime?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  @@unique([featureKey, userId])
+  @@index([userId])
+  @@index([featureKey])
+}
+
 
 
 

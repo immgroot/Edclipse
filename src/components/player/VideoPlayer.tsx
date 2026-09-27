@@ -617,19 +617,19 @@ export function VideoPlayer({
         <button
           type="button"
           onClick={toggleFullscreen}
-          className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-700/60 shadow-lg backdrop-blur-md text-[11px] font-medium transition-all active:scale-95 cursor-pointer"
+          className="flex items-center justify-center p-1.5 sm:px-3 sm:py-1 rounded-full bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-700/60 shadow-lg backdrop-blur-md text-[11px] font-medium transition-all active:scale-95 cursor-pointer"
           title={isFullscreen ? "Exit Fullscreen (F)" : "Enter Fullscreen (F)"}
           aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
         >
           {isFullscreen ? (
             <>
               <Minimize className="w-3.5 h-3.5 text-zinc-200" />
-              <span className="hidden sm:inline">Exit Fullscreen</span>
+              <span className="hidden sm:inline sm:ml-1.5">Exit Fullscreen</span>
             </>
           ) : (
             <>
               <Maximize className="w-3.5 h-3.5 text-zinc-200" />
-              <span className="hidden sm:inline">Fullscreen</span>
+              <span className="hidden sm:inline sm:ml-1.5">Fullscreen</span>
             </>
           )}
         </button>
@@ -683,6 +683,18 @@ export function VideoPlayer({
           <div
             className="absolute top-0 right-0 w-14 sm:w-16 h-12 sm:h-14 z-20 pointer-events-auto bg-transparent cursor-default select-none"
             onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onTouchStart={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onTouchEnd={(e) => {
               e.preventDefault();
               e.stopPropagation();
             }}

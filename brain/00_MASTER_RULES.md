@@ -108,3 +108,27 @@ This document establishes the inviolable architectural, security, and operationa
     - Inactive members are strictly labeled "Free Tier" (plan name: "None (Free Tier)"), never falsely presented as "Standard Membership".
     - 24-Hour Trial status reflects available (0/1 used), active (1/1 used with exact countdown timer), or consumed (1/1 used, expired).
 
+20. **Platform Staff System & Inviolable Exactly-One Super Admin Invariant**:
+    - There is EXACTLY ONE `SUPER_ADMIN` on the Edclipse platform.
+    - Database engine-level invariant: PostgreSQL partial unique index `unique_super_admin_idx` on `"User"("role") WHERE "role" = 'SUPER_ADMIN'`.
+    - No second Super Admin can ever be invited, created, promoted, or assigned.
+    - Platform Staff roles: `SUPER_ADMIN` (root platform owner), `PLATFORM_ADMIN` (course curriculum & content), `BILLING_ADMIN` (wallet ledger, payments & top-ups), `SUPPORT_AGENT` (student support & tickets).
+    - Owner-only capabilities (`staff.assign_super_admin`, `owner.change_email`, `security.master_bypass`, `audit.purge`) are strictly locked to the Super Admin account and cannot be delegated or enabled for any lower role.
+    - Legacy admin bootstrap passcodes are permanently retired once Super Admin claim is completed.
+    - Super Admin security requires verified mailbox ownership, strong password, TOTP 2FA, and 10 single-use recovery codes.
+
+21. **Staff Permission Registry & 3-State Overrides**:
+    - Centralized permission registry defines 39 granular platform permissions across 10 functional categories.
+    - Role defaults can be edited dynamically by the Super Admin (`RolePermission`).
+    - Individual staff overrides (`StaffPermissionOverride`) support 3 states: `ALLOW`, `DENY`, and `DEFAULT`. Overrides take precedence over role defaults, while owner-only permissions remain strictly locked.
+
+22. **Feature Flags & Emergency Circuit Breakers**:
+    - Server-authoritative feature definitions (`FeatureDefinition`) support global toggles and individual user beta overrides (`FeatureOverride`).
+    - Emergency Kill Switch (`isKillSwitch: true`) takes absolute precedence over all global and user settings, immediately dropping access in the event of upstream outages or security incidents.
+
+23. **First-Party Support Desk & IDOR Isolation**:
+    - Integrated support ticketing system (`SupportConversation`, `SupportMessage`) with thread-based communication.
+    - Strict IDOR authorization: students can only access their own tickets; staff access requires explicit platform permissions (`support.view`, `support.reply`, `support.resolve`, `support.assign`).
+    - Discord community support link is maintained alongside first-party tickets.
+
+

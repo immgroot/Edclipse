@@ -16,6 +16,12 @@ This document details the administrative console pages, tools, modals, and manag
 | `/admin/content` | `src/app/admin/content/page.tsx` | Multi-section curriculum tree editor, lecture video config, attachments |
 | `/admin/progress`| `src/app/admin/progress/page.tsx`| Cross-course learner progress reports and completion stats |
 | `/admin/settings`| `src/app/admin/settings/page.tsx`| Environment variables, passcodes, and system diagnostics |
+| `/admin/platform-team` | `src/app/admin/platform-team/page.tsx` | Platform staff directory, role permissions matrix, and 3-state overrides |
+| `/admin/support` | `src/app/admin/support/page.tsx` | Staff support center, ticket queues, triage, and conversation threads |
+| `/admin/features` | `src/app/admin/features/page.tsx` | Feature control center, runtime switches, and emergency kill switches |
+| `/admin/claim-owner` | `src/app/admin/claim-owner/page.tsx` | Guided 3-step Super Admin one-time Owner Claim wizard |
+| `/invite/accept` | `src/app/invite/accept/page.tsx` | Single-use staff invitation acceptance & credential setup |
+| `/support` | `src/app/support/page.tsx` | Student conversational support desk and ticket thread hub |
 
 ---
 
@@ -63,3 +69,27 @@ This document details the administrative console pages, tools, modals, and manag
   - External reference / receipt number.
   - Access duration in days (default 90).
   - Submitting automatically creates a `VERIFIED` payment and auto-grants `PAID` course access without touching the student's free allowance.
+
+### 2.4 Staff & Permissions Management (`/admin/platform-team`)
+- **Staff Directory Tab**: Lists platform staff with role badges (`SUPER_ADMIN`, `PLATFORM_ADMIN`, `BILLING_ADMIN`, `SUPPORT_AGENT`), active status, last login, and count of overrides.
+- **Role Permissions Matrix Tab**: Accessible to Super Admin to toggle default role permissions across 39 registry capabilities. Displays locked indicator for Owner-Only permissions.
+- **3-State Overrides Modal**: Allows Super Admin to configure individual staff overrides with `ALLOW`, `DENY`, or `DEFAULT`.
+- **Invitations Tab & Modal**: Generates cryptographic single-use 48-hour invitation links.
+
+### 2.5 Staff Support Center (`/admin/support`)
+- **Triage & Queue Filtering**: Filters by status (`Waiting on Staff`, `Waiting on Student`, `Resolved`, `Closed`), priority (`Urgent`, `High`, `Normal`, `Low`), and assignment (`Me`, `Unassigned`, `All`).
+- **Interactive Conversation Thread**: Back-and-forth chat history with student metadata badge.
+- **Assignment & Resolution**: Staff can assign tickets or mark as resolved/closed.
+
+### 2.6 Feature Controls & Circuit Breakers (`/admin/features`)
+- **Global Toggles**: Enable or disable modules dynamically at runtime.
+- **Emergency Circuit Breaker**: Trip kill switch during upstream provider incidents to immediately drop feature globally.
+- **Search & Categories**: Instant filter across player, billing, support, and authentication modules.
+
+### 2.7 Super Admin Owner Claim (`/admin/claim-owner`)
+- **Guided 3-Step Wizard**:
+  1. Real owner email verification (6-digit OTP code, 15m expiration).
+  2. Setting strong new password + TOTP 2FA QR code scan & verification.
+  3. One-time display of 10 single-use recovery codes with copy and `.txt` download options.
+- **Security Lock**: Permanently disables legacy bootstrap passcodes upon completion and activates the database partial unique index.
+

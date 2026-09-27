@@ -1,6 +1,16 @@
-export type UserRole = "STUDENT" | "ADMIN";
+export type PlatformStaffRole = "SUPER_ADMIN" | "PLATFORM_ADMIN" | "BILLING_ADMIN" | "SUPPORT_AGENT";
+export type UserRole = "STUDENT" | "ADMIN" | PlatformStaffRole;
 export type AccountStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "REJECTED";
 export type MembershipType = "NORMAL" | "UNLIMITED";
+
+export function isPlatformStaffRole(role?: string | null): boolean {
+  if (!role) return false;
+  return role === "ADMIN" || role === "SUPER_ADMIN" || role === "PLATFORM_ADMIN" || role === "BILLING_ADMIN" || role === "SUPPORT_AGENT";
+}
+
+export function isSuperAdmin(role?: string | null): boolean {
+  return role === "SUPER_ADMIN";
+}
 
 export interface SessionUser {
   userId: string;

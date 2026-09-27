@@ -142,3 +142,53 @@ Administrators curate the platform's self-service knowledge base:
   - Edit existing FAQ with instant live preview.
   - Delete obsolete FAQs with confirmation modal.
 
+---
+
+## 7. Platform Staff & Super Admin Owner Claim (`/admin/platform-team`, `/admin/claim-owner`)
+
+### 7.1 Single Super Admin Owner Claim
+- **One-Time Bootstrap Transition**: Replaces default/legacy admin credentials with an authoritative owner verification flow.
+- **Verification Flow**:
+  1. Mailbox verification with a 6-digit cryptographic code valid for 15 minutes.
+  2. Setting a strong new password (minimum 8 characters).
+  3. Mandatory setup of RFC 6238 TOTP two-factor authentication.
+  4. Generation and display of 10 single-use recovery codes (`XXXX-XXXX` format).
+- **Security Invariant**: Once claimed, legacy bootstrap passcodes are permanently disabled.
+- **Database Guarantee**: Partial unique index `unique_super_admin_idx` prevents duplicate Super Admin creation under any condition.
+
+### 7.2 Staff Invitations (`/admin/platform-team`)
+- Single-use, 48-hour cryptographically hashed invitation tokens.
+- Role restricted to `PLATFORM_ADMIN`, `BILLING_ADMIN`, or `SUPPORT_AGENT`. Super Admin cannot be created or invited.
+- Recipient accepts via `/invite/accept?token=...`, sets credentials and optional MFA, immediately activating as platform staff.
+
+---
+
+## 8. Role Permissions Matrix & Staff Overrides
+
+### 8.1 Centralized Permission Registry
+- Defines 39 permissions across 10 functional domains.
+- Locked Owner-Only capabilities (`staff.assign_super_admin`, `owner.change_email`, `security.master_bypass`, `audit.purge`) cannot be enabled for lower roles.
+
+### 8.2 Dynamic Role Defaults & Individual Overrides
+- Super Admin can configure baseline role defaults via `/admin/platform-team`.
+- Individual staff members can receive 3-state overrides (`ALLOW`, `DENY`, or `DEFAULT`).
+- Overrides take immediate effect via `sessionVersion` increments.
+
+---
+
+## 9. First-Party Support Desk (`/admin/support` & `/support`)
+
+- Integrated ticketing and conversational support hub.
+- Filter queues by Status (`Waiting on Staff`, `Waiting on Student`, `Resolved`, `Closed`), Priority, and Staff Assignment.
+- Strict IDOR isolation: students only see their own tickets; staff require `support.view` or `support.resolve`.
+- External Discord community links maintained alongside first-party tickets.
+
+---
+
+## 10. Feature Control Center & Circuit Breakers (`/admin/features`)
+
+- Authoritative runtime toggles for platform modules (`feature.custom_player`, `feature.google_drive`, `feature.bunny_stream`, `feature.notes`, etc.).
+- **Emergency Kill Switch**: Instantly trips circuit breakers across all clients during outages, superseding all global states and beta overrides.
+- **User Beta Overrides**: Allows granular enablement for specific learner IDs with optional expiration dates.
+
+

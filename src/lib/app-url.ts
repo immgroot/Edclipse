@@ -96,3 +96,12 @@ export function getLoginUrl(redirectTo?: string): string {
 export function getPasswordResetUrl(rawToken: string): string {
   return buildAppUrl("/reset-password", { token: rawToken });
 }
+
+/**
+ * Generates staff invitation acceptance URL for a given token.
+ * Output: ${APP_URL}/invite/accept?token=${token}
+ */
+export function getInvitationUrl(rawToken: string): string {
+  return buildAppUrl("/invite/accept", { token: rawToken });
+}
+

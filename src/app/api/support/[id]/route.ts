@@ -1,0 +1,152 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { requireActiveUser } from "@/lib/auth-server";
+import { isPlatformStaffRole } from "@/lib/types";
+import { hasPlatformPermission } from "@/lib/permissions/service";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await props.params;
+    const { user, error } = await requireActiveUser();
+    if (error || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const conversation = await prisma.supportConversation.findUnique({
+      where: { id },
+      include: {
+        user: {
+          select: { id: true, name: true, email: true },
+        },
+        assignedStaff: {
+          select: { id: true, name: true, email: true, role: true },
+        },
+        messages: {
+          orderBy: { createdAt: "asc" },
+          include: {
+            sender: {
+              select: { id: true, name: true, email: true, role: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!conversation) {
+      return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
+    }
+
+    // IDOR Authorization Check
+    const isAuthor = conversation.userId === user.id;
+    let isAuthorizedStaff = false;
+
+    if (!isAuthor && isPlatformStaffRole(user.role)) {
+      isAuthorizedStaff =
+        (await hasPlatformPermission(user.id, "support.view")) ||
+        (await hasPlatformPermission(user.id, "support.resolve"));
+    }
+
+    if (!isAuthor && !isAuthorizedStaff) {
+      return NextResponse.json({ error: "Access denied to this ticket" }, { status: 403 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      conversation: {
+        ...conversation,
+        messages: conversation.messages.map((m) => ({
+          id: m.id,
+          content: m.body,
+          body: m.body,
+          senderRole: m.senderType === "STAFF" ? "STAFF" : "STUDENT",
+          senderType: m.senderType,
+          createdAt: m.createdAt.toISOString(),
+          sender: m.sender,
+        })),
+      },
+    });
+  } catch (err: any) {
+    console.error("[Get Support Ticket Messages Error]:", err);
+    return NextResponse.json({ error: "Failed to load ticket messages" }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await props.params;
+    const { user, error } = await requireActiveUser();
+    if (error || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const conversation = await prisma.supportConversation.findUnique({
+      where: { id },
+    });
+
+    if (!conversation) {
+      return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
+    }
+
+    const isAuthor = conversation.userId === user.id;
+    let isAuthorizedStaff = false;
+
+    if (!isAuthor && isPlatformStaffRole(user.role)) {
+      isAuthorizedStaff = await hasPlatformPermission(user.id, "support.reply");
+    }
+
+    if (!isAuthor && !isAuthorizedStaff) {
+      return NextResponse.json({ error: "Access denied to this ticket" }, { status: 403 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const { content } = body;
+
+    if (!content || typeof content !== "string" || !content.trim()) {
+      return NextResponse.json({ error: "Message content is required" }, { status: 400 });
+    }
+
+    const senderType = isAuthor ? "USER" : "STAFF";
+    const nextStatus = isAuthor ? "WAITING_FOR_SUPPORT" : "WAITING_FOR_USER";
+
+    const [newMessage] = await prisma.$transaction([
+      prisma.supportMessage.create({
+        data: {
+          conversationId: id,
+          senderId: user.id,
+          senderType,
+          body: content.trim(),
+        },
+        include: {
+          sender: {
+            select: { id: true, name: true, email: true, role: true },
+          },
+        },
+      }),
+      prisma.supportConversation.update({
+        where: { id },
+        data: {
+          status: conversation.status === "CLOSED" ? "OPEN" : nextStatus,
+          updatedAt: new Date(),
+        },
+      }),
+    ]);
+
+    return NextResponse.json({
+      success: true,
+      message: {
+        id: newMessage.id,
+        content: newMessage.body,
+        body: newMessage.body,
+        senderRole: newMessage.senderType === "STAFF" ? "STAFF" : "STUDENT",
+        senderType: newMessage.senderType,
+        createdAt: newMessage.createdAt.toISOString(),
+        sender: newMessage.sender,
+      },
+    });
+  } catch (err: any) {
+    console.error("[Post Support Message Error]:", err);
+    return NextResponse.json({ error: "Failed to send message" }, { status: 500 });
+  }
+}

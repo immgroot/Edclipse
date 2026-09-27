@@ -192,7 +192,7 @@ export async function requireActiveUser(): Promise<{
 }
 
 /**
- * Enforces administrator role and active account status
+ * Enforces platform staff role and active account status
  */
 export async function requireAdmin(): Promise<{
   user: any | null;
@@ -203,8 +203,28 @@ export async function requireAdmin(): Promise<{
     return { user: null, error: error || "UNAUTHENTICATED" };
   }
 
-  if (user.role !== "ADMIN") {
+  const { isPlatformStaffRole } = await import("./types");
+  if (!isPlatformStaffRole(user.role)) {
     return { user: null, error: "FORBIDDEN" };
+  }
+
+  return { user };
+}
+
+/**
+ * Enforces unique Super Admin role and active account status
+ */
+export async function requireSuperAdmin(): Promise<{
+  user: any | null;
+  error?: string;
+}> {
+  const { user, error } = await requireActiveUser();
+  if (error || !user) {
+    return { user: null, error: error || "UNAUTHENTICATED" };
+  }
+
+  if (user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") {
+    return { user: null, error: "FORBIDDEN_SUPER_ADMIN_REQUIRED" };
   }
 
   return { user };
@@ -249,8 +269,8 @@ export async function checkCourseEntitlement(
   reason?: "NOT_ENROLLED" | "EXPIRED" | "REVOKED" | "COURSE_NOT_FOUND";
   enrollment?: any;
 }> {
-  // Administrators have universal access
-  if (userRole === "ADMIN") {
+  // Administrators and Platform Staff have universal preview access
+  if (userRole === "ADMIN" || userRole === "SUPER_ADMIN" || userRole === "PLATFORM_ADMIN") {
     return { hasAccess: true };
   }
 

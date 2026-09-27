@@ -84,4 +84,5 @@ export const RATE_LIMIT_CONFIGS = {
   adminMutation: { windowMs: 60 * 1000, max: 60 },    // 60 admin actions per minute
   mediaStream: { windowMs: 60 * 1000, max: 300 },     // 300 chunks per minute (generous for range streaming)
   mfa: { windowMs: 60 * 1000, max: 5 },               // 5 MFA verification attempts per minute
+  general: { windowMs: 60 * 1000, max: 60 },           // 60 requests per minute
 };

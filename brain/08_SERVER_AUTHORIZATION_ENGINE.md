@@ -57,7 +57,7 @@ export async function requireAdmin(): Promise<{
 }>
 ```
 - Calls `requireActiveUser()`.
-- Validates `user.role === "ADMIN"`. Returns `FORBIDDEN` if student.
+- Validates `user.role` is one of the platform staff roles (`SUPER_ADMIN`, `ADMIN`, `PLATFORM_ADMIN`, `BILLING_ADMIN`, `SUPPORT_AGENT`). Returns `FORBIDDEN` if student.
 
 ### 2.4 `checkCourseEntitlement()`
 ```typescript
@@ -71,7 +71,7 @@ export async function checkCourseEntitlement(
   enrollment?: Enrollment;
 }>
 ```
-- Universal admin bypass: Returns `hasAccess: true` if `userRole === "ADMIN"`.
+- Universal staff preview: Returns `hasAccess: true` if `userRole === "SUPER_ADMIN" || userRole === "ADMIN" || userRole === "PLATFORM_ADMIN"`.
 - Checks `prisma.enrollment.findUnique({ where: { userId_courseId: { userId, courseId } } })`.
 - Validates `enrollment.status === "ACTIVE"` and (`enrollment.isUnlimited === true` OR `enrollment.expiresAt > now()`).
 
@@ -116,3 +116,27 @@ export async function createAuditLog(
 ): Promise<void>
 ```
 - Records structured security and administrative actions in the `AuditLog` table.
+
+---
+
+## 3. Granular Platform Permissions Engine (`src/lib/permissions/service.ts`)
+
+### 3.1 Permission Resolution Pipeline
+1. **Super Admin Bypass**: If `user.role === "SUPER_ADMIN"`, all 39 platform permissions are granted automatically (`hasPlatformPermission` returns `true`).
+2. **Owner-Only Guard**: Permissions in `OWNER_ONLY_PERMISSIONS` (`staff.assign_super_admin`, `owner.change_email`, `security.master_bypass`, `audit.purge`) can **never** be assigned or overridden to any non-Super Admin role.
+3. **Staff Member Override Check**: Queries `StaffPermissionOverride` for `(userId, permission)`.
+   - If `override === "ALLOW"`, access is granted.
+   - If `override === "DENY"`, access is denied (`false`).
+   - If `override === "DEFAULT"` or record does not exist, fall through to role defaults.
+4. **Role Permission Default**: Queries `RolePermission` for `(user.role, permission)`.
+   - If a custom row exists in the database, its `enabled` boolean value is used.
+   - If not found in the database, the hardcoded fallback from `DEFAULT_ROLE_PERMISSIONS` is applied.
+
+### 3.2 Staff Guards
+- `requireStaffPermission(permission: PlatformPermission)`:
+  Authenticates caller, verifies active status and staff role, resolves permission via the pipeline, and returns `403 FORBIDDEN` if unauthorized.
+- `requireSuperAdmin()`:
+  Authenticates caller and asserts `user.role === "SUPER_ADMIN"`.
+- `assertNoSuperAdminConflict()`:
+  Ensures no existing active `SUPER_ADMIN` is present before completing owner claims or role upgrades.
+

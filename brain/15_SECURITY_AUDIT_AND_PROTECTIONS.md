@@ -112,3 +112,26 @@ EDCLIPSE employs a defense-in-depth security model designed specifically for pri
    - Rotate `SESSION_SECRET` in environment variables if secret exposure occurs (instantly expires all sessions).
    - Rotate `RESEND_API_KEY` in Resend dashboard and environment variables.
    - Update `DATABASE_URL` via Neon console.
+
+---
+
+## 4. Platform Staff, Super Admin & Permissions Security Architecture
+
+1. **Database-Level Single Super Admin Invariant**:
+   - Enforced by PostgreSQL engine via partial unique index:
+     `CREATE UNIQUE INDEX "unique_super_admin_idx" ON "User"("role") WHERE "role" = 'SUPER_ADMIN';`
+   - Guarantees zero possibility of parallel or duplicate Super Admin creation under race conditions, API tampering, or bugs.
+2. **Locked Owner-Only Capabilities**:
+   - Permissions `staff.assign_super_admin`, `owner.change_email`, `security.master_bypass`, and `audit.purge` are strictly marked `isOwnerOnly: true`.
+   - The permissions engine ignores any individual override or role default attempting to grant owner-only permissions to lower staff.
+3. **Legacy Bootstrap Passcode Invalidation**:
+   - As soon as the Super Admin account is claimed (`superAdminClaimedAt !== null`), legacy admin bootstrap passcodes are permanently rejected (`403 Forbidden`).
+4. **Single-Use Recovery Code Vault**:
+   - Ten `XXXX-XXXX` cryptographically random codes are generated upon claim.
+   - Stored as salted bcrypt hashes in `mfaRecoveryCodes`.
+   - Consumption algorithm: Matches input code via constant-time comparison, atomically removes the matched hash from the user record, and records an immutable audit log. Re-use attempts strictly fail.
+5. **IDOR Isolation in Support Desk**:
+   - `/api/support/[id]` verifies `conversation.userId === user.id`. Non-authors are blocked unless possessing staff authorization (`support.view` or `support.resolve`).
+6. **Feature Circuit Breakers**:
+   - When `isKillSwitch: true`, feature access is rejected globally regardless of user role, subscription tier, or beta overrides.
+

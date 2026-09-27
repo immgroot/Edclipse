@@ -237,3 +237,87 @@ export async function sendPasswordResetEmail({
 
   return await sendEmail({ to: email, subject, html, text });
 }
+
+/**
+ * 6. Super Admin Owner Claim Code Email
+ */
+export async function sendOwnerClaimCodeEmail({
+  email,
+  code,
+}: {
+  email: string;
+  code: string;
+}) {
+  const subject = `${code} is your Edclipse Platform Owner Verification Code`;
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; background-color: #09090b; color: #f4f4f5; border-radius: 16px; border: 1px solid #27272a;">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <h1 style="color: #ffffff; font-size: 20px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin: 0;">EDCLIPSE</h1>
+        <p style="color: #a1a1aa; font-size: 12px; margin-top: 4px;">Platform Security & Super Admin Claim</p>
+      </div>
+
+      <div style="background-color: #18181b; padding: 24px; border-radius: 12px; border: 1px solid #27272a; margin-bottom: 24px;">
+        <h2 style="color: #ffffff; font-size: 16px; font-weight: 600; margin-top: 0;">Super Admin Identity Verification</h2>
+        <p style="color: #d4d4d8; font-size: 14px; line-height: 1.6;">You are initiating the one-time Super Admin claim to take full root ownership of Edclipse. Use the verification code below to verify your email address:</p>
+        
+        <div style="text-align: center; margin: 28px 0;">
+          <div style="display: inline-block; background-color: #09090b; border: 2px dashed #7c3aed; border-radius: 12px; padding: 14px 28px; font-family: monospace; font-size: 32px; font-weight: 700; letter-spacing: 6px; color: #a78bfa;">
+            ${code}
+          </div>
+        </div>
+
+        <p style="color: #71717a; font-size: 12px; line-height: 1.5; margin-bottom: 0;">
+          This code is valid for 15 minutes. If you did not initiate this claim, contact your system administrator immediately.
+        </p>
+      </div>
+    </div>
+  `;
+
+  const text = `Your Edclipse Super Admin verification code is: ${code}\n\nValid for 15 minutes.\n\nEdclipse.`;
+  return await sendEmail({ to: email, subject, html, text });
+}
+
+/**
+ * 7. Staff Invitation Email
+ */
+export async function sendStaffInvitationEmail({
+  email,
+  inviterName,
+  role,
+  acceptUrl,
+}: {
+  email: string;
+  inviterName: string;
+  role: string;
+  acceptUrl: string;
+}) {
+  const roleDisplay = role.replace(/_/g, " ");
+  const subject = `You've been invited to join Edclipse Platform Staff (${roleDisplay})`;
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; background-color: #09090b; color: #f4f4f5; border-radius: 16px; border: 1px solid #27272a;">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <h1 style="color: #ffffff; font-size: 20px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin: 0;">EDCLIPSE</h1>
+        <p style="color: #a1a1aa; font-size: 12px; margin-top: 4px;">Staff Invitation</p>
+      </div>
+
+      <div style="background-color: #18181b; padding: 24px; border-radius: 12px; border: 1px solid #27272a; margin-bottom: 24px;">
+        <h2 style="color: #ffffff; font-size: 16px; font-weight: 600; margin-top: 0;">Join the Team</h2>
+        <p style="color: #d4d4d8; font-size: 14px; line-height: 1.6;">${inviterName} has invited you to join the Edclipse platform staff team as a <strong>${roleDisplay}</strong>.</p>
+        
+        <div style="text-align: center; margin: 28px 0;">
+          <a href="${acceptUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block;">
+            Accept Invitation & Setup Account
+          </a>
+        </div>
+
+        <p style="color: #71717a; font-size: 12px; line-height: 1.5; margin-bottom: 0;">
+          This invitation is single-use and will expire in 48 hours.
+        </p>
+      </div>
+    </div>
+  `;
+
+  const text = `${inviterName} has invited you to join Edclipse staff as ${roleDisplay}.\n\nAccept your invitation here:\n${acceptUrl}\n\nThis invitation expires in 48 hours.`;
+  return await sendEmail({ to: email, subject, html, text });
+}
+

@@ -190,3 +190,43 @@ Tracks referral attribution and anti-abuse qualification status.
 #### 2.9.5 Reward
 Redeemable reward items in the student loyalty catalog.
 - `id`, `name`, `description`, `badge`, `costPoints`, `rewardType` (`FREE_SUBSCRIPTION`, `BONUS_COURSE_ALLOWANCE`), `value`, `status` (`ACTIVE`, `INACTIVE`), timestamps.
+
+---
+
+### 2.10 Platform Staff, Permissions, Support & Feature Control
+
+#### 2.10.1 Super Admin Invariant & User Security Fields
+- **Partial Unique Index**: `CREATE UNIQUE INDEX "unique_super_admin_idx" ON "User"("role") WHERE "role" = 'SUPER_ADMIN';` guarantees exactly one root owner at the database engine level.
+- **User Extended Security Fields**:
+  - `mfaRecoveryCodes`: JSON array of bcrypt-hashed single-use recovery codes.
+  - `superAdminClaimedAt`: Timestamp of root owner claim completion.
+  - `ownerClaimPendingEmail`: Unconfirmed real owner email during one-time migration.
+  - `ownerClaimTokenHash`: Bcrypt hash of 6-digit email confirmation code.
+  - `ownerClaimExpiresAt`: 15-minute expiration timestamp for claim OTP.
+
+#### 2.10.2 RolePermission
+Dynamic defaults per platform role (`PLATFORM_ADMIN`, `BILLING_ADMIN`, `SUPPORT_AGENT`).
+- `id`, `role`, `permission`, `enabled`, `updatedAt`.
+- Unique constraint: `@@unique([role, permission])`.
+
+#### 2.10.3 StaffPermissionOverride
+Staff-specific overrides with 3-state resolution (`ALLOW`, `DENY`, or row deletion for `DEFAULT`).
+- `id`, `userId`, `permission`, `effect` (`ALLOW`, `DENY`), `reason`, `createdByAdminId`, `updatedAt`.
+- Unique constraint: `@@unique([userId, permission])`.
+- Invariant: Owner-only permissions can never be granted via overrides.
+
+#### 2.10.4 PlatformInvitation
+Cryptographic single-use invitations for lower staff tiers.
+- `id`, `email`, `role` (NEVER `SUPER_ADMIN`), `tokenHash` (`@unique`), `note`, `invitedByAdminId`, `status` (`PENDING`, `ACCEPTED`, `REVOKED`), `expiresAt` (48 hours), `acceptedAt`, `acceptedByUserId`, timestamps.
+
+#### 2.10.5 SupportConversation & SupportMessage
+First-party support ticketing desk.
+- **SupportConversation**: `id`, `userId`, `subject`, `category` (`ACCOUNT`, `COURSE_VIDEO`, `PAYMENT`, `WALLET`, `SUBSCRIPTION`, `TECHNICAL`, `OTHER`), `status` (`OPEN`, `WAITING_FOR_USER`, `WAITING_FOR_SUPPORT`, `RESOLVED`, `CLOSED`), `priority` (`LOW`, `NORMAL`, `HIGH`, `URGENT`), `assignedToStaffId`, `relatedOrderId`, `relatedPaymentId`, `relatedCourseId`, `resolvedAt`, `resolvedByStaffId`, timestamps.
+- **SupportMessage**: `id`, `conversationId`, `senderId`, `senderType` (`USER`, `STAFF`), `body`, `isInternalNote`, `createdAt`.
+
+#### 2.10.6 FeatureDefinition & FeatureOverride
+Server-authoritative runtime feature flags and emergency circuit breakers.
+- **FeatureDefinition**: `key` (`@id`), `name`, `description`, `enabled`, `isKillSwitch` (emergency circuit breaker), `killReason`, `updatedByAdminId`, `updatedAt`.
+- **FeatureOverride**: `id`, `featureKey`, `userId`, `enabled`, `reason`, `expiresAt`, timestamps.
+- Unique constraint: `@@unique([featureKey, userId])`.
+

@@ -327,12 +327,65 @@ This document details the key architectural and design decisions, their rational
 
 - **Status**: Accepted
 - **Context**: Students needed quick clarity regarding Free Tier limits, 24-hour trial usage, subscription renewals, wallet payments, course allowance rules, and technical support.
+---
+
+## ADR-026: Single Super Admin Invariant via PostgreSQL Partial Unique Index
+
+- **Status**: Accepted
+- **Context**: A platform owner must be unique. Application-level locks or race conditions during staff promotion could inadvertently create parallel Super Admins.
 - **Decision**:
-  - Create a dedicated `FAQ` model in Prisma with categories (`FREE_TRIAL`, `MEMBERSHIPS`, `COURSES`, `WALLET_AND_PAYMENTS`, `LOYALTY_AND_REFERRALS`, `ACCOUNT_AND_SECURITY`, `TECHNICAL_SUPPORT`).
-  - Pre-seed 36 authoritative FAQs covering common student scenarios.
-  - Implement a public `/faq` page with instant search, category filtering, and direct Discord support CTA.
-  - Implement an admin console at `/admin/faq` allowing full CRUD, publish/draft toggles, and live search.
+  - Enforce single Super Admin invariant at the database engine level using a PostgreSQL partial unique index:
+    `CREATE UNIQUE INDEX "unique_super_admin_idx" ON "User"("role") WHERE "role" = 'SUPER_ADMIN';`
+  - Implement application guard `assertNoSuperAdminConflict(targetUserId)` before any role promotion or claim.
+  - Super Admin is an immutable identity; no second Super Admin can ever be invited, created, promoted, or assigned.
 - **Rationale**:
-  - Drastically reduces administrative support load while providing transparent, authoritative documentation directly inside the application.
+  - Absolute database-level integrity guarantee that survives application race conditions, external scripts, or API tampering.
+
+---
+
+## ADR-027: Staff Permission Hierarchy, Locked Owner-Only Capabilities & 3-State Overrides
+
+- **Status**: Accepted
+- **Context**: Different staff roles require least-privilege scoping without hardcoding inflexible permissions or risking privilege escalation.
+- **Decision**:
+  - Centralize all platform permissions in `src/lib/permissions/registry.ts` (39 granular capabilities across 10 functional domains).
+  - Define platform roles: `SUPER_ADMIN` (all permissions), `PLATFORM_ADMIN` (courses/curriculum), `BILLING_ADMIN` (wallet/payments), `SUPPORT_AGENT` (tickets/support).
+  - Super Admin can configure role defaults (`RolePermission`) and set individual staff overrides (`StaffPermissionOverride`).
+  - Overrides use 3-state resolution: `ALLOW` (grant), `DENY` (revoke), or row deletion for `DEFAULT` (inherit role default).
+  - **Owner-Only Invariant**: Capabilities `staff.assign_super_admin`, `owner.change_email`, `security.master_bypass`, and `audit.purge` are locked to Super Admin and cannot be toggled on for lower roles or overridden.
+- **Rationale**:
+  - Fine-grained administrative delegation with bulletproof protection against privilege escalation.
+
+---
+
+## ADR-028: One-Time Super Admin Owner Claim & Single-Use Recovery Code Vault
+
+- **Status**: Accepted
+- **Context**: Default admin credentials and bootstrap passcodes represented a permanent attack surface.
+- **Decision**:
+  - Implement a guided one-time Owner Claim wizard (`/admin/claim-owner`).
+  - Require 6-digit mailbox verification OTP (15m expiration), new strong password (8+ chars), and mandatory TOTP 2FA.
+  - Issue 10 single-use recovery codes (`XXXX-XXXX`) stored as salted bcrypt hashes in `mfaRecoveryCodes`.
+  - Single-use consumption algorithm: matching codes are verified via constant-time comparison and atomically popped from the stored array upon use.
+  - Invalidate legacy admin bootstrap passcodes permanently upon claim completion (`superAdminClaimedAt !== null`).
+- **Rationale**:
+  - Elevates platform security to enterprise production grade while preserving recovery paths for the true owner.
+
+---
+
+## ADR-029: Runtime Feature Flags & Emergency Circuit Breakers
+
+- **Status**: Accepted
+- **Context**: Isolating experimental features, managing beta rollouts, and mitigating upstream provider outages (e.g. video hosts, email delivery) without requiring code deployments.
+- **Decision**:
+  - Implement `FeatureDefinition` and `FeatureOverride` schema in PostgreSQL with service helpers in `src/lib/features/service.ts`.
+  - Provide an administrative dashboard at `/admin/features`.
+  - Feature resolution hierarchy:
+    1. **Emergency Kill Switch** (`isKillSwitch: true`): Takes absolute precedence, unconditionally denying access globally.
+    2. **User Beta Override**: Allows enabling or disabling for specific learner IDs with optional expiration dates.
+    3. **Global Toggle**: Baseline platform enablement state.
+- **Rationale**:
+  - Operational resilience and instant disaster recovery during third-party dependency outages.
+
 
 

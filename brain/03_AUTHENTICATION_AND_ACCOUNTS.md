@@ -204,3 +204,39 @@ Raw verification and reset tokens are only exposed in the outgoing email link di
 - Post-expiration: `trialUsed: true`, `trialExpiresAt <= now()`, displayed as `1 / 1 used (Expired)`.
 - Re-activation of trial is blocked at the database level (`trialUsed === true -> 400 TRIAL_ALREADY_USED`).
 
+---
+
+## 8. Platform Staff Hierarchy & Super Admin Security
+
+### 8.1 Staff Roles
+In addition to standard `STUDENT` accounts, EDCLIPSE defines an authoritative staff hierarchy:
+1. **`SUPER_ADMIN`**: The single root platform owner. Has inviolable bypass across all platform capabilities, exclusive authority over owner-only permissions (`staff.assign_super_admin`, `owner.change_email`, `security.master_bypass`, `audit.purge`), and controls role permission defaults and staff invitations.
+2. **`PLATFORM_ADMIN`**: Operational lead with comprehensive content, course, user management, and configuration permissions.
+3. **`BILLING_ADMIN`**: Financial controller with wallet ledger adjustment, payment inspection, subscription management, and transaction refund capabilities.
+4. **`SUPPORT_AGENT`**: Frontline student care agent with ticket queue access, student communication, lecture notes review, and progress visibility.
+
+### 8.2 Inviolable Single Super Admin Invariant
+The platform enforces that **EXACTLY ONE** `SUPER_ADMIN` account may exist:
+- **Database Engine Invariant**: Enforced by a partial unique index in PostgreSQL:
+  ```sql
+  CREATE UNIQUE INDEX "unique_super_admin_idx" ON "User"("role") WHERE "role" = 'SUPER_ADMIN';
+  ```
+- **Application Guard**: `assertNoSuperAdminConflict()` in `src/lib/permissions/service.ts` blocks any invitation, role upgrade, or claim attempt if a Super Admin is already active.
+
+### 8.3 One-Time Owner Claim & Migration Flow
+- Initial/unclaimed state: Legacy admin accesses `/admin/claim-owner`.
+- **Step 1 (Email Verification)**: Submits real owner email. Dispatches a 6-digit cryptographic verification code via Resend (`sendOwnerClaimCodeEmail`). Stored as a SHA-256 hash with 15-minute expiration.
+- **Step 2 (Strong Password Reset)**: Enforces $\ge 10$ characters, uppercase, lowercase, numbers, and symbols.
+- **Step 3 (RFC 6238 TOTP MFA Setup)**: Generates a cryptographically secure base32 secret, renders QR code (`otpauth://`), and requires immediate 6-digit TOTP verification.
+- **Completion & Single-Use Recovery Codes**:
+  - Issues 10 cryptographically random, single-use recovery codes (`xxxx-xxxx`).
+  - Stored as SHA-256 hashes in `User.mfaRecoveryCodes`.
+  - Sets `role: "SUPER_ADMIN"`, `superAdminClaimedAt: now()`.
+  - **Permanent Passcode Retirement**: Once `superAdminClaimedAt !== null`, legacy admin passcode fallback authentication in `/api/auth/login` is permanently disabled (`403 Forbidden`).
+
+### 8.4 Single-Use Recovery Code Vault
+- If an admin loses their TOTP authenticator device, they can enter an unused recovery code in the 2FA login challenge.
+- Verified via `verifyAndConsumeRecoveryCode(userId, code)`.
+- The matching code is atomically removed from the database array, preventing replay attacks.
+- If fewer than 3 recovery codes remain, a warning alert prompts the admin to regenerate their recovery codes.
+

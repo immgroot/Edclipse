@@ -106,3 +106,18 @@ All engine-switch buttons have been removed from the video viewport:
   - Standard Embed: `https://iframe.mediadelivery.net/embed/{libraryId}/{videoId}`
   - HLS Stream: `https://{cdnHostname}/{videoId}/playlist.m3u8`
 - **Zero Automatic AI Fees**: Paid AI automatic transcription or translation APIs are never invoked automatically.
+
+---
+
+## 8. Responsive Mobile Optimization & Pop-Out Protections
+
+- **Compact Mobile Fullscreen Island**:
+  - On narrow screens ($< 640\text{px}$), the auto-hiding Fullscreen Island renders as an ultra-compact circular pill button (`p-1.5 sm:px-3 sm:py-1 rounded-full`).
+  - Text label is hidden on mobile (`hidden sm:inline sm:ml-1.5`), completely eliminating visual collision with the top-left student watermark (`EDCLIPSE@{username}`).
+- **Touch-Hardened Google Drive Mask**:
+  - The top-right presentation mask intercepts `onTouchStart`, `onTouchEnd`, `onPointerDown`, and `onClick` with `e.preventDefault()` and `e.stopPropagation()`.
+  - Prevents mobile touches from reaching the underlying Google Drive iframe pop-out button while allowing normal play/pause interactions.
+- **Fluid Touch Action Bar**:
+  - Lecture navigation buttons (`Previous`, `Next`, `Mark as Done`, `Save`) wrap fluidly with standard minimum $42\text{px}$ touch targets.
+  - Tabs bar uses hardware-accelerated touch scrolling (`overflow-x-auto scroll-smooth`).
+

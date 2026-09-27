@@ -20,6 +20,8 @@ import {
   Sparkles,
   Gift,
   HelpCircle,
+  Sliders,
+  LifeBuoy,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
@@ -45,6 +47,9 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
     { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
     { href: "/admin/courses", label: "Courses", icon: BookOpen },
     { href: "/admin/users", label: "Users & Access", icon: Users },
+    { href: "/admin/platform-team", label: "Staff & Permissions", icon: ShieldAlert },
+    { href: "/admin/support", label: "Support Desk", icon: HelpCircle },
+    { href: "/admin/features", label: "Feature Controls", icon: Sliders },
     { href: "/admin/offers", label: "Offers & Promos", icon: Sparkles },
     { href: "/admin/rewards", label: "Rewards & Loyalty", icon: Gift },
     { href: "/admin/payments", label: "Payments", icon: CreditCard },
@@ -110,6 +115,14 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
 
         {/* Bottom Actions */}
         <div className="p-4 border-t border-zinc-800/80 space-y-2 bg-zinc-950/60">
+          <Link
+            href="/admin/claim-owner"
+            className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 rounded-lg transition-colors border border-amber-500/30"
+          >
+            <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>Super Admin Security</span>
+          </Link>
+
           <Link
             href="/"
             className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 rounded-lg transition-colors"

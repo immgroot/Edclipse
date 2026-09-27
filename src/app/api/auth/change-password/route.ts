@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { currentPassword, newPassword, confirmNewPassword } = body;
+    const { currentPassword, newPassword, confirmNewPassword, totpCode } = body;
 
     if (!newPassword || newPassword.length < 8) {
       return NextResponse.json(
@@ -39,6 +39,24 @@ export async function POST(req: Request) {
       const isValid = await verifyPassword(currentPassword, user.passwordHash);
       if (!isValid) {
         return NextResponse.json({ error: "Incorrect current password." }, { status: 400 });
+      }
+    }
+
+    // If MFA is enabled, verify TOTP
+    if (user.mfaEnabled && user.mfaSecret) {
+      if (!totpCode) {
+        return NextResponse.json(
+          { error: "Two-factor authentication code is required.", requiresMfa: true },
+          { status: 400 }
+        );
+      }
+      const { verifyTotpToken } = await import("@/lib/mfa");
+      const isTotpValid = verifyTotpToken(user.mfaSecret, String(totpCode).trim());
+      if (!isTotpValid) {
+        return NextResponse.json(
+          { error: "Invalid two-factor authentication code." },
+          { status: 400 }
+        );
       }
     }
 
