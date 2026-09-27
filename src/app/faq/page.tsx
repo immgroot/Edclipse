@@ -16,7 +16,6 @@ import {
   Wallet,
   Shield,
   Gift,
-  Award,
   Zap,
   X,
   Layers,
@@ -34,8 +33,8 @@ interface FAQItem {
   displayOrder: number;
 }
 
+// Categories without "ALL / All Questions" tab
 const CATEGORY_MAP: Record<string, { label: string; icon: React.ElementType }> = {
-  ALL: { label: "All Questions", icon: HelpCircle },
   GETTING_STARTED: { label: "Getting Started", icon: Sparkles },
   FREE_TRIAL: { label: "Free Tier & 24h Trial", icon: Clock },
   MEMBERSHIPS: { label: "Memberships & Access", icon: Zap },
@@ -50,7 +49,8 @@ export default function FAQPage() {
   const { settings } = useSiteSettings();
   const [faqs, setFaqs] = useState<FAQItem[]>([]);
   const [user, setUser] = useState<SessionUser | null>(null);
-  const [activeCategory, setActiveCategory] = useState("ALL");
+  // Default to Getting Started
+  const [activeCategory, setActiveCategory] = useState("GETTING_STARTED");
   const [searchQuery, setSearchQuery] = useState("");
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
@@ -66,9 +66,18 @@ export default function FAQPage() {
         if (faqRes.ok) {
           const faqData = await faqRes.json();
           setFaqs(faqData.faqs || []);
-          // Default open the first two FAQs
+          // Default open the first two FAQs of the default category
           if (faqData.faqs?.length > 0) {
-            setOpenIds(new Set([faqData.faqs[0].id, faqData.faqs[1].id]));
+            const initialCategoryFaqs = faqData.faqs.filter(
+              (f: FAQItem) => f.category === "GETTING_STARTED"
+            );
+            if (initialCategoryFaqs.length > 0) {
+              setOpenIds(
+                new Set(initialCategoryFaqs.slice(0, 2).map((f: FAQItem) => f.id))
+              );
+            } else {
+              setOpenIds(new Set([faqData.faqs[0].id]));
+            }
           }
         }
 
@@ -107,6 +116,23 @@ export default function FAQPage() {
     });
   };
 
+  // Global search: searches entire dataset regardless of category selection
+  const filteredFaqs = useMemo(() => {
+    const isSearching = Boolean(searchQuery.trim());
+    if (isSearching) {
+      const q = searchQuery.toLowerCase().trim();
+      return faqs.filter((faq) => {
+        return (
+          faq.question.toLowerCase().includes(q) ||
+          faq.answer.toLowerCase().includes(q) ||
+          faq.category.toLowerCase().includes(q)
+        );
+      });
+    }
+
+    return faqs.filter((faq) => faq.category === activeCategory);
+  }, [faqs, activeCategory, searchQuery]);
+
   const expandAll = () => {
     setOpenIds(new Set(filteredFaqs.map((f) => f.id)));
   };
@@ -115,29 +141,16 @@ export default function FAQPage() {
     setOpenIds(new Set());
   };
 
-  const filteredFaqs = useMemo(() => {
-    return faqs.filter((faq) => {
-      const matchesCategory = activeCategory === "ALL" || faq.category === activeCategory;
-      if (!matchesCategory) return false;
-
-      if (!searchQuery.trim()) return true;
-
-      const q = searchQuery.toLowerCase();
-      return (
-        faq.question.toLowerCase().includes(q) ||
-        faq.answer.toLowerCase().includes(q)
-      );
-    });
-  }, [faqs, activeCategory, searchQuery]);
-
   // Counts per category
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { ALL: faqs.length };
+    const counts: Record<string, number> = {};
     for (const faq of faqs) {
       counts[faq.category] = (counts[faq.category] || 0) + 1;
     }
     return counts;
   }, [faqs]);
+
+  const isGlobalSearch = Boolean(searchQuery.trim());
 
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
@@ -158,20 +171,21 @@ export default function FAQPage() {
             Everything you need to know about Edclipse Free Tier, the 24-hour trial, memberships, wallet billing, course allowances, and loyalty rewards.
           </p>
 
-          {/* Search Input */}
+          {/* Search Input (Global search across all FAQ items) */}
           <div className="relative max-w-lg mx-auto pt-2">
             <Search className="w-4 h-4 text-zinc-500 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by keywords (e.g. trial, wallet, discount, refund)..."
+              placeholder="Search all questions (e.g. trial, refund, wallet, password)..."
               className="w-full bg-zinc-900/90 border border-zinc-800 rounded-2xl pl-11 pr-10 py-3 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 transition-colors shadow-xl"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery("")}
                 className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 p-1"
+                aria-label="Clear search"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -179,113 +193,134 @@ export default function FAQPage() {
           </div>
         </div>
 
-        {/* Category Filter Pills */}
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-          {Object.entries(CATEGORY_MAP).map(([catKey, config]) => {
-            const Icon = config.icon;
-            const count = categoryCounts[catKey] || 0;
-            const isActive = activeCategory === catKey;
+        {/* Category Filter Pills (Real categories only; "All Questions" removed) */}
+        {!isGlobalSearch && (
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+            {Object.entries(CATEGORY_MAP).map(([catKey, config]) => {
+              const Icon = config.icon;
+              const count = categoryCounts[catKey] || 0;
+              const isActive = activeCategory === catKey;
 
-            return (
-              <button
-                key={catKey}
-                onClick={() => setActiveCategory(catKey)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 transition-all cursor-pointer ${
-                  isActive
-                    ? "bg-violet-600 text-white shadow-md shadow-violet-600/30"
-                    : "bg-zinc-900/80 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800"
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{config.label}</span>
-                <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                    isActive ? "bg-white/20 text-white" : "bg-zinc-800 text-zinc-400"
+              return (
+                <button
+                  key={catKey}
+                  onClick={() => setActiveCategory(catKey)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 transition-all cursor-pointer ${
+                    isActive
+                      ? "bg-violet-600 text-white shadow-md shadow-violet-600/30"
+                      : "bg-zinc-900/80 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800"
                   }`}
                 >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{config.label}</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                      isActive ? "bg-white/20 text-white" : "bg-zinc-800 text-zinc-400"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Global Search Results Indicator */}
+        {isGlobalSearch && (
+          <div className="flex items-center justify-between p-3.5 rounded-xl bg-violet-950/30 border border-violet-800/40 text-xs text-violet-300">
+            <span>
+              Searching all categories for: <strong>&ldquo;{searchQuery}&rdquo;</strong> ({filteredFaqs.length} results found)
+            </span>
+            <button
+              onClick={() => setSearchQuery("")}
+              className="text-violet-400 hover:text-violet-200 font-medium underline"
+            >
+              Back to category view
+            </button>
+          </div>
+        )}
 
         {/* Expand / Collapse Controls */}
-        <div className="flex items-center justify-between text-xs text-zinc-400 pt-2 border-b border-zinc-800/80 pb-3">
-          <span>
-            Showing <strong className="text-zinc-200">{filteredFaqs.length}</strong> question{filteredFaqs.length === 1 ? "" : "s"}
-          </span>
-
+        <div className="flex items-center justify-between text-xs text-zinc-400 px-1">
+          <div className="flex items-center gap-2 font-mono">
+            <Layers className="w-3.5 h-3.5 text-violet-400" />
+            <span>
+              {isGlobalSearch
+                ? `Search results (${filteredFaqs.length})`
+                : `${CATEGORY_MAP[activeCategory]?.label || "Category"} (${filteredFaqs.length})`}
+            </span>
+          </div>
           <div className="flex items-center gap-3">
             <button
               onClick={expandAll}
-              className="hover:text-zinc-200 transition-colors cursor-pointer text-[11px]"
+              className="hover:text-zinc-200 transition-colors cursor-pointer"
             >
-              Expand All
+              Expand all
             </button>
-            <span className="text-zinc-700">•</span>
+            <span>•</span>
             <button
               onClick={collapseAll}
-              className="hover:text-zinc-200 transition-colors cursor-pointer text-[11px]"
+              className="hover:text-zinc-200 transition-colors cursor-pointer"
             >
-              Collapse All
+              Collapse all
             </button>
           </div>
         </div>
 
         {/* FAQ Accordion List */}
         {isLoading ? (
-          <div className="space-y-4 py-8">
+          <div className="space-y-3">
             {[1, 2, 3, 4, 5].map((i) => (
               <div
                 key={i}
-                className="h-16 rounded-2xl bg-zinc-900/60 border border-zinc-800 animate-pulse"
+                className="h-16 rounded-2xl bg-zinc-900/60 border border-zinc-800/80 animate-pulse"
               />
             ))}
           </div>
         ) : filteredFaqs.length === 0 ? (
-          <div className="p-12 text-center rounded-2xl bg-zinc-900/40 border border-zinc-800 space-y-3">
-            <HelpCircle className="w-8 h-8 text-zinc-500 mx-auto" />
-            <h3 className="text-sm font-bold text-zinc-200">No matching questions found</h3>
-            <p className="text-xs text-zinc-400 max-w-sm mx-auto">
-              We couldn&apos;t find any FAQs matching &quot;{searchQuery}&quot;. Try searching with different terms or check our Discord support.
+          <div className="py-16 text-center space-y-3 bg-zinc-900/40 rounded-2xl border border-zinc-800/60">
+            <HelpCircle className="w-8 h-8 text-zinc-600 mx-auto" />
+            <h3 className="text-sm font-semibold text-zinc-300">No matching questions found</h3>
+            <p className="text-xs text-zinc-500 max-w-sm mx-auto">
+              {isGlobalSearch
+                ? `No questions matched "${searchQuery}". Try different keywords or contact support.`
+                : "No questions currently published in this category."}
             </p>
-            <button
-              onClick={() => {
-                setSearchQuery("");
-                setActiveCategory("ALL");
-              }}
-              className="px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs rounded-xl font-medium"
-            >
-              Clear Search &amp; Filters
-            </button>
+            {isGlobalSearch && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 rounded-xl"
+              >
+                Clear search
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-3">
             {filteredFaqs.map((faq) => {
               const isOpen = openIds.has(faq.id);
-              const catConfig = CATEGORY_MAP[faq.category] || CATEGORY_MAP.ALL;
-              const Icon = catConfig.icon;
+              const Icon = CATEGORY_MAP[faq.category]?.icon || HelpCircle;
 
               return (
                 <div
                   key={faq.id}
                   className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
                     isOpen
-                      ? "bg-zinc-900/90 border-zinc-700/80 shadow-lg shadow-black/40"
-                      : "bg-zinc-900/40 hover:bg-zinc-900/70 border-zinc-800/80"
+                      ? "bg-zinc-900/90 border-violet-500/40 shadow-lg shadow-violet-950/20"
+                      : "bg-zinc-900/50 hover:bg-zinc-900/80 border-zinc-800 hover:border-zinc-700/80"
                   }`}
                 >
                   <button
                     onClick={() => toggleFAQ(faq.id)}
-                    className="w-full text-left p-5 flex items-center justify-between gap-4 cursor-pointer"
+                    className="w-full px-5 py-4 flex items-center justify-between text-left gap-4 cursor-pointer"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3.5 min-w-0">
                       <div
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                        className={`p-2 rounded-xl shrink-0 transition-colors ${
                           isOpen
-                            ? "bg-violet-500/20 text-violet-300"
-                            : "bg-zinc-800/80 text-zinc-400"
+                            ? "bg-violet-600/20 text-violet-400"
+                            : "bg-zinc-800 text-zinc-400"
                         }`}
                       >
                         <Icon className="w-3.5 h-3.5" />
@@ -317,37 +352,47 @@ export default function FAQPage() {
           </div>
         )}
 
-        {/* Discord Support Desk Banner */}
-        {settings.discordEnabled && settings.discordInviteUrl && (
-          <div className="p-8 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-violet-950/30 to-zinc-950 border border-indigo-800/40 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-6">
-            <div className="space-y-2 text-center sm:text-left">
-              <div className="flex items-center justify-center sm:justify-start gap-2">
-                <span className="p-1 rounded-md bg-indigo-500/20 text-indigo-400">
-                  <MessageSquare className="w-4 h-4" />
-                </span>
-                <h3 className="text-base font-bold text-zinc-100">
-                  Still have a question or need payment verification?
-                </h3>
-              </div>
-              <p className="text-xs text-zinc-400 max-w-xl leading-relaxed">
-                {settings.supportOfflineMessage ||
-                  "Our support team is available on Discord to handle quick payment verification, custom membership inquiries, course access questions, and technical help."}
-              </p>
+        {/* Support & Community Bottom CTA: [ Chat with Support ] [ Join Discord ] */}
+        <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-violet-950/30 to-zinc-950 border border-indigo-800/40 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-6">
+          <div className="space-y-2 text-center sm:text-left">
+            <div className="flex items-center justify-center sm:justify-start gap-2">
+              <span className="p-1 rounded-md bg-indigo-500/20 text-indigo-400">
+                <MessageSquare className="w-4 h-4" />
+              </span>
+              <h3 className="text-base font-bold text-zinc-100">
+                Still have questions or need assistance?
+              </h3>
             </div>
+            <p className="text-xs text-zinc-400 max-w-xl leading-relaxed">
+              {settings.supportOfflineMessage ||
+                "Our team is available through the Support Desk for direct inquiries, or join our community Discord server."}
+            </p>
+          </div>
 
-            <a
-              href={settings.discordInviteUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-5 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2.5 shrink-0"
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto shrink-0">
+            <Link
+              href="/support"
+              className="px-5 py-3 bg-violet-600 hover:bg-violet-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-violet-600/30 transition-all flex items-center justify-center gap-2 text-center"
             >
               <MessageSquare className="w-4 h-4" />
-              <span>{settings.discordButtonLabel || "Open Edclipse Discord"}</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
+              <span>Chat with Support</span>
+            </Link>
+
+            {settings.discordEnabled && settings.discordInviteUrl && (
+              <a
+                href={settings.discordInviteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-5 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center gap-2 text-center"
+              >
+                <span>{settings.discordButtonLabel || "Join Discord"}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
           </div>
-        )}
+        </div>
       </main>
+
       <Footer />
     </div>
   );

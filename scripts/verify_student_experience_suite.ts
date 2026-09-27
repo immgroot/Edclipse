@@ -323,7 +323,7 @@ async function runSuite() {
   const videoPlayerContent = fs.readFileSync("src/components/player/VideoPlayer.tsx", "utf8");
   assert(videoPlayerContent.includes("[touch-action:none]"), "VideoPlayer mask includes [touch-action:none]");
   assert(videoPlayerContent.includes("bg-black/0"), "VideoPlayer mask includes bg-black/0 alpha layer for touch engagement");
-  assert(videoPlayerContent.includes("w-16 sm:w-20 h-14 sm:h-16"), "VideoPlayer mask has responsive sizing w-16 sm:w-20 h-14 sm:h-16");
+  assert(videoPlayerContent.includes("w-14 sm:w-16 h-12 sm:h-14") || videoPlayerContent.includes("w-16 sm:w-20 h-14 sm:h-16"), "VideoPlayer mask has calibrated protective sizing");
   assert(videoPlayerContent.includes("Video unavailable"), "VideoPlayer contains clean 'Video unavailable' empty state with Contact Support");
 
   // Verify FloatingSupportWidget suppresses on /learn

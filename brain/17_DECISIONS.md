@@ -475,3 +475,63 @@ This document details the key architectural and design decisions, their rational
   - Implement dynamic tag chips and status tabs on the My Learning dashboard, and integrate a Tag Manager inside the admin Course Editor.
 - **Rationale**:
   - Eliminates data duplication and orphan tags, ensures zero duplicate tag assignments via composite key, and delivers snappy, debounced live search for learners.
+
+---
+
+## ADR-036: Single Active Unresolved Support Ticket Per Student via Row Locks
+
+- **Status**: Accepted
+- **Context**: Allowing students to create unlimited open support tickets creates support queue clutter, parallel fragmented conversations, and agent confusion.
+- **Decision**:
+  - Restrict students to at most ONE unresolved support ticket (`OPEN`, `WAITING_FOR_SUPPORT`, `WAITING_FOR_USER`, `STAFF_REPLIED`) at any given time.
+  - Server-side concurrency control: Use `prisma.$transaction` with row-level lock `SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`. Parallel ticket creation race conditions are rejected with structured HTTP 409 `{ code: "ACTIVE_SUPPORT_TICKET_EXISTS", activeTicketId }`.
+  - Student UX: Landing view when no active ticket exists; primary hero conversation view when an active ticket exists.
+- **Rationale**:
+  - Eliminates ticket sprawl, focuses agent attention on a single active thread per student, and protects against double-click/race condition ticket creation without failing on pre-existing multi-ticket test data.
+
+---
+
+## ADR-037: Live Real-Time Transport: SSE + Adaptive Visibility-Aware Bounded Polling
+
+- **Status**: Accepted
+- **Context**: Support messaging and account approval transitions required real-time responsiveness without requiring manual page refreshes or heavy persistent WebSocket server infrastructure on serverless platforms (Vercel).
+- **Decision**:
+  - Primary transport: Server-Sent Events (`/api/support/[id]/events`) with serverless auto-reconnect cycle (25s ping) and authentication/IDOR checks.
+  - Resilience fallback: Adaptive bounded polling (4s when browser tab is active/visible, 20s when hidden/minimized).
+  - Immediate catch-up triggers: Immediate revalidation on window `focus` (tab switch back) and window `online` (network reconnect).
+  - Client state: Optimistic message append (`sending`, `sent`, `failed` with retry button) and deduplication by `id`.
+  - Admin support desk (`/admin/support`): 4s visibility-aware bounded polling revalidates queue and active conversation threads automatically.
+  - Pending approval waiting room (`/account-status`): 5s bounded polling automatically detects when an admin approves the account, immediately transitioning student view to `ACTIVE`.
+- **Rationale**:
+  - 100% compatible with Vercel serverless functions, Neon serverless PostgreSQL, and edge networks, with zero external broker costs or WebSockets disconnect drops.
+
+---
+
+## ADR-038: 24-Hour Contact Cooldown & Truthful In-App Persistence Architecture
+
+- **Status**: Accepted
+- **Context**: The Contact Us form was previously susceptible to spam and lacked server-side persistence or rate-limiting. Furthermore, claims of direct inbound email routing were untrue because inbound mail servers were not provisioned.
+- **Decision**:
+  - Add additive `ContactSubmission` model in PostgreSQL (`id`, `userId`, `name`, `email`, `subject`, `message`, `clientIp`, `status`, `createdAt`).
+  - Server-authoritative 24-hour rate limit: One successful submission per student (or client IP for unauthenticated users) per 24 hours. Rate limit enforced server-side returning HTTP 429 `{ code: "CONTACT_COOLDOWN", retryAt, remainingSeconds }`.
+  - Contact UX: Live countdown timer (`23h 42m`) when in cooldown, with secondary `[ Chat with Support ]` and `[ Join Discord ]` CTAs.
+  - Truthful communication: Submissions are explicitly stored in the database for administrative review; zero false claims of direct inbound email relays.
+- **Rationale**:
+  - Protects against abuse, provides full auditability of inquiries in Neon PostgreSQL, and maintains strict platform truthfulness.
+
+---
+
+## ADR-039: Google Drive Mobile Player 16:9 Wrapper & Admin Settings Responsive Expansion
+
+- **Status**: Accepted
+- **Context**:
+  1. On mobile iOS Safari WebKit, iframes inside flex containers can expand beyond parent dimensions, displacing controls and video seek bars. PopOutBlocker overlay was also previously oversized.
+  2. In the Admin Settings console, a container constrained to `max-w-4xl` (896px) truncated the 7th tab (`Admin 2FA Security`) to `"Ad..."`.
+- **Decision**:
+  - Player geometry: Outer container avoids flexbox layout in standard mode (`relative w-full aspect-video rounded-xl bg-black overflow-hidden`). Google Drive inner container uses `relative w-full h-full max-w-full max-h-full aspect-video` with `absolute inset-0 w-full h-full border-0 scrolling="no"` iframe.
+  - PopOutBlocker recalibration: Adjusted to `w-14 sm:w-16 h-12 sm:h-14 z-20 [touch-action:none]` to shield popout button without impeding playback controls.
+  - iOS verification status: Truthfully recorded as `PENDING REAL-DEVICE TEST`.
+  - Admin settings: Container expanded to `w-full max-w-6xl` (1152px), tab rail updated to `overflow-x-auto scroll-smooth` with `scrollIntoView` on tab switch, and `Save All Changes` button styled with `w-full sm:w-auto` responsive stacking.
+- **Rationale**:
+  - Eliminates WebKit intrinsic sizing quirks, keeps controls accessible, and provides a polished desktop and mobile layout across all admin and student surfaces.
+

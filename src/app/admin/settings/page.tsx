@@ -239,7 +239,7 @@ export default function AdminSettingsPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6 max-w-4xl animate-pulse">
+      <div className="space-y-6 w-full max-w-6xl animate-pulse">
         <div className="h-8 w-48 bg-zinc-800 rounded-lg" />
         <div className="h-64 bg-zinc-900/60 rounded-xl border border-zinc-800" />
       </div>
@@ -247,7 +247,7 @@ export default function AdminSettingsPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl animate-fade-in">
+    <div className="space-y-6 w-full max-w-6xl animate-fade-in">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
         <div>
@@ -263,7 +263,7 @@ export default function AdminSettingsPage() {
         <button
           onClick={handleSave}
           disabled={isSaving}
-          className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
+          className="w-full sm:w-auto px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
         >
           <Save className="w-4 h-4" />
           <span>{isSaving ? "Saving..." : "Save All Changes"}</span>
@@ -271,11 +271,14 @@ export default function AdminSettingsPage() {
       </div>
 
       {/* Tabs Navigation */}
-      <div className="flex items-center gap-2 border-b border-zinc-800 pb-1 overflow-x-auto no-scrollbar">
+      <div className="flex items-center gap-2 border-b border-zinc-800 pb-1.5 overflow-x-auto scroll-smooth no-scrollbar">
         <button
           type="button"
-          onClick={() => setActiveTab("branding")}
-          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+          onClick={(e) => {
+            setActiveTab("branding");
+            (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+          }}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
             activeTab === "branding"
               ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
               : "text-zinc-400 hover:text-zinc-200"
@@ -287,8 +290,11 @@ export default function AdminSettingsPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab("support")}
-          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+          onClick={(e) => {
+            setActiveTab("support");
+            (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+          }}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
             activeTab === "support"
               ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
               : "text-zinc-400 hover:text-zinc-200"
@@ -300,8 +306,11 @@ export default function AdminSettingsPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab("community")}
-          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+          onClick={(e) => {
+            setActiveTab("community");
+            (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+          }}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
             activeTab === "community"
               ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
               : "text-zinc-400 hover:text-zinc-200"
@@ -313,8 +322,11 @@ export default function AdminSettingsPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab("footer")}
-          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+          onClick={(e) => {
+            setActiveTab("footer");
+            (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+          }}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
             activeTab === "footer"
               ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
               : "text-zinc-400 hover:text-zinc-200"
@@ -326,8 +338,11 @@ export default function AdminSettingsPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab("contact")}
-          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+          onClick={(e) => {
+            setActiveTab("contact");
+            (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+          }}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
             activeTab === "contact"
               ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
               : "text-zinc-400 hover:text-zinc-200"
@@ -339,8 +354,11 @@ export default function AdminSettingsPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab("video")}
-          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+          onClick={(e) => {
+            setActiveTab("video");
+            (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+          }}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
             activeTab === "video"
               ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
               : "text-zinc-400 hover:text-zinc-200"
@@ -352,8 +370,11 @@ export default function AdminSettingsPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab("security")}
-          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+          onClick={(e) => {
+            setActiveTab("security");
+            (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+          }}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
             activeTab === "security"
               ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
               : "text-zinc-400 hover:text-zinc-200"

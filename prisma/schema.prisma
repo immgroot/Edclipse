@@ -90,6 +90,7 @@ model User {
   featureOverrides       FeatureOverride[]
   createdInvitations     PlatformInvitation[]       @relation("StaffInviter")
   trustedDevices         TrustedDevice[]
+  contactSubmissions     ContactSubmission[]
 }
 
 model Course {
@@ -758,5 +759,21 @@ model CourseTag {
   @@id([courseId, tagId])
   @@index([courseId])
   @@index([tagId])
+}
+
+model ContactSubmission {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String
+  email     String
+  subject   String
+  message   String
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([email])
+  @@index([createdAt])
 }
 

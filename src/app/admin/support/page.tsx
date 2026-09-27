@@ -121,6 +121,38 @@ export default function AdminSupportPage() {
     }
   }, [selectedTicketId]);
 
+  // Live Queue & Thread Revalidation (4s bounded polling when visible + focus catch-up)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchTickets();
+        if (selectedTicketId) {
+          fetchThread(selectedTicketId);
+        }
+      }
+    }, 4000);
+
+    const handleFocus = () => {
+      if (document.visibilityState === "visible") {
+        fetchTickets();
+        if (selectedTicketId) {
+          fetchThread(selectedTicketId);
+        }
+      }
+    };
+
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("visibilitychange", handleFocus);
+    window.addEventListener("online", handleFocus);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("visibilitychange", handleFocus);
+      window.removeEventListener("online", handleFocus);
+    };
+  }, [selectedTicketId, statusFilter, priorityFilter, assignedFilter]);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [selectedTicket?.messages]);

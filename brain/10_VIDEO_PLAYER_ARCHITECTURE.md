@@ -109,19 +109,24 @@ All engine-switch buttons have been removed from the video viewport:
 
 ---
 
-## 8. Responsive Mobile Optimization & Pop-Out Protections
+## 8. Responsive Mobile Optimization, Geometry Hardening & Pop-Out Protections
 
+- **Strict 16:9 Wrapper & Non-Flex Parent Container**:
+  - The outer player container avoids flexbox in standard (non-fullscreen) mode, using `relative w-full aspect-video rounded-xl border border-zinc-800 bg-black overflow-hidden`.
+  - In Google Drive mode, the inner container uses `relative w-full h-full max-w-full max-h-full aspect-video overflow-hidden bg-black select-none`.
+  - The iframe uses `absolute inset-0 w-full h-full border-0 pointer-events-auto scrolling="no"`.
+  - This eliminates WebKit's intrinsic body-expansion bug in iOS Safari, where iframes inside flex containers can expand beyond bounds and distort playback seek bars.
 - **Compact Mobile Fullscreen Island**:
   - On narrow screens ($< 640\text{px}$), the auto-hiding Fullscreen Island renders as an ultra-compact circular pill button (`p-1.5 sm:px-3 sm:py-1 rounded-full`).
   - Text label is hidden on mobile (`hidden sm:inline sm:ml-1.5`), completely eliminating visual collision with the top-left student watermark (`EDCLIPSE@{username}`).
-- **Touch-Hardened Google Drive Mask**:
-  - Presentation mask placed at top-right (`w-16 sm:w-20 h-14 sm:h-16`) intercepts `onTouchStart`, `onTouchMove`, `onTouchEnd`, `onPointerDown`, and `onClick` with `e.preventDefault()` and `e.stopPropagation()`.
-  - Uses CSS `[touch-action:none]` and `bg-black/0` alpha layer to guarantee pointer and touch capture on mobile engines.
-  - **iOS Safari WKWebView Cross-Origin Technical Realities**:
+- **Calibrated Touch-Hardened Google Drive Mask (PopOutBlocker)**:
+  - Presentation mask calibrated to `w-14 sm:w-16 h-12 sm:h-14 z-20 pointer-events-auto bg-black/0 cursor-default select-none [touch-action:none]`.
+  - Positioned exactly over the top-right pop-out glyph without occluding video seek/progress or control bars.
+  - Intercepts `onTouchStart`, `onTouchMove`, `onTouchEnd`, `onPointerDown`, and `onClick` with `e.preventDefault()` and `e.stopPropagation()`.
+  - **iOS Safari Cross-Origin Technical Reality & Honest Status**:
     - The Google Drive `/preview` iframe is hosted cross-origin (`https://drive.google.com`).
-    - In Apple iOS Safari WKWebView, hardware compositing can occasionally elevate child iframe gesture recognizers above parent DOM overlays.
-    - While the presentation mask blocks 99%+ of standard touch events and clicks, complete cryptographic denial of the native pop-out is an inherent limitation of embedding third-party Google Drive iframes.
-    - Bunny Stream completely eliminates this concern by providing 100% first-party player control without Google's pop-out iconography.
+    - Cross-origin iframes on Apple WebKit can occasionally prioritize internal gesture recognizers during orientation flips or pinch zooms.
+    - Status: **PENDING REAL-DEVICE TEST** on physical iOS devices. Bunny Stream remains the definitive zero-popout solution.
 - **Responsive 2-Row Action Bar Structure**:
   - On mobile screens, the action row splits into a clean, predictable 2-row layout:
     - **Row 1**: `[ Player: Provider ▾ ] [ ✓ Mark Done ] [ Save ]`

@@ -100,13 +100,34 @@ This document details the student-facing user interface, page routes, client com
 
 ### 3.1 Contact Us (`/contact`)
 - Publicly accessible contact center.
-- Channels overview: First-party support tickets, Discord community server, and direct email inquiries.
-- Direct contact inquiry form submitting to configured `contactEmail`.
-- Displays honest support availability notice (`supportOfflineMessage`).
+- Channels overview: First-party support tickets, Discord community server, and direct contact inquiry form.
+- **24-Hour Cooldown & Persistence**:
+  - Submissions are restricted to 1 per student or client IP per 24 hours. Rate limit enforced server-side (`HTTP 429 { code: "CONTACT_COOLDOWN", retryAt, remainingSeconds }`).
+  - Active cooldown displays a live countdown timer (`23h 42m`) and secondary `[ Chat with Support ]` and `[ Join Discord ]` CTAs.
+  - Submissions persist to the `ContactSubmission` PostgreSQL table for staff review; zero false claims of direct email relay.
 
 ### 3.2 Help & FAQ (`/faq`)
-- Comprehensive student guide organized by categories: Getting Started, Free Trial, Memberships, Courses, Wallet & Payments, Loyalty & Rewards, Account & Security, and Support.
-- Dynamic Discord community button and offline support message powered by `SiteSettings`.
+- Comprehensive student guide organized by real categories: Getting Started, Free Tier & 24h Trial, Memberships & Access, Courses & Allowances, Wallet & Payments, Loyalty & Referrals, Security & Anti-Piracy, Discord & Support.
+- **Removed "All Questions" tab**: Default category is `Getting Started`.
+- **Global Search**: Search queries execute strictly across the COMPLETE FAQ dataset regardless of selected category.
+- Bottom CTA features `[ Chat with Support ]` (`/support`) and `[ Join Discord ]` (`discordInviteUrl`).
+
+### 3.6 Student Support Desk (`/support`)
+- First-party authenticated student support ticket desk.
+- **Single Unresolved Ticket Per Student**:
+  - Students are permitted at most ONE unresolved support ticket (`OPEN`, `WAITING_FOR_SUPPORT`, `WAITING_FOR_USER`, `STAFF_REPLIED`) at any given time.
+  - Server-enforced using row-level locking (`SELECT id FROM "User" ... FOR UPDATE`) in `prisma.$transaction`. Concurrency-safe against race conditions; returns HTTP 409 `{ code: "ACTIVE_SUPPORT_TICKET_EXISTS", activeTicketId }`.
+- **Adaptive Dual-View UX**:
+  - When NO unresolved ticket exists: Clean landing state with `[ New Support Request ]` button and secondary `Help & FAQ` and `Join Discord` links.
+  - When active unresolved ticket exists: Primary hero conversation view showing subject, status pill, ticket number, student messages on right, staff messages on left with `Edclipse Support` badge.
+- **Real-Time Synchronized Conversation**:
+  - Transport: Server-Sent Events (`/api/support/[id]/events`) combined with adaptive bounded polling (4s active, 20s background) and immediate catch-up on window `focus` and `online`.
+  - Optimistic UI message dispatch (`sending`, `sent`, `failed` with retry). Monotonic message ordering and deduplication by `id`.
+
+### 3.7 Pending Approval & Discord Onboarding (`/account-status` & `/pending-approval`)
+- Dedicated waiting room for `PENDING` accounts following email verification.
+- Welcoming, non-intimidating explanation of invite/approval model with authoritative `[ Join Discord ]` CTA powered by `siteSettings.discordInviteUrl`.
+- Real-time 5s bounded polling automatically detects when an administrator approves the account, immediately transitioning the student view to `ACTIVE` without requiring manual page reload.
 
 ### 3.3 Terms of Service (`/terms`)
 - Rigorously tailored for Edclipse private LMS:

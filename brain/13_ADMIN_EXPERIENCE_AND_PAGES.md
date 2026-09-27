@@ -78,6 +78,7 @@ This document details the administrative console pages, tools, modals, and manag
 
 ### 2.5 Staff Support Center (`/admin/support`)
 - **Triage & Queue Filtering**: Filters by status (`Waiting on Staff`, `Waiting on Student`, `Resolved`, `Closed`), priority (`Urgent`, `High`, `Normal`, `Low`), and assignment (`Me`, `Unassigned`, `All`).
+- **Live Queue & Thread Revalidation**: Automatic background revalidation (4s visibility-aware polling + immediate tab focus catch-up) ensures staff see incoming student replies and newly filed tickets in real-time without manual page refreshes.
 - **Interactive Conversation Thread**: Back-and-forth chat history with student metadata badge.
 - **Assignment & Resolution**: Staff can assign tickets or mark as resolved/closed.
 
@@ -94,6 +95,10 @@ This document details the administrative console pages, tools, modals, and manag
 - **Security Lock**: Permanently disables legacy bootstrap passcodes upon completion and activates the database partial unique index.
 
 ### 2.8 Global Site Settings Console (`/admin/settings`)
+- **Responsive Layout & Width Fix**:
+  - Expanded page container from `max-w-4xl` (896px) to `w-full max-w-6xl` (1152px), eliminating horizontal truncation of the 7th tab (`Admin 2FA Security`).
+  - Tab rail configured with `overflow-x-auto scroll-smooth` and auto-scrolling `scrollIntoView({ block: "nearest", inline: "nearest" })` upon tab selection.
+  - Header `Save All Changes` button stacks responsively (`w-full sm:w-auto`) on smaller screens without overflowing.
 - **Tabbed Configuration Panels**:
   - **Support & Channels**: Support display name, support email, offline notice, Discord invite URL, Discord button label, Discord enabled switch.
   - **Branding & Footer**: Platform name, site description, tagline, copyright line.

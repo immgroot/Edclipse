@@ -598,9 +598,9 @@ export function VideoPlayer({
           setShowFullscreenIsland(false);
         }
       }}
-      className={`relative w-full bg-black overflow-hidden shadow-2xl group select-none flex items-center justify-center transition-all ${
+      className={`relative w-full bg-black overflow-hidden shadow-2xl group select-none transition-all ${
         isFullscreen
-          ? "fixed inset-0 z-50 w-screen h-screen max-w-none rounded-none border-none"
+          ? "fixed inset-0 z-50 w-screen h-screen max-w-none rounded-none border-none flex items-center justify-center"
           : "aspect-video rounded-xl border border-zinc-800"
       }`}
     >
@@ -676,18 +676,19 @@ export function VideoPlayer({
       {/* 2. MODE A: Google Drive Player */}
       {/* Provides real cloud-transcoded 1080p, 720p, 480p, 360p quality selection and Google CC */}
       {resolved.isValid && !hasError && playerEngine === "google-embed" && (
-        <div className="relative w-full h-full group">
+        <div className="relative w-full h-full max-w-full max-h-full aspect-video overflow-hidden bg-black select-none">
           <iframe
             src={`/api/embed/${lectureId}?provider=google-drive`}
-            className="w-full h-full border-0"
+            className="absolute inset-0 w-full h-full border-0 pointer-events-auto"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
             allowFullScreen={true}
             title={lectureTitle}
+            scrolling="no"
           />
 
           {/* Top-Right Presentation Mask: Minimizes convenient Google Drive pop-out control access without blocking video playback */}
           <div
-            className="absolute top-0 right-0 w-16 sm:w-20 h-14 sm:h-16 z-20 pointer-events-auto bg-black/0 cursor-default select-none [touch-action:none]"
+            className="absolute top-0 right-0 w-14 sm:w-16 h-12 sm:h-14 z-20 pointer-events-auto bg-black/0 cursor-default select-none [touch-action:none]"
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();

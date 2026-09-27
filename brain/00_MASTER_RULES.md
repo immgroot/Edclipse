@@ -171,5 +171,24 @@ This document establishes the inviolable architectural, security, and operationa
 30. **Non-Intrusive Support Widget Placement**:
     - The Floating Support Widget is suppressed on `/learn/*` playback routes to ensure video player controls, subtitles, and fullscreen modes are completely unobstructed.
 
+31. **Single Active Unresolved Support Ticket Per Student**:
+    - Students are permitted at most ONE unresolved support ticket (`OPEN`, `WAITING_FOR_SUPPORT`, `WAITING_FOR_USER`, `STAFF_REPLIED`) at any given time.
+    - Server-side concurrency control: Enforced within `prisma.$transaction` using PostgreSQL row-level lock `SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`. Parallel ticket creation race conditions are rejected with structured HTTP 409 `{ code: "ACTIVE_SUPPORT_TICKET_EXISTS", activeTicketId }`.
+    - Student UX: Landing view when no unresolved ticket exists; primary hero conversation view when an active ticket exists.
+
+32. **Live Real-Time Support & Platform State**:
+    - Real-time updates delivered via Server-Sent Events (`/api/support/[id]/events`) combined with adaptive bounded polling (4s when tab is active, 20s in background) and immediate revalidation on window focus and network reconnect. Monotonic message ordering and deduplication by `id`. Optimistic message states (`sending`, `sent`, `failed` with retry).
+    - Admin Support Desk (`/admin/support`) revalidates queue and active threads without manual page refresh.
+    - Pending account approval (`/account-status`) auto-polls every 5s and smoothly transitions to active upon administrator approval.
+
+33. **Contact Us 24-Hour Cooldown & Database Persistence**:
+    - Submissions are restricted to 1 per student or client IP per 24 hours. Server-authoritative check returns HTTP 429 `{ code: "CONTACT_COOLDOWN", retryAt, remainingSeconds }` with live countdown timer in UI.
+    - Submissions persist to the `ContactSubmission` PostgreSQL table for staff review; zero false claims of direct email relay.
+
+34. **Google Drive Mobile Player Geometry & Admin Settings Responsiveness**:
+    - Strict 16:9 responsive wrapper (`aspect-video`) with absolute iframe (`absolute inset-0 w-full h-full border-0 scrolling="no"`). Flex layout removed from outer container in standard mode to prevent WebKit intrinsic resizing bugs.
+    - PopOutBlocker recalibrated to `w-14 sm:w-16 h-12 sm:h-14 z-20 [touch-action:none]` to shield popout button without impeding playback controls.
+    - Admin Settings width expanded to `w-full max-w-6xl` with smooth-scrolling tab rail (`scrollIntoView`) and responsive header stacking to eliminate tab label clipping.
+
 
 

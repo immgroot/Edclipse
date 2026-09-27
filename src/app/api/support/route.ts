@@ -5,6 +5,13 @@ import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
+const UNRESOLVED_STATUSES = [
+  "OPEN",
+  "WAITING_FOR_USER",
+  "WAITING_FOR_SUPPORT",
+  "STAFF_REPLIED",
+];
+
 export async function GET() {
   try {
     const { user, error } = await requireActiveUser();
@@ -23,9 +30,14 @@ export async function GET() {
       },
     });
 
+    const activeTicket = conversations.find((c) => UNRESOLVED_STATUSES.includes(c.status));
+
     return NextResponse.json({
       success: true,
       conversations,
+      hasActiveTicket: Boolean(activeTicket),
+      activeTicketId: activeTicket?.id || null,
+      activeTicket: activeTicket || null,
     });
   } catch (err: any) {
     console.error("[Get User Support Tickets Error]:", err);
@@ -63,7 +75,28 @@ export async function POST(req: Request) {
     const validPriorities = ["LOW", "NORMAL", "HIGH", "URGENT"];
     const effectivePriority = validPriorities.includes(priority) ? priority : "NORMAL";
 
-    const conversation = await prisma.$transaction(async (tx) => {
+    // Concurrency-safe creation: execute inside transaction with row-level lock on user
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Acquire exclusive lock on the student's User row to serialize concurrent creation requests
+      await tx.$executeRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+
+      // 2. Authoritative check: does the student already have an unresolved ticket?
+      const existingActiveTicket = await tx.supportConversation.findFirst({
+        where: {
+          userId: user.id,
+          status: { in: UNRESOLVED_STATUSES },
+        },
+        select: { id: true, subject: true, status: true },
+      });
+
+      if (existingActiveTicket) {
+        return {
+          conflict: true,
+          activeTicketId: existingActiveTicket.id,
+        };
+      }
+
+      // 3. Create new conversation and initial message atomically
       const conv = await tx.supportConversation.create({
         data: {
           userId: user.id,
@@ -84,12 +117,26 @@ export async function POST(req: Request) {
         },
       });
 
-      return conv;
+      return {
+        conflict: false,
+        conversation: conv,
+      };
     });
+
+    if (result.conflict) {
+      return NextResponse.json(
+        {
+          error: "You already have an unresolved support request in progress. Please continue your existing conversation.",
+          code: "ACTIVE_SUPPORT_TICKET_EXISTS",
+          activeTicketId: result.activeTicketId,
+        },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({
       success: true,
-      conversationId: conversation.id,
+      conversationId: result.conversation!.id,
       message: "Support ticket created successfully.",
     });
   } catch (err: any) {

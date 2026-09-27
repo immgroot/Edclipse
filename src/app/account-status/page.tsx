@@ -12,11 +12,13 @@ import {
   RefreshCw,
   Mail,
   ArrowRight,
+  ExternalLink,
   ShieldAlert,
   Lock,
   UserX,
   KeyRound,
 } from "lucide-react";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
 
 type AccountStatus =
   | "UNVERIFIED"
@@ -31,6 +33,7 @@ type AccountStatus =
 function AccountStatusContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { settings } = useSiteSettings();
   const tokenFromUrl = searchParams.get("token");
   const emailParam = searchParams.get("email");
 
@@ -160,6 +163,34 @@ function AccountStatusContent() {
       isMounted = false;
     };
   }, [tokenFromUrl, fetchStatus]);
+
+  // Live auto-revalidation when status is PENDING (5s bounded polling + focus catch-up)
+  useEffect(() => {
+    if (status !== "PENDING") return;
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchStatus(false);
+      }
+    }, 5000);
+
+    const handleFocus = () => {
+      if (document.visibilityState === "visible") {
+        fetchStatus(false);
+      }
+    };
+
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("visibilitychange", handleFocus);
+    window.addEventListener("online", handleFocus);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("visibilitychange", handleFocus);
+      window.removeEventListener("online", handleFocus);
+    };
+  }, [status, fetchStatus]);
 
   // Handle Resend Verification Email
   const handleResendVerification = async (e?: React.FormEvent) => {
@@ -460,20 +491,42 @@ function AccountStatusContent() {
                 </div>
 
                 <div className="space-y-3 text-xs text-zinc-300 leading-relaxed">
-                  <p>
-                    Your Edclipse access request is currently waiting for administrator approval.
+                  <p className="font-semibold text-zinc-200">
+                    Your Edclipse account is waiting for approval.
                   </p>
-                  <p className="text-zinc-400 text-[11px]">
-                    Once approved, you will have access to the Free Tier, including a one-time 24-hour
-                    course trial, your student wallet, and the ability to enroll in courses and subscriptions.
+                  <p className="text-zinc-400 text-[11px] leading-relaxed">
+                    Edclipse is currently an invite-based private learning platform. Join our Discord community and open a ticket with the team to request access or trial approval.
                   </p>
                 </div>
 
-                <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800/60 text-[11px] text-zinc-400 space-y-1">
-                  <div className="font-semibold text-zinc-300">Important Note:</div>
-                  <p>EMAIL VERIFIED ≠ ACCOUNT APPROVED</p>
-                  <p>Administrators manually verify student identities to maintain course quality.</p>
-                </div>
+                {settings.discordEnabled && settings.discordInviteUrl ? (
+                  <div className="p-4 rounded-xl bg-indigo-950/40 border border-indigo-800/40 space-y-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-300">
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Request Access via Discord</span>
+                      </div>
+                      <p className="text-[11px] text-zinc-400 leading-relaxed">
+                        Open a verification ticket in our Discord server with your registered email to expedite approval.
+                      </p>
+                    </div>
+
+                    <a
+                      href={settings.discordInviteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
+                    >
+                      <span>{settings.discordButtonLabel || "Join Official Discord"}</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800/60 text-[11px] text-zinc-400 space-y-1">
+                    <div className="font-semibold text-zinc-300">Account Review:</div>
+                    <p>Administrators review pending accounts periodically. You will receive access once approved.</p>
+                  </div>
+                )}
 
                 <div className="space-y-2.5 pt-1">
                   <button

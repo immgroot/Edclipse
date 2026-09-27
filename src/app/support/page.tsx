@@ -1,43 +1,35 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
+import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
 import {
   LifeBuoy,
   MessageSquare,
   Plus,
   Send,
-  RefreshCw,
   AlertCircle,
   CheckCircle2,
   Clock,
-  ChevronRight,
   ExternalLink,
   ShieldCheck,
   User,
   X,
+  HelpCircle,
+  RotateCcw,
+  Sparkles,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
-interface Ticket {
+interface TicketMessage {
   id: string;
-  subject: string;
-  status: string;
-  priority: string;
-  updatedAt: string;
-  createdAt: string;
-  course?: { id: string; title: string };
-  messages?: Array<{
-    id: string;
-    content: string;
-    senderRole: string;
-    createdAt: string;
-  }>;
-}
-
-interface Message {
-  id: string;
-  senderRole: string;
   content: string;
+  body?: string;
+  senderRole: "STAFF" | "STUDENT";
+  senderType?: string;
   createdAt: string;
   sender?: {
     id: string;
@@ -45,330 +37,480 @@ interface Message {
     email: string | null;
     role: string;
   };
+  status?: "sending" | "sent" | "failed";
 }
 
-export default function StudentSupportPage() {
-  const [tickets, setTickets] = useState<Ticket[]>([]);
+interface TicketConversation {
+  id: string;
+  subject: string;
+  category: string;
+  status: string;
+  priority: string;
+  createdAt: string;
+  updatedAt: string;
+  messages?: TicketMessage[];
+}
+
+const CATEGORY_LABELS: Record<string, string> = {
+  COURSE_VIDEO: "Video Playback & Course",
+  ACCOUNT: "Account & Verification",
+  PAYMENT: "Payment & Order",
+  WALLET: "Wallet & Top-Up",
+  SUBSCRIPTION: "Membership & Allowance",
+  TECHNICAL: "Technical & Bug Report",
+  OTHER: "General Inquiry",
+};
+
+const UNRESOLVED_STATUSES = [
+  "OPEN",
+  "WAITING_FOR_USER",
+  "WAITING_FOR_SUPPORT",
+  "STAFF_REPLIED",
+];
+
+function formatTime(isoString: string): string {
+  try {
+    const d = new Date(isoString);
+    return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  } catch {
+    return "";
+  }
+}
+
+function formatDate(isoString: string): string {
+  try {
+    const d = new Date(isoString);
+    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  } catch {
+    return "";
+  }
+}
+
+export default function StudentSupportDesk() {
+  const { settings } = useSiteSettings();
+
   const [loading, setLoading] = useState(true);
-  const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
-  const [activeTicket, setActiveTicket] = useState<any | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [conversations, setConversations] = useState<TicketConversation[]>([]);
+  const [activeTicket, setActiveTicket] = useState<TicketConversation | null>(null);
+  const [messages, setMessages] = useState<TicketMessage[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
 
-  // New Ticket Modal
-  const [newModalOpen, setNewModalOpen] = useState(false);
+  // New Request Modal State
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [newSubject, setNewSubject] = useState("");
-  const [newPriority, setNewPriority] = useState("NORMAL");
+  const [newCategory, setNewCategory] = useState("COURSE_VIDEO");
   const [newMessage, setNewMessage] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
-  // Reply Composer
+  // Reply Composer State
   const [replyText, setReplyText] = useState("");
-  const [sendingReply, setSendingReply] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  // Collapsible Past Resolved Tickets
+  const [showResolvedHistory, setShowResolvedHistory] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const eventSourceRef = useRef<EventSource | null>(null);
+  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const fetchTickets = async () => {
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  // 1. Fetch all conversations and identify active unresolved ticket
+  const fetchConversations = useCallback(async () => {
     try {
-      const res = await fetch("/api/support");
+      const res = await fetch("/api/support", { cache: "no-store" });
+      if (!res.ok) return;
       const data = await res.json();
-      if (res.ok) {
-        setTickets(data.conversations || []);
-        if (!activeTicketId && data.conversations && data.conversations.length > 0) {
-          setActiveTicketId(data.conversations[0].id);
-        }
-      }
+
+      const list: TicketConversation[] = data.conversations || [];
+      setConversations(list);
+
+      // Find if there is an unresolved ticket
+      const active = list.find((c) => UNRESOLVED_STATUSES.includes(c.status)) || null;
+      setActiveTicket(active);
+
+      return active;
     } catch (err) {
-      console.error(err);
+      console.error("[Support Fetch Error]:", err);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchTicketDetails = async (id: string) => {
-    setLoadingMessages(true);
+  // 2. Fetch messages for a specific ticket
+  const fetchMessages = useCallback(async (ticketId: string) => {
     try {
-      const res = await fetch(`/api/support/${id}`);
+      const res = await fetch(`/api/support/${ticketId}`, { cache: "no-store" });
+      if (!res.ok) return;
       const data = await res.json();
-      if (res.ok) {
+      if (data.conversation) {
         setActiveTicket(data.conversation);
-        setMessages(data.conversation.messages || []);
+        setMessages((prev) => {
+          // Merge keeping any optimistic pending sends
+          const serverMsgs: TicketMessage[] = data.conversation.messages || [];
+          const sendingMsgs = prev.filter((m) => m.status === "sending" || m.status === "failed");
+          const existingIds = new Set(serverMsgs.map((m) => m.id));
+          const filteredSending = sendingMsgs.filter((m) => !existingIds.has(m.id));
+          return [...serverMsgs, ...filteredSending].sort(
+            (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+          );
+        });
       }
     } catch (err) {
-      console.error(err);
+      console.error("[Messages Fetch Error]:", err);
     } finally {
       setLoadingMessages(false);
     }
-  };
-
-  useEffect(() => {
-    fetchTickets();
   }, []);
 
+  // Initial load
   useEffect(() => {
-    if (activeTicketId) {
-      fetchTicketDetails(activeTicketId);
+    fetchConversations().then((active) => {
+      if (active) {
+        setLoadingMessages(true);
+        fetchMessages(active.id);
+      }
+    });
+  }, [fetchConversations, fetchMessages]);
+
+  // Scroll on messages change
+  useEffect(() => {
+    if (messages.length > 0) {
+      scrollToBottom();
     }
-  }, [activeTicketId]);
+  }, [messages.length]);
 
+  // 3. Live Server-Sent Events (SSE) Stream + Visibility Reconnection
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    if (!activeTicket) {
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+        eventSourceRef.current = null;
+      }
+      return;
+    }
 
+    const ticketId = activeTicket.id;
+
+    function connectSSE() {
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+      }
+
+      const es = new EventSource(`/api/support/${ticketId}/events`);
+      eventSourceRef.current = es;
+
+      es.addEventListener("message", (e) => {
+        try {
+          const newMsg: TicketMessage = JSON.parse(e.data);
+          setMessages((prev) => {
+            // Deduplicate
+            if (prev.some((m) => m.id === newMsg.id)) {
+              return prev;
+            }
+            // Remove optimistic version if any
+            const cleaned = prev.filter(
+              (m) => !(m.status === "sending" && m.content === newMsg.content)
+            );
+            return [...cleaned, { ...newMsg, status: "sent" as const }].sort(
+              (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+            );
+          });
+        } catch (err) {
+          console.error("[SSE Parse Error]:", err);
+        }
+      });
+
+      es.addEventListener("status_change", (e) => {
+        try {
+          const payload = JSON.parse(e.data);
+          setActiveTicket((prev) => (prev ? { ...prev, status: payload.status } : null));
+          fetchConversations();
+        } catch {}
+      });
+
+      es.addEventListener("reconnect", () => {
+        es.close();
+        connectSSE();
+      });
+
+      es.onerror = () => {
+        es.close();
+        if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
+        reconnectTimeoutRef.current = setTimeout(() => {
+          connectSSE();
+        }, 3000);
+      };
+    }
+
+    connectSSE();
+
+    // 4. Adaptive Bounded Polling Fallback & Immediate Focus Catch-up
+    const pollInterval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchMessages(ticketId);
+      }
+    }, 4000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        fetchMessages(ticketId);
+        fetchConversations();
+      }
+    };
+
+    const handleOnline = () => {
+      connectSSE();
+      fetchMessages(ticketId);
+      fetchConversations();
+    };
+
+    window.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("focus", handleVisibilityChange);
+    window.addEventListener("online", handleOnline);
+
+    return () => {
+      clearInterval(pollInterval);
+      window.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("focus", handleVisibilityChange);
+      window.removeEventListener("online", handleOnline);
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+        eventSourceRef.current = null;
+      }
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+      }
+    };
+  }, [activeTicket?.id, fetchConversations, fetchMessages]);
+
+  // Handle New Ticket Creation
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCreating(true);
+    if (!newSubject.trim() || !newMessage.trim() || isCreating) return;
+
+    setIsCreating(true);
+    setCreateError(null);
+
     try {
       const res = await fetch("/api/support", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          subject: newSubject,
-          priority: newPriority,
-          message: newMessage,
+          subject: newSubject.trim(),
+          category: newCategory,
+          message: newMessage.trim(),
         }),
       });
+
       const data = await res.json();
-      if (res.ok) {
-        setNewModalOpen(false);
-        setNewSubject("");
-        setNewMessage("");
-        await fetchTickets();
-        setActiveTicketId(data.conversationId);
-      } else {
-        alert(data.error || "Failed to create ticket");
+
+      if (res.status === 409 || data.code === "ACTIVE_SUPPORT_TICKET_EXISTS") {
+        setCreateError(data.error || "You already have an unresolved support ticket in progress.");
+        await fetchConversations();
+        setIsModalOpen(false);
+        return;
       }
-    } catch (err) {
-      console.error(err);
+
+      if (!res.ok || !data.success) {
+        setCreateError(data.error || "Failed to create support ticket.");
+        return;
+      }
+
+      // Success -> Close modal, reload conversations, focus conversation immediately
+      setIsModalOpen(false);
+      setNewSubject("");
+      setNewMessage("");
+
+      const active = await fetchConversations();
+      if (active) {
+        setLoadingMessages(true);
+        await fetchMessages(active.id);
+      }
+    } catch {
+      setCreateError("Network error. Please try again.");
     } finally {
-      setCreating(false);
+      setIsCreating(false);
     }
   };
 
-  const handleSendReply = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!replyText.trim() || !activeTicketId) return;
+  // Handle Reply Send with Optimistic UI
+  const handleSendReply = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!activeTicket || !replyText.trim() || isSending) return;
 
-    setSendingReply(true);
+    const content = replyText.trim();
+    const tempId = `temp-${Date.now()}`;
+    const optimisticMessage: TicketMessage = {
+      id: tempId,
+      content,
+      body: content,
+      senderRole: "STUDENT",
+      senderType: "USER",
+      createdAt: new Date().toISOString(),
+      status: "sending",
+    };
+
+    // Optimistic append
+    setMessages((prev) => [...prev, optimisticMessage]);
+    setReplyText("");
+    setIsSending(true);
+    setSendError(null);
+
     try {
-      const res = await fetch(`/api/support/${activeTicketId}`, {
+      const res = await fetch(`/api/support/${activeTicket.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: replyText }),
+        body: JSON.stringify({ content }),
       });
+
       const data = await res.json();
-      if (res.ok) {
-        setReplyText("");
-        setMessages((prev) => [...prev, data.message]);
-        fetchTickets();
+
+      if (res.ok && data.success && data.message) {
+        // Replace optimistic message with authoritative server message
+        setMessages((prev) =>
+          prev.map((m) => (m.id === tempId ? { ...data.message, status: "sent" as const } : m))
+        );
+        setActiveTicket((prev) =>
+          prev ? { ...prev, status: "WAITING_FOR_SUPPORT", updatedAt: new Date().toISOString() } : null
+        );
       } else {
-        alert(data.error || "Failed to send message");
+        setMessages((prev) =>
+          prev.map((m) => (m.id === tempId ? { ...m, status: "failed" as const } : m))
+        );
+        setSendError(data.error || "Failed to deliver message.");
       }
-    } catch (err) {
-      console.error(err);
+    } catch {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, status: "failed" as const } : m))
+      );
+      setSendError("Network error sending message.");
     } finally {
-      setSendingReply(false);
+      setIsSending(false);
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "OPEN":
-      case "PENDING_STAFF":
-        return (
-          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30">
-            Waiting on Staff
-          </span>
-        );
-      case "PENDING_USER":
-        return (
-          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/30">
-            Staff Replied
-          </span>
-        );
-      case "RESOLVED":
-        return (
-          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-            Resolved
-          </span>
-        );
-      case "CLOSED":
-        return (
-          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-800 text-zinc-400">
-            Closed
-          </span>
-        );
-      default:
-        return null;
-    }
-  };
+  const isUnresolved = activeTicket && UNRESOLVED_STATUSES.includes(activeTicket.status);
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-zinc-950 text-zinc-100 flex flex-col">
-      {/* Top Banner / Breadcrumb */}
-      <div className="border-b border-zinc-800/80 bg-zinc-900/40 px-4 sm:px-6 lg:px-8 py-4">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-bold text-white flex items-center gap-2">
-              <LifeBuoy className="w-5 h-5 text-purple-400" />
-              Edclipse Support Desk
-            </h1>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Direct assistance with your courses, payments, or account.
-            </p>
+    <div className="min-h-screen flex flex-col bg-[#09090b] text-zinc-100">
+      <Navbar />
+
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
+        {loading ? (
+          <div className="space-y-4 animate-pulse">
+            <div className="h-10 w-48 bg-zinc-800 rounded-xl" />
+            <div className="h-64 bg-zinc-900 rounded-2xl border border-zinc-800" />
           </div>
-
-          <div className="flex items-center gap-3">
-            <a
-              href="https://discord.gg/your-invite"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-950/40 hover:bg-indigo-900/50 text-indigo-300 border border-indigo-800/40 rounded-xl text-xs font-semibold transition-colors"
-            >
-              <span>Discord Community</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-
-            <button
-              onClick={() => setNewModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-semibold shadow-lg shadow-purple-900/30 transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              <span>New Ticket</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Support Grid */}
-      <div className="max-w-7xl mx-auto w-full flex-1 p-4 sm:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[550px]">
-        {/* Left Column: Tickets List */}
-        <div className="lg:col-span-4 bg-zinc-900/60 border border-zinc-800/80 rounded-2xl flex flex-col overflow-hidden">
-          <div className="p-3.5 border-b border-zinc-800/80 bg-zinc-950/60 flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-300 uppercase tracking-wider">
-              Your Tickets ({tickets.length})
-            </span>
-            <button
-              onClick={fetchTickets}
-              className="text-zinc-500 hover:text-zinc-300 transition-colors p-1"
-              title="Refresh"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="flex-1 overflow-y-auto divide-y divide-zinc-800/50">
-            {loading ? (
-              <div className="p-8 text-center text-xs text-zinc-500 flex items-center justify-center gap-2">
-                <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
-                <span>Loading tickets...</span>
-              </div>
-            ) : tickets.length === 0 ? (
-              <div className="p-8 text-center text-xs text-zinc-500 space-y-2">
-                <MessageSquare className="w-8 h-8 text-zinc-600 mx-auto" />
-                <p>No active support tickets.</p>
-                <button
-                  onClick={() => setNewModalOpen(true)}
-                  className="text-purple-400 hover:underline font-semibold"
-                >
-                  Create your first ticket
-                </button>
-              </div>
-            ) : (
-              tickets.map((t) => {
-                const isActive = t.id === activeTicketId;
-                return (
-                  <button
-                    key={t.id}
-                    onClick={() => setActiveTicketId(t.id)}
-                    className={`w-full p-4 text-left transition-colors flex items-start justify-between gap-3 ${
-                      isActive ? "bg-purple-950/30 border-l-2 border-purple-500" : "hover:bg-zinc-800/30"
-                    }`}
-                  >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-xs font-semibold text-white truncate block">
-                          {t.subject}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {getStatusBadge(t.status)}
-                        <span className="text-[10px] text-zinc-500">
-                          {new Date(t.updatedAt).toLocaleDateString()}
-                        </span>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-zinc-600 flex-shrink-0 mt-1" />
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* Right Column: Active Ticket Conversation */}
-        <div className="lg:col-span-8 bg-zinc-900/60 border border-zinc-800/80 rounded-2xl flex flex-col overflow-hidden">
-          {activeTicket ? (
-            <>
-              {/* Conversation Header */}
-              <div className="p-4 border-b border-zinc-800/80 bg-zinc-950/60 flex items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                    {activeTicket.subject}
-                  </h2>
-                  <div className="flex items-center gap-2 mt-1">
-                    {getStatusBadge(activeTicket.status)}
-                    <span className="text-[11px] text-zinc-500">
-                      Priority: {activeTicket.priority}
-                    </span>
-                  </div>
+        ) : isUnresolved ? (
+          /* =================================================================== */
+          /* VIEW A: ACTIVE SUPPORT CONVERSATION (Hero View)                     */
+          /* =================================================================== */
+          <div className="space-y-4">
+            {/* Conversation Header Card */}
+            <div className="p-5 sm:p-6 rounded-2xl bg-zinc-900/90 border border-zinc-800 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/20">
+                    {CATEGORY_LABELS[activeTicket.category] || activeTicket.category}
+                  </span>
+                  <span className="text-xs text-zinc-400 font-mono">
+                    Ticket #{activeTicket.id.slice(-6).toUpperCase()}
+                  </span>
                 </div>
+                <h1 className="text-xl sm:text-2xl font-black text-zinc-100 tracking-tight">
+                  {activeTicket.subject}
+                </h1>
+              </div>
 
-                <div className="text-right text-[11px] text-zinc-500">
-                  Ticket #{activeTicket.id.slice(-6).toUpperCase()}
+              <div className="flex items-center gap-3">
+                <div className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 animate-pulse" />
+                  <span>
+                    {activeTicket.status === "WAITING_FOR_USER"
+                      ? "Waiting for You"
+                      : "Waiting for Support"}
+                  </span>
                 </div>
               </div>
+            </div>
 
-              {/* Message History */}
+            {/* Chat Messages Panel */}
+            <div className="rounded-2xl bg-zinc-900/70 border border-zinc-800 shadow-xl overflow-hidden flex flex-col min-h-[420px] max-h-[640px]">
+              {/* Message History Scroller */}
               <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
                 {loadingMessages ? (
-                  <div className="h-full flex items-center justify-center text-xs text-zinc-500 gap-2">
-                    <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
-                    <span>Loading conversation...</span>
+                  <div className="py-12 text-center text-xs text-zinc-500">
+                    Loading conversation history...
+                  </div>
+                ) : messages.length === 0 ? (
+                  <div className="py-12 text-center text-xs text-zinc-500">
+                    No messages in this ticket yet.
                   </div>
                 ) : (
-                  messages.map((m) => {
-                    const isStudent = m.senderRole === "STUDENT";
-
+                  messages.map((msg) => {
+                    const isStudent = msg.senderRole === "STUDENT";
                     return (
                       <div
-                        key={m.id}
+                        key={msg.id}
                         className={`flex flex-col ${isStudent ? "items-end" : "items-start"}`}
                       >
-                        <div className="flex items-center gap-1.5 mb-1 px-1">
-                          {!isStudent && (
-                            <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />
+                        {/* Sender Label & Timestamp */}
+                        <div className="flex items-center gap-2 mb-1 px-1 text-[11px] text-zinc-400">
+                          {isStudent ? (
+                            <>
+                              <span className="font-semibold text-zinc-300">You</span>
+                              <span>•</span>
+                              <span>{formatTime(msg.createdAt)}</span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="font-bold text-violet-400 flex items-center gap-1">
+                                <ShieldCheck className="w-3.5 h-3.5" />
+                                <span>Edclipse Support</span>
+                              </span>
+                              <span>•</span>
+                              <span>{formatTime(msg.createdAt)}</span>
+                            </>
                           )}
-                          <span className="text-[11px] font-semibold text-zinc-400">
-                            {isStudent ? "You" : "Edclipse Support Staff"}
-                          </span>
-                          <span className="text-[10px] text-zinc-600">
-                            {new Date(m.createdAt).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
                         </div>
 
+                        {/* Message Bubble */}
                         <div
-                          className={`max-w-xl rounded-2xl px-4 py-3 text-xs leading-relaxed ${
+                          className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap break-words ${
                             isStudent
-                              ? "bg-purple-600 text-white rounded-br-xs"
-                              : "bg-zinc-800 border border-zinc-700/80 text-zinc-200 rounded-bl-xs"
+                              ? "bg-violet-600 text-white rounded-br-sm shadow-md shadow-violet-950/20"
+                              : "bg-zinc-800/90 text-zinc-100 border border-zinc-700/60 rounded-bl-sm shadow-md"
                           }`}
                         >
-                          <p className="whitespace-pre-wrap">{m.content}</p>
+                          <p>{msg.content || msg.body}</p>
                         </div>
+
+                        {/* Status feedback for optimistic sends */}
+                        {msg.status === "sending" && (
+                          <span className="text-[10px] text-zinc-400 mt-1 mr-1 italic">
+                            Sending...
+                          </span>
+                        )}
+                        {msg.status === "failed" && (
+                          <div className="flex items-center gap-1 text-[10px] text-rose-400 mt-1 mr-1">
+                            <AlertCircle className="w-3 h-3" />
+                            <span>Failed to deliver</span>
+                            <button
+                              onClick={() => {
+                                setReplyText(msg.content);
+                                setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+                              }}
+                              className="underline hover:text-rose-300 ml-1 cursor-pointer"
+                            >
+                              Retry
+                            </button>
+                          </div>
+                        )}
                       </div>
                     );
                   })
@@ -376,132 +518,248 @@ export default function StudentSupportPage() {
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Message Composer */}
-              {activeTicket.status !== "CLOSED" ? (
-                <form
-                  onSubmit={handleSendReply}
-                  className="p-3 border-t border-zinc-800/80 bg-zinc-950/80 flex items-center gap-2"
-                >
-                  <input
-                    type="text"
+              {/* Composer */}
+              <div className="p-3 sm:p-4 bg-zinc-950 border-t border-zinc-800">
+                {sendError && (
+                  <div className="mb-2 text-xs text-rose-400 flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{sendError}</span>
+                  </div>
+                )}
+                <form onSubmit={handleSendReply} className="flex items-end gap-2">
+                  <textarea
+                    rows={2}
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
-                    placeholder="Type your message to support..."
-                    className="flex-1 px-4 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-500"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSendReply();
+                      }
+                    }}
+                    placeholder="Type your reply... (Press Enter to send)"
+                    className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl p-3 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 resize-none transition-colors"
                   />
                   <button
                     type="submit"
-                    disabled={sendingReply || !replyText.trim()}
-                    className="p-2.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-xl transition-colors shadow-md shadow-purple-900/30"
+                    disabled={isSending || !replyText.trim()}
+                    className="px-4 py-3 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
-                    {sendingReply ? (
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Send className="w-4 h-4" />
-                    )}
+                    <Send className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Send</span>
                   </button>
                 </form>
-              ) : (
-                <div className="p-3 border-t border-zinc-800 text-center text-xs text-zinc-500">
-                  This support ticket is closed. Please create a new ticket if you need further help.
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="h-full flex flex-col items-center justify-center p-8 text-center text-zinc-500">
-              <LifeBuoy className="w-12 h-12 text-zinc-700 mb-3" />
-              <h3 className="text-sm font-semibold text-zinc-300">No Ticket Selected</h3>
-              <p className="text-xs text-zinc-500 mt-1 max-w-sm">
-                Select an existing ticket on the left or create a new request to begin a conversation with our support team.
+              </div>
+            </div>
+
+            {/* Note about single active ticket */}
+            <div className="text-center">
+              <p className="text-xs text-zinc-400">
+                You have an active support request in progress. Our team will reply as soon as possible.
               </p>
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* CREATE TICKET MODAL */}
-      {newModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <LifeBuoy className="w-5 h-5 text-purple-400" />
-                Submit Support Ticket
-              </h2>
-              <button
-                onClick={() => setNewModalOpen(false)}
-                className="text-zinc-500 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateTicket} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                  Subject
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newSubject}
-                  onChange={(e) => setNewSubject(e.target.value)}
-                  placeholder="e.g. Issue with Video Playback on Lecture 3"
-                  className="w-full px-3.5 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-600"
-                />
+          </div>
+        ) : (
+          /* =================================================================== */
+          /* VIEW B: NO ACTIVE UNRESOLVED TICKET (Clean Landing State)           */
+          /* =================================================================== */
+          <div className="space-y-8">
+            <div className="p-8 sm:p-12 rounded-3xl bg-zinc-900/80 border border-zinc-800 text-center space-y-6 shadow-2xl">
+              <div className="w-14 h-14 rounded-2xl bg-violet-600/10 border border-violet-500/30 text-violet-400 flex items-center justify-center mx-auto shadow-inner">
+                <LifeBuoy className="w-7 h-7" />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                  Priority
-                </label>
-                <select
-                  value={newPriority}
-                  onChange={(e) => setNewPriority(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
-                >
-                  <option value="LOW">Low (General question)</option>
-                  <option value="NORMAL">Normal (Playback or course question)</option>
-                  <option value="HIGH">High (Account or payment problem)</option>
-                  <option value="URGENT">Urgent (Critical blocker)</option>
-                </select>
+              <div className="space-y-2 max-w-md mx-auto">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/10 border border-violet-500/20 text-violet-400 text-xs font-mono font-semibold">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>EDCLIPSE SUPPORT</span>
+                </div>
+                <h1 className="text-2xl sm:text-3xl font-black text-zinc-100 tracking-tight">
+                  Need help?
+                </h1>
+                <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                  Talk directly with the Edclipse support team. Open a support ticket to get help with video playback, course allowances, or wallet transactions.
+                </p>
               </div>
 
+              {/* Primary CTA */}
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                  Detailed Message
-                </label>
-                <textarea
-                  required
-                  rows={4}
-                  value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
-                  placeholder="Describe the issue you are experiencing..."
-                  className="w-full p-3 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-600"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setNewModalOpen(false)}
-                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold"
+                  onClick={() => setIsModalOpen(true)}
+                  className="px-6 py-3.5 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs sm:text-sm rounded-xl shadow-lg shadow-violet-600/30 transition-transform active:scale-95 inline-flex items-center gap-2 cursor-pointer"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-lg shadow-purple-900/30 flex items-center gap-1.5"
-                >
-                  {creating && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Submit Ticket</span>
+                  <Plus className="w-4 h-4" />
+                  <span>New Support Request</span>
                 </button>
               </div>
-            </form>
+
+              {/* Secondary Actions */}
+              <div className="pt-4 border-t border-zinc-800/80 flex flex-wrap items-center justify-center gap-4 text-xs">
+                <Link
+                  href="/faq"
+                  className="text-zinc-400 hover:text-zinc-200 flex items-center gap-1.5 transition-colors"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span>Help &amp; FAQ</span>
+                </Link>
+
+                {settings.discordEnabled && settings.discordInviteUrl && (
+                  <>
+                    <span className="text-zinc-700">•</span>
+                    <a
+                      href={settings.discordInviteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1.5 transition-colors"
+                    >
+                      <span>{settings.discordButtonLabel || "Join Discord"}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Past Resolved Requests (if any) */}
+            {conversations.length > 0 && (
+              <div className="space-y-3">
+                <button
+                  onClick={() => setShowResolvedHistory(!showResolvedHistory)}
+                  className="flex items-center justify-between w-full p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
+                >
+                  <span className="font-semibold text-zinc-300">
+                    Past Resolved Requests ({conversations.length})
+                  </span>
+                  {showResolvedHistory ? (
+                    <ChevronUp className="w-4 h-4" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" />
+                  )}
+                </button>
+
+                {showResolvedHistory && (
+                  <div className="space-y-2">
+                    {conversations.map((ticket) => (
+                      <div
+                        key={ticket.id}
+                        className="p-4 rounded-xl bg-zinc-900/40 border border-zinc-800/80 flex items-center justify-between gap-4 text-xs"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-zinc-200">{ticket.subject}</span>
+                            <span className="text-[10px] text-zinc-400 font-mono">
+                              #{ticket.id.slice(-6).toUpperCase()}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-zinc-400">
+                            {CATEGORY_LABELS[ticket.category] || ticket.category} • Resolved on{" "}
+                            {formatDate(ticket.updatedAt)}
+                          </p>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                          Resolved ✓
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
+
+        {/* Modal: New Support Request Form */}
+        {isModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
+            <div className="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 bg-violet-600/20 text-violet-400 rounded-lg">
+                    <MessageSquare className="w-4 h-4" />
+                  </div>
+                  <h3 className="text-base font-bold text-zinc-100">New Support Request</h3>
+                </div>
+                <button
+                  onClick={() => setIsModalOpen(false)}
+                  className="text-zinc-500 hover:text-zinc-300 p-1 cursor-pointer"
+                  aria-label="Close modal"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {createError && (
+                <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{createError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleCreateTicket} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-zinc-300">Category</label>
+                  <select
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none focus:border-violet-500 transition-colors"
+                  >
+                    {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-zinc-300">Subject</label>
+                  <input
+                    type="text"
+                    required
+                    value={newSubject}
+                    onChange={(e) => setNewSubject(e.target.value)}
+                    placeholder="e.g. Video buffering issue on Lecture 4"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 transition-colors"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-zinc-300">Message</label>
+                  <textarea
+                    required
+                    rows={5}
+                    value={newMessage}
+                    onChange={(e) => setNewMessage(e.target.value)}
+                    placeholder="Describe what happened in detail..."
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 resize-none transition-colors"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    className="px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isCreating}
+                    className="px-5 py-2.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{isCreating ? "Submitting..." : "Send Request"}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <Footer />
     </div>
   );
 }
