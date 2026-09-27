@@ -115,12 +115,50 @@ export async function POST(
       );
     }
 
-    // 5. Generate secure unique human-readable Order ID
+    // 5. Invariant Check: Exactly ONE active pending subscription order for this offer
+    const existingPendingOrder = await prisma.payment.findFirst({
+      where: {
+        userId: user.id,
+        offerId: offer.id,
+        status: { in: ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"] },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (existingPendingOrder) {
+      const siteSetting = await prisma.siteSetting.findUnique({
+        where: { id: "default" },
+      });
+
+      return NextResponse.json({
+        success: true,
+        duplicateBlocked: true,
+        message: `You already have an active pending order (${existingPendingOrder.orderNumber}) for this offer.`,
+        order: {
+          id: existingPendingOrder.id,
+          orderNumber: existingPendingOrder.orderNumber,
+          offerName: existingPendingOrder.offerNameSnapshot || offer.name,
+          amountMinor: existingPendingOrder.amountMinor,
+          amountFormatted: `$${(existingPendingOrder.amountMinor / 100).toFixed(2)}`,
+          currency: existingPendingOrder.currency || "USD",
+          durationDays: existingPendingOrder.durationDaysSnapshot || offer.durationDays,
+          courseAllowance: existingPendingOrder.allowanceSnapshot || (offer.baseAllowance + offer.bonusAllowance),
+          loyaltyBonus: existingPendingOrder.loyaltyBonusSnapshot || offer.bonusLoyaltyPoints,
+          status: existingPendingOrder.status,
+          createdAt: existingPendingOrder.createdAt,
+        },
+        discordSupportUrl: siteSetting?.discordSupportUrl || "https://discord.gg/edclipse",
+        paymentInstructions: siteSetting?.paymentInstructions || "Complete your external payment and open an Edclipse Discord payment ticket.",
+        paymentTicketInstructions: siteSetting?.paymentTicketInstructions || "Send your Order ID and attach your payment receipt in the Discord ticket.",
+      });
+    }
+
+    // 6. Generate secure unique human-readable Order ID
     const orderId = generateOrderNumber("EDC-SUB");
     const durationDays = offer.durationDays || 45;
     const totalAllowance = offer.baseAllowance + offer.bonusAllowance;
 
-    // 6. Create Payment Request snapshot (AWAITING_PAYMENT, does NOT activate membership)
+    // 7. Create Payment Request snapshot (AWAITING_PAYMENT, does NOT activate membership)
     const payment = await prisma.payment.create({
       data: {
         userId: user.id,

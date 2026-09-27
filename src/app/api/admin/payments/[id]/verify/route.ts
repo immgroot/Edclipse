@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { creditUserWallet } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,79 @@ export async function POST(
 
     const student = payment.user;
     const now = new Date();
+
+    // ----------------------------------------------------
+    // PURPOSE: WALLET_TOP_UP
+    // ----------------------------------------------------
+    if (payment.purpose === "WALLET_TOP_UP") {
+      const topUpResult = await prisma.$transaction(async (tx) => {
+        // 1. Mark payment verified
+        const updatedPayment = await tx.payment.update({
+          where: { id },
+          data: {
+            status: "VERIFIED",
+            verifiedAt: now,
+            verifiedByAdminId: admin.id,
+            externalReference: externalReference !== undefined ? String(externalReference).trim() : payment.externalReference,
+            notes: notes ? `${payment.notes ? payment.notes + " | " : ""}${String(notes).trim()}` : payment.notes,
+          },
+        });
+
+        // 2. Transactionally credit user's wallet with ledger entry
+        const walletResult = await creditUserWallet({
+          userId: student.id,
+          amountMinor: payment.amountMinor,
+          currency: payment.currency,
+          type: "PAYMENT_CREDIT",
+          source: "MANUAL_PAYMENT",
+          description: `Manual Wallet Top-Up verified (${payment.orderNumber || payment.id})`,
+          paymentId: payment.id,
+          adminId: admin.id,
+          tx,
+        });
+
+        // 3. Notify student
+        await tx.notification.create({
+          data: {
+            userId: student.id,
+            title: "Wallet Top-Up Credited",
+            message: `Your wallet top-up of $${(payment.amountMinor / 100).toFixed(2)} (${payment.orderNumber || payment.id}) has been verified and added to your balance.`,
+            type: "PAYMENT",
+            link: "/wallet",
+          },
+        });
+
+        // 4. Admin Audit Log
+        await tx.auditLog.create({
+          data: {
+            action: "WALLET_TOPUP_VERIFIED",
+            userId: student.id,
+            adminId: admin.id,
+            metadata: JSON.stringify({
+              paymentId: payment.id,
+              orderNumber: payment.orderNumber,
+              amountMinor: payment.amountMinor,
+              newBalanceMinor: walletResult.newBalanceMinor,
+            }),
+          },
+        });
+
+        return {
+          payment: updatedPayment,
+          transaction: walletResult.transaction,
+          newBalanceMinor: walletResult.newBalanceMinor,
+        };
+      }, {
+        timeout: 25000,
+        maxWait: 15000,
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Wallet top-up ${payment.orderNumber || payment.id} successfully verified. Credited $${(payment.amountMinor / 100).toFixed(2)}.`,
+        result: topUpResult,
+      });
+    }
 
     // Anti-Stacking Rule: Exactly ONE Active Subscription
     const activeSub = await prisma.subscriptionPeriod.findFirst({

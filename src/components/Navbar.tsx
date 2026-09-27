@@ -83,18 +83,18 @@ export function Navbar({ user }: NavbarProps) {
   return (
     <nav className="sticky top-0 z-40 w-full border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          {/* Brand Logo */}
-          <div className="flex items-center gap-8">
+        <div className="flex items-center justify-between h-16 w-full gap-4">
+          {/* LEFT / PRIMARY NAVIGATION */}
+          <div className="flex items-center gap-6 lg:gap-8 shrink-0">
             <Link
               href="/"
-              className="flex items-center group focus:outline-none"
+              className="flex items-center group focus:outline-none shrink-0"
             >
               <EdclipseLogo size="sm" showTagline={false} />
             </Link>
 
             {/* Desktop Navigation Links */}
-            <div className="hidden md:flex items-center gap-1">
+            <div className="hidden md:flex items-center gap-1 lg:gap-1.5 flex-nowrap">
               {navLinks.map((link) => {
                 const Icon = link.icon;
                 const isActive =
@@ -105,41 +105,41 @@ export function Navbar({ user }: NavbarProps) {
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                       isActive
                         ? "bg-zinc-800/80 text-violet-400 border border-zinc-700/60"
                         : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900"
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
-                    <span>{link.label}</span>
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="whitespace-nowrap">{link.label}</span>
                   </Link>
                 );
               })}
             </div>
           </div>
 
-          {/* Right Section: Role badge, Admin Switch, Logout */}
-          <div className="hidden md:flex items-center gap-2.5">
+          {/* RIGHT / ACCOUNT & ADMIN */}
+          <div className="hidden md:flex items-center gap-2 lg:gap-2.5 ml-auto flex-nowrap shrink-0">
             {user?.role === "ADMIN" && (
               <Link
                 href="/admin"
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-300 bg-amber-950/40 hover:bg-amber-950/60 border border-amber-600/30 rounded-lg transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-300 bg-amber-950/40 hover:bg-amber-950/60 border border-amber-600/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
-                <Shield className="w-3.5 h-3.5" />
-                <span>Admin Panel</span>
+                <Shield className="w-3.5 h-3.5 shrink-0" />
+                <span className="whitespace-nowrap">Admin Panel</span>
               </Link>
             )}
 
-            {/* Student Wallet Pill */}
+            {/* Student Wallet Pill (links directly to /wallet) */}
             {user && (
               <Link
-                href="/account#wallet"
-                className="px-2.5 py-1 rounded-full bg-emerald-950/40 hover:bg-emerald-900/40 border border-emerald-500/30 text-[11px] font-mono font-bold text-emerald-400 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                href="/wallet"
+                className="px-2.5 py-1 rounded-full bg-emerald-950/40 hover:bg-emerald-900/40 border border-emerald-500/30 text-[11px] font-mono font-bold text-emerald-400 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
                 title="Student Wallet Balance"
               >
-                <Wallet className="w-3.5 h-3.5 text-emerald-400" />
-                <span>${((walletBalanceMinor ?? 0) / 100).toFixed(2)}</span>
+                <Wallet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="whitespace-nowrap">${((walletBalanceMinor ?? 0) / 100).toFixed(2)}</span>
               </Link>
             )}
 
@@ -148,20 +148,20 @@ export function Navbar({ user }: NavbarProps) {
               hasActiveMembership === false ? (
                 <Link
                   href="/subscribe"
-                  className="px-2.5 py-1 rounded-full bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-semibold flex items-center gap-1 shadow-sm shadow-violet-600/20 transition-all cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-full bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-semibold flex items-center gap-1 shadow-sm shadow-violet-600/20 transition-all cursor-pointer whitespace-nowrap shrink-0"
                   title="Subscribe to unlock courses"
                 >
-                  <Zap className="w-3 h-3 fill-current text-white" />
-                  <span>Subscribe</span>
+                  <Zap className="w-3 h-3 fill-current text-white shrink-0" />
+                  <span className="whitespace-nowrap">Subscribe</span>
                 </Link>
               ) : hasActiveMembership === true ? (
                 <Link
                   href="/subscribe"
-                  className="px-2.5 py-1 rounded-full bg-violet-950/40 hover:bg-violet-900/40 border border-violet-500/30 text-[10px] font-mono font-medium text-violet-300 flex items-center gap-1 transition-colors whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-full bg-violet-950/40 hover:bg-violet-900/40 border border-violet-500/30 text-[10px] font-mono font-medium text-violet-300 flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
                   title="Active membership period"
                 >
-                  <Clock className="w-3 h-3 text-violet-400" />
-                  <span>Membership • {daysRemaining}d</span>
+                  <Clock className="w-3 h-3 text-violet-400 shrink-0" />
+                  <span className="whitespace-nowrap">Membership • {daysRemaining}d</span>
                 </Link>
               ) : null
             )}
@@ -171,21 +171,21 @@ export function Navbar({ user }: NavbarProps) {
 
             <Link
               href="/account"
-              className="px-2.5 py-1 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-medium text-zinc-300 flex items-center gap-1.5 transition-colors"
+              className="px-2.5 py-1 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-medium text-zinc-300 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
               title="View account & membership details"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span>{user?.name || (user?.role === "ADMIN" ? "Admin" : "Student")}</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+              <span className="whitespace-nowrap truncate max-w-[120px]">{user?.name || (user?.role === "ADMIN" ? "Admin" : "Student")}</span>
             </Link>
 
             <button
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-rose-400 hover:bg-zinc-900 rounded-lg transition-colors border border-transparent hover:border-zinc-800 cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-rose-400 hover:bg-zinc-900 rounded-lg transition-colors border border-transparent hover:border-zinc-800 cursor-pointer whitespace-nowrap shrink-0"
               title="Logout from private space"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Logout</span>
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span className="whitespace-nowrap">Logout</span>
             </button>
           </div>
 
@@ -193,7 +193,7 @@ export function Navbar({ user }: NavbarProps) {
           <div className="flex md:hidden items-center gap-2">
             {user && (
               <Link
-                href="/account"
+                href="/wallet"
                 className="px-2 py-0.5 rounded-full bg-emerald-950/40 border border-emerald-500/30 text-[10px] font-mono font-bold text-emerald-400 flex items-center gap-1 whitespace-nowrap"
               >
                 <Wallet className="w-3 h-3 text-emerald-400" />
@@ -256,6 +256,17 @@ export function Navbar({ user }: NavbarProps) {
               </Link>
             );
           })}
+
+          {user?.role === "ADMIN" && (
+            <Link
+              href="/admin"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-amber-300 bg-amber-950/30 border border-amber-600/30"
+            >
+              <Shield className="w-4 h-4 text-amber-400" />
+              <span>Admin Panel</span>
+            </Link>
+          )}
 
           <div className="pt-2 border-t border-zinc-800 flex items-center justify-between">
             <span className="text-xs text-zinc-400">

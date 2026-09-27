@@ -183,6 +183,12 @@ export default function SubscribePage() {
         return;
       }
       setOrderConfirmation(data);
+      if (data.duplicateBlocked) {
+        setActionNotice({
+          type: "success",
+          text: data.message || `You already have an active pending order (${data.order?.orderNumber}).`,
+        });
+      }
       await loadData();
     } catch {
       setActionNotice({ type: "error", text: "Network error creating quick purchase request." });
@@ -332,7 +338,7 @@ export default function SubscribePage() {
             </div>
 
             <Link
-              href="/account#wallet"
+              href="/wallet"
               className="w-full py-2 px-3 text-center rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-medium transition-colors"
             >
               Manage / Top-Up Wallet
@@ -484,12 +490,15 @@ export default function SubscribePage() {
                       <button
                         type="button"
                         onClick={() => handleQuickPurchase(offer)}
-                        disabled={Boolean(isPurchasingWithWallet) || isPurchasingQuick}
-                        className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-md shadow-violet-900/30 transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer"
+                        disabled={Boolean(isPurchasingWithWallet) || Boolean(isQuickPurchasing)}
+                        className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white shadow-md shadow-violet-900/30 transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer"
                         title="Create order code and pay via Discord support"
                       >
                         {isPurchasingQuick ? (
-                          <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          <>
+                            <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            <span>Creating request...</span>
+                          </>
                         ) : (
                           <>
                             <CreditCard className="w-3.5 h-3.5" />

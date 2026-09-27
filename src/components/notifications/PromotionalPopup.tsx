@@ -131,7 +131,7 @@ export function PromotionalPopup({ user }: PromotionalPopupProps) {
         {/* Actions */}
         <div className="flex items-center gap-2 pt-2 border-t border-zinc-800/80">
           <Link
-            href="/account#offers"
+            href="/subscribe"
             onClick={handleDismiss}
             className="flex-1 py-2 px-3 bg-violet-600 hover:bg-violet-500 active:scale-[0.98] text-white text-xs font-semibold rounded-xl shadow-lg shadow-violet-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer text-center"
           >

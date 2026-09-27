@@ -15,10 +15,8 @@ import {
   Settings,
   Sparkles,
   Subtitles,
-  Tv,
   Check,
   ChevronRight,
-  ExternalLink,
   ShieldCheck,
   Film,
   Zap,
@@ -437,19 +435,6 @@ export function VideoPlayer({
     }
   };
 
-  const togglePictureInPicture = async () => {
-    if (!videoRef.current) return;
-    try {
-      if (document.pictureInPictureElement) {
-        await document.exitPictureInPicture();
-      } else if (document.pictureInPictureEnabled) {
-        await videoRef.current.requestPictureInPicture();
-      }
-    } catch (err) {
-      console.error("PiP error:", err);
-    }
-  };
-
   const toggleFullscreen = () => {
     if (!containerRef.current) return;
     if (!document.fullscreenElement) {
@@ -613,20 +598,58 @@ export function VideoPlayer({
             title={lectureTitle}
           />
 
-          {/* Discreet container fullscreen button with watermark preservation */}
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            className="absolute bottom-3 right-3 p-2 rounded-lg bg-zinc-950/80 hover:bg-zinc-900 text-zinc-300 border border-zinc-700/50 backdrop-blur-md opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity duration-200 z-20 cursor-pointer shadow-lg"
-            title={isFullscreen ? "Exit Fullscreen (F)" : "Container Fullscreen with Watermark (F)"}
-            aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-          >
-            {isFullscreen ? (
-              <Minimize className="w-4 h-4 text-zinc-200" />
-            ) : (
-              <Maximize className="w-4 h-4 text-zinc-200" />
-            )}
-          </button>
+          {/* Top-Right Presentation Mask: Prevents clicking Google Drive cross-origin pop-out button and exposing source */}
+          <div
+            className="absolute top-0 right-0 w-16 h-14 z-20 pointer-events-auto bg-black cursor-default select-none flex items-center justify-center opacity-0 hover:opacity-10 transition-opacity"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            title="Edclipse Protected Player"
+            aria-hidden="true"
+          />
+
+          {/* Bottom Presentation Controls Bar for Google Drive Mode */}
+          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-4 py-2 flex items-center justify-between z-20 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
+            {/* Left: Switch Engine prompt */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleSwitchEngine("custom-html5")}
+                className="px-2.5 py-1 text-[11px] font-medium text-violet-300 bg-violet-950/70 hover:bg-violet-900/70 border border-violet-700/50 rounded-md transition-colors flex items-center gap-1.5 cursor-pointer"
+                title="Switch to HTML5 Custom Player"
+              >
+                <Zap className="w-3 h-3 text-violet-400" />
+                <span>Switch to Custom Player</span>
+              </button>
+            </div>
+
+            {/* Right: Settings & Fullscreen beside each other */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleSwitchEngine("custom-html5")}
+                className="p-1.5 text-zinc-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+                title="Player Engine Options"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className="p-1.5 text-zinc-300 hover:text-white rounded-lg transition-colors cursor-pointer"
+                title={isFullscreen ? "Exit Fullscreen (F)" : "Container Fullscreen (F)"}
+                aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+              >
+                {isFullscreen ? (
+                  <Minimize className="w-4 h-4 text-zinc-200" />
+                ) : (
+                  <Maximize className="w-4 h-4 text-zinc-200" />
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -722,9 +745,9 @@ export function VideoPlayer({
             </div>
 
             {/* Controls Row */}
-            <div className="flex items-center justify-between text-zinc-200 mt-1">
-              {/* Left Controls: Play/Pause, Replay 10s, Forward 10s, Volume, Time */}
-              <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center justify-between text-zinc-200 mt-1 flex-nowrap">
+              {/* Left Controls: Play/Pause, Replay 10s, Forward 10s, Time */}
+              <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                 <button
                   onClick={togglePlay}
                   className="p-1.5 hover:text-white transition-colors cursor-pointer"
@@ -755,17 +778,25 @@ export function VideoPlayer({
                   <RotateCw className="w-4 h-4" />
                 </button>
 
+                {/* Time Display */}
+                <span className="text-[11px] sm:text-xs font-mono text-zinc-300 ml-0.5 sm:ml-1 whitespace-nowrap">
+                  {formatTime(activeDisplayTime)} / {formatTime(videoDuration)}
+                </span>
+              </div>
+
+              {/* Right Controls: Volume, Subtitles (CC), 1x Speed, Settings, Fullscreen */}
+              <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                 {/* Volume & Mute */}
-                <div className="flex items-center gap-1.5 group/vol">
+                <div className="flex items-center gap-1 group/vol">
                   <button
                     onClick={toggleMute}
                     className="p-1.5 hover:text-white transition-colors cursor-pointer"
                     aria-label={isMuted ? "Unmute (M)" : "Mute (M)"}
                   >
                     {isMuted || volume === 0 ? (
-                      <VolumeX className="w-5 h-5 text-rose-400" />
+                      <VolumeX className="w-4 h-4 sm:w-5 sm:h-5 text-rose-400" />
                     ) : (
-                      <Volume2 className="w-5 h-5" />
+                      <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" />
                     )}
                   </button>
                   <input
@@ -775,19 +806,10 @@ export function VideoPlayer({
                     step="0.05"
                     value={isMuted ? 0 : volume}
                     onChange={handleVolumeChange}
-                    className="w-14 sm:w-20 h-1 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-violet-400"
+                    className="w-12 sm:w-16 h-1 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-violet-400 hidden sm:block"
                     title="Volume"
                   />
                 </div>
-
-                {/* Time Display */}
-                <span className="text-xs font-mono text-zinc-300 ml-1 hidden sm:inline">
-                  {formatTime(activeDisplayTime)} / {formatTime(videoDuration)}
-                </span>
-              </div>
-
-              {/* Right Controls: Subtitles (CC), Settings, PiP, Fullscreen */}
-              <div className="flex items-center gap-1.5 sm:gap-2">
 
                 {/* Subtitles / CC Toggle */}
                 <button
@@ -810,6 +832,20 @@ export function VideoPlayer({
                   }
                 >
                   <Subtitles className="w-4 h-4" />
+                </button>
+
+                {/* 1x Quick Speed Toggle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const speeds = [1, 1.25, 1.5, 1.75, 2, 0.75];
+                    const nextIdx = (speeds.indexOf(playbackSpeed) + 1) % speeds.length;
+                    handleSpeedChange(speeds[nextIdx]);
+                  }}
+                  className="px-2 py-1 rounded-lg text-xs font-mono font-medium text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition-colors cursor-pointer"
+                  title="Cycle playback speed"
+                >
+                  {playbackSpeed}x
                 </button>
 
                 {/* Settings Menu (Speed, Quality, Subtitles, Engine) */}
@@ -1060,16 +1096,6 @@ export function VideoPlayer({
                     </div>
                   )}
                 </div>
-
-                {/* Picture in Picture */}
-                <button
-                  type="button"
-                  onClick={togglePictureInPicture}
-                  className="p-1.5 text-zinc-400 hover:text-white rounded-lg transition-colors hidden sm:block cursor-pointer"
-                  title="Picture in Picture"
-                >
-                  <Tv className="w-4 h-4" />
-                </button>
 
                 {/* Fullscreen */}
                 <button

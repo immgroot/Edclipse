@@ -26,9 +26,13 @@ User preference is persisted in `localStorage.getItem("edclipse_preferred_engine
 
 ---
 
-## 2. Universal Container Fullscreen (`F` Key)
+## 2. Universal Container Fullscreen & Controls Placement
 
-To guarantee that learners can toggle fullscreen regardless of whether Google Drive or custom HTML5 is active:
+To guarantee that learners can toggle fullscreen cleanly regardless of whether Google Drive or custom HTML5 is active:
+- Floating fullscreen buttons have been eliminated.
+- **Controls Layout**: Fullscreen sits strictly inside the bottom controls bar beside Settings:
+  `[Play] [−10] [+10] [0:19 / 7:21] ........ [Volume] [CC] [1x] [Settings] [Fullscreen]`
+- For Google Drive mode, a clean presentation bar sits at the bottom edge containing Engine Switch, Settings, and Fullscreen.
 - The `F` key event handler is mounted on `window` and handled at the top of the keydown listener, before engine branching:
   ```tsx
   if (e.code === "KeyF") {
@@ -38,6 +42,16 @@ To guarantee that learners can toggle fullscreen regardless of whether Google Dr
   }
   ```
 - `toggleFullscreen()` acts on `containerRef.current`, expanding the outer container. This keeps the dynamic security watermark visible and renders correctly in both engines.
+
+---
+
+## 3. Google Drive Pop-Out Blocker & Source Privacy
+
+Google Drive's preview iframe (`/preview`) natively renders a top-right pop-out icon (`↗`) that links to the Drive file viewer. Because Google Drive is cross-origin, parent DOM scripts cannot manipulate internal iframe elements directly.
+- **Presentation-Layer Mask**: Edclipse positions a surgical overlay (`absolute top-0 right-0 w-16 h-14 z-20 pointer-events-auto bg-black`) over the exact pop-out corner zone.
+- Any click in this top-right region is intercepted and blocked by the wrapper (`e.preventDefault()`, `e.stopPropagation()`).
+- This completely prevents learners from opening Google Drive source files or navigating away from Edclipse, without blocking center video playback or bottom controls.
+- Watermark (`VideoWatermark`) drifts continuously over both engines and is server-derived from session identity.
 
 ---
 
