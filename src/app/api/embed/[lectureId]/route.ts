@@ -104,8 +104,8 @@ export async function GET(
         return NextResponse.json({ error: "Bunny Stream source unavailable for this lecture." }, { status: 404 });
       }
       const embedUrl = bunnyLib
-        ? `https://player.mediadelivery.net/embed/${bunnyLib}/${bunnyId}`
-        : `https://player.mediadelivery.net/play/${bunnyId}`;
+        ? `https://iframe.mediadelivery.net/embed/${bunnyLib}/${bunnyId}?autoplay=false&preload=true&responsive=true`
+        : `https://iframe.mediadelivery.net/play/${bunnyId}`;
       return NextResponse.redirect(embedUrl, 307);
     }
 

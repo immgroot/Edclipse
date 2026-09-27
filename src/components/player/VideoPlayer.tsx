@@ -619,8 +619,8 @@ export function VideoPlayer({
           : "aspect-video rounded-xl border border-zinc-800"
       }`}
     >
-      {/* Top-Center Fullscreen Island (Auto-hiding notch strictly for custom HTML5 player) */}
-      {playerEngine === "custom-html5" && (
+      {/* Top-Center Fullscreen Island (Auto-hiding notch for custom HTML5 and Bunny player) */}
+      {(playerEngine === "custom-html5" || playerEngine === "bunny-embed") && (
         <div
           className={`absolute top-2.5 left-1/2 -translate-x-1/2 z-40 transition-all duration-300 ease-in-out ${
             showFullscreenIsland || !isPlaying || isIslandHovered
@@ -698,7 +698,7 @@ export function VideoPlayer({
           <iframe
             src={`/api/embed/${lectureId}?provider=bunny`}
             className="w-full h-full border-0"
-            allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
             allowFullScreen={true}
             title={lectureTitle}
           />

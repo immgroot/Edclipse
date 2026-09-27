@@ -388,10 +388,10 @@ export default function StudentSupportDesk() {
       if (res.ok && data.attachment) {
         setPendingAttachments((prev) => [...prev, data.attachment]);
       } else {
-        setSendError(data.error || "Failed to upload image");
+        setSendError(data.error || "Couldn't upload image. Please try again.");
       }
     } catch {
-      setSendError("Network error uploading image attachment");
+      setSendError("Couldn't upload image. Please try again.");
     } finally {
       setUploadingAttachment(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

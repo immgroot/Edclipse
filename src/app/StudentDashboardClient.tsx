@@ -442,7 +442,7 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
           <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-gradient-to-br from-zinc-900/90 via-zinc-900/50 to-zinc-950 p-6 sm:p-7 backdrop-blur-sm shadow-xl">
             <div className="relative z-10 flex flex-col md:flex-row gap-6 items-start md:items-center justify-between">
               {/* Left / Center content */}
-              <div className="flex-1 space-y-3.5 max-w-2xl">
+              <div className="flex-1 space-y-3.5 max-w-3xl xl:max-w-4xl">
                 <div className="flex flex-wrap items-center gap-2">
                   {heroCourse.category && (
                     <span className="inline-block px-2.5 py-0.5 text-[11px] font-medium text-violet-300 bg-violet-950/60 border border-violet-800/40 rounded-full">
@@ -633,7 +633,7 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {filteredCourses.map((course) => (
               <div
                 key={course.id}

@@ -17,7 +17,6 @@ import {
   Menu,
   PanelRightClose,
   PanelRightOpen,
-  Keyboard,
   ExternalLink,
   Eye,
   Paperclip,
@@ -48,7 +47,7 @@ export function LearnPlayerClient({
   const [course, setCourse] = useState<CourseData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState<"overview" | "notes" | "shortcuts">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "notes">("overview");
   const [autoplayNext, setAutoplayNext] = useState(true);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [isTogglingBookmark, setIsTogglingBookmark] = useState(false);
@@ -371,12 +370,12 @@ export function LearnPlayerClient({
         </header>
 
         {/* 2. Main Two-Column Body: Left Content + Sticky Right Sidebar */}
-        <div className="flex-1 flex flex-col lg:flex-row min-h-0 w-full relative">
+        <div className="max-w-[1720px] w-full mx-auto flex-1 flex flex-col lg:flex-row min-h-0 relative">
           {/* Left Column: Video & Tabs area */}
           <div className="flex-1 flex flex-col min-w-0">
             {/* Video Player Container */}
-            <div className="w-full bg-black/95 p-0 sm:p-3 lg:p-6 flex justify-center">
-              <div className="w-full max-w-5xl">
+            <div className="w-full bg-black/95 p-0 sm:p-2 lg:p-4 2xl:p-6 flex justify-center">
+              <div className="w-full max-w-[1440px] 2xl:max-w-[1600px]">
                 <VideoPlayer
                   key={currentLecture.id}
                   provider={currentLecture.videoProvider}
@@ -431,7 +430,7 @@ export function LearnPlayerClient({
             </div>
 
             {/* Lecture Controls & Metadata Header */}
-            <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
+            <div className="max-w-[1440px] 2xl:max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-800">
                 <div className="space-y-1 min-w-0">
                   <span className="text-xs font-mono text-violet-400">
@@ -562,18 +561,6 @@ export function LearnPlayerClient({
                   <FileText className="w-3.5 h-3.5" />
                   <span>My Notes</span>
                 </button>
-
-                <button
-                  onClick={() => setActiveTab("shortcuts")}
-                  className={`flex items-center gap-2 px-3 py-2 sm:py-1.5 text-xs font-medium rounded-lg shrink-0 transition-colors ${
-                    activeTab === "shortcuts"
-                      ? "bg-zinc-800 text-zinc-100 font-semibold"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  <Keyboard className="w-3.5 h-3.5" />
-                  <span>Shortcuts</span>
-                </button>
               </div>
 
               {/* Tab 1: Overview & Materials */}
@@ -676,98 +663,6 @@ export function LearnPlayerClient({
                     courseId={course.id}
                     lectureId={currentLecture.id}
                   />
-                </div>
-              )}
-
-              {/* Tab 3: Shortcuts Guide */}
-              {activeTab === "shortcuts" && (
-                <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl p-5 space-y-4 animate-fade-in">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-mono font-medium text-zinc-400 uppercase tracking-wider">
-                      Player Keyboard Shortcuts
-                    </h4>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
-                      Engine: {currentLecture.videoProvider === "google-drive" || !currentLecture.videoProvider ? "Google Drive" : "HTML5"}
-                    </span>
-                  </div>
-
-                  {currentLecture.videoProvider === "google-drive" || !currentLecture.videoProvider ? (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between p-2.5 rounded bg-zinc-950 border border-zinc-850 text-xs">
-                        <div>
-                          <span className="text-zinc-200 font-medium block">Toggle Fullscreen</span>
-                          <span className="text-[11px] text-zinc-500">Toggles fullscreen on entire Edclipse player wrapper with security watermark</span>
-                        </div>
-                        <kbd className="px-2.5 py-1 bg-zinc-800 text-zinc-200 rounded font-mono text-xs font-bold border border-zinc-700">
-                          F
-                        </kbd>
-                      </div>
-
-                      <div className="p-3 rounded-lg bg-zinc-950/70 border border-zinc-800/80 text-xs text-zinc-400 space-y-1.5">
-                        <p className="font-semibold text-zinc-300">Google Drive Native Controls:</p>
-                        <p className="text-[11px] text-zinc-400 leading-relaxed">
-                          Click inside the Google Drive video frame to focus and use native controls:
-                        </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 font-mono text-[11px]">
-                          <div className="flex items-center justify-between px-2 py-1 rounded bg-zinc-900 border border-zinc-800">
-                            <span className="text-zinc-400">Play / Pause</span>
-                            <span className="text-zinc-300 font-semibold">Space / K</span>
-                          </div>
-                          <div className="flex items-center justify-between px-2 py-1 rounded bg-zinc-900 border border-zinc-800">
-                            <span className="text-zinc-400">Seek (5s)</span>
-                            <span className="text-zinc-300 font-semibold">← / →</span>
-                          </div>
-                          <div className="flex items-center justify-between px-2 py-1 rounded bg-zinc-900 border border-zinc-800">
-                            <span className="text-zinc-400">Mute / Unmute</span>
-                            <span className="text-zinc-300 font-semibold">M</span>
-                          </div>
-                          <div className="flex items-center justify-between px-2 py-1 rounded bg-zinc-900 border border-zinc-800">
-                            <span className="text-zinc-400">Subtitles / CC</span>
-                            <span className="text-zinc-300 font-semibold">C</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
-                        <span className="text-zinc-400">Play / Pause</span>
-                        <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
-                          Space
-                        </kbd>
-                      </div>
-                      <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
-                        <span className="text-zinc-400">Seek Backward (5s)</span>
-                        <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
-                          ←
-                        </kbd>
-                      </div>
-                      <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
-                        <span className="text-zinc-400">Seek Forward (5s)</span>
-                        <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
-                          →
-                        </kbd>
-                      </div>
-                      <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
-                        <span className="text-zinc-400">Toggle Fullscreen</span>
-                        <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
-                          F
-                        </kbd>
-                      </div>
-                      <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
-                        <span className="text-zinc-400">Mute / Unmute</span>
-                        <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
-                          M
-                        </kbd>
-                      </div>
-                      <div className="flex items-center justify-between p-2 rounded bg-zinc-950 border border-zinc-850">
-                        <span className="text-zinc-400">Toggle Captions</span>
-                        <kbd className="px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded font-mono text-[11px]">
-                          C
-                        </kbd>
-                      </div>
-                    </div>
-                  )}
                 </div>
               )}
             </div>

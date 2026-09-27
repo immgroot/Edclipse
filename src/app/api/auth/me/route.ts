@@ -88,6 +88,8 @@ export async function GET() {
             }
           : null,
         freeCourseAllowance: allowance,
+        freeCourseAllowanceRemaining: allowance.remaining ?? allowance.total ?? 0,
+        freeCourseAllowanceTotal: allowance.total ?? 0,
         enrolledCoursesCount,
         mustChangePassword: authUser.mustChangePassword,
       },

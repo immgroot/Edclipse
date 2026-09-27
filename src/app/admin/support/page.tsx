@@ -216,10 +216,10 @@ export default function AdminSupportPage() {
       if (res.ok && data.attachment) {
         setPendingAttachments((prev) => [...prev, data.attachment]);
       } else {
-        alert(data.error || "Failed to upload image");
+        alert(data.error || "Couldn't upload image. Please try again.");
       }
     } catch (err: any) {
-      alert("Network error uploading attachment");
+      alert("Couldn't upload image. Please try again.");
     } finally {
       setUploadingAttachment(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

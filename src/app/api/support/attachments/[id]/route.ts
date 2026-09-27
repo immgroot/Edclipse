@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import fs from "fs";
 import { prisma } from "@/lib/db";
 import { requireActiveUser } from "@/lib/auth-server";
 import { isPlatformStaffRole } from "@/lib/types";
 import { hasPlatformPermission } from "@/lib/permissions/service";
+import { downloadSupportAttachmentBuffer } from "@/lib/support-attachments";
 
 export const dynamic = "force-dynamic";
 
@@ -66,17 +66,16 @@ export async function GET(
       );
     }
 
-    // Verify file exists on local storage
-    if (!attachment.storagePath || !fs.existsSync(attachment.storagePath)) {
+    // Fetch file buffer from Bunny Storage or safe local fallback
+    const fileBuffer = await downloadSupportAttachmentBuffer(attachment.storagePath);
+    if (!fileBuffer) {
       return NextResponse.json(
         { error: "Attachment file missing from storage." },
         { status: 404 }
       );
     }
 
-    const fileBuffer = await fs.promises.readFile(attachment.storagePath);
-
-    return new NextResponse(fileBuffer, {
+    return new NextResponse(new Uint8Array(fileBuffer), {
       status: 200,
       headers: {
         "Content-Type": attachment.mimeType || "application/octet-stream",

@@ -137,7 +137,7 @@ export async function POST(
   } catch (err: any) {
     console.error("[Support Attachment Upload Error]:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to upload attachment" },
+      { error: "Couldn't upload image. Please try again." },
       { status: 500 }
     );
   }

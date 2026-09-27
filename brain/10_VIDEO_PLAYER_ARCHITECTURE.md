@@ -155,4 +155,17 @@ The learning player evaluates video source availability adaptively on a per-lect
 - `/api/embed/[lectureId]?provider={bunny|google-drive}` validates requested provider on the server.
 - If an unsupported provider is requested, the endpoint falls back to the authoritative available source for that lecture.
 
+---
+
+## 10. Bunny Stream Fullscreen & Embed Permissions Architecture
+
+- **Direct Canonical Embed URL**: `/api/embed/[lectureId]?provider=bunny` issues an HTTP 307 redirect directly to `https://iframe.mediadelivery.net/embed/${bunnyLib}/${bunnyId}?autoplay=false&preload=true&responsive=true`.
+  - Bypasses intermediate `player.mediadelivery.net` redirect hop, eliminating cross-origin permission drops.
+- **Comprehensive Permissions-Policy**: The embed iframe declares:
+  `allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"` and `allowFullScreen={true}`.
+  - Ensures Bunny player's internal fullscreen button and browser native Picture-in-Picture operate cleanly without browser security block.
+- **Edclipse Wrapper Fullscreen Island**: Top-center auto-hiding island overlay is enabled for `bunny-embed` as well as `custom-html5`. Clicking fullscreen expands `containerRef` to full screen with persistent stationary `<VideoWatermark />`.
+- **Shortcuts Tab Removal**: The redundant "Shortcuts" guide tab below the player was eliminated, leaving clean, focused "Overview & Materials" and "My Notes" tabs.
+
+
 

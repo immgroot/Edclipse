@@ -45,6 +45,58 @@ interface EnrolledCourse {
   entitlement?: any;
 }
 
+class AccountErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; error: Error | null }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error("[AccountErrorBoundary] Caught client-side render exception:", error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-8 my-12 max-w-xl mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 text-center space-y-4 shadow-2xl">
+          <div className="w-12 h-12 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-400 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <h2 className="text-lg font-bold text-zinc-100">Unable to display account details</h2>
+          <p className="text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
+            A temporary issue occurred while rendering your account overview. Your profile, membership, and enrollments remain secure.
+          </p>
+          <div className="pt-2 flex justify-center gap-3">
+            <button
+              onClick={() => {
+                this.setState({ hasError: false, error: null });
+                window.location.reload();
+              }}
+              className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold rounded-xl shadow-md transition-colors"
+            >
+              Refresh Page
+            </button>
+            <Link
+              href="/"
+              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium rounded-xl border border-zinc-700 transition-colors"
+            >
+              Return Home
+            </Link>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function AccountOverviewPage() {
   const router = useRouter();
   const { settings } = useSiteSettings();
@@ -52,52 +104,103 @@ export default function AccountOverviewPage() {
   const [account, setAccount] = useState<any>(null);
   const [walletBalanceFormatted, setWalletBalanceFormatted] = useState("$0.00");
   const [walletBalanceMinor, setWalletBalanceMinor] = useState(0);
+  const [walletError, setWalletError] = useState(false);
   const [loyaltyPoints, setLoyaltyPoints] = useState(0);
   const [totalReferrals, setTotalReferrals] = useState(0);
+  const [loyaltyError, setLoyaltyError] = useState(false);
   const [activeSessionsCount, setActiveSessionsCount] = useState(1);
+  const [sessionsError, setSessionsError] = useState(false);
   const [enrolledCourses, setEnrolledCourses] = useState<EnrolledCourse[]>([]);
+  const [coursesError, setCoursesError] = useState(false);
 
   const fetchOverviewData = async () => {
     try {
       setLoading(true);
       const [meRes, coursesRes, walletRes, loyaltyRes, sessionsRes] = await Promise.all([
-        fetch("/api/auth/me", { cache: "no-store" }),
-        fetch("/api/courses", { cache: "no-store" }),
-        fetch("/api/wallet", { cache: "no-store" }).catch(() => null),
-        fetch("/api/loyalty", { cache: "no-store" }).catch(() => null),
-        fetch("/api/auth/sessions", { cache: "no-store" }).catch(() => null),
+        fetch("/api/auth/me", { cache: "no-store" }).catch((err) => {
+          console.error("Failed to load /api/auth/me:", err);
+          return null;
+        }),
+        fetch("/api/courses", { cache: "no-store" }).catch((err) => {
+          console.error("Failed to load /api/courses:", err);
+          return null;
+        }),
+        fetch("/api/wallet", { cache: "no-store" }).catch((err) => {
+          console.error("Failed to load /api/wallet:", err);
+          return null;
+        }),
+        fetch("/api/loyalty", { cache: "no-store" }).catch((err) => {
+          console.error("Failed to load /api/loyalty:", err);
+          return null;
+        }),
+        fetch("/api/auth/sessions", { cache: "no-store" }).catch((err) => {
+          console.error("Failed to load /api/auth/sessions:", err);
+          return null;
+        }),
       ]);
 
-      if (meRes.ok) {
-        const meData = await meRes.json();
-        setAccount(meData);
-      } else {
+      if (meRes && meRes.ok) {
+        try {
+          const meData = await meRes.json();
+          setAccount(meData);
+        } catch (jsonErr) {
+          console.error("Error parsing /api/auth/me response:", jsonErr);
+        }
+      } else if (meRes && meRes.status === 401) {
         router.push("/login");
         return;
       }
 
-      if (coursesRes?.ok) {
-        const cData = await coursesRes.json();
-        const enrolled = (cData.courses || []).filter((c: any) => c.isEnrolled);
-        setEnrolledCourses(enrolled);
+      if (coursesRes && coursesRes.ok) {
+        try {
+          const cData = await coursesRes.json();
+          const enrolled = (cData.courses || []).filter((c: any) => c.isEnrolled);
+          setEnrolledCourses(enrolled);
+          setCoursesError(false);
+        } catch {
+          setCoursesError(true);
+        }
+      } else if (coursesRes) {
+        setCoursesError(true);
       }
 
-      if (walletRes?.ok) {
-        const wData = await walletRes.json();
-        setWalletBalanceFormatted(wData.walletBalanceFormatted || "$0.00");
-        setWalletBalanceMinor(wData.walletBalanceMinor || 0);
+      if (walletRes && walletRes.ok) {
+        try {
+          const wData = await walletRes.json();
+          setWalletBalanceFormatted(wData.walletBalanceFormatted || "$0.00");
+          setWalletBalanceMinor(wData.walletBalanceMinor || 0);
+          setWalletError(false);
+        } catch {
+          setWalletError(true);
+        }
+      } else if (walletRes) {
+        setWalletError(true);
       }
 
-      if (loyaltyRes?.ok) {
-        const lData = await loyaltyRes.json();
-        setLoyaltyPoints(lData.loyaltyPoints || 0);
-        setTotalReferrals(lData.stats?.totalReferrals || 0);
+      if (loyaltyRes && loyaltyRes.ok) {
+        try {
+          const lData = await loyaltyRes.json();
+          setLoyaltyPoints(lData.loyaltyPoints || 0);
+          setTotalReferrals(lData.stats?.totalReferrals || 0);
+          setLoyaltyError(false);
+        } catch {
+          setLoyaltyError(true);
+        }
+      } else if (loyaltyRes) {
+        setLoyaltyError(true);
       }
 
-      if (sessionsRes?.ok) {
-        const sData = await sessionsRes.json();
-        const activeCount = sData.activeCount ?? (sData.sessions || []).filter((s: any) => s.isActive !== false).length;
-        setActiveSessionsCount(activeCount || 1);
+      if (sessionsRes && sessionsRes.ok) {
+        try {
+          const sData = await sessionsRes.json();
+          const activeCount = sData.activeCount ?? (sData.sessions || []).filter((s: any) => s.isActive !== false).length;
+          setActiveSessionsCount(activeCount || 1);
+          setSessionsError(false);
+        } catch {
+          setSessionsError(true);
+        }
+      } else if (sessionsRes) {
+        setSessionsError(true);
       }
     } catch (err) {
       console.error("Failed to load account overview:", err);
@@ -137,133 +240,159 @@ export default function AccountOverviewPage() {
     );
   }
 
-  const freeCourseAllowance = user?.freeCourseAllowance ?? 0;
+  // Safe numerical allowance normalization (prevents React Error #31)
+  const rawAllowance = user?.freeCourseAllowance;
+  const isUnlimitedAllowance = Boolean(
+    user?.isUnlimited ||
+    user?.membership?.isUnlimited ||
+    (typeof rawAllowance === "object" && rawAllowance?.isUnlimited) ||
+    membershipType === "UNLIMITED"
+  );
+  const allowanceRemaining =
+    typeof rawAllowance === "number"
+      ? rawAllowance
+      : typeof rawAllowance?.remaining === "number"
+      ? rawAllowance.remaining
+      : typeof user?.freeCourseAllowanceRemaining === "number"
+      ? user.freeCourseAllowanceRemaining
+      : 0;
+  const allowanceTotal =
+    typeof rawAllowance === "number"
+      ? rawAllowance
+      : typeof rawAllowance?.total === "number"
+      ? rawAllowance.total
+      : typeof user?.freeCourseAllowanceTotal === "number"
+      ? user.freeCourseAllowanceTotal
+      : 0;
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
       <Navbar user={user} />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {/* Navigation Breadcrumb & Quick Subpage Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
-              <User className="w-6 h-6 text-violet-400" />
-              <span>Account Overview</span>
-            </h1>
-            <p className="text-xs text-zinc-400 mt-1">
-              Your platform access, security status, and educational profile.
-            </p>
-          </div>
-
-          {/* Quick Subpage Navigation */}
-          <div className="flex items-center gap-1.5 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800 text-xs font-medium">
-            <span className="px-3 py-1.5 rounded-lg bg-zinc-800 text-violet-400 border border-zinc-700 whitespace-nowrap">
-              Overview
-            </span>
-            <Link
-              href="/account/security"
-              className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
-            >
-              Security &amp; Sessions
-            </Link>
-            <Link
-              href="/wallet"
-              className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
-            >
-              Wallet &amp; Payments
-            </Link>
-            <Link
-              href="/rewards"
-              className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
-            >
-              Rewards
-            </Link>
-            <Link
-              href="/subscribe"
-              className="px-3 py-1.5 rounded-lg text-violet-400 hover:text-violet-300 hover:bg-violet-950/40 transition-colors whitespace-nowrap"
-            >
-              Subscribe Store
-            </Link>
-          </div>
-        </div>
-
-        {/* Profile Header Card */}
-        <div className="p-6 sm:p-7 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-violet-900/30 shrink-0">
-              {user?.name ? user.name[0].toUpperCase() : "U"}
+      <AccountErrorBoundary>
+        <main className="flex-1 max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-8 space-y-8">
+          {/* Navigation Breadcrumb & Quick Subpage Tabs */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
+                <User className="w-6 h-6 text-violet-400" />
+                <span>Account Overview</span>
+              </h1>
+              <p className="text-xs text-zinc-400 mt-1">
+                Your platform access, security status, and educational profile.
+              </p>
             </div>
-            <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-bold text-zinc-100 truncate">{user?.name || "Student"}</h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono">
-                  {user?.status || "ACTIVE"}
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/30 font-mono">
-                  {user?.role || "STUDENT"}
-                </span>
+
+            {/* Quick Subpage Navigation */}
+            <div className="flex items-center gap-1.5 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800 text-xs font-medium">
+              <span className="px-3 py-1.5 rounded-lg bg-zinc-800 text-violet-400 border border-zinc-700 whitespace-nowrap">
+                Overview
+              </span>
+              <Link
+                href="/account/security"
+                className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
+              >
+                Security &amp; Sessions
+              </Link>
+              <Link
+                href="/wallet"
+                className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
+              >
+                Wallet &amp; Payments
+              </Link>
+              <Link
+                href="/rewards"
+                className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
+              >
+                Rewards
+              </Link>
+              <Link
+                href="/subscribe"
+                className="px-3 py-1.5 rounded-lg text-violet-400 hover:text-violet-300 hover:bg-violet-950/40 transition-colors whitespace-nowrap"
+              >
+                Subscribe Store
+              </Link>
+            </div>
+          </div>
+
+          {/* Profile Header Card */}
+          <div className="p-6 sm:p-7 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-violet-900/30 shrink-0">
+                {user?.name ? user.name[0].toUpperCase() : "U"}
               </div>
-              <p className="text-xs text-zinc-400 font-mono">{user?.email}</p>
-            </div>
-          </div>
-
-          <button
-            onClick={fetchOverviewData}
-            disabled={loading}
-            className="self-start sm:self-auto p-2 text-zinc-400 hover:text-zinc-200 rounded-xl hover:bg-zinc-800 border border-zinc-800 transition-colors cursor-pointer"
-            title="Refresh Account Details"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          </button>
-        </div>
-
-        {/* 4 Summary Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* 1. Membership Snapshot */}
-          <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col justify-between space-y-4 shadow-lg">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-zinc-300 text-sm font-bold">
-                  <Zap className="w-4 h-4 text-violet-400" />
-                  <span>Platform Membership</span>
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-bold text-zinc-100 truncate">{user?.name || "Student"}</h2>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono">
+                    {user?.status || "ACTIVE"}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/30 font-mono">
+                    {user?.role || "STUDENT"}
+                  </span>
                 </div>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${
-                    hasActiveMembership
-                      ? "bg-violet-500/10 text-violet-300 border-violet-500/30"
-                      : "bg-zinc-800 text-zinc-400 border-zinc-700"
-                  }`}
-                >
-                  {membershipType === "UNLIMITED"
-                    ? "Unlimited Access"
-                    : hasActiveMembership
-                    ? "Active Plan"
-                    : "No Active Plan"}
-                </span>
-              </div>
-
-              <div className="pt-1">
-                {hasActiveMembership ? (
-                  <div className="space-y-1">
-                    <p className="text-2xl font-black font-mono text-zinc-100">
-                      {membershipType === "UNLIMITED" ? "Lifetime Unlimited" : `${membershipDaysRemaining} Days Left`}
-                    </p>
-                    <p className="text-xs text-zinc-400">
-                      Course Selection Allowance:{" "}
-                      <strong className="text-emerald-400 font-mono">{freeCourseAllowance} slots</strong>
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-1">
-                    <p className="text-lg font-bold text-zinc-200">No active subscription</p>
-                    <p className="text-xs text-zinc-400 leading-relaxed">
-                      Choose an access plan to unlock video lectures, curriculum materials, and course selections.
-                    </p>
-                  </div>
-                )}
+                <p className="text-xs text-zinc-400 font-mono">{user?.email}</p>
               </div>
             </div>
+
+            <button
+              onClick={fetchOverviewData}
+              disabled={loading}
+              className="self-start sm:self-auto p-2 text-zinc-400 hover:text-zinc-200 rounded-xl hover:bg-zinc-800 border border-zinc-800 transition-colors cursor-pointer"
+              title="Refresh Account Details"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            </button>
+          </div>
+
+          {/* 4 Summary Cards Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* 1. Membership Snapshot */}
+            <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col justify-between space-y-4 shadow-lg">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-zinc-300 text-sm font-bold">
+                    <Zap className="w-4 h-4 text-violet-400" />
+                    <span>Platform Membership</span>
+                  </div>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${
+                      hasActiveMembership
+                        ? "bg-violet-500/10 text-violet-300 border-violet-500/30"
+                        : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                    }`}
+                  >
+                    {membershipType === "UNLIMITED"
+                      ? "Unlimited Access"
+                      : hasActiveMembership
+                      ? "Active Plan"
+                      : "No Active Plan"}
+                  </span>
+                </div>
+
+                <div className="pt-1">
+                  {hasActiveMembership ? (
+                    <div className="space-y-1">
+                      <p className="text-2xl font-black font-mono text-zinc-100">
+                        {membershipType === "UNLIMITED" ? "Lifetime Unlimited" : `${membershipDaysRemaining} Days Left`}
+                      </p>
+                      <p className="text-xs text-zinc-400">
+                        Course Selection Allowance:{" "}
+                        <strong className="text-emerald-400 font-mono">
+                          {isUnlimitedAllowance ? "Unlimited slots" : `${allowanceRemaining} / ${allowanceTotal} slots`}
+                        </strong>
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      <p className="text-lg font-bold text-zinc-200">No active subscription</p>
+                      <p className="text-xs text-zinc-400 leading-relaxed">
+                        Choose an access plan to unlock video lectures, curriculum materials, and course selections.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
 
             <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
               <span className="text-[11px] text-zinc-500 font-mono">
@@ -298,10 +427,12 @@ export default function AccountOverviewPage() {
 
               <div className="pt-1 space-y-1">
                 <span className="text-3xl font-black font-mono text-zinc-100">
-                  {walletBalanceFormatted}
+                  {walletError ? "—" : walletBalanceFormatted}
                 </span>
                 <p className="text-xs text-zinc-400">
-                  Stored balance for 1-click subscription activations and course enrollments.
+                  {walletError
+                    ? "Wallet balance temporarily unavailable."
+                    : "Stored balance for 1-click subscription activations and course enrollments."}
                 </p>
               </div>
             </div>
@@ -340,7 +471,9 @@ export default function AccountOverviewPage() {
               <div className="pt-1 space-y-1 text-xs text-zinc-400">
                 <p>
                   Active Login Sessions:{" "}
-                  <strong className="text-zinc-200 font-mono">{activeSessionsCount} device(s)</strong>
+                  <strong className="text-zinc-200 font-mono">
+                    {sessionsError ? "1 device" : `${activeSessionsCount} device(s)`}
+                  </strong>
                 </p>
                 <p>
                   Sign-In Policy:{" "}
@@ -374,18 +507,22 @@ export default function AccountOverviewPage() {
                   <span>Loyalty &amp; Referrals</span>
                 </div>
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30">
-                  {loyaltyPoints} Pts
+                  {loyaltyError ? "—" : `${loyaltyPoints} Pts`}
                 </span>
               </div>
 
               <div className="pt-1 space-y-1 text-xs text-zinc-400">
                 <p>
                   Available Reward Points:{" "}
-                  <strong className="text-amber-300 font-mono">{loyaltyPoints} PTS</strong>
+                  <strong className="text-amber-300 font-mono">
+                    {loyaltyError ? "—" : `${loyaltyPoints} PTS`}
+                  </strong>
                 </p>
                 <p>
                   Referred Students:{" "}
-                  <strong className="text-zinc-200 font-mono">{totalReferrals} invites</strong>
+                  <strong className="text-zinc-200 font-mono">
+                    {loyaltyError ? "—" : `${totalReferrals} invites`}
+                  </strong>
                 </p>
               </div>
             </div>
@@ -421,7 +558,21 @@ export default function AccountOverviewPage() {
             </Link>
           </div>
 
-          {enrolledCourses.length === 0 ? (
+          {coursesError ? (
+            <div className="p-8 rounded-xl bg-zinc-950/50 border border-dashed border-zinc-800 text-center space-y-2">
+              <AlertCircle className="w-8 h-8 text-amber-500/80 mx-auto" />
+              <p className="text-xs text-zinc-400">
+                Unable to load your enrolled courses at this moment.
+              </p>
+              <button
+                type="button"
+                onClick={fetchOverviewData}
+                className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <span>Retry</span>
+              </button>
+            </div>
+          ) : enrolledCourses.length === 0 ? (
             <div className="p-8 rounded-xl bg-zinc-950/50 border border-dashed border-zinc-800 text-center space-y-2">
               <BookOpen className="w-8 h-8 text-zinc-600 mx-auto" />
               <p className="text-xs text-zinc-400">
@@ -623,6 +774,7 @@ export default function AccountOverviewPage() {
           </div>
         </div>
       </main>
+      </AccountErrorBoundary>
 
       <Footer />
     </div>

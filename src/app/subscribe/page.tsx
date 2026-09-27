@@ -212,7 +212,7 @@ export default function SubscribePage() {
     <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
       <Navbar user={user as any} />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-10">
+      <main className="flex-1 max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-8 sm:py-12 space-y-10">
         {/* Breadcrumb & Title */}
         <div className="space-y-3 text-center sm:text-left">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-950/60 border border-violet-700/50 text-xs font-medium text-violet-300">

@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import os from "os";
 import crypto from "crypto";
 import { prisma } from "@/lib/db";
 
@@ -7,7 +8,37 @@ export const MAX_ATTACHMENT_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 export const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"] as const;
 
-export const SUPPORT_STORAGE_DIR = path.join(process.cwd(), "storage", "support");
+// Safe local fallback directory using os.tmpdir() - avoids read-only filesystem ENOENT on Vercel
+export const LOCAL_FALLBACK_STORAGE_DIR = path.join(os.tmpdir(), "edclipse-support-attachments");
+
+/**
+ * Resolves Bunny Storage configuration from environment variables.
+ * Bunny Storage is distinct from Bunny Stream video library.
+ */
+export function getBunnyStorageConfig() {
+  const zoneName = process.env.BUNNY_STORAGE_ZONE_NAME || process.env.BUNNY_STORAGE_ZONE || "";
+  const apiKey =
+    process.env.BUNNY_STORAGE_API_KEY ||
+    process.env.BUNNY_STORAGE_ACCESS_KEY ||
+    process.env.BUNNY_STORAGE_PASSWORD ||
+    "";
+  const region = (process.env.BUNNY_STORAGE_REGION || "").toLowerCase().trim();
+
+  // Falkenstein is default; regional endpoints use {region}.storage.bunnycdn.com
+  const host =
+    region && region !== "de" && region !== "falkenstein"
+      ? `${region}.storage.bunnycdn.com`
+      : "storage.bunnycdn.com";
+
+  const isConfigured = Boolean(zoneName && apiKey);
+
+  return {
+    isConfigured,
+    zoneName,
+    apiKey,
+    host,
+  };
+}
 
 /**
  * Validates file buffer magic bytes for JPEG, PNG, and WEBP.
@@ -57,25 +88,135 @@ export function validateImageMagicBytes(buffer: Buffer): {
 }
 
 /**
- * Ensures the support attachments storage directory exists.
+ * Uploads a buffer directly to Bunny Storage zone.
  */
-export function ensureSupportStorageDir(): string {
-  if (!fs.existsSync(SUPPORT_STORAGE_DIR)) {
-    fs.mkdirSync(SUPPORT_STORAGE_DIR, { recursive: true });
+async function uploadBufferToBunnyStorage(
+  buffer: Buffer,
+  filename: string
+): Promise<string> {
+  const { zoneName, apiKey, host } = getBunnyStorageConfig();
+  const url = `https://${host}/${zoneName}/support/${filename}`;
+
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: {
+      AccessKey: apiKey,
+      "Content-Type": "application/octet-stream",
+    },
+    body: new Uint8Array(buffer),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Bunny Storage upload failed with status ${res.status}: ${errText}`);
   }
-  return SUPPORT_STORAGE_DIR;
+
+  return `bunny://support/${filename}`;
 }
 
 /**
- * Saves a validated image buffer to private disk storage.
+ * Downloads an attachment buffer from Bunny Storage or local disk fallback.
+ */
+export async function downloadSupportAttachmentBuffer(
+  storagePath: string
+): Promise<Buffer | null> {
+  if (!storagePath) return null;
+
+  if (storagePath.startsWith("bunny://")) {
+    const { isConfigured, zoneName, apiKey, host } = getBunnyStorageConfig();
+    if (!isConfigured) {
+      console.error("[Bunny Storage] Credentials missing while attempting to retrieve attachment");
+      return null;
+    }
+
+    const relativePath = storagePath.replace("bunny://", "");
+    const url = `https://${host}/${zoneName}/${relativePath}`;
+
+    const res = await fetch(url, {
+      method: "GET",
+      headers: {
+        AccessKey: apiKey,
+      },
+    });
+
+    if (!res.ok) {
+      console.error(`[Bunny Storage Download Error] HTTP ${res.status} for ${url}`);
+      return null;
+    }
+
+    const arrayBuffer = await res.arrayBuffer();
+    return Buffer.from(arrayBuffer);
+  }
+
+  // Local disk fallback
+  if (fs.existsSync(storagePath)) {
+    return fs.promises.readFile(storagePath);
+  }
+
+  // Check if file exists in the safe fallback directory by filename
+  const filename = path.basename(storagePath);
+  const fallbackPath = path.join(LOCAL_FALLBACK_STORAGE_DIR, filename);
+  if (fs.existsSync(fallbackPath)) {
+    return fs.promises.readFile(fallbackPath);
+  }
+
+  return null;
+}
+
+/**
+ * Deletes an attachment from Bunny Storage or local disk.
+ */
+export async function deleteSupportAttachmentFile(storagePath: string): Promise<boolean> {
+  if (!storagePath) return true;
+
+  if (storagePath.startsWith("bunny://")) {
+    const { isConfigured, zoneName, apiKey, host } = getBunnyStorageConfig();
+    if (!isConfigured) return false;
+
+    const relativePath = storagePath.replace("bunny://", "");
+    const url = `https://${host}/${zoneName}/${relativePath}`;
+
+    try {
+      const res = await fetch(url, {
+        method: "DELETE",
+        headers: {
+          AccessKey: apiKey,
+        },
+      });
+      return res.ok || res.status === 404;
+    } catch (err) {
+      console.warn(`[Bunny Storage Delete Warning] Failed for ${url}:`, err);
+      return false;
+    }
+  }
+
+  // Local disk delete
+  try {
+    if (fs.existsSync(storagePath)) {
+      await fs.promises.unlink(storagePath);
+      return true;
+    }
+    const filename = path.basename(storagePath);
+    const fallbackPath = path.join(LOCAL_FALLBACK_STORAGE_DIR, filename);
+    if (fs.existsSync(fallbackPath)) {
+      await fs.promises.unlink(fallbackPath);
+      return true;
+    }
+  } catch (unlinkErr) {
+    console.warn(`[Local Storage Delete Warning] Failed for ${storagePath}:`, unlinkErr);
+  }
+
+  return false;
+}
+
+/**
+ * Saves a validated image buffer to Bunny Storage if configured, or local os.tmpdir() fallback.
  */
 export async function saveSupportAttachmentFile(
   buffer: Buffer,
   originalFilename: string,
   detectedMime: string
-): Promise<{ filename: string; storagePath: string }> {
-  ensureSupportStorageDir();
-
+): Promise<{ filename: string; storagePath: string; isBunny: boolean }> {
   const ext =
     detectedMime === "image/jpeg"
       ? ".jpg"
@@ -85,17 +226,27 @@ export async function saveSupportAttachmentFile(
 
   const randomHash = crypto.randomBytes(16).toString("hex");
   const filename = `supp_${Date.now()}_${randomHash}${ext}`;
-  const storagePath = path.join(SUPPORT_STORAGE_DIR, filename);
 
+  const bunnyConfig = getBunnyStorageConfig();
+  if (bunnyConfig.isConfigured) {
+    const storagePath = await uploadBufferToBunnyStorage(buffer, filename);
+    return { filename, storagePath, isBunny: true };
+  }
+
+  // Fallback to safe writable os.tmpdir() directory (never causes ENOENT on serverless)
+  if (!fs.existsSync(LOCAL_FALLBACK_STORAGE_DIR)) {
+    fs.mkdirSync(LOCAL_FALLBACK_STORAGE_DIR, { recursive: true });
+  }
+  const storagePath = path.join(LOCAL_FALLBACK_STORAGE_DIR, filename);
   await fs.promises.writeFile(storagePath, buffer);
 
-  return { filename, storagePath };
+  return { filename, storagePath, isBunny: false };
 }
 
 /**
  * Schedules or cancels 5-hour attachment purge on ticket status change.
  * - When resolved or closed: purgeAfter = resolvedAt + 5 hours.
- * - When reopened (OPEN, WAITING_FOR_USER, WAITING_FOR_SUPPORT): purgeAfter = null.
+ * - When reopened: purgeAfter = null.
  */
 export async function syncTicketAttachmentsPurgeSchedule(
   conversationId: string,
@@ -133,7 +284,7 @@ export async function syncTicketAttachmentsPurgeSchedule(
 
 /**
  * Idempotently executes attachment purge for any tickets whose purgeAfter is in the past.
- * Deletes the physical file binary from disk and marks attachment as purged.
+ * Deletes binary from Bunny Storage / local disk and marks attachment as purged.
  */
 export async function executeExpiredAttachmentsPurge(): Promise<{
   purgedCount: number;
@@ -156,16 +307,11 @@ export async function executeExpiredAttachmentsPurge(): Promise<{
 
   for (const att of expiredAttachments) {
     try {
-      // 1. Unlink physical file if exists
-      if (att.storagePath && fs.existsSync(att.storagePath)) {
-        try {
-          await fs.promises.unlink(att.storagePath);
-        } catch (unlinkErr: any) {
-          console.warn(`[Purge Warning] Failed to unlink file ${att.storagePath}:`, unlinkErr);
-        }
+      if (att.storagePath) {
+        await deleteSupportAttachmentFile(att.storagePath);
       }
 
-      // 2. Mark database record as purged (audit tombstone)
+      // Mark database record as purged (audit tombstone)
       await prisma.supportAttachment.update({
         where: { id: att.id },
         data: {

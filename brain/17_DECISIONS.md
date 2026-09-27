@@ -555,6 +555,42 @@ This document details the key architectural and design decisions, their rational
   5. **Device & Session Metadata Truthfulness & Aliasing**: In `/api/auth/sessions`, return property aliases (`browser` & `browserFamily`, `os` & `osFamily`, `deviceType` & `deviceCategory`, `location` & `countryName`), extract `city` from Cloudflare/Vercel IP headers, format `"City, Country"`, and compute `activeCount` strictly on non-revoked sessions. In UI, separate active sessions from recently signed out history.
   6. **Footer Brand Logo**: In `src/components/Footer.tsx`, render canonical `<EdclipseLogo size="md" showTagline={false} />`.
 - **Rationale**:
-  - Eliminates all reported production regressions, ensures single sources of truth across API and UI, provides smooth non-disruptive support workflows, complies with data retention policies, and preserves 100% of production database and lecture data.
+---
+
+## ADR-041: Account Page React Error #31 Elimination, Bunny Storage Support Adapter, Wide Desktop Shell, Bunny Embed Canonicalization, and Shortcuts Tab Removal
+
+- **Status**: Accepted
+- **Context**: Real deployed usage and manual testing identified 6 core requirements:
+  1. **Account Page Client-Side Crash**: Navigating to `/account` caused Next.js full-page crash (`Application error: a client-side exception has occurred while loading www.edclipse.com`). Root cause isolated via CDP headless browser trace: React Error #31 (`Objects are not valid as a React child`) in `src/app/account/page.tsx` line 254 because `freeCourseAllowance` was an object `{ total, used, remaining, isUnlimited, offerName }` returned by `/api/auth/me` and rendered directly inside a `<strong>` tag when `hasActiveMembership === true`.
+  2. **Support Attachment ENOENT on Vercel**: Uploading support screenshots threw `ENOENT: no such file or directory, mkdir '/var/task/storage/support'` because Vercel serverless runs on a read-only filesystem.
+  3. **Desktop Layout Too Narrow / Centered**: Dashboard, player, and account shells constrained by `max-w-6xl` (1152px) or `max-w-7xl` (1280px) left huge empty margins on 1440px–2560px displays.
+  4. **Bunny Stream Player Fullscreen**: Clicking the Bunny player fullscreen button failed due to intermediate redirect chains from `player.mediadelivery.net` dropping iframe permissions, missing permission tokens, and lack of top-level container fullscreen trigger.
+  5. **Shortcuts Tab Trigger**: The Shortcuts tab below the player was redundant and caused visual clutter.
+  6. **Action Row Polish**: Mark Done / Completed buttons wrapped lines on mobile.
+- **Decision**:
+  1. **Account Crash Elimination & Graceful Degradation**:
+     - Normalize `freeCourseAllowance` in `src/app/account/page.tsx` and return explicit numerical fields `freeCourseAllowanceRemaining` and `freeCourseAllowanceTotal` alongside `freeCourseAllowance` in `/api/auth/me`.
+     - Render `{isUnlimitedAllowance ? "Unlimited slots" : `${allowanceRemaining} / ${allowanceTotal} slots`}`.
+     - Wrap `/account` in `AccountErrorBoundary` to catch any uncaught client render exceptions.
+     - Isolate secondary fetches (`/api/courses`, `/api/wallet`, `/api/loyalty`, `/api/auth/sessions`) with try/catch and degraded fallback UI for each card.
+  2. **Bunny Storage Support Adapter**:
+     - Integrate Bunny Storage API (`storage.bunnycdn.com` / regional endpoints) for support screenshots using `BUNNY_STORAGE_ZONE_NAME`, `BUNNY_STORAGE_API_KEY`, and optional `BUNNY_STORAGE_REGION`.
+     - Private streaming via authenticated Edclipse API `/api/support/attachments/[id]` (preventing exposure of raw storage credentials).
+     - Local/serverless fallback using `os.tmpdir()` (`/tmp/edclipse-support-attachments`) when Bunny Storage is unconfigured, preventing `ENOENT` on Vercel read-only filesystems.
+     - Sanitize user-facing errors in upload routes and UI to `"Couldn't upload image. Please try again."`.
+     - Maintain strict 5-hour post-resolution purge scheduler and deletion worker.
+  3. **Wide Desktop Shell**:
+     - Expand student dashboard to `max-w-[1536px]` (`xl:px-10`), widen continue learning hero (`max-w-3xl xl:max-w-4xl`), and convert course catalog grid to 4 columns on large displays (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`).
+     - Expand player container to `max-w-[1720px]`, player column to `max-w-[1440px] 2xl:max-w-[1600px]`, and sidebar anchored at `w-80 xl:w-96`.
+     - Expand account, security, wallet, rewards, and subscribe shells to `max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1536px]`.
+  4. **Bunny Embed Canonicalization & Fullscreen**:
+     - In `/api/embed/[lectureId]`, redirect directly to `https://iframe.mediadelivery.net/embed/${bunnyLib}/${bunnyId}?autoplay=false&preload=true&responsive=true`.
+     - Update iframe Permissions-Policy to `allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"`.
+     - Enable auto-hiding top-center Fullscreen Island for `bunny-embed` to provide a 100% reliable Edclipse wrapper fullscreen with active security watermark.
+  5. **Shortcuts Tab Removal**: Completely eliminate the Shortcuts tab trigger and guide panel from `LearnPlayerClient.tsx`.
+  6. **Action Row Polish**: Ensure `whitespace-nowrap` on Mark Done / Completed buttons and maintain responsive 2-row mobile layout.
+- **Rationale**:
+  - Restores flawless client-side stability for both Students and Admins, provides scalable object storage on Vercel, elevates the visual experience on modern displays, and keeps 100% of production data intact.
+
 
 
