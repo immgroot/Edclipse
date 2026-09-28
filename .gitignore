@@ -44,5 +44,3 @@ Thumbs.db
 # Production backup files and secrets
 .backup-env
 backups/
-backup-db.sh
-prune-remote-backups.sh
