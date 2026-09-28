@@ -5,19 +5,19 @@
 # ==============================================================================
 
 # Stage 1: Dependency resolution and caching
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 
 # Install libc6-compat for Alpine Prisma support
 RUN apk add --no-cache libc6-compat
 
 # Copy package files
-COPY package.json pnpm-lock.yaml* package-lock.json* ./
+COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml* package-lock.json* ./
 COPY prisma ./prisma/
 
 # Install dependencies deterministically
 RUN if [ -f pnpm-lock.yaml ]; then \
-      corepack enable && pnpm install --frozen-lockfile; \
+      corepack enable && pnpm install --frozen-lockfile --ignore-scripts; \
     elif [ -f package-lock.json ]; then \
       npm ci; \
     else \
@@ -28,7 +28,7 @@ RUN if [ -f pnpm-lock.yaml ]; then \
 RUN npx prisma generate
 
 # Stage 2: Production Build
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
@@ -43,7 +43,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 # Stage 3: Minimal Production Runner
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
