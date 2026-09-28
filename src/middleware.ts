@@ -48,6 +48,8 @@ export async function middleware(req: NextRequest) {
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api/auth") ||
+    pathname === "/api/health" ||
+    pathname.startsWith("/api/admin/owner-claim") ||
     pathname === "/favicon.ico" ||
     pathname.includes(".")
   ) {
@@ -59,6 +61,7 @@ export async function middleware(req: NextRequest) {
     pathname === "/pending-approval" ||
     pathname === "/account-status" ||
     pathname === "/verify-email" ||
+    pathname === "/admin/claim-owner" ||
     pathname.startsWith("/invite")
   ) {
     return NextResponse.next();
