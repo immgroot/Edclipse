@@ -89,6 +89,6 @@ find "$MONTHLY_DIR" -maxdepth 1 -type f -name 'edclipse-*.dump' -printf '%T@ %p\
 echo "Local retention applied: 7 daily / 4 weekly / 3 monthly."
 
 # Prune old off-server backups only after this backup cycle succeeded.
-"${BASE_DIR}/prune-remote-backups.sh"
+bash "${BASE_DIR}/prune-remote-backups.sh"
 
 echo "Backup cycle completed successfully."
