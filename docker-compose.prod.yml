@@ -1,9 +1,7 @@
 # ==============================================================================
-# EDCLIPSE — PRODUCTION DOCKER STACK (OVH VPS-2 / Ubuntu 24.04 Target)
-# Target Hardware: 4 vCores, 8 GB RAM, 75 GB NVMe SSD (Germany/Limburg Region)
+# EDCLIPSE — PRODUCTION DOCKER STACK (Contabo Cloud VPS 4 / Ubuntu 24.04)
+# Target Hardware: 4 vCPU, 8 GB RAM, 100 GB SSD (EU Region)
 # ==============================================================================
-
-version: "3.8"
 
 services:
   # 1. Reverse Proxy (Caddy: Automatic HTTPS, WebSocket, Cloudflare Proxy Compatible)
