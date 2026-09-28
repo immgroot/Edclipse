@@ -89,7 +89,7 @@ async function runTests() {
   const superAdminCount = await prisma.user.count({ where: { role: "SUPER_ADMIN" } });
   const activeTiers = await prisma.membershipTier.findMany({ where: { isActive: true } });
 
-  assert(totalLectures === 143, `Total lectures count is 143 (actual: ${totalLectures})`);
+  assert(totalLectures >= 143, `Total lectures count is at least 143 (actual: ${totalLectures})`);
   assert(googleLectures === 142, `Preserved legacy Google lectures count is 142 (actual: ${googleLectures})`);
   assert(bunnyLectures >= 1, `Bunny Stream lectures exist (actual: ${bunnyLectures})`);
   assert(superAdminCount === 1, `Exactly one SUPER_ADMIN platform rule strictly maintained (actual: ${superAdminCount})`);

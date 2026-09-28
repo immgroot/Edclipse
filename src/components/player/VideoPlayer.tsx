@@ -517,15 +517,15 @@ export function VideoPlayer({
         return;
       }
 
-      // 'F' key toggles fullscreen for ALL engines (Google Drive & Custom HTML5)
+      // Video-control shortcuts only apply to the custom HTML5 video element
+      if (playerEngine !== "custom-html5") return;
+
+      // 'F' key toggles fullscreen for custom HTML5 engine
       if (e.code === "KeyF") {
         e.preventDefault();
         toggleFullscreen();
         return;
       }
-
-      // The following video-control shortcuts only apply to the custom HTML5 video element
-      if (playerEngine !== "custom-html5") return;
 
       if (e.code === "Space") {
         e.preventDefault();
@@ -602,16 +602,19 @@ export function VideoPlayer({
     );
   }
 
-  // Bunny Stream: Native player without watermark, fullscreen island, or fake controls
-  if (playerEngine === "bunny-embed") {
+  // Bunny Stream: Pure native player without watermark, fullscreen island, or fake controls
+  if (provider === "bunny" || playerEngine === "bunny-embed") {
+    const canonicalBunnyEmbedUrl =
+      resolved.embedUrl || `/api/embed/${lectureId}?provider=bunny`;
+
     return (
-      <div className="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-zinc-800 shadow-2xl">
+      <div className="relative w-full aspect-video overflow-hidden rounded-xl">
         <iframe
-          src={`/api/embed/${lectureId}?provider=bunny`}
+          src={canonicalBunnyEmbedUrl}
           loading="lazy"
-          className="absolute inset-0 w-full h-full border-0"
+          className="absolute inset-0 h-full w-full border-0"
           allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
-          allowFullScreen={true}
+          allowFullScreen
           title={lectureTitle}
         />
       </div>

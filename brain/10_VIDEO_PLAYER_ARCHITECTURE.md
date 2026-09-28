@@ -159,18 +159,30 @@ The learning player evaluates video source availability adaptively on a per-lect
 
 ## 10. Bunny Stream Pure Native Player Architecture
 
-- **Direct Canonical Embed URL**: `/api/embed/[lectureId]?provider=bunny` issues an HTTP 307 redirect directly to `https://iframe.mediadelivery.net/embed/${bunnyLib}/${bunnyId}?autoplay=false&preload=true&responsive=true`.
-  - Supports both `/play/{lib}/{id}` and `/embed/{lib}/{id}` URL extraction in `extractBunnyVideoId`.
-  - Bypasses intermediate redirect hops, eliminating cross-origin permission drops.
+- **Canonical Architecture Rule**:
+  > "Edclipse enforces authorization before player access. Once authorized, the supported provider's native player receives normal fullscreen, PiP, subtitle, and control behavior."
+
+- **Official Embed Endpoint**:
+  - Uses Bunny Stream's modern canonical host `player.mediadelivery.net` (replacing the deprecated `iframe.mediadelivery.net` endpoint).
+  - Canonical format: `https://player.mediadelivery.net/embed/${libraryId}/${videoId}?autoplay=false&preload=true&responsive=true`.
+  - Supports `/play/{lib}/{id}` and `/embed/{lib}/{id}` URL resolution in `extractBunnyVideoId`.
+  - Direct embed URL resolution avoids unnecessary client redirect hops and prevents permission-drop issues on cross-origin iframes.
+  - Server-side validation `/api/embed/[lectureId]?provider=bunny` strictly enforces enrollment/entitlement before issuing a 307 redirect to the canonical player.
+
 - **Cross-Origin Permissions-Policy Delegation**:
   - In `next.config.mjs`: `Permissions-Policy` header declares `fullscreen=*, picture-in-picture=*, encrypted-media=*, autoplay=*`.
-  - In `VideoPlayer.tsx`: The iframe declares `allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"` and `allowFullScreen={true}`.
+  - In `VideoPlayer.tsx`: The iframe declares `allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"` and `allowFullScreen`.
   - Ensures Bunny player's native fullscreen button, captions, playback speed, and browser native Picture-in-Picture operate uninhibited across domains without browser policy restrictions.
+
 - **Zero Player Hacks & Zero Interceptors**:
-  - No custom watermark, fullscreen island, pop-out blockers, or layered controls over Bunny.
-  - Bunny's native controls own playback, volume, scrub bar, quality selection, captions, and fullscreen.
+  - Absolutely NO custom watermark, fake fullscreen island, pop-out blocker, transparent overlays, or layered controls over Bunny.
+  - Bunny's native player controls own playback, volume, scrub bar, quality selection, captions, and fullscreen.
+  - No sandbox attribute applied to iframe.
+  - Keyboard shortcuts on Edclipse are strictly scoped to `custom-html5`, ensuring Bunny Stream natively receives all keyboard inputs (e.g. `F`, `Space`, arrows).
+
 - **Responsive Geometry**:
-  - Iframe is styled with `absolute inset-0 w-full h-full border-0` inside a 16:9 container, eliminating letterboxing and black bars.
+  - Iframe is styled with `absolute inset-0 w-full h-full border-0` inside a single responsive 16:9 container (`relative w-full aspect-video overflow-hidden rounded-xl`), eliminating layout-induced black bars.
+
 - **Legacy Migration Notice**:
   - Unmigrated legacy Google Drive lectures render a compact, responsive migration card instead of a giant empty 16:9 viewport void.
 

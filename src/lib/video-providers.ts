@@ -194,10 +194,11 @@ export function resolveVideoSource(
 
     case "bunny": {
       if (url.includes("mediadelivery.net/embed/")) {
+        const normalized = url.replace("iframe.mediadelivery.net", "player.mediadelivery.net");
         return {
           provider,
           isEmbed: true,
-          embedUrl: url,
+          embedUrl: normalized,
           isValid: true,
           posterUrl: thumbnailUrl || undefined,
         };
@@ -205,10 +206,14 @@ export function resolveVideoSource(
 
       const extracted = extractBunnyVideoId(url);
       if (extracted) {
-        const libId = extracted.libraryId || process.env.BUNNY_STREAM_LIBRARY_ID || "";
+        const libId =
+          extracted.libraryId ||
+          process.env.BUNNY_STREAM_LIBRARY_ID ||
+          process.env.NEXT_PUBLIC_BUNNY_STREAM_LIBRARY_ID ||
+          "763761";
         const cdnHost = process.env.BUNNY_STREAM_CDN_HOSTNAME || "vz-default.b-cdn.net";
         const embedUrl = libId
-          ? `https://iframe.mediadelivery.net/embed/${libId}/${extracted.videoId}?autoplay=false&preload=true&responsive=true`
+          ? `https://player.mediadelivery.net/embed/${libId}/${extracted.videoId}?autoplay=false&preload=true&responsive=true`
           : undefined;
         const streamUrl = `https://${cdnHost}/${extracted.videoId}/playlist.m3u8`;
 

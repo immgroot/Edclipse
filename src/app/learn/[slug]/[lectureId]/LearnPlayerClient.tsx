@@ -363,7 +363,7 @@ export function LearnPlayerClient({
           {/* Left Column: Video & Tabs area */}
           <div className="flex-1 flex flex-col min-w-0">
             {/* Video Player Container */}
-            <div className="w-full bg-zinc-950/40 p-0 sm:p-2 lg:p-4 2xl:p-6 flex justify-center">
+            <div className="w-full p-0 sm:p-2 lg:p-4 2xl:p-6 flex justify-center">
               <div className="w-full max-w-[1440px] 2xl:max-w-[1600px]">
                 <VideoPlayer
                   key={currentLecture.id}

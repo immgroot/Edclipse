@@ -219,10 +219,12 @@ This document establishes the inviolable architectural, security, and operationa
     - Active session count strictly counts non-revoked sessions. Signed-out sessions are presented separately in security history.
 
 41. **Bunny Stream Pure Native Player Invariant**:
-    - The active Bunny Stream player is strictly simple/native.
-    - Zero custom watermark overlays, zero fullscreen islands, zero pop-out blockers, zero custom DRM overlays layered over Bunny.
+    - **Canonical Rule**: "Edclipse enforces authorization before player access. Once authorized, the supported provider's native player receives normal fullscreen, PiP, subtitle, and control behavior."
+    - The active Bunny Stream player is strictly simple/native using canonical host `player.mediadelivery.net` (`https://player.mediadelivery.net/embed/${libraryId}/${videoId}?autoplay=false&preload=true&responsive=true`).
+    - Zero custom watermark overlays, zero fake fullscreen islands, zero pop-out blockers, zero custom DRM overlays, and zero click blockers layered over Bunny.
+    - No sandbox attribute on the iframe. No keyboard blockers (key listeners strictly scoped to custom-html5).
     - `Permissions-Policy` in `next.config.mjs` explicitly delegates `fullscreen=*`, `picture-in-picture=*`, `encrypted-media=*`, and `autoplay=*` so cross-origin iframe controls are completely uninhibited.
-    - The iframe is styled with `absolute inset-0 w-full h-full border-0` inside a 16:9 container, eliminating letterboxing and black bars.
+    - The iframe is styled with `absolute inset-0 w-full h-full border-0` inside a single responsive 16:9 container (`relative w-full aspect-video overflow-hidden rounded-xl`), eliminating layout-induced black bars.
     - Unmigrated legacy Google Drive lectures render a compact, responsive migration card instead of a giant empty 16:9 viewport void.
 
 42. **Payment Purpose & Verification Branching Invariant**:
