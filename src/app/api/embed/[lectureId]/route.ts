@@ -110,10 +110,10 @@ export async function GET(
     }
 
     if (activeProvider === "google-drive") {
-      if (!hasGoogle || !googleId) {
-        return NextResponse.json({ error: "Google Drive source unavailable for this lecture." }, { status: 404 });
-      }
-      return NextResponse.redirect(`https://drive.google.com/file/d/${googleId}/preview`, 307);
+      return NextResponse.json(
+        { error: "Google Drive playback has been retired across Edclipse in favor of Bunny Stream CDN." },
+        { status: 410 }
+      );
     }
 
     if (activeProvider === "youtube") {

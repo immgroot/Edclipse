@@ -1,0 +1,50 @@
+import { NextResponse } from "next/server";
+import { requireActiveUser } from "@/lib/auth-server";
+import { purchaseTierWithWallet } from "@/lib/membership-purchase";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(req: Request) {
+  try {
+    const { user, error } = await requireActiveUser();
+    if (error || !user) {
+      const status = error === "ACCOUNT_PENDING" ? 403 : 401;
+      return NextResponse.json({ error: error || "Unauthorized" }, { status });
+    }
+
+    const body = await req.json();
+    const { tierId } = body;
+
+    if (!tierId) {
+      return NextResponse.json({ error: "Membership tier ID is required." }, { status: 400 });
+    }
+
+    const result = await purchaseTierWithWallet(user.id, tierId);
+
+    if (!result.success) {
+      return NextResponse.json(
+        {
+          error: result.error || "Failed to purchase membership.",
+          code: result.code,
+          requiredMinor: result.requiredMinor,
+          currentBalanceMinor: result.currentBalanceMinor,
+        },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: `Successfully subscribed to ${result.subscription?.tierName}!`,
+      receiptNumber: result.receiptNumber,
+      paymentId: result.paymentId,
+      subscription: result.subscription,
+    });
+  } catch (err) {
+    console.error("Membership tier purchase route error:", err);
+    return NextResponse.json(
+      { error: "An unexpected error occurred during checkout." },
+      { status: 500 }
+    );
+  }
+}

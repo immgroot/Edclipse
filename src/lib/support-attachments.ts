@@ -12,23 +12,38 @@ export const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"] as const;
 export const LOCAL_FALLBACK_STORAGE_DIR = path.join(os.tmpdir(), "edclipse-support-attachments");
 
 /**
- * Resolves Bunny Storage configuration from environment variables.
- * Bunny Storage is distinct from Bunny Stream video library.
+ * Resolves Bunny Storage configuration from canonical environment variables.
+ * Bunny Storage (file/image CDN) is strictly distinct from Bunny Stream (video library).
+ * Canonical env keys:
+ * - BUNNY_STORAGE_ZONE_NAME
+ * - BUNNY_STORAGE_API_KEY
+ * - BUNNY_STORAGE_REGION_HOSTNAME (optional, defaults to storage.bunnycdn.com)
  */
 export function getBunnyStorageConfig() {
-  const zoneName = process.env.BUNNY_STORAGE_ZONE_NAME || process.env.BUNNY_STORAGE_ZONE || "";
-  const apiKey =
+  const zoneName = (
+    process.env.BUNNY_STORAGE_ZONE_NAME ||
+    process.env.BUNNY_STORAGE_ZONE ||
+    ""
+  ).trim();
+
+  const apiKey = (
     process.env.BUNNY_STORAGE_API_KEY ||
     process.env.BUNNY_STORAGE_ACCESS_KEY ||
     process.env.BUNNY_STORAGE_PASSWORD ||
-    "";
-  const region = (process.env.BUNNY_STORAGE_REGION || "").toLowerCase().trim();
+    ""
+  ).trim();
 
-  // Falkenstein is default; regional endpoints use {region}.storage.bunnycdn.com
-  const host =
-    region && region !== "de" && region !== "falkenstein"
-      ? `${region}.storage.bunnycdn.com`
-      : "storage.bunnycdn.com";
+  // Canonical region hostname (e.g. "ny.storage.bunnycdn.com" or "storage.bunnycdn.com")
+  let host = (process.env.BUNNY_STORAGE_REGION_HOSTNAME || "").trim();
+
+  if (!host) {
+    const region = (process.env.BUNNY_STORAGE_REGION || "").toLowerCase().trim();
+    // Falkenstein is default; regional endpoints use {region}.storage.bunnycdn.com
+    host =
+      region && region !== "de" && region !== "falkenstein"
+        ? `${region}.storage.bunnycdn.com`
+        : "storage.bunnycdn.com";
+  }
 
   const isConfigured = Boolean(zoneName && apiKey);
 
@@ -233,7 +248,12 @@ export async function saveSupportAttachmentFile(
     return { filename, storagePath, isBunny: true };
   }
 
-  // Fallback to safe writable os.tmpdir() directory (never causes ENOENT on serverless)
+  // In production, reject silently falling back to ephemeral serverless container storage
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL) {
+    throw new Error("Bunny Storage is not configured. BUNNY_STORAGE_ZONE_NAME and BUNNY_STORAGE_API_KEY are required in production.");
+  }
+
+  // Local development fallback to safe writable os.tmpdir() directory
   if (!fs.existsSync(LOCAL_FALLBACK_STORAGE_DIR)) {
     fs.mkdirSync(LOCAL_FALLBACK_STORAGE_DIR, { recursive: true });
   }

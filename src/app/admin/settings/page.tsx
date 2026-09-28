@@ -15,10 +15,11 @@ import {
   ExternalLink,
   Layers,
   Info,
+  Clock,
 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 
-type SettingsTab = "branding" | "support" | "community" | "footer" | "contact" | "video" | "security";
+type SettingsTab = "branding" | "support" | "community" | "footer" | "contact" | "video" | "trial" | "security";
 
 export default function AdminSettingsPage() {
   const { success, error } = useToast();
@@ -58,9 +59,14 @@ export default function AdminSettingsPage() {
   const [autoplayNext, setAutoplayNext] = useState(true);
   const [videoWatermarkEnabled, setVideoWatermarkEnabled] = useState(true);
 
+  // Trial & Free Access
+  const [trialEnabled, setTrialEnabled] = useState(true);
+  const [trialDurationValue, setTrialDurationValue] = useState(3);
+  const [trialDurationUnit, setTrialDurationUnit] = useState<"HOURS" | "DAYS">("DAYS");
+  const [trialAllowance, setTrialAllowance] = useState(1);
+
   const [systemInfo, setSystemInfo] = useState<{
-    hasAdminPasscode: boolean;
-    hasStudentPasscode: boolean;
+    authenticationMode?: string;
     databaseProvider: string;
   } | null>(null);
 
@@ -119,6 +125,12 @@ export default function AdminSettingsPage() {
             setDefaultPlaybackSpeed(data.settings.defaultPlaybackSpeed || 1.0);
             setAutoplayNext(data.settings.autoplayNext !== false);
             setVideoWatermarkEnabled(data.settings.videoWatermarkEnabled !== false);
+            setTrialEnabled(data.settings.trialEnabled !== false);
+            setTrialDurationValue(data.settings.trialDurationValue ?? data.settings.trialDurationDays ?? 3);
+            setTrialDurationUnit(
+              (data.settings.trialDurationUnit || "DAYS").toUpperCase() === "HOURS" ? "HOURS" : "DAYS"
+            );
+            setTrialAllowance(data.settings.trialAllowance ?? 1);
           }
           if (data.systemInfo) {
             setSystemInfo(data.systemInfo);
@@ -160,6 +172,10 @@ export default function AdminSettingsPage() {
           defaultPlaybackSpeed: parseFloat(String(defaultPlaybackSpeed)),
           autoplayNext,
           videoWatermarkEnabled,
+          trialEnabled,
+          trialDurationValue: parseInt(String(trialDurationValue), 10) || 3,
+          trialDurationUnit,
+          trialAllowance: parseInt(String(trialAllowance), 10) || 1,
         }),
       });
 
@@ -366,6 +382,22 @@ export default function AdminSettingsPage() {
         >
           <Video className="w-3.5 h-3.5" />
           <span>Video &amp; Watermark</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={(e) => {
+            setActiveTab("trial");
+            (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+          }}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
+            activeTab === "trial"
+              ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+              : "text-zinc-400 hover:text-zinc-200"
+          }`}
+        >
+          <Clock className="w-3.5 h-3.5" />
+          <span>Trial &amp; Access</span>
         </button>
 
         <button
@@ -742,6 +774,92 @@ export default function AdminSettingsPage() {
               </label>
               <p className="text-[11px] text-zinc-400 mt-1 pl-6">
                 Renders stationary anti-piracy attribution (`EDCLIPSE@username`) across all video engines to protect course materials.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* TAB: TRIAL & ACCESS */}
+        {activeTab === "trial" && (
+          <div className="p-6 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-6 animate-fade-in">
+            <div className="border-b border-zinc-800 pb-3">
+              <h2 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-amber-400" />
+                <span>Free Trial &amp; Course Access Configuration</span>
+              </h2>
+              <p className="text-xs text-zinc-400 mt-1">
+                Authoritative platform trial controls. Configure duration in hours or days, trial allowance, and global activation.
+              </p>
+            </div>
+
+            {/* Trial Enabled Toggle */}
+            <div className="flex items-center justify-between p-4 bg-zinc-950/60 border border-zinc-800 rounded-xl">
+              <div>
+                <label className="text-xs font-medium text-zinc-200 block">Enable Free Trial</label>
+                <p className="text-[11px] text-zinc-500 mt-0.5">
+                  Allow approved students to start a time-limited free trial on eligible courses.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={trialEnabled}
+                onChange={(e) => setTrialEnabled(e.target.checked)}
+                className="w-4 h-4 accent-amber-500 rounded cursor-pointer"
+              />
+            </div>
+
+            {/* Trial Duration Value and Unit */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+                  Trial Duration Value
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="1000"
+                  value={trialDurationValue}
+                  onChange={(e) => setTrialDurationValue(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-xs text-zinc-100 focus:outline-none focus:border-amber-500/50"
+                />
+                <p className="text-[11px] text-zinc-500 mt-1">
+                  Numeric duration (e.g. 12, 24, 3, 7).
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+                  Duration Unit
+                </label>
+                <select
+                  value={trialDurationUnit}
+                  onChange={(e) => setTrialDurationUnit(e.target.value as "HOURS" | "DAYS")}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-xs text-zinc-100 focus:outline-none focus:border-amber-500/50"
+                >
+                  <option value="HOURS">Hours (e.g. 12h, 24h, 48h)</option>
+                  <option value="DAYS">Days (e.g. 3 Days, 7 Days)</option>
+                </select>
+                <p className="text-[11px] text-zinc-500 mt-1">
+                  Server-authoritative calculation: {trialDurationValue} {trialDurationUnit.toLowerCase()}.
+                </p>
+              </div>
+            </div>
+
+            {/* Trial Course Allowance */}
+            <div>
+              <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+                Trial Course Allowance
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="10"
+                value={trialAllowance}
+                onChange={(e) => setTrialAllowance(Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1)))}
+                className="w-full sm:w-1/2 bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-xs text-zinc-100 focus:outline-none focus:border-amber-500/50"
+              />
+              <p className="text-[11px] text-zinc-500 mt-1">
+                Number of eligible courses a student can activate for their trial (default: 1).
               </p>
             </div>
           </div>

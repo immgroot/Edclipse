@@ -2,6 +2,7 @@ import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, checkCourseEntitlement } from "@/lib/auth-server";
+import { resolveCourseAccess } from "@/lib/course-access-resolver";
 import { extractGoogleDriveId, extractBunnyVideoId } from "@/lib/video-providers";
 
 export const dynamic = "force-dynamic";
@@ -60,23 +61,13 @@ export async function GET(
       return NextResponse.json({ error: "Course not found" }, { status: 404 });
     }
 
-    // Check enrollment entitlement for this user
+    // Server-authoritative access & commercial resolution
+    const access = await resolveCourseAccess(user.id, course.id, user.role);
     const entitlementResult = await checkCourseEntitlement(user.id, course.id, user.role);
-    const isEnrolled = entitlementResult.hasAccess;
-
-    // Check free enrollment eligibility
-    const freeUsed = await prisma.enrollment.count({
-      where: {
-        userId: user.id,
-        consumesFreeSlot: true,
-        status: "ACTIVE",
-      },
-    });
-
-    const canEnrollFree =
-      course.priceMinor === 0 ||
-      user.isUnlimitedFreeCourses ||
-      freeUsed < user.freeCourseAllowance;
+    const isEnrolled = access.hasAccess;
+    const canEnrollFree = access.canEnrollFree;
+    const canUseAllowance = access.canUseAllowance;
+    const canStartTrial = access.canStartTrial;
 
     // Get student progress for this course's lectures if enrolled
     const lectureIds = course.sections.flatMap((s) => s.lectures.map((l) => l.id));
@@ -240,12 +231,18 @@ export async function GET(
           currency: course.currency,
           accessDurationDays: course.accessDurationDays,
           isEnrolled,
-          canEnrollFree,
-          freeCoursesUsed: freeUsed,
-          freeCourseAllowance: user.freeCourseAllowance,
-          isUnlimitedFreeCourses: user.isUnlimitedFreeCourses,
-          trialEligible: !user.trialUsed && !isEnrolled,
+          access,
+          canEnrollFree: access.canEnrollFree,
+          canUseAllowance: access.canUseAllowance,
+          canStartTrial: access.canStartTrial,
+          canPurchase: access.canPurchase,
+          effectivePriceMinor: access.effectivePriceMinor,
+          freeCoursesUsed: 0,
+          freeCourseAllowance: access.allowanceRemaining,
+          isUnlimitedFreeCourses: access.isUnlimited,
+          trialEligible: access.canStartTrial,
           trialUsed: Boolean(user.trialUsed),
+          trialDurationDays: access.trialDurationDays,
           isTrialActive: isEnrolled && entitlementResult.enrollment?.enrollmentType === "TRIAL",
           trialExpiresAt: user.trialExpiresAt ? user.trialExpiresAt.toISOString() : null,
           entitlement: entitlementResult.enrollment

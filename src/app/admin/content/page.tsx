@@ -99,7 +99,7 @@ export default function AdminContentPage() {
   const [editingLecture, setEditingLecture] = useState<LectureData | null>(null);
   const [lectureTitle, setLectureTitle] = useState("");
   const [lectureDescription, setLectureDescription] = useState("");
-  const [lectureProvider, setLectureProvider] = useState<VideoProvider>("google-drive");
+  const [lectureProvider, setLectureProvider] = useState<VideoProvider>("bunny");
   const [lectureUrl, setLectureUrl] = useState("");
   const [lectureDurationStr, setLectureDurationStr] = useState("");
   const [lectureThumbnailUrl, setLectureThumbnailUrl] = useState("");
@@ -408,7 +408,7 @@ export default function AdminContentPage() {
     setEditingLecture(null);
     setLectureTitle("");
     setLectureDescription("");
-    setLectureProvider("google-drive");
+    setLectureProvider("bunny");
     setLectureUrl("");
     setLectureDurationStr("");
     setLectureThumbnailUrl("");
@@ -1164,9 +1164,13 @@ export default function AdminContentPage() {
                 onChange={(e) => setLectureProvider(e.target.value as VideoProvider)}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors"
               >
-                <option value="google-drive">Google Drive</option>
+                {lectureProvider === "google-drive" && (
+                  <option value="google-drive" disabled>
+                    Legacy Google Drive (Archived / Read-Only)
+                  </option>
+                )}
+                <option value="bunny">Bunny Stream CDN (Primary)</option>
                 <option value="direct">Direct MP4 / CDN URL</option>
-                <option value="bunny">Bunny Stream</option>
                 <option value="r2">Cloudflare R2</option>
                 <option value="youtube">YouTube (Unlisted)</option>
                 <option value="vimeo">Vimeo (Private)</option>

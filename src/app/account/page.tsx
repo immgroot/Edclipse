@@ -240,6 +240,16 @@ export default function AccountOverviewPage() {
     );
   }
 
+  const formatSafeDate = (d?: string | null | Date, fallback: string = "—"): string => {
+    if (!d) return fallback;
+    try {
+      const parsed = new Date(d);
+      return isNaN(parsed.getTime()) ? fallback : parsed.toLocaleDateString();
+    } catch {
+      return fallback;
+    }
+  };
+
   // Safe numerical allowance normalization (prevents React Error #31)
   const rawAllowance = user?.freeCourseAllowance;
   const isUnlimitedAllowance = Boolean(
@@ -284,7 +294,7 @@ export default function AccountOverviewPage() {
             </div>
 
             {/* Quick Subpage Navigation */}
-            <div className="flex items-center gap-1.5 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800 text-xs font-medium">
+            <div className="flex items-center gap-1.5 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800 text-xs font-medium max-w-full overflow-x-auto no-scrollbar scroll-smooth">
               <span className="px-3 py-1.5 rounded-lg bg-zinc-800 text-violet-400 border border-zinc-700 whitespace-nowrap">
                 Overview
               </span>
@@ -399,7 +409,7 @@ export default function AccountOverviewPage() {
                 {membershipType === "UNLIMITED"
                   ? "Status: Lifetime Unlimited"
                   : membershipExpiresAt
-                  ? `Expires: ${new Date(membershipExpiresAt).toLocaleDateString()}`
+                  ? `Expires: ${formatSafeDate(membershipExpiresAt, "No expiry")}`
                   : "Status: Inactive"}
               </span>
               <Link
@@ -645,7 +655,7 @@ export default function AccountOverviewPage() {
                       <div className="grid grid-cols-2 gap-2 text-[11px] text-zinc-400 pt-2 border-t border-zinc-800/60 font-mono">
                         <div>
                           <span className="text-zinc-500 block text-[10px] uppercase">Granted</span>
-                          <span>{grantedAt ? new Date(grantedAt).toLocaleDateString() : "Active"}</span>
+                          <span>{formatSafeDate(grantedAt, "Active")}</span>
                         </div>
                         <div>
                           <span className="text-zinc-500 block text-[10px] uppercase">Expires</span>
@@ -653,7 +663,7 @@ export default function AccountOverviewPage() {
                             {isUnlimited
                               ? "Unlimited"
                               : expiresAt
-                              ? new Date(expiresAt).toLocaleDateString()
+                              ? formatSafeDate(expiresAt, "No expiry")
                               : "No expiry"}
                           </span>
                         </div>

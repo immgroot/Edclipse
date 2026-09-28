@@ -12,6 +12,16 @@
   --accent-hover: #7c3aed;
 }
 
+html.light {
+  --background: #f8fafc;
+  --foreground: #09090b;
+  --surface: #ffffff;
+  --surface-raised: #f1f5f9;
+  --surface-border: #e2e8f0;
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
+}
+
 html, body {
   overflow-x: hidden;
   max-width: 100vw;
@@ -23,6 +33,11 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+html.light body {
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
 /* Hide scrollbar utility */

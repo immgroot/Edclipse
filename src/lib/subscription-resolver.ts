@@ -1,0 +1,179 @@
+import { prisma } from "@/lib/db";
+
+export interface ResolvedAllowance {
+  total: number;
+  used: number;
+  remaining: number;
+  isUnlimited: boolean;
+  offerName?: string;
+  tierName?: string;
+}
+
+export interface ResolvedSubscriptionState {
+  hasActiveMembership: boolean;
+  membershipType: "NONE" | "NORMAL" | "UNLIMITED";
+  expiresAt: Date | null;
+  startedAt: Date | null;
+  subscriptionId: string | null;
+  tierId: string | null;
+  tierName: string | null;
+  offerName: string | null;
+  allowance: ResolvedAllowance;
+  isExpired: boolean;
+  isCancelled: boolean;
+  lastSubscriptionStatus?: string | null;
+}
+
+/**
+ * Server-authoritative subscription & allowance resolver.
+ * SINGLE SOURCE OF TRUTH across Navbar, Account, Subscribe, Course Access, and Checkout.
+ *
+ * Rules:
+ * 1. An active subscription MUST have status === "ACTIVE" and expiresAt > now.
+ * 2. If no active subscription exists (or if expired, cancelled, revoked, refunded):
+ *    - hasActiveMembership = false
+ *    - membershipType = "NONE"
+ *    - allowance.remaining = 0
+ *    - allowance.total = 0 (or historical snapshot)
+ * 3. If active subscription exists:
+ *    - total = totalAllowanceSnapshot
+ *    - used = count of active enrollments consuming free slot
+ *    - remaining = isUnlimited ? 9999 : Math.max(0, total - used)
+ */
+export async function resolveUserSubscription(
+  userId: string
+): Promise<ResolvedSubscriptionState> {
+  const now = new Date();
+
+  // Find latest active subscription
+  const activeSub = await prisma.subscriptionPeriod.findFirst({
+    where: {
+      userId,
+      status: "ACTIVE",
+      expiresAt: { gt: now },
+    },
+    orderBy: { expiresAt: "desc" },
+    include: {
+      tier: true,
+      offer: true,
+    },
+  });
+
+  if (activeSub) {
+    const isUnlimited =
+      Boolean(activeSub.tier?.isUnlimited) ||
+      activeSub.baseAllowanceSnapshot >= 999 ||
+      activeSub.totalAllowanceSnapshot >= 999;
+
+    // Count enrollments that consume allowance under this active subscription
+    // Either linked to this subscriptionPeriodId or active enrollments with consumesFreeSlot
+    const usedCount = await prisma.enrollment.count({
+      where: {
+        userId,
+        status: "ACTIVE",
+        consumesFreeSlot: true,
+        OR: [
+          { subscriptionPeriodId: activeSub.id },
+          { grantedAt: { gte: activeSub.startedAt, lte: activeSub.expiresAt } },
+        ],
+      },
+    });
+
+    const totalAllowance = isUnlimited
+      ? 999
+      : activeSub.totalAllowanceSnapshot || activeSub.tier?.courseAllowance || 3;
+    const remaining = isUnlimited ? 999 : Math.max(0, totalAllowance - usedCount);
+
+    const displayName =
+      activeSub.tierNameSnapshot ||
+      activeSub.tier?.name ||
+      activeSub.offerNameSnapshot ||
+      activeSub.offer?.name ||
+      "Membership";
+
+    return {
+      hasActiveMembership: true,
+      membershipType: isUnlimited ? "UNLIMITED" : "NORMAL",
+      expiresAt: activeSub.expiresAt,
+      startedAt: activeSub.startedAt,
+      subscriptionId: activeSub.id,
+      tierId: activeSub.tierId,
+      tierName: activeSub.tier?.name || activeSub.tierNameSnapshot || null,
+      offerName: activeSub.offer?.name || activeSub.offerNameSnapshot || null,
+      allowance: {
+        total: isUnlimited ? 0 : totalAllowance,
+        used: usedCount,
+        remaining,
+        isUnlimited,
+        tierName: displayName,
+        offerName: displayName,
+      },
+      isExpired: false,
+      isCancelled: false,
+      lastSubscriptionStatus: "ACTIVE",
+    };
+  }
+
+  // No active subscription: check most recent historical subscription for diagnostic/state display
+  const latestHistoricalSub = await prisma.subscriptionPeriod.findFirst({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+    include: { tier: true, offer: true },
+  });
+
+  const isExpired = Boolean(
+    latestHistoricalSub &&
+      (latestHistoricalSub.status === "EXPIRED" ||
+        (latestHistoricalSub.status === "ACTIVE" && latestHistoricalSub.expiresAt <= now))
+  );
+
+  const isCancelled = Boolean(
+    latestHistoricalSub &&
+      (latestHistoricalSub.status === "CANCELLED" ||
+        latestHistoricalSub.status === "REVOKED" ||
+        latestHistoricalSub.status === "REFUNDED")
+  );
+
+  return {
+    hasActiveMembership: false,
+    membershipType: "NONE",
+    expiresAt: latestHistoricalSub?.expiresAt || null,
+    startedAt: latestHistoricalSub?.startedAt || null,
+    subscriptionId: null,
+    tierId: null,
+    tierName: null,
+    offerName: null,
+    allowance: {
+      total: 0,
+      used: 0,
+      remaining: 0,
+      isUnlimited: false,
+      offerName: latestHistoricalSub?.offerNameSnapshot || undefined,
+      tierName: latestHistoricalSub?.tierNameSnapshot || undefined,
+    },
+    isExpired,
+    isCancelled,
+    lastSubscriptionStatus: latestHistoricalSub?.status || null,
+  };
+}
+
+/**
+ * Reconciles the User table database row (membershipType, freeCourseAllowance, membershipExpiresAt)
+ * with the server-authoritative resolver.
+ * Eliminates state drift across old static columns.
+ */
+export async function syncUserMembership(userId: string): Promise<ResolvedSubscriptionState> {
+  const resolved = await resolveUserSubscription(userId);
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      membershipType: resolved.membershipType,
+      freeCourseAllowance: resolved.allowance.remaining,
+      isUnlimitedFreeCourses: resolved.allowance.isUnlimited,
+      membershipExpiresAt: resolved.expiresAt,
+    },
+  });
+
+  return resolved;
+}

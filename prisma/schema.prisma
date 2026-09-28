@@ -116,6 +116,7 @@ model Course {
   enrollments        Enrollment[]
   payments           Payment[]
   courseTags         CourseTag[]
+  accessRules        CourseAccessRule[]
 }
 
 model Section {
@@ -231,6 +232,12 @@ model SiteSetting {
   contactMessage            String?
   paymentInstructions       String?
   paymentTicketInstructions String?
+  // Free Trial configuration
+  trialEnabled              Boolean  @default(true)
+  trialDurationValue        Int      @default(3)
+  trialDurationUnit         String   @default("DAYS") // "HOURS" | "DAYS"
+  trialDurationDays         Int      @default(3)      // Legacy backwards-compatible mirror
+  trialAllowance            Int      @default(1)
   updatedAt                 DateTime @updatedAt
 }
 
@@ -271,6 +278,8 @@ model Payment {
   orderNumber           String?              @unique
   offerId               String?
   offer                 Offer?               @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  tierId                String?
+  tier                  MembershipTier?      @relation(fields: [tierId], references: [id], onDelete: SetNull)
   offerNameSnapshot     String?
   regularPriceSnapshot  Int?
   purchasePriceSnapshot Int?
@@ -290,6 +299,10 @@ model Payment {
   voidReason            String?
   voidedAt              DateTime?
   voidedByAdminId       String?
+  refundedAt            DateTime?
+  refundReason          String?
+  refundedByAdminId     String?
+  refundAmountMinor     Int?
   verifiedAt            DateTime?
   verifiedByAdminId     String?
   createdAt             DateTime             @default(now())
@@ -373,6 +386,51 @@ model AccountAction {
   @@index([createdAt])
 }
 
+model MembershipTier {
+  id                  String               @id @default(cuid())
+  name                String               // e.g. "Standard Pass", "Pro Access", "Unlimited Membership"
+  slug                String               @unique // e.g. "standard", "pro", "unlimited"
+  description         String?
+  priceMinor          Int                  @default(0) // In cents (e.g. 599 = $5.99)
+  currency            String               @default("USD")
+  durationDays        Int                  @default(30)
+  courseAllowance     Int                  @default(3)
+  isUnlimited         Boolean              @default(false)
+  benefits            String               @default("[]") // JSON string array of features
+  displayOrder        Int                  @default(0)
+  isActive            Boolean              @default(true)
+  isFeatured          Boolean              @default(false)
+  badgeText           String?              // e.g. "POPULAR", "BEST VALUE"
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  subscriptions       SubscriptionPeriod[]
+  payments            Payment[]
+  courseAccessRules   CourseAccessRule[]
+
+  @@index([slug])
+  @@index([isActive])
+  @@index([displayOrder])
+}
+
+model CourseAccessRule {
+  id                 String          @id @default(cuid())
+  courseId           String
+  course             Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  tierId             String?         // null means Free Tier / Everyone
+  tier               MembershipTier? @relation(fields: [tierId], references: [id], onDelete: Cascade)
+  isIncluded         Boolean         @default(false) // Included with this tier without consuming allowance
+  isPurchasable      Boolean         @default(true)
+  priceOverrideMinor Int?            // Custom price in cents for this tier (or null to use course default)
+  isTrialEligible    Boolean         @default(true)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@unique([courseId, tierId])
+  @@index([courseId])
+  @@index([tierId])
+}
+
 model Offer {
   id                  String               @id @default(cuid())
   name                String               // e.g. "Welcome Offer", "Standard Membership"
@@ -407,13 +465,16 @@ model SubscriptionPeriod {
   userId                 String
   user                   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   offerId                String?
-  offer                  Offer?       @relation(fields: [offerId], references: [id], onDelete: SetNull)
-  status                 String       @default("ACTIVE") // "ACTIVE", "EXPIRED", "CANCELLED"
-  startedAt              DateTime     @default(now())
+  offer                  Offer?          @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  tierId                 String?
+  tier                   MembershipTier? @relation(fields: [tierId], references: [id], onDelete: SetNull)
+  status                 String          @default("ACTIVE") // "ACTIVE", "EXPIRED", "CANCELLED", "REVOKED", "REFUNDED"
+  startedAt              DateTime        @default(now())
   expiresAt              DateTime
 
   // Benefit snapshots
   offerNameSnapshot      String
+  tierNameSnapshot       String?
   durationDaysSnapshot   Int
   baseAllowanceSnapshot  Int
   bonusAllowanceSnapshot Int          @default(0)
@@ -425,6 +486,9 @@ model SubscriptionPeriod {
   paymentId              String?
   payment                Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
   notes                  String?
+  refundedAt             DateTime?
+  refundReason           String?
+  refundedByAdminId      String?
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
 

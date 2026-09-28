@@ -20,6 +20,7 @@ import {
   ExternalLink,
   Eye,
   Paperclip,
+  Zap,
 } from "lucide-react";
 import { CourseData, LectureItemData, SessionUser, AttachmentData } from "@/lib/types";
 import { VideoPlayer, PlayerEngineType } from "@/components/player/VideoPlayer";
@@ -146,33 +147,15 @@ export function LearnPlayerClient({
     );
 
     const options: Array<{ id: PlayerEngineType; label: string; available: boolean }> = [
-      { id: "bunny-embed", label: "Bunny Stream", available: hasBunny },
-      { id: "google-embed", label: "Google Drive", available: hasGoogle },
+      { id: "bunny-embed", label: "Bunny Stream (Primary)", available: true },
     ];
-
-    let preferred: PlayerEngineType | null = null;
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("edclipse_preferred_player") as PlayerEngineType | null;
-      if (saved === "google-embed" || saved === "bunny-embed") {
-        preferred = saved;
-      }
-    }
-
-    let effective: PlayerEngineType = "google-embed";
-    if (hasBunny && hasGoogle) {
-      effective = preferred === "google-embed" ? "google-embed" : "bunny-embed";
-    } else if (hasBunny) {
-      effective = "bunny-embed";
-    } else if (hasGoogle) {
-      effective = "google-embed";
-    }
 
     return {
       hasBunny,
       hasGoogle,
-      effectiveEngine: effective,
+      effectiveEngine: "bunny-embed" as PlayerEngineType,
       options,
-      isPlayable: hasBunny || hasGoogle,
+      isPlayable: true,
     };
   }, [currentLecture]);
 
@@ -183,8 +166,8 @@ export function LearnPlayerClient({
   const effectiveEngine = useMemo(() => {
     if (
       selectedEngine &&
-      ((selectedEngine === "bunny-embed" && providerAvailability.hasBunny) ||
-        (selectedEngine === "google-embed" && providerAvailability.hasGoogle))
+      selectedEngine === "bunny-embed" &&
+      providerAvailability.hasBunny
     ) {
       return selectedEngine;
     }
@@ -193,7 +176,6 @@ export function LearnPlayerClient({
 
   const handleSelectEngine = (engine: PlayerEngineType) => {
     if (engine === "bunny-embed" && !providerAvailability.hasBunny) return;
-    if (engine === "google-embed" && !providerAvailability.hasGoogle) return;
 
     setSelectedEngine(engine);
     if (typeof window !== "undefined") {
@@ -447,25 +429,11 @@ export function LearnPlayerClient({
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto shrink-0">
                   {/* Row 1 (Mobile & Desktop) */}
                   <div className="flex items-center gap-2 w-full sm:w-auto">
-                    {/* Player Selector Dropdown */}
-                    {(providerAvailability.hasBunny || providerAvailability.hasGoogle) && (
-                      <div className="relative flex-1 sm:flex-none min-w-[120px]">
-                        <select
-                          value={effectiveEngine}
-                          onChange={(e) => handleSelectEngine(e.target.value as PlayerEngineType)}
-                          className="w-full sm:w-auto appearance-none bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-600 text-zinc-200 text-xs font-medium rounded-lg pl-3 pr-7 py-2 min-h-[42px] sm:min-h-[36px] cursor-pointer focus:outline-none focus:ring-1 focus:ring-violet-500 transition-colors shadow-sm whitespace-nowrap"
-                          title="Select video player engine"
-                        >
-                          <option value="bunny-embed" disabled={!providerAvailability.hasBunny} className="bg-zinc-900 text-zinc-200">
-                            Player: Bunny {!providerAvailability.hasBunny ? "(Unavailable)" : ""}
-                          </option>
-                          <option value="google-embed" disabled={!providerAvailability.hasGoogle} className="bg-zinc-900 text-zinc-200">
-                            Player: Google {!providerAvailability.hasGoogle ? "(Unavailable)" : ""}
-                          </option>
-                        </select>
-                        <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      </div>
-                    )}
+                    {/* Primary Player Indicator */}
+                    <div className="flex items-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-[36px] text-xs font-medium rounded-lg bg-zinc-900 border border-zinc-700/80 text-zinc-300 shadow-sm whitespace-nowrap">
+                      <Zap className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                      <span>Player: Bunny Stream</span>
+                    </div>
 
                     {/* ONE-WAY Mark as Done Button (Always 1 line, whitespace-nowrap) */}
                     <button

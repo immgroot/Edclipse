@@ -18,6 +18,7 @@ export const viewport = {
 };
 
 import { FloatingSupportWidget } from "@/components/support/FloatingSupportWidget";
+import { ThemeProvider } from "@/components/theme/ThemeProvider";
 
 export default function RootLayout({
   children,
@@ -25,13 +26,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className="dark" suppressHydrationWarning>
       <body className="min-h-screen bg-[#09090b] text-[#f4f4f5] antialiased selection:bg-violet-600/30 selection:text-violet-200 overflow-x-hidden">
-        <ToastProvider>
-          <SessionMonitor />
-          {children}
-          <FloatingSupportWidget />
-        </ToastProvider>
+        <ThemeProvider>
+          <ToastProvider>
+            <SessionMonitor />
+            {children}
+            <FloatingSupportWidget />
+          </ToastProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

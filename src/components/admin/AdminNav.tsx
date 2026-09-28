@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 export function AdminNav({ user }: { user: SessionUser | null }) {
   const pathname = usePathname();
@@ -43,20 +44,46 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
     }
   };
 
-  const navItems = [
-    { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-    { href: "/admin/courses", label: "Courses", icon: BookOpen },
-    { href: "/admin/users", label: "Users & Access", icon: Users },
-    { href: "/admin/platform-team", label: "Staff & Permissions", icon: ShieldAlert },
-    { href: "/admin/support", label: "Support Desk", icon: HelpCircle },
-    { href: "/admin/features", label: "Feature Controls", icon: Sliders },
-    { href: "/admin/offers", label: "Offers & Promos", icon: Sparkles },
-    { href: "/admin/rewards", label: "Rewards & Loyalty", icon: Gift },
-    { href: "/admin/payments", label: "Payments", icon: CreditCard },
-    { href: "/admin/content", label: "Content Manager", icon: FolderTree },
-    { href: "/admin/progress", label: "Student Progress", icon: BarChart3 },
-    { href: "/admin/faq", label: "FAQ / Help Center", icon: HelpCircle },
-    { href: "/admin/settings", label: "Settings", icon: Settings },
+  const navSections = [
+    {
+      title: "Overview",
+      items: [
+        { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
+        { href: "/admin/progress", label: "Student Progress", icon: BarChart3 },
+      ],
+    },
+    {
+      title: "Learning Content",
+      items: [
+        { href: "/admin/courses", label: "Courses", icon: BookOpen },
+        { href: "/admin/content", label: "Curriculum Content", icon: FolderTree },
+        { href: "/admin/faq", label: "FAQ / Help Center", icon: HelpCircle },
+      ],
+    },
+    {
+      title: "Commerce & Access",
+      items: [
+        { href: "/admin/membership-tiers", label: "Membership Tiers", icon: Layers },
+        { href: "/admin/payments", label: "Orders & Payments", icon: CreditCard },
+        { href: "/admin/offers", label: "Offers & Promos", icon: Sparkles },
+        { href: "/admin/rewards", label: "Rewards & Loyalty", icon: Gift },
+      ],
+    },
+    {
+      title: "Users & Safety",
+      items: [
+        { href: "/admin/users", label: "Users & Access", icon: Users },
+        { href: "/admin/platform-team", label: "Staff & Permissions", icon: ShieldAlert },
+        { href: "/admin/features", label: "Feature Controls", icon: Sliders },
+      ],
+    },
+    {
+      title: "Support & System",
+      items: [
+        { href: "/admin/support", label: "Support Desk", icon: LifeBuoy },
+        { href: "/admin/settings", label: "Platform Settings", icon: Settings },
+      ],
+    },
   ];
 
   return (
@@ -81,35 +108,42 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
         }`}
       >
         {/* Top Header */}
-        <div className="p-6">
-          <Link href="/admin" className="flex items-center gap-3 group">
+        <div className="p-5 flex-1 overflow-y-auto no-scrollbar">
+          <Link href="/admin" className="flex items-center gap-3 group pb-4 border-b border-zinc-800/80">
             <EdclipseLogo size="md" subtitle="ADMIN CONSOLE" />
           </Link>
 
-          {/* Navigation Links */}
-          <nav className="mt-8 space-y-1.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = item.exact
-                ? pathname === item.href
-                : pathname.startsWith(item.href);
+          {/* Navigation Links Grouped by Section */}
+          <nav className="mt-4 space-y-4">
+            {navSections.map((section) => (
+              <div key={section.title} className="space-y-1">
+                <div className="px-3 pt-1 pb-1 text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500">
+                  {section.title}
+                </div>
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = item.exact
+                    ? pathname === item.href
+                    : pathname.startsWith(item.href);
 
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors ${
-                    isActive
-                      ? "bg-amber-500/10 text-amber-300 border border-amber-500/20 shadow-sm"
-                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/80"
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
+                        isActive
+                          ? "bg-violet-600/15 text-violet-300 border border-violet-500/30 shadow-sm"
+                          : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/80"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
         </div>
 
@@ -123,13 +157,16 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
             <span>Super Admin Security</span>
           </Link>
 
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 rounded-lg transition-colors"
-          >
-            <Eye className="w-4 h-4 text-violet-400" />
-            <span>View Student Site</span>
-          </Link>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <Link
+              href="/"
+              className="flex-1 flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 rounded-lg transition-colors"
+            >
+              <Eye className="w-4 h-4 text-violet-400" />
+              <span>View Site</span>
+            </Link>
+            <ThemeToggle />
+          </div>
 
           <button
             onClick={handleLogout}

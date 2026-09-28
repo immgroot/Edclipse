@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireActiveUser, getUserCourseEntitlementStatus } from "@/lib/auth-server";
+import { requireActiveUser } from "@/lib/auth-server";
+import { resolveCourseAccess } from "@/lib/course-access-resolver";
 
 export const dynamic = "force-dynamic";
 
@@ -36,20 +37,10 @@ export async function POST(
       return NextResponse.json({ error: "Course not found." }, { status: 404 });
     }
 
-    // Check if user has already used their one-time lifetime 24-hour trial
-    if (user.trialUsed) {
-      return NextResponse.json(
-        {
-          error: "You have already used your lifetime 24-hour course trial.",
-          code: "TRIAL_ALREADY_USED",
-        },
-        { status: 400 }
-      );
-    }
+    // Authoritative access & trial eligibility check
+    const access = await resolveCourseAccess(user.id, course.id, user.role);
 
-    // Check if user already has active access to this course
-    const entitlement = await getUserCourseEntitlementStatus(user.id, course.id);
-    if (entitlement.hasActiveAccess) {
+    if (access.hasAccess) {
       return NextResponse.json(
         {
           error: "You already have active access to this course.",
@@ -59,9 +50,34 @@ export async function POST(
       );
     }
 
+    if (!access.canStartTrial) {
+      return NextResponse.json(
+        {
+          error: access.canEnrollFree
+            ? "This course is already free. You can enroll directly without using your free trial."
+            : user.trialUsed
+            ? "You have already used your lifetime course trial."
+            : "Free trial is not available for this course.",
+          code: user.trialUsed ? "TRIAL_ALREADY_USED" : "TRIAL_INELIGIBLE",
+        },
+        { status: 400 }
+      );
+    }
+
     const now = new Date();
-    const trialDurationMs = 24 * 60 * 60 * 1000; // 24 hours
+    const durationValue = access.trialDurationValue ?? access.trialDurationDays ?? 3;
+    const durationUnit = access.trialDurationUnit || "DAYS";
+    const trialDurationMs =
+      access.trialDurationMs ||
+      (durationUnit === "HOURS"
+        ? durationValue * 60 * 60 * 1000
+        : durationValue * 24 * 60 * 60 * 1000);
     const expiresAt = new Date(now.getTime() + trialDurationMs);
+    const durationLabel = `${durationValue} ${
+      durationUnit === "HOURS"
+        ? durationValue === 1 ? "hour" : "hours"
+        : durationValue === 1 ? "day" : "days"
+    }`;
 
     // Atomically activate trial
     await prisma.$transaction(async (tx) => {
@@ -113,33 +129,30 @@ export async function POST(
           metadata: JSON.stringify({
             courseTitle: course.title,
             courseSlug: course.slug,
+            durationValue,
+            durationUnit,
+            durationMs: trialDurationMs,
+            durationLabel,
             startedAt: now.toISOString(),
             expiresAt: expiresAt.toISOString(),
           }),
-        },
-      });
-
-      // 4. Create Notification
-      await tx.notification.create({
-        data: {
-          userId: user.id,
-          title: "24-Hour Free Trial Activated",
-          message: `Your 24-hour free trial for "${course.title}" is now active! Enjoy uninterrupted access for the next 24 hours.`,
-          type: "INFO",
-          link: `/courses/${course.slug}`,
         },
       });
     });
 
     return NextResponse.json({
       success: true,
-      message: `24-hour free trial activated for ${course.title}. Access valid for 24 hours.`,
-      expiresAt: expiresAt.toISOString(),
+      message: `Your ${durationLabel} free trial for "${course.title}" is now active!`,
+      trialExpiresAt: expiresAt.toISOString(),
+      durationValue,
+      durationUnit,
+      durationDays: Math.ceil(trialDurationMs / (24 * 60 * 60 * 1000)),
+      redirectUrl: `/learn/${course.slug}`,
     });
   } catch (err) {
-    console.error("Activate trial error:", err);
+    console.error("Trial activation error:", err);
     return NextResponse.json(
-      { error: "Failed to activate 24-hour trial. Please try again." },
+      { error: "Failed to activate trial. Please try again." },
       { status: 500 }
     );
   }

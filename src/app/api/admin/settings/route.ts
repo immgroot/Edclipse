@@ -54,8 +54,7 @@ export async function GET() {
     return NextResponse.json({
       settings,
       systemInfo: {
-        hasAdminPasscode: Boolean(process.env.ADMIN_PASSCODE || process.env.ADMIN_PASSCODE_HASH),
-        hasStudentPasscode: Boolean(process.env.STUDENT_PASSCODE || process.env.STUDENT_PASSCODE_HASH),
+        authenticationMode: "ACCOUNT_CREDENTIALS_AND_MFA",
         nodeEnv: process.env.NODE_ENV,
         databaseProvider: "PostgreSQL (Neon)",
       },

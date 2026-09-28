@@ -71,9 +71,13 @@ export default function AdminUsersPage() {
   const [isSubmittingNewUser, setIsSubmittingNewUser] = useState(false);
   const [createError, setCreateError] = useState("");
 
-  const loadUsers = async () => {
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const loadUsers = async (silent = false) => {
     try {
-      setIsLoading(true);
+      if (!silent) setIsLoading(true);
+      else setIsRefreshing(true);
+
       const url =
         selectedStatus === "ALL"
           ? `/api/admin/users?search=${encodeURIComponent(searchQuery)}`
@@ -86,13 +90,22 @@ export default function AdminUsersPage() {
     } catch (err) {
       console.error("Failed to load users:", err);
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
+      else setIsRefreshing(false);
     }
   };
 
   useEffect(() => {
     loadUsers();
   }, [selectedStatus]);
+
+  // Live quiet updates: polls every 10 seconds without full-page flickering or remounting
+  useEffect(() => {
+    const timer = setInterval(() => {
+      loadUsers(true);
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [selectedStatus, searchQuery]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -182,13 +195,33 @@ export default function AdminUsersPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsCreateModalOpen(true)}
-          className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>+ Add User</span>
-        </button>
+        <div className="flex items-center gap-3 self-start sm:self-auto">
+          <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-400">
+            <span className="flex h-2 w-2 relative">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+            <span>Live Queue</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => loadUsers(true)}
+            disabled={isRefreshing}
+            className="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-xs transition-colors cursor-pointer"
+            title="Refresh Users"
+          >
+            <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-amber-400" : ""}`} />
+          </button>
+
+          <button
+            onClick={() => setIsCreateModalOpen(true)}
+            className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>+ Add User</span>
+          </button>
+        </div>
       </div>
 
       {/* Metrics Row */}

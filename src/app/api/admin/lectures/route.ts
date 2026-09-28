@@ -45,7 +45,7 @@ export async function POST(req: Request) {
         sectionId,
         title: title.trim(),
         description: description?.trim() || null,
-        videoProvider: videoProvider || "google-drive",
+        videoProvider: videoProvider || "bunny",
         videoUrl: videoUrl.trim(),
         duration: parsedDuration,
         thumbnailUrl: thumbnailUrl?.trim() || null,

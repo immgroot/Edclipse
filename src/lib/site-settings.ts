@@ -21,6 +21,11 @@ export interface PublicSiteSettings {
   contactMessage: string | null;
   paymentInstructions: string | null;
   paymentTicketInstructions: string | null;
+  trialEnabled?: boolean;
+  trialDurationValue?: number;
+  trialDurationUnit?: "HOURS" | "DAYS";
+  trialDurationDays?: number;
+  trialAllowance?: number;
 }
 
 export const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
@@ -44,7 +49,23 @@ export const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
   contactMessage: "Reach out to our team for course questions, billing inquiries, or technical support.",
   paymentInstructions: "Complete your external payment and open a Discord support ticket with your Order ID.",
   paymentTicketInstructions: "Open a ticket in #payment-support, provide your Order ID, and attach your payment receipt.",
+  trialEnabled: true,
+  trialDurationValue: 3,
+  trialDurationUnit: "DAYS",
+  trialDurationDays: 3,
+  trialAllowance: 1,
 };
+
+/**
+ * Calculates authoritative trial duration in milliseconds based on value and unit (HOURS or DAYS).
+ */
+export function calculateTrialDurationMs(value: number = 3, unit: string = "DAYS"): number {
+  const normalizedUnit = String(unit || "").toUpperCase() === "HOURS" ? "HOURS" : "DAYS";
+  const num = Math.max(1, value || 1);
+  return normalizedUnit === "HOURS"
+    ? num * 60 * 60 * 1000
+    : num * 24 * 60 * 60 * 1000;
+}
 
 /**
  * Validates editable settings inputs to prevent injection, broken URLs, or invalid email formats.
@@ -180,6 +201,24 @@ export function validateSiteSettings(input: Record<string, any>): {
   if (typeof input.autoplayNext === "boolean") sanitized.autoplayNext = input.autoplayNext;
   if (typeof input.videoWatermarkEnabled === "boolean") sanitized.videoWatermarkEnabled = input.videoWatermarkEnabled;
   if (typeof input.defaultPlaybackSpeed === "number") sanitized.defaultPlaybackSpeed = input.defaultPlaybackSpeed;
+  if (typeof input.trialEnabled === "boolean") sanitized.trialEnabled = input.trialEnabled;
+  if (input.trialDurationUnit !== undefined) {
+    const unit = String(input.trialDurationUnit).trim().toUpperCase();
+    sanitized.trialDurationUnit = unit === "HOURS" ? "HOURS" : "DAYS";
+  }
+  if (typeof input.trialDurationValue === "number") {
+    sanitized.trialDurationValue = Math.max(1, Math.min(1000, Math.floor(input.trialDurationValue)));
+    // Keep trialDurationDays synchronized as an integer representation/mirror
+    sanitized.trialDurationDays = (sanitized.trialDurationUnit || "DAYS") === "HOURS"
+      ? Math.max(1, Math.ceil(sanitized.trialDurationValue / 24))
+      : sanitized.trialDurationValue;
+  } else if (typeof input.trialDurationDays === "number") {
+    const days = Math.max(1, Math.min(365, Math.floor(input.trialDurationDays)));
+    sanitized.trialDurationDays = days;
+    if (sanitized.trialDurationValue === undefined) sanitized.trialDurationValue = days;
+    if (sanitized.trialDurationUnit === undefined) sanitized.trialDurationUnit = "DAYS";
+  }
+  if (typeof input.trialAllowance === "number") sanitized.trialAllowance = Math.max(1, Math.min(10, Math.floor(input.trialAllowance)));
 
   return {
     isValid: Object.keys(errors).length === 0,
@@ -224,6 +263,11 @@ export async function getAuthoritativeSiteSettings(): Promise<PublicSiteSettings
       contactMessage: settings.contactMessage || DEFAULT_SITE_SETTINGS.contactMessage,
       paymentInstructions: settings.paymentInstructions || DEFAULT_SITE_SETTINGS.paymentInstructions,
       paymentTicketInstructions: settings.paymentTicketInstructions || DEFAULT_SITE_SETTINGS.paymentTicketInstructions,
+      trialEnabled: settings.trialEnabled ?? true,
+      trialDurationValue: (settings as any).trialDurationValue ?? settings.trialDurationDays ?? 3,
+      trialDurationUnit: (((settings as any).trialDurationUnit || "DAYS").toUpperCase() === "HOURS" ? "HOURS" : "DAYS") as "HOURS" | "DAYS",
+      trialDurationDays: settings.trialDurationDays ?? 3,
+      trialAllowance: settings.trialAllowance ?? 1,
     };
   } catch (error) {
     console.error("Error fetching authoritative site settings:", error);

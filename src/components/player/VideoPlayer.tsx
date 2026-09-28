@@ -25,9 +25,8 @@ import { VideoProvider, LectureProgress, AttachmentData } from "@/lib/types";
 import { resolveVideoSource } from "@/lib/video-providers";
 import { formatTime } from "@/lib/utils";
 import { VideoWatermark } from "@/components/player/VideoWatermark";
-import { GoogleDrivePlayer } from "@/components/player/GoogleDrivePlayer";
 
-export type PlayerEngineType = "google-embed" | "custom-html5" | "bunny-embed";
+export type PlayerEngineType = "bunny-embed" | "custom-html5";
 
 interface VideoPlayerProps {
   provider: VideoProvider;
@@ -78,8 +77,6 @@ export function VideoPlayer({
   // Engine mode:
   // - "google-embed": Original Google player with cloud-transcoded 1080p, 720p, 480p, 360p, and Google CC
   // - "bunny-embed": Bunny Stream iframe player
-  // - "custom-html5": Secure custom player with WebVTT subtitles, custom controls, and multi-quality API support
-  const isGoogleDriveLecture = provider === "google-drive";
   const isBunnyLecture = provider === "bunny";
 
   const getInitialEngine = (): PlayerEngineType => {
@@ -87,12 +84,10 @@ export function VideoPlayer({
     if (typeof window !== "undefined") {
       const savedEngine = localStorage.getItem("edclipse_preferred_player") || localStorage.getItem("vault_preferred_engine");
       if (savedEngine === "custom-html5") return "custom-html5";
-      if (savedEngine === "google-embed" && isGoogleDriveLecture) return "google-embed";
-      if (savedEngine === "bunny-embed" && isBunnyLecture) return "bunny-embed";
+      if (savedEngine === "bunny-embed") return "bunny-embed";
     }
     if (isBunnyLecture) return "bunny-embed";
-    if (isGoogleDriveLecture) return "google-embed";
-    return "custom-html5";
+    return "bunny-embed";
   };
 
   const [playerEngine, setPlayerEngine] = useState<PlayerEngineType>(getInitialEngine);
@@ -586,17 +581,39 @@ export function VideoPlayer({
   // Decide effective iframe URL for embed mode
   const effectiveEmbedUrl = embedUrl || resolved.embedUrl || `/api/embed/${lectureId}`;
 
-  // 1. HARD RESET: Dedicated Google Drive Player Engine
-  // Isolates Google Drive iframe into a single geometry container without nested aspect-ratio wrappers,
-  // without PopOutBlocker, without FullscreenIsland, and with minimal allow permissions.
-  if (resolved.isValid && !hasError && playerEngine === "google-embed") {
+  // Google Drive provider has been retired from active student playback.
+  if (provider === "google-drive") {
     return (
-      <GoogleDrivePlayer
-        lectureId={lectureId}
-        lectureTitle={lectureTitle}
-        userName={userName}
-        watermarkEnabled={watermarkEnabled}
-      />
+      <div className="relative w-full aspect-video bg-zinc-950 rounded-xl border border-zinc-800 flex flex-col items-center justify-center p-8 text-center select-none shadow-2xl">
+        <div className="w-12 h-12 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-400 flex items-center justify-center mb-4">
+          <Film className="w-6 h-6" />
+        </div>
+        <h4 className="text-base font-semibold text-zinc-100 mb-1">
+          Bunny Stream Migration In Progress
+        </h4>
+        <p className="text-sm text-zinc-400 max-w-md mb-4 leading-relaxed">
+          Google Drive playback has been retired across Edclipse in favor of high-performance Bunny Stream CDN delivery.
+          This lecture ({lectureTitle}) will be available for streaming once transcoding finishes.
+        </p>
+        <span className="text-xs text-zinc-500 font-mono">
+          Provider: Legacy Google Archive • ID: {lectureId}
+        </span>
+      </div>
+    );
+  }
+
+  // Bunny Stream: Simple/native player without watermark, fullscreen island, or fake controls
+  if (playerEngine === "bunny-embed") {
+    return (
+      <div className="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-zinc-800 shadow-2xl">
+        <iframe
+          src={`/api/embed/${lectureId}?provider=bunny`}
+          className="w-full h-full border-0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+          allowFullScreen={true}
+          title={lectureTitle}
+        />
+      </div>
     );
   }
 
@@ -619,8 +636,8 @@ export function VideoPlayer({
           : "aspect-video rounded-xl border border-zinc-800"
       }`}
     >
-      {/* Top-Center Fullscreen Island (Auto-hiding notch for custom HTML5 and Bunny player) */}
-      {(playerEngine === "custom-html5" || playerEngine === "bunny-embed") && (
+      {/* Top-Center Fullscreen Island (Only for custom HTML5 video element) */}
+      {playerEngine === "custom-html5" && (
         <div
           className={`absolute top-2.5 left-1/2 -translate-x-1/2 z-40 transition-all duration-300 ease-in-out ${
             showFullscreenIsland || !isPlaying || isIslandHovered
@@ -687,21 +704,6 @@ export function VideoPlayer({
               <span>Contact Support</span>
             </a>
           </div>
-        </div>
-      )}
-
-
-
-      {/* 3. MODE C: Bunny Stream Player */}
-      {resolved.isValid && !hasError && playerEngine === "bunny-embed" && (
-        <div className="relative w-full h-full group">
-          <iframe
-            src={`/api/embed/${lectureId}?provider=bunny`}
-            className="w-full h-full border-0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-            allowFullScreen={true}
-            title={lectureTitle}
-          />
         </div>
       )}
 
@@ -924,9 +926,6 @@ export function VideoPlayer({
                         <>
                           <div className="px-3 py-1.5 border-b border-zinc-800 text-[10px] font-mono uppercase text-zinc-400 font-semibold flex items-center justify-between">
                             <span>Playback Settings</span>
-                            {isGoogleDriveLecture && (
-                              <span className="text-[9px] text-emerald-400 font-normal">Secure HTML5</span>
-                            )}
                           </div>
 
                           {/* Speed Option */}

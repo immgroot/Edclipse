@@ -436,7 +436,7 @@ export default function SecurityPage() {
           </div>
 
           {/* Quick Subpage Navigation */}
-          <div className="flex items-center gap-1.5 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800 text-xs font-medium">
+          <div className="flex items-center gap-1.5 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800 text-xs font-medium max-w-full overflow-x-auto no-scrollbar scroll-smooth">
             <Link
               href="/account"
               className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"

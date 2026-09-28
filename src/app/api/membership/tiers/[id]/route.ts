@@ -1,0 +1,136 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/auth-server";
+import { isPlatformStaffRole } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+export async function PUT(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await getSession();
+    if (!session || !isPlatformStaffRole(session.role)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { id } = await params;
+    const body = await req.json();
+
+    const existing = await prisma.membershipTier.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Membership tier not found" }, { status: 404 });
+    }
+
+    const {
+      name,
+      slug,
+      description,
+      priceMinor,
+      currency,
+      durationDays,
+      courseAllowance,
+      isUnlimited,
+      benefits,
+      displayOrder,
+      isActive,
+      isFeatured,
+      badgeText,
+    } = body;
+
+    const data: any = {};
+    if (name !== undefined) data.name = name.trim();
+    if (slug !== undefined) {
+      const normalizedSlug = slug.toLowerCase().trim().replace(/[^a-z0-9_-]/g, "");
+      if (normalizedSlug !== existing.slug) {
+        const slugConflict = await prisma.membershipTier.findUnique({
+          where: { slug: normalizedSlug },
+        });
+        if (slugConflict) {
+          return NextResponse.json(
+            { error: "Another membership tier with this slug already exists." },
+            { status: 400 }
+          );
+        }
+        data.slug = normalizedSlug;
+      }
+    }
+    if (description !== undefined) data.description = description?.trim() || null;
+    if (priceMinor !== undefined) data.priceMinor = Math.max(0, parseInt(priceMinor, 10) || 0);
+    if (currency !== undefined) data.currency = currency || "USD";
+    if (durationDays !== undefined) data.durationDays = Math.max(1, parseInt(durationDays, 10) || 30);
+    if (courseAllowance !== undefined) data.courseAllowance = Math.max(0, parseInt(courseAllowance, 10) || 0);
+    if (isUnlimited !== undefined) data.isUnlimited = Boolean(isUnlimited);
+    if (benefits !== undefined) {
+      data.benefits = Array.isArray(benefits)
+        ? JSON.stringify(benefits)
+        : typeof benefits === "string"
+        ? benefits
+        : "[]";
+    }
+    if (displayOrder !== undefined) data.displayOrder = parseInt(displayOrder, 10) || 0;
+    if (isActive !== undefined) data.isActive = Boolean(isActive);
+    if (isFeatured !== undefined) data.isFeatured = Boolean(isFeatured);
+    if (badgeText !== undefined) data.badgeText = badgeText?.trim() || null;
+
+    const updated = await prisma.membershipTier.update({
+      where: { id },
+      data,
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Membership tier updated successfully!",
+      tier: updated,
+    });
+  } catch (err) {
+    console.error("Update membership tier error:", err);
+    return NextResponse.json({ error: "Failed to update membership tier" }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await getSession();
+    if (!session || !isPlatformStaffRole(session.role)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { id } = await params;
+
+    // Check if there are active subscriptions on this tier
+    const subsCount = await prisma.subscriptionPeriod.count({
+      where: { tierId: id },
+    });
+
+    if (subsCount > 0) {
+      // Soft-delete / Archive to preserve historical subscriptions
+      await prisma.membershipTier.update({
+        where: { id },
+        data: { isActive: false },
+      });
+      return NextResponse.json({
+        success: true,
+        message: "Membership tier has historical purchases and was archived (set inactive).",
+      });
+    }
+
+    await prisma.membershipTier.delete({
+      where: { id },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Membership tier deleted successfully!",
+    });
+  } catch (err) {
+    console.error("Delete membership tier error:", err);
+    return NextResponse.json({ error: "Failed to delete membership tier" }, { status: 500 });
+  }
+}

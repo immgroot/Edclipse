@@ -21,6 +21,9 @@ import {
   AlertCircle,
   CreditCard,
   Gift,
+  Film,
+  Award,
+  ChevronDown,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 
@@ -63,17 +66,21 @@ interface SessionUser {
   walletBalanceMinor?: number;
 }
 
-interface OfferOption {
+interface MembershipTierOption {
   id: string;
   name: string;
-  badge: string | null;
-  studentDescription: string | null;
-  durationDays: number;
-  baseAllowance: number;
-  bonusAllowance: number;
+  slug: string;
+  description: string | null;
   priceMinor: number;
-  bonusLoyaltyPoints: number;
-  eligibility: string;
+  currency: string;
+  durationDays: number;
+  courseAllowance: number;
+  isUnlimited: boolean;
+  benefits: string[];
+  displayOrder: number;
+  isActive: boolean;
+  isFeatured: boolean;
+  badgeText: string | null;
 }
 
 interface SiteSettingsData {
@@ -85,23 +92,22 @@ interface SiteSettingsData {
 export default function SubscribePage() {
   const router = useRouter();
   const [user, setUser] = useState<SessionUser | null>(null);
-  const [offers, setOffers] = useState<OfferOption[]>([]);
+  const [tiers, setTiers] = useState<MembershipTierOption[]>([]);
   const [walletBalanceMinor, setWalletBalanceMinor] = useState<number>(0);
   const [siteSettings, setSiteSettings] = useState<SiteSettingsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // Purchasing states
-  const [isPurchasingWithWallet, setIsPurchasingWithWallet] = useState<string | null>(null);
-  const [isQuickPurchasing, setIsQuickPurchasing] = useState<string | null>(null);
+  const [isPurchasingTier, setIsPurchasingTier] = useState<string | null>(null);
   const [orderConfirmation, setOrderConfirmation] = useState<any | null>(null);
   const [copiedOrderId, setCopiedOrderId] = useState(false);
   const [actionNotice, setActionNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const loadData = async () => {
     try {
-      const [meRes, offersRes, walletRes, settingsRes] = await Promise.all([
+      const [meRes, tiersRes, walletRes, settingsRes] = await Promise.all([
         fetch("/api/auth/me", { cache: "no-store" }),
-        fetch("/api/offers", { cache: "no-store" }),
+        fetch("/api/membership/tiers", { cache: "no-store" }),
         fetch("/api/wallet", { cache: "no-store" }),
         fetch("/api/settings/public", { cache: "no-store" }),
       ]);
@@ -111,24 +117,22 @@ export default function SubscribePage() {
         setUser(meJson.user || null);
       }
 
-      if (offersRes.ok) {
-        const offersJson = await offersRes.json();
-        setOffers(offersJson.offers || []);
+      if (tiersRes.ok) {
+        const tiersJson = await tiersRes.json();
+        setTiers(tiersJson.tiers || []);
       }
 
       if (walletRes.ok) {
         const walletJson = await walletRes.json();
-        if (typeof walletJson.walletBalanceMinor === "number") {
-          setWalletBalanceMinor(walletJson.walletBalanceMinor);
-        }
+        setWalletBalanceMinor(walletJson.balanceMinor || 0);
       }
 
       if (settingsRes.ok) {
         const settingsJson = await settingsRes.json();
-        setSiteSettings(settingsJson);
+        setSiteSettings(settingsJson.settings || null);
       }
     } catch (err) {
-      console.error("Failed to load subscription store data:", err);
+      console.error("Failed to load subscription data:", err);
     } finally {
       setIsLoading(false);
     }
@@ -138,62 +142,56 @@ export default function SubscribePage() {
     loadData();
   }, []);
 
-  const handlePayWithWallet = async (offer: OfferOption) => {
-    if (isPurchasingWithWallet) return;
-    try {
-      setIsPurchasingWithWallet(offer.id);
-      setActionNotice(null);
-      const res = await fetch(`/api/offers/${offer.id}/purchase-with-wallet`, {
-        method: "POST",
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setActionNotice({
-          type: "success",
-          text: `Successfully unlocked ${offer.name}! Your membership and course allowances are now active.`,
-        });
-        await loadData();
-      } else {
-        setActionNotice({
-          type: "error",
-          text: data.error || "Failed to complete purchase with wallet.",
-        });
-      }
-    } catch {
-      setActionNotice({ type: "error", text: "Network error processing wallet purchase." });
-    } finally {
-      setIsPurchasingWithWallet(null);
+  const handleSubscribeWithWallet = async (tier: MembershipTierOption) => {
+    if (!user) {
+      router.push(`/login?redirect=${encodeURIComponent("/subscribe")}`);
+      return;
     }
-  };
 
-  const handleQuickPurchase = async (offer: OfferOption) => {
-    if (isQuickPurchasing) return;
+    if (walletBalanceMinor < tier.priceMinor) {
+      router.push(`/wallet?needed=${tier.priceMinor - walletBalanceMinor}&plan=${tier.slug}`);
+      return;
+    }
+
+    setIsPurchasingTier(tier.id);
+    setActionNotice(null);
+
     try {
-      setIsQuickPurchasing(offer.id);
-      setActionNotice(null);
-      const res = await fetch(`/api/offers/${offer.id}/quick-purchase`, {
+      const res = await fetch("/api/membership/purchase", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tierId: tier.id }),
       });
+
       const data = await res.json();
+
       if (!res.ok || !data.success) {
         setActionNotice({
           type: "error",
-          text: data.error || "Failed to create quick purchase request.",
+          text: data.error || "Failed to complete subscription purchase.",
         });
         return;
       }
-      setOrderConfirmation(data);
-      if (data.duplicateBlocked) {
-        setActionNotice({
-          type: "success",
-          text: data.message || `You already have an active pending order (${data.order?.orderNumber}).`,
-        });
-      }
+
+      // Success confirmation
+      setOrderConfirmation({
+        orderNumber: data.receiptNumber,
+        planName: tier.name,
+        amountFormatted: `$${(tier.priceMinor / 100).toFixed(2)}`,
+        durationDays: tier.durationDays,
+        allowance: tier.isUnlimited ? "Unlimited" : `${tier.courseAllowance} Courses`,
+        paymentMethod: "EDCLIPSE WALLET",
+      });
+
+      // Refresh balances
       await loadData();
-    } catch {
-      setActionNotice({ type: "error", text: "Network error creating quick purchase request." });
+    } catch (err) {
+      setActionNotice({
+        type: "error",
+        text: "Connection interrupted. Please verify your connection and try again.",
+      });
     } finally {
-      setIsQuickPurchasing(null);
+      setIsPurchasingTier(null);
     }
   };
 
@@ -212,18 +210,18 @@ export default function SubscribePage() {
     <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
       <Navbar user={user as any} />
 
-      <main className="flex-1 max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-8 sm:py-12 space-y-10">
-        {/* Breadcrumb & Title */}
-        <div className="space-y-3 text-center sm:text-left">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-950/60 border border-violet-700/50 text-xs font-medium text-violet-300">
+      <main className="flex-1 max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-10 sm:py-16 space-y-16">
+        {/* Hero Section */}
+        <div className="text-center space-y-4 max-w-3xl mx-auto animate-fade-in">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-violet-950/60 border border-violet-700/50 text-xs font-mono font-medium text-violet-300 shadow-lg shadow-violet-950/40">
             <Sparkles className="w-3.5 h-3.5 text-violet-400" />
-            <span>Edclipse Membership Plans</span>
+            <span>EDCLIPSE MEMBERSHIP TIERS</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-            Unlock Full Course Access
+          <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-tight">
+            Accelerate Your Technical Career
           </h1>
-          <p className="text-sm sm:text-base text-zinc-400 max-w-2xl">
-            Choose a plan to activate course selection allowances, stream high-definition lectures, and earn loyalty reward points.
+          <p className="text-base sm:text-lg text-zinc-400 leading-relaxed">
+            Gain transparent, high-performance access to full-length security, development, and engineering tracks with zero recurring traps or surprise billings.
           </p>
         </div>
 
@@ -253,7 +251,7 @@ export default function SubscribePage() {
           </div>
         )}
 
-        {/* Current Access Tier & Student Wallet Card */}
+        {/* User Status Bar & Wallet Balance */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Access Status Card */}
           <div className="lg:col-span-2 p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 backdrop-blur-sm space-y-4">
@@ -264,16 +262,16 @@ export default function SubscribePage() {
               {hasActiveMembership ? (
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-violet-500/20 text-violet-300 border border-violet-500/40 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-violet-400" />
-                  <span>MEMBERSHIP ACTIVE • {user?.membership?.daysRemaining}d</span>
+                  <span>MEMBERSHIP ACTIVE • {user?.membership?.daysRemaining}d remaining</span>
                 </span>
               ) : isTrialActive ? (
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-amber-400" />
-                  <span>24-HOUR TRIAL ACTIVE</span>
+                  <span>FREE TRIAL ACTIVE</span>
                 </span>
               ) : (
                 <span className="px-3 py-1 rounded-full text-xs font-medium bg-zinc-800 text-zinc-400 border border-zinc-700">
-                  FREE TIER (Introductory Lessons)
+                  FREE TIER
                 </span>
               )}
             </div>
@@ -285,15 +283,15 @@ export default function SubscribePage() {
                   {hasActiveMembership
                     ? user?.activeSubscription?.offerName || "Standard Membership"
                     : isTrialActive
-                    ? "24-Hour Free Trial"
+                    ? "Course Free Trial"
                     : "Free Tier"}
                 </h3>
                 <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
                   {hasActiveMembership
-                    ? `Expires on ${new Date(user!.membership!.expiresAt!).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
+                    ? `Active through ${new Date(user!.membership!.expiresAt!).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
                     : isTrialActive
-                    ? "Full trial access to one selected course during the 24-hour evaluation window."
-                    : "Access to introductory lectures. Select a membership below to unlock full course catalogs."}
+                    ? "Full access to your selected trial course."
+                    : "Select a membership tier below to unlock full course catalogs and video playback."}
                 </p>
               </div>
 
@@ -310,7 +308,7 @@ export default function SubscribePage() {
                   )}
                 </div>
                 <p className="text-xs text-zinc-400 mt-1">
-                  Enrolling in a course unlocks all its video lectures, resources, and bookmarks permanently for your period.
+                  Enrolling in a course unlocks all its lectures, materials, notes, and progress.
                 </p>
               </div>
             </div>
@@ -332,180 +330,170 @@ export default function SubscribePage() {
                   ${(walletBalanceMinor / 100).toFixed(2)}
                 </div>
                 <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                  Wallet funds can be used for instant 1-click plan activations without awaiting manual verification.
+                  Wallet funds enable instant 1-click tier activation without waiting for manual invoice verification.
                 </p>
               </div>
             </div>
 
             <Link
               href="/wallet"
-              className="w-full py-2 px-3 text-center rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-medium transition-colors"
+              className="w-full py-2.5 px-3 text-center rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-semibold transition-colors flex items-center justify-center gap-2"
             >
-              Manage / Top-Up Wallet
+              <CreditCard className="w-3.5 h-3.5 text-zinc-400" />
+              <span>Top Up / Manage Wallet</span>
             </Link>
           </div>
         </div>
 
-        {/* Offers Grid */}
+        {/* Dynamic Membership Tiers Grid */}
         <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-zinc-800">
-            <div>
-              <h2 className="text-xl font-bold text-zinc-100">Available Membership Offers</h2>
-              <p className="text-xs text-zinc-400">
-                Transparent pricing with no auto-renewing hidden charges.
-              </p>
-            </div>
-            <Link
-              href="/faq"
-              className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1.5 self-start sm:self-auto"
-            >
-              <HelpCircle className="w-3.5 h-3.5" />
-              <span>Membership FAQ</span>
-            </Link>
+          <div className="text-center sm:text-left pb-2 border-b border-zinc-800">
+            <h2 className="text-2xl font-bold text-white">Select Your Membership Plan</h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Choose the access tier that matches your learning pace. Plans never auto-renew.
+            </p>
           </div>
 
           {isLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-80 rounded-2xl bg-zinc-900/40 border border-zinc-800 animate-pulse" />
+                <div key={i} className="h-96 rounded-2xl bg-zinc-900/40 border border-zinc-800 animate-pulse" />
               ))}
             </div>
-          ) : offers.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-zinc-900/40 border border-zinc-800 text-center space-y-3">
+          ) : tiers.length === 0 ? (
+            <div className="p-12 rounded-2xl bg-zinc-900/40 border border-zinc-800 text-center space-y-3">
               <Layers className="w-10 h-10 text-zinc-600 mx-auto" />
-              <h3 className="text-base font-semibold text-zinc-300">No active offers available right now</h3>
+              <h3 className="text-base font-semibold text-zinc-300">No active plans configured</h3>
               <p className="text-xs text-zinc-500 max-w-md mx-auto">
-                Check back soon or contact support in our Discord community to request custom enrollment packages.
+                Our team is currently updating plan pricing. Please check back shortly or contact support.
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {offers.map((offer) => {
-                const totalSlots = offer.baseAllowance + offer.bonusAllowance;
-                const priceFormatted = `$${(offer.priceMinor / 100).toFixed(2)}`;
-                const canAffordWithWallet = walletBalanceMinor >= offer.priceMinor;
-                const isPurchasingWallet = isPurchasingWithWallet === offer.id;
-                const isPurchasingQuick = isQuickPurchasing === offer.id;
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+              {tiers.map((tier) => {
+                const isFeatured = tier.isFeatured;
+                const canAfford = walletBalanceMinor >= tier.priceMinor;
+                const isSubmitting = isPurchasingTier === tier.id;
+                const isCurrentActive = hasActiveMembership && user?.membership?.type === (tier.isUnlimited ? "UNLIMITED" : "NORMAL");
 
                 return (
                   <div
-                    key={offer.id}
-                    className="relative flex flex-col justify-between p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 hover:border-zinc-700 transition-all shadow-xl group hover:shadow-violet-950/20"
+                    key={tier.id}
+                    className={`relative flex flex-col justify-between p-7 rounded-2xl transition-all shadow-xl group ${
+                      isFeatured
+                        ? "bg-gradient-to-b from-violet-950/40 to-zinc-900/90 border-2 border-violet-500/80 shadow-violet-950/30 scale-[1.02]"
+                        : "bg-zinc-900/80 border border-zinc-800 hover:border-zinc-700"
+                    }`}
                   >
                     {/* Badge */}
-                    {offer.badge && (
-                      <div className="absolute -top-3 right-6">
-                        <span className="px-3 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-violet-600 text-white shadow-md shadow-violet-600/30 border border-violet-400/40">
-                          {offer.badge}
+                    {tier.badgeText && (
+                      <div className="absolute -top-3.5 right-6">
+                        <span
+                          className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-md ${
+                            isFeatured
+                              ? "bg-violet-600 text-white shadow-violet-600/30 border border-violet-400"
+                              : "bg-zinc-800 text-zinc-300 border border-zinc-700"
+                          }`}
+                        >
+                          {tier.badgeText}
                         </span>
                       </div>
                     )}
 
-                    <div className="space-y-4">
-                      {/* Title & Price */}
+                    <div className="space-y-5">
                       <div>
-                        <h3 className="text-xl font-bold text-zinc-100 group-hover:text-violet-300 transition-colors">
-                          {offer.name}
+                        <h3 className="text-xl font-bold text-white group-hover:text-violet-300 transition-colors">
+                          {tier.name}
                         </h3>
-                        <div className="flex items-baseline gap-2 mt-2">
-                          <span className="text-3xl font-extrabold font-mono text-white">
-                            {priceFormatted}
-                          </span>
-                          <span className="text-xs text-zinc-400 font-medium">
-                            / {offer.durationDays} Days
-                          </span>
-                        </div>
+                        <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed min-h-[36px]">
+                          {tier.description || "Comprehensive access to technical curriculum tracks."}
+                        </p>
                       </div>
 
-                      {offer.studentDescription && (
-                        <p className="text-xs text-zinc-400 leading-relaxed min-h-[36px]">
-                          {offer.studentDescription}
-                        </p>
-                      )}
+                      {/* Pricing Display */}
+                      <div className="pt-2 pb-1">
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-4xl font-black font-mono text-white">
+                            ${(tier.priceMinor / 100).toFixed(2)}
+                          </span>
+                          <span className="text-xs text-zinc-400 font-medium font-mono">
+                            / {tier.durationDays} Days
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-500 mt-1">One-time payment • No auto-renewal</p>
+                      </div>
 
-                      {/* Benefits List */}
-                      <div className="space-y-2.5 pt-3 border-t border-zinc-800/80 text-xs">
-                        <div className="flex items-center gap-2 text-zinc-200">
+                      {/* Benefits Checklist */}
+                      <div className="space-y-3 pt-4 border-t border-zinc-800/80 text-xs">
+                        <div className="flex items-center gap-2.5 font-semibold text-zinc-100">
                           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                           <span>
-                            <strong>{totalSlots} Full Courses</strong> included
-                            {offer.bonusAllowance > 0 && (
-                              <span className="text-emerald-400 font-mono text-[11px] ml-1">
-                                (+{offer.bonusAllowance} bonus)
-                              </span>
-                            )}
+                            {tier.isUnlimited ? "Unlimited course access" : `${tier.courseAllowance} course selections included`}
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2 text-zinc-200">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <span>Full HD Streaming & WebVTT Captions</span>
-                        </div>
-
-                        <div className="flex items-center gap-2 text-zinc-200">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <span>Private Notes & Bookmarking sync</span>
-                        </div>
-
-                        {offer.bonusLoyaltyPoints > 0 && (
-                          <div className="flex items-center gap-2 text-amber-300 font-medium">
-                            <Gift className="w-4 h-4 text-amber-400 shrink-0" />
-                            <span>+{offer.bonusLoyaltyPoints} Bonus Loyalty Points</span>
-                          </div>
-                        )}
+                        {tier.benefits && tier.benefits.length > 0
+                          ? tier.benefits.map((b, idx) => (
+                              <div key={idx} className="flex items-start gap-2.5 text-zinc-300">
+                                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                                <span>{b}</span>
+                              </div>
+                            ))
+                          : (
+                            <>
+                              <div className="flex items-center gap-2.5 text-zinc-300">
+                                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                                <span>1080p Full HD Bunny Stream CDN video</span>
+                              </div>
+                              <div className="flex items-center gap-2.5 text-zinc-300">
+                                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                                <span>Private bookmarks & lecture notes</span>
+                              </div>
+                              <div className="flex items-center gap-2.5 text-zinc-300">
+                                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                                <span>All downloadable code & materials</span>
+                              </div>
+                            </>
+                          )}
                       </div>
                     </div>
 
-                    {/* Dual Action Buttons */}
-                    <div className="space-y-2.5 pt-6 mt-6 border-t border-zinc-800">
-                      {/* Option 1: Pay with Wallet */}
-                      <button
-                        type="button"
-                        onClick={() => handlePayWithWallet(offer)}
-                        disabled={!canAffordWithWallet || isPurchasingWallet || Boolean(isQuickPurchasing)}
-                        className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
-                          canAffordWithWallet
-                            ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-950/40 active:scale-98 cursor-pointer"
-                            : "bg-zinc-800/60 text-zinc-500 border border-zinc-800 cursor-not-allowed"
-                        }`}
-                        title={
-                          canAffordWithWallet
-                            ? "Activate instantly using your wallet funds"
-                            : `Insufficient balance ($${((offer.priceMinor - walletBalanceMinor) / 100).toFixed(2)} needed)`
-                        }
-                      >
-                        {isPurchasingWallet ? (
-                          <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        ) : (
-                          <>
-                            <Wallet className="w-3.5 h-3.5" />
-                            <span>
-                              {canAffordWithWallet ? "Pay with Wallet (Instant)" : "Insufficient Wallet Balance"}
-                            </span>
-                          </>
-                        )}
-                      </button>
-
-                      {/* Option 2: Quick Purchase Order */}
-                      <button
-                        type="button"
-                        onClick={() => handleQuickPurchase(offer)}
-                        disabled={Boolean(isPurchasingWithWallet) || Boolean(isQuickPurchasing)}
-                        className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white shadow-md shadow-violet-900/30 transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer"
-                        title="Create order code and pay via Discord support"
-                      >
-                        {isPurchasingQuick ? (
-                          <>
-                            <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            <span>Creating request...</span>
-                          </>
-                        ) : (
-                          <>
-                            <CreditCard className="w-3.5 h-3.5" />
-                            <span>Quick Purchase (Order ID)</span>
-                          </>
-                        )}
-                      </button>
+                    {/* Action Button */}
+                    <div className="pt-6 mt-6 border-t border-zinc-800">
+                      {isCurrentActive ? (
+                        <div className="w-full py-3 px-4 rounded-xl text-xs font-bold text-center bg-violet-950/40 text-violet-300 border border-violet-800/40">
+                          Current Active Plan
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleSubscribeWithWallet(tier)}
+                          disabled={isSubmitting || hasActiveMembership}
+                          className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer ${
+                            hasActiveMembership
+                              ? "bg-zinc-800 text-zinc-500 cursor-not-allowed"
+                              : canAfford
+                              ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40"
+                              : "bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-950/40"
+                          }`}
+                        >
+                          {isSubmitting ? (
+                            <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          ) : hasActiveMembership ? (
+                            <span>Active Plan Running</span>
+                          ) : canAfford ? (
+                            <>
+                              <Wallet className="w-3.5 h-3.5" />
+                              <span>Subscribe with Wallet (${(tier.priceMinor / 100).toFixed(2)})</span>
+                            </>
+                          ) : (
+                            <>
+                              <CreditCard className="w-3.5 h-3.5" />
+                              <span>Top Up Wallet (${((tier.priceMinor - walletBalanceMinor) / 100).toFixed(2)} needed)</span>
+                            </>
+                          )}
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -514,87 +502,217 @@ export default function SubscribePage() {
           )}
         </div>
 
-        {/* Quick Purchase Order Confirmation Modal */}
-        {orderConfirmation && (
-          <Modal
-            isOpen={Boolean(orderConfirmation)}
-            onClose={() => setOrderConfirmation(null)}
-            title="Order Created • Awaiting Payment"
-            maxWidth="max-w-lg"
-          >
-            <div className="p-6 space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>AWAITING PAYMENT</span>
-                </span>
-                <span className="text-lg font-mono font-extrabold text-emerald-400">
-                  {orderConfirmation.order?.amountFormatted || "$5.99"}
-                </span>
-              </div>
+        {/* Feature Comparison Matrix */}
+        <div className="p-8 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-6">
+          <div>
+            <h3 className="text-xl font-bold text-white">Compare Membership Plans</h3>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Side-by-side feature comparison across Free Tier and paid access options.
+            </p>
+          </div>
 
-              <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-center space-y-2">
-                <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-500 block">
-                  Your Unique Order ID
-                </span>
-                <div className="flex items-center justify-center gap-2">
-                  <span className="text-xl sm:text-2xl font-mono font-black text-amber-400 tracking-wider">
-                    {orderConfirmation.order?.orderNumber}
-                  </span>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-zinc-300">
+              <thead>
+                <tr className="border-b border-zinc-800 text-zinc-400 uppercase font-mono text-[11px]">
+                  <th className="py-3 px-4">Feature</th>
+                  <th className="py-3 px-4">Free Tier</th>
+                  <th className="py-3 px-4">Standard Pass</th>
+                  <th className="py-3 px-4 text-violet-400 font-bold">Pro Pass</th>
+                  <th className="py-3 px-4 text-emerald-400 font-bold">Unlimited Pass</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/60 font-sans">
+                <tr>
+                  <td className="py-3 px-4 font-medium text-white">Course Allowance</td>
+                  <td className="py-3 px-4 text-zinc-500">Free courses only</td>
+                  <td className="py-3 px-4 font-mono font-bold text-white">3 Courses</td>
+                  <td className="py-3 px-4 font-mono font-bold text-violet-300">5 Courses</td>
+                  <td className="py-3 px-4 font-mono font-bold text-emerald-400">All Courses (Unlimited)</td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 font-medium text-white">Access Duration</td>
+                  <td className="py-3 px-4 text-zinc-500">Ongoing</td>
+                  <td className="py-3 px-4">30 Days</td>
+                  <td className="py-3 px-4 text-violet-300 font-semibold">45 Days</td>
+                  <td className="py-3 px-4 text-emerald-400 font-semibold">90 Days</td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 font-medium text-white">Streaming CDN Quality</td>
+                  <td className="py-3 px-4">Standard (720p)</td>
+                  <td className="py-3 px-4">Bunny Stream 1080p Full HD</td>
+                  <td className="py-3 px-4">Bunny Stream 1080p Full HD</td>
+                  <td className="py-3 px-4">Bunny Stream 1080p Full HD</td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 font-medium text-white">Concurrent Devices</td>
+                  <td className="py-3 px-4">1 Device</td>
+                  <td className="py-3 px-4">1 Device</td>
+                  <td className="py-3 px-4 text-violet-300 font-semibold">2 Devices</td>
+                  <td className="py-3 px-4 text-emerald-400 font-semibold">2 Devices</td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 font-medium text-white">Lecture Notes & Bookmarks</td>
+                  <td className="py-3 px-4 text-emerald-400">Included</td>
+                  <td className="py-3 px-4 text-emerald-400">Included</td>
+                  <td className="py-3 px-4 text-emerald-400">Included</td>
+                  <td className="py-3 px-4 text-emerald-400">Included</td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 font-medium text-white">Student Support Priority</td>
+                  <td className="py-3 px-4 text-zinc-500">Community</td>
+                  <td className="py-3 px-4">Standard</td>
+                  <td className="py-3 px-4 text-violet-300 font-semibold">Priority Live Chat</td>
+                  <td className="py-3 px-4 text-emerald-400 font-semibold">VIP 24/7 Priority</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* How It Works Walkthrough */}
+        <div className="space-y-6">
+          <div className="text-center sm:text-left pb-2 border-b border-zinc-800">
+            <h3 className="text-xl font-bold text-white">How Membership Works</h3>
+            <p className="text-xs text-zinc-400 mt-0.5">Simple, honest steps from checkout to mastery.</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-3">
+              <div className="w-8 h-8 rounded-lg bg-violet-600/20 text-violet-400 font-bold text-sm flex items-center justify-center font-mono">
+                1
+              </div>
+              <h4 className="text-sm font-bold text-white">Top Up or Select Plan</h4>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Add funds to your Edclipse Wallet using Card or local bank transfer, or subscribe with 1 click using existing balance.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-3">
+              <div className="w-8 h-8 rounded-lg bg-violet-600/20 text-violet-400 font-bold text-sm flex items-center justify-center font-mono">
+                2
+              </div>
+              <h4 className="text-sm font-bold text-white">Select Your Courses</h4>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Browse the curriculum and use your allowance slots to unlock complete courses. Free courses never consume allowance slots!
+              </p>
+            </div>
+
+            <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-3">
+              <div className="w-8 h-8 rounded-lg bg-violet-600/20 text-violet-400 font-bold text-sm flex items-center justify-center font-mono">
+                3
+              </div>
+              <h4 className="text-sm font-bold text-white">Stream with Zero Distractions</h4>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Enjoy high-speed 1080p Bunny Stream video, downloadable project assets, synced notes, and persistent bookmarks.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* FAQ Accordion Section */}
+        <div className="p-8 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-6">
+          <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+            <div>
+              <h3 className="text-xl font-bold text-white">Frequently Asked Questions</h3>
+              <p className="text-xs text-zinc-400 mt-0.5">Everything you need to know about plans and billing.</p>
+            </div>
+            <Link href="/faq" className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1 font-medium">
+              <span>View All FAQs</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs text-zinc-300">
+            <div className="p-5 rounded-xl bg-zinc-950 border border-zinc-850 space-y-2">
+              <h5 className="font-bold text-white text-sm">Do plans automatically renew?</h5>
+              <p className="text-zinc-400 leading-relaxed">
+                No. Edclipse operates on a strict zero-trap policy. When your access duration expires, your account simply transitions to Free Tier. Your progress and notes remain permanently preserved.
+              </p>
+            </div>
+
+            <div className="p-5 rounded-xl bg-zinc-950 border border-zinc-850 space-y-2">
+              <h5 className="font-bold text-white text-sm">Do free courses consume my course allowance?</h5>
+              <p className="text-zinc-400 leading-relaxed">
+                Never. Free courses are completely complimentary and can be enrolled into by any active student at any time without using any allowance slots.
+              </p>
+            </div>
+
+            <div className="p-5 rounded-xl bg-zinc-950 border border-zinc-850 space-y-2">
+              <h5 className="font-bold text-white text-sm">How does the 3-day Free Trial work?</h5>
+              <p className="text-zinc-400 leading-relaxed">
+                You can activate a 3-day free trial on any eligible premium course directly from its course overview page. The trial starts when you choose the course, not upon account approval.
+              </p>
+            </div>
+
+            <div className="p-5 rounded-xl bg-zinc-950 border border-zinc-850 space-y-2">
+              <h5 className="font-bold text-white text-sm">What payment methods can I use?</h5>
+              <p className="text-zinc-400 leading-relaxed">
+                You can fund your Edclipse Wallet using Debit/Credit cards, local bank transfer, or mobile payment services. Wallet top-ups are credited to your balance instantly or upon admin receipt verification.
+              </p>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      {/* Order Confirmation Modal */}
+      {orderConfirmation && (
+        <Modal
+          isOpen={Boolean(orderConfirmation)}
+          onClose={() => setOrderConfirmation(null)}
+          title="Membership Activated!"
+        >
+          <div className="space-y-5 text-center p-2">
+            <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto border border-emerald-500/30">
+              <CheckCircle2 className="w-7 h-7" />
+            </div>
+
+            <div>
+              <h3 className="text-lg font-bold text-white">Welcome to {orderConfirmation.planName}</h3>
+              <p className="text-xs text-zinc-400 mt-1">
+                Your plan is active and ready for immediate course selection.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-left space-y-2.5 text-xs font-mono">
+              <div className="flex justify-between items-center text-zinc-400">
+                <span>Receipt Number:</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-white font-bold">{orderConfirmation.orderNumber}</span>
                   <button
-                    onClick={() => handleCopyOrderId(orderConfirmation.order?.orderNumber)}
-                    className="p-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg transition-colors cursor-pointer"
-                    title="Copy Order ID"
+                    onClick={() => handleCopyOrderId(orderConfirmation.orderNumber)}
+                    className="p-1 hover:text-white transition-colors"
                   >
-                    {copiedOrderId ? (
-                      <Check className="w-4 h-4 text-emerald-400" />
-                    ) : (
-                      <Copy className="w-4 h-4" />
-                    )}
+                    {copiedOrderId ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
                 </div>
-                <p className="text-[11px] text-zinc-400">
-                  Plan: <strong>{orderConfirmation.order?.offerName}</strong> • {orderConfirmation.order?.durationDays} Days • {orderConfirmation.order?.allowance} Course Slots
-                </p>
               </div>
-
-              <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-2.5 text-xs">
-                <h4 className="font-semibold text-zinc-200 flex items-center gap-1.5">
-                  <MessageSquare className="w-4 h-4 text-indigo-400" />
-                  <span>Payment Instructions:</span>
-                </h4>
-                <ol className="list-decimal list-inside space-y-1.5 text-zinc-400 text-[11px] leading-relaxed">
-                  <li>Copy your Order ID: <strong className="font-mono text-amber-300">{orderConfirmation.order?.orderNumber}</strong></li>
-                  <li>Join the Edclipse Discord server via the button below.</li>
-                  <li>Open a payment support ticket and send your Order ID.</li>
-                  <li>Complete payment using PayPal, Crypto, Card, or Bank Transfer.</li>
-                  <li>An Administrator will verify your payment and activate your membership immediately.</li>
-                </ol>
+              <div className="flex justify-between text-zinc-400">
+                <span>Duration:</span>
+                <span className="text-zinc-200">{orderConfirmation.durationDays} Days</span>
               </div>
-
-              <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
-                <a
-                  href={orderConfirmation.discordSupportUrl || siteSettings?.discordSupportUrl || "https://discord.gg/edclipse"}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full sm:flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/30 transition-all flex items-center justify-center gap-2"
-                >
-                  <MessageSquare className="w-4 h-4" />
-                  <span>Open Discord Support</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-
-                <button
-                  onClick={() => setOrderConfirmation(null)}
-                  className="w-full sm:w-auto py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  Close
-                </button>
+              <div className="flex justify-between text-zinc-400">
+                <span>Allowance:</span>
+                <span className="text-emerald-400 font-bold">{orderConfirmation.allowance}</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Total Paid:</span>
+                <span className="text-white font-bold">{orderConfirmation.amountFormatted}</span>
               </div>
             </div>
-          </Modal>
-        )}
-      </main>
+
+            <button
+              onClick={() => {
+                setOrderConfirmation(null);
+                router.push("/");
+              }}
+              className="w-full py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs shadow-md transition-colors"
+            >
+              Browse Curriculum &amp; Start Learning
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

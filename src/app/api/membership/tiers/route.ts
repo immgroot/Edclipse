@@ -1,0 +1,114 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/auth-server";
+import { isPlatformStaffRole } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  try {
+    const tiers = await prisma.membershipTier.findMany({
+      where: { isActive: true },
+      orderBy: { displayOrder: "asc" },
+    });
+
+    const parsedTiers = tiers.map((tier) => {
+      let benefits: string[] = [];
+      try {
+        benefits = JSON.parse(tier.benefits || "[]");
+      } catch {
+        benefits = [];
+      }
+      return {
+        ...tier,
+        benefits,
+      };
+    });
+
+    return NextResponse.json({
+      success: true,
+      tiers: parsedTiers,
+    });
+  } catch (err) {
+    console.error("Fetch membership tiers error:", err);
+    return NextResponse.json({ error: "Failed to load membership tiers" }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const session = await getSession();
+    if (!session || !isPlatformStaffRole(session.role)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const {
+      name,
+      slug,
+      description,
+      priceMinor,
+      currency,
+      durationDays,
+      courseAllowance,
+      isUnlimited,
+      benefits,
+      displayOrder,
+      isActive,
+      isFeatured,
+      badgeText,
+    } = body;
+
+    if (!name || !slug) {
+      return NextResponse.json(
+        { error: "Plan name and unique slug are required." },
+        { status: 400 }
+      );
+    }
+
+    const normalizedSlug = slug.toLowerCase().trim().replace(/[^a-z0-9_-]/g, "");
+
+    const existingSlug = await prisma.membershipTier.findUnique({
+      where: { slug: normalizedSlug },
+    });
+    if (existingSlug) {
+      return NextResponse.json(
+        { error: "A membership tier with this slug already exists." },
+        { status: 400 }
+      );
+    }
+
+    const stringifiedBenefits = Array.isArray(benefits)
+      ? JSON.stringify(benefits)
+      : typeof benefits === "string"
+      ? benefits
+      : "[]";
+
+    const tier = await prisma.membershipTier.create({
+      data: {
+        name: name.trim(),
+        slug: normalizedSlug,
+        description: description?.trim() || null,
+        priceMinor: typeof priceMinor === "number" ? Math.max(0, priceMinor) : 0,
+        currency: currency || "USD",
+        durationDays: typeof durationDays === "number" ? Math.max(1, durationDays) : 30,
+        courseAllowance: typeof courseAllowance === "number" ? Math.max(0, courseAllowance) : 3,
+        isUnlimited: Boolean(isUnlimited),
+        benefits: stringifiedBenefits,
+        displayOrder: typeof displayOrder === "number" ? displayOrder : 0,
+        isActive: isActive !== false,
+        isFeatured: Boolean(isFeatured),
+        badgeText: badgeText?.trim() || null,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Membership tier created successfully!",
+      tier,
+    });
+  } catch (err) {
+    console.error("Create membership tier error:", err);
+    return NextResponse.json({ error: "Failed to create membership tier" }, { status: 500 });
+  }
+}

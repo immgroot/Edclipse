@@ -924,7 +924,7 @@ export async function getUserSubscriptionAndAllowance(userId: string) {
     activeSubscription && new Date(activeSubscription.expiresAt) > now
   );
 
-  let totalAllowance = user.freeCourseAllowance;
+  let totalAllowance = 0;
   let activeSubId: string | null = null;
   let offerNameSnapshot: string | null = null;
 
@@ -958,21 +958,37 @@ export async function getUserSubscriptionAndAllowance(userId: string) {
     (e) => !e.expiresAt || new Date(e.expiresAt) > now
   ).length;
 
-  const remainingAllowance = user.isUnlimitedFreeCourses
+  const isUnlimited = isSubscriptionActive && Boolean(user.isUnlimitedFreeCourses);
+
+  const remainingAllowance = !isSubscriptionActive
+    ? 0
+    : isUnlimited
     ? Infinity
     : Math.max(0, totalAllowance - activeUsedCount);
 
-  const membership = checkMembershipActive(user);
+  const membership = {
+    isActive: isSubscriptionActive,
+    type: isSubscriptionActive ? user.membershipType : "NONE",
+    isUnlimited,
+    expiresAt: isSubscriptionActive ? activeSubscription.expiresAt : null,
+    daysRemaining: isSubscriptionActive
+      ? Math.max(0, Math.ceil((new Date(activeSubscription.expiresAt).getTime() - now.getTime()) / (1000 * 60 * 60 * 24)))
+      : 0,
+  };
 
   return {
-    user,
+    user: {
+      ...user,
+      membershipType: isSubscriptionActive ? user.membershipType : "NONE",
+      freeCourseAllowance: remainingAllowance === Infinity ? 999 : remainingAllowance,
+    },
     activeSubscription: isSubscriptionActive ? activeSubscription : null,
     membership,
     allowance: {
-      total: totalAllowance,
+      total: isSubscriptionActive ? totalAllowance : 0,
       used: activeUsedCount,
-      remaining: remainingAllowance,
-      isUnlimited: user.isUnlimitedFreeCourses,
+      remaining: remainingAllowance === Infinity ? 999 : remainingAllowance,
+      isUnlimited,
       offerName: offerNameSnapshot,
     },
   };

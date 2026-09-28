@@ -22,6 +22,7 @@ import { SessionUser, isPlatformStaffRole } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PromotionalPopup } from "@/components/notifications/PromotionalPopup";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 interface NavbarProps {
   user?: SessionUser | null;
@@ -82,7 +83,7 @@ export function Navbar({ user }: NavbarProps) {
 
   return (
     <nav className="sticky top-0 z-40 w-full border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10">
         <div className="flex items-center justify-between h-16 w-full gap-4">
           {/* LEFT / PRIMARY NAVIGATION */}
           <div className="flex items-center gap-6 lg:gap-8 shrink-0">
@@ -165,6 +166,9 @@ export function Navbar({ user }: NavbarProps) {
                 </Link>
               ) : null
             )}
+
+            {/* Theme Toggle (Light / Dark / System) */}
+            <ThemeToggle />
 
             {/* Notification Center */}
             {user && <NotificationCenter />}

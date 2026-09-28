@@ -3,8 +3,6 @@ import { prisma } from "@/lib/db";
 import {
   verifyPassword,
   setSessionCookie,
-  verifyPasscode,
-  getOrCreateUserForPasscode,
 } from "@/lib/auth";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 import { verifyTotpToken } from "@/lib/mfa";
@@ -258,76 +256,15 @@ export async function POST(req: Request) {
       return response;
     }
 
-    // 6. Legacy Passcode Fallback (for admin bootstrap or legacy test access)
-    if (passcode && typeof passcode === "string") {
-      // Check if Super Admin has already been claimed
-      const superAdminClaimed = await prisma.user.findFirst({
-        where: {
-          role: "SUPER_ADMIN",
-          superAdminClaimedAt: { not: null },
+    // Reject any retired legacy passcode attempt cleanly
+    if (passcode) {
+      return NextResponse.json(
+        {
+          error: "Shared passcodes have been permanently retired. Please sign in with your email and password.",
+          code: "PASSCODE_AUTH_RETIRED",
         },
-      });
-
-      const verification = await verifyPasscode(passcode);
-      if (!verification) {
-        return NextResponse.json(
-          { error: "Incorrect email/password or passcode." },
-          { status: 401 }
-        );
-      }
-
-      // If Super Admin has been claimed, completely retire legacy admin passcodes
-      if (verification.role === "ADMIN" && superAdminClaimed) {
-        return NextResponse.json(
-          {
-            error: "Legacy admin passcode access has been permanently retired. Please sign in with your Super Admin credentials and two-factor authentication.",
-            code: "LEGACY_ADMIN_PASSCODE_RETIRED",
-          },
-          { status: 403 }
-        );
-      }
-
-      const user = await getOrCreateUserForPasscode(verification);
-
-      if (user.status === "PENDING" && verification.role !== "ADMIN") {
-        return NextResponse.json(
-          { error: "Your account is waiting for administrator approval.", status: "PENDING" },
-          { status: 403 }
-        );
-      }
-
-      if (user.status === "SUSPENDED") {
-        return NextResponse.json(
-          { error: "Your account has been suspended.", status: "SUSPENDED" },
-          { status: 403 }
-        );
-      }
-
-      const updatedUser = await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          sessionVersion: { increment: 1 },
-          lastLoginAt: new Date(),
-        },
-      });
-
-      await setSessionCookie({
-        userId: updatedUser.id,
-        email: updatedUser.email,
-        role: verification.role,
-        name: updatedUser.name || (isPlatformStaffRole(verification.role) ? "Administrator" : "Student"),
-        status: updatedUser.status as any,
-        sessionVersion: updatedUser.sessionVersion,
-      });
-
-      const redirectTo = isPlatformStaffRole(verification.role) ? "/admin" : "/";
-
-      return NextResponse.json({
-        success: true,
-        role: verification.role,
-        redirectTo,
-        userName: updatedUser.name,
-      });
+        { status: 400 }
+      );
     }
 
     return NextResponse.json(

@@ -334,3 +334,243 @@ export async function purchaseOfferWithWallet(
     };
   });
 }
+
+export interface PurchaseTierResult {
+  success: boolean;
+  code?: string;
+  error?: string;
+  receiptNumber?: string;
+  paymentId?: string;
+  subscriptionPeriodId?: string;
+  requiredMinor?: number;
+  currentBalanceMinor?: number;
+  subscription?: {
+    tierName: string;
+    durationDays: number;
+    courseAllowance: number;
+    isUnlimited: boolean;
+    expiresAt: Date;
+    priceMinor: number;
+  };
+}
+
+/**
+ * Server-authoritative purchase and atomic execution for
+ * subscribing to a MembershipTier using stored Edclipse Wallet balance.
+ */
+export async function purchaseTierWithWallet(
+  userId: string,
+  tierId: string
+): Promise<PurchaseTierResult> {
+  const now = new Date();
+
+  // 1. Validate User
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      status: true,
+      walletBalanceMinor: true,
+    },
+  });
+
+  if (!user || user.status !== "ACTIVE") {
+    return {
+      success: false,
+      code: "ACCOUNT_INACTIVE",
+      error: "User account is not active.",
+    };
+  }
+
+  // 2. Validate Tier (Authoritative from DB)
+  const tier = await prisma.membershipTier.findUnique({
+    where: { id: tierId },
+  });
+
+  if (!tier || !tier.isActive) {
+    return {
+      success: false,
+      code: "TIER_NOT_FOUND",
+      error: "Membership plan is not available or inactive.",
+    };
+  }
+
+  // 3. Strict Anti-Stacking Rule: Exactly ONE Active Subscription
+  const activeSub = await prisma.subscriptionPeriod.findFirst({
+    where: {
+      userId: user.id,
+      status: "ACTIVE",
+      expiresAt: { gt: now },
+    },
+  });
+
+  if (activeSub) {
+    return {
+      success: false,
+      code: "ACTIVE_SUBSCRIPTION_EXISTS",
+      error: "An active membership subscription already exists. Early renewal or plan stacking is not permitted.",
+    };
+  }
+
+  // 4. Wallet Balance Check
+  const requiredMinor = tier.priceMinor;
+  if (requiredMinor > 0 && user.walletBalanceMinor < requiredMinor) {
+    const neededDollars = ((requiredMinor - user.walletBalanceMinor) / 100).toFixed(2);
+    return {
+      success: false,
+      code: "INSUFFICIENT_FUNDS",
+      error: `Insufficient wallet balance. You need an additional $${neededDollars} to subscribe.`,
+      requiredMinor,
+      currentBalanceMinor: user.walletBalanceMinor,
+    };
+  }
+
+  const durationDays = tier.durationDays || 30;
+  const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+  const totalAllowance = tier.isUnlimited ? 999 : tier.courseAllowance;
+  const receiptNumber = generateOrderNumber("EDC-MEM");
+
+  return await prisma.$transaction(
+    async (tx) => {
+      // Re-verify wallet balance in transaction
+      if (requiredMinor > 0) {
+        const refreshedUser = await tx.user.findUnique({
+          where: { id: user.id },
+          select: { walletBalanceMinor: true },
+        });
+
+        if (!refreshedUser || refreshedUser.walletBalanceMinor < requiredMinor) {
+          throw new Error("INSUFFICIENT_FUNDS_RACE");
+        }
+      }
+
+      // Create Payment Record
+      const payment = await tx.payment.create({
+        data: {
+          userId: user.id,
+          orderNumber: receiptNumber,
+          amountMinor: requiredMinor,
+          currency: tier.currency || "USD",
+          purpose: "SUBSCRIPTION_PURCHASE",
+          status: "PAID",
+          paymentMethod: "WALLET",
+          tierId: tier.id,
+          offerNameSnapshot: tier.name,
+          regularPriceSnapshot: tier.priceMinor,
+          purchasePriceSnapshot: tier.priceMinor,
+          durationDaysSnapshot: durationDays,
+          allowanceSnapshot: totalAllowance,
+          loyaltyBonusSnapshot: 0,
+          notes: `Wallet tier purchase: ${tier.name} (${receiptNumber})`,
+          verifiedAt: now,
+        },
+      });
+
+      // Record Wallet Transaction (debit)
+      if (requiredMinor > 0) {
+        await tx.walletTransaction.create({
+          data: {
+            userId: user.id,
+            amountMinor: -requiredMinor,
+            currency: tier.currency || "USD",
+            type: "SUBSCRIPTION_PURCHASE",
+            status: "COMPLETED",
+            source: "STUDENT_CHECKOUT",
+            referenceId: receiptNumber,
+            paymentId: payment.id,
+            description: `Purchased membership: ${tier.name} (${receiptNumber})`,
+          },
+        });
+      }
+
+      // Create Subscription Period with benefit snapshots
+      const subscriptionPeriod = await tx.subscriptionPeriod.create({
+        data: {
+          userId: user.id,
+          tierId: tier.id,
+          paymentId: payment.id,
+          status: "ACTIVE",
+          startedAt: now,
+          expiresAt,
+          tierNameSnapshot: tier.name,
+          offerNameSnapshot: tier.name,
+          durationDaysSnapshot: durationDays,
+          baseAllowanceSnapshot: tier.courseAllowance,
+          bonusAllowanceSnapshot: 0,
+          totalAllowanceSnapshot: totalAllowance,
+          priceSnapshot: tier.priceMinor,
+          currencySnapshot: tier.currency,
+          source: "PURCHASE",
+          notes: `Activated tier via wallet ($${(requiredMinor / 100).toFixed(2)}) • ${receiptNumber}`,
+        },
+      });
+
+      // Update User table
+      const userUpdateData: any = {
+        membershipType: tier.isUnlimited ? "UNLIMITED" : "NORMAL",
+        membershipStartedAt: now,
+        membershipExpiresAt: expiresAt,
+        freeCourseAllowance: tier.isUnlimited ? 999 : totalAllowance,
+        isUnlimitedFreeCourses: tier.isUnlimited,
+      };
+
+      if (requiredMinor > 0) {
+        userUpdateData.walletBalanceMinor = { decrement: requiredMinor };
+      }
+
+      await tx.user.update({
+        where: { id: user.id },
+        data: userUpdateData,
+      });
+
+      // Audit Log
+      await tx.auditLog.create({
+        data: {
+          action: "MEMBERSHIP_TIER_PURCHASED_WALLET",
+          userId: user.id,
+          metadata: JSON.stringify({
+            tierId: tier.id,
+            tierName: tier.name,
+            receiptNumber,
+            amountMinor: requiredMinor,
+            durationDays,
+            courseAllowance: tier.courseAllowance,
+            isUnlimited: tier.isUnlimited,
+          }),
+        },
+      });
+
+      return {
+        success: true,
+        receiptNumber,
+        paymentId: payment.id,
+        subscriptionPeriodId: subscriptionPeriod.id,
+        subscription: {
+          tierName: tier.name,
+          durationDays,
+          courseAllowance: tier.courseAllowance,
+          isUnlimited: tier.isUnlimited,
+          expiresAt,
+          priceMinor: requiredMinor,
+        },
+      };
+    },
+    { timeout: 25000, maxWait: 15000 }
+  ).catch((err) => {
+    if (err.message === "INSUFFICIENT_FUNDS_RACE") {
+      return {
+        success: false,
+        code: "INSUFFICIENT_FUNDS",
+        error: "Insufficient wallet balance during concurrent purchase.",
+      };
+    }
+    console.error("Wallet tier purchase failed:", err);
+    return {
+      success: false,
+      code: "TRANSACTION_FAILED",
+      error: "Purchase failed due to a database error. No funds were debited.",
+    };
+  });
+}
