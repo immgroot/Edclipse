@@ -21,6 +21,15 @@ import { formatDuration, formatTime } from "@/lib/utils";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { CourseCardSkeleton, DashboardHeroSkeleton } from "@/components/ui/Skeleton";
 
+function formatTrialDuration(val?: number, unit?: string, daysFallback?: number): string {
+  if (val && unit) {
+    const u = unit.toUpperCase() === "HOURS" ? (val === 1 ? "Hour" : "Hours") : (val === 1 ? "Day" : "Days");
+    return `${val}-${u.replace(/s$/, "")}`;
+  }
+  const d = daysFallback || 3;
+  return `${d}-Day`;
+}
+
 interface CourseTagItem {
   id: string;
   name: string;
@@ -400,9 +409,9 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
                 : membershipData.membership?.isActive
                 ? `Membership Active • ${membershipData.membership?.daysRemaining || 0} days remaining`
                 : membershipData.trial?.isActive
-                ? "24-Hour Trial Active"
+                ? `${formatTrialDuration(membershipData.trial?.durationValue, membershipData.trial?.durationUnit, membershipData.trial?.durationDays)} Trial Active`
                 : !membershipData.trial?.used
-                ? "Free Tier • 1-Time 24-Hour Trial Available"
+                ? `Free Tier • 1-Time ${formatTrialDuration(membershipData.trial?.durationValue, membershipData.trial?.durationUnit, membershipData.trial?.durationDays)} Trial Available`
                 : "Free Tier • Pay-As-You-Go"}
             </span>
             {membershipData.membership?.isActive && (
@@ -541,7 +550,7 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
           </div>
 
           {/* Status Filter Tabs */}
-          <div className="flex items-center gap-1 bg-zinc-900 border border-zinc-800 p-1 rounded-xl shrink-0 overflow-x-auto no-scrollbar">
+          <div className="max-w-full min-w-0 flex items-center gap-1 bg-zinc-900 border border-zinc-800 p-1 rounded-xl shrink-0 overflow-x-auto no-scrollbar">
             {(
               [
                 { id: "ALL", label: "All" },
@@ -568,7 +577,7 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
 
         {/* Dynamic Tag Filter Chips */}
         {allUniqueTags.length > 0 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          <div className="w-full max-w-full min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
             <span className="text-[11px] font-mono text-zinc-500 shrink-0 mr-1 flex items-center gap-1">
               <TagIcon className="w-3 h-3" />
               <span>Tags:</span>

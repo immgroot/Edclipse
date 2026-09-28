@@ -27,7 +27,30 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
-      <body className="min-h-screen bg-[#09090b] text-[#f4f4f5] antialiased selection:bg-violet-600/30 selection:text-violet-200 overflow-x-hidden">
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              try {
+                var theme = localStorage.getItem('edclipse_theme') || 'dark';
+                var active = theme;
+                if (theme === 'system') {
+                  active = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                var root = document.documentElement;
+                if (active === 'light') {
+                  root.classList.add('light');
+                  root.classList.remove('dark');
+                } else {
+                  root.classList.add('dark');
+                  root.classList.remove('light');
+                }
+              } catch (e) {}
+            `,
+          }}
+        />
+      </head>
+      <body className="min-h-screen antialiased selection:bg-violet-600/30 selection:text-violet-200 overflow-x-hidden">
         <ThemeProvider>
           <ToastProvider>
             <SessionMonitor />

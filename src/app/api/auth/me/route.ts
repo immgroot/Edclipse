@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
 import {
   requireAuthenticatedUser,
   getUserCourseEntitlements,
@@ -40,6 +41,11 @@ export async function GET() {
   const entitlements = await getUserCourseEntitlements(user.id);
   const enrolledCoursesCount = entitlements.filter((e) => e.hasAccess).length;
 
+  const siteSetting = await prisma.siteSetting.findFirst();
+  const trialDurationDays = siteSetting?.trialDurationDays ?? 3;
+  const trialDurationValue = (siteSetting as any)?.trialDurationValue ?? trialDurationDays;
+  const trialDurationUnit = (siteSetting as any)?.trialDurationUnit || "DAYS";
+
   return NextResponse.json(
     {
       authenticated: true,
@@ -68,6 +74,9 @@ export async function GET() {
           startedAt: user.trialStartedAt || null,
           expiresAt: user.trialExpiresAt || null,
           isActive: Boolean(user.trialExpiresAt && new Date(user.trialExpiresAt) > new Date()),
+          durationDays: trialDurationDays,
+          durationValue: trialDurationValue,
+          durationUnit: trialDurationUnit,
         },
         membership: {
           type: user.membershipType,

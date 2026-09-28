@@ -133,6 +133,105 @@ export async function POST(
       });
     }
 
+    // ----------------------------------------------------
+    // PURPOSE: COURSE_PURCHASE
+    // ----------------------------------------------------
+    if (payment.purpose === "COURSE_PURCHASE" || payment.courseId) {
+      const course = payment.courseId
+        ? await prisma.course.findUnique({ where: { id: payment.courseId } })
+        : null;
+
+      const durationDays = course?.accessDurationDays || 90;
+      const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+
+      const courseResult = await prisma.$transaction(async (tx) => {
+        // 1. Mark payment verified
+        const updatedPayment = await tx.payment.update({
+          where: { id },
+          data: {
+            status: "VERIFIED",
+            verifiedAt: now,
+            verifiedByAdminId: admin.id,
+            externalReference: externalReference !== undefined ? String(externalReference).trim() : payment.externalReference,
+            notes: notes ? `${payment.notes ? payment.notes + " | " : ""}${String(notes).trim()}` : payment.notes,
+          },
+        });
+
+        // 2. Grant or extend course enrollment
+        let enrollment = null;
+        if (payment.courseId) {
+          enrollment = await tx.enrollment.upsert({
+            where: {
+              userId_courseId: {
+                userId: student.id,
+                courseId: payment.courseId,
+              },
+            },
+            create: {
+              userId: student.id,
+              courseId: payment.courseId,
+              enrollmentType: "PAID",
+              grantedAt: now,
+              expiresAt,
+              isUnlimited: false,
+              status: "ACTIVE",
+              consumesFreeSlot: false,
+              paymentId: payment.id,
+              notes: `Manual purchase verified: ${payment.orderNumber || payment.id}`,
+            },
+            update: {
+              enrollmentType: "PAID",
+              grantedAt: now,
+              expiresAt,
+              isUnlimited: false,
+              status: "ACTIVE",
+              consumesFreeSlot: false,
+              paymentId: payment.id,
+              notes: `Manual purchase verified: ${payment.orderNumber || payment.id}`,
+            },
+          });
+        }
+
+        // 3. Student Notification
+        await tx.notification.create({
+          data: {
+            userId: student.id,
+            title: "Course Access Activated",
+            message: `Your payment for ${course?.title || "your course"} (${payment.orderNumber || payment.id}) has been verified! Course access is now active.`,
+            type: "PAYMENT",
+            link: course ? `/courses/${course.slug}` : "/account",
+          },
+        });
+
+        // 4. Admin Audit Log
+        await tx.auditLog.create({
+          data: {
+            action: "COURSE_PURCHASE_VERIFIED",
+            userId: student.id,
+            adminId: admin.id,
+            metadata: JSON.stringify({
+              paymentId: payment.id,
+              orderNumber: payment.orderNumber,
+              courseId: payment.courseId,
+              courseTitle: course?.title,
+              amountMinor: payment.amountMinor,
+            }),
+          },
+        });
+
+        return { payment: updatedPayment, enrollment };
+      }, {
+        timeout: 25000,
+        maxWait: 15000,
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Course purchase ${payment.orderNumber || payment.id} successfully verified. Access activated.`,
+        result: courseResult,
+      });
+    }
+
     // Anti-Stacking Rule: Exactly ONE Active Subscription
     const activeSub = await prisma.subscriptionPeriod.findFirst({
       where: {

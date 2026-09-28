@@ -157,15 +157,22 @@ The learning player evaluates video source availability adaptively on a per-lect
 
 ---
 
-## 10. Bunny Stream Fullscreen & Embed Permissions Architecture
+## 10. Bunny Stream Pure Native Player Architecture
 
 - **Direct Canonical Embed URL**: `/api/embed/[lectureId]?provider=bunny` issues an HTTP 307 redirect directly to `https://iframe.mediadelivery.net/embed/${bunnyLib}/${bunnyId}?autoplay=false&preload=true&responsive=true`.
-  - Bypasses intermediate `player.mediadelivery.net` redirect hop, eliminating cross-origin permission drops.
-- **Comprehensive Permissions-Policy**: The embed iframe declares:
-  `allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"` and `allowFullScreen={true}`.
-  - Ensures Bunny player's internal fullscreen button and browser native Picture-in-Picture operate cleanly without browser security block.
-- **Edclipse Wrapper Fullscreen Island**: Top-center auto-hiding island overlay is enabled for `bunny-embed` as well as `custom-html5`. Clicking fullscreen expands `containerRef` to full screen with persistent stationary `<VideoWatermark />`.
-- **Shortcuts Tab Removal**: The redundant "Shortcuts" guide tab below the player was eliminated, leaving clean, focused "Overview & Materials" and "My Notes" tabs.
+  - Supports both `/play/{lib}/{id}` and `/embed/{lib}/{id}` URL extraction in `extractBunnyVideoId`.
+  - Bypasses intermediate redirect hops, eliminating cross-origin permission drops.
+- **Cross-Origin Permissions-Policy Delegation**:
+  - In `next.config.mjs`: `Permissions-Policy` header declares `fullscreen=*, picture-in-picture=*, encrypted-media=*, autoplay=*`.
+  - In `VideoPlayer.tsx`: The iframe declares `allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"` and `allowFullScreen={true}`.
+  - Ensures Bunny player's native fullscreen button, captions, playback speed, and browser native Picture-in-Picture operate uninhibited across domains without browser policy restrictions.
+- **Zero Player Hacks & Zero Interceptors**:
+  - No custom watermark, fullscreen island, pop-out blockers, or layered controls over Bunny.
+  - Bunny's native controls own playback, volume, scrub bar, quality selection, captions, and fullscreen.
+- **Responsive Geometry**:
+  - Iframe is styled with `absolute inset-0 w-full h-full border-0` inside a 16:9 container, eliminating letterboxing and black bars.
+- **Legacy Migration Notice**:
+  - Unmigrated legacy Google Drive lectures render a compact, responsive migration card instead of a giant empty 16:9 viewport void.
 
 
 

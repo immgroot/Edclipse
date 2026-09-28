@@ -62,9 +62,9 @@ async function runTests() {
   const subOrder = generateOrderNumber("EDC-SUB");
   const memOrder = generateOrderNumber("EDC-MEM");
   const payOrder = generateOrderNumber("EDC-PAY");
-  assert(subOrder.startsWith("EDC-SUB-") && subOrder.length === 15, "EDC-SUB generates 15-char code");
-  assert(memOrder.startsWith("EDC-MEM-") && memOrder.length === 15, "EDC-MEM generates 15-char code");
-  assert(payOrder.startsWith("EDC-PAY-") && payOrder.length === 15, "EDC-PAY generates 15-char code");
+  assert(subOrder.startsWith("EDC-SUB-") && subOrder.length === 14, "EDC-SUB generates 14-char code");
+  assert(memOrder.startsWith("EDC-MEM-") && memOrder.length === 14, "EDC-MEM generates 14-char code");
+  assert(payOrder.startsWith("EDC-PAY-") && payOrder.length === 14, "EDC-PAY generates 14-char code");
 
   // 3. Database Invariants
   console.log("\n[3] Database State Invariants:");

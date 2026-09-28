@@ -218,8 +218,19 @@ This document establishes the inviolable architectural, security, and operationa
     - Location string formatted cleanly as `"City, Country"` (e.g. `"San Jose, United States"`) or `"Country"`, never showing empty `" on "` or `"Unknown Location"`.
     - Active session count strictly counts non-revoked sessions. Signed-out sessions are presented separately in security history.
 
-40. **Universal Brand Consistency**:
-    - Footer and all public touchpoints must render the canonical `<EdclipseLogo />` component. Generic purple letter boxes or placeholder icons are strictly prohibited.
+41. **Bunny Stream Pure Native Player Invariant**:
+    - The active Bunny Stream player is strictly simple/native.
+    - Zero custom watermark overlays, zero fullscreen islands, zero pop-out blockers, zero custom DRM overlays layered over Bunny.
+    - `Permissions-Policy` in `next.config.mjs` explicitly delegates `fullscreen=*`, `picture-in-picture=*`, `encrypted-media=*`, and `autoplay=*` so cross-origin iframe controls are completely uninhibited.
+    - The iframe is styled with `absolute inset-0 w-full h-full border-0` inside a 16:9 container, eliminating letterboxing and black bars.
+    - Unmigrated legacy Google Drive lectures render a compact, responsive migration card instead of a giant empty 16:9 viewport void.
+
+42. **Payment Purpose & Verification Branching Invariant**:
+    - Payment verification (`/api/admin/payments/[id]/verify`) strictly branches on `payment.purpose`:
+      - `WALLET_TOP_UP`: Transactionally credits wallet balance with ledger entries. Returns a dedicated wallet top-up success response. NEVER activates a membership or enforces anti-stacking rules.
+      - `COURSE_PURCHASE`: Upserts paid course enrollment (`enrollmentType: "PAID"`, `consumesFreeSlot: false`). Returns a dedicated course purchase success response.
+      - `SUBSCRIPTION_PURCHASE`: Activates exactly ONE membership period, enforces anti-stacking rules, and grants course allowance.
+    - Admin UI notices display the authoritative server `message`, never hardcoding subscription text for wallet top-ups or individual course purchases.
 
 
 

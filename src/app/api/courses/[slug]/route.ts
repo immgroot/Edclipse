@@ -24,6 +24,9 @@ export async function GET(
     const course = await prisma.course.findUnique({
       where: { slug },
       include: {
+        accessRules: {
+          include: { tier: true },
+        },
         courseTags: {
           include: { tag: true },
         },
@@ -212,6 +215,38 @@ export async function GET(
       };
     });
 
+    const activeTiers = await prisma.membershipTier.findMany({
+      where: { isActive: true },
+      orderBy: [{ displayOrder: "asc" }, { priceMinor: "asc" }],
+    });
+
+    const membershipAccessOptions =
+      (course as any).accessRules && (course as any).accessRules.length > 0
+        ? (course as any).accessRules
+            .filter((r: any) => r.tier && r.tier.isActive)
+            .map((r: any) => ({
+              id: r.tier.id,
+              name: r.tier.name,
+              slug: r.tier.slug,
+              priceMinor: r.tier.priceMinor,
+              currency: r.tier.currency,
+              durationDays: r.tier.durationDays,
+              ruleType: r.ruleType,
+              badgeText: r.tier.badgeText,
+              isUnlimited: r.tier.isUnlimited,
+            }))
+        : activeTiers.map((t) => ({
+            id: t.id,
+            name: t.name,
+            slug: t.slug,
+            priceMinor: t.priceMinor,
+            currency: t.currency,
+            durationDays: t.durationDays,
+            ruleType: "ALL_COURSES",
+            badgeText: t.badgeText,
+            isUnlimited: t.isUnlimited,
+          }));
+
     const progressPercentage =
       totalLectures > 0 ? Math.round((completedLectures / totalLectures) * 100) : 0;
 
@@ -232,6 +267,7 @@ export async function GET(
           accessDurationDays: course.accessDurationDays,
           isEnrolled,
           access,
+          membershipAccessOptions,
           canEnrollFree: access.canEnrollFree,
           canUseAllowance: access.canUseAllowance,
           canStartTrial: access.canStartTrial,
@@ -243,6 +279,8 @@ export async function GET(
           trialEligible: access.canStartTrial,
           trialUsed: Boolean(user.trialUsed),
           trialDurationDays: access.trialDurationDays,
+          trialDurationValue: access.trialDurationValue ?? access.trialDurationDays,
+          trialDurationUnit: access.trialDurationUnit || "DAYS",
           isTrialActive: isEnrolled && entitlementResult.enrollment?.enrollmentType === "TRIAL",
           trialExpiresAt: user.trialExpiresAt ? user.trialExpiresAt.toISOString() : null,
           entitlement: entitlementResult.enrollment

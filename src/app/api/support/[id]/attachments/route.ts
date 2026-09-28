@@ -59,7 +59,7 @@ export async function POST(
     // 1. File Size Verification (Max 5 MB)
     if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
       return NextResponse.json(
-        { error: "Image file size exceeds the 5 MB limit." },
+        { error: "Image file size exceeds the 5 MB limit.", code: "FILE_TOO_LARGE" },
         { status: 400 }
       );
     }
@@ -74,7 +74,7 @@ export async function POST(
 
     if (!hasValidExt) {
       return NextResponse.json(
-        { error: "Unsupported file extension. Only JPG, PNG, and WEBP images are allowed." },
+        { error: "Unsupported file extension. Only JPG, PNG, and WEBP images are allowed.", code: "INVALID_EXTENSION" },
         { status: 400 }
       );
     }
@@ -86,7 +86,7 @@ export async function POST(
     const magicCheck = validateImageMagicBytes(buffer);
     if (!magicCheck.isValid) {
       return NextResponse.json(
-        { error: "Invalid image format. Magic bytes verification failed for this file." },
+        { error: "Invalid image format. Magic bytes verification failed for this file.", code: "INVALID_MAGIC_BYTES" },
         { status: 400 }
       );
     }
@@ -136,8 +136,26 @@ export async function POST(
     });
   } catch (err: any) {
     console.error("[Support Attachment Upload Error]:", err);
+    if (err?.code === "STORAGE_CONFIG_MISSING") {
+      return NextResponse.json(
+        {
+          error: "Support storage is temporarily unconfigured. Please contact support via email or Discord.",
+          code: "STORAGE_CONFIG_MISSING",
+        },
+        { status: 503 }
+      );
+    }
+    if (err?.code === "BUNNY_STORAGE_ERROR" || err?.code === "BUNNY_NETWORK_ERROR") {
+      return NextResponse.json(
+        {
+          error: "Storage upload service failed. Please try again with a different image or submit text only.",
+          code: err.code,
+        },
+        { status: 502 }
+      );
+    }
     return NextResponse.json(
-      { error: "Couldn't upload image. Please try again." },
+      { error: err?.message || "Couldn't upload image. Please try again.", code: "UPLOAD_FAILED" },
       { status: 500 }
     );
   }

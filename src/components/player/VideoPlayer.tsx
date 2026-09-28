@@ -584,7 +584,7 @@ export function VideoPlayer({
   // Google Drive provider has been retired from active student playback.
   if (provider === "google-drive") {
     return (
-      <div className="relative w-full aspect-video bg-zinc-950 rounded-xl border border-zinc-800 flex flex-col items-center justify-center p-8 text-center select-none shadow-2xl">
+      <div className="relative w-full py-8 px-4 sm:p-8 bg-zinc-900/60 rounded-xl border border-zinc-800 flex flex-col items-center justify-center text-center select-none shadow-lg">
         <div className="w-12 h-12 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-400 flex items-center justify-center mb-4">
           <Film className="w-6 h-6" />
         </div>
@@ -602,14 +602,15 @@ export function VideoPlayer({
     );
   }
 
-  // Bunny Stream: Simple/native player without watermark, fullscreen island, or fake controls
+  // Bunny Stream: Native player without watermark, fullscreen island, or fake controls
   if (playerEngine === "bunny-embed") {
     return (
       <div className="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-zinc-800 shadow-2xl">
         <iframe
           src={`/api/embed/${lectureId}?provider=bunny`}
-          className="w-full h-full border-0"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+          loading="lazy"
+          className="absolute inset-0 w-full h-full border-0"
+          allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen={true}
           title={lectureTitle}
         />

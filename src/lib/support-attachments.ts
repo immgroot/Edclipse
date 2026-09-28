@@ -43,6 +43,9 @@ export function getBunnyStorageConfig() {
       region && region !== "de" && region !== "falkenstein"
         ? `${region}.storage.bunnycdn.com`
         : "storage.bunnycdn.com";
+  } else {
+    // Sanitize any leading protocol or trailing slashes
+    host = host.replace(/^https?:\/\//i, "").replace(/\/+$/, "").trim();
   }
 
   const isConfigured = Boolean(zoneName && apiKey);
@@ -112,21 +115,35 @@ async function uploadBufferToBunnyStorage(
   const { zoneName, apiKey, host } = getBunnyStorageConfig();
   const url = `https://${host}/${zoneName}/support/${filename}`;
 
-  const res = await fetch(url, {
-    method: "PUT",
-    headers: {
-      AccessKey: apiKey,
-      "Content-Type": "application/octet-stream",
-    },
-    body: new Uint8Array(buffer),
-  });
+  try {
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: {
+        AccessKey: apiKey,
+        "Content-Type": "application/octet-stream",
+      },
+      body: new Uint8Array(buffer),
+    });
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`Bunny Storage upload failed with status ${res.status}: ${errText}`);
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      console.error(
+        `[Bunny Storage Upload Failure] HTTP ${res.status} for host: ${host}, zone: ${zoneName}, file: ${filename}, response: ${errText}`
+      );
+      const error = new Error(`Bunny Storage upload failed with status ${res.status}: ${errText}`);
+      (error as any).status = res.status;
+      (error as any).code = "BUNNY_STORAGE_ERROR";
+      throw error;
+    }
+
+    return `bunny://support/${filename}`;
+  } catch (err: any) {
+    if (!err.code) {
+      console.error(`[Bunny Storage Network Error] Endpoint https://${host}/${zoneName}/support/${filename}:`, err?.message);
+      err.code = "BUNNY_NETWORK_ERROR";
+    }
+    throw err;
   }
-
-  return `bunny://support/${filename}`;
 }
 
 /**
@@ -250,7 +267,9 @@ export async function saveSupportAttachmentFile(
 
   // In production, reject silently falling back to ephemeral serverless container storage
   if (process.env.NODE_ENV === "production" || process.env.VERCEL) {
-    throw new Error("Bunny Storage is not configured. BUNNY_STORAGE_ZONE_NAME and BUNNY_STORAGE_API_KEY are required in production.");
+    const error = new Error("Bunny Storage is not configured. BUNNY_STORAGE_ZONE_NAME and BUNNY_STORAGE_API_KEY are required in production.");
+    (error as any).code = "STORAGE_CONFIG_MISSING";
+    throw error;
   }
 
   // Local development fallback to safe writable os.tmpdir() directory

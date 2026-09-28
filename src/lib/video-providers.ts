@@ -73,10 +73,10 @@ export function extractBunnyVideoId(urlOrId: string): { libraryId?: string; vide
   if (!urlOrId) return null;
   const trimmed = urlOrId.trim();
 
-  // Check embed pattern: /embed/{libraryId}/{videoId}
-  const embedMatch = trimmed.match(/\/embed\/(\d+)\/([a-f0-9-]+)/i);
-  if (embedMatch && embedMatch[1] && embedMatch[2]) {
-    return { libraryId: embedMatch[1], videoId: embedMatch[2] };
+  // Check embed or play pattern: /(embed|play)/{libraryId}/{videoId}
+  const match = trimmed.match(/\/(?:embed|play)\/(\d+)\/([a-f0-9-]+)/i);
+  if (match && match[1] && match[2]) {
+    return { libraryId: match[1], videoId: match[2] };
   }
 
   // Standard UUID/GUID pattern
@@ -207,7 +207,9 @@ export function resolveVideoSource(
       if (extracted) {
         const libId = extracted.libraryId || process.env.BUNNY_STREAM_LIBRARY_ID || "";
         const cdnHost = process.env.BUNNY_STREAM_CDN_HOSTNAME || "vz-default.b-cdn.net";
-        const embedUrl = libId ? `https://player.mediadelivery.net/embed/${libId}/${extracted.videoId}` : undefined;
+        const embedUrl = libId
+          ? `https://iframe.mediadelivery.net/embed/${libId}/${extracted.videoId}?autoplay=false&preload=true&responsive=true`
+          : undefined;
         const streamUrl = `https://${cdnHost}/${extracted.videoId}/playlist.m3u8`;
 
         return {

@@ -385,7 +385,7 @@ export default function AdminPaymentsPage() {
       if (res.ok && data.success) {
         setActionNotice({
           type: "success",
-          text: `Payment verified successfully! Subscription activated for ${data.subscriptionPeriod?.durationDays || 45} days.`,
+          text: data.message || "Payment verified successfully!",
         });
         await loadData();
         if (viewPayment?.id === paymentId) {

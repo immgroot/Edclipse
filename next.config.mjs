@@ -7,7 +7,7 @@ const cspDirectives = [
   "font-src 'self' data:",
   "connect-src 'self' https:",
   "media-src 'self' blob: https:",
-  "frame-src 'self' https://drive.google.com https://docs.google.com https://player.mediadelivery.net https://*.mediadelivery.net https://video.bunnycdn.com",
+  "frame-src 'self' https://drive.google.com https://docs.google.com https://player.mediadelivery.net https://iframe.mediadelivery.net https://*.mediadelivery.net https://video.bunnycdn.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -29,7 +29,7 @@ const securityHeaders = [
   },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+    value: "camera=(), microphone=(), geolocation=(), interest-cohort=(), fullscreen=*, picture-in-picture=*, encrypted-media=*, autoplay=*",
   },
   {
     key: "Content-Security-Policy",

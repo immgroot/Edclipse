@@ -47,12 +47,19 @@ export function LearnPlayerClient({
 
   const [course, setCourse] = useState<CourseData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "notes">("overview");
   const [autoplayNext, setAutoplayNext] = useState(true);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [isTogglingBookmark, setIsTogglingBookmark] = useState(false);
   const [viewingAttachment, setViewingAttachment] = useState<AttachmentData | null>(null);
+
+  // Default sidebar open only on desktop viewports (>= 1024px)
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth >= 1024) {
+      setIsSidebarOpen(true);
+    }
+  }, []);
 
   // Load course details and lectures
   useEffect(() => {
@@ -356,7 +363,7 @@ export function LearnPlayerClient({
           {/* Left Column: Video & Tabs area */}
           <div className="flex-1 flex flex-col min-w-0">
             {/* Video Player Container */}
-            <div className="w-full bg-black/95 p-0 sm:p-2 lg:p-4 2xl:p-6 flex justify-center">
+            <div className="w-full bg-zinc-950/40 p-0 sm:p-2 lg:p-4 2xl:p-6 flex justify-center">
               <div className="w-full max-w-[1440px] 2xl:max-w-[1600px]">
                 <VideoPlayer
                   key={currentLecture.id}
@@ -424,23 +431,22 @@ export function LearnPlayerClient({
                 </div>
 
                 {/* Action Buttons: 2-row mobile structure / inline desktop row */}
-                {/* Row 1: [Player: Bunny ▾] [✓ Mark Done] [Save] */}
-                {/* Row 2: [Previous] [Next] (Next primary) */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto shrink-0">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
                   {/* Row 1 (Mobile & Desktop) */}
-                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <div className="grid grid-cols-[auto_1fr_auto] sm:flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
                     {/* Primary Player Indicator */}
-                    <div className="flex items-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-[36px] text-xs font-medium rounded-lg bg-zinc-900 border border-zinc-700/80 text-zinc-300 shadow-sm whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[38px] sm:min-h-[36px] text-xs font-medium rounded-lg bg-zinc-900 border border-zinc-700/80 text-zinc-300 shadow-sm whitespace-nowrap">
                       <Zap className="w-3.5 h-3.5 text-violet-400 shrink-0" />
-                      <span>Player: Bunny Stream</span>
+                      <span className="hidden xs:inline sm:inline">Bunny Stream</span>
+                      <span className="xs:hidden sm:hidden">Bunny</span>
                     </div>
 
-                    {/* ONE-WAY Mark as Done Button (Always 1 line, whitespace-nowrap) */}
+                    {/* ONE-WAY Mark as Done Button */}
                     <button
                       type="button"
                       onClick={handleMarkLectureDone}
                       disabled={isLectureDone}
-                      className={`flex items-center justify-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-all shrink-0 whitespace-nowrap ${
+                      className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[38px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-all shrink-0 whitespace-nowrap ${
                         isLectureDone
                           ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 cursor-default"
                           : "bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200 active:scale-95 cursor-pointer shadow-sm"
@@ -451,15 +457,15 @@ export function LearnPlayerClient({
                           : "Mark this lecture as completed"
                       }
                     >
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span className="whitespace-nowrap">{isLectureDone ? "✓ Completed" : "✓ Mark Done"}</span>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span className="whitespace-nowrap">{isLectureDone ? "Done" : "Mark Done"}</span>
                     </button>
 
                     {/* Bookmark Button */}
                     <button
                       onClick={handleToggleBookmark}
                       disabled={isTogglingBookmark}
-                      className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[42px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-colors shrink-0 whitespace-nowrap ${
+                      className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[38px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-colors shrink-0 whitespace-nowrap ${
                         isBookmarked
                           ? "bg-amber-950/40 border-amber-600/40 text-amber-300 hover:bg-amber-950/60"
                           : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200"
@@ -468,7 +474,7 @@ export function LearnPlayerClient({
                       aria-label={isBookmarked ? "Remove bookmark" : "Bookmark lecture"}
                     >
                       <Bookmark
-                        className={`w-4 h-4 shrink-0 ${
+                        className={`w-3.5 h-3.5 shrink-0 ${
                           isBookmarked ? "fill-amber-400 text-amber-400" : ""
                         }`}
                       />
@@ -477,12 +483,12 @@ export function LearnPlayerClient({
                   </div>
 
                   {/* Row 2 (Mobile) / Desktop Continuation: Previous & Next */}
-                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
                     {/* Previous Button */}
                     <button
                       onClick={handlePrevLecture}
                       disabled={!prevLecture}
-                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-[36px] text-xs font-medium text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 rounded-lg transition-colors disabled:opacity-30 disabled:pointer-events-none whitespace-nowrap"
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 min-h-[38px] sm:min-h-[36px] text-xs font-medium text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 rounded-lg transition-colors disabled:opacity-30 disabled:pointer-events-none whitespace-nowrap"
                       title={prevLecture ? `Previous: ${prevLecture.title}` : "First lecture"}
                     >
                       <ChevronLeft className="w-4 h-4 shrink-0" />
@@ -493,7 +499,7 @@ export function LearnPlayerClient({
                     <button
                       onClick={handleNextLecture}
                       disabled={!nextLecture}
-                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[42px] sm:min-h-[36px] text-xs font-medium text-white bg-violet-600 hover:bg-violet-500 rounded-lg shadow-md transition-colors disabled:opacity-30 disabled:pointer-events-none whitespace-nowrap"
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[38px] sm:min-h-[36px] text-xs font-medium text-white bg-violet-600 hover:bg-violet-500 rounded-lg shadow-md transition-colors disabled:opacity-30 disabled:pointer-events-none whitespace-nowrap"
                       title={nextLecture ? `Next: ${nextLecture.title}` : "Course finished"}
                     >
                       <span className="whitespace-nowrap">Next</span>

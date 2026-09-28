@@ -484,7 +484,7 @@ export default function SubscribePage() {
                           ) : canAfford ? (
                             <>
                               <Wallet className="w-3.5 h-3.5" />
-                              <span>Subscribe with Wallet (${(tier.priceMinor / 100).toFixed(2)})</span>
+                              <span>Quick Purchase with Balance (${(tier.priceMinor / 100).toFixed(2)})</span>
                             </>
                           ) : (
                             <>
