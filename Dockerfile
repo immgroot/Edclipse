@@ -30,6 +30,7 @@ RUN npx prisma generate
 # Stage 2: Production Build
 FROM node:22-alpine AS builder
 WORKDIR /app
+RUN mkdir -p /app/public
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
