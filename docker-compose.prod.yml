@@ -38,6 +38,8 @@ services:
       - "3000"
     env_file:
       - .env.production
+    volumes:
+      - /var/lib/GeoIP:/usr/share/GeoIP:ro
     environment:
       - NODE_ENV=production
       - PORT=3000
