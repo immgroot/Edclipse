@@ -48,9 +48,24 @@ export async function POST(req: Request) {
       where: { id: pendingPayment.id },
       data: {
         status: "CANCELLED",
-        notes: `${pendingPayment.notes ? pendingPayment.notes + " | " : ""}Cancelled by student`,
+        notes: "Cancelled by student",
       },
     });
+
+    // Create persistent student notification
+    try {
+      await prisma.notification.create({
+        data: {
+          userId: user.id,
+          title: "Wallet Top-Up Cancelled",
+          message: `Your wallet top-up request (${pendingPayment.orderNumber || pendingPayment.id}) of $${((pendingPayment.amountMinor || 0) / 100).toFixed(2)} was cancelled.`,
+          type: "PAYMENT",
+          link: "/wallet",
+        },
+      });
+    } catch (notifErr) {
+      console.error("Failed to create cancellation notification:", notifErr);
+    }
 
     await createAuditLog({
       action: "WALLET_TOPUP_CANCELLED",

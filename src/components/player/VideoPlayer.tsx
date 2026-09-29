@@ -75,8 +75,8 @@ export function VideoPlayer({
   const videoRef = useRef<HTMLVideoElement>(null);
 
   // Engine mode:
-  // - "google-embed": Original Google player with cloud-transcoded 1080p, 720p, 480p, 360p, and Google CC
-  // - "bunny-embed": Bunny Stream iframe player
+  // - "bunny-embed": Bunny Stream iframe player (Exclusive standard provider)
+  // - "custom-html5": Fallback direct stream player
   const isBunnyLecture = provider === "bunny";
 
   const getInitialEngine = (): PlayerEngineType => {
@@ -581,7 +581,7 @@ export function VideoPlayer({
   // Decide effective iframe URL for embed mode
   const effectiveEmbedUrl = embedUrl || resolved.embedUrl || `/api/embed/${lectureId}`;
 
-  // Google Drive provider has been retired from active student playback.
+  // Google Drive course-video provider has been completely removed.
   if (provider === "google-drive") {
     return (
       <div className="relative w-full py-8 px-4 sm:p-8 bg-zinc-900/60 rounded-xl border border-zinc-800 flex flex-col items-center justify-center text-center select-none shadow-lg">
@@ -589,14 +589,14 @@ export function VideoPlayer({
           <Film className="w-6 h-6" />
         </div>
         <h4 className="text-base font-semibold text-zinc-100 mb-1">
-          Bunny Stream Migration In Progress
+          Bunny Stream Exclusive Delivery
         </h4>
         <p className="text-sm text-zinc-400 max-w-md mb-4 leading-relaxed">
-          Google Drive playback has been retired across Edclipse in favor of high-performance Bunny Stream CDN delivery.
-          This lecture ({lectureTitle}) will be available for streaming once transcoding finishes.
+          Google Drive course video playback has been retired. Bunny Stream is now the exclusive video delivery provider for Edclipse.
+          This lecture ({lectureTitle}) will stream once uploaded to Bunny Stream.
         </p>
         <span className="text-xs text-zinc-500 font-mono">
-          Provider: Legacy Google Archive • ID: {lectureId}
+          Status: Awaiting Bunny Stream Ingest • ID: {lectureId}
         </span>
       </div>
     );

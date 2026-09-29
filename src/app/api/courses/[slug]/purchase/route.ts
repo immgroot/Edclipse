@@ -6,6 +6,7 @@ import {
   getUserCourseEntitlementStatus,
 } from "@/lib/auth-server";
 import { debitUserWallet, getUserWalletBalance } from "@/lib/wallet";
+import { resolveItemPriceForRegion } from "@/lib/payments/regional";
 
 export async function POST(
   req: Request,
@@ -50,15 +51,31 @@ export async function POST(
       );
     }
 
-    // 2. Authoritative Price & Wallet Balance Check
+    // 2. Authoritative Server-Side Price Resolution (based on user's persistent pricingRegion)
+    const userRecord = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { pricingRegion: true },
+    });
+
+    const priceRes = resolveItemPriceForRegion({
+      pricingRegion: userRecord?.pricingRegion || "GLOBAL",
+      basePriceMinor: course.priceMinor,
+      baseCurrency: course.currency || "USD",
+      pricePKRMinor: course.pricePKRMinor,
+      priceINRMinor: course.priceINRMinor,
+    });
+
+    const effectivePrice = priceRes.effectivePriceMinor;
+
     const wallet = await getUserWalletBalance(user.id);
-    if (wallet.walletBalanceMinor < course.priceMinor) {
-      const neededFormatted = `$${((course.priceMinor - wallet.walletBalanceMinor) / 100).toFixed(2)}`;
+    if (wallet.walletBalanceMinor < effectivePrice) {
+      const neededFormatted = `${priceRes.currencySymbol}${((effectivePrice - wallet.walletBalanceMinor) / 100).toFixed(2)}`;
       return NextResponse.json(
         {
           error: `Insufficient wallet balance. You need an additional ${neededFormatted} to purchase this course.`,
-          requiredMinor: course.priceMinor,
+          requiredMinor: effectivePrice,
           currentBalanceMinor: wallet.walletBalanceMinor,
+          currency: priceRes.effectiveCurrency,
           code: "INSUFFICIENT_FUNDS",
         },
         { status: 400 }
@@ -76,12 +93,14 @@ export async function POST(
         data: {
           userId: user.id,
           courseId: course.id,
-          amountMinor: course.priceMinor,
-          currency: course.currency || "USD",
+          amountMinor: effectivePrice,
+          currency: priceRes.effectiveCurrency,
+          pricingRegion: priceRes.region,
+          regionalRuleSnapshot: priceRes.ruleApplied,
           status: "COMPLETED",
           purpose: "COURSE_PURCHASE",
           paymentMethod: "WALLET",
-          notes: `Course purchase with wallet balance: ${course.title}`,
+          notes: `Course purchase with wallet balance: ${course.title} (${priceRes.formattedPrice})`,
           verifiedAt: now,
         },
       });
@@ -90,15 +109,15 @@ export async function POST(
       await tx.user.update({
         where: { id: user.id },
         data: {
-          walletBalanceMinor: { decrement: course.priceMinor },
+          walletBalanceMinor: { decrement: effectivePrice },
         },
       });
 
       const txRecord = await tx.walletTransaction.create({
         data: {
           userId: user.id,
-          amountMinor: -course.priceMinor,
-          currency: course.currency || "USD",
+          amountMinor: -effectivePrice,
+          currency: priceRes.effectiveCurrency,
           type: "PURCHASE",
           status: "COMPLETED",
           source: "COURSE_PURCHASE",

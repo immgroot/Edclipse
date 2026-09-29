@@ -25,6 +25,8 @@ interface MembershipTier {
   description: string | null;
   priceMinor: number;
   currency: string;
+  pricePKRMinor?: number | null;
+  priceINRMinor?: number | null;
   durationDays: number;
   courseAllowance: number;
   isUnlimited: boolean;
@@ -47,6 +49,8 @@ export default function AdminMembershipTiersPage() {
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
   const [priceDollars, setPriceDollars] = useState("5.99");
+  const [pricePKR, setPricePKR] = useState("");
+  const [priceINR, setPriceINR] = useState("");
   const [durationDays, setDurationDays] = useState(30);
   const [courseAllowance, setCourseAllowance] = useState(3);
   const [isUnlimited, setIsUnlimited] = useState(false);
@@ -85,6 +89,8 @@ export default function AdminMembershipTiersPage() {
     setSlug("");
     setDescription("");
     setPriceDollars("9.99");
+    setPricePKR("");
+    setPriceINR("");
     setDurationDays(30);
     setCourseAllowance(3);
     setIsUnlimited(false);
@@ -103,6 +109,8 @@ export default function AdminMembershipTiersPage() {
     setSlug(tier.slug);
     setDescription(tier.description || "");
     setPriceDollars((tier.priceMinor / 100).toFixed(2));
+    setPricePKR(tier.pricePKRMinor ? (tier.pricePKRMinor / 100).toFixed(0) : "");
+    setPriceINR(tier.priceINRMinor ? (tier.priceINRMinor / 100).toFixed(0) : "");
     setDurationDays(tier.durationDays);
     setCourseAllowance(tier.courseAllowance);
     setIsUnlimited(tier.isUnlimited);
@@ -122,6 +130,8 @@ export default function AdminMembershipTiersPage() {
     setSuccessMessage("");
 
     const priceMinor = Math.round(parseFloat(priceDollars || "0") * 100);
+    const pricePKRMinor = pricePKR.trim() ? Math.round(parseFloat(pricePKR.trim()) * 100) : null;
+    const priceINRMinor = priceINR.trim() ? Math.round(parseFloat(priceINR.trim()) * 100) : null;
     const benefits = benefitsText
       .split("\n")
       .map((b) => b.trim())
@@ -132,6 +142,8 @@ export default function AdminMembershipTiersPage() {
       slug: slug.trim().toLowerCase(),
       description: description.trim() || null,
       priceMinor,
+      pricePKRMinor,
+      priceINRMinor,
       durationDays: parseInt(String(durationDays), 10) || 30,
       courseAllowance: isUnlimited ? 0 : parseInt(String(courseAllowance), 10) || 0,
       isUnlimited,
@@ -414,6 +426,61 @@ export default function AdminMembershipTiersPage() {
                 onChange={(e) => setCourseAllowance(parseInt(e.target.value, 10) || 0)}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 font-mono text-zinc-100 disabled:opacity-40 focus:border-violet-500"
               />
+            </div>
+          </div>
+
+          {/* Regional Price Overrides */}
+          <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-zinc-200 uppercase tracking-wider">
+                Regional Price Overrides (Optional)
+              </span>
+              <span className="text-[10px] text-zinc-500">
+                Fallback: USD default price
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-zinc-400 font-medium mb-1">
+                  Pakistan Price (PKR Rs)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2.5 text-xs text-zinc-500 font-mono">Rs</span>
+                  <input
+                    type="number"
+                    step="1"
+                    min="0"
+                    value={pricePKR}
+                    onChange={(e) => setPricePKR(e.target.value)}
+                    placeholder="e.g. 1999"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-9 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500"
+                  />
+                </div>
+                <span className="text-[10px] text-zinc-500 mt-0.5 block">
+                  Leave blank to use default USD price.
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 font-medium mb-1">
+                  India Price (INR ₹)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2.5 text-xs text-zinc-500 font-mono">₹</span>
+                  <input
+                    type="number"
+                    step="1"
+                    min="0"
+                    value={priceINR}
+                    onChange={(e) => setPriceINR(e.target.value)}
+                    placeholder="e.g. 799"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-8 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500"
+                  />
+                </div>
+                <span className="text-[10px] text-zinc-500 mt-0.5 block">
+                  Leave blank to use default USD price.
+                </span>
+              </div>
             </div>
           </div>
 

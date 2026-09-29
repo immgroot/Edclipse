@@ -649,7 +649,12 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
                 className="group flex flex-col bg-zinc-900/80 border border-zinc-800 hover:border-zinc-700/80 rounded-xl overflow-hidden shadow-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl flex-1"
               >
                 {/* Course Thumbnail */}
-                <div className="relative aspect-video w-full bg-zinc-950 overflow-hidden">
+                <Link
+                  href={`/courses/${course.slug}`}
+                  className="block relative aspect-video w-full bg-zinc-950 overflow-hidden cursor-pointer"
+                  tabIndex={-1}
+                  aria-label={`View ${course.title} overview`}
+                >
                   {course.thumbnailUrl ? (
                     <img
                       src={course.thumbnailUrl}
@@ -662,7 +667,7 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
                     </div>
                   )}
 
-                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 pointer-events-none">
                     {course.category && (
                       <span className="px-2 py-0.5 text-[10px] font-semibold text-zinc-200 bg-black/70 backdrop-blur-md rounded border border-white/10">
                         {course.category}
@@ -670,7 +675,7 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
                     )}
                   </div>
 
-                  <div className="absolute top-2.5 right-2.5">
+                  <div className="absolute top-2.5 right-2.5 pointer-events-none">
                     {course.isEnrolled ? (
                       <span className="px-2 py-0.5 text-[10px] font-semibold text-emerald-300 bg-emerald-950/80 backdrop-blur-md rounded border border-emerald-500/40 flex items-center gap-1">
                         <CheckCircle2 className="w-3 h-3 text-emerald-400" />
@@ -684,14 +689,19 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
                       </span>
                     )}
                   </div>
-                </div>
+                </Link>
 
                 {/* Content */}
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
-                    <h4 className="font-semibold text-sm sm:text-base text-zinc-100 group-hover:text-violet-300 transition-colors line-clamp-2">
-                      {course.title}
-                    </h4>
+                    <Link
+                      href={`/courses/${course.slug}`}
+                      className="block group/title focus:outline-none"
+                    >
+                      <h4 className="font-semibold text-sm sm:text-base text-zinc-100 group-hover/title:text-violet-400 transition-colors line-clamp-2">
+                        {course.title}
+                      </h4>
+                    </Link>
 
                     {course.description && (
                       <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">

@@ -23,7 +23,7 @@ export interface SessionUser {
   sessionToken?: string | null;
 }
 
-export type VideoProvider = "google-drive" | "direct" | "bunny" | "r2" | "youtube" | "vimeo";
+export type VideoProvider = "bunny" | "direct" | "r2" | "youtube" | "vimeo" | "google-drive";
 
 export interface LectureProgress {
   currentPosition: number;
@@ -57,10 +57,10 @@ export interface LectureItemData {
   attachments?: AttachmentData[];
   isBookmarked?: boolean;
   hasBunnySource?: boolean;
-  hasGoogleSource?: boolean;
-  defaultProvider?: "bunny-embed" | "google-embed" | null;
+  hasGoogleSource?: boolean; // Deprecated: Bunny Stream is exclusive video provider
+  defaultProvider?: "bunny-embed" | null;
   bunnyVideoId?: string | null;
-  googleDriveId?: string | null;
+  googleDriveId?: string | null; // Deprecated
 }
 
 export interface SectionItemData {

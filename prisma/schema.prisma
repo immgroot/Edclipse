@@ -58,6 +58,10 @@ model User {
   referredByCode         String?
   loyaltyPoints          Int          @default(0)
 
+  // Regional Pricing & Location
+  pricingRegion          String       @default("GLOBAL") // "PK" | "IN" | "GLOBAL"
+  detectedRegistrationCountry String?
+
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
 
@@ -106,6 +110,8 @@ model Course {
   sortOrder          Int          @default(0)
   priceMinor         Int          @default(0) // In minor currency units (cents), e.g. 500 = $5.00, 0 = Free
   currency           String       @default("USD")
+  pricePKRMinor      Int?         // Regional price override for Pakistan (in PKR Paisa)
+  priceINRMinor      Int?         // Regional price override for India (in INR Paise)
   accessDurationDays Int          @default(90) // Default paid access duration (3 months = 90 days)
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
@@ -139,12 +145,12 @@ model Lecture {
   section       Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   title         String
   description   String?
-  videoProvider String       @default("google-drive") // "google-drive", "direct", "bunny", "r2", "youtube", "vimeo"
+  videoProvider String       @default("bunny") // "bunny", "direct", "r2", "youtube", "vimeo"
   videoUrl      String
   videoMetadata String?
   bunnyVideoId  String?
   bunnyLibraryId String?
-  googleDriveId String?
+  googleDriveId String?      // Deprecated legacy field; pending production cleanup approval
   duration      Int          @default(0) // In seconds
   thumbnailUrl  String?
   sortOrder     Int          @default(0)
@@ -288,6 +294,8 @@ model Payment {
   loyaltyBonusSnapshot  Int?
   amountMinor           Int                  // in minor units (e.g. cents)
   currency              String               @default("USD")
+  pricingRegion         String?              // "PK" | "IN" | "GLOBAL"
+  regionalRuleSnapshot  String?              // Snapshot description or JSON of applied regional rule
   purpose               String               @default("COURSE_PURCHASE") // "WALLET_CREDIT", "COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "MANUAL"
   status                String               @default("MANUALLY_VERIFIED") // "PENDING", "PAID", "FAILED", "REFUNDED", "MANUALLY_VERIFIED", "VOIDED", "AWAITING_PAYMENT", "UNDER_REVIEW", "VERIFIED", "REJECTED", "CANCELLED"
   paymentMethod         String               @default("MANUAL") // "MANUAL", "CASH", "TRANSFER", "EXTERNAL", "STRIPE", "WALLET"
@@ -393,6 +401,8 @@ model MembershipTier {
   description         String?
   priceMinor          Int                  @default(0) // In cents (e.g. 599 = $5.99)
   currency            String               @default("USD")
+  pricePKRMinor       Int?                 // Regional price override for Pakistan (in PKR Paisa)
+  priceINRMinor       Int?                 // Regional price override for India (in INR Paise)
   durationDays        Int                  @default(30)
   courseAllowance     Int                  @default(3)
   isUnlimited         Boolean              @default(false)

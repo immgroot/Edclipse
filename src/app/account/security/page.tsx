@@ -35,6 +35,8 @@ interface SessionItem {
   location?: string | null;
   city?: string | null;
   lastSeenAt: string;
+  signedInAt?: string;
+  maskedIp?: string | null;
   isCurrent: boolean;
   isActive?: boolean;
 }
@@ -699,20 +701,35 @@ export default function SecurityPage() {
                                   </span>
                                 )}
                               </div>
-                              <div className="flex items-center gap-2 text-[11px] text-zinc-400 mt-0.5 truncate">
-                                <span className="flex items-center gap-1">
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 mt-0.5">
+                                <span className="flex items-center gap-1 text-zinc-300">
                                   <Globe className="w-3 h-3 text-zinc-500" />
                                   <span>{locationStr}</span>
                                 </span>
                                 <span>•</span>
                                 <span>
-                                  {new Date(sess.lastSeenAt).toLocaleDateString("en-US", {
-                                    month: "short",
-                                    day: "numeric",
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                  })}
+                                  Last active:{" "}
+                                  {Date.now() - new Date(sess.lastSeenAt).getTime() < 120000
+                                    ? "Now"
+                                    : new Date(sess.lastSeenAt).toLocaleDateString("en-US", {
+                                        month: "short",
+                                        day: "numeric",
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                      })}
                                 </span>
+                                {sess.signedInAt && (
+                                  <>
+                                    <span>•</span>
+                                    <span className="text-zinc-500">
+                                      Signed in:{" "}
+                                      {new Date(sess.signedInAt).toLocaleDateString("en-US", {
+                                        month: "short",
+                                        day: "numeric",
+                                      })}
+                                    </span>
+                                  </>
+                                )}
                               </div>
                             </div>
                           </div>

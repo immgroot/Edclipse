@@ -45,7 +45,16 @@ export function NotificationCenter() {
   useEffect(() => {
     fetchNotifications();
     const interval = setInterval(fetchNotifications, 60000); // refresh every minute
-    return () => clearInterval(interval);
+
+    const handleUpdate = () => {
+      fetchNotifications();
+    };
+    window.addEventListener("edclipse:notification-updated", handleUpdate);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("edclipse:notification-updated", handleUpdate);
+    };
   }, []);
 
   // Handle outside click

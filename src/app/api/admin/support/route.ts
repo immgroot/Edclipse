@@ -56,6 +56,7 @@ export async function GET(req: Request) {
       tickets: tickets.map((t) => ({
         id: t.id,
         subject: t.subject,
+        category: t.category,
         status: t.status,
         priority: t.priority,
         updatedAt: t.updatedAt,

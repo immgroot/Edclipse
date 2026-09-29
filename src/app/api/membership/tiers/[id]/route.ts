@@ -31,6 +31,8 @@ export async function PUT(
       description,
       priceMinor,
       currency,
+      pricePKRMinor,
+      priceINRMinor,
       durationDays,
       courseAllowance,
       isUnlimited,
@@ -60,6 +62,12 @@ export async function PUT(
     }
     if (description !== undefined) data.description = description?.trim() || null;
     if (priceMinor !== undefined) data.priceMinor = Math.max(0, parseInt(priceMinor, 10) || 0);
+    if (pricePKRMinor !== undefined) {
+      data.pricePKRMinor = pricePKRMinor === null ? null : Math.max(0, parseInt(pricePKRMinor, 10) || 0) || null;
+    }
+    if (priceINRMinor !== undefined) {
+      data.priceINRMinor = priceINRMinor === null ? null : Math.max(0, parseInt(priceINRMinor, 10) || 0) || null;
+    }
     if (currency !== undefined) data.currency = currency || "USD";
     if (durationDays !== undefined) data.durationDays = Math.max(1, parseInt(durationDays, 10) || 30);
     if (courseAllowance !== undefined) data.courseAllowance = Math.max(0, parseInt(courseAllowance, 10) || 0);

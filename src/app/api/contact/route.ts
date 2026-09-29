@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { getClientIp, rateLimit, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
+import { sendContactFormNotificationEmail } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -108,6 +109,18 @@ export async function POST(req: Request) {
         ipAddress: ip,
       },
     });
+
+    // Notify official support desk (failure never rolls back DB record)
+    try {
+      await sendContactFormNotificationEmail({
+        name: submission.name,
+        email: submission.email,
+        subject: submission.subject,
+        message: submission.message,
+      });
+    } catch (emailErr) {
+      console.error("[Contact Email] Failed to notify support desk:", emailErr);
+    }
 
     const nextAllowedAt = new Date(submission.createdAt.getTime() + COOLDOWN_MS);
 

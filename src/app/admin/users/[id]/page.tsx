@@ -27,8 +27,10 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Zap,
+  Globe,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { formatCountryName } from "@/lib/geoip-format";
 
 interface EnrollmentItem {
   id: string;
@@ -67,6 +69,8 @@ interface UserDetail {
   isUnlimitedFreeCourses: boolean;
   freeCoursesUsed: number;
   freeCoursesRemaining: number;
+  pricingRegion?: string;
+  detectedRegistrationCountry?: string | null;
   rejectionReason?: string | null;
   rejectedAt?: string | null;
   suspensionReason?: string | null;
@@ -211,6 +215,12 @@ export default function AdminUserDetailPage() {
   // Custom expiry date state
   const [customExpiryDate, setCustomExpiryDate] = useState("");
 
+  // Pricing Region state (strictly PK, IN, GLOBAL)
+  const [selectedPricingRegion, setSelectedPricingRegion] = useState("GLOBAL");
+  const [regionChangeReason, setRegionChangeReason] = useState("");
+  const [regionSupportTicketRef, setRegionSupportTicketRef] = useState("");
+  const [isUpdatingRegion, setIsUpdatingRegion] = useState(false);
+
   // Adjust loyalty points state
   const [isAdjustPointsModalOpen, setIsAdjustPointsModalOpen] = useState(false);
   const [adjustPointsDelta, setAdjustPointsDelta] = useState(50);
@@ -242,6 +252,7 @@ export default function AdminUserDetailPage() {
         const userData = await userRes.json();
         setUser(userData.user);
         setAllowanceInput(userData.user.freeCourseAllowance || 5);
+        setSelectedPricingRegion(userData.user.pricingRegion || "GLOBAL");
       } else {
         router.push("/admin/users");
         return;
@@ -270,6 +281,38 @@ export default function AdminUserDetailPage() {
   const showNotification = (type: "success" | "error", text: string) => {
     setActionMessage({ type, text });
     setTimeout(() => setActionMessage(null), 4000);
+  };
+
+  const handleUpdatePricingRegion = async () => {
+    if (!regionChangeReason.trim()) {
+      showNotification("error", "A reason is required to update the user's pricing region.");
+      return;
+    }
+    try {
+      setIsUpdatingRegion(true);
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pricingRegion: selectedPricingRegion,
+          reason: regionChangeReason.trim(),
+          supportTicketRef: regionSupportTicketRef.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showNotification("success", `Pricing region successfully updated to ${selectedPricingRegion}.`);
+        setRegionChangeReason("");
+        setRegionSupportTicketRef("");
+        loadUserData();
+      } else {
+        showNotification("error", data.error || "Failed to update pricing region.");
+      }
+    } catch {
+      showNotification("error", "Network error updating pricing region.");
+    } finally {
+      setIsUpdatingRegion(false);
+    }
   };
 
   // Status Change (Approve, Suspend, Reactivate, Reject)
@@ -1053,6 +1096,125 @@ export default function AdminUserDetailPage() {
                 </span>
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Regional Pricing & Purchasing Policy */}
+        <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+            <div className="flex items-center gap-2">
+              <Globe className="w-5 h-5 text-emerald-400" />
+              <h3 className="font-semibold text-zinc-100 text-sm">Account Pricing Region</h3>
+            </div>
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+              (user.pricingRegion || "GLOBAL") === "PK"
+                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                : (user.pricingRegion || "GLOBAL") === "IN"
+                ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                : "bg-blue-500/10 text-blue-400 border-blue-500/30"
+            }`}>
+              {user.pricingRegion || "GLOBAL"}
+            </span>
+          </div>
+
+          <div className="space-y-2 text-xs">
+            <div className="flex justify-between text-zinc-400">
+              <span>Active Pricing Region:</span>
+              <span className="font-semibold text-zinc-200">
+                {(user.pricingRegion || "GLOBAL") === "PK"
+                  ? "Pakistan (PKR - Rs)"
+                  : (user.pricingRegion || "GLOBAL") === "IN"
+                  ? "India (INR - ₹)"
+                  : "Global (USD - $)"}
+              </span>
+            </div>
+            <div className="flex justify-between text-zinc-400">
+              <span>Registered Country:</span>
+              <span className="font-mono font-medium text-zinc-200">
+                {user.detectedRegistrationCountry
+                  ? formatCountryName(user.detectedRegistrationCountry)
+                  : "Not Detected (UNKNOWN)"}
+              </span>
+            </div>
+            <div className="flex justify-between text-zinc-400">
+              <span>Account Registered:</span>
+              <span className="font-mono text-zinc-300">
+                {user.createdAt
+                  ? new Date(user.createdAt).toLocaleDateString("en-US", {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : "N/A"}
+              </span>
+            </div>
+            <div className="flex justify-between text-zinc-400">
+              <span>Checkout Resolution Policy:</span>
+              <span className="text-zinc-400">Authoritative Server-Enforced</span>
+            </div>
+          </div>
+
+          <div className="space-y-3 pt-3 border-t border-zinc-800/60">
+            <label className="text-[11px] font-semibold text-zinc-300 block uppercase tracking-wider">
+              Change Pricing Region (Requires Reason & Audit Log)
+            </label>
+            
+            <div className="space-y-2.5">
+              <div>
+                <span className="text-[10px] text-zinc-400 block mb-1">New Pricing Region</span>
+                <select
+                  value={selectedPricingRegion}
+                  onChange={(e) => setSelectedPricingRegion(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-emerald-500"
+                >
+                  <option value="GLOBAL">Global (USD $)</option>
+                  <option value="PK">Pakistan (PKR Rs)</option>
+                  <option value="IN">India (INR ₹)</option>
+                </select>
+              </div>
+
+              <div>
+                <span className="text-[10px] text-zinc-400 block mb-1">Reason for Region Change *</span>
+                <input
+                  type="text"
+                  required
+                  value={regionChangeReason}
+                  onChange={(e) => setRegionChangeReason(e.target.value)}
+                  placeholder="e.g. Region correction verified through support"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <span className="text-[10px] text-zinc-400 block mb-1">Support Ticket Reference (Optional)</span>
+                <input
+                  type="text"
+                  value={regionSupportTicketRef}
+                  onChange={(e) => setRegionSupportTicketRef(e.target.value)}
+                  placeholder="e.g. #EDC-1234 or ticket ID"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-emerald-500"
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                <span className="text-[10px] text-zinc-500 leading-tight">
+                  New purchases use new region. Historical payments are unchanged.
+                </span>
+                <button
+                  onClick={handleUpdatePricingRegion}
+                  disabled={
+                    isUpdatingRegion ||
+                    selectedPricingRegion === (user.pricingRegion || "GLOBAL") ||
+                    !regionChangeReason.trim()
+                  }
+                  className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-medium text-xs rounded-lg transition-colors cursor-pointer shrink-0"
+                >
+                  {isUpdatingRegion ? "Saving..." : "Save Region Change"}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 

@@ -26,27 +26,14 @@ interface GoogleDrivePlayerProps {
 export function GoogleDrivePlayer({
   lectureId,
   lectureTitle,
-  googleDriveId,
-  userName,
-  watermarkEnabled = true,
 }: GoogleDrivePlayerProps) {
-  // Use authoritative proxy redirect endpoint which validates entitlement and redirects to Google Drive preview
-  const embedSrc = `/api/embed/${lectureId}?provider=google-drive`;
-
   return (
-    <div className="relative w-full aspect-video bg-black overflow-hidden rounded-xl border border-zinc-800 select-none shadow-2xl">
-      <iframe
-        src={embedSrc}
-        className="absolute inset-0 w-full h-full border-0 pointer-events-auto"
-        allow="autoplay; encrypted-media; fullscreen"
-        allowFullScreen={true}
-        title={lectureTitle}
-        scrolling="no"
-        loading="eager"
-      />
-
-      {/* Non-blocking anti-piracy watermark with strict pointer-events-none */}
-      <VideoWatermark userName={userName} enabled={watermarkEnabled} />
+    <div className="relative w-full aspect-video bg-zinc-950 flex flex-col items-center justify-center p-6 text-center rounded-xl border border-zinc-800 text-zinc-400">
+      <h4 className="text-sm font-semibold text-zinc-200 mb-1">Google Drive Video Playback Retired</h4>
+      <p className="text-xs text-zinc-400 max-w-md">
+        Course video streaming from Google Drive has been retired. Bunny Stream is the exclusive video delivery network for Edclipse.
+      </p>
+      <span className="text-[10px] text-zinc-600 font-mono mt-3">ID: {lectureId} • {lectureTitle}</span>
     </div>
   );
 }

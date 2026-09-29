@@ -17,6 +17,7 @@ import {
   HelpCircle,
   Zap,
   Clock,
+  Compass,
 } from "lucide-react";
 import { SessionUser, isPlatformStaffRole } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
@@ -73,11 +74,16 @@ export function Navbar({ user }: NavbarProps) {
   };
 
   const navLinks = [
-    { href: "/", label: "My Learning", icon: BookOpen },
+    { href: "/", label: "Home", icon: Compass },
+    ...(user ? [{ href: "/my-learning", label: "My Learning", icon: BookOpen }] : []),
     { href: "/subscribe", label: "Subscribe", icon: Zap },
-    { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
-    { href: "/notes", label: "Notes", icon: FileText },
-    { href: "/account", label: "Account", icon: User },
+    ...(user
+      ? [
+          { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
+          { href: "/notes", label: "Notes", icon: FileText },
+          { href: "/account", label: "Account", icon: User },
+        ]
+      : []),
     { href: "/faq", label: "Help & FAQ", icon: HelpCircle },
   ];
 
@@ -215,6 +221,7 @@ export function Navbar({ user }: NavbarProps) {
               </Link>
             )}
 
+            <ThemeToggle />
             {user && <NotificationCenter />}
 
             {user && isPlatformStaffRole(user.role) && (

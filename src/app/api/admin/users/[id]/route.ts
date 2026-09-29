@@ -217,6 +217,9 @@ export async function PATCH(
     isUnlimitedFreeCourses,
     mustChangePassword,
     resetPassword,
+    pricingRegion,
+    supportTicketId,
+    supportTicketRef,
   } = body;
 
   const user = await prisma.user.findUnique({ where: { id } });
@@ -385,6 +388,57 @@ export async function PATCH(
         performedByAdminId: admin.id,
       },
     });
+  }
+
+  // 6. Pricing Region Update (strictly PK, IN, or GLOBAL)
+  if (pricingRegion !== undefined) {
+    const normalized = ["PK", "IN", "GLOBAL"].includes(String(pricingRegion).toUpperCase())
+      ? String(pricingRegion).toUpperCase()
+      : "GLOBAL";
+    if (normalized !== user.pricingRegion) {
+      if (!reason || typeof reason !== "string" || !reason.trim()) {
+        return NextResponse.json(
+          { error: "A specific reason is required when modifying a user's pricing region." },
+          { status: 400 }
+        );
+      }
+
+      const trimmedReason = reason.trim();
+      const ticketRef = (supportTicketId || supportTicketRef || "").toString().trim() || null;
+      const oldRegion = user.pricingRegion || "GLOBAL";
+
+      updateData.pricingRegion = normalized;
+
+      // 1. Record user-visible AccountAction
+      await prisma.accountAction.create({
+        data: {
+          userId: id,
+          action: "PRICING_REGION_UPDATED",
+          reason: trimmedReason,
+          performedByAdminId: admin.id,
+        },
+      });
+
+      // 2. Record immutable compliance AuditLog
+      await prisma.auditLog.create({
+        data: {
+          action: "PRICING_REGION_UPDATED",
+          userId: id,
+          adminId: admin.id,
+          metadata: JSON.stringify({
+            targetUserId: user.id,
+            targetUserEmail: user.email,
+            actingAdminId: admin.id,
+            actingAdminEmail: admin.email,
+            oldRegion,
+            newRegion: normalized,
+            reason: trimmedReason,
+            supportTicketId: ticketRef,
+            timestamp: new Date().toISOString(),
+          }),
+        },
+      });
+    }
   }
 
   const updatedUser = await prisma.user.update({

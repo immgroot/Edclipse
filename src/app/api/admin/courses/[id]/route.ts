@@ -70,6 +70,8 @@ export async function PUT(
       status,
       sortOrder,
       priceMinor,
+      pricePKRMinor,
+      priceINRMinor,
       accessDurationDays,
     } = body;
 
@@ -102,6 +104,18 @@ export async function PUT(
         status: status || existing.status,
         sortOrder: typeof sortOrder === "number" ? sortOrder : existing.sortOrder,
         priceMinor: typeof priceMinor === "number" ? Math.max(0, priceMinor) : existing.priceMinor,
+        pricePKRMinor:
+          pricePKRMinor === null
+            ? null
+            : typeof pricePKRMinor === "number" && pricePKRMinor > 0
+            ? Math.round(pricePKRMinor)
+            : existing.pricePKRMinor,
+        priceINRMinor:
+          priceINRMinor === null
+            ? null
+            : typeof priceINRMinor === "number" && priceINRMinor > 0
+            ? Math.round(priceINRMinor)
+            : existing.priceINRMinor,
         accessDurationDays:
           typeof accessDurationDays === "number"
             ? Math.max(1, accessDurationDays)

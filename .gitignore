@@ -40,3 +40,15 @@ Thumbs.db
 *.swo
 .vscode/
 .idea/
+
+# Production backup files and secrets
+.backup-env
+backups/
+backup-db.sh
+prune-remote-backups.sh
+
+# GeoIP Databases (MaxMind GeoLite2)
+*.mmdb
+geoip/
+data/*.mmdb
+

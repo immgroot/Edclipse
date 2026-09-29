@@ -20,6 +20,9 @@ import {
   Award,
   DollarSign,
   AlertTriangle,
+  Info,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { formatTime } from "@/lib/utils";
@@ -87,6 +90,23 @@ export default function WalletPage() {
 
   // Cancellation State
   const [isCancelling, setIsCancelling] = useState(false);
+
+  // Toast Notification state
+  const [actionToast, setActionToast] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
+  const showToast = (type: "success" | "error", message: string) => {
+    setActionToast({ type, message });
+    setTimeout(() => setActionToast(null), 5000);
+  };
+
+  // Progressive Disclosure & Details Modal State
+  const [showAllHistory, setShowAllHistory] = useState(false);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [selectedHistoryDetail, setSelectedHistoryDetail] = useState<TopupHistoryItem | null>(null);
+  const HISTORY_PER_PAGE = 5;
 
   const fetchWalletData = async () => {
     try {
@@ -202,13 +222,17 @@ export default function WalletPage() {
       });
 
       if (res.ok) {
+        showToast("success", `Top-up request ${orderNumber} cancelled successfully.`);
         await fetchWalletData();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("edclipse:notification-updated"));
+        }
       } else {
         const err = await res.json();
-        alert(err.error || "Failed to cancel request.");
+        showToast("error", err.error || "Failed to cancel request.");
       }
     } catch (err: any) {
-      alert("Network error: " + err.message);
+      showToast("error", "Network error: " + err.message);
     } finally {
       setIsCancelling(false);
     }
@@ -219,6 +243,32 @@ export default function WalletPage() {
       <Navbar user={user} />
 
       <main className="flex-1 max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-8 space-y-8">
+        {/* In-app Action Banner / Toast */}
+        {actionToast && (
+          <div
+            className={`p-3.5 rounded-xl border flex items-center justify-between text-xs font-medium animate-in fade-in slide-in-from-top-2 duration-200 ${
+              actionToast.type === "success"
+                ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-300"
+                : "bg-rose-950/40 border-rose-500/40 text-rose-300"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {actionToast.type === "success" ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              )}
+              <span>{actionToast.message}</span>
+            </div>
+            <button
+              onClick={() => setActionToast(null)}
+              className="text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer text-xs"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         {/* Navigation Breadcrumb / Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
           <div>
@@ -533,55 +583,125 @@ export default function WalletPage() {
               <p className="text-xs text-zinc-500">No top-up requests on record.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-zinc-800 text-zinc-400 font-mono uppercase text-[10px]">
-                    <th className="py-3 px-3">Order Number</th>
-                    <th className="py-3 px-3">Date</th>
-                    <th className="py-3 px-3">Amount</th>
-                    <th className="py-3 px-3">Status</th>
-                    <th className="py-3 px-3 text-right">Notes</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-800/60 font-sans">
-                  {topupHistory.map((req) => (
-                    <tr key={req.id} className="hover:bg-zinc-800/30 transition-colors">
-                      <td className="py-3 px-3 font-mono font-bold text-violet-300 whitespace-nowrap">
-                        {req.orderNumber}
-                      </td>
-                      <td className="py-3 px-3 text-zinc-400 font-mono text-[11px] whitespace-nowrap">
-                        {new Date(req.createdAt).toLocaleDateString()}
-                      </td>
-                      <td className="py-3 px-3 font-mono font-semibold text-zinc-100 whitespace-nowrap">
-                        {req.amountFormatted}
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold font-mono ${
-                            req.status === "VERIFIED"
-                              ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                              : req.status === "AWAITING_PAYMENT" || req.status === "UNDER_REVIEW"
-                              ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
-                              : req.status === "REJECTED"
-                              ? "bg-rose-500/10 text-rose-400 border border-rose-500/30"
-                              : "bg-zinc-800 text-zinc-400 border border-zinc-700"
-                          }`}
-                        >
-                          {req.status}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-right text-zinc-400 max-w-xs truncate">
-                        {req.rejectionReason ? (
-                          <span className="text-rose-400 font-medium">
-                            Reason: {req.rejectionReason}
-                          </span>
-                        ) : req.notes || "—"}
-                      </td>
+            <div className="space-y-4">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-zinc-800 text-zinc-400 font-mono uppercase text-[10px]">
+                      <th className="py-3 px-3">Order Number</th>
+                      <th className="py-3 px-3">Date</th>
+                      <th className="py-3 px-3">Amount</th>
+                      <th className="py-3 px-3">Status</th>
+                      <th className="py-3 px-3 text-right">Details</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-800/60 font-sans">
+                    {(showAllHistory
+                      ? topupHistory.slice(
+                          (historyPage - 1) * HISTORY_PER_PAGE,
+                          historyPage * HISTORY_PER_PAGE
+                        )
+                      : topupHistory.slice(0, 3)
+                    ).map((req) => (
+                      <tr key={req.id} className="hover:bg-zinc-800/30 transition-colors">
+                        <td className="py-3 px-3 font-mono font-bold text-violet-300 whitespace-nowrap">
+                          {req.orderNumber}
+                        </td>
+                        <td className="py-3 px-3 text-zinc-400 font-mono text-[11px] whitespace-nowrap">
+                          {new Date(req.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="py-3 px-3 font-mono font-semibold text-zinc-100 whitespace-nowrap">
+                          {req.amountFormatted}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold font-mono ${
+                              req.status === "VERIFIED"
+                                ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
+                                : req.status === "AWAITING_PAYMENT" || req.status === "UNDER_REVIEW"
+                                ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+                                : req.status === "REJECTED"
+                                ? "bg-rose-500/10 text-rose-400 border border-rose-500/30"
+                                : "bg-zinc-800 text-zinc-400 border border-zinc-700"
+                            }`}
+                          >
+                            {req.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-right whitespace-nowrap">
+                          {req.rejectionReason || req.notes ? (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedHistoryDetail(req)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-zinc-800/80 hover:bg-zinc-750 text-zinc-300 hover:text-white border border-zinc-700/80 transition-colors cursor-pointer"
+                            >
+                              <Info className="w-3 h-3 text-violet-400" />
+                              <span>View Details</span>
+                            </button>
+                          ) : (
+                            <span className="text-zinc-500 text-xs">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Progressive Disclosure Controls */}
+              {topupHistory.length > 3 && !showAllHistory && (
+                <div className="pt-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllHistory(true)}
+                    className="w-full py-2.5 rounded-xl text-xs font-semibold text-violet-400 hover:text-violet-300 bg-zinc-900 hover:bg-zinc-850 border border-zinc-800 transition-colors cursor-pointer text-center"
+                  >
+                    View More Requests ({topupHistory.length - 3} more)
+                  </button>
+                </div>
+              )}
+
+              {showAllHistory && Math.ceil(topupHistory.length / HISTORY_PER_PAGE) > 1 && (
+                <div className="flex items-center justify-between pt-3 border-t border-zinc-800/80 text-xs text-zinc-400">
+                  <span>
+                    Page {historyPage} of {Math.ceil(topupHistory.length / HISTORY_PER_PAGE)} ({topupHistory.length} total)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={historyPage <= 1}
+                      onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                      className="p-1.5 rounded-lg bg-zinc-800 text-zinc-300 hover:bg-zinc-700 disabled:opacity-40 transition-colors cursor-pointer"
+                      aria-label="Previous page"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={historyPage >= Math.ceil(topupHistory.length / HISTORY_PER_PAGE)}
+                      onClick={() =>
+                        setHistoryPage((p) =>
+                          Math.min(Math.ceil(topupHistory.length / HISTORY_PER_PAGE), p + 1)
+                        )
+                      }
+                      className="p-1.5 rounded-lg bg-zinc-800 text-zinc-300 hover:bg-zinc-700 disabled:opacity-40 transition-colors cursor-pointer"
+                      aria-label="Next page"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAllHistory(false);
+                        setHistoryPage(1);
+                      }}
+                      className="ml-2 text-xs text-zinc-500 hover:text-zinc-300 cursor-pointer"
+                    >
+                      Collapse
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -714,6 +834,81 @@ export default function WalletPage() {
                 ) : (
                   <span>Request Top-Up (${topUpAmountDollars.toFixed(2)})</span>
                 )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Top-Up Request Details Modal */}
+      {selectedHistoryDetail && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scale-up">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <div className="flex items-center gap-2">
+                <Info className="w-5 h-5 text-violet-400" />
+                <h3 className="font-bold text-sm text-zinc-100">Top-Up Request Details</h3>
+              </div>
+              <button
+                onClick={() => setSelectedHistoryDetail(null)}
+                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="flex justify-between items-center py-1 border-b border-zinc-800/60">
+                <span className="text-zinc-400">Order Number</span>
+                <span className="font-mono font-bold text-violet-300">
+                  {selectedHistoryDetail.orderNumber}
+                </span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-zinc-800/60">
+                <span className="text-zinc-400">Date Created</span>
+                <span className="text-zinc-200 font-mono">
+                  {new Date(selectedHistoryDetail.createdAt).toLocaleString()}
+                </span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-zinc-800/60">
+                <span className="text-zinc-400">Amount</span>
+                <span className="font-mono font-bold text-zinc-100">
+                  {selectedHistoryDetail.amountFormatted}
+                </span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-zinc-800/60">
+                <span className="text-zinc-400">Status</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-zinc-800 text-zinc-200 border border-zinc-700">
+                  {selectedHistoryDetail.status}
+                </span>
+              </div>
+
+              {selectedHistoryDetail.rejectionReason && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 space-y-1">
+                  <span className="font-semibold block text-[11px] uppercase tracking-wider text-rose-400">
+                    Rejection Reason
+                  </span>
+                  <p className="leading-relaxed">{selectedHistoryDetail.rejectionReason}</p>
+                </div>
+              )}
+
+              {selectedHistoryDetail.notes && (
+                <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 text-zinc-300 space-y-1">
+                  <span className="font-semibold block text-[11px] uppercase tracking-wider text-zinc-400">
+                    Notes & Audit Trail
+                  </span>
+                  <p className="leading-relaxed">{selectedHistoryDetail.notes}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setSelectedHistoryDetail(null)}
+                className="w-full py-2.5 rounded-xl text-xs font-semibold text-zinc-300 bg-zinc-800 hover:bg-zinc-700 transition-colors cursor-pointer text-center"
+              >
+                Close
               </button>
             </div>
           </div>

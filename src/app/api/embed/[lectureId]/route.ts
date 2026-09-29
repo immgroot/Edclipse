@@ -2,7 +2,7 @@ import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, checkLectureEntitlement } from "@/lib/auth-server";
-import { extractGoogleDriveId, extractYouTubeId, extractVimeoId, extractBunnyVideoId } from "@/lib/video-providers";
+import { extractYouTubeId, extractVimeoId, extractBunnyVideoId } from "@/lib/video-providers";
 
 export const dynamic = "force-dynamic";
 
@@ -66,14 +66,17 @@ export async function GET(
     }
 
     const { searchParams } = new URL(req.url);
-    const requestedProvider = searchParams.get("provider"); // "bunny" | "google-drive"
+    const requestedProvider = searchParams.get("provider"); // "bunny"
+
+    if (requestedProvider === "google-drive") {
+      return NextResponse.json(
+        { error: "Google Drive course video playback has been retired. Bunny Stream is the exclusive course-video provider." },
+        { status: 410 }
+      );
+    }
 
     const { videoProvider, videoUrl, videoMetadata } = lecture;
     const lectureAny = lecture as any;
-
-    // Detect available sources for this lecture
-    const googleId = lectureAny.googleDriveId || extractGoogleDriveId(videoUrl);
-    const hasGoogle = Boolean(googleId || (videoProvider === "google-drive" && videoUrl));
 
     let bunnyId = lectureAny.bunnyVideoId;
     let bunnyLib = lectureAny.bunnyLibraryId || process.env.BUNNY_STREAM_LIBRARY_ID || "";
@@ -91,13 +94,8 @@ export async function GET(
     }
     const hasBunny = Boolean(bunnyId);
 
-    // Resolve provider: explicit request -> default to Bunny if available -> default to Google if available
-    let activeProvider = requestedProvider;
-    if (!activeProvider) {
-      if (hasBunny) activeProvider = "bunny";
-      else if (hasGoogle) activeProvider = "google-drive";
-      else activeProvider = videoProvider;
-    }
+    // Resolve provider: default to Bunny (exclusive primary standard)
+    const activeProvider = requestedProvider || (hasBunny ? "bunny" : videoProvider);
 
     if (activeProvider === "bunny") {
       if (!hasBunny || !bunnyId) {
@@ -111,7 +109,7 @@ export async function GET(
 
     if (activeProvider === "google-drive") {
       return NextResponse.json(
-        { error: "Google Drive playback has been retired across Edclipse in favor of Bunny Stream CDN." },
+        { error: "Google Drive course video playback has been retired. Bunny Stream is the exclusive course-video provider." },
         { status: 410 }
       );
     }

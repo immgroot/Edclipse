@@ -5,6 +5,7 @@ import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 import { createVerificationToken } from "@/lib/tokens";
 import { sendVerificationEmail } from "@/lib/email";
 import { getVerificationUrl } from "@/lib/app-url";
+import { detectPricingRegionFromHeaders } from "@/lib/payments/regional";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +73,9 @@ export async function POST(req: Request) {
     const suffix = Math.random().toString(36).substring(2, 6).toUpperCase();
     const myReferralCode = `${prefix}-${suffix}`;
 
+    // Detect pricing region from registration request headers (strictly PK, IN, or GLOBAL)
+    const { detectedCountry, pricingRegion } = detectPricingRegionFromHeaders(req.headers);
+
     const user = await prisma.user.create({
       data: {
         name: name.trim(),
@@ -87,6 +91,8 @@ export async function POST(req: Request) {
         membershipExpiresAt: null,
         referralCode: myReferralCode,
         referredByCode: referrerUser ? referrerUser.referralCode : null,
+        pricingRegion,
+        detectedRegistrationCountry: detectedCountry,
       },
     });
 

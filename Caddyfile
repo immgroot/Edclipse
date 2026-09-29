@@ -6,9 +6,6 @@
 {
     admin off
     email admin@edclipse.com
-    servers {
-        trusted_proxies cloudflare
-    }
 }
 
 # Production Domain: edclipse.com & www.edclipse.com
@@ -41,7 +38,6 @@ edclipse.com, www.edclipse.com {
         X-Content-Type-Options "nosniff"
         X-Frame-Options "SAMEORIGIN"
         Referrer-Policy "strict-origin-when-cross-origin"
-        Permissions-Policy "camera=(), microphone=(), geolocation=()"
         -Server
     }
 

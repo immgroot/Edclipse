@@ -19,11 +19,13 @@ import {
   Image as ImageIcon,
   Trash2,
   Eye,
+  Globe,
 } from "lucide-react";
 
 interface Ticket {
   id: string;
   subject: string;
+  category?: string;
   status: string;
   priority: string;
   updatedAt: string;
@@ -50,6 +52,17 @@ interface Ticket {
     messages: number;
   };
 }
+
+const CATEGORY_LABELS: Record<string, string> = {
+  COURSE_VIDEO: "Video & Course",
+  ACCOUNT_REGION: "Account / Regional Pricing",
+  ACCOUNT: "Account & Verification",
+  PAYMENT: "Payment & Order",
+  WALLET: "Wallet & Top-Up",
+  SUBSCRIPTION: "Membership",
+  TECHNICAL: "Technical",
+  OTHER: "General",
+};
 
 interface StaffUser {
   id: string;
@@ -419,7 +432,18 @@ export default function AdminSupportPage() {
                       </td>
 
                       <td className="px-5 py-4">
-                        <div className="font-semibold text-white">{t.subject}</div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-white">{t.subject}</span>
+                          {t.category === "ACCOUNT_REGION" ? (
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                              Account / Regional Pricing
+                            </span>
+                          ) : t.category && t.category !== "OTHER" ? (
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-zinc-800 text-zinc-400">
+                              {CATEGORY_LABELS[t.category] || t.category}
+                            </span>
+                          ) : null}
+                        </div>
                         {t.course && (
                           <div className="text-[10px] text-purple-400">
                             Course: {t.course.title}
@@ -499,10 +523,21 @@ export default function AdminSupportPage() {
             {/* Thread Header */}
             <div className="p-4 border-b border-zinc-800 bg-zinc-950/80 flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                  <LifeBuoy className="w-4 h-4 text-purple-400" />
-                  {selectedTicket?.subject || "Support Thread"}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                    <LifeBuoy className="w-4 h-4 text-purple-400" />
+                    {selectedTicket?.subject || "Support Thread"}
+                  </h2>
+                  {selectedTicket?.category === "ACCOUNT_REGION" ? (
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                      Account / Regional Pricing
+                    </span>
+                  ) : selectedTicket?.category && selectedTicket?.category !== "OTHER" ? (
+                    <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-zinc-800 text-zinc-400">
+                      {CATEGORY_LABELS[selectedTicket.category] || selectedTicket.category}
+                    </span>
+                  ) : null}
+                </div>
                 <div className="text-xs text-zinc-400 mt-0.5">
                   Student:{" "}
                   <span className="text-zinc-200 font-semibold">
@@ -518,6 +553,26 @@ export default function AdminSupportPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {/* Account / Regional Pricing Quick Action Banner */}
+            {selectedTicket?.category === "ACCOUNT_REGION" && (
+              <div className="px-6 py-2.5 bg-amber-950/30 border-b border-amber-800/40 flex items-center justify-between gap-4 text-xs text-amber-200">
+                <div className="flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>
+                    <strong>Regional Pricing Request:</strong> Student is requesting a commerce region change. Verify their request, then manage region on their User Profile.
+                  </span>
+                </div>
+                <a
+                  href={`/admin/users/${selectedTicket.user.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white font-medium text-xs rounded-lg transition-colors shrink-0"
+                >
+                  Manage User Region
+                </a>
+              </div>
+            )}
 
             {/* Conversation History */}
             <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">

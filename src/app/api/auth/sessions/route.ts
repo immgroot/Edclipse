@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAuthenticatedUser } from "@/lib/auth-server";
+import { formatCountryName, maskIpAddress } from "@/lib/geoip";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export async function GET() {
       countryCode: true,
       countryName: true,
       city: true,
+      ipAddress: true,
       lastSeenAt: true,
       createdAt: true,
       expiresAt: true,
@@ -46,7 +48,10 @@ export async function GET() {
     if (s.countryName && s.countryName !== "Unknown location") {
       locationParts.push(s.countryName);
     } else if (s.countryCode) {
-      locationParts.push(s.countryCode);
+      const friendlyCountry = formatCountryName(s.countryCode);
+      if (friendlyCountry !== "Unknown") {
+        locationParts.push(friendlyCountry);
+      }
     }
     const location = locationParts.length > 0 ? locationParts.join(", ") : "Location unavailable";
     const isActive = !s.revokedAt && new Date(s.expiresAt) > now;
@@ -63,6 +68,7 @@ export async function GET() {
       countryName: location,
       countryCode: s.countryCode,
       city: s.city,
+      maskedIp: maskIpAddress(s.ipAddress),
       lastSeenAt: s.lastSeenAt,
       signedInAt: s.createdAt,
       isCurrent: s.id === currentSessionId,

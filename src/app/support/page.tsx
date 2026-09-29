@@ -67,6 +67,7 @@ interface TicketConversation {
 
 const CATEGORY_LABELS: Record<string, string> = {
   COURSE_VIDEO: "Video Playback & Course",
+  ACCOUNT_REGION: "Account / Regional Pricing",
   ACCOUNT: "Account & Verification",
   PAYMENT: "Payment & Order",
   WALLET: "Wallet & Top-Up",

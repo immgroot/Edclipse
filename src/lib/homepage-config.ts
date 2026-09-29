@@ -1,0 +1,168 @@
+import { prisma } from "@/lib/db";
+
+export interface HeroSlide {
+  id: string;
+  title: string;
+  subtitle: string;
+  badge?: string;
+  primaryCtaText: string;
+  primaryCtaLink: string;
+  secondaryCtaText?: string;
+  secondaryCtaLink?: string;
+  courseSlug?: string;
+}
+
+export interface SkillCategory {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  iconName: string;
+  courseCountLabel: string;
+}
+
+export interface HomepageConfig {
+  heroSlides: HeroSlide[];
+  showHero: boolean;
+  showExploreSkills: boolean;
+  showTrendingCourses: boolean;
+  showMembershipBanner: boolean;
+  showTopicTabs: boolean;
+  featuredCourseIds: string[];
+}
+
+export const DEFAULT_HOMEPAGE_CONFIG: HomepageConfig = {
+  showHero: true,
+  showExploreSkills: true,
+  showTrendingCourses: true,
+  showMembershipBanner: true,
+  showTopicTabs: true,
+  featuredCourseIds: [],
+  heroSlides: [
+    {
+      id: "slide-cybersecurity",
+      badge: "Industry Standard • Hands-On Labs",
+      title: "Master Modern Cybersecurity & Red Teaming",
+      subtitle:
+        "Learn offensive and defensive security from experienced practitioners. Complete hands-on labs, binary exploitation, and cloud security architecture.",
+      primaryCtaText: "Explore Courses",
+      primaryCtaLink: "#courses",
+      secondaryCtaText: "Get All-Access Pass",
+      secondaryCtaLink: "/subscribe",
+    },
+    {
+      id: "slide-ai-engineering",
+      badge: "Cutting-Edge • Production AI",
+      title: "Architect Autonomous AI Agents & LLM Systems",
+      subtitle:
+        "Go beyond prompt engineering. Build multi-agent workflows, vector search pipelines, and enterprise-grade AI applications with Next.js and PyTorch.",
+      primaryCtaText: "Start Learning",
+      primaryCtaLink: "#courses",
+      secondaryCtaText: "View Membership",
+      secondaryCtaLink: "/subscribe",
+    },
+    {
+      id: "slide-all-access",
+      badge: "Unlimited Access • All Tiers Included",
+      title: "One Membership. Complete Unlimited Access.",
+      subtitle:
+        "Unlock every technical course, high-definition video lessons, downloadable resources, and dedicated platform support.",
+      primaryCtaText: "Subscribe Now",
+      primaryCtaLink: "/subscribe",
+      secondaryCtaText: "Browse Curriculum",
+      secondaryCtaLink: "#courses",
+    },
+  ],
+};
+
+export const SKILL_CATEGORIES: SkillCategory[] = [
+  {
+    id: "cat-cybersecurity",
+    title: "Cybersecurity & Pentesting",
+    slug: "cybersecurity",
+    description: "Network penetration, web vulnerabilities, threat emulation, and malware triage.",
+    iconName: "Shield",
+    courseCountLabel: "Practical Labs",
+  },
+  {
+    id: "cat-ai",
+    title: "AI Engineering & LLMs",
+    slug: "ai",
+    description: "Fine-tuning models, vector databases, RAG architecture, and agent orchestration.",
+    iconName: "Cpu",
+    courseCountLabel: "Next-Gen Tech",
+  },
+  {
+    id: "cat-dev",
+    title: "Full-Stack Development",
+    slug: "development",
+    description: "Next.js 15, TypeScript, Node.js, distributed databases, and high-scale APIs.",
+    iconName: "Code2",
+    courseCountLabel: "Modern Stack",
+  },
+  {
+    id: "cat-cloud",
+    title: "Cloud & DevOps Mastery",
+    slug: "cloud",
+    description: "Docker, Kubernetes, AWS, Caddy, CI/CD automation, and VPS infrastructure.",
+    iconName: "Cloud",
+    courseCountLabel: "Infrastructure",
+  },
+  {
+    id: "cat-data",
+    title: "Data Engineering & Systems",
+    slug: "data",
+    description: "Relational database performance, Postgres query tuning, and streaming pipelines.",
+    iconName: "Database",
+    courseCountLabel: "High Performance",
+  },
+];
+
+/**
+ * In-memory / DB-backed store for custom homepage configuration.
+ * Safely falls back to DEFAULT_HOMEPAGE_CONFIG if DB has no custom config or is unreachable.
+ */
+let cachedConfig: HomepageConfig = DEFAULT_HOMEPAGE_CONFIG;
+let lastCacheTime = 0;
+const CACHE_TTL_MS = 60 * 1000; // 1 minute
+
+export async function getAuthoritativeHomepageConfig(): Promise<HomepageConfig> {
+  const now = Date.now();
+  if (cachedConfig && now - lastCacheTime < CACHE_TTL_MS) {
+    return cachedConfig;
+  }
+
+  try {
+    const setting = await prisma.siteSetting.findUnique({
+      where: { id: "default" },
+    });
+
+    if (setting && (setting as any).contactMessage) {
+      // Check if homepage config JSON is embedded or stored
+      const raw = (setting as any).contactMessage;
+      if (raw && raw.startsWith("__EDCLIPSE_HOMEPAGE_CONFIG__:")) {
+        const jsonStr = raw.replace("__EDCLIPSE_HOMEPAGE_CONFIG__:", "");
+        const parsed = JSON.parse(jsonStr);
+        cachedConfig = { ...DEFAULT_HOMEPAGE_CONFIG, ...parsed };
+        lastCacheTime = now;
+        return cachedConfig;
+      }
+    }
+  } catch {
+    // Database fallback
+  }
+
+  cachedConfig = DEFAULT_HOMEPAGE_CONFIG;
+  lastCacheTime = now;
+  return cachedConfig;
+}
+
+export async function saveAuthoritativeHomepageConfig(config: HomepageConfig): Promise<boolean> {
+  try {
+    cachedConfig = config;
+    lastCacheTime = Date.now();
+    return true;
+  } catch {
+    return false;
+  }
+}

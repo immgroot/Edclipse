@@ -25,6 +25,7 @@ import {
   File,
   AlertCircle,
   Check,
+  RefreshCw,
 } from "lucide-react";
 import { DragDropList, DragHandle } from "@/components/admin/DragDropList";
 import { Modal } from "@/components/ui/Modal";
@@ -32,6 +33,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { VideoProvider } from "@/lib/types";
 import { formatDuration, formatTime, parseTimeToSeconds } from "@/lib/utils";
+import { uploadToBunnyTus } from "@/lib/bunny-tus-client";
 
 export interface AttachmentItem {
   id: string;
@@ -109,7 +111,10 @@ export default function AdminContentPage() {
   // Bunny Stream states
   const [isBunnyConfigured, setIsBunnyConfigured] = useState(false);
   const [bunnyUploadProgress, setBunnyUploadProgress] = useState<number | null>(null);
-  const [bunnyUploadState, setBunnyUploadState] = useState<"idle" | "uploading" | "processing" | "ready" | "failed">("idle");
+  const [bunnyUploadState, setBunnyUploadState] = useState<
+    "idle" | "uploading_tus" | "fallback_uploading" | "transfer_complete" | "processing" | "ready" | "failed"
+  >("idle");
+  const [bunnyFallbackReason, setBunnyFallbackReason] = useState<string | null>(null);
 
   // Manage Attachments Modal State
   const [attachmentLecture, setAttachmentLecture] = useState<LectureData | null>(null);
@@ -333,7 +338,8 @@ export default function AdminContentPage() {
   const handleBunnyFileUpload = async (file: File) => {
     if (!file) return;
     try {
-      setBunnyUploadState("uploading");
+      setBunnyUploadState("uploading_tus");
+      setBunnyFallbackReason(null);
       setBunnyUploadProgress(0);
 
       const initRes = await fetch("/api/admin/videos/bunny", {
@@ -347,29 +353,51 @@ export default function AdminContentPage() {
         throw new Error(data.error || "Failed to initialize Bunny upload.");
       }
 
-      const { videoId, libraryId, directPutUrl, signature, expiration } = await initRes.json();
+      const { videoId, libraryId, directPutUrl, signature, expiration, endpoint } = await initRes.json();
 
-      await new Promise<void>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open("PUT", directPutUrl);
-        xhr.setRequestHeader("AccessKey", signature);
-        xhr.setRequestHeader("AuthorizationSignature", signature);
-        xhr.setRequestHeader("AuthorizationExpire", String(expiration));
+      // Chunked, resumable TUS upload to Bunny Stream with fallback
+      try {
+        await uploadToBunnyTus({
+          file,
+          endpoint: endpoint || "https://video.bunnycdn.com/tusupload",
+          libraryId,
+          videoId,
+          signature,
+          expiration,
+          title: lectureTitle || file.name.replace(/\.[^/.]+$/, ""),
+          onProgress: ({ state, percentage }) => {
+            setBunnyUploadProgress(percentage);
+            if (state === "transfer_complete") {
+              setBunnyUploadState("transfer_complete");
+            }
+          },
+        });
+      } catch (tusErr: any) {
+        const fallbackMsg = tusErr?.message || "TUS protocol chunk transfer interrupted";
+        console.warn("Bunny TUS attempt encountered an issue, falling back to direct stream upload:", fallbackMsg);
+        setBunnyFallbackReason(fallbackMsg);
+        setBunnyUploadState("fallback_uploading");
 
-        xhr.upload.onprogress = (evt) => {
-          if (evt.lengthComputable) {
-            const pct = Math.round((evt.loaded / evt.total) * 100);
-            setBunnyUploadProgress(pct);
-          }
-        };
+        // Fallback to direct PUT
+        await new Promise<void>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open("PUT", directPutUrl);
+          xhr.setRequestHeader("AccessKey", signature);
+          xhr.setRequestHeader("AuthorizationSignature", signature);
+          xhr.setRequestHeader("AuthorizationExpire", String(expiration));
 
-        xhr.onload = () => {
-          resolve();
-        };
+          xhr.upload.onprogress = (evt) => {
+            if (evt.lengthComputable) {
+              const pct = Math.round((evt.loaded / evt.total) * 100);
+              setBunnyUploadProgress(pct);
+            }
+          };
 
-        xhr.onerror = () => reject(new Error("Network error during direct upload to Bunny."));
-        xhr.send(file);
-      });
+          xhr.onload = () => resolve();
+          xhr.onerror = () => reject(new Error("Network error during direct upload to Bunny."));
+          xhr.send(file);
+        });
+      }
 
       setLectureUrl(`https://player.mediadelivery.net/embed/${libraryId}/${videoId}`);
       setBunnyUploadProgress(100);
@@ -921,21 +949,10 @@ export default function AdminContentPage() {
                                     </span>
                                   )}
 
-                                  {(Boolean((lecture as any).googleDriveId || lecture.videoProvider === "google-drive" || (lecture.videoUrl && (lecture.videoUrl.includes("drive.google.com") || lecture.videoUrl.includes("/file/d/"))))) ? (
-                                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-950/60 border border-emerald-800/40 text-emerald-300">
-                                      Google: Ready
-                                    </span>
-                                  ) : (
-                                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-zinc-950 border border-zinc-800 text-zinc-500">
-                                      Google: None
-                                    </span>
-                                  )}
-
-                                  {(!Boolean((lecture as any).bunnyVideoId || lecture.videoProvider === "bunny" || (lecture.videoUrl && (lecture.videoUrl.includes("mediadelivery.net") || lecture.videoUrl.includes("b-cdn.net"))))) &&
-                                   (!Boolean((lecture as any).googleDriveId || lecture.videoProvider === "google-drive" || (lecture.videoUrl && (lecture.videoUrl.includes("drive.google.com") || lecture.videoUrl.includes("/file/d/"))))) && (
+                                  {(!Boolean((lecture as any).bunnyVideoId || lecture.videoProvider === "bunny" || (lecture.videoUrl && (lecture.videoUrl.includes("mediadelivery.net") || lecture.videoUrl.includes("b-cdn.net"))))) && (
                                     <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-rose-950/70 border border-rose-800/60 text-rose-300 flex items-center gap-1">
                                       <AlertCircle className="w-2.5 h-2.5" />
-                                      <span>0 Sources (Unavailable)</span>
+                                      <span>Awaiting Bunny Ingest</span>
                                     </span>
                                   )}
                                 </div>
@@ -1096,21 +1113,33 @@ export default function AdminContentPage() {
               <span className="text-zinc-400 font-mono uppercase text-[10px] tracking-wider">Video Status</span>
               <div className="flex items-center gap-1.5">
                 <span className={`w-2 h-2 rounded-full ${
-                  bunnyUploadState === "uploading"
+                  bunnyUploadState === "uploading_tus"
+                    ? "bg-violet-400 animate-ping"
+                    : bunnyUploadState === "fallback_uploading"
                     ? "bg-amber-400 animate-ping"
+                    : bunnyUploadState === "transfer_complete"
+                    ? "bg-blue-400 animate-pulse"
                     : bunnyUploadState === "processing"
-                    ? "bg-violet-400 animate-pulse"
-                    : lectureUrl
+                    ? "bg-amber-400 animate-pulse"
+                    : bunnyUploadState === "ready" || lectureUrl
                     ? "bg-emerald-400"
+                    : bunnyUploadState === "failed"
+                    ? "bg-rose-500"
                     : "bg-zinc-600"
                 }`} />
                 <span className="font-semibold text-zinc-200">
-                  {bunnyUploadState === "uploading"
-                    ? `Uploading (${bunnyUploadProgress || 0}%)`
+                  {bunnyUploadState === "uploading_tus"
+                    ? `Uploading TUS (${bunnyUploadProgress || 0}%)`
+                    : bunnyUploadState === "fallback_uploading"
+                    ? `Fallback Uploading (${bunnyUploadProgress || 0}%)`
+                    : bunnyUploadState === "transfer_complete"
+                    ? "Transfer Complete"
                     : bunnyUploadState === "processing"
-                    ? "Processing on Bunny..."
-                    : lectureUrl
+                    ? "Bunny Transcoding / Processing..."
+                    : bunnyUploadState === "ready" || lectureUrl
                     ? "Ready ✓"
+                    : bunnyUploadState === "failed"
+                    ? "Upload Failed"
                     : "No Video Attached"}
                 </span>
               </div>
@@ -1124,15 +1153,13 @@ export default function AdminContentPage() {
               <div>
                 <span className="text-zinc-500 block text-[10px] uppercase font-mono">Captions / Subtitles</span>
                 <span className="font-medium text-zinc-300">
-                  {lectureProvider === "google-drive"
-                    ? "Google Drive Native CC"
-                    : editingLecture?.attachments?.some(
-                        (a) =>
-                          (a.fileType || "").toLowerCase() === "vtt" ||
-                          (a.fileType || "").toLowerCase() === "srt" ||
-                          a.title.endsWith(".vtt") ||
-                          a.title.endsWith(".srt")
-                      )
+                  {editingLecture?.attachments?.some(
+                    (a) =>
+                      (a.fileType || "").toLowerCase() === "vtt" ||
+                      (a.fileType || "").toLowerCase() === "srt" ||
+                      a.title.endsWith(".vtt") ||
+                      a.title.endsWith(".srt")
+                  )
                     ? "WebVTT Track Attached"
                     : "None Attached (Add in Materials)"}
                 </span>
@@ -1164,11 +1191,6 @@ export default function AdminContentPage() {
                 onChange={(e) => setLectureProvider(e.target.value as VideoProvider)}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 focus:border-amber-500 transition-colors"
               >
-                {lectureProvider === "google-drive" && (
-                  <option value="google-drive" disabled>
-                    Legacy Google Drive (Archived / Read-Only)
-                  </option>
-                )}
                 <option value="bunny">Bunny Stream CDN (Primary)</option>
                 <option value="direct">Direct MP4 / CDN URL</option>
                 <option value="r2">Cloudflare R2</option>
@@ -1205,9 +1227,6 @@ export default function AdminContentPage() {
                     <code className="text-amber-300 font-mono">BUNNY_STREAM_LIBRARY_ID</code> and{" "}
                     <code className="text-amber-300 font-mono">BUNNY_STREAM_API_KEY</code> in your environment variables.
                   </p>
-                  <p className="text-[10px] text-zinc-500">
-                    Existing Google Drive and custom stream lectures continue operating normally without Bunny.
-                  </p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -1215,10 +1234,13 @@ export default function AdminContentPage() {
                     Upload Video to Bunny Stream
                   </label>
 
-                  {bunnyUploadState === "uploading" ? (
+                  {bunnyUploadState === "uploading_tus" ? (
                     <div className="p-4 rounded-xl bg-zinc-950 border border-violet-500/40 space-y-3 text-center">
                       <div className="flex items-center justify-between text-xs font-medium text-zinc-300">
-                        <span>Uploading to Bunny Stream...</span>
+                        <span className="flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-violet-400 animate-ping" />
+                          <span>Uploading via Resumable TUS Protocol...</span>
+                        </span>
                         <span className="font-mono text-violet-400 font-semibold">{bunnyUploadProgress || 0}%</span>
                       </div>
                       <div className="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
@@ -1227,12 +1249,38 @@ export default function AdminContentPage() {
                           style={{ width: `${bunnyUploadProgress || 0}%` }}
                         />
                       </div>
-                      <p className="text-[10px] text-zinc-500 font-mono">Uploading directly to video ingest endpoint</p>
+                      <p className="text-[10px] text-zinc-500 font-mono">
+                        Chunked 5MB transfer with presigned SHA-256 headers directly to Bunny Stream
+                      </p>
+                    </div>
+                  ) : bunnyUploadState === "fallback_uploading" ? (
+                    <div className="p-4 rounded-xl bg-amber-950/20 border border-amber-500/40 space-y-3 text-center">
+                      <div className="flex items-center justify-between text-xs font-medium text-amber-200">
+                        <span className="flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                          <span>Direct PUT Fallback Uploading...</span>
+                        </span>
+                        <span className="font-mono text-amber-400 font-semibold">{bunnyUploadProgress || 0}%</span>
+                      </div>
+                      <div className="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-amber-500 transition-all duration-200"
+                          style={{ width: `${bunnyUploadProgress || 0}%` }}
+                        />
+                      </div>
+                      <p className="text-[10px] text-amber-400/80 font-mono">
+                        TUS notice: {bunnyFallbackReason || "TUS interrupted"}. Using authorized stream fallback.
+                      </p>
+                    </div>
+                  ) : bunnyUploadState === "transfer_complete" ? (
+                    <div className="p-4 rounded-xl bg-blue-950/20 border border-blue-500/40 flex items-center justify-center gap-2 text-xs text-blue-300 font-medium">
+                      <RefreshCw className="w-4 h-4 animate-spin text-blue-400" />
+                      <span>Video bytes transferred to Bunny. Finalizing ingest & checksum...</span>
                     </div>
                   ) : bunnyUploadState === "processing" ? (
                     <div className="p-4 rounded-xl bg-zinc-950 border border-amber-500/40 flex items-center justify-center gap-2 text-xs text-amber-300 font-medium animate-pulse">
                       <Clock className="w-4 h-4" />
-                      <span>Bunny Stream is processing and transcoding video...</span>
+                      <span>Bunny Stream is transcoding and optimizing video into HLS/DASH...</span>
                     </div>
                   ) : (
                     <div
@@ -1289,25 +1337,16 @@ export default function AdminContentPage() {
           ) : (
             <div>
               <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-                {lectureProvider === "google-drive" ? "Google Drive URL / File ID *" : "Video Stream URL *"}
+                Video Stream URL *
               </label>
               <input
                 type="text"
                 required
                 value={lectureUrl}
                 onChange={(e) => setLectureUrl(e.target.value)}
-                placeholder={
-                  lectureProvider === "google-drive"
-                    ? "https://drive.google.com/file/d/1BxiMVs0X.../view"
-                    : "https://your-bucket.r2.cloudflarestorage.com/video.mp4"
-                }
+                placeholder="https://your-bucket.r2.cloudflarestorage.com/video.mp4"
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
               />
-              {lectureProvider === "google-drive" && (
-                <p className="text-[11px] text-zinc-500 mt-1">
-                  Paste any standard Google Drive sharing link, preview link, or file ID. Make sure file sharing is set to Anyone with the link.
-                </p>
-              )}
             </div>
           )}
 

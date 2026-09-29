@@ -57,6 +57,7 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
       items: [
         { href: "/admin/courses", label: "Courses", icon: BookOpen },
         { href: "/admin/content", label: "Curriculum Content", icon: FolderTree },
+        { href: "/admin/homepage", label: "Homepage Editor", icon: Eye },
         { href: "/admin/faq", label: "FAQ / Help Center", icon: HelpCircle },
       ],
     },

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser } from "@/lib/auth-server";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
+import { sendNewTicketNotificationEmail } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -132,6 +133,21 @@ export async function POST(req: Request) {
         },
         { status: 409 }
       );
+    }
+
+    // Notify official support desk (failure never rolls back DB record)
+    try {
+      await sendNewTicketNotificationEmail({
+        ticketId: result.conversation!.id,
+        ticketNumber: (result.conversation as any).ticketNumber || result.conversation!.id.slice(-6).toUpperCase(),
+        studentName: user.name || "Student",
+        studentEmail: user.email,
+        subject: result.conversation!.subject,
+        category: result.conversation!.category || "General",
+        message: message.trim(),
+      });
+    } catch (emailErr) {
+      console.error("[Support Ticket Email] Failed to notify support desk:", emailErr);
     }
 
     return NextResponse.json({

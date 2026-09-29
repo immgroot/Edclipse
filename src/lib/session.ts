@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { prisma } from "@/lib/db";
+import { getTrustedClientIp, resolveGeoLocation, formatCountryName } from "@/lib/geoip";
 
 export interface DeviceMetadata {
   browserFamily: string;
@@ -17,41 +18,25 @@ export interface DeviceMetadata {
  */
 export function getCountryName(countryCode?: string | null): string {
   if (!countryCode) return "Unknown location";
-  const code = countryCode.trim().toUpperCase();
-  if (code === "LOCALHOST" || code === "DEV" || code === "XX") return "Local Development";
-
-  try {
-    const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
-    return regionNames.of(code) || code;
-  } catch {
-    return code;
-  }
+  const formatted = formatCountryName(countryCode);
+  return formatted === "Unknown" ? "Unknown location" : formatted;
 }
 
 /**
  * Parses request headers and User-Agent to extract privacy-safe device and country metadata.
- * Does NOT call external geolocation APIs or collect invasive fingerprints.
+ * Uses trusted server-side GeoIP abstraction.
  */
 export function parseDeviceMetadata(req: Request): DeviceMetadata {
   const ua = req.headers.get("user-agent") || "";
-  const countryCode =
-    req.headers.get("x-vercel-ip-country") ||
-    req.headers.get("cf-ipcountry") ||
-    req.headers.get("x-country-code") ||
-    null;
-
-  const rawCity =
-    req.headers.get("x-vercel-ip-city") ||
-    req.headers.get("cf-ipcity") ||
-    req.headers.get("x-city") ||
-    null;
-  const city = rawCity ? decodeURIComponent(rawCity).trim() : null;
-
-  const countryName = getCountryName(countryCode);
-
-  // Safe client IP for security audit only (never displayed to students)
-  const forwardedFor = req.headers.get("x-forwarded-for");
-  const ipAddress = forwardedFor ? forwardedFor.split(",")[0].trim() : req.headers.get("x-real-ip") || null;
+  
+  // Safe client IP extraction from reverse proxy (Caddy X-Real-IP)
+  const ipAddress = getTrustedClientIp(req);
+  
+  // Authoritative server-side GeoIP lookup
+  const geo = resolveGeoLocation(ipAddress);
+  const countryCode = geo.countryCode;
+  const city = geo.city;
+  const countryName = geo.countryName || getCountryName(countryCode);
 
   // Browser Family Detection
   let browserFamily = "Browser";

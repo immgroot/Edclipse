@@ -125,13 +125,12 @@ export function LearnPlayerClient({
     }
   }, [currentLecture]);
 
-  // Dynamic player options based on authoritative lecture provider availability
+  // Authoritative player engine availability: Bunny Stream is exclusive video provider
   const providerAvailability = useMemo(() => {
     if (!currentLecture) {
       return {
         hasBunny: false,
-        hasGoogle: false,
-        effectiveEngine: "google-embed" as PlayerEngineType,
+        effectiveEngine: "bunny-embed" as PlayerEngineType,
         options: [] as Array<{ id: PlayerEngineType; label: string; available: boolean }>,
         isPlayable: false,
       };
@@ -141,28 +140,21 @@ export function LearnPlayerClient({
       currentLecture.hasBunnySource ??
       (currentLecture.videoProvider === "bunny" ||
         currentLecture.bunnyVideoId ||
-        (currentLecture.videoMetadata && currentLecture.videoMetadata.includes("bunny")))
-    );
-
-    const hasGoogle = Boolean(
-      currentLecture.hasGoogleSource ??
-      (currentLecture.videoProvider === "google-drive" ||
-        currentLecture.googleDriveId ||
+        (currentLecture.videoMetadata && currentLecture.videoMetadata.includes("bunny")) ||
         (currentLecture.videoUrl &&
-          (currentLecture.videoUrl.includes("drive.google.com") ||
-            currentLecture.videoUrl.includes("/file/d/"))))
+          (currentLecture.videoUrl.includes("mediadelivery.net") ||
+            currentLecture.videoUrl.includes("b-cdn.net"))))
     );
 
     const options: Array<{ id: PlayerEngineType; label: string; available: boolean }> = [
-      { id: "bunny-embed", label: "Bunny Stream (Primary)", available: true },
+      { id: "bunny-embed", label: "Bunny Stream", available: hasBunny },
     ];
 
     return {
       hasBunny,
-      hasGoogle,
       effectiveEngine: "bunny-embed" as PlayerEngineType,
       options,
-      isPlayable: true,
+      isPlayable: hasBunny,
     };
   }, [currentLecture]);
 

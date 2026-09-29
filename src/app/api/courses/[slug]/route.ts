@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, checkCourseEntitlement } from "@/lib/auth-server";
 import { resolveCourseAccess } from "@/lib/course-access-resolver";
-import { extractGoogleDriveId, extractBunnyVideoId } from "@/lib/video-providers";
+import { extractBunnyVideoId } from "@/lib/video-providers";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -133,10 +133,7 @@ export async function GET(
         let maskedEmbedUrl = "";
         let safeAttachments: any[] = [];
 
-        // Detect authoritative video source availability
-        const gId = (lecture as any).googleDriveId || extractGoogleDriveId(lecture.videoUrl);
-        const hasGoogleSource = Boolean(gId || (lecture.videoProvider === "google-drive" && lecture.videoUrl));
-
+        // Detect authoritative video source availability (Bunny Stream exclusive)
         let bId = (lecture as any).bunnyVideoId;
         if (!bId && lecture.videoProvider === "bunny") {
           const extracted = extractBunnyVideoId(lecture.videoUrl);
@@ -149,19 +146,12 @@ export async function GET(
           } catch {}
         }
         const hasBunnySource = Boolean(bId);
-
-        let defaultProvider: "bunny-embed" | "google-embed" | null = null;
-        if (hasBunnySource) {
-          defaultProvider = "bunny-embed";
-        } else if (hasGoogleSource) {
-          defaultProvider = "google-embed";
-        }
+        const defaultProvider: "bunny-embed" | null = hasBunnySource ? "bunny-embed" : null;
 
         if (isEnrolled) {
-          const isGoogleDriveOrDirect =
-            lecture.videoProvider === "google-drive" || lecture.videoProvider === "direct";
+          const isDirectStream = lecture.videoProvider === "direct";
           maskedVideoUrl =
-            !isPlatformStaffRole(user.role) && isGoogleDriveOrDirect
+            !isPlatformStaffRole(user.role) && isDirectStream
               ? `/api/video/${lecture.id}`
               : lecture.videoUrl;
           maskedEmbedUrl = `/api/embed/${lecture.id}`;
@@ -182,10 +172,10 @@ export async function GET(
           embedUrl: maskedEmbedUrl,
           videoMetadata: isEnrolled ? lecture.videoMetadata : null,
           hasBunnySource,
-          hasGoogleSource,
+          hasGoogleSource: false,
           defaultProvider,
           bunnyVideoId: bId || null,
-          googleDriveId: gId || null,
+          googleDriveId: null,
           duration: lecture.duration,
           sortOrder: lecture.sortOrder,
           status: lecture.status,

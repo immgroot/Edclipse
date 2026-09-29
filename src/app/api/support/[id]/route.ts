@@ -4,6 +4,10 @@ import { requireActiveUser } from "@/lib/auth-server";
 import { isPlatformStaffRole } from "@/lib/types";
 import { hasPlatformPermission } from "@/lib/permissions/service";
 import { syncTicketAttachmentsPurgeSchedule } from "@/lib/support-attachments";
+import {
+  sendStudentTicketReplyNotificationEmail,
+  sendStaffTicketReplyNotificationEmail,
+} from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -216,6 +220,39 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
         createdAt: true,
       },
     });
+
+    // Multi-channel notifications via Resend (failure never rolls back DB message)
+    if (isAuthor) {
+      try {
+        await sendStudentTicketReplyNotificationEmail({
+          ticketId: id,
+          ticketNumber: (conversation as any).ticketNumber || id.slice(-6).toUpperCase(),
+          studentName: user.name || "Student",
+          message: (content || "New attachment added").trim(),
+        });
+      } catch (emailErr) {
+        console.error("[Student Reply Email] Failed to notify support desk:", emailErr);
+      }
+    } else {
+      try {
+        const student = await prisma.user.findUnique({
+          where: { id: conversation.userId },
+          select: { name: true, email: true },
+        });
+        if (student?.email) {
+          await sendStaffTicketReplyNotificationEmail({
+            ticketId: id,
+            ticketNumber: (conversation as any).ticketNumber || id.slice(-6).toUpperCase(),
+            studentName: student.name || "Student",
+            studentEmail: student.email,
+            staffName: user.name || "Support Specialist",
+            message: (content || "New attachment added").trim(),
+          });
+        }
+      } catch (emailErr) {
+        console.error("[Staff Reply Email] Failed to notify student:", emailErr);
+      }
+    }
 
     return NextResponse.json({
       success: true,

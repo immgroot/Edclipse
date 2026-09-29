@@ -12,12 +12,8 @@ export interface ResolvedVideoSource {
 }
 
 /**
- * Extracts a Google Drive File ID from various link formats:
- * - https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs/view?usp=sharing
- * - https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs/preview
- * - https://drive.google.com/open?id=1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs
- * - https://drive.google.com/uc?id=1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs
- * - Plain ID: 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs
+ * Helper to extract Google Drive File ID for lecture attachments and document viewer only.
+ * NOT for active course video streaming (Bunny Stream is exclusive video provider).
  */
 export function extractGoogleDriveId(urlOrId: string): string | null {
   if (!urlOrId) return null;
@@ -110,44 +106,11 @@ export function resolveVideoSource(
 
   switch (provider) {
     case "google-drive": {
-      if (url.startsWith("/api/embed")) {
-        return {
-          provider,
-          isEmbed: true,
-          embedUrl: url,
-          streamUrl: url.replace("/api/embed/", "/api/video/"),
-          isValid: true,
-          posterUrl: thumbnailUrl || undefined,
-        };
-      }
-      if (url.startsWith("/api/video")) {
-        return {
-          provider,
-          isEmbed: false,
-          embedUrl: url.replace("/api/video/", "/api/embed/"),
-          streamUrl: url,
-          isValid: true,
-          posterUrl: thumbnailUrl || undefined,
-        };
-      }
-
-      const fileId = extractGoogleDriveId(url);
-      if (!fileId) {
-        return {
-          provider,
-          isEmbed: true,
-          isValid: false,
-          errorMessage: "Invalid Google Drive link or ID format. Please verify the URL.",
-          posterUrl: thumbnailUrl || undefined,
-        };
-      }
       return {
         provider,
-        isEmbed: true,
-        fileId,
-        embedUrl: `https://drive.google.com/file/d/${fileId}/preview`,
-        streamUrl: `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t`,
-        isValid: true,
+        isEmbed: false,
+        isValid: false,
+        errorMessage: "Google Drive course video playback has been retired. Bunny Stream is the exclusive course-video provider.",
         posterUrl: thumbnailUrl || undefined,
       };
     }

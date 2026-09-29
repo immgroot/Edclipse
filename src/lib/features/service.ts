@@ -76,9 +76,9 @@ export const DEFAULT_FEATURES = [
   },
   {
     key: "feature.google_player",
-    name: "Google Drive Player Engine",
-    description: "Enables Google Drive native cloud-transcoded video playback.",
-    enabled: true,
+    name: "Google Drive Player Engine (Retired)",
+    description: "Retired legacy provider. Bunny Stream CDN is the exclusive video provider.",
+    enabled: false,
   },
   {
     key: "feature.custom_player",

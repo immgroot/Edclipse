@@ -47,6 +47,8 @@ interface CourseItem {
   totalDuration: number;
   priceMinor?: number;
   currency?: string;
+  pricePKRMinor?: number | null;
+  priceINRMinor?: number | null;
   accessDurationDays?: number;
 }
 
@@ -69,6 +71,8 @@ export default function AdminCoursesPage() {
   const [formTags, setFormTags] = useState("");
   const [formThumbnailUrl, setFormThumbnailUrl] = useState("");
   const [formPriceDollars, setFormPriceDollars] = useState("0.00");
+  const [formPricePKR, setFormPricePKR] = useState("");
+  const [formPriceINR, setFormPriceINR] = useState("");
   const [formAccessDurationDays, setFormAccessDurationDays] = useState(90);
   const [formStatus, setFormStatus] = useState<"DRAFT" | "PUBLISHED" | "ARCHIVED">("PUBLISHED");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -131,6 +135,8 @@ export default function AdminCoursesPage() {
     setSelectedTagIdToAdd("");
     setFormThumbnailUrl("");
     setFormPriceDollars("0.00");
+    setFormPricePKR("");
+    setFormPriceINR("");
     setFormAccessDurationDays(90);
     setFormStatus("PUBLISHED");
     setIsEditorOpen(true);
@@ -149,6 +155,8 @@ export default function AdminCoursesPage() {
     setSelectedTagIdToAdd("");
     setFormThumbnailUrl(course.thumbnailUrl || "");
     setFormPriceDollars(((course.priceMinor || 0) / 100).toFixed(2));
+    setFormPricePKR(course.pricePKRMinor ? (course.pricePKRMinor / 100).toFixed(0) : "");
+    setFormPriceINR(course.priceINRMinor ? (course.priceINRMinor / 100).toFixed(0) : "");
     setFormAccessDurationDays(course.accessDurationDays || 90);
     setFormStatus(course.status);
     setIsEditorOpen(true);
@@ -269,6 +277,8 @@ export default function AdminCoursesPage() {
           tags: formTags.trim() || null,
           thumbnailUrl: formThumbnailUrl.trim() || null,
           priceMinor: Math.round(parseFloat(formPriceDollars || "0") * 100),
+          pricePKRMinor: formPricePKR.trim() ? Math.round(parseFloat(formPricePKR.trim()) * 100) : null,
+          priceINRMinor: formPriceINR.trim() ? Math.round(parseFloat(formPriceINR.trim()) * 100) : null,
           accessDurationDays: Number(formAccessDurationDays) || 90,
           status: formStatus,
         }),
@@ -708,6 +718,61 @@ export default function AdminCoursesPage() {
               <span className="text-[10px] text-zinc-500 mt-0.5 block">
                 Default: 90 days access from enrollment.
               </span>
+            </div>
+          </div>
+
+          {/* Regional Price Overrides */}
+          <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-zinc-200 uppercase tracking-wider">
+                Regional Price Overrides (Optional)
+              </span>
+              <span className="text-[10px] text-zinc-500">
+                Fallback: USD default price
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1">
+                  Pakistan Price (PKR Rs)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2.5 text-xs text-zinc-500 font-mono">Rs</span>
+                  <input
+                    type="number"
+                    step="1"
+                    min="0"
+                    value={formPricePKR}
+                    onChange={(e) => setFormPricePKR(e.target.value)}
+                    placeholder="e.g. 2500"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-9 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 transition-colors"
+                  />
+                </div>
+                <span className="text-[10px] text-zinc-500 mt-0.5 block">
+                  Leave blank to use default USD price.
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1">
+                  India Price (INR ₹)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2.5 text-xs text-zinc-500 font-mono">₹</span>
+                  <input
+                    type="number"
+                    step="1"
+                    min="0"
+                    value={formPriceINR}
+                    onChange={(e) => setFormPriceINR(e.target.value)}
+                    placeholder="e.g. 999"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-8 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 transition-colors"
+                  />
+                </div>
+                <span className="text-[10px] text-zinc-500 mt-0.5 block">
+                  Leave blank to use default USD price.
+                </span>
+              </div>
             </div>
           </div>
 

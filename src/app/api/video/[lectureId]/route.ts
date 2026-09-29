@@ -2,7 +2,6 @@ import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, checkLectureEntitlement } from "@/lib/auth-server";
-import { extractGoogleDriveId } from "@/lib/video-providers";
 
 export const dynamic = "force-dynamic";
 
@@ -77,11 +76,7 @@ export async function GET(
         const meta = JSON.parse(lecture.videoMetadata);
         if (meta.qualities && meta.qualities[requestedQuality]) {
           sourceUrl = meta.qualities[requestedQuality];
-          if (sourceUrl.includes("drive.google.com")) {
-            effectiveProvider = "google-drive";
-          } else {
-            effectiveProvider = "direct";
-          }
+          effectiveProvider = "direct";
         }
       } catch {
         // Fallback to primary sourceUrl
@@ -92,13 +87,12 @@ export async function GET(
       return NextResponse.json({ error: "No video configured" }, { status: 404 });
     }
 
-    // 1. Google Drive resolution
-    if (effectiveProvider === "google-drive") {
-      const fileId = extractGoogleDriveId(sourceUrl);
-      if (!fileId) {
-        return NextResponse.json({ error: "Invalid Google Drive video configuration" }, { status: 400 });
-      }
-      sourceUrl = `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t`;
+    // Google Drive course video playback has been completely retired
+    if (effectiveProvider === "google-drive" || sourceUrl.includes("drive.google.com")) {
+      return NextResponse.json(
+        { error: "Google Drive course video playback has been retired. Bunny Stream is the exclusive course-video provider." },
+        { status: 410 }
+      );
     }
 
     // 2. Prepare request with client's Range header for video seeking

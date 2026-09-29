@@ -59,6 +59,11 @@ export async function GET() {
         courseTags: course.courseTags.map((ct) => ct.tag),
         status: course.status,
         sortOrder: course.sortOrder,
+        priceMinor: course.priceMinor,
+        currency: course.currency,
+        pricePKRMinor: course.pricePKRMinor,
+        priceINRMinor: course.priceINRMinor,
+        accessDurationDays: course.accessDurationDays,
         createdAt: course.createdAt.toISOString(),
         updatedAt: course.updatedAt.toISOString(),
         sectionsCount: course.sections.length,
@@ -91,6 +96,8 @@ export async function POST(req: Request) {
       thumbnailUrl,
       status,
       priceMinor = 0,
+      pricePKRMinor = null,
+      priceINRMinor = null,
       accessDurationDays = 90,
     } = body;
 
@@ -122,6 +129,8 @@ export async function POST(req: Request) {
         status: status || "PUBLISHED",
         sortOrder: count + 1,
         priceMinor: Number(priceMinor) || 0,
+        pricePKRMinor: pricePKRMinor !== null && pricePKRMinor !== undefined && Number(pricePKRMinor) > 0 ? Math.round(Number(pricePKRMinor)) : null,
+        priceINRMinor: priceINRMinor !== null && priceINRMinor !== undefined && Number(priceINRMinor) > 0 ? Math.round(Number(priceINRMinor)) : null,
         accessDurationDays: Number(accessDurationDays) || 90,
       },
     });

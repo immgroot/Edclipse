@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { generateOrderNumber } from "@/lib/order-utils";
+import { resolveItemPriceForRegion } from "@/lib/payments/regional";
 
 export interface PurchaseOfferResult {
   success: boolean;
@@ -373,6 +374,7 @@ export async function purchaseTierWithWallet(
       name: true,
       status: true,
       walletBalanceMinor: true,
+      pricingRegion: true,
     },
   });
 
@@ -414,14 +416,22 @@ export async function purchaseTierWithWallet(
     };
   }
 
-  // 4. Wallet Balance Check
-  const requiredMinor = tier.priceMinor;
+  // 4. Server-Authoritative Price Resolution & Wallet Balance Check
+  const priceRes = resolveItemPriceForRegion({
+    pricingRegion: user.pricingRegion || "GLOBAL",
+    basePriceMinor: tier.priceMinor,
+    baseCurrency: tier.currency || "USD",
+    pricePKRMinor: tier.pricePKRMinor,
+    priceINRMinor: tier.priceINRMinor,
+  });
+
+  const requiredMinor = priceRes.effectivePriceMinor;
   if (requiredMinor > 0 && user.walletBalanceMinor < requiredMinor) {
-    const neededDollars = ((requiredMinor - user.walletBalanceMinor) / 100).toFixed(2);
+    const needed = ((requiredMinor - user.walletBalanceMinor) / 100).toFixed(2);
     return {
       success: false,
       code: "INSUFFICIENT_FUNDS",
-      error: `Insufficient wallet balance. You need an additional $${neededDollars} to subscribe.`,
+      error: `Insufficient wallet balance. You need an additional ${priceRes.currencySymbol}${needed} to subscribe.`,
       requiredMinor,
       currentBalanceMinor: user.walletBalanceMinor,
     };
@@ -452,18 +462,20 @@ export async function purchaseTierWithWallet(
           userId: user.id,
           orderNumber: receiptNumber,
           amountMinor: requiredMinor,
-          currency: tier.currency || "USD",
+          currency: priceRes.effectiveCurrency,
+          pricingRegion: priceRes.region,
+          regionalRuleSnapshot: priceRes.ruleApplied,
           purpose: "SUBSCRIPTION_PURCHASE",
           status: "PAID",
           paymentMethod: "WALLET",
           tierId: tier.id,
           offerNameSnapshot: tier.name,
           regularPriceSnapshot: tier.priceMinor,
-          purchasePriceSnapshot: tier.priceMinor,
+          purchasePriceSnapshot: requiredMinor,
           durationDaysSnapshot: durationDays,
           allowanceSnapshot: totalAllowance,
           loyaltyBonusSnapshot: 0,
-          notes: `Wallet tier purchase: ${tier.name} (${receiptNumber})`,
+          notes: `Wallet tier purchase: ${tier.name} (${receiptNumber}) [${priceRes.formattedPrice}]`,
           verifiedAt: now,
         },
       });
@@ -474,7 +486,7 @@ export async function purchaseTierWithWallet(
           data: {
             userId: user.id,
             amountMinor: -requiredMinor,
-            currency: tier.currency || "USD",
+            currency: priceRes.effectiveCurrency,
             type: "SUBSCRIPTION_PURCHASE",
             status: "COMPLETED",
             source: "STUDENT_CHECKOUT",
@@ -500,10 +512,10 @@ export async function purchaseTierWithWallet(
           baseAllowanceSnapshot: tier.courseAllowance,
           bonusAllowanceSnapshot: 0,
           totalAllowanceSnapshot: totalAllowance,
-          priceSnapshot: tier.priceMinor,
-          currencySnapshot: tier.currency,
+          priceSnapshot: requiredMinor,
+          currencySnapshot: priceRes.effectiveCurrency,
           source: "PURCHASE",
-          notes: `Activated tier via wallet ($${(requiredMinor / 100).toFixed(2)}) • ${receiptNumber}`,
+          notes: `Activated tier via wallet (${priceRes.formattedPrice}) • ${receiptNumber}`,
         },
       });
 

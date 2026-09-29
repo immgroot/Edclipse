@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { getVerificationUrl, getLoginUrl, getPasswordResetUrl } from "./app-url";
+import { getVerificationUrl, getLoginUrl, getPasswordResetUrl, getAppUrl } from "./app-url";
 
 export interface EmailPayload {
   to: string;
@@ -320,4 +320,179 @@ export async function sendStaffInvitationEmail({
   const text = `${inviterName} has invited you to join Edclipse staff as ${roleDisplay}.\n\nAccept your invitation here:\n${acceptUrl}\n\nThis invitation expires in 48 hours.`;
   return await sendEmail({ to: email, subject, html, text });
 }
+
+const OFFICIAL_SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || "support@edclipse.com";
+
+/**
+ * 8. Public Contact Form Notification Email to Support Desk
+ */
+export async function sendContactFormNotificationEmail({
+  name,
+  email,
+  subject,
+  message,
+}: {
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+}) {
+  const adminUrl = `${getAppUrl()}/admin/support`;
+  const emailSubject = `[Contact Form] ${subject} — from ${name}`;
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; background-color: #09090b; color: #f4f4f5; border-radius: 16px; border: 1px solid #27272a;">
+      <div style="margin-bottom: 20px;">
+        <h1 style="color: #ffffff; font-size: 18px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin: 0;">EDCLIPSE SUPPORT</h1>
+        <p style="color: #a1a1aa; font-size: 12px; margin-top: 4px;">Public Contact Form Submission</p>
+      </div>
+
+      <div style="background-color: #18181b; padding: 20px; border-radius: 12px; border: 1px solid #27272a; margin-bottom: 20px;">
+        <p style="margin: 0 0 8px 0; font-size: 13px; color: #a1a1aa;"><strong>Sender:</strong> <span style="color: #ffffff;">${name}</span> &lt;${email}&gt;</p>
+        <p style="margin: 0 0 16px 0; font-size: 13px; color: #a1a1aa;"><strong>Subject:</strong> <span style="color: #ffffff;">${subject}</span></p>
+        <div style="background-color: #09090b; padding: 16px; border-radius: 8px; border: 1px solid #27272a; font-size: 13px; color: #e4e4e7; white-space: pre-wrap; line-height: 1.6;">${message}</div>
+      </div>
+
+      <div style="text-align: center;">
+        <a href="${adminUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 10px 24px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; display: inline-block;">
+          Open Support Desk
+        </a>
+      </div>
+    </div>
+  `;
+  const text = `New contact form submission from ${name} <${email}>\n\nSubject: ${subject}\n\nMessage:\n${message}\n\nView support desk: ${adminUrl}`;
+  return await sendEmail({ to: OFFICIAL_SUPPORT_EMAIL, subject: emailSubject, html, text });
+}
+
+/**
+ * 9. New Student Support Ticket Notification Email to Support Desk
+ */
+export async function sendNewTicketNotificationEmail({
+  ticketId,
+  ticketNumber,
+  studentName,
+  studentEmail,
+  subject,
+  category,
+  message,
+}: {
+  ticketId: string;
+  ticketNumber: string;
+  studentName: string;
+  studentEmail: string;
+  subject: string;
+  category: string;
+  message: string;
+}) {
+  const adminUrl = `${getAppUrl()}/admin/support`;
+  const emailSubject = `[Ticket #${ticketNumber}] New Ticket: ${subject}`;
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; background-color: #09090b; color: #f4f4f5; border-radius: 16px; border: 1px solid #27272a;">
+      <div style="margin-bottom: 20px;">
+        <h1 style="color: #ffffff; font-size: 18px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin: 0;">EDCLIPSE SUPPORT</h1>
+        <p style="color: #a1a1aa; font-size: 12px; margin-top: 4px;">New Student Support Ticket #${ticketNumber}</p>
+      </div>
+
+      <div style="background-color: #18181b; padding: 20px; border-radius: 12px; border: 1px solid #27272a; margin-bottom: 20px;">
+        <p style="margin: 0 0 8px 0; font-size: 13px; color: #a1a1aa;"><strong>Student:</strong> <span style="color: #ffffff;">${studentName}</span> &lt;${studentEmail}&gt;</p>
+        <p style="margin: 0 0 8px 0; font-size: 13px; color: #a1a1aa;"><strong>Category:</strong> <span style="color: #a78bfa;">${category}</span></p>
+        <p style="margin: 0 0 16px 0; font-size: 13px; color: #a1a1aa;"><strong>Subject:</strong> <span style="color: #ffffff;">${subject}</span></p>
+        <div style="background-color: #09090b; padding: 16px; border-radius: 8px; border: 1px solid #27272a; font-size: 13px; color: #e4e4e7; white-space: pre-wrap; line-height: 1.6;">${message}</div>
+      </div>
+
+      <div style="text-align: center;">
+        <a href="${adminUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 10px 24px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; display: inline-block;">
+          View Ticket in Admin Desk
+        </a>
+      </div>
+    </div>
+  `;
+  const text = `New support ticket #${ticketNumber} created by ${studentName} <${studentEmail}>\n\nCategory: ${category}\nSubject: ${subject}\n\nMessage:\n${message}\n\nView ticket: ${adminUrl}`;
+  return await sendEmail({ to: OFFICIAL_SUPPORT_EMAIL, subject: emailSubject, html, text });
+}
+
+/**
+ * 10. Student Reply Notification to Support Desk
+ */
+export async function sendStudentTicketReplyNotificationEmail({
+  ticketId,
+  ticketNumber,
+  studentName,
+  message,
+}: {
+  ticketId: string;
+  ticketNumber: string;
+  studentName: string;
+  message: string;
+}) {
+  const adminUrl = `${getAppUrl()}/admin/support`;
+  const emailSubject = `[Ticket #${ticketNumber}] New Student Reply from ${studentName}`;
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; background-color: #09090b; color: #f4f4f5; border-radius: 16px; border: 1px solid #27272a;">
+      <h2 style="color: #ffffff; font-size: 16px; font-weight: 700; margin-top: 0;">New Reply on Ticket #${ticketNumber}</h2>
+      <p style="color: #d4d4d8; font-size: 13px;">Student <strong>${studentName}</strong> has sent a new reply:</p>
+      
+      <div style="background-color: #18181b; padding: 16px; border-radius: 8px; border: 1px solid #27272a; font-size: 13px; color: #e4e4e7; margin: 16px 0; white-space: pre-wrap; line-height: 1.6;">
+        ${message}
+      </div>
+
+      <div style="text-align: center; margin-top: 20px;">
+        <a href="${adminUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 10px 24px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; display: inline-block;">
+          Open Support Desk
+        </a>
+      </div>
+    </div>
+  `;
+  const text = `Student ${studentName} replied to ticket #${ticketNumber}:\n\n${message}\n\nView ticket: ${adminUrl}`;
+  return await sendEmail({ to: OFFICIAL_SUPPORT_EMAIL, subject: emailSubject, html, text });
+}
+
+/**
+ * 11. Staff Reply Notification to Student Email
+ */
+export async function sendStaffTicketReplyNotificationEmail({
+  ticketId,
+  ticketNumber,
+  studentName,
+  studentEmail,
+  staffName,
+  message,
+}: {
+  ticketId: string;
+  ticketNumber: string;
+  studentName: string;
+  studentEmail: string;
+  staffName: string;
+  message: string;
+}) {
+  const ticketUrl = `${getAppUrl()}/faq`;
+  const emailSubject = `[Ticket #${ticketNumber}] Update from Edclipse Support`;
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; background-color: #09090b; color: #f4f4f5; border-radius: 16px; border: 1px solid #27272a;">
+      <div style="margin-bottom: 20px;">
+        <h1 style="color: #ffffff; font-size: 18px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin: 0;">EDCLIPSE SUPPORT</h1>
+        <p style="color: #a1a1aa; font-size: 12px; margin-top: 4px;">Update regarding Ticket #${ticketNumber}</p>
+      </div>
+
+      <p style="color: #d4d4d8; font-size: 14px; line-height: 1.6;">Hello ${studentName || "there"},</p>
+      <p style="color: #d4d4d8; font-size: 14px; line-height: 1.6;"><strong>${staffName || "An Edclipse support specialist"}</strong> has replied to your support ticket:</p>
+
+      <div style="background-color: #18181b; padding: 18px; border-radius: 10px; border: 1px solid #27272a; font-size: 13px; color: #e4e4e7; margin: 18px 0; white-space: pre-wrap; line-height: 1.6;">
+        ${message}
+      </div>
+
+      <div style="text-align: center; margin: 24px 0;">
+        <a href="${ticketUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 11px 26px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; display: inline-block;">
+          View Your Ticket & Reply
+        </a>
+      </div>
+
+      <p style="color: #71717a; font-size: 11px; margin-top: 16px;">
+        You can also reply directly via your Edclipse student portal. Please do not attach sensitive credentials in unencrypted channels.
+      </p>
+    </div>
+  `;
+  const text = `Hello ${studentName || "there"},\n\n${staffName || "Edclipse Support"} has replied to your ticket #${ticketNumber}:\n\n${message}\n\nView and reply here:\n${ticketUrl}\n\nEdclipse Support`;
+  return await sendEmail({ to: studentEmail, subject: emailSubject, html, text });
+}
+
 
