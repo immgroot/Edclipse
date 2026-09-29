@@ -10,7 +10,6 @@ import {
   ExternalLink,
   BookOpen,
   Mail,
-  ShieldCheck,
   Headphones,
 } from "lucide-react";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
@@ -55,24 +54,24 @@ export function FloatingSupportWidget() {
     <div ref={panelRef} className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 select-none">
       {/* Quick Action Panel */}
       {isOpen && (
-        <div className="absolute bottom-14 right-0 w-[310px] sm:w-[340px] bg-zinc-900 border border-zinc-700/80 rounded-2xl shadow-2xl overflow-hidden animate-fade-in divide-y divide-zinc-800">
+        <div className="absolute bottom-14 right-0 w-[310px] sm:w-[340px] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 rounded-2xl shadow-2xl overflow-hidden animate-fade-in divide-y divide-zinc-100 dark:divide-zinc-800">
           {/* Header */}
-          <div className="p-4 bg-gradient-to-r from-violet-950/60 to-zinc-900 flex items-center justify-between">
+          <div className="p-4 bg-gradient-to-r from-violet-50 to-white dark:from-violet-950/60 dark:to-zinc-900 flex items-center justify-between border-b border-zinc-100 dark:border-transparent">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-violet-600/20 border border-violet-500/30 flex items-center justify-center text-violet-400">
+              <div className="w-8 h-8 rounded-full bg-violet-100 border border-violet-200 dark:bg-violet-600/20 dark:border-violet-500/30 flex items-center justify-center text-violet-700 dark:text-violet-400">
                 <Headphones className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-zinc-100">
+                <h4 className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
                   {settings.supportDisplayName || "Edclipse Support"}
                 </h4>
-                <p className="text-[10px] text-zinc-400">Student Help Desk</p>
+                <p className="text-[10px] text-zinc-500 dark:text-zinc-400">Student Help Desk</p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="text-zinc-400 hover:text-white p-1 rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
+              className="text-zinc-400 hover:text-zinc-700 dark:hover:text-white p-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               title="Close"
               aria-label="Close"
             >
@@ -81,34 +80,34 @@ export function FloatingSupportWidget() {
           </div>
 
           {/* Honest Availability Notice */}
-          <div className="p-3 bg-zinc-950/50">
-            <p className="text-[11px] text-zinc-400 leading-relaxed bg-zinc-900/80 p-2.5 rounded-lg border border-zinc-800/80">
+          <div className="p-3 bg-zinc-50 dark:bg-zinc-950/50">
+            <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed bg-white dark:bg-zinc-900/80 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800/80 shadow-xs">
               {settings.supportOfflineMessage || "Our support team will reply when available."}
             </p>
           </div>
 
           {/* Quick Actions List */}
-          <div className="p-2 space-y-1 bg-zinc-900">
+          <div className="p-2 space-y-1 bg-white dark:bg-zinc-900">
             {/* 1. Chat with Support */}
             <Link
               href="/support"
               onClick={() => setIsOpen(false)}
-              className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-800/80 text-zinc-200 transition-colors group"
+              className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200 transition-colors group"
             >
               <div className="flex items-center gap-3">
-                <div className="w-7 h-7 rounded-lg bg-violet-950/60 border border-violet-800/50 flex items-center justify-center text-violet-400 group-hover:bg-violet-600 group-hover:text-white transition-colors">
+                <div className="w-7 h-7 rounded-lg bg-violet-100 border border-violet-200 text-violet-700 dark:bg-violet-950/60 dark:border-violet-800/50 dark:text-violet-400 flex items-center justify-center group-hover:bg-violet-600 group-hover:text-white transition-colors">
                   <MessageSquare className="w-3.5 h-3.5" />
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-zinc-200 group-hover:text-white">
+                  <p className="text-xs font-semibold text-zinc-900 group-hover:text-violet-700 dark:text-zinc-200 dark:group-hover:text-white">
                     Chat with Support
                   </p>
-                  <p className="text-[10px] text-zinc-400">
+                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
                     Open our platform ticket desk
                   </p>
                 </div>
               </div>
-              <span className="text-xs text-zinc-500 group-hover:text-zinc-300">→</span>
+              <span className="text-xs text-zinc-400 group-hover:text-zinc-600 dark:text-zinc-500 dark:group-hover:text-zinc-300">→</span>
             </Link>
 
             {/* 2. Join Discord (if configured & enabled) */}
@@ -118,22 +117,22 @@ export function FloatingSupportWidget() {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setIsOpen(false)}
-                className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-800/80 text-zinc-200 transition-colors group"
+                className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200 transition-colors group"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-7 h-7 rounded-lg bg-indigo-950/60 border border-indigo-800/50 flex items-center justify-center text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                  <div className="w-7 h-7 rounded-lg bg-indigo-100 border border-indigo-200 text-indigo-700 dark:bg-indigo-950/60 dark:border-indigo-800/50 dark:text-indigo-400 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors">
                     <ExternalLink className="w-3.5 h-3.5" />
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-zinc-200 group-hover:text-white">
+                    <p className="text-xs font-semibold text-zinc-900 group-hover:text-indigo-700 dark:text-zinc-200 dark:group-hover:text-white">
                       {settings.discordButtonLabel || "Join Official Discord"}
                     </p>
-                    <p className="text-[10px] text-zinc-400">
+                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
                       Community discussions &amp; help
                     </p>
                   </div>
                 </div>
-                <ExternalLink className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300" />
+                <ExternalLink className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-600 dark:text-zinc-500 dark:group-hover:text-zinc-300" />
               </a>
             )}
 
@@ -141,44 +140,44 @@ export function FloatingSupportWidget() {
             <Link
               href="/faq"
               onClick={() => setIsOpen(false)}
-              className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-800/80 text-zinc-200 transition-colors group"
+              className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200 transition-colors group"
             >
               <div className="flex items-center gap-3">
-                <div className="w-7 h-7 rounded-lg bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 group-hover:bg-zinc-700 transition-colors">
+                <div className="w-7 h-7 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 flex items-center justify-center group-hover:bg-zinc-200 dark:group-hover:bg-zinc-700 transition-colors">
                   <BookOpen className="w-3.5 h-3.5" />
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-zinc-200 group-hover:text-white">
+                  <p className="text-xs font-semibold text-zinc-900 group-hover:text-zinc-950 dark:text-zinc-200 dark:group-hover:text-white">
                     Help &amp; FAQ
                   </p>
-                  <p className="text-[10px] text-zinc-400">
+                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
                     Frequently asked questions
                   </p>
                 </div>
               </div>
-              <span className="text-xs text-zinc-500 group-hover:text-zinc-300">→</span>
+              <span className="text-xs text-zinc-400 group-hover:text-zinc-600 dark:text-zinc-500 dark:group-hover:text-zinc-300">→</span>
             </Link>
 
             {/* 4. Contact Us */}
             <Link
               href="/contact"
               onClick={() => setIsOpen(false)}
-              className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-800/80 text-zinc-200 transition-colors group"
+              className="flex items-center justify-between p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200 transition-colors group"
             >
               <div className="flex items-center gap-3">
-                <div className="w-7 h-7 rounded-lg bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 group-hover:bg-zinc-700 transition-colors">
+                <div className="w-7 h-7 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 flex items-center justify-center group-hover:bg-zinc-200 dark:group-hover:bg-zinc-700 transition-colors">
                   <Mail className="w-3.5 h-3.5" />
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-zinc-200 group-hover:text-white">
+                  <p className="text-xs font-semibold text-zinc-900 group-hover:text-zinc-950 dark:text-zinc-200 dark:group-hover:text-white">
                     Contact Us
                   </p>
-                  <p className="text-[10px] text-zinc-400">
+                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
                     {settings.contactEmail || "Email direct support"}
                   </p>
                 </div>
               </div>
-              <span className="text-xs text-zinc-500 group-hover:text-zinc-300">→</span>
+              <span className="text-xs text-zinc-400 group-hover:text-zinc-600 dark:text-zinc-500 dark:group-hover:text-zinc-300">→</span>
             </Link>
           </div>
         </div>

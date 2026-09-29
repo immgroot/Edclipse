@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireActiveUser, checkCourseEntitlement } from "@/lib/auth-server";
 import { resolveCourseAccess } from "@/lib/course-access-resolver";
 import { extractBunnyVideoId } from "@/lib/video-providers";
+import { resolveItemPriceForRegion } from "@/lib/payments/regional";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -214,28 +215,50 @@ export async function GET(
       (course as any).accessRules && (course as any).accessRules.length > 0
         ? (course as any).accessRules
             .filter((r: any) => r.tier && r.tier.isActive)
-            .map((r: any) => ({
-              id: r.tier.id,
-              name: r.tier.name,
-              slug: r.tier.slug,
-              priceMinor: r.tier.priceMinor,
-              currency: r.tier.currency,
-              durationDays: r.tier.durationDays,
-              ruleType: r.ruleType,
-              badgeText: r.tier.badgeText,
-              isUnlimited: r.tier.isUnlimited,
-            }))
-        : activeTiers.map((t) => ({
-            id: t.id,
-            name: t.name,
-            slug: t.slug,
-            priceMinor: t.priceMinor,
-            currency: t.currency,
-            durationDays: t.durationDays,
-            ruleType: "ALL_COURSES",
-            badgeText: t.badgeText,
-            isUnlimited: t.isUnlimited,
-          }));
+            .map((r: any) => {
+              const tierPrice = resolveItemPriceForRegion({
+                pricingRegion: (user as any).pricingRegion,
+                basePriceMinor: r.tier.priceMinor,
+                baseCurrency: r.tier.currency,
+                pricePKRMinor: r.tier.pricePKRMinor,
+                priceINRMinor: r.tier.priceINRMinor,
+              });
+              return {
+                id: r.tier.id,
+                name: r.tier.name,
+                slug: r.tier.slug,
+                priceMinor: tierPrice.effectivePriceMinor,
+                currency: tierPrice.effectiveCurrency,
+                formattedPrice: tierPrice.formattedPrice,
+                isRegionalOverride: tierPrice.isRegionalOverride,
+                durationDays: r.tier.durationDays,
+                ruleType: r.ruleType,
+                badgeText: r.tier.badgeText,
+                isUnlimited: r.tier.isUnlimited,
+              };
+            })
+        : activeTiers.map((t) => {
+            const tierPrice = resolveItemPriceForRegion({
+              pricingRegion: (user as any).pricingRegion,
+              basePriceMinor: t.priceMinor,
+              baseCurrency: t.currency,
+              pricePKRMinor: (t as any).pricePKRMinor,
+              priceINRMinor: (t as any).priceINRMinor,
+            });
+            return {
+              id: t.id,
+              name: t.name,
+              slug: t.slug,
+              priceMinor: tierPrice.effectivePriceMinor,
+              currency: tierPrice.effectiveCurrency,
+              formattedPrice: tierPrice.formattedPrice,
+              isRegionalOverride: tierPrice.isRegionalOverride,
+              durationDays: t.durationDays,
+              ruleType: "ALL_COURSES",
+              badgeText: t.badgeText,
+              isUnlimited: t.isUnlimited,
+            };
+          });
 
     const progressPercentage =
       totalLectures > 0 ? Math.round((completedLectures / totalLectures) * 100) : 0;
@@ -252,8 +275,11 @@ export async function GET(
           tags: course.tags,
           courseTags: (course as any).courseTags?.map((ct: any) => ct.tag) || [],
           sortOrder: course.sortOrder,
-          priceMinor: course.priceMinor,
-          currency: course.currency,
+          priceMinor: access.effectivePriceMinor,
+          currency: access.currency,
+          formattedPrice: access.formattedPrice,
+          pricingRegion: access.pricingRegion,
+          isRegionalOverride: access.isRegionalOverride,
           accessDurationDays: course.accessDurationDays,
           isEnrolled,
           access,

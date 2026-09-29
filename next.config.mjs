@@ -46,6 +46,7 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  serverExternalPackages: ["maxmind"],
   reactStrictMode: true,
   poweredByHeader: false, // Prevents X-Powered-By: Next.js leakage
   output: process.env.NEXT_OUTPUT_STANDALONE === "true" ? "standalone" : undefined,

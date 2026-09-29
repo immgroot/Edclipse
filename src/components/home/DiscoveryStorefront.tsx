@@ -27,6 +27,7 @@ import {
 import { SessionUser } from "@/lib/types";
 import { formatDuration } from "@/lib/utils";
 import { HomepageConfig, HeroSlide, SkillCategory, SKILL_CATEGORIES } from "@/lib/homepage-config";
+import { PriceBadge } from "@/components/commerce/PriceBadge";
 
 interface CourseItem {
   id: string;
@@ -38,6 +39,7 @@ interface CourseItem {
   tags?: string;
   priceMinor?: number;
   currency?: string;
+  formattedPrice?: string;
   isEnrolled?: boolean;
   sectionsCount: number;
   totalLectures: number;
@@ -506,18 +508,14 @@ export function DiscoveryStorefront({
                   </div>
 
                   <div className="absolute top-2.5 right-2.5 pointer-events-none">
-                    {course.isEnrolled ? (
-                      <span className="px-2 py-0.5 text-[10px] font-semibold text-emerald-300 bg-emerald-950/80 backdrop-blur-md rounded border border-emerald-500/40 flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                        <span>Enrolled</span>
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 text-[10px] font-semibold text-zinc-300 bg-black/80 backdrop-blur-md rounded border border-zinc-700">
-                        {course.priceMinor === 0
-                          ? "Free"
-                          : `$${((course.priceMinor || 0) / 100).toFixed(2)}`}
-                      </span>
-                    )}
+                    <PriceBadge
+                      priceMinor={course.priceMinor}
+                      currency={course.currency}
+                      formattedPrice={course.formattedPrice}
+                      isEnrolled={course.isEnrolled}
+                      isFree={course.priceMinor === 0}
+                      size="sm"
+                    />
                   </div>
                 </Link>
 

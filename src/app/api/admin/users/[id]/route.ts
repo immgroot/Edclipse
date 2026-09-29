@@ -63,6 +63,10 @@ export async function GET(
         orderBy: { createdAt: "desc" },
         take: 50,
       },
+      sessions: {
+        orderBy: { lastSeenAt: "desc" },
+        take: 20,
+      },
       _count: {
         select: {
           progress: true,
@@ -338,6 +342,10 @@ export async function PATCH(
   // 2. Force Logout (invalidates active session by incrementing sessionVersion)
   if (forceLogout) {
     updateData.sessionVersion = { increment: 1 };
+    await prisma.userSession.updateMany({
+      where: { userId: id, revokedAt: null },
+      data: { revokedAt: new Date(), revokeReason: "ADMIN_FORCE_LOGOUT" },
+    });
     actionsTaken.push("FORCE_LOGOUT");
 
     await prisma.accountAction.create({
@@ -345,6 +353,30 @@ export async function PATCH(
         userId: id,
         action: "FORCE_LOGOUT",
         reason: reason || "Administrator forced session termination",
+        performedByAdminId: admin.id,
+      },
+    });
+  }
+
+  // Revoke specific session
+  if (body.revokeSessionId) {
+    await prisma.userSession.updateMany({
+      where: { id: body.revokeSessionId, userId: id },
+      data: { revokedAt: new Date(), revokeReason: "ADMIN_REVOKED" },
+    });
+    actionsTaken.push("SESSION_REVOKED");
+  }
+
+  // Role update
+  if (body.role && ["STUDENT", "ADMIN", "SUPER_ADMIN", "PLATFORM_ADMIN"].includes(body.role)) {
+    updateData.role = body.role;
+    actionsTaken.push(`ROLE_${body.role}`);
+
+    await prisma.accountAction.create({
+      data: {
+        userId: id,
+        action: "ROLE_CHANGED",
+        reason: `Role changed to ${body.role}`,
         performedByAdminId: admin.id,
       },
     });

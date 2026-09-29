@@ -28,6 +28,10 @@ import {
   ArrowUpRight,
   Zap,
   Globe,
+  Laptop,
+  Smartphone,
+  Tablet,
+  UserCheck,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatCountryName } from "@/lib/geoip-format";
@@ -143,6 +147,20 @@ interface UserDetail {
     referenceId?: string | null;
     createdAt: string;
   }>;
+  sessions?: Array<{
+    id: string;
+    browserFamily?: string | null;
+    osFamily?: string | null;
+    deviceCategory?: string | null;
+    countryCode?: string | null;
+    countryName?: string | null;
+    city?: string | null;
+    ipAddress?: string | null;
+    lastSeenAt: string;
+    expiresAt: string;
+    revokedAt?: string | null;
+    revokeReason?: string | null;
+  }>;
   accountActions?: Array<{
     id: string;
     action: string;
@@ -166,11 +184,21 @@ interface CourseOption {
   priceMinor: number;
 }
 
+type UserAdminTab =
+  | "OVERVIEW"
+  | "ACCESS_MEMBERSHIP"
+  | "PURCHASES_WALLET"
+  | "COURSES_ENTITLEMENTS"
+  | "REGION_PRICING"
+  | "SECURITY"
+  | "ADMIN_ACTIONS";
+
 export default function AdminUserDetailPage() {
   const params = useParams();
   const router = useRouter();
   const userId = params?.id as string;
 
+  const [activeTab, setActiveTab] = useState<UserAdminTab>("OVERVIEW");
   const [user, setUser] = useState<UserDetail | null>(null);
   const [coursesList, setCoursesList] = useState<CourseOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -221,6 +249,10 @@ export default function AdminUserDetailPage() {
   const [regionSupportTicketRef, setRegionSupportTicketRef] = useState("");
   const [isUpdatingRegion, setIsUpdatingRegion] = useState(false);
 
+  // Role state
+  const [selectedRole, setSelectedRole] = useState("STUDENT");
+  const [isUpdatingRole, setIsUpdatingRole] = useState(false);
+
   // Adjust loyalty points state
   const [isAdjustPointsModalOpen, setIsAdjustPointsModalOpen] = useState(false);
   const [adjustPointsDelta, setAdjustPointsDelta] = useState(50);
@@ -238,35 +270,37 @@ export default function AdminUserDetailPage() {
   const [debitFundsAmount, setDebitFundsAmount] = useState("10.00");
   const [debitFundsReason, setDebitFundsReason] = useState("");
   const [isSubmittingDebitFunds, setIsSubmittingDebitFunds] = useState(false);
-  const [walletError, setWalletError] = useState("");
+
+  const [walletError, setWalletError] = useState<string | null>(null);
+
+  // Membership Extend Days state
+  const [extendDaysInput, setExtendDaysInput] = useState(30);
+  const [isUpdatingMembership, setIsUpdatingMembership] = useState(false);
 
   const loadUserData = async () => {
     try {
       setIsLoading(true);
-      const [userRes, coursesRes] = await Promise.all([
-        fetch(`/api/admin/users/${userId}`, { cache: "no-store" }),
-        fetch("/api/admin/courses", { cache: "no-store" }),
-      ]);
-
-      if (userRes.ok) {
-        const userData = await userRes.json();
-        setUser(userData.user);
-        setAllowanceInput(userData.user.freeCourseAllowance || 5);
-        setSelectedPricingRegion(userData.user.pricingRegion || "GLOBAL");
-      } else {
-        router.push("/admin/users");
-        return;
+      const res = await fetch(`/api/admin/users/${userId}`, { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error("Failed to fetch user");
       }
+      const data = await res.json();
+      setUser(data.user);
+      setAllowanceInput(data.user.freeCourseAllowance || 0);
+      setSelectedPricingRegion(data.user.pricingRegion || "GLOBAL");
+      setSelectedRole(data.user.role || "STUDENT");
 
+      // Fetch all courses for the dropdown
+      const coursesRes = await fetch("/api/courses", { cache: "no-store" });
       if (coursesRes.ok) {
-        const cData = await coursesRes.json();
-        setCoursesList(cData.courses || []);
-        if (cData.courses?.length > 0) {
-          setSelectedCourseId(cData.courses[0].id);
+        const coursesData = await coursesRes.json();
+        setCoursesList(coursesData.courses || []);
+        if (coursesData.courses?.length > 0) {
+          setSelectedCourseId(coursesData.courses[0].id);
         }
       }
-    } catch (err) {
-      console.error("Failed to load user:", err);
+    } catch {
+      setActionMessage({ type: "error", text: "Failed to load user details." });
     } finally {
       setIsLoading(false);
     }
@@ -280,42 +314,12 @@ export default function AdminUserDetailPage() {
 
   const showNotification = (type: "success" | "error", text: string) => {
     setActionMessage({ type, text });
-    setTimeout(() => setActionMessage(null), 4000);
+    setTimeout(() => {
+      setActionMessage(null);
+    }, 4500);
   };
 
-  const handleUpdatePricingRegion = async () => {
-    if (!regionChangeReason.trim()) {
-      showNotification("error", "A reason is required to update the user's pricing region.");
-      return;
-    }
-    try {
-      setIsUpdatingRegion(true);
-      const res = await fetch(`/api/admin/users/${userId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pricingRegion: selectedPricingRegion,
-          reason: regionChangeReason.trim(),
-          supportTicketRef: regionSupportTicketRef.trim() || undefined,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        showNotification("success", `Pricing region successfully updated to ${selectedPricingRegion}.`);
-        setRegionChangeReason("");
-        setRegionSupportTicketRef("");
-        loadUserData();
-      } else {
-        showNotification("error", data.error || "Failed to update pricing region.");
-      }
-    } catch {
-      showNotification("error", "Network error updating pricing region.");
-    } finally {
-      setIsUpdatingRegion(false);
-    }
-  };
-
-  // Status Change (Approve, Suspend, Reactivate, Reject)
+  // Status changes: APPROVE, REJECT, SUSPEND, REACTIVATE
   const handleStatusChange = async (newStatus: string, reason?: string) => {
     try {
       const res = await fetch(`/api/admin/users/${userId}`, {
@@ -323,53 +327,49 @@ export default function AdminUserDetailPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus, reason }),
       });
-      if (res.ok) {
-        showNotification("success", `Account status changed to ${newStatus}`);
-        loadUserData();
-      } else {
-        showNotification("error", "Failed to update account status.");
+      const data = await res.json();
+      if (!res.ok) {
+        showNotification("error", data.error || "Status update failed.");
+        return;
       }
+      showNotification("success", `Account status changed to ${newStatus}.`);
+      loadUserData();
     } catch {
       showNotification("error", "Network error updating status.");
     }
   };
 
+  // Reject Application
   const handleConfirmReject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rejectionReasonInput.trim()) {
-      showNotification("error", "Please provide a rejection reason.");
-      return;
-    }
+    if (isSubmittingReject) return;
     setIsSubmittingReject(true);
-    try {
-      await handleStatusChange("REJECTED", rejectionReasonInput.trim());
-      setIsRejectModalOpen(false);
-      setRejectionReasonInput("");
-    } finally {
-      setIsSubmittingReject(false);
-    }
+    await handleStatusChange("REJECTED", rejectionReasonInput);
+    setIsSubmittingReject(false);
+    setIsRejectModalOpen(false);
+    setRejectionReasonInput("");
   };
 
+  // Suspend Account
   const handleConfirmSuspend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!suspensionReasonInput.trim()) {
-      showNotification("error", "Please provide a suspension reason.");
-      return;
-    }
+    if (isSubmittingSuspend) return;
     setIsSubmittingSuspend(true);
-    try {
-      await handleStatusChange("SUSPENDED", suspensionReasonInput.trim());
-      setIsSuspendModalOpen(false);
-      setSuspensionReasonInput("");
-    } finally {
-      setIsSubmittingSuspend(false);
-    }
+    await handleStatusChange("SUSPENDED", suspensionReasonInput);
+    setIsSubmittingSuspend(false);
+    setIsSuspendModalOpen(false);
+    setSuspensionReasonInput("");
   };
 
-  // Permanent Delete Handler
-  const handleConfirmDelete = async (e: React.FormEvent) => {
+  // Permanent Delete
+  const handleConfirmPermanentDelete = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (deleteConfirmationInput !== "DELETE" || isSubmittingDelete) return;
+    if (isSubmittingDelete || !user) return;
+
+    if (deleteConfirmationInput.trim().toLowerCase() !== user.email.toLowerCase()) {
+      setDeleteError("Confirmation email does not match exactly.");
+      return;
+    }
 
     setIsSubmittingDelete(true);
     setDeleteError(null);
@@ -378,20 +378,20 @@ export default function AdminUserDetailPage() {
       const res = await fetch(`/api/admin/users/${userId}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmation: "DELETE" }),
+        body: JSON.stringify({ confirmationEmail: deleteConfirmationInput.trim() }),
       });
 
       const data = await res.json();
-
-      if (res.ok && data.success) {
-        setIsDeleteModalOpen(false);
-        router.push("/admin/users?deleted=true");
-      } else {
-        setDeleteError(data.error || "Failed to delete account.");
+      if (!res.ok) {
+        setDeleteError(data.error || "Failed to permanently delete account.");
+        setIsSubmittingDelete(false);
+        return;
       }
+
+      setIsDeleteModalOpen(false);
+      router.push("/admin/users");
     } catch {
-      setDeleteError("Network error occurred while attempting deletion.");
-    } finally {
+      setDeleteError("Network error during permanent account deletion.");
       setIsSubmittingDelete(false);
     }
   };
@@ -404,57 +404,59 @@ export default function AdminUserDetailPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ forceLogout: true }),
       });
-      if (res.ok) {
-        showNotification("success", "Active session invalidated (User logged out everywhere).");
-        loadUserData();
-      } else {
-        showNotification("error", "Failed to force logout.");
-      }
-    } catch {
-      showNotification("error", "Network error during force logout.");
-    }
-  };
-
-  // Membership Actions
-  const handleMembershipAction = async (action: string, payload: any = {}) => {
-    try {
-      const res = await fetch(`/api/admin/users/${userId}/membership`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, ...payload }),
-      });
       const data = await res.json();
-      if (res.ok) {
-        showNotification("success", "Membership updated successfully.");
-        loadUserData();
-      } else {
-        showNotification("error", data.error || "Failed to update membership.");
+      if (!res.ok) {
+        showNotification("error", data.error || "Failed to force logout.");
+        return;
       }
+      showNotification("success", "Active sessions invalidated via sessionVersion increment.");
+      loadUserData();
     } catch {
-      showNotification("error", "Network error during membership update.");
+      showNotification("error", "Network error forcing logout.");
     }
   };
 
-  // Update Free Allowance
-  const handleUpdateAllowance = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsUpdatingAllowance(true);
+  // Revoke Specific Session
+  const handleRevokeSession = async (sessionId: string) => {
+    if (!confirm("Are you sure you want to revoke this session?")) return;
     try {
       const res = await fetch(`/api/admin/users/${userId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ freeCourseAllowance: Number(allowanceInput) }),
+        body: JSON.stringify({ revokeSessionId: sessionId }),
       });
       if (res.ok) {
-        showNotification("success", "Free course allowance updated.");
+        showNotification("success", "Session revoked successfully.");
         loadUserData();
       } else {
-        showNotification("error", "Failed to update allowance.");
+        showNotification("error", "Failed to revoke session.");
       }
     } catch {
-      showNotification("error", "Network error updating allowance.");
+      showNotification("error", "Network error revoking session.");
+    }
+  };
+
+  // Role Change
+  const handleRoleChange = async (newRole: string) => {
+    if (!confirm(`Are you sure you want to change this user's role to ${newRole}?`)) return;
+    setIsUpdatingRole(true);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: newRole }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showNotification("error", data.error || "Failed to update role.");
+        return;
+      }
+      showNotification("success", `User role updated to ${newRole}.`);
+      loadUserData();
+    } catch {
+      showNotification("error", "Network error updating role.");
     } finally {
-      setIsUpdatingAllowance(false);
+      setIsUpdatingRole(false);
     }
   };
 
@@ -465,19 +467,22 @@ export default function AdminUserDetailPage() {
       showNotification("error", "Password must be at least 6 characters.");
       return;
     }
+
     setIsResettingPassword(true);
     try {
       const res = await fetch(`/api/admin/users/${userId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ newPassword }),
+        body: JSON.stringify({ resetPassword: newPassword }),
       });
-      if (res.ok) {
-        showNotification("success", "User password reset successfully.");
-        setNewPassword("");
-      } else {
-        showNotification("error", "Failed to reset password.");
+      const data = await res.json();
+      if (!res.ok) {
+        showNotification("error", data.error || "Failed to reset password.");
+        return;
       }
+      showNotification("success", "Password reset successfully. Active sessions revoked.");
+      setNewPassword("");
+      loadUserData();
     } catch {
       showNotification("error", "Network error resetting password.");
     } finally {
@@ -485,37 +490,124 @@ export default function AdminUserDetailPage() {
     }
   };
 
+  // Save Pricing Region
+  const handleSavePricingRegion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!regionChangeReason.trim()) {
+      showNotification("error", "A reason is required when modifying a user's pricing region.");
+      return;
+    }
+
+    setIsUpdatingRegion(true);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pricingRegion: selectedPricingRegion,
+          reason: regionChangeReason.trim(),
+          supportTicketRef: regionSupportTicketRef.trim() || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        showNotification("error", data.error || "Failed to update pricing region.");
+        return;
+      }
+
+      showNotification(
+        "success",
+        `Pricing region updated to ${selectedPricingRegion}. Compliance audit logged.`
+      );
+      setRegionChangeReason("");
+      setRegionSupportTicketRef("");
+      loadUserData();
+    } catch {
+      showNotification("error", "Network error updating pricing region.");
+    } finally {
+      setIsUpdatingRegion(false);
+    }
+  };
+
+  // Free Allowance Update
+  const handleUpdateAllowance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsUpdatingAllowance(true);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ freeCourseAllowance: Number(allowanceInput) }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showNotification("error", data.error || "Failed to update allowance.");
+        return;
+      }
+      showNotification("success", `Free course allowance set to ${allowanceInput}.`);
+      loadUserData();
+    } catch {
+      showNotification("error", "Network error updating allowance.");
+    } finally {
+      setIsUpdatingAllowance(false);
+    }
+  };
+
+  // Membership Management
+  const handleMembershipAction = async (action: string, extraData?: any) => {
+    setIsUpdatingMembership(true);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/membership`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ...extraData }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showNotification("error", data.error || "Membership update failed.");
+        return;
+      }
+      showNotification("success", data.message || "Membership updated successfully.");
+      loadUserData();
+    } catch {
+      showNotification("error", "Network error updating membership.");
+    } finally {
+      setIsUpdatingMembership(false);
+    }
+  };
+
   // Grant Course Access
   const handleGrantCourse = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCourseId || isGranting) return;
-    setIsGranting(true);
+    if (!selectedCourseId) return;
 
+    setIsGranting(true);
     try {
       const res = await fetch(`/api/admin/users/${userId}/courses`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           courseId: selectedCourseId,
-          grantType: "ADMIN_COMPLIMENTARY",
-          durationDays: Number(grantDurationDays),
+          durationDays: grantIsUnlimited ? null : grantDurationDays,
           isUnlimited: grantIsUnlimited,
           consumesFreeSlot: grantConsumesFreeSlot,
-          notes: grantNotes.trim(),
+          notes: grantNotes.trim() || undefined,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) {
         showNotification("error", data.error || "Failed to grant course access.");
-      } else {
-        showNotification("success", "Course access granted successfully.");
-        setIsGrantModalOpen(false);
-        setGrantNotes("");
-        loadUserData();
+        return;
       }
+
+      showNotification("success", "Course access granted successfully.");
+      setIsGrantModalOpen(false);
+      setGrantNotes("");
+      loadUserData();
     } catch {
-      showNotification("error", "Network error granting course access.");
+      showNotification("error", "Network error granting course.");
     } finally {
       setIsGranting(false);
     }
@@ -537,37 +629,42 @@ export default function AdminUserDetailPage() {
         showNotification("error", "Failed to revoke course access.");
       }
     } catch {
-      showNotification("error", "Network error revoking course access.");
+      showNotification("error", "Network error revoking course.");
     }
   };
 
   // Adjust Loyalty Points
   const handleAdjustPoints = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || isSubmittingAdjustPoints) return;
+    if (isSubmittingAdjustPoints) return;
+
+    if (!adjustPointsReason.trim()) {
+      showNotification("error", "A reason is required to adjust points.");
+      return;
+    }
+
     setIsSubmittingAdjustPoints(true);
     try {
-      const res = await fetch("/api/admin/loyalty/adjust", {
+      const res = await fetch(`/api/admin/users/${userId}/points`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          userId: user.id,
           pointsDelta: Number(adjustPointsDelta),
-          reason: adjustPointsReason.trim() || undefined,
+          reason: adjustPointsReason.trim(),
         }),
       });
+
       const data = await res.json();
-      if (res.ok && data.success) {
-        showNotification(
-          "success",
-          `Adjusted loyalty points by ${Number(adjustPointsDelta) > 0 ? "+" : ""}${adjustPointsDelta}.`
-        );
-        setIsAdjustPointsModalOpen(false);
-        setAdjustPointsReason("");
-        loadUserData();
-      } else {
+      if (!res.ok) {
         showNotification("error", data.error || "Failed to adjust points.");
+        setIsSubmittingAdjustPoints(false);
+        return;
       }
+
+      showNotification("success", `Points adjusted by ${adjustPointsDelta > 0 ? "+" : ""}${adjustPointsDelta}.`);
+      setIsAdjustPointsModalOpen(false);
+      setAdjustPointsReason("");
+      loadUserData();
     } catch {
       showNotification("error", "Network error adjusting points.");
     } finally {
@@ -608,7 +705,7 @@ export default function AdminUserDetailPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        setWalletError(data.error || "Failed to add funds.");
+        setWalletError(data.error || "Failed to credit funds.");
         setIsSubmittingAddFunds(false);
         return;
       }
@@ -682,7 +779,7 @@ export default function AdminUserDetailPage() {
   if (isLoading || !user) {
     return (
       <div className="py-20 text-center text-zinc-500">
-        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-amber-400" />
+        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-amber-500" />
         <span>Loading user account details...</span>
       </div>
     );
@@ -707,55 +804,58 @@ export default function AdminUserDetailPage() {
           )
         : 0));
 
+  const isFreeTier =
+    user.accessTier === "FREE_TIER" || (!isMembershipActive && !isUnlimited && !user.membershipExpiresAt);
+
   return (
-    <div className="space-y-8 animate-fade-in max-w-5xl">
+    <div className="space-y-6 animate-fade-in max-w-7xl mx-auto">
       {/* Back button & Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-800">
         <div className="flex items-center gap-4">
           <Link
             href="/admin/users"
-            className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors"
+            className="p-2.5 rounded-xl bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 transition-colors shadow-xs"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-zinc-100">
+              <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
                 {user.name}
               </h1>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                   user.status === "ACTIVE"
-                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30"
                     : user.status === "PENDING"
-                    ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                    : "bg-rose-500/10 text-rose-400 border-rose-500/30"
+                    ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/30"
+                    : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/30"
                 }`}
               >
                 {user.status}
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/30">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-500/10 dark:text-violet-400 dark:border-violet-500/30">
                 {user.role}
               </span>
             </div>
-            <p className="text-xs text-zinc-400 font-mono mt-0.5">{user.email}</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 font-mono mt-0.5">{user.email}</p>
           </div>
         </div>
 
-        {/* Global Quick Action Buttons */}
+        {/* Global Action Header Buttons */}
         <div className="flex flex-wrap items-center gap-2">
           {user.status === "PENDING" && (
             <>
               <button
                 onClick={() => handleStatusChange("ACTIVE", "Application approved by administrator")}
-                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Approve Account</span>
               </button>
               <button
                 onClick={() => setIsRejectModalOpen(true)}
-                className="px-3 py-2 bg-zinc-900 hover:bg-rose-950/60 text-zinc-300 hover:text-rose-300 border border-zinc-800 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+                className="px-3 py-2 bg-white dark:bg-zinc-900 hover:bg-rose-50 text-zinc-700 dark:text-zinc-300 hover:text-rose-600 dark:hover:text-rose-400 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-medium transition-colors cursor-pointer"
               >
                 Reject Application
               </button>
@@ -765,7 +865,7 @@ export default function AdminUserDetailPage() {
           {user.status === "REJECTED" && (
             <button
               onClick={() => handleStatusChange("ACTIVE", "Account re-approved by administrator")}
-              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>Re-Approve Account</span>
@@ -775,7 +875,7 @@ export default function AdminUserDetailPage() {
           {user.status === "ACTIVE" && (
             <button
               onClick={() => setIsSuspendModalOpen(true)}
-              className="px-3 py-2 bg-zinc-900 hover:bg-rose-950/60 text-zinc-300 hover:text-rose-300 border border-zinc-800 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+              className="px-3 py-2 bg-white dark:bg-zinc-900 hover:bg-rose-50 text-zinc-700 dark:text-zinc-300 hover:text-rose-600 dark:hover:text-rose-400 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-medium transition-colors cursor-pointer"
             >
               Suspend Account
             </button>
@@ -792,10 +892,10 @@ export default function AdminUserDetailPage() {
 
           <button
             onClick={handleForceLogout}
-            className="px-3 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
             title="Invalidate student's active login token immediately"
           >
-            <LogOut className="w-3.5 h-3.5 text-amber-400" />
+            <LogOut className="w-3.5 h-3.5 text-amber-500" />
             <span>Force Logout (v{user.sessionVersion})</span>
           </button>
         </div>
@@ -803,47 +903,41 @@ export default function AdminUserDetailPage() {
 
       {/* Account Status Detail Banners */}
       {user.status === "REJECTED" && (
-        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-3 text-rose-300 text-xs">
-          <ShieldAlert className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 dark:bg-rose-500/10 dark:border-rose-500/30 flex items-start gap-3 text-rose-800 dark:text-rose-300 text-xs">
+          <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="font-bold text-rose-200">Account Application Rejected</p>
-            <p className="text-zinc-300">
+            <p className="font-bold text-rose-900 dark:text-rose-200">Account Application Rejected</p>
+            <p className="text-zinc-700 dark:text-zinc-300">
               Reason:{" "}
-              <span className="font-semibold text-rose-300">
+              <span className="font-semibold text-rose-700 dark:text-rose-300">
                 {user.rejectionReason || "Application did not meet admission requirements"}
               </span>
             </p>
             {user.rejectedAt && (
-              <p className="text-[11px] text-zinc-400 font-mono">
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
                 Date: {new Date(user.rejectedAt).toLocaleString()}
               </p>
             )}
-            <p className="text-[11px] text-zinc-400 pt-1">
-              You can re-approve this account at any time by clicking the &quot;Re-Approve Account&quot; button above.
-            </p>
           </div>
         </div>
       )}
 
       {user.status === "SUSPENDED" && (
-        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3 text-amber-300 text-xs">
-          <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 dark:bg-amber-500/10 dark:border-amber-500/30 flex items-start gap-3 text-amber-800 dark:text-amber-300 text-xs">
+          <ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="font-bold text-amber-200">Account Suspended</p>
-            <p className="text-zinc-300">
+            <p className="font-bold text-amber-900 dark:text-amber-200">Account Suspended</p>
+            <p className="text-zinc-700 dark:text-zinc-300">
               Reason:{" "}
-              <span className="font-semibold text-amber-300">
+              <span className="font-semibold text-amber-700 dark:text-amber-300">
                 {user.suspensionReason || "Account temporarily suspended by administrator"}
               </span>
             </p>
             {user.suspendedAt && (
-              <p className="text-[11px] text-zinc-400 font-mono">
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
                 Date: {new Date(user.suspendedAt).toLocaleString()}
               </p>
             )}
-            <p className="text-[11px] text-zinc-400 pt-1">
-              All active sessions have been terminated. Click &quot;Reactivate Account&quot; to restore access.
-            </p>
           </div>
         </div>
       )}
@@ -851,43 +945,176 @@ export default function AdminUserDetailPage() {
       {/* Action Notification Banner */}
       {actionMessage && (
         <div
-          className={`p-3 rounded-xl text-xs flex items-center gap-2 animate-slide-down ${
+          className={`p-3.5 rounded-2xl text-xs flex items-center gap-2 animate-slide-down ${
             actionMessage.type === "success"
-              ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"
-              : "bg-rose-500/10 border border-rose-500/30 text-rose-300"
+              ? "bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-500/10 dark:border-emerald-500/30 dark:text-emerald-300"
+              : "bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-500/10 dark:border-rose-500/30 dark:text-rose-300"
           }`}
         >
           {actionMessage.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
           ) : (
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
           )}
           <span>{actionMessage.text}</span>
         </div>
       )}
 
-      {/* Grid: Membership Manager & Allowance Manager */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* 1. Membership Duration & Access Tier Manager */}
-        {(() => {
-          const isFreeTier = user.accessTier === "FREE_TIER" || (!isMembershipActive && !isUnlimited && !user.membershipExpiresAt);
-
+      {/* 7 Clean Structured Tabs Navigation */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-zinc-200 dark:border-zinc-800">
+        {[
+          { key: "OVERVIEW", label: "Overview", icon: User },
+          { key: "ACCESS_MEMBERSHIP", label: "Access & Membership", icon: Layers },
+          { key: "PURCHASES_WALLET", label: "Purchases & Wallet", icon: Wallet },
+          { key: "COURSES_ENTITLEMENTS", label: "Courses & Entitlements", icon: BookOpen },
+          { key: "REGION_PRICING", label: "Region & Pricing", icon: Globe },
+          { key: "SECURITY", label: "Security & Sessions", icon: Shield },
+          { key: "ADMIN_ACTIONS", label: "Admin Actions", icon: ShieldAlert },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.key;
           return (
-            <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
-                <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key as UserAdminTab)}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                isActive
+                  ? "bg-amber-500 text-zinc-950 shadow-xs"
+                  : "bg-white hover:bg-zinc-100 text-zinc-600 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-800"
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: OVERVIEW */}
+      {activeTab === "OVERVIEW" && (
+        <div className="space-y-6">
+          {/* Quick Metrics Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block">
+                Progress
+              </span>
+              <div className="text-xl font-bold text-zinc-900 dark:text-zinc-100 mt-1">
+                {user._count?.progress || 0} Lectures
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block">
+                Notes & Bookmarks
+              </span>
+              <div className="text-xl font-bold text-zinc-900 dark:text-zinc-100 mt-1">
+                {(user._count?.notes || 0) + (user._count?.bookmarks || 0)} Items
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+              <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">
+                Wallet Balance
+              </span>
+              <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 font-mono">
+                ${((user.walletBalanceMinor || 0) / 100).toFixed(2)}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+              <span className="text-[11px] font-medium text-violet-600 dark:text-violet-400 uppercase tracking-wider block">
+                Membership Tier
+              </span>
+              <div className="text-xl font-bold text-violet-600 dark:text-violet-400 mt-1 truncate">
+                {isUnlimited ? "Unlimited" : isMembershipActive ? `${daysRemaining}d Left` : isFreeTier ? "Free Tier" : "Expired"}
+              </div>
+            </div>
+          </div>
+
+          {/* Profile Summary Card */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
+            <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+              <User className="w-4 h-4 text-violet-500" />
+              <span>Student Profile & Account Details</span>
+            </h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs pt-2 border-t border-zinc-100 dark:border-zinc-800">
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Full Name</span>
+                <span className="font-semibold text-zinc-800 dark:text-zinc-200">{user.name}</span>
+              </div>
+
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Email Address</span>
+                <span className="font-mono text-zinc-800 dark:text-zinc-200">{user.email}</span>
+              </div>
+
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Account Status</span>
+                <span className="font-semibold text-zinc-800 dark:text-zinc-200">{user.status}</span>
+              </div>
+
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Platform Role</span>
+                <span className="font-semibold text-zinc-800 dark:text-zinc-200">{user.role}</span>
+              </div>
+
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Email Verified At</span>
+                <span className="text-zinc-800 dark:text-zinc-200 font-mono">
+                  {user.emailVerifiedAt ? new Date(user.emailVerifiedAt).toLocaleString() : "Unverified"}
+                </span>
+              </div>
+
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Registration Date</span>
+                <span className="text-zinc-800 dark:text-zinc-200 font-mono">
+                  {new Date(user.createdAt).toLocaleString()}
+                </span>
+              </div>
+
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Last Login</span>
+                <span className="text-zinc-800 dark:text-zinc-200 font-mono">
+                  {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : "Never logged in"}
+                </span>
+              </div>
+
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Assigned Pricing Region</span>
+                <span className="font-semibold text-zinc-800 dark:text-zinc-200">{user.pricingRegion || "GLOBAL"}</span>
+              </div>
+
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Session Version</span>
+                <span className="font-mono text-zinc-800 dark:text-zinc-200">v{user.sessionVersion}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: ACCESS & MEMBERSHIP */}
+      {activeTab === "ACCESS_MEMBERSHIP" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Membership Duration & Tier Manager */}
+            <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
+                <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 text-xs font-bold uppercase tracking-wider">
                   <Clock className="w-4 h-4" />
                   <span>Platform Access &amp; Membership</span>
                 </div>
                 <span
                   className={`px-2 py-0.5 rounded text-[10px] font-semibold font-mono ${
                     isUnlimited
-                      ? "bg-violet-950/60 text-violet-400 border border-violet-800/40"
+                      ? "bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/60 dark:text-violet-400 dark:border-violet-800/40"
                       : isMembershipActive
-                      ? "bg-emerald-950/60 text-emerald-400 border border-emerald-800/40"
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800/40"
                       : isFreeTier
-                      ? "bg-zinc-800 text-zinc-300 border border-zinc-700"
-                      : "bg-rose-950/60 text-rose-400 border border-rose-800/40"
+                      ? "bg-zinc-100 text-zinc-600 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700"
+                      : "bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800/40"
                   }`}
                 >
                   {isUnlimited
@@ -901,793 +1128,700 @@ export default function AdminUserDetailPage() {
               </div>
 
               <div className="space-y-1.5 text-xs">
-                <div className="flex justify-between text-zinc-400">
-                  <span>Account Status:</span>
-                  <span className={`font-semibold uppercase ${
-                    user.status === "ACTIVE" ? "text-emerald-400" : "text-amber-400"
-                  }`}>
-                    {user.status}
-                  </span>
-                </div>
-                <div className="flex justify-between text-zinc-400">
+                <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
                   <span>Access Tier:</span>
-                  <span className="font-semibold text-zinc-200">
+                  <span className="font-semibold text-zinc-900 dark:text-zinc-200">
                     {isUnlimited ? "Unlimited Access" : isMembershipActive ? "Paid Membership" : "Free Tier"}
                   </span>
                 </div>
-                <div className="flex justify-between text-zinc-400">
-                  <span>Membership:</span>
-                  <span className="font-semibold text-zinc-200">
-                    {isUnlimited ? "Unlimited" : isMembershipActive ? "Active" : "None"}
+                <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
+                  <span>Plan:</span>
+                  <span className="font-semibold text-zinc-900 dark:text-zinc-200">
+                    {user.membership?.planName || user.membershipType || "None"}
                   </span>
                 </div>
-                <div className="flex justify-between text-zinc-400">
-                  <span>Active Plan:</span>
-                  <span className="font-semibold text-violet-300">
-                    {user.planName || user.activeSubscription?.offerName || (isFreeTier ? "None (Free Tier)" : isUnlimited ? "Unlimited Access" : "Standard Membership")}
-                  </span>
-                </div>
-                <div className="flex justify-between text-zinc-400">
-                  <span>Expiration Date:</span>
-                  <span className="font-mono text-zinc-200">
+                <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
+                  <span>Expires At:</span>
+                  <span className="font-mono text-zinc-900 dark:text-zinc-200">
                     {isUnlimited
-                      ? "No expiry (Unlimited)"
-                      : isMembershipActive && user.membershipExpiresAt
-                      ? new Date(user.membershipExpiresAt).toLocaleDateString()
-                      : isFreeTier
-                      ? "Permanent Platform Access"
+                      ? "Never (Unlimited Lifetime)"
                       : user.membershipExpiresAt
                       ? new Date(user.membershipExpiresAt).toLocaleDateString()
-                      : "Not set / Expired"}
+                      : "None"}
                   </span>
                 </div>
               </div>
 
               {/* Extend or Grant Buttons */}
-              <div className="space-y-2 pt-2 border-t border-zinc-800/60">
-                <span className="text-[11px] font-medium text-zinc-400 block">
-                  {isFreeTier ? "Grant Paid Membership Duration:" : "Quick Extension:"}
+              <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3 text-xs">
+                <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider block">
+                  Quick Extend Membership
                 </span>
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <button
-                    onClick={() => handleMembershipAction("EXTEND", { days: 30 })}
-                    className="py-1.5 px-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
-                  >
-                    +30 Days
-                  </button>
-                  <button
-                    onClick={() => handleMembershipAction("EXTEND", { days: 45 })}
-                    className="py-1.5 px-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
-                  >
-                    +45 Days
-                  </button>
-                  <button
-                    onClick={() => handleMembershipAction("EXTEND", { days: 90 })}
-                    className="py-1.5 px-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
-                  >
-                    +90 Days
-                  </button>
-                </div>
-              </div>
-
-              {/* Custom Date & Unlimited Controls */}
-              <div className="space-y-3 pt-2 border-t border-zinc-800/60">
-                <div className="flex gap-2 text-xs">
+                <div className="flex items-center gap-2">
                   <input
-                    type="date"
-                    value={customExpiryDate}
-                    onChange={(e) => setCustomExpiryDate(e.target.value)}
-                    className="flex-1 bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-zinc-200"
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={extendDaysInput}
+                    onChange={(e) => setExtendDaysInput(Number(e.target.value))}
+                    className="w-24 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-mono"
                   />
                   <button
-                    onClick={() => {
-                      if (customExpiryDate) {
-                        handleMembershipAction("SET_DATE", {
-                          customDate: customExpiryDate,
-                        });
-                      }
-                    }}
-                    disabled={!customExpiryDate}
-                    className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-zinc-950 font-bold rounded-lg cursor-pointer transition-colors"
+                    onClick={() => handleMembershipAction("EXTEND", { days: extendDaysInput })}
+                    disabled={isUpdatingMembership}
+                    className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    Set Date
+                    + Extend Days
                   </button>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-1 text-xs">
                   <button
-                    onClick={() => handleMembershipAction("MAKE_UNLIMITED")}
-                    className="flex-1 py-1.5 px-2 bg-violet-950/40 hover:bg-violet-900/60 text-violet-300 border border-violet-800/40 rounded-lg font-medium transition-colors cursor-pointer"
+                    onClick={() => handleMembershipAction("TOGGLE_UNLIMITED", { unlimited: !isUnlimited })}
+                    disabled={isUpdatingMembership}
+                    className="px-3 py-2 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs rounded-xl transition-colors cursor-pointer disabled:opacity-50 ml-auto"
                   >
-                    Make Unlimited Access
+                    {isUnlimited ? "Revoke Unlimited" : "Grant Lifetime Unlimited"}
                   </button>
-                  {isMembershipActive && (
-                    <button
-                      onClick={() => handleMembershipAction("EXPIRE_NOW")}
-                      className="py-1.5 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
-                    >
-                      Expire Now
-                    </button>
-                  )}
                 </div>
               </div>
             </div>
-          );
-        })()}
 
-        {/* 2. One-Time 24-Hour Trial Card */}
-        <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-5">
-          <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
-            <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
-              <Zap className="w-4 h-4" />
-              <span>One-Time 24-Hour Free Trial</span>
+            {/* Free Course Allowance Card */}
+            <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
+                <div className="flex items-center gap-2 text-violet-600 dark:text-violet-400 text-xs font-bold uppercase tracking-wider">
+                  <Sparkles className="w-4 h-4" />
+                  <span>Free Course Allowance</span>
+                </div>
+                <span className="text-xs font-mono text-zinc-500">
+                  {user.freeCoursesRemaining} / {user.freeCourseAllowance} Remaining
+                </span>
+              </div>
+
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                Configure the maximum number of full courses this student may unlock using their active subscription allowance quota.
+              </p>
+
+              <form onSubmit={handleUpdateAllowance} className="space-y-3 pt-2">
+                <div className="flex items-center gap-3">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={allowanceInput}
+                    onChange={(e) => setAllowanceInput(Number(e.target.value))}
+                    className="w-24 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-mono"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isUpdatingAllowance}
+                    className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs rounded-xl transition-colors cursor-pointer"
+                  >
+                    Save Allowance
+                  </button>
+                </div>
+              </form>
             </div>
-            <span
-              className={`px-2 py-0.5 rounded text-[10px] font-semibold font-mono ${
-                user.trial?.status === "ACTIVE"
-                  ? "bg-amber-950/60 text-amber-400 border border-amber-800/40 animate-pulse"
-                  : user.trial?.status === "EXPIRED"
-                  ? "bg-zinc-800 text-zinc-400 border border-zinc-700"
-                  : "bg-emerald-950/60 text-emerald-400 border border-emerald-800/40"
-              }`}
-            >
-              {user.trial?.status === "ACTIVE"
-                ? "TRIAL ACTIVE"
-                : user.trial?.status === "EXPIRED"
-                ? "TRIAL EXPIRED"
-                : "TRIAL AVAILABLE"}
-            </span>
           </div>
 
-          <div className="space-y-2 text-xs">
-            <div className="flex justify-between text-zinc-400">
-              <span>Trial Status:</span>
-              <span className={`font-semibold ${
-                user.trial?.status === "ACTIVE"
-                  ? "text-amber-400"
-                  : user.trial?.status === "AVAILABLE"
-                  ? "text-emerald-400"
-                  : "text-zinc-400"
-              }`}>
-                {user.trial?.status || "AVAILABLE"}
-              </span>
-            </div>
-            <div className="flex justify-between text-zinc-400">
-              <span>Trial Allowance:</span>
-              <span className="font-mono font-semibold text-zinc-200">
-                {user.trial?.allowanceFormatted || (user.trial?.used ? "1 / 1 used" : "0 / 1 used")}
-              </span>
-            </div>
-            <div className="flex justify-between text-zinc-400">
-              <span>Trial Course:</span>
-              <span className="font-semibold text-violet-300 truncate max-w-[220px]" title={user.trial?.courseTitle || "Not Selected"}>
-                {user.trial?.courseTitle || (user.trial?.used ? "Course Selected" : "NOT SELECTED")}
-              </span>
-            </div>
-            <div className="flex justify-between text-zinc-400">
-              <span>Trial Start:</span>
-              <span className="font-mono text-zinc-200">
-                {user.trial?.startedAt
-                  ? new Date(user.trial.startedAt).toLocaleString()
-                  : "NOT STARTED"}
-              </span>
-            </div>
-            <div className="flex justify-between text-zinc-400">
-              <span>Trial Expiration:</span>
-              <span className="font-mono text-zinc-200">
-                {user.trial?.expiresAt
-                  ? new Date(user.trial.expiresAt).toLocaleString()
-                  : "STARTS AFTER COURSE SELECTION"}
-              </span>
-            </div>
-            {user.trial?.isTrialActive && (
-              <div className="flex justify-between text-zinc-400 pt-1 border-t border-zinc-800/40">
-                <span className="text-amber-400 font-semibold">Time Remaining:</span>
-                <span className="font-mono font-bold text-amber-300">
-                  {user.trial?.timeRemainingFormatted || "Under 24h"}
+          {/* One-Time 24-Hour Trial Card */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-3">
+            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-500" />
+              <span>One-Time 24-Hour Free Trial Status</span>
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs pt-1">
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Status</span>
+                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                  {user.trial?.isTrialActive ? "ACTIVE" : user.trial?.used ? "USED / EXPIRED" : "AVAILABLE"}
                 </span>
               </div>
-            )}
-            {user.trial?.isTrialExpired && (
-              <div className="flex justify-between text-zinc-400 pt-1 border-t border-zinc-800/40">
-                <span className="text-zinc-500 font-semibold">Expired:</span>
-                <span className="font-mono text-zinc-400">
-                  {user.trial?.expiresAt ? new Date(user.trial.expiresAt).toLocaleString() : "Yes"}
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Course Selected</span>
+                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                  {user.trial?.courseTitle || "None"}
                 </span>
+              </div>
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Expires At</span>
+                <span className="font-mono text-zinc-800 dark:text-zinc-200">
+                  {user.trial?.expiresAt ? new Date(user.trial.expiresAt).toLocaleString() : "N/A"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: PURCHASES & WALLET */}
+      {activeTab === "PURCHASES_WALLET" && (
+        <div className="space-y-6">
+          {/* Student Wallet Manager */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-100 dark:border-zinc-800/80">
+              <div>
+                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                  <Wallet className="w-4 h-4 text-emerald-500" />
+                  <span>Student Wallet &amp; Monetary Balance</span>
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Internal ledger balance usable for instant course purchases and membership plans.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    setWalletError("");
+                    setIsAddFundsModalOpen(true);
+                  }}
+                  className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ArrowDownLeft className="w-3.5 h-3.5" />
+                  <span>Credit Funds</span>
+                </button>
+                <button
+                  onClick={() => {
+                    setWalletError("");
+                    setIsDebitFundsModalOpen(true);
+                  }}
+                  className="px-3 py-2 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5 text-rose-500" />
+                  <span>Debit Funds</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
+                ${((user.walletBalanceMinor || 0) / 100).toFixed(2)}
+              </span>
+              <span className="text-xs text-zinc-400 font-mono">USD Authoritative Ledger</span>
+            </div>
+
+            {/* Wallet Transactions Table */}
+            <div className="space-y-2 pt-2">
+              <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                Recent Ledger Transactions ({user.walletTransactions?.length || 0})
+              </span>
+              {(!user.walletTransactions || user.walletTransactions.length === 0) ? (
+                <div className="py-8 text-center text-xs text-zinc-400">
+                  No wallet transactions recorded for this student.
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-2xl border border-zinc-200 dark:border-zinc-800">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800 text-zinc-400 uppercase font-mono text-[10px]">
+                      <tr>
+                        <th className="py-2.5 px-3">Type</th>
+                        <th className="py-2.5 px-3">Amount</th>
+                        <th className="py-2.5 px-3">Description</th>
+                        <th className="py-2.5 px-3 font-mono">Timestamp</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                      {user.walletTransactions.map((tx) => (
+                        <tr key={tx.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50">
+                          <td className="py-2.5 px-3 font-semibold">
+                            <span className={tx.type === "CREDIT" ? "text-emerald-600" : "text-rose-600"}>
+                              {tx.type}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono font-bold">
+                            {tx.type === "CREDIT" ? "+" : "-"}${((tx.amountMinor || 0) / 100).toFixed(2)}
+                          </td>
+                          <td className="py-2.5 px-3 text-zinc-600 dark:text-zinc-300">{tx.description || "N/A"}</td>
+                          <td className="py-2.5 px-3 font-mono text-zinc-400 text-[11px]">
+                            {new Date(tx.createdAt).toLocaleString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Referral & Loyalty Program */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
+              <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-violet-500" />
+                <span>Loyalty Rewards &amp; Referral Program</span>
+              </h3>
+              <button
+                onClick={() => setIsAdjustPointsModalOpen(true)}
+                className="px-3 py-1.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Adjust Points
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Loyalty Points</span>
+                <span className="text-xl font-bold font-mono text-violet-600 dark:text-violet-400">
+                  {user.loyaltyPoints || 0} pts
+                </span>
+              </div>
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Referral Code</span>
+                <span className="font-mono text-zinc-800 dark:text-zinc-200 font-bold">
+                  {user.referralCode || "None generated"}
+                </span>
+              </div>
+              <div>
+                <span className="text-zinc-400 block mb-0.5">Referred By Code</span>
+                <span className="font-mono text-zinc-800 dark:text-zinc-200">
+                  {user.referredByCode || "None (Direct signup)"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: COURSES / ENTITLEMENTS */}
+      {activeTab === "COURSES_ENTITLEMENTS" && (
+        <div className="space-y-6">
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
+              <div>
+                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-amber-500" />
+                  <span>Course Entitlements &amp; Enrollments ({user.enrollments?.length || 0})</span>
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Authoritative student enrollment records, progress tracking, and administrative access grants.
+                </p>
+              </div>
+
+              <button
+                onClick={() => setIsGrantModalOpen(true)}
+                className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Grant Course Access</span>
+              </button>
+            </div>
+
+            {(!user.enrollments || user.enrollments.length === 0) ? (
+              <div className="py-12 text-center text-xs text-zinc-400">
+                This student is not currently enrolled in any courses.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-zinc-200 dark:border-zinc-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800 text-zinc-400 uppercase font-mono text-[10px]">
+                    <tr>
+                      <th className="py-3 px-3">Course</th>
+                      <th className="py-3 px-3">Type</th>
+                      <th className="py-3 px-3">Status</th>
+                      <th className="py-3 px-3">Expires At</th>
+                      <th className="py-3 px-3">Progress</th>
+                      <th className="py-3 px-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                    {user.enrollments.map((enr) => (
+                      <tr key={enr.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors">
+                        <td className="py-3 px-3 max-w-xs">
+                          <p className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                            {enr.course.title}
+                          </p>
+                          <span className="text-[10px] text-zinc-400 font-mono">
+                            {enr.course.slug}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                            {enr.enrollmentType}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                            enr.status === "ACTIVE"
+                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
+                              : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400"
+                          }`}>
+                            {enr.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 font-mono text-zinc-500 whitespace-nowrap">
+                          {enr.isUnlimited ? "Unlimited" : enr.expiresAt ? new Date(enr.expiresAt).toLocaleDateString() : "None"}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap font-mono">
+                          {enr.progressPercentage || 0}% ({enr.completedLectures || 0}/{enr.totalLectures || 0})
+                        </td>
+                        <td className="py-3 px-3 text-right whitespace-nowrap">
+                          <button
+                            onClick={() => handleRevokeCourse(enr.courseId)}
+                            className="p-1.5 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                            title="Revoke course access"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
         </div>
+      )}
 
-        {/* Regional Pricing & Purchasing Policy */}
-        <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
-            <div className="flex items-center gap-2">
-              <Globe className="w-5 h-5 text-emerald-400" />
-              <h3 className="font-semibold text-zinc-100 text-sm">Account Pricing Region</h3>
-            </div>
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-              (user.pricingRegion || "GLOBAL") === "PK"
-                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                : (user.pricingRegion || "GLOBAL") === "IN"
-                ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                : "bg-blue-500/10 text-blue-400 border-blue-500/30"
-            }`}>
-              {user.pricingRegion || "GLOBAL"}
-            </span>
-          </div>
-
-          <div className="space-y-2 text-xs">
-            <div className="flex justify-between text-zinc-400">
-              <span>Active Pricing Region:</span>
-              <span className="font-semibold text-zinc-200">
-                {(user.pricingRegion || "GLOBAL") === "PK"
-                  ? "Pakistan (PKR - Rs)"
-                  : (user.pricingRegion || "GLOBAL") === "IN"
-                  ? "India (INR - ₹)"
-                  : "Global (USD - $)"}
-              </span>
-            </div>
-            <div className="flex justify-between text-zinc-400">
-              <span>Registered Country:</span>
-              <span className="font-mono font-medium text-zinc-200">
-                {user.detectedRegistrationCountry
-                  ? formatCountryName(user.detectedRegistrationCountry)
-                  : "Not Detected (UNKNOWN)"}
-              </span>
-            </div>
-            <div className="flex justify-between text-zinc-400">
-              <span>Account Registered:</span>
-              <span className="font-mono text-zinc-300">
-                {user.createdAt
-                  ? new Date(user.createdAt).toLocaleDateString("en-US", {
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })
-                  : "N/A"}
-              </span>
-            </div>
-            <div className="flex justify-between text-zinc-400">
-              <span>Checkout Resolution Policy:</span>
-              <span className="text-zinc-400">Authoritative Server-Enforced</span>
-            </div>
-          </div>
-
-          <div className="space-y-3 pt-3 border-t border-zinc-800/60">
-            <label className="text-[11px] font-semibold text-zinc-300 block uppercase tracking-wider">
-              Change Pricing Region (Requires Reason & Audit Log)
-            </label>
-            
-            <div className="space-y-2.5">
+      {/* TAB 5: REGION & PRICING */}
+      {activeTab === "REGION_PRICING" && (
+        <div className="space-y-6">
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
               <div>
-                <span className="text-[10px] text-zinc-400 block mb-1">New Pricing Region</span>
-                <select
-                  value={selectedPricingRegion}
-                  onChange={(e) => setSelectedPricingRegion(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-emerald-500"
-                >
-                  <option value="GLOBAL">Global (USD $)</option>
-                  <option value="PK">Pakistan (PKR Rs)</option>
-                  <option value="IN">India (INR ₹)</option>
-                </select>
+                <h3 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-violet-500" />
+                  <span>Account Pricing Region &amp; Purchasing Policy</span>
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Controls the store currency (PKR / INR / USD) presented across course and subscription catalogs.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1">
+                <span className="text-zinc-400 text-[11px] block">Detected Registration Country</span>
+                <p className="text-base font-bold text-zinc-900 dark:text-zinc-100 font-mono">
+                  {formatCountryName(user.detectedRegistrationCountry) || "Not Detected"}
+                </p>
+                <span className="text-[10px] text-zinc-400 block pt-1">
+                  Resolved server-side via local MaxMind GeoLite2 City database.
+                </span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1">
+                <span className="text-zinc-400 text-[11px] block">Authoritative Pricing Region</span>
+                <p className="text-base font-bold text-violet-600 dark:text-violet-400 font-mono">
+                  {user.pricingRegion || "GLOBAL"}
+                </p>
+                <span className="text-[10px] text-zinc-400 block pt-1">
+                  {user.pricingRegion === "PK"
+                    ? "Pakistan (PKR, Rs) Storefront"
+                    : user.pricingRegion === "IN"
+                    ? "India (INR, ₹) Storefront"
+                    : "Global (USD, $) Default Storefront"}
+                </span>
+              </div>
+            </div>
+
+            {/* Region Override Form */}
+            <form onSubmit={handleSavePricingRegion} className="pt-2 border-t border-zinc-100 dark:border-zinc-800 space-y-4">
+              <h4 className="text-xs font-bold text-zinc-700 dark:text-zinc-300 uppercase tracking-wider">
+                Administrative Region Override
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label className="block text-zinc-500 dark:text-zinc-400 font-semibold mb-1">
+                    Select New Pricing Region
+                  </label>
+                  <select
+                    value={selectedPricingRegion}
+                    onChange={(e) => setSelectedPricingRegion(e.target.value)}
+                    className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
+                  >
+                    <option value="GLOBAL">GLOBAL — Global Default (USD, $)</option>
+                    <option value="PK">PK — Pakistan (PKR, Rs)</option>
+                    <option value="IN">IN — India (INR, ₹)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-zinc-500 dark:text-zinc-400 font-semibold mb-1">
+                    Support Ticket Ref (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={regionSupportTicketRef}
+                    onChange={(e) => setRegionSupportTicketRef(e.target.value)}
+                    placeholder="e.g. TICKET-4029"
+                    className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
+                  />
+                </div>
               </div>
 
               <div>
-                <span className="text-[10px] text-zinc-400 block mb-1">Reason for Region Change *</span>
+                <label className="block text-zinc-500 dark:text-zinc-400 font-semibold mb-1">
+                  Reason for Region Change <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="text"
                   required
                   value={regionChangeReason}
                   onChange={(e) => setRegionChangeReason(e.target.value)}
-                  placeholder="e.g. Region correction verified through support"
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-emerald-500"
+                  placeholder="e.g. Student relocated; provided verified national residency documents"
+                  className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
                 />
               </div>
 
-              <div>
-                <span className="text-[10px] text-zinc-400 block mb-1">Support Ticket Reference (Optional)</span>
-                <input
-                  type="text"
-                  value={regionSupportTicketRef}
-                  onChange={(e) => setRegionSupportTicketRef(e.target.value)}
-                  placeholder="e.g. #EDC-1234 or ticket ID"
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-emerald-500"
-                />
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-                <span className="text-[10px] text-zinc-500 leading-tight">
-                  New purchases use new region. Historical payments are unchanged.
-                </span>
+              <div className="flex justify-end pt-2">
                 <button
-                  onClick={handleUpdatePricingRegion}
-                  disabled={
-                    isUpdatingRegion ||
-                    selectedPricingRegion === (user.pricingRegion || "GLOBAL") ||
-                    !regionChangeReason.trim()
-                  }
-                  className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-medium text-xs rounded-lg transition-colors cursor-pointer shrink-0"
+                  type="submit"
+                  disabled={isUpdatingRegion}
+                  className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {isUpdatingRegion ? "Saving..." : "Save Region Change"}
+                  {isUpdatingRegion ? "Saving..." : "Save Region Override"}
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
+      )}
 
-        {/* 2. Free Course Allowance & Password */}
+      {/* TAB 6: SECURITY */}
+      {activeTab === "SECURITY" && (
         <div className="space-y-6">
-          {/* Free Course Allowance Card */}
-          <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
-              <div className="flex items-center gap-2 text-indigo-400 text-xs font-bold uppercase tracking-wider">
-                <BookOpen className="w-4 h-4" />
-                <span>Free Course Allowance</span>
+          {/* Active Devices & Authentication Sessions */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
+              <div>
+                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-violet-500" />
+                  <span>Active Devices &amp; Authentication Sessions ({user.sessions?.length || 0})</span>
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Live session records with approximate geographical location and device categorization.
+                </p>
               </div>
-              <span className="font-mono text-xs text-zinc-300">
-                {user.accessTier === "FREE_TIER" && !user.freeCourseAllowance
-                  ? "0 / 0 (Free Tier • No active subscription)"
-                  : `${user.freeCoursesUsed} / ${user.freeCourseAllowance} used`}
-              </span>
+
+              <button
+                onClick={handleForceLogout}
+                className="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Terminate All Sessions</span>
+              </button>
             </div>
 
-            <form onSubmit={handleUpdateAllowance} className="flex items-center gap-3">
-              <div className="flex-1">
-                <label className="block text-[11px] text-zinc-400 mb-1">
-                  Allowance Quota (Default: 5)
-                </label>
-                <input
-                  type="number"
-                  value={allowanceInput}
-                  onChange={(e) => setAllowanceInput(Number(e.target.value))}
-                  min={0}
-                  max={100}
-                  className="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-zinc-100 font-mono"
-                />
+            {(!user.sessions || user.sessions.length === 0) ? (
+              <div className="py-8 text-center text-xs text-zinc-400">
+                No active device sessions registered for this account.
               </div>
-              <button
-                type="submit"
-                disabled={isUpdatingAllowance}
-                className="self-end px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
-              >
-                {isUpdatingAllowance ? "Saving..." : "Update Quota"}
-              </button>
-            </form>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-zinc-200 dark:border-zinc-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800 text-zinc-400 uppercase font-mono text-[10px]">
+                    <tr>
+                      <th className="py-3 px-3">Device / Browser</th>
+                      <th className="py-3 px-3">Location (GeoIP)</th>
+                      <th className="py-3 px-3">IP Address</th>
+                      <th className="py-3 px-3">Last Active</th>
+                      <th className="py-3 px-3">Status</th>
+                      <th className="py-3 px-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                    {user.sessions.map((sess) => {
+                      const isRevoked = Boolean(sess.revokedAt);
+                      return (
+                        <tr key={sess.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors">
+                          <td className="py-3 px-3 font-semibold text-zinc-800 dark:text-zinc-200">
+                            {sess.browserFamily || "Unknown"} on {sess.osFamily || "Unknown"} ({sess.deviceCategory || "Desktop"})
+                          </td>
+                          <td className="py-3 px-3 text-zinc-600 dark:text-zinc-300">
+                            {sess.city ? `${sess.city}, ` : ""}{sess.countryName || "Location Unavailable"}
+                          </td>
+                          <td className="py-3 px-3 font-mono text-zinc-500 text-[11px]">
+                            {sess.ipAddress || "Hidden"}
+                          </td>
+                          <td className="py-3 px-3 font-mono text-zinc-500 text-[11px]">
+                            {new Date(sess.lastSeenAt).toLocaleString()}
+                          </td>
+                          <td className="py-3 px-3">
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                              !isRevoked
+                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
+                                : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400"
+                            }`}>
+                              {isRevoked ? "Revoked" : "Active"}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3 text-right">
+                            {!isRevoked && (
+                              <button
+                                onClick={() => handleRevokeSession(sess.id)}
+                                className="px-2.5 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-400 text-[10px] font-semibold transition-colors cursor-pointer"
+                              >
+                                Revoke
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           {/* Reset Password Card */}
-          <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-2 text-zinc-200 text-xs font-bold uppercase tracking-wider pb-3 border-b border-zinc-800/80">
-              <Key className="w-4 h-4 text-amber-400" />
-              <span>Reset User Password</span>
-            </div>
-
-            <form onSubmit={handleResetPassword} className="flex items-center gap-3">
-              <div className="flex-1">
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
+            <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <Key className="w-4 h-4 text-amber-500" />
+              <span>Administrative Password Reset</span>
+            </h3>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+              Manually resets the user&apos;s password. Automatically forces a logout across all existing sessions.
+            </p>
+            <form onSubmit={handleResetPassword} className="space-y-3 pt-1">
+              <div className="flex items-center gap-3">
                 <input
                   type="password"
+                  placeholder="Enter new secure password (min 6 characters)"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Enter new password (min 6 chars)"
-                  className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600"
+                  className="flex-1 max-w-md bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs"
                 />
+                <button
+                  type="submit"
+                  disabled={isResettingPassword}
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isResettingPassword ? "Resetting..." : "Reset Password"}
+                </button>
               </div>
-              <button
-                type="submit"
-                disabled={isResettingPassword || !newPassword}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-zinc-200 rounded-xl text-xs font-semibold cursor-pointer"
-              >
-                {isResettingPassword ? "Resetting..." : "Reset Password"}
-              </button>
             </form>
           </div>
-        </div>
-      </div>
 
-      {/* Student Wallet & Balance Manager */}
-      <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800/80">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-              <Wallet className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
-                <span>Student Wallet &amp; Monetary Balance</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono">
-                  ${(((user.walletBalanceMinor || 0)) / 100).toFixed(2)} USD
-                </span>
+          {/* Account Actions Audit Trail */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
+              <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                <Shield className="w-4 h-4 text-violet-500" />
+                <span>Account Actions &amp; Security History ({user.accountActions?.length || 0})</span>
               </h3>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                Stored balance available for the student to purchase individual courses or activate memberships.
-              </p>
+              <span className="text-xs text-zinc-400 font-mono">Immutable Audit Trail</span>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
-                setIsAddFundsModalOpen(true);
-                setWalletError("");
-              }}
-              className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Funds</span>
-            </button>
-            <button
-              onClick={() => {
-                setIsDebitFundsModalOpen(true);
-                setWalletError("");
-              }}
-              className="px-3 py-2 bg-zinc-800 hover:bg-rose-950/60 text-zinc-300 hover:text-rose-300 border border-zinc-700/60 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <span>Debit Funds</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Recent Wallet Transactions */}
-        <div className="space-y-2">
-          <span className="text-[11px] font-mono text-zinc-400 uppercase tracking-wider block">
-            Recent Wallet Ledger Entries
-          </span>
-          {(!user.walletTransactions || user.walletTransactions.length === 0) ? (
-            <p className="text-xs text-zinc-500 italic py-2">
-              No wallet transactions recorded yet. Use &quot;Add Funds&quot; or record a verified payment to credit this student.
-            </p>
-          ) : (
-            <div className="overflow-x-auto rounded-xl border border-zinc-800">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-zinc-950 text-zinc-400 font-mono text-[10px] uppercase">
-                  <tr>
-                    <th className="py-2.5 px-3">Date</th>
-                    <th className="py-2.5 px-3">Type</th>
-                    <th className="py-2.5 px-3">Description</th>
-                    <th className="py-2.5 px-3">Amount</th>
-                    <th className="py-2.5 px-3 text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-800/60">
-                  {user.walletTransactions.slice(0, 10).map((tx) => (
-                    <tr key={tx.id} className="hover:bg-zinc-900/40">
-                      <td className="py-2.5 px-3 font-mono text-zinc-400 text-[11px]">
-                        {new Date(tx.createdAt).toLocaleDateString()}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-zinc-800 text-zinc-300 border border-zinc-700">
-                          {tx.type}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-zinc-300 max-w-xs truncate">
-                        {tx.description || tx.source || "Wallet Adjustment"}
-                      </td>
-                      <td className="py-2.5 px-3 font-mono font-bold">
-                        <span className={tx.amountMinor >= 0 ? "text-emerald-400" : "text-rose-400"}>
-                          {tx.amountMinor >= 0 ? "+" : ""}${(tx.amountMinor / 100).toFixed(2)}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono text-[10px] text-zinc-400">
-                        {tx.status}
-                      </td>
+            {(!user.accountActions || user.accountActions.length === 0) ? (
+              <div className="py-8 text-center text-xs text-zinc-400">
+                No specific account actions recorded yet for this user.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-zinc-200 dark:border-zinc-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800 text-zinc-400 uppercase font-mono text-[10px]">
+                    <tr>
+                      <th className="py-3 px-3">Action</th>
+                      <th className="py-3 px-3">Reason / Details</th>
+                      <th className="py-3 px-3">Timestamp</th>
+                      <th className="py-3 px-3 font-mono">Actor</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                    {user.accountActions.map((act) => (
+                      <tr key={act.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50">
+                        <td className="py-2.5 px-3">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                            {act.action}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-zinc-700 dark:text-zinc-300">
+                          {act.reason || <span className="text-zinc-400 italic">No notes</span>}
+                        </td>
+                        <td className="py-2.5 px-3 text-zinc-500 font-mono text-[11px]">
+                          {new Date(act.createdAt).toLocaleString()}
+                        </td>
+                        <td className="py-2.5 px-3 text-zinc-500 font-mono text-[10px]">
+                          {act.performedByAdminId ? `Admin (${act.performedByAdminId.slice(0, 8)})` : "System"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Referral & Loyalty Card */}
-      <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800/80">
-          <div>
-            <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>Referral &amp; Loyalty Ledger</span>
+      {/* TAB 7: ADMIN ACTIONS */}
+      {activeTab === "ADMIN_ACTIONS" && (
+        <div className="space-y-6">
+          {/* Role Management Card */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
+            <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-violet-500" />
+              <span>Platform Role Management</span>
             </h3>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Student referral code attribution, earned loyalty points, and ledger adjustment.
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+              Assign or revoke administrative privileges. Platform Administrators receive universal content and control access.
             </p>
+            <div className="flex items-center gap-3 pt-1">
+              <select
+                value={selectedRole}
+                onChange={(e) => setSelectedRole(e.target.value)}
+                className="max-w-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-semibold"
+              >
+                <option value="STUDENT">STUDENT — Standard Student</option>
+                <option value="ADMIN">ADMIN — Course & Content Manager</option>
+                <option value="SUPER_ADMIN">SUPER_ADMIN — Senior Operations Manager</option>
+                <option value="PLATFORM_ADMIN">PLATFORM_ADMIN — Executive Root Access</option>
+              </select>
+              <button
+                onClick={() => handleRoleChange(selectedRole)}
+                disabled={isUpdatingRole || selectedRole === user.role}
+                className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-40"
+              >
+                {isUpdatingRole ? "Saving..." : "Update Role"}
+              </button>
+            </div>
           </div>
 
-          <button
-            onClick={() => setIsAdjustPointsModalOpen(true)}
-            className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Adjust Points</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-          <div className="p-4 bg-zinc-950/60 border border-zinc-800/80 rounded-xl">
-            <span className="text-[10px] text-zinc-500 uppercase block font-medium">Referral Code</span>
-            <span className="text-sm font-bold font-mono text-zinc-200">
-              {user.referralCode || "None"}
-            </span>
-          </div>
-
-          <div className="p-4 bg-zinc-950/60 border border-zinc-800/80 rounded-xl">
-            <span className="text-[10px] text-zinc-500 uppercase block font-medium">Referred By</span>
-            <span className="text-sm font-semibold font-mono text-zinc-300">
-              {user.referredByCode || "Direct Registration"}
-            </span>
-          </div>
-
-          <div className="p-4 bg-zinc-950/60 border border-zinc-800/80 rounded-xl flex items-center justify-between">
-            <div>
-              <span className="text-[10px] text-zinc-500 uppercase block font-medium">Loyalty Balance</span>
-              <span className="text-lg font-bold font-mono text-amber-400">
-                {user.loyaltyPoints ?? 0} <span className="text-xs font-normal text-zinc-400">pts</span>
+          {/* Danger Zone: Permanent Account Deletion */}
+          <div className="p-6 rounded-3xl bg-rose-50/60 border border-rose-200 dark:bg-rose-950/20 dark:border-rose-900/40 shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-rose-200 dark:border-rose-900/30">
+              <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 text-xs font-bold uppercase tracking-wider">
+                <AlertTriangle className="w-4 h-4" />
+                <span>Danger Zone</span>
+              </div>
+              <span className="text-[10px] text-rose-600 dark:text-rose-400 font-mono font-semibold uppercase bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-900/40">
+                Irreversible Action
               </span>
             </div>
-          </div>
-        </div>
 
-        {user.loyaltyTransactions && user.loyaltyTransactions.length > 0 && (
-          <div className="pt-2 border-t border-zinc-800/60">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-              Recent Points Transactions
-            </h4>
-            <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-              {user.loyaltyTransactions.slice(0, 5).map((tx) => (
-                <div
-                  key={tx.id}
-                  className="flex items-center justify-between p-2.5 bg-zinc-950/40 border border-zinc-800/60 rounded-lg text-xs"
-                >
-                  <div className="space-y-0.5">
-                    <span className="font-medium text-zinc-200 block">{tx.description || tx.type}</span>
-                    <span className="text-[10px] text-zinc-500 font-mono">
-                      {new Date(tx.createdAt).toLocaleString()} • {tx.source}
-                    </span>
-                  </div>
-                  <span
-                    className={`font-mono font-bold text-xs px-2 py-0.5 rounded ${
-                      tx.pointsDelta > 0
-                        ? "text-emerald-400 bg-emerald-500/10 border border-emerald-500/20"
-                        : "text-rose-400 bg-rose-500/10 border border-rose-500/20"
-                    }`}
-                  >
-                    {tx.pointsDelta > 0 ? `+${tx.pointsDelta}` : tx.pointsDelta} pts
-                  </span>
-                </div>
-              ))}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
+              <div className="space-y-1">
+                <h4 className="font-semibold text-zinc-900 dark:text-zinc-100 text-sm">
+                  Permanently Delete User Account
+                </h4>
+                <p className="text-zinc-600 dark:text-zinc-400 max-w-xl text-[11px] leading-relaxed">
+                  Permanently removes this user account, all course enrollments, lecture progress records, personal notes, bookmarks, and verification tokens. Financial transactions remain preserved with anonymized references.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteConfirmationInput("");
+                  setDeleteError(null);
+                  setIsDeleteModalOpen(true);
+                }}
+                className="px-4 py-2.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Permanently Delete Account</span>
+              </button>
             </div>
           </div>
-        )}
-      </div>
-
-      {/* Course Access / Enrollments Table */}
-      <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800/80">
-          <div>
-            <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
-              <Layers className="w-4 h-4 text-amber-400" />
-              <span>Enrolled Courses &amp; Access Grants ({user.enrollments?.length || 0})</span>
-            </h3>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Individual course access permissions. Complimentary grants do not consume free quota.
-            </p>
-          </div>
-
-          <button
-            onClick={() => setIsGrantModalOpen(true)}
-            className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Grant Course Access</span>
-          </button>
         </div>
+      )}
 
-        {user.enrollments?.length === 0 ? (
-          <div className="py-10 text-center text-zinc-500 text-xs">
-            User is not enrolled in any courses. Click &quot;Grant Course Access&quot; above to grant access.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-zinc-950/60 border-b border-zinc-800 text-zinc-400 uppercase font-mono text-[10px]">
-                <tr>
-                  <th className="py-3 px-3">Course</th>
-                  <th className="py-3 px-3">Grant Type</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3">Progress</th>
-                  <th className="py-3 px-3">Expires</th>
-                  <th className="py-3 px-3">Consumes Free Slot</th>
-                  <th className="py-3 px-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-800/50">
-                {user.enrollments.map((enr) => (
-                  <tr key={enr.id} className="hover:bg-zinc-900/40 transition-colors">
-                    <td className="py-3 px-3 font-medium text-zinc-200">
-                      <div className="flex items-center gap-2">
-                        <span>{enr.course.title}</span>
-                        <Link
-                          href={`/courses/${enr.course.slug}`}
-                          target="_blank"
-                          className="text-zinc-500 hover:text-zinc-300"
-                        >
-                          <ExternalLink className="w-3 h-3" />
-                        </Link>
-                      </div>
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-zinc-800 text-zinc-300 border border-zinc-700/60">
-                        {enr.enrollmentType}
-                      </span>
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                          (enr.authoritativeAccessStatus || enr.status) === "ACTIVE"
-                            ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                            : "bg-rose-500/10 text-rose-400 border-rose-500/30"
-                        }`}
-                      >
-                        {enr.authoritativeAccessStatus || enr.status}
-                      </span>
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <div className="space-y-1 min-w-[110px]">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-semibold text-zinc-200">
-                            {enr.progressPercentage || 0}%
-                          </span>
-                          {Boolean(enr.totalLectures) && (
-                            <span className="text-zinc-500 font-mono text-[10px]">
-                              {enr.completedLectures || 0}/{enr.totalLectures}
-                            </span>
-                          )}
-                        </div>
-                        <div className="h-1.5 w-full bg-zinc-800 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-amber-500 rounded-full transition-all"
-                            style={{ width: `${Math.min(100, Math.max(0, enr.progressPercentage || 0))}%` }}
-                          />
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="py-3 px-3 font-mono text-zinc-300">
-                      {enr.isUnlimited ? (
-                        <span className="text-violet-400">Unlimited</span>
-                      ) : enr.expiresAt ? (
-                        <span>{new Date(enr.expiresAt).toLocaleDateString()}</span>
-                      ) : (
-                        "Permanent"
-                      )}
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <span
-                        className={`text-[11px] font-mono ${
-                          enr.consumesFreeSlot ? "text-amber-400" : "text-zinc-500"
-                        }`}
-                      >
-                        {enr.consumesFreeSlot ? "Yes (1 slot)" : "No (Complimentary)"}
-                      </span>
-                    </td>
-
-                    <td className="py-3 px-3 text-right">
-                      <button
-                        onClick={() => handleRevokeCourse(enr.courseId)}
-                        className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
-                        title="Revoke course access"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Account Actions & Security Audit Section */}
-      <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
-          <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
-            <Shield className="w-4 h-4 text-violet-400" />
-            <span>Account Actions &amp; Security History ({user.accountActions?.length || 0})</span>
-          </h3>
-          <span className="text-xs text-zinc-500 font-mono">Immutable Audit Trail</span>
-        </div>
-
-        {(!user.accountActions || user.accountActions.length === 0) ? (
-          <div className="py-8 text-center text-zinc-500 text-xs">
-            No specific account actions recorded yet for this user.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-zinc-950/60 border-b border-zinc-800 text-zinc-400 uppercase font-mono text-[10px]">
-                <tr>
-                  <th className="py-3 px-3">Action</th>
-                  <th className="py-3 px-3">Reason / Details</th>
-                  <th className="py-3 px-3">Timestamp</th>
-                  <th className="py-3 px-3 font-mono">Actor</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-800/50">
-                {user.accountActions.map((act) => (
-                  <tr key={act.id} className="hover:bg-zinc-900/40 transition-colors">
-                    <td className="py-2.5 px-3">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-semibold ${
-                          act.action === "APPROVED"
-                            ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                            : act.action === "REJECTED" || act.action === "SUSPENDED"
-                            ? "bg-rose-500/10 text-rose-400 border border-rose-500/30"
-                            : "bg-zinc-800 text-zinc-300 border border-zinc-700/60"
-                        }`}
-                      >
-                        {act.action}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 text-zinc-300">
-                      {act.reason || <span className="text-zinc-500 italic">No notes provided</span>}
-                    </td>
-                    <td className="py-2.5 px-3 text-zinc-400 font-mono text-[11px]">
-                      {new Date(act.createdAt).toLocaleString()}
-                    </td>
-                    <td className="py-2.5 px-3 text-zinc-500 font-mono text-[10px]">
-                      {act.performedByAdminId ? `Admin (${act.performedByAdminId.slice(0, 8)}...)` : "System"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Danger Zone: Permanent Account Deletion */}
-      <div className="p-6 rounded-2xl bg-rose-950/20 border border-rose-900/40 shadow-xl space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-rose-900/30">
-          <div className="flex items-center gap-2 text-rose-400 text-xs font-bold uppercase tracking-wider">
-            <AlertTriangle className="w-4 h-4" />
-            <span>Danger Zone</span>
-          </div>
-          <span className="text-[10px] text-rose-400 font-mono font-semibold uppercase bg-rose-950/60 px-2 py-0.5 rounded border border-rose-900/40">
-            Irreversible Destructive Action
-          </span>
-        </div>
-
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
-          <div className="space-y-1">
-            <h4 className="font-semibold text-zinc-100 text-sm">
-              Permanently Delete User Account
-            </h4>
-            <p className="text-zinc-400 max-w-xl text-[11px] leading-relaxed">
-              Permanently removes this user account, all course enrollments, lecture progress records, personal notes, bookmarks, and verification tokens. Financial and accounting transactions remain preserved with anonymized references. The user&apos;s email address will be permitted to register again as a completely fresh account.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setDeleteConfirmationInput("");
-              setDeleteError(null);
-              setIsDeleteModalOpen(true);
-            }}
-            className="px-4 py-2.5 bg-rose-600/90 hover:bg-rose-500 active:scale-[0.99] text-white text-xs font-bold rounded-xl shadow-lg shadow-rose-950/50 transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4" />
-            <span>Permanently Delete Account</span>
-          </button>
-        </div>
-      </div>
+      {/* ============================================================== */}
+      {/* ALL MODALS (100% PRESERVED CONTRACTS)                         */}
+      {/* ============================================================== */}
 
       {/* Grant Course Access Modal */}
       <Modal
@@ -1697,13 +1831,13 @@ export default function AdminUserDetailPage() {
       >
         <form onSubmit={handleGrantCourse} className="space-y-4 text-xs">
           <div>
-            <label className="block text-zinc-400 font-medium mb-1">
+            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
               Select Course
             </label>
             <select
               value={selectedCourseId}
               onChange={(e) => setSelectedCourseId(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 transition-colors"
             >
               {coursesList.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -1715,7 +1849,7 @@ export default function AdminUserDetailPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-zinc-400 font-medium mb-1">
+              <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
                 Access Duration (Days)
               </label>
               <input
@@ -1725,66 +1859,62 @@ export default function AdminUserDetailPage() {
                 disabled={grantIsUnlimited}
                 min={1}
                 max={3650}
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 disabled:opacity-40 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
+                className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 disabled:opacity-40 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 transition-colors"
               />
             </div>
 
             <div className="flex items-center pt-5">
-              <label className="flex items-center gap-2 cursor-pointer select-none text-zinc-300">
+              <label className="flex items-center gap-2 cursor-pointer select-none text-zinc-700 dark:text-zinc-300">
                 <input
                   type="checkbox"
                   checked={grantIsUnlimited}
                   onChange={(e) => setGrantIsUnlimited(e.target.checked)}
-                  className="rounded border-zinc-700 text-amber-500 focus:ring-amber-500"
+                  className="rounded border-zinc-400 text-amber-500 focus:ring-amber-500"
                 />
                 <span>Unlimited (No Expiry)</span>
               </label>
             </div>
           </div>
 
-          {/* Consumes Free Slot Override */}
-          <div className="p-3 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-1">
-            <label className="flex items-center gap-2 cursor-pointer select-none text-zinc-200 font-medium">
+          <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-zinc-800 space-y-1">
+            <label className="flex items-center gap-2 cursor-pointer select-none text-zinc-800 dark:text-zinc-200 font-medium">
               <input
                 type="checkbox"
                 checked={grantConsumesFreeSlot}
                 onChange={(e) => setGrantConsumesFreeSlot(e.target.checked)}
-                className="rounded border-zinc-700 text-amber-500 focus:ring-amber-500"
+                className="rounded border-zinc-400 text-amber-500 focus:ring-amber-500"
               />
-              <span>Deduct from student&apos;s free course allowance</span>
+              <span>Deduct from student&apos;s subscription free course allowance</span>
             </label>
-            <p className="text-[11px] text-zinc-500 pl-6">
-              Leave unchecked for complimentary or admin VIP overrides so the student keeps their free quota.
-            </p>
           </div>
 
           <div>
-            <label className="block text-zinc-400 font-medium mb-1">
-              Admin Notes (Optional)
+            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+              Internal Admin Notes
             </label>
             <input
               type="text"
+              placeholder="e.g. Complimentary access granted per support agreement"
               value={grantNotes}
               onChange={(e) => setGrantNotes(e.target.value)}
-              placeholder="e.g. VIP complimentary access, manual review"
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
             />
           </div>
 
-          <div className="pt-2 flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setIsGrantModalOpen(false)}
-              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isGranting}
-              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold rounded-xl shadow-xs"
             >
-              {isGranting ? "Granting..." : "Grant Access"}
+              {isGranting ? "Granting..." : "Confirm Grant Access"}
             </button>
           </div>
         </form>
@@ -1794,52 +1924,47 @@ export default function AdminUserDetailPage() {
       <Modal
         isOpen={isAdjustPointsModalOpen}
         onClose={() => setIsAdjustPointsModalOpen(false)}
-        title="Adjust Student Loyalty Points"
+        title="Adjust Loyalty Points"
       >
         <form onSubmit={handleAdjustPoints} className="space-y-4 text-xs">
-          <p className="text-zinc-400 leading-relaxed">
-            Manually credit or debit loyalty reward points for <strong className="text-zinc-200">{user.name}</strong>.
-            All manual adjustments are permanently logged in the audit trail.
-          </p>
-
           <div>
-            <label className="block text-zinc-400 font-medium mb-1">
-              Points Adjustment Delta (Use positive to add, negative to subtract)
+            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+              Points Adjustment (+/- Delta)
             </label>
             <input
               type="number"
               value={adjustPointsDelta}
               onChange={(e) => setAdjustPointsDelta(Number(e.target.value))}
-              required
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 font-mono transition-colors"
+              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-mono"
             />
           </div>
 
           <div>
-            <label className="block text-zinc-400 font-medium mb-1">
-              Reason / Admin Note
+            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+              Reason / Internal Audit Log
             </label>
             <input
               type="text"
+              required
+              placeholder="e.g. Compensation for platform issue"
               value={adjustPointsReason}
               onChange={(e) => setAdjustPointsReason(e.target.value)}
-              placeholder="e.g. Compensation, promotional award, correction"
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
             />
           </div>
 
-          <div className="pt-2 flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setIsAdjustPointsModalOpen(false)}
-              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={isSubmittingAdjustPoints || adjustPointsDelta === 0}
-              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
+              disabled={isSubmittingAdjustPoints}
+              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold rounded-xl shadow-xs"
             >
               {isSubmittingAdjustPoints ? "Saving..." : "Apply Adjustment"}
             </button>
@@ -1851,62 +1976,39 @@ export default function AdminUserDetailPage() {
       <Modal
         isOpen={isRejectModalOpen}
         onClose={() => setIsRejectModalOpen(false)}
-        title="Reject Student Application"
+        title="Reject Account Application"
       >
         <form onSubmit={handleConfirmReject} className="space-y-4 text-xs">
-          <p className="text-zinc-400">
-            Specify a structured reason for rejecting this account. The reason will be recorded in the security audit log and shown clearly to the student when attempting to log in.
+          <p className="text-zinc-600 dark:text-zinc-400">
+            Rejecting will block this user from accessing the platform. An email notification will be dispatched.
           </p>
 
-          <div className="space-y-1.5">
-            <span className="text-[11px] text-zinc-400 font-medium block">
-              Quick Suggestions:
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                "Application details incomplete or inaccurate",
-                "Unable to verify identity or prerequisite qualifications",
-                "Enrollment quota for current cohort is full",
-                "Duplicate or automated account detected",
-              ].map((suggestion) => (
-                <button
-                  type="button"
-                  key={suggestion}
-                  onClick={() => setRejectionReasonInput(suggestion)}
-                  className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] transition-colors cursor-pointer"
-                >
-                  {suggestion}
-                </button>
-              ))}
-            </div>
-          </div>
-
           <div>
-            <label className="block text-zinc-300 font-medium mb-1">
-              Rejection Reason <span className="text-rose-400">*</span>
+            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+              Rejection Reason (Visible to Student)
             </label>
             <textarea
+              required
+              rows={3}
               value={rejectionReasonInput}
               onChange={(e) => setRejectionReasonInput(e.target.value)}
-              placeholder="Enter exact reason for rejection..."
-              rows={3}
-              required
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              placeholder="e.g. Application did not meet admission requirements."
+              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 resize-none"
             />
           </div>
 
-          <div className="pt-2 flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setIsRejectModalOpen(false)}
-              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={isSubmittingReject || !rejectionReasonInput.trim()}
-              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-lg shadow-rose-900/30 transition-all cursor-pointer disabled:opacity-50"
+              disabled={isSubmittingReject}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-xs"
             >
               {isSubmittingReject ? "Rejecting..." : "Confirm Rejection"}
             </button>
@@ -1921,59 +2023,36 @@ export default function AdminUserDetailPage() {
         title="Suspend Student Account"
       >
         <form onSubmit={handleConfirmSuspend} className="space-y-4 text-xs">
-          <p className="text-zinc-400">
-            Suspending this account will immediately invalidate all active login sessions and prevent login until reactivated.
+          <p className="text-zinc-600 dark:text-zinc-400">
+            Suspending will immediately terminate all active sessions and block access until lifted.
           </p>
 
-          <div className="space-y-1.5">
-            <span className="text-[11px] text-zinc-400 font-medium block">
-              Quick Suggestions:
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                "Terms of service violation",
-                "Unauthorized account sharing detected",
-                "Suspicious multiple concurrent video streams",
-                "Account access temporarily paused pending verification",
-              ].map((suggestion) => (
-                <button
-                  type="button"
-                  key={suggestion}
-                  onClick={() => setSuspensionReasonInput(suggestion)}
-                  className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] transition-colors cursor-pointer"
-                >
-                  {suggestion}
-                </button>
-              ))}
-            </div>
-          </div>
-
           <div>
-            <label className="block text-zinc-300 font-medium mb-1">
-              Suspension Reason <span className="text-amber-400">*</span>
+            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+              Suspension Reason
             </label>
             <textarea
+              required
+              rows={3}
               value={suspensionReasonInput}
               onChange={(e) => setSuspensionReasonInput(e.target.value)}
-              placeholder="Enter exact reason for suspension..."
-              rows={3}
-              required
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              placeholder="e.g. Terms of Service violation under investigation."
+              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 resize-none"
             />
           </div>
 
-          <div className="pt-2 flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setIsSuspendModalOpen(false)}
-              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={isSubmittingSuspend || !suspensionReasonInput.trim()}
-              className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl shadow-lg shadow-amber-900/30 transition-all cursor-pointer disabled:opacity-50"
+              disabled={isSubmittingSuspend}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-xs"
             >
               {isSubmittingSuspend ? "Suspending..." : "Confirm Suspension"}
             </button>
@@ -1985,64 +2064,46 @@ export default function AdminUserDetailPage() {
       <Modal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
-        title="Permanently delete account?"
+        title="Permanently Delete User Account"
       >
-        <form onSubmit={handleConfirmDelete} className="space-y-4 text-xs">
-          <div className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-800/40 text-rose-300 space-y-1">
-            <p className="font-semibold text-sm text-rose-200">
-              You are about to permanently delete:
-            </p>
-            <p className="font-mono text-zinc-200 font-bold">
-              {user.name || "Student"} &bull; {user.email || "No email"}
-            </p>
+        <form onSubmit={handleConfirmPermanentDelete} className="space-y-4 text-xs">
+          <p className="text-rose-600 dark:text-rose-400 font-semibold">
+            Warning: This action is permanent and cannot be undone.
+          </p>
+          <p className="text-zinc-600 dark:text-zinc-400">
+            To confirm deletion, please type the user&apos;s email address below:
+          </p>
+          <div className="p-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-950 font-mono text-zinc-800 dark:text-zinc-200 font-bold select-all">
+            {user.email}
           </div>
 
-          <div className="space-y-2 text-zinc-400 text-xs leading-relaxed">
-            <p className="text-rose-400 font-semibold">This action cannot be undone.</p>
-            <p>
-              The user&apos;s account and applicable user-owned data will be permanently removed.
-            </p>
-            <p>
-              If this person wants to use Edclipse again, they will need to create a new account and go through email verification and administrator approval again.
-            </p>
-          </div>
-
-          <div className="space-y-1.5 pt-2">
-            <label className="block text-zinc-200 font-medium text-xs">
-              Type <span className="font-mono font-bold text-rose-400 bg-rose-950/60 px-1.5 py-0.5 rounded border border-rose-900/60">DELETE</span> to continue:
-            </label>
-            <input
-              type="text"
-              value={deleteConfirmationInput}
-              onChange={(e) => setDeleteConfirmationInput(e.target.value)}
-              placeholder="Type DELETE"
-              required
-              autoFocus
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3 py-2.5 text-zinc-100 font-mono tracking-widest placeholder:text-zinc-600 uppercase"
-            />
-          </div>
+          <input
+            type="text"
+            required
+            value={deleteConfirmationInput}
+            onChange={(e) => setDeleteConfirmationInput(e.target.value)}
+            placeholder="Type user email to confirm"
+            className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
+          />
 
           {deleteError && (
-            <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
-              {deleteError}
-            </div>
+            <p className="text-rose-600 dark:text-rose-400 font-medium">{deleteError}</p>
           )}
 
-          <div className="pt-2 flex justify-end gap-2 border-t border-zinc-800">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setIsDeleteModalOpen(false)}
-              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={deleteConfirmationInput !== "DELETE" || isSubmittingDelete}
-              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-lg shadow-rose-950/50 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+              disabled={isSubmittingDelete}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-xs"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>{isSubmittingDelete ? "Deleting..." : "Delete Permanently"}</span>
+              {isSubmittingDelete ? "Deleting..." : "Permanently Delete"}
             </button>
           </div>
         </form>
@@ -2052,78 +2113,69 @@ export default function AdminUserDetailPage() {
       <Modal
         isOpen={isAddFundsModalOpen}
         onClose={() => setIsAddFundsModalOpen(false)}
-        title="Credit Student Wallet"
+        title="Credit Funds to Student Wallet"
       >
         <form onSubmit={handleAddFunds} className="space-y-4 text-xs">
-          <p className="text-zinc-400">
-            Credit stored funds to <strong>{user.name}</strong>&apos;s wallet. Current balance:{" "}
-            <span className="font-mono font-bold text-emerald-400">
-              ${(((user.walletBalanceMinor || 0)) / 100).toFixed(2)} USD
-            </span>
-          </p>
-
           <div>
-            <label className="block text-zinc-300 font-medium mb-1">
-              Credit Amount (USD $)
+            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+              Amount (USD)
             </label>
             <input
               type="number"
               step="0.01"
+              min="0.01"
+              required
               value={addFundsAmount}
               onChange={(e) => setAddFundsAmount(e.target.value)}
-              required
-              autoFocus
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500 rounded-xl px-3 py-2 text-zinc-100 font-mono text-sm transition-colors"
+              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-mono"
             />
           </div>
 
           <div>
-            <label className="block text-zinc-300 font-medium mb-1">
-              Reason / Description (Required)
+            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+              Reason / Ledger Description <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
+              required
+              placeholder="e.g. Verified manual bank transfer top-up"
               value={addFundsReason}
               onChange={(e) => setAddFundsReason(e.target.value)}
-              placeholder="e.g. Bank wire deposit verified / Promotional credit"
-              required
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
             />
           </div>
 
           <div>
-            <label className="block text-zinc-300 font-medium mb-1">
-              External Reference ID (Optional)
+            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+              Reference / Proof Identifier (Optional)
             </label>
             <input
               type="text"
+              placeholder="e.g. TXN-893021 / Bank slip ref"
               value={addFundsRef}
               onChange={(e) => setAddFundsRef(e.target.value)}
-              placeholder="e.g. TXN-104928"
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
             />
           </div>
 
           {walletError && (
-            <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
-              {walletError}
-            </div>
+            <p className="text-rose-600 dark:text-rose-400 font-medium">{walletError}</p>
           )}
 
-          <div className="pt-2 flex justify-end gap-2 border-t border-zinc-800">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setIsAddFundsModalOpen(false)}
-              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmittingAddFunds}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-xs"
             >
-              {isSubmittingAddFunds ? "Crediting..." : "Add Funds to Wallet"}
+              {isSubmittingAddFunds ? "Crediting..." : "Confirm Credit"}
             </button>
           </div>
         </form>
@@ -2133,65 +2185,56 @@ export default function AdminUserDetailPage() {
       <Modal
         isOpen={isDebitFundsModalOpen}
         onClose={() => setIsDebitFundsModalOpen(false)}
-        title="Debit Student Wallet"
+        title="Debit Funds from Student Wallet"
       >
         <form onSubmit={handleDebitFunds} className="space-y-4 text-xs">
-          <p className="text-zinc-400">
-            Debit funds from <strong>{user.name}</strong>&apos;s wallet. Available balance:{" "}
-            <span className="font-mono font-bold text-amber-400">
-              ${(((user.walletBalanceMinor || 0)) / 100).toFixed(2)} USD
-            </span>
-          </p>
-
           <div>
-            <label className="block text-zinc-300 font-medium mb-1">
-              Debit Amount (USD $)
+            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+              Amount (USD)
             </label>
             <input
               type="number"
               step="0.01"
+              min="0.01"
+              required
               value={debitFundsAmount}
               onChange={(e) => setDebitFundsAmount(e.target.value)}
-              required
-              autoFocus
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3 py-2 text-zinc-100 font-mono text-sm transition-colors"
+              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-mono"
             />
           </div>
 
           <div>
-            <label className="block text-zinc-300 font-medium mb-1">
-              Reason / Justification (Required)
+            <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
+              Reason / Ledger Description <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
+              required
+              placeholder="e.g. Administrative balance adjustment"
               value={debitFundsReason}
               onChange={(e) => setDebitFundsReason(e.target.value)}
-              placeholder="e.g. Administrative balance adjustment / Charge correction"
-              required
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3 py-2 text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
             />
           </div>
 
           {walletError && (
-            <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
-              {walletError}
-            </div>
+            <p className="text-rose-600 dark:text-rose-400 font-medium">{walletError}</p>
           )}
 
-          <div className="pt-2 flex justify-end gap-2 border-t border-zinc-800">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setIsDebitFundsModalOpen(false)}
-              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmittingDebitFunds}
-              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-xs"
             >
-              {isSubmittingDebitFunds ? "Debiting..." : "Debit Funds from Wallet"}
+              {isSubmittingDebitFunds ? "Debiting..." : "Confirm Debit"}
             </button>
           </div>
         </form>

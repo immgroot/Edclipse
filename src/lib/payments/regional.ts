@@ -1,5 +1,4 @@
 import { PricingRegion, RegionalPricingRule, RegionalPriceSnapshot } from "./types";
-import { getTrustedClientIp, resolveGeoLocation, resolvePricingRegionFromCountry } from "@/lib/geoip";
 
 /**
  * Strictly supported pricing regions for Edclipse.
@@ -43,40 +42,6 @@ export function normalizePricingRegion(input?: string | null): PricingRegion {
   return "GLOBAL";
 }
 
-/**
- * Server-Authoritative Registration Region Detector.
- *
- * SECURITY INVARIANT:
- * On Contabo VPS with Caddy, client-provided headers like `cf-ipcountry`,
- * `x-country-code`, `x-real-ip-country`, and `x-vercel-ip-country` are UNTRUSTED
- * and can be arbitrarily crafted by students to spoof regional pricing.
- *
- * Country detection MUST ONLY occur through trusted server-side IP extraction
- * and verified GeoIP resolution.
- * If no trusted GeoIP source is available, it authoritatively returns:
- * - detectedCountry: null
- * - pricingRegion: "GLOBAL"
- */
-export function detectPricingRegionFromHeaders(headersOrReq: Request | Headers | Record<string, string | string[] | undefined>): {
-  detectedCountry: string | null;
-  pricingRegion: PricingRegion;
-} {
-  const clientIp = getTrustedClientIp(headersOrReq);
-  const geo = resolveGeoLocation(clientIp);
-
-  if (geo.isTrusted && geo.countryCode) {
-    return {
-      detectedCountry: geo.countryCode,
-      pricingRegion: resolvePricingRegionFromCountry(geo.countryCode),
-    };
-  }
-
-  // Safe authoritative default: unverified client cannot claim PK/IN regional discount
-  return {
-    detectedCountry: null,
-    pricingRegion: "GLOBAL",
-  };
-}
 
 /**
  * Formats a currency amount in minor units (e.g. cents/paise) to a user-friendly string.

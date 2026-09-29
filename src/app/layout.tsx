@@ -19,6 +19,7 @@ export const viewport = {
 
 import { FloatingSupportWidget } from "@/components/support/FloatingSupportWidget";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import { SessionProvider } from "@/components/auth/SessionContext";
 
 export default function RootLayout({
   children,
@@ -52,11 +53,13 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen antialiased selection:bg-violet-600/30 selection:text-violet-200 overflow-x-hidden">
         <ThemeProvider>
-          <ToastProvider>
-            <SessionMonitor />
-            {children}
-            <FloatingSupportWidget />
-          </ToastProvider>
+          <SessionProvider>
+            <ToastProvider>
+              <SessionMonitor />
+              {children}
+              <FloatingSupportWidget />
+            </ToastProvider>
+          </SessionProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -8,9 +8,9 @@ import {
   maskIpAddress,
   getTrustedClientIp,
   resolveGeoLocation,
+  detectPricingRegionFromHeaders,
 } from "../src/lib/geoip";
 import {
-  detectPricingRegionFromHeaders,
   SUPPORTED_REGIONS,
   normalizePricingRegion,
 } from "../src/lib/payments/regional";

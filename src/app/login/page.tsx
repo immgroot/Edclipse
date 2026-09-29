@@ -16,6 +16,8 @@ import {
   KeyRound,
 } from "lucide-react";
 
+import { useSession } from "@/components/auth/SessionContext";
+
 const REASON_MESSAGES: Record<string, string> = {
   forced_logout:
     "Your session was invalidated because another device logged in or an administrator ended your session.",
@@ -28,6 +30,7 @@ const REASON_MESSAGES: Record<string, string> = {
 
 function LoginContent() {
   const router = useRouter();
+  const { refreshSession } = useSession();
   const searchParams = useSearchParams();
   const reasonParam = searchParams.get("reason");
   const initialReason = reasonParam ? REASON_MESSAGES[reasonParam] || null : null;
@@ -90,7 +93,8 @@ function LoginContent() {
         return;
       }
 
-      // Successful login -> Redirect
+      // Successful login -> Refresh session and redirect
+      await refreshSession();
       router.push(data.redirectTo || "/");
       router.refresh();
     } catch {

@@ -5,7 +5,7 @@ import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 import { createVerificationToken } from "@/lib/tokens";
 import { sendVerificationEmail } from "@/lib/email";
 import { getVerificationUrl } from "@/lib/app-url";
-import { detectPricingRegionFromHeaders } from "@/lib/payments/regional";
+import { detectPricingRegionFromHeaders } from "@/lib/geoip";
 
 export const dynamic = "force-dynamic";
 

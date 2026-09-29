@@ -24,14 +24,17 @@ import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PromotionalPopup } from "@/components/notifications/PromotionalPopup";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { useSession } from "@/components/auth/SessionContext";
 
 interface NavbarProps {
   user?: SessionUser | null;
 }
 
-export function Navbar({ user }: NavbarProps) {
+export function Navbar({ user: propUser }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { user: contextUser, setUser: setContextUser } = useSession();
+  const user = propUser !== undefined ? (propUser ?? contextUser) : contextUser;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [walletBalanceMinor, setWalletBalanceMinor] = useState<number | null>(null);
@@ -66,6 +69,7 @@ export function Navbar({ user }: NavbarProps) {
     try {
       setIsLoggingOut(true);
       await fetch("/api/auth/logout", { method: "POST" });
+      setContextUser(null);
       router.push("/login");
       router.refresh();
     } catch {

@@ -3,6 +3,7 @@ import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { prisma } from "./db";
 import { SessionUser, UserRole, AccountStatus } from "./types";
+import { resolveItemPriceForRegion } from "./payments/regional";
 
 export const SESSION_COOKIE_NAME = "private_lms_session";
 const JWT_SECRET = new TextEncoder().encode(
@@ -617,6 +618,9 @@ export interface UserCourseEntitlement {
   sortOrder: number;
   priceMinor: number;
   currency: string;
+  formattedPrice?: string;
+  isRegionalOverride?: boolean;
+  pricingRegion?: string;
   accessDurationDays: number;
   sectionsCount: number;
   isEnrolled: boolean;
@@ -664,6 +668,7 @@ export async function getUserCourseEntitlements(
       status: true,
       membershipType: true,
       membershipExpiresAt: true,
+      pricingRegion: true,
     },
   });
 
@@ -837,6 +842,14 @@ export async function getUserCourseEntitlements(
         }
       : null;
 
+    const priceResolution = resolveItemPriceForRegion({
+      pricingRegion: user.pricingRegion,
+      basePriceMinor: course.priceMinor,
+      baseCurrency: course.currency,
+      pricePKRMinor: (course as any).pricePKRMinor,
+      priceINRMinor: (course as any).priceINRMinor,
+    });
+
     return {
       id: course.id,
       courseId: course.id,
@@ -856,8 +869,11 @@ export async function getUserCourseEntitlements(
         color: ct.tag.color,
       })) || [],
       sortOrder: course.sortOrder,
-      priceMinor: course.priceMinor,
-      currency: course.currency,
+      priceMinor: priceResolution.effectivePriceMinor,
+      currency: priceResolution.effectiveCurrency,
+      formattedPrice: priceResolution.formattedPrice,
+      isRegionalOverride: priceResolution.isRegionalOverride,
+      pricingRegion: priceResolution.region,
       accessDurationDays: course.accessDurationDays,
       sectionsCount: course.sections.length,
       isEnrolled: hasAccess,

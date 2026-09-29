@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { resolveUserSubscription } from "@/lib/subscription-resolver";
 import { isPlatformStaffRole } from "@/lib/types";
+import { resolveItemPriceForRegion } from "@/lib/payments/regional";
 
 export interface ResolvedCourseAccess {
   hasAccess: boolean;
@@ -19,6 +20,9 @@ export interface ResolvedCourseAccess {
   effectivePriceMinor: number;
   originalPriceMinor: number;
   currency: string;
+  formattedPrice?: string;
+  pricingRegion?: string;
+  isRegionalOverride?: boolean;
   isIncludedInMembership: boolean;
   isTrialEligible: boolean;
   trialDurationDays: number;
@@ -104,6 +108,14 @@ export async function resolveCourseAccess(
 
   // If user is not authenticated:
   if (!userId) {
+    const regionalPrice = resolveItemPriceForRegion({
+      pricingRegion: "GLOBAL",
+      basePriceMinor: course.priceMinor,
+      baseCurrency: course.currency,
+      pricePKRMinor: (course as any).pricePKRMinor,
+      priceINRMinor: (course as any).priceINRMinor,
+    });
+
     return {
       hasAccess: false,
       accessType: isCourseFree ? "FREE_COURSE" : "NONE",
@@ -111,10 +123,13 @@ export async function resolveCourseAccess(
       canEnrollFree: isCourseFree,
       canUseAllowance: false,
       canStartTrial: !isCourseFree && trialEnabled,
-      canPurchase: !isCourseFree && course.priceMinor > 0,
-      effectivePriceMinor: course.priceMinor,
-      originalPriceMinor: course.priceMinor,
-      currency: course.currency || "USD",
+      canPurchase: !isCourseFree && regionalPrice.effectivePriceMinor > 0,
+      effectivePriceMinor: isCourseFree ? 0 : regionalPrice.effectivePriceMinor,
+      originalPriceMinor: regionalPrice.effectivePriceMinor,
+      currency: regionalPrice.effectiveCurrency,
+      formattedPrice: isCourseFree ? "Free" : regionalPrice.formattedPrice,
+      pricingRegion: regionalPrice.region,
+      isRegionalOverride: regionalPrice.isRegionalOverride,
       isIncludedInMembership: false,
       isTrialEligible: !isCourseFree && (freeTierRule?.isTrialEligible ?? true),
       trialDurationDays,
@@ -202,11 +217,19 @@ export async function resolveCourseAccess(
   const subState = await resolveUserSubscription(userId);
   const userRecord = await prisma.user.findUnique({
     where: { id: userId },
-    select: { trialUsed: true, trialCourseId: true, status: true },
+    select: { trialUsed: true, trialCourseId: true, status: true, pricingRegion: true },
+  });
+
+  const regionalPrice = resolveItemPriceForRegion({
+    pricingRegion: userRecord?.pricingRegion,
+    basePriceMinor: course.priceMinor,
+    baseCurrency: course.currency,
+    pricePKRMinor: (course as any).pricePKRMinor,
+    priceINRMinor: (course as any).priceINRMinor,
   });
 
   // Calculate tier pricing and inclusion
-  let effectivePriceMinor = course.priceMinor;
+  let effectivePriceMinor = regionalPrice.effectivePriceMinor;
   let isIncludedInActiveTier = false;
 
   if (subState.hasActiveMembership && subState.tierId) {
@@ -256,7 +279,7 @@ export async function resolveCourseAccess(
 
   // Check Direct Purchase:
   // - Course has a positive price
-  const canPurchase = !isCourseFree && effectivePriceMinor > 0;
+  const canPurchase = !isCourseFree && !isIncludedInActiveTier && effectivePriceMinor > 0;
 
   return {
     hasAccess: false,
@@ -270,9 +293,12 @@ export async function resolveCourseAccess(
     canStartTrial,
     canPurchase,
 
-    effectivePriceMinor,
-    originalPriceMinor: course.priceMinor,
-    currency: course.currency || "USD",
+    effectivePriceMinor: isCourseFree || isIncludedInActiveTier ? 0 : effectivePriceMinor,
+    originalPriceMinor: regionalPrice.effectivePriceMinor,
+    currency: regionalPrice.effectiveCurrency,
+    formattedPrice: isCourseFree ? "Free" : isIncludedInActiveTier ? "Included" : regionalPrice.formattedPrice,
+    pricingRegion: regionalPrice.region,
+    isRegionalOverride: regionalPrice.isRegionalOverride,
     isIncludedInMembership: isIncludedInActiveTier,
     isTrialEligible: courseTrialEligible,
     trialDurationDays,

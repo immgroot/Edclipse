@@ -1,0 +1,46 @@
+# Environment variables and secrets
+.env
+.env*.local
+.env.local
+.env.development
+.env.test
+.env.production
+
+# Local SQLite databases and temp database files
+dev.db
+dev.db-journal
+dev.db-shm
+dev.db-wal
+*.db
+*.sqlite
+*.sqlite3
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js build output
+.next/
+out/
+
+# Production build artifacts
+build/
+dist/
+
+# Debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Production backup files and secrets
+.backup-env
+backups/

@@ -25,6 +25,8 @@ import { CourseData, SessionUser } from "@/lib/types";
 import { formatDuration, formatTime } from "@/lib/utils";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { PriceBadge } from "@/components/commerce/PriceBadge";
+import { formatRegionalPrice } from "@/lib/payments/regional";
 
 function formatTrialDuration(val?: number, unit?: string, daysFallback?: number): string {
   if (val && unit) {
@@ -372,11 +374,14 @@ export function CourseOverviewClient({
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-zinc-400">Price</span>
-                      <span className="text-sm font-bold text-violet-300">
-                        {course.priceMinor === 0
-                          ? "Free"
-                          : `$${((course.priceMinor || 0) / 100).toFixed(2)}`}
-                      </span>
+                      <PriceBadge
+                        priceMinor={course.priceMinor}
+                        currency={course.currency}
+                        formattedPrice={(course as any).formattedPrice}
+                        isEnrolled={course.isEnrolled}
+                        isFree={course.priceMinor === 0}
+                        size="md"
+                      />
                     </div>
                   </div>
 
@@ -465,22 +470,22 @@ export function CourseOverviewClient({
                           <p className="text-zinc-400 text-[11px]">
                             Allowance exhausted. Wallet balance:{" "}
                             <span className="font-mono text-amber-400">
-                              ${(((walletBalanceMinor || 0)) / 100).toFixed(2)}
+                              {formatRegionalPrice(walletBalanceMinor || 0, course.currency)}
                             </span>
                             {walletBalanceMinor !== null && (
                               <span>
                                 {" "}
-                                (Need $
-                                {(
-                                  ((course.priceMinor || 0) - (walletBalanceMinor || 0)) /
-                                  100
-                                ).toFixed(2)}{" "}
+                                (Need{" "}
+                                {formatRegionalPrice(
+                                  Math.max(0, (course.priceMinor || 0) - (walletBalanceMinor || 0)),
+                                  course.currency
+                                )}{" "}
                                 more)
                               </span>
                             )}
                           </p>
                           <Link
-                            href={`/wallet?needed=${((course.priceMinor || 0) - (walletBalanceMinor || 0)) / 100}`}
+                            href="/wallet"
                             className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-semibold transition-colors cursor-pointer"
                           >
                             <CreditCard className="w-3.5 h-3.5 text-zinc-400" />
@@ -514,7 +519,7 @@ export function CourseOverviewClient({
                               href="/subscribe"
                               className="px-2 py-0.5 rounded bg-violet-600/20 hover:bg-violet-600/30 text-violet-300 border border-violet-500/30 text-[10px] font-semibold transition-colors"
                             >
-                              ${(opt.priceMinor / 100).toFixed(2)}
+                              {opt.formattedPrice || formatRegionalPrice(opt.priceMinor, opt.currency)}
                             </Link>
                           </div>
                         ))}

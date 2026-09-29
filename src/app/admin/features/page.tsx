@@ -1,18 +1,21 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
-  ToggleLeft,
-  ToggleRight,
   ShieldAlert,
   AlertTriangle,
   CheckCircle2,
   RefreshCw,
   Sliders,
   Power,
-  Users,
   X,
   Search,
+  BookOpen,
+  UserCheck,
+  CreditCard,
+  LifeBuoy,
+  Archive,
+  Info,
 } from "lucide-react";
 
 interface Feature {
@@ -25,15 +28,83 @@ interface Feature {
   killSwitchActive: boolean;
   killReason: string | null;
   betaAccessOnly: boolean;
-  overrides?: Array<{
-    id: string;
-    userId: string;
-    enabled: boolean;
-    user: {
-      name: string | null;
-      email: string | null;
-    };
-  }>;
+}
+
+type FeatureCategoryKey =
+  | "ALL"
+  | "LEARNING_CONTENT"
+  | "MEMBERSHIP_ACCESS"
+  | "COMMERCE_WALLET"
+  | "SUPPORT_COMMUNITY"
+  | "RETIRED_LEGACY";
+
+interface CategoryDefinition {
+  key: FeatureCategoryKey;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  description: string;
+  keys: string[];
+}
+
+const CATEGORY_DEFINITIONS: CategoryDefinition[] = [
+  {
+    key: "LEARNING_CONTENT",
+    label: "Learning & Content",
+    icon: BookOpen,
+    description: "Course delivery engines, student notes, bookmarks, and CDN video playback modules.",
+    keys: ["feature.bunny_stream", "feature.custom_player", "feature.notes", "feature.bookmarks"],
+  },
+  {
+    key: "MEMBERSHIP_ACCESS",
+    label: "Membership & Access",
+    icon: UserCheck,
+    description: "Subscription tiers, trial durations, direct course enrollments, and authentication security.",
+    keys: ["feature.subscriptions", "feature.free_trial", "feature.individual_purchase", "feature.student_mfa"],
+  },
+  {
+    key: "COMMERCE_WALLET",
+    label: "Commerce & Wallet",
+    icon: CreditCard,
+    description: "Internal ledger accounting, manual top-up receipts, rewards catalog, and student affiliate links.",
+    keys: ["feature.wallet", "feature.wallet_topup", "feature.rewards", "feature.referrals"],
+  },
+  {
+    key: "SUPPORT_COMMUNITY",
+    label: "Support & Community",
+    icon: LifeBuoy,
+    description: "Student ticket conversations, inquiries, and public support notifications.",
+    keys: ["feature.support", "feature.contact_form"],
+  },
+  {
+    key: "RETIRED_LEGACY",
+    label: "System / Retired Legacy",
+    icon: Archive,
+    description: "Permanently deprecated systems. Bunny Stream is now the sole course-video provider.",
+    keys: ["feature.google_player"],
+  },
+];
+
+function isRetiredFeature(f: Feature): boolean {
+  return f.key === "feature.google_player" || f.key.toLowerCase().includes("google");
+}
+
+function resolveFeatureCategory(f: Feature): FeatureCategoryKey {
+  if (isRetiredFeature(f)) return "RETIRED_LEGACY";
+
+  for (const cat of CATEGORY_DEFINITIONS) {
+    if (cat.key !== "RETIRED_LEGACY" && cat.keys.includes(f.key)) {
+      return cat.key;
+    }
+  }
+
+  // Fallbacks by feature.category or key prefix
+  const rawCat = (f.category || "").toUpperCase();
+  if (rawCat.includes("LEARN") || rawCat.includes("CONTENT") || rawCat.includes("PLAYER")) return "LEARNING_CONTENT";
+  if (rawCat.includes("MEMBER") || rawCat.includes("AUTH") || rawCat.includes("ACCESS")) return "MEMBERSHIP_ACCESS";
+  if (rawCat.includes("WALLET") || rawCat.includes("COMMERCE") || rawCat.includes("PAY")) return "COMMERCE_WALLET";
+  if (rawCat.includes("SUPPORT") || rawCat.includes("TICKET")) return "SUPPORT_COMMUNITY";
+
+  return "LEARNING_CONTENT";
 }
 
 export default function FeaturesAdminPage() {
@@ -42,8 +113,9 @@ export default function FeaturesAdminPage() {
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Search filter
+  // Search & Active Filter
   const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState<FeatureCategoryKey>("ALL");
 
   // Kill Switch Modal
   const [killModalFeature, setKillModalFeature] = useState<Feature | null>(null);
@@ -68,6 +140,10 @@ export default function FeaturesAdminPage() {
   }, []);
 
   const handleToggleGlobal = async (key: string, currentVal: boolean) => {
+    if (key === "feature.google_player") {
+      alert("Google Drive Player is permanently retired and cannot be re-activated. Edclipse exclusively uses Bunny Stream CDN.");
+      return;
+    }
     try {
       const res = await fetch("/api/admin/features", {
         method: "POST",
@@ -115,183 +191,345 @@ export default function FeaturesAdminPage() {
     }
   };
 
-  const filteredFeatures = features.filter(
-    (f) =>
-      f.name.toLowerCase().includes(search.toLowerCase()) ||
-      f.key.toLowerCase().includes(search.toLowerCase()) ||
-      f.category.toLowerCase().includes(search.toLowerCase())
-  );
+  // Group and filter features
+  const stats = useMemo(() => {
+    const total = features.length;
+    const active = features.filter((f) => f.globalEnabled && !f.killSwitchActive && !isRetiredFeature(f)).length;
+    const killed = features.filter((f) => f.killSwitchActive).length;
+    const retired = features.filter((f) => isRetiredFeature(f)).length;
+    return { total, active, killed, retired };
+  }, [features]);
+
+  const filteredFeatures = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return features.filter((f) => {
+      const matchesSearch =
+        !query ||
+        f.name.toLowerCase().includes(query) ||
+        f.key.toLowerCase().includes(query) ||
+        (f.description && f.description.toLowerCase().includes(query));
+
+      if (!matchesSearch) return false;
+      if (activeTab === "ALL") return true;
+      return resolveFeatureCategory(f) === activeTab;
+    });
+  }, [features, search, activeTab]);
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
-            <Sliders className="w-7 h-7 text-purple-400" />
-            Feature Flags & Circuit Breakers
+          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white tracking-tight flex items-center gap-2.5">
+            <Sliders className="w-7 h-7 text-violet-600 dark:text-purple-400" />
+            Feature Controls & Circuit Breakers
           </h1>
-          <p className="text-sm text-zinc-400 mt-1">
-            Authoritative runtime toggles for platform modules with emergency circuit breaker kill switches.
+          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+            Authoritative runtime toggles categorized by functional domain with emergency kill switch isolation.
           </p>
         </div>
 
         <button
           onClick={fetchFeatures}
-          className="flex items-center gap-2 px-3.5 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors"
+          className="flex items-center gap-2 px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-colors border border-zinc-200 dark:border-transparent"
         >
-          <RefreshCw className="w-4 h-4" />
+          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-violet-500" : ""}`} />
           <span>Reload Flags</span>
         </button>
       </div>
 
+      {/* Quick Stats Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block">
+            Total Features
+          </span>
+          <p className="text-2xl font-bold text-zinc-900 dark:text-white mt-1">{stats.total}</p>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">
+            Active Features
+          </span>
+          <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{stats.active}</p>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400 uppercase tracking-wider block">
+            Circuit Tripped
+          </span>
+          <p className="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">{stats.killed}</p>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wider block">
+            Retired Legacy
+          </span>
+          <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{stats.retired}</p>
+        </div>
+      </div>
+
+      {/* Notifications */}
       {error && (
-        <div className="p-4 rounded-xl bg-red-950/40 border border-red-800/50 flex items-center justify-between text-red-300 text-xs">
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 dark:bg-red-950/40 dark:border-red-800/50 flex items-center justify-between text-rose-700 dark:text-red-300 text-xs">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-red-400 shrink-0" />
             <span>{error}</span>
           </div>
-          <button onClick={() => setError(null)} className="text-zinc-500 hover:text-zinc-300">
+          <button onClick={() => setError(null)} className="text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {successMsg && (
-        <div className="p-4 rounded-xl bg-emerald-950/40 border border-emerald-800/50 flex items-center justify-between text-emerald-300 text-xs">
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800/50 flex items-center justify-between text-emerald-700 dark:text-emerald-300 text-xs">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{successMsg}</span>
           </div>
-          <button onClick={() => setSuccessMsg(null)} className="text-zinc-500 hover:text-zinc-300">
+          <button onClick={() => setSuccessMsg(null)} className="text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Search Input */}
-      <div className="relative max-w-md">
-        <Search className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Filter features by name or key..."
-          className="w-full pl-10 pr-4 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-600"
-        />
-      </div>
+      {/* Filter Tabs & Search Bar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        {/* Category Tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
+          <button
+            onClick={() => setActiveTab("ALL")}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
+              activeTab === "ALL"
+                ? "bg-violet-600 text-white shadow-xs"
+                : "bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-800"
+            }`}
+          >
+            All Features ({features.length})
+          </button>
 
-      {/* Feature Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {loading ? (
-          <div className="col-span-full py-12 text-center text-xs text-zinc-500 flex items-center justify-center gap-2">
-            <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
-            <span>Loading feature definitions...</span>
-          </div>
-        ) : filteredFeatures.length === 0 ? (
-          <div className="col-span-full py-12 text-center text-xs text-zinc-500">
-            No features matched your search criteria.
-          </div>
-        ) : (
-          filteredFeatures.map((f) => {
-            const isKilled = f.killSwitchActive;
+          {CATEGORY_DEFINITIONS.map((cat) => {
+            const Icon = cat.icon;
+            const count = features.filter((f) => resolveFeatureCategory(f) === cat.key).length;
+            const isActive = activeTab === cat.key;
 
             return (
-              <div
-                key={f.id}
-                className={`p-5 rounded-2xl border transition-all flex flex-col justify-between ${
-                  isKilled
-                    ? "bg-red-950/20 border-red-900/60 shadow-lg shadow-red-950/20"
-                    : f.globalEnabled
-                    ? "bg-zinc-900/80 border-zinc-800/90"
-                    : "bg-zinc-950 border-zinc-900 opacity-80"
+              <button
+                key={cat.key}
+                onClick={() => setActiveTab(cat.key)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
+                  isActive
+                    ? "bg-violet-600 text-white shadow-xs"
+                    : "bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-800"
                 }`}
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3 mb-2">
-                    <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
-                      {f.category}
-                    </span>
-
-                    {isKilled && (
-                      <span className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold uppercase tracking-wider animate-pulse">
-                        CIRCUIT KILLED
-                      </span>
-                    )}
-                  </div>
-
-                  <h3 className="text-sm font-bold text-white mb-1">{f.name}</h3>
-                  <code className="text-[11px] text-purple-400 font-mono block mb-2">{f.key}</code>
-                  <p className="text-xs text-zinc-400 leading-relaxed mb-4">
-                    {f.description || "No description provided."}
-                  </p>
-
-                  {isKilled && f.killReason && (
-                    <div className="p-2.5 rounded-lg bg-red-950/60 border border-red-800/60 text-[11px] text-red-300 mb-4">
-                      <strong>Kill Reason:</strong> {f.killReason}
-                    </div>
-                  )}
-                </div>
-
-                <div className="pt-4 border-t border-zinc-800/80 space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-400">Global Status:</span>
-                    <button
-                      onClick={() => handleToggleGlobal(f.key, f.globalEnabled)}
-                      disabled={isKilled}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
-                        f.globalEnabled
-                          ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                          : "bg-zinc-800 text-zinc-500"
-                      } ${isKilled ? "opacity-40 cursor-not-allowed" : "cursor-pointer"}`}
-                    >
-                      {f.globalEnabled ? "ENABLED" : "DISABLED"}
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs pt-1">
-                    <span className="text-zinc-400">Emergency Circuit:</span>
-                    <button
-                      onClick={() => {
-                        setKillModalFeature(f);
-                        setKillReason(f.killReason || "");
-                      }}
-                      className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
-                        isKilled
-                          ? "bg-red-600 hover:bg-red-500 text-white shadow-md shadow-red-950/50"
-                          : "bg-zinc-800 hover:bg-zinc-700 text-zinc-300"
-                      }`}
-                    >
-                      <Power className="w-3.5 h-3.5" />
-                      <span>{isKilled ? "Disengage Kill" : "Trip Kill Switch"}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
+                <Icon className="w-3.5 h-3.5" />
+                <span>{cat.label}</span>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  isActive ? "bg-white/20 text-white" : "bg-zinc-200 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
+                }`}>
+                  {count}
+                </span>
+              </button>
             );
-          })
-        )}
+          })}
+        </div>
+
+        {/* Search Input */}
+        <div className="relative w-full md:w-72 shrink-0">
+          <Search className="absolute left-3.5 top-2.5 w-4 h-4 text-zinc-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search features..."
+            className="w-full pl-9 pr-4 py-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-zinc-900 dark:text-white text-xs focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 placeholder-zinc-400"
+          />
+        </div>
       </div>
+
+      {/* Categorized Sections */}
+      {loading ? (
+        <div className="py-16 text-center text-xs text-zinc-500 flex items-center justify-center gap-2">
+          <RefreshCw className="w-4 h-4 animate-spin text-violet-500" />
+          <span>Loading feature definitions...</span>
+        </div>
+      ) : filteredFeatures.length === 0 ? (
+        <div className="py-16 text-center text-xs text-zinc-500 bg-white dark:bg-zinc-900/50 rounded-2xl border border-zinc-200 dark:border-zinc-800">
+          No features matched your search criteria or category filter.
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {CATEGORY_DEFINITIONS.filter(
+            (cat) => activeTab === "ALL" || activeTab === cat.key
+          ).map((cat) => {
+            const sectionFeatures = filteredFeatures.filter(
+              (f) => resolveFeatureCategory(f) === cat.key
+            );
+            if (sectionFeatures.length === 0) return null;
+
+            const Icon = cat.icon;
+
+            return (
+              <section
+                key={cat.key}
+                className="rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 p-5 sm:p-6 shadow-xs space-y-5"
+              >
+                {/* Section Header */}
+                <div className="flex items-start justify-between border-b border-zinc-100 dark:border-zinc-800/80 pb-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-xl bg-violet-50 dark:bg-violet-950/50 border border-violet-200 dark:border-violet-600/30 flex items-center justify-center text-violet-600 dark:text-violet-400">
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <h2 className="text-base font-bold text-zinc-900 dark:text-white tracking-tight">
+                        {cat.label}
+                      </h2>
+                    </div>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-2xl leading-relaxed">
+                      {cat.description}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Section Feature Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {sectionFeatures.map((f) => {
+                    const isKilled = f.killSwitchActive;
+                    const isRetired = isRetiredFeature(f);
+
+                    return (
+                      <div
+                        key={f.id}
+                        className={`p-5 rounded-2xl border transition-all flex flex-col justify-between ${
+                          isRetired
+                            ? "bg-amber-50/40 border-amber-200/80 dark:bg-amber-950/10 dark:border-amber-900/30 opacity-90"
+                            : isKilled
+                            ? "bg-rose-50/60 border-rose-300 dark:bg-red-950/20 dark:border-red-900/60 shadow-lg shadow-red-950/10"
+                            : f.globalEnabled
+                            ? "bg-white dark:bg-zinc-900/90 border-zinc-200 dark:border-zinc-800 shadow-xs"
+                            : "bg-zinc-50 dark:bg-zinc-950 border-zinc-200 dark:border-zinc-900 opacity-80"
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-3 mb-2.5">
+                            <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
+                              {f.category}
+                            </span>
+
+                            {isRetired ? (
+                              <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[10px] font-bold uppercase tracking-wider">
+                                RETIRED
+                              </span>
+                            ) : isKilled ? (
+                              <span className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold uppercase tracking-wider animate-pulse">
+                                CIRCUIT KILLED
+                              </span>
+                            ) : f.globalEnabled ? (
+                              <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-600/30 text-[10px] font-semibold">
+                                ACTIVE
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded bg-zinc-100 text-zinc-500 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700 text-[10px] font-semibold">
+                                DISABLED
+                              </span>
+                            )}
+                          </div>
+
+                          <h3 className="text-sm font-bold text-zinc-900 dark:text-white mb-1">{f.name}</h3>
+                          <code className="text-[11px] text-violet-600 dark:text-purple-400 font-mono block mb-2">{f.key}</code>
+                          <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed mb-4">
+                            {isRetired
+                              ? "Permanently retired. Edclipse now exclusively uses Bunny Stream CDN for video delivery."
+                              : f.description || "No description provided."}
+                          </p>
+
+                          {isKilled && f.killReason && (
+                            <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 dark:bg-red-950/60 dark:border-red-800/60 text-[11px] dark:text-red-300 mb-4">
+                              <strong>Kill Reason:</strong> {f.killReason}
+                            </div>
+                          )}
+
+                          {isRetired && (
+                            <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-200 text-[11px] mb-4 flex items-center gap-1.5">
+                              <Info className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                              <span>Google Drive cannot be re-activated. All video streaming is routed through Bunny Stream.</span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-zinc-500 dark:text-zinc-400">Global Status:</span>
+                            {isRetired ? (
+                              <span className="text-xs font-semibold text-zinc-400 dark:text-zinc-500 italic">
+                                Non-Activatable
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => handleToggleGlobal(f.key, f.globalEnabled)}
+                                disabled={isKilled || isRetired}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                                  f.globalEnabled
+                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30"
+                                    : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 border border-zinc-200 dark:border-transparent"
+                                } ${isKilled || isRetired ? "opacity-40 cursor-not-allowed" : "cursor-pointer hover:opacity-90"}`}
+                              >
+                                {f.globalEnabled ? "ENABLED" : "DISABLED"}
+                              </button>
+                            )}
+                          </div>
+
+                          {!isRetired && (
+                            <div className="flex items-center justify-between text-xs pt-1">
+                              <span className="text-zinc-500 dark:text-zinc-400">Emergency Circuit:</span>
+                              <button
+                                onClick={() => {
+                                  setKillModalFeature(f);
+                                  setKillReason(f.killReason || "");
+                                }}
+                                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+                                  isKilled
+                                    ? "bg-rose-600 hover:bg-rose-500 text-white shadow-xs"
+                                    : "bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-transparent"
+                                }`}
+                              >
+                                <Power className="w-3.5 h-3.5" />
+                                <span>{isKilled ? "Disengage Kill" : "Trip Kill Switch"}</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
 
       {/* KILL SWITCH CONFIRMATION MODAL */}
       {killModalFeature && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-zinc-900 border border-red-800/60 rounded-2xl p-6 shadow-2xl">
+          <div className="w-full max-w-md bg-white dark:bg-zinc-900 border border-rose-300 dark:border-red-800/60 rounded-2xl p-6 shadow-2xl">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-red-950/60 border border-red-500/40 flex items-center justify-center text-red-400 flex-shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-red-950/60 border border-rose-200 dark:border-red-500/40 flex items-center justify-center text-rose-600 dark:text-red-400 shrink-0">
                 <ShieldAlert className="w-6 h-6" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-white">
+                <h2 className="text-base font-bold text-zinc-900 dark:text-white">
                   {killModalFeature.killSwitchActive ? "Disengage Kill Switch" : "Trigger Emergency Kill Switch"}
                 </h2>
-                <p className="text-xs text-zinc-400">
-                  Feature: <span className="text-red-400 font-mono">{killModalFeature.key}</span>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Feature: <span className="text-rose-600 dark:text-red-400 font-mono">{killModalFeature.key}</span>
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-zinc-300 mb-4 leading-relaxed">
+            <p className="text-xs text-zinc-600 dark:text-zinc-300 mb-4 leading-relaxed">
               {killModalFeature.killSwitchActive
                 ? "Disengaging the emergency kill switch restores normal feature resolution and evaluation for this module."
                 : "Engaging this circuit breaker immediately drops all student access to this feature globally across every device and endpoint regardless of subscription tier or beta overrides."}
@@ -299,7 +537,7 @@ export default function FeaturesAdminPage() {
 
             {!killModalFeature.killSwitchActive && (
               <div className="mb-4">
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
                   Reason for Incident / Audit Log
                 </label>
                 <input
@@ -308,7 +546,7 @@ export default function FeaturesAdminPage() {
                   value={killReason}
                   onChange={(e) => setKillReason(e.target.value)}
                   placeholder="e.g. Upstream API outage or security concern"
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 placeholder-zinc-600"
+                  className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 rounded-xl text-zinc-900 dark:text-white text-xs focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 placeholder-zinc-400 dark:placeholder-zinc-600"
                 />
               </div>
             )}
@@ -317,7 +555,7 @@ export default function FeaturesAdminPage() {
               <button
                 type="button"
                 onClick={() => setKillModalFeature(null)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold"
+                className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl text-xs font-semibold"
               >
                 Cancel
               </button>
@@ -328,7 +566,7 @@ export default function FeaturesAdminPage() {
                 className={`px-4 py-2 rounded-xl text-xs font-semibold text-white shadow-lg transition-colors flex items-center gap-1.5 ${
                   killModalFeature.killSwitchActive
                     ? "bg-zinc-700 hover:bg-zinc-600"
-                    : "bg-red-600 hover:bg-red-500 shadow-red-950/40"
+                    : "bg-rose-600 hover:bg-rose-500 shadow-rose-950/40"
                 }`}
               >
                 {submittingKill && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}

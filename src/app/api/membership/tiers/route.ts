@@ -2,11 +2,22 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth-server";
 import { isPlatformStaffRole } from "@/lib/types";
+import { resolveItemPriceForRegion } from "@/lib/payments/regional";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
+    const session = await getSession();
+    let pricingRegion: string | null = null;
+    if (session?.userId) {
+      const u = await prisma.user.findUnique({
+        where: { id: session.userId },
+        select: { pricingRegion: true },
+      });
+      pricingRegion = u?.pricingRegion || null;
+    }
+
     const tiers = await prisma.membershipTier.findMany({
       where: { isActive: true },
       orderBy: { displayOrder: "asc" },
@@ -19,9 +30,23 @@ export async function GET() {
       } catch {
         benefits = [];
       }
+
+      const priceResolution = resolveItemPriceForRegion({
+        pricingRegion,
+        basePriceMinor: tier.priceMinor,
+        baseCurrency: tier.currency,
+        pricePKRMinor: tier.pricePKRMinor,
+        priceINRMinor: tier.priceINRMinor,
+      });
+
       return {
         ...tier,
         benefits,
+        priceMinor: priceResolution.effectivePriceMinor,
+        currency: priceResolution.effectiveCurrency,
+        formattedPrice: priceResolution.formattedPrice,
+        isRegionalOverride: priceResolution.isRegionalOverride,
+        pricingRegion: priceResolution.region,
       };
     });
 
