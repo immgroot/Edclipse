@@ -78,6 +78,7 @@ model User {
   notifications          Notification[]
   // Student Wallet
   walletBalanceMinor     Int          @default(0)
+  walletCurrency         String       @default("USD") // "USD" | "PKR" | "INR"
   walletTransactions     WalletTransaction[]
 
   // Multi-device session control
@@ -313,6 +314,17 @@ model Payment {
   refundAmountMinor     Int?
   verifiedAt            DateTime?
   verifiedByAdminId     String?
+  // Canceled lifecycle tracking
+  canceledAt            DateTime?
+  canceledBy            String?              // userId or adminId
+  cancellationSource    String?              // "USER" | "ADMIN" | "PAYMENT_PROVIDER" | "SYSTEM"
+  cancellationReason    String?
+  // Bin (Soft Delete) lifecycle tracking
+  isBinned              Boolean              @default(false)
+  binnedAt              DateTime?
+  binnedByAdminId       String?
+  binReason             String?
+  previousStatus        String?              // Preserves previous state for accurate restore
   createdAt             DateTime             @default(now())
   updatedAt             DateTime             @updatedAt
 
@@ -325,6 +337,7 @@ model Payment {
   @@index([status])
   @@index([purpose])
   @@index([orderNumber])
+  @@index([isBinned])
 }
 
 model WalletTransaction {

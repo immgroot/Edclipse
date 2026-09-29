@@ -140,3 +140,77 @@ export async function PUT(
     return NextResponse.json({ error: "Failed to update payment." }, { status: 500 });
   }
 }
+
+export async function DELETE(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { user: admin, error } = await requireAdmin();
+  if (error || !admin) {
+    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  }
+
+  const { id } = await params;
+
+  try {
+    const payment = await prisma.payment.findUnique({
+      where: { id },
+      include: {
+        walletTransactions: true,
+        enrollments: true,
+        subscriptionPeriods: true,
+      },
+    });
+
+    if (!payment) {
+      return NextResponse.json({ error: "Payment record not found." }, { status: 404 });
+    }
+
+    if (!payment.isBinned) {
+      return NextResponse.json(
+        { error: "Only payments currently in the Bin can be deleted. Please move this payment to the Bin first." },
+        { status: 400 }
+      );
+    }
+
+    // Financial ledger protection invariant:
+    const hasLinkedTransactions = payment.walletTransactions && payment.walletTransactions.length > 0;
+    const hasLinkedEnrollments = payment.enrollments && payment.enrollments.length > 0;
+    const hasLinkedSubscriptions = payment.subscriptionPeriods && payment.subscriptionPeriods.length > 0;
+    const isCompleted = payment.status === "COMPLETED" || payment.status === "MANUALLY_VERIFIED";
+
+    if (hasLinkedTransactions || hasLinkedEnrollments || hasLinkedSubscriptions || isCompleted) {
+      return NextResponse.json(
+        {
+          error: "Financial ledger protection: Payments linked to completed transactions, wallet credits, active enrollments, or subscriptions cannot be permanently deleted. They must remain preserved in the Bin for audit integrity.",
+        },
+        { status: 403 }
+      );
+    }
+
+    // If it's an unfulfilled / draft / canceled test payment without linked financial ledger rows:
+    await prisma.payment.delete({
+      where: { id },
+    });
+
+    await createAuditLog({
+      action: "ADMIN_PAYMENT_PERMANENTLY_DELETED",
+      userId: payment.userId,
+      adminId: admin.id,
+      metadata: {
+        paymentId: payment.id,
+        orderNumber: payment.orderNumber,
+        amountMinor: payment.amountMinor,
+        currency: payment.currency,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Payment ${payment.orderNumber || payment.id} has been permanently deleted.`,
+    });
+  } catch (err: any) {
+    console.error("Payment deletion error:", err);
+    return NextResponse.json({ error: err.message || "Failed to delete payment." }, { status: 500 });
+  }
+}

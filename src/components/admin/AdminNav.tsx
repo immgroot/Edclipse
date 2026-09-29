@@ -25,7 +25,6 @@ import {
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 export function AdminNav({ user }: { user: SessionUser | null }) {
   const pathname = usePathname();
@@ -161,12 +160,11 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
           <div className="flex items-center justify-between gap-2 px-1">
             <Link
               href="/"
-              className="flex-1 flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:text-zinc-200 dark:hover:bg-zinc-900 rounded-xl transition-colors"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 rounded-xl transition-colors"
             >
-              <Eye className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+              <Eye className="w-4 h-4 text-violet-400" />
               <span>View Site</span>
             </Link>
-            <ThemeToggle />
           </div>
 
           <button

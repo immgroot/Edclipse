@@ -7,17 +7,64 @@ import {
   getUserSubscriptionAndAllowance,
 } from "@/lib/auth-server";
 import { creditUserWallet } from "@/lib/wallet";
+import { formatMoney } from "@/lib/payments/regional";
 
-export async function GET() {
+export async function GET(req: Request) {
   const { user: admin, error } = await requireAdmin();
   if (error || !admin) {
     return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
   }
 
+  const { searchParams } = new URL(req.url);
+  const panel = searchParams.get("panel") || "active"; // "active" | "canceled" | "voided" | "bin"
+
+  // Counts across all 4 lifecycle panels
+  const [activeCount, canceledCount, voidedCount, binCount] = await Promise.all([
+    prisma.payment.count({
+      where: {
+        isBinned: false,
+        status: { notIn: ["CANCELED", "VOIDED"] },
+      },
+    }),
+    prisma.payment.count({
+      where: {
+        isBinned: false,
+        status: "CANCELED",
+      },
+    }),
+    prisma.payment.count({
+      where: {
+        isBinned: false,
+        status: "VOIDED",
+      },
+    }),
+    prisma.payment.count({
+      where: {
+        isBinned: true,
+      },
+    }),
+  ]);
+
+  let whereClause: any = { isBinned: false };
+  if (panel === "canceled") {
+    whereClause = { isBinned: false, status: "CANCELED" };
+  } else if (panel === "voided") {
+    whereClause = { isBinned: false, status: "VOIDED" };
+  } else if (panel === "bin") {
+    whereClause = { isBinned: true };
+  } else {
+    // "active" panel
+    whereClause = {
+      isBinned: false,
+      status: { notIn: ["CANCELED", "VOIDED"] },
+    };
+  }
+
   const payments = await prisma.payment.findMany({
+    where: whereClause,
     include: {
       user: {
-        select: { id: true, name: true, email: true, walletBalanceMinor: true },
+        select: { id: true, name: true, email: true, walletBalanceMinor: true, walletCurrency: true },
       },
       course: {
         select: { id: true, title: true, slug: true, priceMinor: true },
@@ -29,7 +76,20 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
   });
 
-  return NextResponse.json({ payments });
+  const formattedPayments = payments.map((p) => ({
+    ...p,
+    amountFormatted: formatMoney({ amountMinor: p.amountMinor, currency: p.currency, showFree: false }),
+  }));
+
+  return NextResponse.json({
+    payments: formattedPayments,
+    counts: {
+      active: activeCount,
+      canceled: canceledCount,
+      voided: voidedCount,
+      bin: binCount,
+    },
+  });
 }
 
 export async function POST(req: Request) {

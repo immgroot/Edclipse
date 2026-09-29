@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, createAuditLog } from "@/lib/auth-server";
+import { formatMoney } from "@/lib/payments/regional";
 
 export const dynamic = "force-dynamic";
 
@@ -47,18 +48,27 @@ export async function POST(req: Request) {
     const updated = await prisma.payment.update({
       where: { id: pendingPayment.id },
       data: {
-        status: "CANCELLED",
+        status: "CANCELED",
+        canceledAt: new Date(),
+        canceledBy: user.email || user.id,
+        cancellationSource: "USER",
+        cancellationReason: "Canceled by student",
         notes: "Cancelled by student",
       },
     });
 
     // Create persistent student notification
     try {
+      const formattedAmount = formatMoney({
+        amountMinor: pendingPayment.amountMinor || 0,
+        currency: pendingPayment.currency || "USD",
+        showFree: false,
+      });
       await prisma.notification.create({
         data: {
           userId: user.id,
           title: "Wallet Top-Up Cancelled",
-          message: `Your wallet top-up request (${pendingPayment.orderNumber || pendingPayment.id}) of $${((pendingPayment.amountMinor || 0) / 100).toFixed(2)} was cancelled.`,
+          message: `Your wallet top-up request (${pendingPayment.orderNumber || pendingPayment.id}) of ${formattedAmount} was cancelled.`,
           type: "PAYMENT",
           link: "/wallet",
         },

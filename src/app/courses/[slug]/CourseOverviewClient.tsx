@@ -26,7 +26,7 @@ import { formatDuration, formatTime } from "@/lib/utils";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { PriceBadge } from "@/components/commerce/PriceBadge";
-import { formatRegionalPrice } from "@/lib/payments/regional";
+import { formatRegionalPrice, formatMoney } from "@/lib/payments/regional";
 
 function formatTrialDuration(val?: number, unit?: string, daysFallback?: number): string {
   if (val && unit) {
@@ -459,7 +459,7 @@ export function CourseOverviewClient({
                             <>
                               <Wallet className="w-3.5 h-3.5 text-white" />
                               <span>
-                                Quick Purchase (${((course.priceMinor || 0) / 100).toFixed(2)})
+                                Quick Purchase ({(course as any).formattedPrice || formatMoney({ amountMinor: course.priceMinor ?? 0, currency: course.currency })})
                               </span>
                             </>
                           )}
@@ -470,16 +470,17 @@ export function CourseOverviewClient({
                           <p className="text-zinc-400 text-[11px]">
                             Allowance exhausted. Wallet balance:{" "}
                             <span className="font-mono text-amber-400">
-                              {formatRegionalPrice(walletBalanceMinor || 0, course.currency)}
+                              {formatMoney({ amountMinor: walletBalanceMinor || 0, currency: course.currency, showFree: false })}
                             </span>
                             {walletBalanceMinor !== null && (
                               <span>
                                 {" "}
                                 (Need{" "}
-                                {formatRegionalPrice(
-                                  Math.max(0, (course.priceMinor || 0) - (walletBalanceMinor || 0)),
-                                  course.currency
-                                )}{" "}
+                                {formatMoney({
+                                  amountMinor: Math.max(0, (course.priceMinor || 0) - (walletBalanceMinor || 0)),
+                                  currency: course.currency,
+                                  showFree: false,
+                                })}{" "}
                                 more)
                               </span>
                             )}

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, createAuditLog } from "@/lib/auth-server";
 import { generateOrderNumber } from "@/lib/order-utils";
+import { formatMoney } from "@/lib/payments/regional";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,7 @@ export async function GET() {
     pendingTopup: pendingTopup
       ? {
           ...pendingTopup,
-          amountFormatted: `$${(pendingTopup.amountMinor / 100).toFixed(2)}`,
+          amountFormatted: formatMoney({ amountMinor: pendingTopup.amountMinor, currency: pendingTopup.currency, showFree: false }),
         }
       : null,
     discordSupportUrl: siteSetting?.discordSupportUrl || "https://discord.gg/edclipse",
@@ -81,17 +82,38 @@ export async function POST(req: Request) {
       );
     }
 
-    // Minimum $5.00 (500 minor units), Maximum $1,000.00 (100,000 minor units)
-    if (isNaN(amountMinor) || amountMinor < 500) {
+    // Resolve user's authoritative regional currency
+    const userCurrency =
+      (user as any).walletCurrency ||
+      ((user as any).pricingRegion === "PK" ? "PKR" : (user as any).pricingRegion === "IN" ? "INR" : "USD");
+
+    let minMinor = 500;
+    let maxMinor = 100000;
+    let minFormatted = "$5.00";
+    let maxFormatted = "$1,000.00";
+
+    if (userCurrency === "PKR") {
+      minMinor = 50000; // Rs 500
+      maxMinor = 20000000; // Rs 200,000
+      minFormatted = "Rs 500";
+      maxFormatted = "Rs 200,000";
+    } else if (userCurrency === "INR") {
+      minMinor = 20000; // ₹200
+      maxMinor = 10000000; // ₹100,000
+      minFormatted = "₹200";
+      maxFormatted = "₹100,000";
+    }
+
+    if (isNaN(amountMinor) || amountMinor < minMinor) {
       return NextResponse.json(
-        { error: "Minimum wallet top-up amount is $5.00." },
+        { error: `Minimum wallet top-up amount is ${minFormatted}.` },
         { status: 400 }
       );
     }
 
-    if (amountMinor > 100000) {
+    if (amountMinor > maxMinor) {
       return NextResponse.json(
-        { error: "Maximum single wallet top-up amount is $1,000.00." },
+        { error: `Maximum single wallet top-up amount is ${maxFormatted}.` },
         { status: 400 }
       );
     }
@@ -115,7 +137,7 @@ export async function POST(req: Request) {
             id: existingPending.id,
             orderNumber: existingPending.orderNumber,
             amountMinor: existingPending.amountMinor,
-            amountFormatted: `$${(existingPending.amountMinor / 100).toFixed(2)}`,
+            amountFormatted: formatMoney({ amountMinor: existingPending.amountMinor, currency: existingPending.currency, showFree: false }),
             currency: existingPending.currency,
             status: existingPending.status,
             createdAt: existingPending.createdAt,
@@ -124,6 +146,7 @@ export async function POST(req: Request) {
         { status: 409 }
       );
     }
+
 
     // Generate human-readable public Order ID
     const orderNumber = generateOrderNumber("EDC-TOP");
@@ -134,11 +157,12 @@ export async function POST(req: Request) {
         userId: user.id,
         orderNumber,
         amountMinor,
-        currency: "USD",
+        currency: userCurrency,
+        pricingRegion: (user as any).pricingRegion || "GLOBAL",
         purpose: "WALLET_TOP_UP",
         status: "AWAITING_PAYMENT",
         paymentMethod: "EXTERNAL",
-        notes: `Manual Wallet Top-Up request for $${(amountMinor / 100).toFixed(2)} (${orderNumber})`,
+        notes: `Manual Wallet Top-Up request for ${formatMoney({ amountMinor, currency: userCurrency, showFree: false })} (${orderNumber})`,
       },
     });
 
@@ -147,7 +171,7 @@ export async function POST(req: Request) {
       data: {
         userId: user.id,
         title: "Wallet Top-Up Request Created",
-        message: `Order ${orderNumber} for $${(amountMinor / 100).toFixed(2)} created. Complete external payment and open a Discord ticket for verification.`,
+        message: `Order ${orderNumber} for ${formatMoney({ amountMinor, currency: userCurrency, showFree: false })} created. Complete external payment and open a Discord ticket for verification.`,
         type: "PAYMENT",
         link: "/wallet",
       },

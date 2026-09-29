@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { formatTime } from "@/lib/utils";
+import { formatMoney } from "@/lib/payments/regional";
 
 interface PendingTopup {
   id: string;
@@ -82,7 +83,8 @@ export default function WalletPage() {
 
   // Top Up Modal State
   const [showTopUpModal, setShowTopUpModal] = useState(false);
-  const [topUpAmountDollars, setTopUpAmountDollars] = useState<number>(20);
+  const [walletCurrency, setWalletCurrency] = useState("USD");
+  const [topUpAmountUnits, setTopUpAmountUnits] = useState<number>(20);
   const [customAmountStr, setCustomAmountStr] = useState<string>("20");
   const [isSubmittingTopUp, setIsSubmittingTopUp] = useState(false);
   const [topUpError, setTopUpError] = useState("");
@@ -108,6 +110,51 @@ export default function WalletPage() {
   const [selectedHistoryDetail, setSelectedHistoryDetail] = useState<TopupHistoryItem | null>(null);
   const HISTORY_PER_PAGE = 5;
 
+  const getRegionalConfig = (curr: string) => {
+    if (curr === "PKR") {
+      return {
+        presets: [500, 1000, 2500, 5000],
+        symbol: "Rs ",
+        min: 500,
+        max: 200000,
+        minMinor: 50000,
+        maxMinor: 20000000,
+        minFormatted: "Rs 500",
+        maxFormatted: "Rs 200,000",
+        step: "50",
+        placeholder: "1000",
+      };
+    }
+    if (curr === "INR") {
+      return {
+        presets: [250, 500, 1000, 2500],
+        symbol: "₹",
+        min: 200,
+        max: 100000,
+        minMinor: 20000,
+        maxMinor: 10000000,
+        minFormatted: "₹200",
+        maxFormatted: "₹100,000",
+        step: "50",
+        placeholder: "500",
+      };
+    }
+    return {
+      presets: [10, 20, 50, 100],
+      symbol: "$",
+      min: 5,
+      max: 1000,
+      minMinor: 500,
+      maxMinor: 100000,
+      minFormatted: "$5.00",
+      maxFormatted: "$1,000.00",
+      step: "1",
+      placeholder: "20",
+    };
+  };
+
+  const currentRegionalConfig = getRegionalConfig(walletCurrency);
+
   const fetchWalletData = async () => {
     try {
       setLoading(true);
@@ -125,6 +172,19 @@ export default function WalletPage() {
         const wData = await walletRes.json();
         setWalletBalanceMinor(wData.walletBalanceMinor || 0);
         setWalletBalanceFormatted(wData.walletBalanceFormatted || "$0.00");
+        if (wData.currency) {
+          setWalletCurrency(wData.currency);
+          if (wData.currency === "PKR") {
+            setTopUpAmountUnits(1000);
+            setCustomAmountStr("1000");
+          } else if (wData.currency === "INR") {
+            setTopUpAmountUnits(500);
+            setCustomAmountStr("500");
+          } else {
+            setTopUpAmountUnits(20);
+            setCustomAmountStr("20");
+          }
+        }
         setHasActiveMembership(Boolean(wData.hasActiveMembership));
         setDaysRemaining(wData.daysRemaining || 0);
         setTransactions(wData.transactions || []);
@@ -151,9 +211,9 @@ export default function WalletPage() {
     setTimeout(() => setCopiedOrderId(null), 2500);
   };
 
-  const handleSelectPreset = (dollars: number) => {
-    setTopUpAmountDollars(dollars);
-    setCustomAmountStr(dollars.toString());
+  const handleSelectPreset = (units: number) => {
+    setTopUpAmountUnits(units);
+    setCustomAmountStr(units.toString());
     setTopUpError("");
   };
 
@@ -162,19 +222,19 @@ export default function WalletPage() {
     setCustomAmountStr(val);
     const parsed = parseFloat(val);
     if (!isNaN(parsed) && parsed > 0) {
-      setTopUpAmountDollars(parsed);
+      setTopUpAmountUnits(parsed);
       setTopUpError("");
     }
   };
 
   const handleCreateTopUp = async () => {
-    const amountMinor = Math.round(topUpAmountDollars * 100);
-    if (isNaN(amountMinor) || amountMinor < 500) {
-      setTopUpError("Minimum top-up amount is $5.00.");
+    const amountMinor = Math.round(topUpAmountUnits * 100);
+    if (isNaN(amountMinor) || amountMinor < currentRegionalConfig.minMinor) {
+      setTopUpError(`Minimum top-up amount is ${currentRegionalConfig.minFormatted}.`);
       return;
     }
-    if (amountMinor > 100000) {
-      setTopUpError("Maximum single top-up amount is $1,000.00.");
+    if (amountMinor > currentRegionalConfig.maxMinor) {
+      setTopUpError(`Maximum single top-up amount is ${currentRegionalConfig.maxFormatted}.`);
       return;
     }
 
@@ -342,7 +402,9 @@ export default function WalletPage() {
               <span className="text-4xl sm:text-5xl font-black font-mono tracking-tight text-white">
                 {walletBalanceFormatted}
               </span>
-              <span className="text-xs text-zinc-400">USD • Server-Authoritative</span>
+              <span className="text-xs text-zinc-400">
+                {user?.walletCurrency || (user?.pricingRegion === "PK" ? "PKR" : user?.pricingRegion === "IN" ? "INR" : "USD")} • Server-Authoritative
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -545,7 +607,7 @@ export default function WalletPage() {
                         </td>
                         <td className="py-3 px-3 text-right font-mono font-bold whitespace-nowrap">
                           <span className={isCredit ? "text-emerald-400" : "text-rose-400"}>
-                            {isCredit ? "+" : "-"}${Math.abs(tx.amountMinor / 100).toFixed(2)}
+                            {isCredit ? "+" : "-"}{formatMoney({ amountMinor: Math.abs(tx.amountMinor), currency: tx.currency, showFree: false })}
                           </span>
                         </td>
                         <td className="py-3 px-3 text-right whitespace-nowrap">
@@ -752,21 +814,21 @@ export default function WalletPage() {
             {/* Presets */}
             <div className="space-y-2">
               <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
-                Select Amount (USD)
+                Select Amount ({walletCurrency})
               </label>
               <div className="grid grid-cols-4 gap-2">
-                {[10, 20, 50, 100].map((amt) => (
+                {currentRegionalConfig.presets.map((amt) => (
                   <button
                     key={amt}
                     type="button"
                     onClick={() => handleSelectPreset(amt)}
                     className={`py-2 px-3 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
-                      topUpAmountDollars === amt && customAmountStr === amt.toString()
+                      topUpAmountUnits === amt && customAmountStr === amt.toString()
                         ? "bg-emerald-600 text-white border border-emerald-500 shadow-md shadow-emerald-600/30"
                         : "bg-zinc-800/80 hover:bg-zinc-800 text-zinc-300 border border-zinc-700/60"
                     }`}
                   >
-                    ${amt}
+                    {currentRegionalConfig.symbol}{amt.toLocaleString()}
                   </button>
                 ))}
               </div>
@@ -775,21 +837,23 @@ export default function WalletPage() {
             {/* Custom Amount */}
             <div className="space-y-1.5">
               <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
-                Or Custom Amount ($5 – $1,000)
+                Or Custom Amount ({currentRegionalConfig.minFormatted} – {currentRegionalConfig.maxFormatted})
               </label>
               <div className="relative">
                 <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 font-mono font-bold">
-                  $
+                  {currentRegionalConfig.symbol.trim()}
                 </span>
                 <input
                   type="number"
-                  min="5"
-                  max="1000"
-                  step="1"
+                  min={currentRegionalConfig.min}
+                  max={currentRegionalConfig.max}
+                  step={currentRegionalConfig.step}
                   value={customAmountStr}
                   onChange={handleCustomAmountChange}
-                  className="w-full bg-zinc-950 border border-zinc-700 rounded-xl pl-8 pr-4 py-2.5 text-sm font-mono text-zinc-100 focus:outline-none focus:border-emerald-500"
-                  placeholder="20"
+                  className={`w-full bg-zinc-950 border border-zinc-700 rounded-xl pr-4 py-2.5 text-sm font-mono text-zinc-100 focus:outline-none focus:border-emerald-500 ${
+                    currentRegionalConfig.symbol.trim().length > 1 ? "pl-12" : "pl-8"
+                  }`}
+                  placeholder={currentRegionalConfig.placeholder}
                 />
               </div>
             </div>
@@ -832,7 +896,15 @@ export default function WalletPage() {
                     <span>Creating request...</span>
                   </>
                 ) : (
-                  <span>Request Top-Up (${topUpAmountDollars.toFixed(2)})</span>
+                  <span>
+                    Request Top-Up (
+                    {formatMoney({
+                      amountMinor: Math.round(topUpAmountUnits * 100),
+                      currency: walletCurrency,
+                      showFree: false,
+                    })}
+                    )
+                  </span>
                 )}
               </button>
             </div>

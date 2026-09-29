@@ -368,18 +368,33 @@ export async function PATCH(
   }
 
   // Role update
-  if (body.role && ["STUDENT", "ADMIN", "SUPER_ADMIN", "PLATFORM_ADMIN"].includes(body.role)) {
-    updateData.role = body.role;
-    actionsTaken.push(`ROLE_${body.role}`);
+  if (body.role) {
+    if (body.role === "SUPER_ADMIN" && user.role !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { error: "Platform invariant: Exactly one SUPER_ADMIN is permitted. No user may be promoted to SUPER_ADMIN." },
+        { status: 403 }
+      );
+    }
+    if (user.role === "SUPER_ADMIN" && body.role !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { error: "Platform invariant: The platform owner (SUPER_ADMIN) cannot be demoted." },
+        { status: 403 }
+      );
+    }
 
-    await prisma.accountAction.create({
-      data: {
-        userId: id,
-        action: "ROLE_CHANGED",
-        reason: `Role changed to ${body.role}`,
-        performedByAdminId: admin.id,
-      },
-    });
+    if (["STUDENT", "ADMIN", "PLATFORM_ADMIN"].includes(body.role)) {
+      updateData.role = body.role;
+      actionsTaken.push(`ROLE_${body.role}`);
+
+      await prisma.accountAction.create({
+        data: {
+          userId: id,
+          action: "ROLE_CHANGED",
+          reason: `Role changed to ${body.role}`,
+          performedByAdminId: admin.id,
+        },
+      });
+    }
   }
 
   // 3. Free course allowance overrides
@@ -542,6 +557,14 @@ export async function DELETE(
 
     if (!targetUser) {
       return NextResponse.json({ error: "User not found." }, { status: 404 });
+    }
+
+    // Protection: SUPER_ADMIN can never be deleted
+    if (targetUser.role === "SUPER_ADMIN") {
+      return NextResponse.json(
+        { error: "Platform invariant: The platform owner (SUPER_ADMIN) cannot be deleted." },
+        { status: 403 }
+      );
     }
 
     // 5. Validate strict confirmation

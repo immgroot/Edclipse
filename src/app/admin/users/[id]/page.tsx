@@ -366,7 +366,12 @@ export default function AdminUserDetailPage() {
     e.preventDefault();
     if (isSubmittingDelete || !user) return;
 
-    if (deleteConfirmationInput.trim().toLowerCase() !== user.email.toLowerCase()) {
+    if (user.role === "SUPER_ADMIN") {
+      setDeleteError("Platform invariant: The platform owner (SUPER_ADMIN) cannot be deleted.");
+      return;
+    }
+
+    if (deleteConfirmationInput.trim().toLowerCase() !== (user.email || "").toLowerCase()) {
       setDeleteError("Confirmation email does not match exactly.");
       return;
     }
@@ -1759,25 +1764,33 @@ export default function AdminUserDetailPage() {
             <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
               Assign or revoke administrative privileges. Platform Administrators receive universal content and control access.
             </p>
-            <div className="flex items-center gap-3 pt-1">
-              <select
-                value={selectedRole}
-                onChange={(e) => setSelectedRole(e.target.value)}
-                className="max-w-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-semibold"
-              >
-                <option value="STUDENT">STUDENT — Standard Student</option>
-                <option value="ADMIN">ADMIN — Course & Content Manager</option>
-                <option value="SUPER_ADMIN">SUPER_ADMIN — Senior Operations Manager</option>
-                <option value="PLATFORM_ADMIN">PLATFORM_ADMIN — Executive Root Access</option>
-              </select>
-              <button
-                onClick={() => handleRoleChange(selectedRole)}
-                disabled={isUpdatingRole || selectedRole === user.role}
-                className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-40"
-              >
-                {isUpdatingRole ? "Saving..." : "Update Role"}
-              </button>
-            </div>
+            {user.role === "SUPER_ADMIN" ? (
+              <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+                <Shield className="w-4 h-4 text-amber-400 shrink-0" />
+                <span className="font-semibold">
+                  Sole Platform Owner (SUPER_ADMIN) — Immutable system role. This account cannot be demoted or deleted.
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 pt-1">
+                <select
+                  value={selectedRole}
+                  onChange={(e) => setSelectedRole(e.target.value)}
+                  className="max-w-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-semibold"
+                >
+                  <option value="STUDENT">STUDENT — Standard Student</option>
+                  <option value="ADMIN">ADMIN — Course & Content Manager</option>
+                  <option value="PLATFORM_ADMIN">PLATFORM_ADMIN — Executive Root Access</option>
+                </select>
+                <button
+                  onClick={() => handleRoleChange(selectedRole)}
+                  disabled={isUpdatingRole || selectedRole === user.role}
+                  className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-40"
+                >
+                  {isUpdatingRole ? "Saving..." : "Update Role"}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Danger Zone: Permanent Account Deletion */}
@@ -1802,18 +1815,25 @@ export default function AdminUserDetailPage() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setDeleteConfirmationInput("");
-                  setDeleteError(null);
-                  setIsDeleteModalOpen(true);
-                }}
-                className="px-4 py-2.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span>Permanently Delete Account</span>
-              </button>
+              {user.role === "SUPER_ADMIN" ? (
+                <div className="flex items-center gap-2 px-4 py-2.5 bg-zinc-800/80 text-zinc-400 text-xs font-semibold rounded-xl border border-zinc-700">
+                  <Shield className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>Platform Owner Protected — Cannot be deleted</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteConfirmationInput("");
+                    setDeleteError(null);
+                    setIsDeleteModalOpen(true);
+                  }}
+                  className="px-4 py-2.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Permanently Delete Account</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

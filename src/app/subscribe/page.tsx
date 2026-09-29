@@ -26,6 +26,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { formatMoney } from "@/lib/payments/regional";
 
 interface SessionUser {
   id: string;
@@ -33,6 +34,8 @@ interface SessionUser {
   name: string;
   role: string;
   status: string;
+  walletCurrency?: string;
+  pricingRegion?: string;
   membership?: {
     type: string;
     isActive: boolean;
@@ -73,6 +76,7 @@ interface MembershipTierOption {
   description: string | null;
   priceMinor: number;
   currency: string;
+  formattedPrice?: string;
   durationDays: number;
   courseAllowance: number;
   isUnlimited: boolean;
@@ -177,7 +181,7 @@ export default function SubscribePage() {
       setOrderConfirmation({
         orderNumber: data.receiptNumber,
         planName: tier.name,
-        amountFormatted: `$${(tier.priceMinor / 100).toFixed(2)}`,
+        amountFormatted: tier.formattedPrice || formatMoney({ amountMinor: tier.priceMinor, currency: tier.currency }),
         durationDays: tier.durationDays,
         allowance: tier.isUnlimited ? "Unlimited" : `${tier.courseAllowance} Courses`,
         paymentMethod: "EDCLIPSE WALLET",
@@ -327,7 +331,11 @@ export default function SubscribePage() {
               <div className="mt-4">
                 <span className="text-xs text-zinc-500 font-medium">Available Balance</span>
                 <div className="text-3xl font-black font-mono text-emerald-400 mt-1">
-                  ${(walletBalanceMinor / 100).toFixed(2)}
+                  {formatMoney({
+                    amountMinor: walletBalanceMinor,
+                    currency: user?.walletCurrency || (user?.pricingRegion === "PK" ? "PKR" : user?.pricingRegion === "IN" ? "INR" : "USD"),
+                    showFree: false,
+                  })}
                 </div>
                 <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
                   Wallet funds enable instant 1-click tier activation without waiting for manual invoice verification.
@@ -414,7 +422,7 @@ export default function SubscribePage() {
                       <div className="pt-2 pb-1">
                         <div className="flex items-baseline gap-1.5">
                           <span className="text-4xl font-black font-mono text-white">
-                            ${(tier.priceMinor / 100).toFixed(2)}
+                            {tier.formattedPrice || formatMoney({ amountMinor: tier.priceMinor, currency: tier.currency })}
                           </span>
                           <span className="text-xs text-zinc-400 font-medium font-mono">
                             / {tier.durationDays} Days
@@ -484,12 +492,12 @@ export default function SubscribePage() {
                           ) : canAfford ? (
                             <>
                               <Wallet className="w-3.5 h-3.5" />
-                              <span>Quick Purchase with Balance (${(tier.priceMinor / 100).toFixed(2)})</span>
+                              <span>Quick Purchase with Balance ({tier.formattedPrice || formatMoney({ amountMinor: tier.priceMinor, currency: tier.currency })})</span>
                             </>
                           ) : (
                             <>
                               <CreditCard className="w-3.5 h-3.5" />
-                              <span>Top Up Wallet (${((tier.priceMinor - walletBalanceMinor) / 100).toFixed(2)} needed)</span>
+                              <span>Top Up Wallet ({formatMoney({ amountMinor: Math.max(0, tier.priceMinor - walletBalanceMinor), currency: tier.currency })} needed)</span>
                             </>
                           )}
                         </button>

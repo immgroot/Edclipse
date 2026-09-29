@@ -43,27 +43,71 @@ export function normalizePricingRegion(input?: string | null): PricingRegion {
 }
 
 
+export interface FormatMoneyOptions {
+  amountMinor: number;
+  currency?: string;
+  showFree?: boolean;
+}
+
 /**
- * Formats a currency amount in minor units (e.g. cents/paise) to a user-friendly string.
+ * Centralized platform money formatter.
+ * Formats minor units (cents/paise) into authoritative regional strings.
+ *
+ * Examples:
+ * - PKR 250000 -> "Rs 2,500"
+ * - PKR 80000  -> "Rs 800"
+ * - INR 149900 -> "₹1,499"
+ * - USD 899    -> "$8.99"
+ * - 0 with showFree: true -> "Free"
+ * - 0 without showFree -> "Rs 0", "₹0", or "$0.00"
  */
-export function formatRegionalPrice(amountMinor: number, currency = "USD"): string {
-  if (amountMinor <= 0) return "Free";
+export function formatMoney(
+  paramsOrAmount: FormatMoneyOptions | number,
+  maybeCurrency = "USD"
+): string {
+  let amountMinor: number;
+  let currency: string;
+  let showFree = false;
+
+  if (typeof paramsOrAmount === "object" && paramsOrAmount !== null) {
+    amountMinor = paramsOrAmount.amountMinor ?? 0;
+    currency = paramsOrAmount.currency || "USD";
+    showFree = Boolean(paramsOrAmount.showFree);
+  } else {
+    amountMinor = Number(paramsOrAmount) || 0;
+    currency = maybeCurrency || "USD";
+  }
+
+  if (amountMinor === 0 && showFree) {
+    return "Free";
+  }
 
   const upper = currency.toUpperCase();
+  const isNegative = amountMinor < 0;
+  const absAmount = Math.abs(amountMinor);
+  const prefix = isNegative ? "-" : "";
+
   if (upper === "PKR") {
-    // Format PKR (e.g. Rs 2,500)
-    const whole = Math.round(amountMinor / 100);
-    return `Rs ${whole.toLocaleString()}`;
+    const whole = Math.round(absAmount / 100);
+    return `${prefix}Rs ${whole.toLocaleString()}`;
   }
 
   if (upper === "INR") {
-    // Format INR (e.g. ₹999)
-    const whole = Math.round(amountMinor / 100);
-    return `₹${whole.toLocaleString()}`;
+    const whole = Math.round(absAmount / 100);
+    return `${prefix}₹${whole.toLocaleString()}`;
   }
 
-  // Default USD (e.g. $29.00)
-  return `$${(amountMinor / 100).toFixed(2)}`;
+  // Default USD
+  return `${prefix}$${(absAmount / 100).toFixed(2)}`;
+}
+
+/**
+ * Formats a currency amount in minor units (e.g. cents/paise) to a user-friendly string.
+ * Retained for backwards compatibility with existing UI badge calls.
+ */
+export function formatRegionalPrice(amountMinor: number, currency = "USD"): string {
+  if (amountMinor <= 0) return "Free";
+  return formatMoney({ amountMinor, currency, showFree: true });
 }
 
 /**
@@ -77,7 +121,7 @@ export function formatRegionalPrice(amountMinor: number, currency = "USD"): stri
  * 2. If user is in PK and pricePKRMinor is configured (> 0) -> uses PKR.
  * 3. If user is in IN and priceINRMinor is configured (> 0) -> uses INR.
  * 4. In all other cases (or if regional override is null/0/unset), falls back authoritatively
- *    to the default USD price. Zero FX conversions. Never displays "Rs 0".
+ *    to the default USD price. Zero FX conversions. Never displays "Rs 0" for USD products.
  */
 export function resolveItemPriceForRegion(params: {
   pricingRegion?: string | null;
@@ -95,15 +139,19 @@ export function resolveItemPriceForRegion(params: {
     const effectiveMinor = Math.round(params.pricePKRMinor);
     return {
       region: "PK",
+      pricingRegion: "PK",
       countryCode: "PK",
       basePriceMinor,
       baseCurrency,
       effectivePriceMinor: effectiveMinor,
+      amountMinor: effectiveMinor,
       effectiveCurrency: "PKR",
+      currency: "PKR",
       currencySymbol: "Rs",
       isRegionalOverride: true,
       ruleApplied: "REGIONAL_OVERRIDE_PK",
-      formattedPrice: formatRegionalPrice(effectiveMinor, "PKR"),
+      source: "PK_OVERRIDE",
+      formattedPrice: formatMoney({ amountMinor: effectiveMinor, currency: "PKR", showFree: effectiveMinor <= 0 }),
     };
   }
 
@@ -112,30 +160,39 @@ export function resolveItemPriceForRegion(params: {
     const effectiveMinor = Math.round(params.priceINRMinor);
     return {
       region: "IN",
+      pricingRegion: "IN",
       countryCode: "IN",
       basePriceMinor,
       baseCurrency,
       effectivePriceMinor: effectiveMinor,
+      amountMinor: effectiveMinor,
       effectiveCurrency: "INR",
+      currency: "INR",
       currencySymbol: "₹",
       isRegionalOverride: true,
       ruleApplied: "REGIONAL_OVERRIDE_IN",
-      formattedPrice: formatRegionalPrice(effectiveMinor, "INR"),
+      source: "IN_OVERRIDE",
+      formattedPrice: formatMoney({ amountMinor: effectiveMinor, currency: "INR", showFree: effectiveMinor <= 0 }),
     };
   }
 
   // 3. Global / Clean Fallback to Default USD
+  const isFree = basePriceMinor === 0;
   return {
     region: "GLOBAL",
+    pricingRegion: region,
     countryCode: "GLOBAL",
     basePriceMinor,
     baseCurrency,
     effectivePriceMinor: basePriceMinor,
+    amountMinor: basePriceMinor,
     effectiveCurrency: baseCurrency,
+    currency: baseCurrency,
     currencySymbol: "$",
     isRegionalOverride: false,
     ruleApplied: region === "GLOBAL" ? "STANDARD_GLOBAL_USD" : `FALLBACK_TO_USD_FROM_${region}`,
-    formattedPrice: formatRegionalPrice(basePriceMinor, baseCurrency),
+    source: isFree ? "FREE" : "BASE_USD",
+    formattedPrice: formatMoney({ amountMinor: basePriceMinor, currency: baseCurrency, showFree: isFree }),
   };
 }
 

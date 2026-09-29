@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { createAuditLog } from "@/lib/auth-server";
+import { formatMoney } from "@/lib/payments/regional";
 
 export interface WalletBalanceInfo {
   balanceMinor: number;
@@ -10,24 +11,28 @@ export interface WalletBalanceInfo {
 }
 
 /**
- * Authoritative lookup of a student's available wallet balance in minor units (cents)
- * and formatted dollars.
+ * Authoritative lookup of a student's available wallet balance in minor units (cents/paise)
+ * and formatted localized currency string without hardcoded dollars.
  */
 export async function getUserWalletBalance(userId: string): Promise<WalletBalanceInfo> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { walletBalanceMinor: true },
+    select: { walletBalanceMinor: true, walletCurrency: true, pricingRegion: true },
   });
 
   const balanceMinor = user?.walletBalanceMinor || 0;
+  const currency =
+    user?.walletCurrency ||
+    (user?.pricingRegion === "PK" ? "PKR" : user?.pricingRegion === "IN" ? "INR" : "USD");
   const balanceDollars = (balanceMinor / 100).toFixed(2);
+  const walletBalanceFormatted = formatMoney({ amountMinor: balanceMinor, currency, showFree: false });
 
   return {
     balanceMinor,
     balanceDollars,
-    currency: "USD",
+    currency,
     walletBalanceMinor: balanceMinor,
-    walletBalanceFormatted: `$${balanceDollars}`,
+    walletBalanceFormatted,
   };
 }
 
@@ -126,6 +131,7 @@ export async function debitUserWallet(params: {
   userId: string;
   amountMinor: number;
   currency?: string;
+  expectedCurrency?: string;
   type?: string; // "ADMIN_DEBIT", "COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "REVERSAL"
   source?: string;
   description: string;
@@ -139,6 +145,7 @@ export async function debitUserWallet(params: {
     userId,
     amountMinor,
     currency = "USD",
+    expectedCurrency,
     type = "COURSE_PURCHASE",
     source = "STUDENT_CHECKOUT",
     description,
@@ -158,15 +165,27 @@ export async function debitUserWallet(params: {
   const execute = async (client: any) => {
     const user = await client.user.findUnique({
       where: { id: userId },
-      select: { walletBalanceMinor: true },
+      select: { walletBalanceMinor: true, walletCurrency: true, pricingRegion: true },
     });
+
+    const userCurrency =
+      user?.walletCurrency ||
+      (user?.pricingRegion === "PK" ? "PKR" : user?.pricingRegion === "IN" ? "INR" : "USD");
+    const targetCurrency = (expectedCurrency || currency || "USD").toUpperCase();
+
+    // Invariant: Reject incompatible wallet currency rather than silently converting
+    if (user && user.walletBalanceMinor > 0 && userCurrency !== targetCurrency) {
+      throw new Error(
+        `WALLET_CURRENCY_MISMATCH: Your wallet balance is in ${userCurrency}, but this purchase is priced in ${targetCurrency}. Incompatible currency cannot be used for checkout.`
+      );
+    }
 
     if (!user || user.walletBalanceMinor < amountMinor) {
       const current = user?.walletBalanceMinor || 0;
+      const currentFmt = formatMoney({ amountMinor: current, currency: targetCurrency, showFree: false });
+      const neededFmt = formatMoney({ amountMinor, currency: targetCurrency, showFree: false });
       throw new Error(
-        `INSUFFICIENT_WALLET_BALANCE: Available: $${(current / 100).toFixed(
-          2
-        )}, Required: $${(amountMinor / 100).toFixed(2)}`
+        `INSUFFICIENT_WALLET_BALANCE: Available: ${currentFmt}, Required: ${neededFmt}`
       );
     }
 
@@ -174,7 +193,7 @@ export async function debitUserWallet(params: {
       data: {
         userId,
         amountMinor: -Math.floor(amountMinor),
-        currency: currency.toUpperCase(),
+        currency: targetCurrency,
         type,
         status: "COMPLETED",
         source,

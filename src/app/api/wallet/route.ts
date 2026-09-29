@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, checkMembershipActive } from "@/lib/auth-server";
 import { getUserWalletBalance, getUserWalletTransactions } from "@/lib/wallet";
+import { formatMoney } from "@/lib/payments/regional";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,7 @@ export async function GET() {
   const membership = checkMembershipActive(user);
 
   return NextResponse.json({
+    currency: balance.currency,
     walletBalanceMinor: balance.walletBalanceMinor,
     walletBalanceFormatted: balance.walletBalanceFormatted,
     hasActiveMembership: membership.isActive,
@@ -55,12 +57,12 @@ export async function GET() {
     pendingTopup: pendingTopup
       ? {
           ...pendingTopup,
-          amountFormatted: `$${(pendingTopup.amountMinor / 100).toFixed(2)}`,
+          amountFormatted: formatMoney({ amountMinor: pendingTopup.amountMinor, currency: pendingTopup.currency, showFree: false }),
         }
       : null,
     topupHistory: topups.map((t) => ({
       ...t,
-      amountFormatted: `$${(t.amountMinor / 100).toFixed(2)}`,
+      amountFormatted: formatMoney({ amountMinor: t.amountMinor, currency: t.currency, showFree: false }),
     })),
     discordSupportUrl: siteSetting?.discordSupportUrl || "https://discord.gg/edclipse",
     paymentInstructions: siteSetting?.paymentInstructions || "Complete your external transfer and submit your transaction receipt in an Edclipse Discord payment ticket.",

@@ -20,16 +20,28 @@ export interface RegionalPricingRule {
   currencySymbol: string;
 }
 
+export type PriceSource =
+  | "BASE_USD"
+  | "PK_OVERRIDE"
+  | "IN_OVERRIDE"
+  | "FREE"
+  | "INCLUDED"
+  | "OWNED";
+
 export interface RegionalPriceSnapshot {
   region: PricingRegion;
+  pricingRegion?: PricingRegion;
   countryCode?: string;
   basePriceMinor: number;
   baseCurrency: string;
   effectivePriceMinor: number;
+  amountMinor?: number; // Alias for effectivePriceMinor
   effectiveCurrency: string;
+  currency?: string; // Alias for effectiveCurrency
   currencySymbol: string;
   isRegionalOverride: boolean;
   ruleApplied: string;
+  source?: PriceSource;
   formattedPrice?: string;
 }
 
