@@ -53,7 +53,7 @@ const CATEGORIES: CategoryConfig[] = [
   },
   {
     value: "FREE_TRIAL",
-    label: "Free Tier & 24h Trial",
+    label: "Free Tier & Course Trial",
     description: "Trial activations, preview lectures, free course allowances, and trial rules.",
     icon: Sparkles,
   },

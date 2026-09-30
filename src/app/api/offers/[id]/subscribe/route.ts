@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireActiveUser } from "@/lib/auth-server";
 import { purchaseOfferWithWallet } from "@/lib/membership-purchase";
+import { requireFeature } from "@/lib/features/service";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,9 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const gate = await requireFeature("feature.subscriptions");
+  if (!gate.allowed) return gate.response;
+
   const { user, error } = await requireActiveUser();
   if (error || !user) {
     const status = error === "ACCOUNT_PENDING" ? 403 : 401;

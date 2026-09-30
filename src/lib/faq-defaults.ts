@@ -16,13 +16,13 @@ export const DEFAULT_FAQS: DefaultFAQ[] = [
   {
     category: "GETTING_STARTED",
     question: "What happens after my account is approved?",
-    answer: "When an administrator approves your verified registration, your account enters the Free Tier. You gain full dashboard and catalog access, an Edclipse Wallet, and an available 1-time 24-hour course trial.",
+    answer: "When an administrator approves your verified registration, your account enters the Free Tier. You gain full dashboard and catalog access, an Edclipse Wallet, and an available 1-time course trial.",
     displayOrder: 2,
   },
   {
     category: "GETTING_STARTED",
     question: "What is the Free Tier?",
-    answer: "The Free Tier is our foundational platform membership with zero recurring charges. It allows you to explore course syllabi, sample lessons with a 24-hour free trial, maintain your wallet, and purchase individual courses or membership plans whenever you are ready.",
+    answer: "The Free Tier is our foundational platform membership with zero recurring charges. It allows you to explore course syllabi, sample lessons with a free course trial, maintain your wallet, and purchase individual courses or membership plans whenever you are ready.",
     displayOrder: 3,
   },
   {
@@ -35,26 +35,26 @@ export const DEFAULT_FAQS: DefaultFAQ[] = [
   // 2. FREE_TRIAL
   {
     category: "FREE_TRIAL",
-    question: "How does the 24-hour free trial work?",
-    answer: "Every learner is entitled to exactly one lifetime 24-hour trial on a course of their choice. During the 24-hour window, you have full streaming access to all lectures in that selected course.",
+    question: "How does the course free trial work?",
+    answer: "Every learner is entitled to exactly one lifetime trial on a course of their choice. During the trial period, you have full streaming access to all lectures in that selected course.",
     displayOrder: 5,
   },
   {
     category: "FREE_TRIAL",
     question: "When does my trial timer begin?",
-    answer: "Your 24-hour trial timer begins strictly when you click 'Activate 24-Hour Free Trial' on a specific course page. It does NOT start upon registration, email verification, admin approval, or login.",
+    answer: "Your trial timer begins strictly when you click 'Activate Free Trial' on a specific course page. It does NOT start upon registration, email verification, admin approval, or login.",
     displayOrder: 6,
   },
   {
     category: "FREE_TRIAL",
     question: "Can I choose another trial course?",
-    answer: "No. The 24-hour trial is strictly one-time per account across all courses. Once activated, your trial allowance is consumed (1 of 1 used) and cannot be transferred to another course.",
+    answer: "No. The course trial is strictly one-time per account across all courses. Once activated, your trial allowance is consumed (1 of 1 used) and cannot be transferred to another course.",
     displayOrder: 7,
   },
   {
     category: "FREE_TRIAL",
     question: "What happens when my trial expires?",
-    answer: "After 24 hours, lecture streaming for the trial course locks, prompting you to enroll or purchase. Your course status updates to Expired, but all your learning progress, notes, and bookmarks are 100% preserved.",
+    answer: "After the trial period ends, lecture streaming for the trial course locks, prompting you to enroll or purchase. Your course status updates to Expired, but all your learning progress, notes, and bookmarks are 100% preserved.",
     displayOrder: 8,
   },
   {

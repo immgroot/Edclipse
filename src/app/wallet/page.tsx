@@ -25,8 +25,9 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
-import { formatTime } from "@/lib/utils";
 import { formatMoney } from "@/lib/payments/regional";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
 
 interface PendingTopup {
   id: string;
@@ -68,6 +69,8 @@ interface WalletTransactionItem {
 }
 
 export default function WalletPage() {
+  const { isFeatureEnabled } = useSiteSettings();
+  const [featureBlocked, setFeatureBlocked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
   const [walletBalanceMinor, setWalletBalanceMinor] = useState(0);
@@ -162,6 +165,11 @@ export default function WalletPage() {
         fetch("/api/wallet", { cache: "no-store" }),
         fetch("/api/auth/me", { cache: "no-store" }),
       ]);
+
+      if (walletRes.status === 403 || walletRes.status === 503) {
+        setFeatureBlocked(true);
+        return;
+      }
 
       if (meRes.ok) {
         const meData = await meRes.json();
@@ -297,6 +305,21 @@ export default function WalletPage() {
       setIsCancelling(false);
     }
   };
+
+  const isEnabled = isFeatureEnabled("feature.wallet", true) && !featureBlocked;
+  if (!isEnabled && !loading) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
+        <Navbar user={user} />
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <FeatureUnavailable
+            title="Edclipse Wallet Unavailable"
+            description="The wallet and billing ledger system is currently disabled or temporarily paused by system administrator. Your ledger records remain safely preserved."
+          />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">

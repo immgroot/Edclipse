@@ -26,6 +26,7 @@ export interface PublicSiteSettings {
   trialDurationUnit?: "HOURS" | "DAYS";
   trialDurationDays?: number;
   trialAllowance?: number;
+  features?: Record<string, boolean>;
 }
 
 export const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
@@ -54,7 +55,47 @@ export const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
   trialDurationUnit: "DAYS",
   trialDurationDays: 3,
   trialAllowance: 1,
+  features: {},
 };
+
+/**
+ * Authoritative trial duration formatter for UI, marketing, and notifications.
+ * Examples:
+ *   1, "HOURS" -> "1 Hour"
+ *   24, "HOURS" -> "24 Hours"
+ *   1, "DAYS" -> "1 Day"
+ *   3, "DAYS" -> "3 Days"
+ */
+export function formatTrialDuration(
+  value?: number,
+  unit?: string,
+  daysFallback?: number
+): string {
+  const normalizedUnit = String(unit || "").toUpperCase() === "HOURS" ? "HOURS" : "DAYS";
+  const num = Math.max(1, value ?? daysFallback ?? 3);
+  if (normalizedUnit === "HOURS") {
+    return num === 1 ? "1 Hour" : `${num} Hours`;
+  }
+  return num === 1 ? "1 Day" : `${num} Days`;
+}
+
+/**
+ * Generates dynamic trial marketing and CTA terms based on site settings.
+ */
+export function getTrialTerms(settings?: Partial<PublicSiteSettings> | null) {
+  const duration = formatTrialDuration(
+    settings?.trialDurationValue,
+    settings?.trialDurationUnit,
+    settings?.trialDurationDays
+  );
+  return {
+    duration,
+    statusTitle: `One-Time Free Trial — ${duration}`,
+    activateCta: `Activate ${duration} Free Trial`,
+    activeBadge: `${duration} Trial Active`,
+    description: `Every learner is entitled to one lifetime ${duration.toLowerCase()} free trial on any course of their choice.`,
+  };
+}
 
 /**
  * Calculates authoritative trial duration in milliseconds based on value and unit (HOURS or DAYS).

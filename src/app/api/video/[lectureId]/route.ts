@@ -2,6 +2,7 @@ import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, checkLectureEntitlement } from "@/lib/auth-server";
+import { requireFeature } from "@/lib/features/service";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,9 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ lectureId: string }> }
 ) {
+  const bunnyGate = await requireFeature("feature.bunny_stream");
+  if (!bunnyGate.allowed) return bunnyGate.response;
+
   const { user, error: authError } = await requireActiveUser();
   if (authError || !user) {
     if (authError === "ACCOUNT_PENDING") {

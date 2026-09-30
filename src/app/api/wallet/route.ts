@@ -4,9 +4,14 @@ import { requireActiveUser, checkMembershipActive } from "@/lib/auth-server";
 import { getUserWalletBalance, getUserWalletTransactions } from "@/lib/wallet";
 import { formatMoney } from "@/lib/payments/regional";
 
+import { requireFeature } from "@/lib/features/service";
+
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const gate = await requireFeature("feature.wallet");
+  if (!gate.allowed) return gate.response;
+
   const { user, error } = await requireActiveUser();
   if (error || !user) {
     const status = error === "ACCOUNT_PENDING" ? 403 : 401;

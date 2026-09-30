@@ -67,11 +67,11 @@ export function CourseOverviewClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setEnrollError(data.error || "Failed to activate 24-hour trial.");
+        setEnrollError(data.error || "Failed to activate course trial.");
         setIsActivatingTrial(false);
         return;
       }
-      setEnrollSuccess("24-hour free trial activated! Loading course...");
+      setEnrollSuccess(data.message || "Course free trial activated! Loading course...");
       setTimeout(() => {
         window.location.reload();
       }, 800);

@@ -567,7 +567,7 @@ function AccountStatusContent() {
                   <p className="font-semibold text-zinc-100">Your Edclipse account is ready.</p>
                   <p>
                     Your access has been approved and you can now continue to Edclipse to access
-                    your enrolled courses, 24-hour trial, video lectures, and learning notes.
+                    your enrolled courses, course trial, video lectures, and learning notes.
                   </p>
                 </div>
 

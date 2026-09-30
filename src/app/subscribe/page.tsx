@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/lib/payments/regional";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
 
 interface SessionUser {
   id: string;
@@ -95,6 +97,7 @@ interface SiteSettingsData {
 
 export default function SubscribePage() {
   const router = useRouter();
+  const { isFeatureEnabled } = useSiteSettings();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [tiers, setTiers] = useState<MembershipTierOption[]>([]);
   const [walletBalanceMinor, setWalletBalanceMinor] = useState<number>(0);
@@ -209,6 +212,20 @@ export default function SubscribePage() {
   const isTrialActive = Boolean(user?.trial?.isActive);
   const remainingAllowance = user?.freeCourseAllowance?.remaining ?? 0;
   const totalAllowance = user?.freeCourseAllowance?.total ?? 0;
+
+  if (!isFeatureEnabled("feature.subscriptions", true)) {
+    return (
+      <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
+        <Navbar user={user as any} />
+        <main className="flex-1 max-w-4xl mx-auto px-4 py-16 w-full flex items-center justify-center">
+          <FeatureUnavailable
+            featureName="Subscriptions & Memberships"
+            description="Membership tiers and subscription plans are currently disabled or undergoing scheduled maintenance. Please check back later."
+          />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">

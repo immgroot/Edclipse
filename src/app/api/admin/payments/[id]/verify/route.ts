@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin, createAuditLog } from "@/lib/auth-server";
 import { creditUserWallet } from "@/lib/wallet";
+import { formatMoney } from "@/lib/payments/regional";
 
 export const dynamic = "force-dynamic";
 
@@ -91,11 +92,12 @@ export async function POST(
         });
 
         // 3. Notify student
+        const formattedCredit = formatMoney({ amountMinor: payment.amountMinor, currency: payment.currency, showFree: false });
         await tx.notification.create({
           data: {
             userId: student.id,
             title: "Wallet Top-Up Credited",
-            message: `Your wallet top-up of $${(payment.amountMinor / 100).toFixed(2)} (${payment.orderNumber || payment.id}) has been verified and added to your balance.`,
+            message: `Your wallet top-up of ${formattedCredit} (${payment.orderNumber || payment.id}) has been verified and added to your balance.`,
             type: "PAYMENT",
             link: "/wallet",
           },
@@ -111,6 +113,7 @@ export async function POST(
               paymentId: payment.id,
               orderNumber: payment.orderNumber,
               amountMinor: payment.amountMinor,
+              currency: payment.currency,
               newBalanceMinor: walletResult.newBalanceMinor,
             }),
           },
@@ -126,9 +129,10 @@ export async function POST(
         maxWait: 15000,
       });
 
+      const formattedSuccessCredit = formatMoney({ amountMinor: payment.amountMinor, currency: payment.currency, showFree: false });
       return NextResponse.json({
         success: true,
-        message: `Wallet top-up ${payment.orderNumber || payment.id} successfully verified. Credited $${(payment.amountMinor / 100).toFixed(2)}.`,
+        message: `Wallet top-up ${payment.orderNumber || payment.id} successfully verified. Credited ${formattedSuccessCredit}.`,
         result: topUpResult,
       });
     }

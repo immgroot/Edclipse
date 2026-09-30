@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, createAuditLog } from "@/lib/auth-server";
+import { requireFeature } from "@/lib/features/service";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const gate = await requireFeature("feature.rewards");
+  if (!gate.allowed) return gate.response;
+
   const { user, error } = await requireActiveUser();
   if (error || !user) {
     const status = error === "ACCOUNT_PENDING" ? 403 : 401;

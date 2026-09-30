@@ -35,6 +35,8 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatCountryName } from "@/lib/geoip-format";
+import { formatMoney } from "@/lib/payments/regional";
+import { formatTrialDuration } from "@/lib/site-settings";
 
 interface EnrollmentItem {
   id: string;
@@ -74,6 +76,7 @@ interface UserDetail {
   freeCoursesUsed: number;
   freeCoursesRemaining: number;
   pricingRegion?: string;
+  walletCurrency?: string;
   detectedRegistrationCountry?: string | null;
   rejectionReason?: string | null;
   rejectedAt?: string | null;
@@ -226,9 +229,10 @@ export default function AdminUserDetailPage() {
   const [suspensionReasonInput, setSuspensionReasonInput] = useState("");
   const [isSubmittingSuspend, setIsSubmittingSuspend] = useState(false);
 
-  // Permanent Delete modal state
+  // Permanent Delete modal state (Two-Field Verification)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [deleteConfirmationInput, setDeleteConfirmationInput] = useState("");
+  const [deleteEmailInput, setDeleteEmailInput] = useState("");
+  const [deleteTokenInput, setDeleteTokenInput] = useState("");
   const [isSubmittingDelete, setIsSubmittingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -276,6 +280,8 @@ export default function AdminUserDetailPage() {
   // Membership Extend Days state
   const [extendDaysInput, setExtendDaysInput] = useState(30);
   const [isUpdatingMembership, setIsUpdatingMembership] = useState(false);
+  const [availableTiers, setAvailableTiers] = useState<any[]>([]);
+  const [selectedTierId, setSelectedTierId] = useState<string>("");
 
   const loadUserData = async () => {
     try {
@@ -297,6 +303,17 @@ export default function AdminUserDetailPage() {
         setCoursesList(coursesData.courses || []);
         if (coursesData.courses?.length > 0) {
           setSelectedCourseId(coursesData.courses[0].id);
+        }
+      }
+
+      // Fetch available membership tiers for assignment dropdown
+      const tiersRes = await fetch("/api/membership/tiers", { cache: "no-store" });
+      if (tiersRes.ok) {
+        const tiersData = await tiersRes.json();
+        const activeTiers = tiersData.tiers || [];
+        setAvailableTiers(activeTiers);
+        if (activeTiers.length > 0 && !selectedTierId) {
+          setSelectedTierId(activeTiers[0].id);
         }
       }
     } catch {
@@ -361,7 +378,7 @@ export default function AdminUserDetailPage() {
     setSuspensionReasonInput("");
   };
 
-  // Permanent Delete
+  // Permanent Delete (Strict Two-Field Verification)
   const handleConfirmPermanentDelete = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmittingDelete || !user) return;
@@ -371,8 +388,13 @@ export default function AdminUserDetailPage() {
       return;
     }
 
-    if (deleteConfirmationInput.trim().toLowerCase() !== (user.email || "").toLowerCase()) {
-      setDeleteError("Confirmation email does not match exactly.");
+    if (deleteEmailInput.trim().toLowerCase() !== (user.email || "").toLowerCase()) {
+      setDeleteError("Target user email does not match.");
+      return;
+    }
+
+    if (deleteTokenInput.trim() !== "DELETE") {
+      setDeleteError("Confirmation token must be exactly 'DELETE' in uppercase.");
       return;
     }
 
@@ -383,7 +405,10 @@ export default function AdminUserDetailPage() {
       const res = await fetch(`/api/admin/users/${userId}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmationEmail: deleteConfirmationInput.trim() }),
+        body: JSON.stringify({
+          confirmationEmail: deleteEmailInput.trim(),
+          confirmation: deleteTokenInput.trim(),
+        }),
       });
 
       const data = await res.json();
@@ -718,9 +743,10 @@ export default function AdminUserDetailPage() {
       setIsAddFundsModalOpen(false);
       setAddFundsReason("");
       setAddFundsRef("");
+      const userCurr = user?.walletCurrency || (user?.pricingRegion === "PK" ? "PKR" : user?.pricingRegion === "IN" ? "INR" : "USD");
       showNotification(
         "success",
-        `Successfully credited $${(amountMinor / 100).toFixed(2)} to student wallet.`
+        `Successfully credited ${formatMoney({ amountMinor, currency: userCurr, showFree: false })} to student wallet.`
       );
       loadUserData();
     } catch {
@@ -769,9 +795,10 @@ export default function AdminUserDetailPage() {
 
       setIsDebitFundsModalOpen(false);
       setDebitFundsReason("");
+      const userCurr = user?.walletCurrency || (user?.pricingRegion === "PK" ? "PKR" : user?.pricingRegion === "IN" ? "INR" : "USD");
       showNotification(
         "success",
-        `Successfully debited $${(amountMinor / 100).toFixed(2)} from student wallet.`
+        `Successfully debited ${formatMoney({ amountMinor, currency: userCurr, showFree: false })} from student wallet.`
       );
       loadUserData();
     } catch {
@@ -811,6 +838,10 @@ export default function AdminUserDetailPage() {
 
   const isFreeTier =
     user.accessTier === "FREE_TIER" || (!isMembershipActive && !isUnlimited && !user.membershipExpiresAt);
+
+  const userWalletCurrency =
+    user.walletCurrency ||
+    (user.pricingRegion === "PK" ? "PKR" : user.pricingRegion === "IN" ? "INR" : "USD");
 
   return (
     <div className="space-y-6 animate-fade-in max-w-7xl mx-auto">
@@ -1157,34 +1188,107 @@ export default function AdminUserDetailPage() {
                 </div>
               </div>
 
-              {/* Extend or Grant Buttons */}
-              <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3 text-xs">
-                <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider block">
-                  Quick Extend Membership
-                </span>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={1}
-                    max={365}
-                    value={extendDaysInput}
-                    onChange={(e) => setExtendDaysInput(Number(e.target.value))}
-                    className="w-24 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-mono"
-                  />
+              {/* Membership Controls */}
+              <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 space-y-4 text-xs">
+                {/* 1. Assign Official Membership Tier */}
+                {availableTiers.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider block">
+                      Assign Membership Tier
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={selectedTierId}
+                        onChange={(e) => setSelectedTierId(e.target.value)}
+                        className="flex-1 min-w-[200px] bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs"
+                      >
+                        {availableTiers.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name} ({t.durationDays}d, {t.isUnlimited ? "Unlimited" : `${t.courseAllowance} courses`})
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => handleMembershipAction("ASSIGN_TIER", { tierId: selectedTierId })}
+                        disabled={isUpdatingMembership || !selectedTierId}
+                        className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+                      >
+                        Assign Tier
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* 2. Quick Extend */}
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider block">
+                    Quick Extend Membership
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={extendDaysInput}
+                      onChange={(e) => setExtendDaysInput(Number(e.target.value))}
+                      className="w-24 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleMembershipAction("EXTEND", { days: extendDaysInput })}
+                      disabled={isUpdatingMembership}
+                      className="px-4 py-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-zinc-950 font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+                    >
+                      + Extend Days
+                    </button>
+                  </div>
+                </div>
+
+                {/* 3. Set Specific Expiration Date */}
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider block">
+                    Set Specific Expiration Date
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="date"
+                      value={customExpiryDate}
+                      onChange={(e) => setCustomExpiryDate(e.target.value)}
+                      className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleMembershipAction("SET_DATE", { customDate: customExpiryDate })}
+                      disabled={isUpdatingMembership || !customExpiryDate}
+                      className="px-3.5 py-2 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-white font-semibold text-xs rounded-xl transition-colors cursor-pointer"
+                    >
+                      Set Date
+                    </button>
+                  </div>
+                </div>
+
+                {/* 4. Lifetime & Revocation */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
                   <button
-                    onClick={() => handleMembershipAction("EXTEND", { days: extendDaysInput })}
-                    disabled={isUpdatingMembership}
-                    className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    + Extend Days
-                  </button>
-                  <button
+                    type="button"
                     onClick={() => handleMembershipAction("TOGGLE_UNLIMITED", { unlimited: !isUnlimited })}
                     disabled={isUpdatingMembership}
-                    className="px-3 py-2 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs rounded-xl transition-colors cursor-pointer disabled:opacity-50 ml-auto"
+                    className="px-3.5 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-semibold text-xs rounded-xl transition-colors cursor-pointer"
                   >
                     {isUnlimited ? "Revoke Unlimited" : "Grant Lifetime Unlimited"}
                   </button>
+
+                  {!isFreeTier && (
+                    <button
+                      type="button"
+                      onClick={() => handleMembershipAction("EXPIRE")}
+                      disabled={isUpdatingMembership}
+                      className="px-3.5 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 font-semibold text-xs rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      Expire Membership Now
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -1227,11 +1331,11 @@ export default function AdminUserDetailPage() {
             </div>
           </div>
 
-          {/* One-Time 24-Hour Trial Card */}
+          {/* One-Time Course Trial Card */}
           <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-3">
             <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-500" />
-              <span>One-Time 24-Hour Free Trial Status</span>
+              <span>One-Time Course Free Trial Status</span>
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs pt-1">
               <div>
@@ -1299,9 +1403,13 @@ export default function AdminUserDetailPage() {
 
             <div className="flex items-baseline gap-2">
               <span className="text-3xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
-                ${((user.walletBalanceMinor || 0) / 100).toFixed(2)}
+                {formatMoney({
+                  amountMinor: user.walletBalanceMinor || 0,
+                  currency: userWalletCurrency,
+                  showFree: false,
+                })}
               </span>
-              <span className="text-xs text-zinc-400 font-mono">USD Authoritative Ledger</span>
+              <span className="text-xs text-zinc-400 font-mono">{userWalletCurrency} Authoritative Ledger</span>
             </div>
 
             {/* Wallet Transactions Table */}
@@ -1333,7 +1441,12 @@ export default function AdminUserDetailPage() {
                             </span>
                           </td>
                           <td className="py-2.5 px-3 font-mono font-bold">
-                            {tx.type === "CREDIT" ? "+" : "-"}${((tx.amountMinor || 0) / 100).toFixed(2)}
+                            {tx.type === "CREDIT" ? "+" : "-"}
+                            {formatMoney({
+                              amountMinor: tx.amountMinor || 0,
+                              currency: tx.currency || userWalletCurrency,
+                              showFree: false,
+                            })}
                           </td>
                           <td className="py-2.5 px-3 text-zinc-600 dark:text-zinc-300">{tx.description || "N/A"}</td>
                           <td className="py-2.5 px-3 font-mono text-zinc-400 text-[11px]">
@@ -1824,7 +1937,8 @@ export default function AdminUserDetailPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setDeleteConfirmationInput("");
+                    setDeleteEmailInput("");
+                    setDeleteTokenInput("");
                     setDeleteError(null);
                     setIsDeleteModalOpen(true);
                   }}
@@ -2080,50 +2194,78 @@ export default function AdminUserDetailPage() {
         </form>
       </Modal>
 
-      {/* Permanent Delete Modal */}
+      {/* Permanent Delete Modal (Two-Field Verification) */}
       <Modal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
         title="Permanently Delete User Account"
       >
         <form onSubmit={handleConfirmPermanentDelete} className="space-y-4 text-xs">
-          <p className="text-rose-600 dark:text-rose-400 font-semibold">
-            Warning: This action is permanent and cannot be undone.
-          </p>
-          <p className="text-zinc-600 dark:text-zinc-400">
-            To confirm deletion, please type the user&apos;s email address below:
-          </p>
-          <div className="p-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-950 font-mono text-zinc-800 dark:text-zinc-200 font-bold select-all">
-            {user.email}
+          <div className="p-3 rounded-xl bg-rose-950/40 border border-rose-800/40 text-rose-300 space-y-1">
+            <p className="font-bold flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>DANGER: This action is permanent and irreversible</span>
+            </p>
+            <p className="text-[11px] text-rose-400/90 leading-relaxed">
+              All user enrollments, progress, notes, bookmarks, sessions, and credentials will be permanently erased. Financial ledger records will be preserved anonymously for tax/audit integrity.
+            </p>
           </div>
 
-          <input
-            type="text"
-            required
-            value={deleteConfirmationInput}
-            onChange={(e) => setDeleteConfirmationInput(e.target.value)}
-            placeholder="Type user email to confirm"
-            className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
-          />
+          <div className="space-y-1.5">
+            <label className="block text-zinc-700 dark:text-zinc-300 font-semibold">
+              Step 1: Type the target user&apos;s exact email address:
+            </label>
+            <div className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-950 font-mono text-zinc-800 dark:text-zinc-200 text-xs font-bold select-all border border-zinc-200 dark:border-zinc-800">
+              {user.email}
+            </div>
+            <input
+              type="email"
+              required
+              value={deleteEmailInput}
+              onChange={(e) => setDeleteEmailInput(e.target.value)}
+              placeholder="Type user email to match"
+              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-mono text-xs focus:ring-1 focus:ring-rose-500"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-zinc-700 dark:text-zinc-300 font-semibold">
+              Step 2: Type <span className="font-mono text-rose-400 font-bold">DELETE</span> in uppercase to confirm:
+            </label>
+            <input
+              type="text"
+              required
+              value={deleteTokenInput}
+              onChange={(e) => setDeleteTokenInput(e.target.value)}
+              placeholder="Type DELETE"
+              className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-mono text-xs focus:ring-1 focus:ring-rose-500"
+            />
+          </div>
 
           {deleteError && (
-            <p className="text-rose-600 dark:text-rose-400 font-medium">{deleteError}</p>
+            <p className="p-2.5 rounded-lg bg-rose-950/60 border border-rose-800/60 text-rose-300 text-xs font-medium">
+              {deleteError}
+            </p>
           )}
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
             <button
               type="button"
               onClick={() => setIsDeleteModalOpen(false)}
-              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl font-semibold cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={isSubmittingDelete}
-              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-xs"
+              disabled={
+                isSubmittingDelete ||
+                deleteEmailInput.trim().toLowerCase() !== (user.email || "").toLowerCase() ||
+                deleteTokenInput.trim() !== "DELETE"
+              }
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 disabled:opacity-30 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-xs transition-opacity cursor-pointer"
             >
-              {isSubmittingDelete ? "Deleting..." : "Permanently Delete"}
+              {isSubmittingDelete ? "Permanently Deleting..." : "Permanently Delete"}
             </button>
           </div>
         </form>
@@ -2138,7 +2280,7 @@ export default function AdminUserDetailPage() {
         <form onSubmit={handleAddFunds} className="space-y-4 text-xs">
           <div>
             <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
-              Amount (USD)
+              Amount ({userWalletCurrency})
             </label>
             <input
               type="number"
@@ -2210,7 +2352,7 @@ export default function AdminUserDetailPage() {
         <form onSubmit={handleDebitFunds} className="space-y-4 text-xs">
           <div>
             <label className="block text-zinc-700 dark:text-zinc-400 font-medium mb-1">
-              Amount (USD)
+              Amount ({userWalletCurrency})
             </label>
             <input
               type="number"

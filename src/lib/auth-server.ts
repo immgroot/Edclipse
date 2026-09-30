@@ -237,12 +237,13 @@ export async function requireSuperAdmin(): Promise<{
 export function checkMembershipActive(user: {
   membershipType: string;
   membershipExpiresAt: Date | null;
+  isUnlimitedFreeCourses?: boolean;
 }): {
   isActive: boolean;
   isUnlimited: boolean;
   daysRemaining: number;
 } {
-  if (user.membershipType === "UNLIMITED") {
+  if (user.membershipType === "UNLIMITED" || Boolean(user.isUnlimitedFreeCourses)) {
     return { isActive: true, isUnlimited: true, daysRemaining: Infinity };
   }
 
@@ -397,14 +398,14 @@ export async function getUserCourseEntitlementStatus(
   const isExpiredByDate =
     !enrollment.isUnlimited && enrollment.expiresAt && new Date(enrollment.expiresAt) <= now;
 
-  // 24-Hour Trial access
+  // One-Time Course Trial access
   if (enrollment.enrollmentType === "TRIAL") {
     if (isExpiredByDate) {
       return {
         status: "EXPIRED_ONLY",
         hasActiveAccess: false,
         enrollment,
-        message: "24-hour trial period has expired.",
+        message: "Course trial period has expired.",
       };
     }
 
@@ -412,7 +413,7 @@ export async function getUserCourseEntitlementStatus(
       status: "ACTIVE_TRIAL",
       hasActiveAccess: true,
       enrollment,
-      message: "Student has active 24-hour trial access to this course.",
+      message: "Student has active trial access to this course.",
     };
   }
 
@@ -936,18 +937,51 @@ export async function getUserSubscriptionAndAllowance(userId: string) {
 
   const now = new Date();
   const activeSubscription = user.subscriptionPeriods[0] || null;
-  const isSubscriptionActive = Boolean(
+
+  // 1. Authoritative Unlimited Access (Lifetime)
+  const isUnlimited = user.membershipType === "UNLIMITED" || Boolean(user.isUnlimitedFreeCourses);
+
+  // 2. Authoritative Subscription Period Record
+  const isSubPeriodActive = Boolean(
     activeSubscription && new Date(activeSubscription.expiresAt) > now
   );
 
+  // 3. Authoritative User Table Expiration Date (Admin overrides / Direct grants)
+  const isUserDateActive = Boolean(
+    user.membershipExpiresAt && new Date(user.membershipExpiresAt) > now
+  );
+
+  // Canonical resolution: active if unlimited, has active subscription period, or has valid future date
+  const isMembershipActive = isUnlimited || isSubPeriodActive || isUserDateActive;
+
+  // Authoritative Expiration Date
+  const effectiveExpiresAt = isUnlimited
+    ? null
+    : isSubPeriodActive && activeSubscription
+    ? activeSubscription.expiresAt
+    : user.membershipExpiresAt || null;
+
+  const daysRemaining = isUnlimited
+    ? Infinity
+    : effectiveExpiresAt
+    ? Math.max(0, Math.ceil((new Date(effectiveExpiresAt).getTime() - now.getTime()) / (1000 * 60 * 60 * 24)))
+    : 0;
+
+  // Authoritative Allowance
   let totalAllowance = 0;
   let activeSubId: string | null = null;
   let offerNameSnapshot: string | null = null;
 
-  if (isSubscriptionActive && activeSubscription) {
+  if (isUnlimited) {
+    totalAllowance = 999;
+    offerNameSnapshot = "Lifetime Unlimited Access";
+  } else if (isSubPeriodActive && activeSubscription) {
     totalAllowance = activeSubscription.totalAllowanceSnapshot;
     activeSubId = activeSubscription.id;
-    offerNameSnapshot = activeSubscription.offerNameSnapshot;
+    offerNameSnapshot = activeSubscription.offerNameSnapshot || (activeSubscription as any).tierNameSnapshot || "Membership Plan";
+  } else if (isMembershipActive) {
+    totalAllowance = user.freeCourseAllowance || 3;
+    offerNameSnapshot = "Administrative Membership Grant";
   }
 
   // Count active enrollments that consume free slots
@@ -974,34 +1008,36 @@ export async function getUserSubscriptionAndAllowance(userId: string) {
     (e) => !e.expiresAt || new Date(e.expiresAt) > now
   ).length;
 
-  const isUnlimited = isSubscriptionActive && Boolean(user.isUnlimitedFreeCourses);
-
-  const remainingAllowance = !isSubscriptionActive
+  const remainingAllowance = !isMembershipActive
     ? 0
     : isUnlimited
     ? Infinity
     : Math.max(0, totalAllowance - activeUsedCount);
 
+  const effectiveType = isUnlimited
+    ? "UNLIMITED"
+    : isMembershipActive
+    ? (user.membershipType && user.membershipType !== "NONE" ? user.membershipType : "STANDARD")
+    : "NONE";
+
   const membership = {
-    isActive: isSubscriptionActive,
-    type: isSubscriptionActive ? user.membershipType : "NONE",
+    isActive: isMembershipActive,
+    type: effectiveType,
     isUnlimited,
-    expiresAt: isSubscriptionActive ? activeSubscription.expiresAt : null,
-    daysRemaining: isSubscriptionActive
-      ? Math.max(0, Math.ceil((new Date(activeSubscription.expiresAt).getTime() - now.getTime()) / (1000 * 60 * 60 * 24)))
-      : 0,
+    expiresAt: effectiveExpiresAt,
+    daysRemaining,
   };
 
   return {
     user: {
       ...user,
-      membershipType: isSubscriptionActive ? user.membershipType : "NONE",
+      membershipType: effectiveType,
       freeCourseAllowance: remainingAllowance === Infinity ? 999 : remainingAllowance,
     },
-    activeSubscription: isSubscriptionActive ? activeSubscription : null,
+    activeSubscription: isSubPeriodActive ? activeSubscription : null,
     membership,
     allowance: {
-      total: isSubscriptionActive ? totalAllowance : 0,
+      total: isMembershipActive ? totalAllowance : 0,
       used: activeUsedCount,
       remaining: remainingAllowance === Infinity ? 999 : remainingAllowance,
       isUnlimited,

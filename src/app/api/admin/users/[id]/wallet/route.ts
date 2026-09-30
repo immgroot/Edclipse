@@ -21,7 +21,7 @@ export async function GET(
 
   const targetUser = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, name: true, email: true },
+    select: { id: true, name: true, email: true, walletCurrency: true, pricingRegion: true },
   });
 
   if (!targetUser) {
@@ -35,6 +35,7 @@ export async function GET(
 
   return NextResponse.json({
     user: targetUser,
+    currency: balance.currency,
     walletBalanceMinor: balance.walletBalanceMinor,
     walletBalanceFormatted: balance.walletBalanceFormatted,
     transactions,
@@ -53,6 +54,19 @@ export async function POST(
   const { id: userId } = await params;
 
   try {
+    const targetUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, email: true, walletCurrency: true, pricingRegion: true },
+    });
+
+    if (!targetUser) {
+      return NextResponse.json({ error: "Student not found" }, { status: 404 });
+    }
+
+    const userCurrency =
+      targetUser.walletCurrency ||
+      (targetUser.pricingRegion === "PK" ? "PKR" : targetUser.pricingRegion === "IN" ? "INR" : "USD");
+
     const body = await req.json();
     const { action, amountMinor, reason, referenceId } = body;
 
@@ -86,6 +100,7 @@ export async function POST(
       transaction = await creditUserWallet({
         userId,
         amountMinor: cleanAmount,
+        currency: userCurrency,
         type: "ADMIN_CREDIT",
         source: "ADMIN_ADJUSTMENT",
         description: cleanReason,
@@ -98,6 +113,8 @@ export async function POST(
         transaction = await debitUserWallet({
           userId,
           amountMinor: cleanAmount,
+          currency: userCurrency,
+          expectedCurrency: userCurrency,
           type: "ADMIN_DEBIT",
           source: "ADMIN_ADJUSTMENT",
           description: cleanReason,
@@ -121,6 +138,7 @@ export async function POST(
       metadata: {
         action,
         amountMinor: cleanAmount,
+        currency: newBalance.currency,
         reason: cleanReason,
         referenceId: cleanRef,
         newBalanceMinor: newBalance.walletBalanceMinor,
@@ -130,6 +148,7 @@ export async function POST(
     return NextResponse.json({
       success: true,
       transaction,
+      currency: newBalance.currency,
       walletBalanceMinor: newBalance.walletBalanceMinor,
       walletBalanceFormatted: newBalance.walletBalanceFormatted,
     });

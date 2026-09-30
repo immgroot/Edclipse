@@ -36,7 +36,7 @@ interface FAQItem {
 // Categories without "ALL / All Questions" tab
 const CATEGORY_MAP: Record<string, { label: string; icon: React.ElementType }> = {
   GETTING_STARTED: { label: "Getting Started", icon: Sparkles },
-  FREE_TRIAL: { label: "Free Tier & 24h Trial", icon: Clock },
+  FREE_TRIAL: { label: "Free Tier & Course Trial", icon: Clock },
   MEMBERSHIPS: { label: "Memberships & Access", icon: Zap },
   COURSES: { label: "Courses & Allowances", icon: BookOpen },
   WALLET_AND_PAYMENTS: { label: "Wallet & Payments", icon: Wallet },
@@ -168,7 +168,7 @@ export default function FAQPage() {
             Frequently Asked Questions
           </h1>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            Everything you need to know about Edclipse Free Tier, the 24-hour trial, memberships, wallet billing, course allowances, and loyalty rewards.
+            Everything you need to know about Edclipse Free Tier, course trials, memberships, wallet billing, course allowances, and loyalty rewards.
           </p>
 
           {/* Search Input (Global search across all FAQ items) */}

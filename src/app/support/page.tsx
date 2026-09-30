@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
 import {
   LifeBuoy,
   MessageSquare,
@@ -102,7 +103,7 @@ function formatDate(isoString: string): string {
 }
 
 export default function StudentSupportDesk() {
-  const { settings } = useSiteSettings();
+  const { settings, isFeatureEnabled } = useSiteSettings();
 
   const [loading, setLoading] = useState(true);
   const [conversations, setConversations] = useState<TicketConversation[]>([]);
@@ -467,6 +468,21 @@ export default function StudentSupportDesk() {
   };
 
   const isUnresolved = activeTicket && UNRESOLVED_STATUSES.includes(activeTicket.status);
+
+  if (!isFeatureEnabled("feature.support", true)) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#09090b] text-zinc-100">
+        <Navbar />
+        <main className="flex-1 max-w-4xl mx-auto px-4 py-16 w-full flex items-center justify-center">
+          <FeatureUnavailable
+            featureName="Support Desk"
+            description="The student support desk is temporarily undergoing maintenance or has been paused. Please check back shortly or connect with us on Discord."
+          />
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#09090b] text-zinc-100">

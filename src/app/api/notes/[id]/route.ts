@@ -2,11 +2,15 @@ import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser } from "@/lib/auth-server";
+import { requireFeature } from "@/lib/features/service";
 
 export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const gate = await requireFeature("feature.notes");
+  if (!gate.allowed) return gate.response;
+
   const { user, error: authError } = await requireActiveUser();
   if (authError || !user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -85,7 +85,7 @@ export default function TermsOfServicePage() {
             </h2>
             <ul className="list-disc list-inside space-y-1.5 pl-2 text-zinc-300">
               <li>
-                <strong>Free Tier &amp; One-Time Trial:</strong> Registered students may receive a one-time 24-hour trial and designated monthly free course slots at platform discretion.
+                <strong>Free Tier &amp; One-Time Trial:</strong> Registered students may receive a one-time course trial and designated monthly free course slots at platform discretion.
               </li>
               <li>
                 <strong>Subscriptions &amp; Time Passes:</strong> Active memberships grant access to designated course tiers for the duration of the purchased billing cycle or day pass.

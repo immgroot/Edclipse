@@ -7,15 +7,23 @@ import { Navbar } from "@/components/Navbar";
 import { formatTime } from "@/lib/utils";
 import { NoteData } from "@/lib/types";
 import { useToast } from "@/components/ui/Toast";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
 
 export default function NotesPage() {
+  const { isFeatureEnabled } = useSiteSettings();
   const { success, error } = useToast();
   const [notes, setNotes] = useState<NoteData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [featureBlocked, setFeatureBlocked] = useState(false);
 
   const loadNotes = async () => {
     try {
       const res = await fetch("/api/notes");
+      if (res.status === 403 || res.status === 503) {
+        setFeatureBlocked(true);
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setNotes(data.notes || []);
@@ -30,6 +38,22 @@ export default function NotesPage() {
   useEffect(() => {
     loadNotes();
   }, []);
+
+  const isEnabled = isFeatureEnabled("feature.notes", true) && !featureBlocked;
+
+  if (!isEnabled && !isLoading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#09090b]">
+        <Navbar />
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <FeatureUnavailable
+            title="Lecture Notes Unavailable"
+            description="The notes feature is currently disabled or temporarily paused by system administrator. Your saved notes remain safely preserved."
+          />
+        </main>
+      </div>
+    );
+  }
 
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.preventDefault();

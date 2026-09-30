@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { requireActiveUser } from "@/lib/auth-server";
 import { purchaseTierWithWallet } from "@/lib/membership-purchase";
+import { requireFeature } from "@/lib/features/service";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const gate = await requireFeature("feature.subscriptions");
+  if (!gate.allowed) return gate.response;
+
   try {
     const { user, error } = await requireActiveUser();
     if (error || !user) {

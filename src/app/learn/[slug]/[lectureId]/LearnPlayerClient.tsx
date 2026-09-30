@@ -28,6 +28,7 @@ import { CourseSidebar } from "@/components/player/CourseSidebar";
 import { LectureNotes } from "@/components/player/LectureNotes";
 import { AttachmentViewerModal } from "@/components/player/AttachmentViewerModal";
 import { useToast } from "@/components/ui/Toast";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
 
 interface LearnPlayerClientProps {
   slug: string;
@@ -44,6 +45,9 @@ export function LearnPlayerClient({
 }: LearnPlayerClientProps) {
   const router = useRouter();
   const { success, error } = useToast();
+  const { isFeatureEnabled } = useSiteSettings();
+  const isBookmarksEnabled = isFeatureEnabled("feature.bookmarks", true);
+  const isNotesEnabled = isFeatureEnabled("feature.notes", true);
 
   const [course, setCourse] = useState<CourseData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -454,24 +458,26 @@ export function LearnPlayerClient({
                     </button>
 
                     {/* Bookmark Button */}
-                    <button
-                      onClick={handleToggleBookmark}
-                      disabled={isTogglingBookmark}
-                      className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[38px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-colors shrink-0 whitespace-nowrap ${
-                        isBookmarked
-                          ? "bg-amber-950/40 border-amber-600/40 text-amber-300 hover:bg-amber-950/60"
-                          : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200"
-                      }`}
-                      title={isBookmarked ? "Remove bookmark" : "Bookmark this lecture"}
-                      aria-label={isBookmarked ? "Remove bookmark" : "Bookmark lecture"}
-                    >
-                      <Bookmark
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          isBookmarked ? "fill-amber-400 text-amber-400" : ""
+                    {isBookmarksEnabled && (
+                      <button
+                        onClick={handleToggleBookmark}
+                        disabled={isTogglingBookmark}
+                        className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[38px] sm:min-h-[36px] text-xs font-medium rounded-lg border transition-colors shrink-0 whitespace-nowrap ${
+                          isBookmarked
+                            ? "bg-amber-950/40 border-amber-600/40 text-amber-300 hover:bg-amber-950/60"
+                            : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200"
                         }`}
-                      />
-                      <span className="whitespace-nowrap">{isBookmarked ? "Saved" : "Save"}</span>
-                    </button>
+                        title={isBookmarked ? "Remove bookmark" : "Bookmark this lecture"}
+                        aria-label={isBookmarked ? "Remove bookmark" : "Bookmark lecture"}
+                      >
+                        <Bookmark
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            isBookmarked ? "fill-amber-400 text-amber-400" : ""
+                          }`}
+                        />
+                        <span className="whitespace-nowrap">{isBookmarked ? "Saved" : "Save"}</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Row 2 (Mobile) / Desktop Continuation: Previous & Next */}
@@ -516,17 +522,19 @@ export function LearnPlayerClient({
                   <span>Overview & Materials</span>
                 </button>
 
-                <button
-                  onClick={() => setActiveTab("notes")}
-                  className={`flex items-center gap-2 px-3 py-2 sm:py-1.5 text-xs font-medium rounded-lg shrink-0 transition-colors ${
-                    activeTab === "notes"
-                      ? "bg-zinc-800 text-zinc-100 font-semibold"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>My Notes</span>
-                </button>
+                {isNotesEnabled && (
+                  <button
+                    onClick={() => setActiveTab("notes")}
+                    className={`flex items-center gap-2 px-3 py-2 sm:py-1.5 text-xs font-medium rounded-lg shrink-0 transition-colors ${
+                      activeTab === "notes"
+                        ? "bg-zinc-800 text-zinc-100 font-semibold"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>My Notes</span>
+                  </button>
+                )}
               </div>
 
               {/* Tab 1: Overview & Materials */}
@@ -623,7 +631,7 @@ export function LearnPlayerClient({
               )}
 
               {/* Tab 2: Notes */}
-              {activeTab === "notes" && (
+              {isNotesEnabled && activeTab === "notes" && (
                 <div className="animate-fade-in">
                   <LectureNotes
                     courseId={course.id}

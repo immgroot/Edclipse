@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog, checkMembershipActive } from "@/lib/auth-server";
+import { requireAdmin, createAuditLog, getUserSubscriptionAndAllowance } from "@/lib/auth-server";
 
 export async function POST(
   req: Request,
@@ -13,107 +13,343 @@ export async function POST(
 
   const { id } = await params;
   const body = await req.json();
-  const { action, days = 30, customDate } = body;
+  const { action, days = 30, customDate, tierId } = body;
 
-  const targetUser = await prisma.user.findUnique({ where: { id } });
+  const targetUser = await prisma.user.findUnique({
+    where: { id },
+    include: {
+      subscriptionPeriods: {
+        where: { status: "ACTIVE" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      },
+    },
+  });
+
   if (!targetUser) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
   const now = new Date();
-  const updateData: any = {};
+  const activeSub = targetUser.subscriptionPeriods[0] || null;
 
-  switch (action) {
-    case "EXTEND": {
-      const isCurrentUnlimited = targetUser.membershipType === "UNLIMITED";
-      const currentExpiry = (!isCurrentUnlimited && targetUser.membershipExpiresAt)
-        ? new Date(targetUser.membershipExpiresAt)
-        : now;
-      const baseTime = currentExpiry > now ? currentExpiry.getTime() : now.getTime();
-      const addDays = Number(days) || 30;
-      updateData.membershipType = "NORMAL";
-      updateData.membershipExpiresAt = new Date(baseTime + addDays * 24 * 60 * 60 * 1000);
-      if (!targetUser.membershipStartedAt) updateData.membershipStartedAt = now;
-      break;
-    }
+  try {
+    await prisma.$transaction(async (tx) => {
+      switch (action) {
+        case "ASSIGN":
+        case "ASSIGN_TIER": {
+          if (!tierId) {
+            throw new Error("Tier ID is required for ASSIGN action.");
+          }
+          const tier = await tx.membershipTier.findUnique({ where: { id: tierId } });
+          if (!tier) {
+            throw new Error("Selected membership tier does not exist.");
+          }
 
-    case "SET_DATE": {
-      if (!customDate) {
-        return NextResponse.json({ error: "customDate is required" }, { status: 400 });
+          const expiryDate = tier.isUnlimited
+            ? null
+            : new Date(now.getTime() + tier.durationDays * 24 * 60 * 60 * 1000);
+
+          // 1. Update user
+          await tx.user.update({
+            where: { id },
+            data: {
+              membershipType: tier.isUnlimited ? "UNLIMITED" : "NORMAL",
+              isUnlimitedFreeCourses: tier.isUnlimited,
+              membershipExpiresAt: expiryDate,
+              membershipStartedAt: now,
+              freeCourseAllowance: tier.isUnlimited ? 999 : tier.courseAllowance,
+            },
+          });
+
+          // 2. Mark existing active subscription periods superseded
+          await tx.subscriptionPeriod.updateMany({
+            where: { userId: id, status: "ACTIVE" },
+            data: { status: "SUPERSEDED" },
+          });
+
+          // 3. Create fresh active subscription period record
+          await tx.subscriptionPeriod.create({
+            data: {
+              userId: id,
+              tierId: tier.id,
+              status: "ACTIVE",
+              startedAt: now,
+              expiresAt: tier.isUnlimited ? new Date(now.getTime() + 100 * 365 * 24 * 60 * 60 * 1000) : expiryDate!,
+              offerNameSnapshot: tier.name,
+              tierNameSnapshot: tier.name,
+              durationDaysSnapshot: tier.durationDays,
+              baseAllowanceSnapshot: tier.courseAllowance,
+              totalAllowanceSnapshot: tier.isUnlimited ? 999 : tier.courseAllowance,
+              source: "ADMIN_OVERRIDE",
+              notes: `Tier ${tier.name} assigned by admin ${admin.email}`,
+            },
+          });
+          break;
+        }
+
+        case "EXTEND": {
+          const isCurrentUnlimited = targetUser.membershipType === "UNLIMITED" || targetUser.isUnlimitedFreeCourses;
+          if (isCurrentUnlimited) {
+            // Already unlimited, cannot extend days
+            break;
+          }
+
+          const currentExpiry = targetUser.membershipExpiresAt
+            ? new Date(targetUser.membershipExpiresAt)
+            : now;
+          const baseTime = currentExpiry > now ? currentExpiry.getTime() : now.getTime();
+          const addDays = Number(days) || 30;
+          const newExpiry = new Date(baseTime + addDays * 24 * 60 * 60 * 1000);
+
+          await tx.user.update({
+            where: { id },
+            data: {
+              membershipType: "NORMAL",
+              membershipExpiresAt: newExpiry,
+              membershipStartedAt: targetUser.membershipStartedAt || now,
+            },
+          });
+
+          if (activeSub) {
+            await tx.subscriptionPeriod.update({
+              where: { id: activeSub.id },
+              data: {
+                expiresAt: newExpiry,
+                durationDaysSnapshot: activeSub.durationDaysSnapshot + addDays,
+              },
+            });
+          } else {
+            await tx.subscriptionPeriod.create({
+              data: {
+                userId: id,
+                status: "ACTIVE",
+                startedAt: now,
+                expiresAt: newExpiry,
+                offerNameSnapshot: "Standard Membership",
+                durationDaysSnapshot: addDays,
+                baseAllowanceSnapshot: targetUser.freeCourseAllowance || 3,
+                totalAllowanceSnapshot: targetUser.freeCourseAllowance || 3,
+                source: "ADMIN_OVERRIDE",
+                notes: `Extended by ${addDays} days by admin ${admin.email}`,
+              },
+            });
+          }
+          break;
+        }
+
+        case "SET_DATE":
+        case "SET_EXPIRY": {
+          if (!customDate) {
+            throw new Error("customDate is required for setting expiration.");
+          }
+          const parsedDate = new Date(customDate);
+          if (isNaN(parsedDate.getTime())) {
+            throw new Error("Invalid date format for customDate.");
+          }
+          if (typeof customDate === "string" && customDate.length === 10) {
+            parsedDate.setHours(23, 59, 59, 999);
+          }
+
+          await tx.user.update({
+            where: { id },
+            data: {
+              membershipType: "NORMAL",
+              membershipExpiresAt: parsedDate,
+              membershipStartedAt: targetUser.membershipStartedAt || now,
+            },
+          });
+
+          if (activeSub) {
+            await tx.subscriptionPeriod.update({
+              where: { id: activeSub.id },
+              data: { expiresAt: parsedDate },
+            });
+          } else {
+            const diffDays = Math.max(1, Math.ceil((parsedDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+            await tx.subscriptionPeriod.create({
+              data: {
+                userId: id,
+                status: "ACTIVE",
+                startedAt: now,
+                expiresAt: parsedDate,
+                offerNameSnapshot: "Standard Membership",
+                durationDaysSnapshot: diffDays,
+                baseAllowanceSnapshot: targetUser.freeCourseAllowance || 3,
+                totalAllowanceSnapshot: targetUser.freeCourseAllowance || 3,
+                source: "ADMIN_OVERRIDE",
+                notes: `Expiry set to ${parsedDate.toISOString()} by admin ${admin.email}`,
+              },
+            });
+          }
+          break;
+        }
+
+        case "TOGGLE_UNLIMITED": {
+          const isCurrentlyUnlimited = targetUser.membershipType === "UNLIMITED" || Boolean(targetUser.isUnlimitedFreeCourses);
+          if (isCurrentlyUnlimited) {
+            // Revoke unlimited -> expire now
+            await tx.user.update({
+              where: { id },
+              data: {
+                membershipType: "NORMAL",
+                isUnlimitedFreeCourses: false,
+                membershipExpiresAt: new Date(now.getTime() - 60 * 1000),
+              },
+            });
+            await tx.subscriptionPeriod.updateMany({
+              where: { userId: id, status: "ACTIVE" },
+              data: { status: "EXPIRED", expiresAt: now },
+            });
+          } else {
+            // Grant unlimited
+            await tx.user.update({
+              where: { id },
+              data: {
+                membershipType: "UNLIMITED",
+                isUnlimitedFreeCourses: true,
+                membershipExpiresAt: null,
+                membershipStartedAt: targetUser.membershipStartedAt || now,
+              },
+            });
+            await tx.subscriptionPeriod.updateMany({
+              where: { userId: id, status: "ACTIVE" },
+              data: { status: "SUPERSEDED" },
+            });
+            await tx.subscriptionPeriod.create({
+              data: {
+                userId: id,
+                status: "ACTIVE",
+                startedAt: now,
+                expiresAt: new Date(now.getTime() + 100 * 365 * 24 * 60 * 60 * 1000),
+                offerNameSnapshot: "Lifetime Unlimited Access",
+                durationDaysSnapshot: 36500,
+                baseAllowanceSnapshot: 999,
+                totalAllowanceSnapshot: 999,
+                source: "ADMIN_OVERRIDE",
+                notes: `Lifetime Unlimited granted by admin ${admin.email}`,
+              },
+            });
+          }
+          break;
+        }
+
+        case "MAKE_UNLIMITED":
+        case "GRANT_LIFETIME": {
+          await tx.user.update({
+            where: { id },
+            data: {
+              membershipType: "UNLIMITED",
+              isUnlimitedFreeCourses: true,
+              membershipExpiresAt: null,
+              membershipStartedAt: targetUser.membershipStartedAt || now,
+            },
+          });
+          await tx.subscriptionPeriod.updateMany({
+            where: { userId: id, status: "ACTIVE" },
+            data: { status: "SUPERSEDED" },
+          });
+          await tx.subscriptionPeriod.create({
+            data: {
+              userId: id,
+              status: "ACTIVE",
+              startedAt: now,
+              expiresAt: new Date(now.getTime() + 100 * 365 * 24 * 60 * 60 * 1000),
+              offerNameSnapshot: "Lifetime Unlimited Access",
+              durationDaysSnapshot: 36500,
+              baseAllowanceSnapshot: 999,
+              totalAllowanceSnapshot: 999,
+              source: "ADMIN_OVERRIDE",
+              notes: `Lifetime Unlimited granted by admin ${admin.email}`,
+            },
+          });
+          break;
+        }
+
+        case "REMOVE_UNLIMITED":
+        case "REVOKE_LIFETIME":
+        case "REVOKE":
+        case "EXPIRE":
+        case "EXPIRE_NOW": {
+          await tx.user.update({
+            where: { id },
+            data: {
+              membershipType: "NORMAL",
+              isUnlimitedFreeCourses: false,
+              membershipExpiresAt: new Date(now.getTime() - 60 * 1000),
+            },
+          });
+          await tx.subscriptionPeriod.updateMany({
+            where: { userId: id, status: "ACTIVE" },
+            data: { status: "EXPIRED", expiresAt: now },
+          });
+          break;
+        }
+
+        case "RENEW": {
+          const renewDays = Number(days) || 30;
+          const renewExpiry = new Date(now.getTime() + renewDays * 24 * 60 * 60 * 1000);
+          await tx.user.update({
+            where: { id },
+            data: {
+              membershipType: "NORMAL",
+              membershipStartedAt: now,
+              membershipExpiresAt: renewExpiry,
+            },
+          });
+          await tx.subscriptionPeriod.updateMany({
+            where: { userId: id, status: "ACTIVE" },
+            data: { status: "SUPERSEDED" },
+          });
+          await tx.subscriptionPeriod.create({
+            data: {
+              userId: id,
+              status: "ACTIVE",
+              startedAt: now,
+              expiresAt: renewExpiry,
+              offerNameSnapshot: "Renewed Membership",
+              durationDaysSnapshot: renewDays,
+              baseAllowanceSnapshot: targetUser.freeCourseAllowance || 3,
+              totalAllowanceSnapshot: targetUser.freeCourseAllowance || 3,
+              source: "ADMIN_OVERRIDE",
+              notes: `Renewed for ${renewDays} days by admin ${admin.email}`,
+            },
+          });
+          break;
+        }
+
+        default:
+          throw new Error(`Invalid membership action: '${action}'`);
       }
-      const parsedDate = new Date(customDate);
-      if (isNaN(parsedDate.getTime())) {
-        return NextResponse.json({ error: "Invalid date format for customDate" }, { status: 400 });
-      }
-      // If YYYY-MM-DD was provided, set to end-of-day
-      if (typeof customDate === "string" && customDate.length === 10) {
-        parsedDate.setHours(23, 59, 59, 999);
-      }
-      updateData.membershipType = "NORMAL";
-      updateData.membershipExpiresAt = parsedDate;
-      if (!targetUser.membershipStartedAt) updateData.membershipStartedAt = now;
-      break;
-    }
+    });
 
-    case "RENEW": {
-      updateData.membershipType = "NORMAL";
-      updateData.membershipStartedAt = now;
-      updateData.membershipExpiresAt = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000);
-      break;
-    }
+    const subData = await getUserSubscriptionAndAllowance(id);
 
-    case "MAKE_UNLIMITED": {
-      updateData.membershipType = "UNLIMITED";
-      updateData.membershipExpiresAt = null;
-      if (!targetUser.membershipStartedAt) updateData.membershipStartedAt = now;
-      break;
-    }
+    await createAuditLog({
+      action: `MEMBERSHIP_${action}`,
+      userId: id,
+      adminId: admin.id,
+      metadata: {
+        action,
+        days,
+        customDate,
+        tierId,
+        resolvedMembership: subData?.membership,
+      },
+    });
 
-    case "REMOVE_UNLIMITED": {
-      updateData.membershipType = "NORMAL";
-      updateData.membershipStartedAt = now;
-      updateData.membershipExpiresAt = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000);
-      break;
-    }
-
-    case "EXPIRE":
-    case "EXPIRE_NOW": {
-      updateData.membershipType = "NORMAL";
-      updateData.membershipExpiresAt = new Date(now.getTime() - 60 * 1000); // 1 minute in past
-      break;
-    }
-
-    default:
-      return NextResponse.json({ error: "Invalid membership action." }, { status: 400 });
+    return NextResponse.json({
+      success: true,
+      message: `Membership successfully updated via action: ${action}.`,
+      subData,
+      membership: subData?.membership,
+      user: subData?.user,
+    });
+  } catch (err: any) {
+    console.error("Admin membership action error:", err);
+    return NextResponse.json(
+      { error: err.message || "Failed to update membership." },
+      { status: 400 }
+    );
   }
-
-  const updatedUser = await prisma.user.update({
-    where: { id },
-    data: updateData,
-  });
-
-  const membership = checkMembershipActive(updatedUser);
-
-  await createAuditLog({
-    action: `MEMBERSHIP_${action}`,
-    userId: id,
-    adminId: admin.id,
-    metadata: {
-      action,
-      days,
-      customDate,
-      membershipType: updatedUser.membershipType,
-      newExpiry: updatedUser.membershipExpiresAt,
-    },
-  });
-
-  return NextResponse.json({
-    success: true,
-    user: {
-      ...updatedUser,
-      membership,
-      membershipDetails: membership,
-    },
-    membership,
-  });
 }

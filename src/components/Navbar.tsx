@@ -25,6 +25,7 @@ import { NotificationCenter } from "@/components/notifications/NotificationCente
 import { PromotionalPopup } from "@/components/notifications/PromotionalPopup";
 import { formatMoney } from "@/lib/payments/regional";
 import { useSession } from "@/components/auth/SessionContext";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
 
 interface NavbarProps {
   user?: SessionUser | null;
@@ -34,12 +35,18 @@ export function Navbar({ user: propUser }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { user: contextUser, setUser: setContextUser } = useSession();
+  const { isFeatureEnabled } = useSiteSettings();
   const user = propUser !== undefined ? (propUser ?? contextUser) : contextUser;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [walletBalanceMinor, setWalletBalanceMinor] = useState<number | null>(null);
   const [hasActiveMembership, setHasActiveMembership] = useState<boolean | null>(null);
   const [daysRemaining, setDaysRemaining] = useState<number>(0);
+
+  const isSubscriptionsEnabled = isFeatureEnabled("feature.subscriptions", true);
+  const isBookmarksEnabled = isFeatureEnabled("feature.bookmarks", true);
+  const isNotesEnabled = isFeatureEnabled("feature.notes", true);
+  const isWalletEnabled = isFeatureEnabled("feature.wallet", true);
 
   React.useEffect(() => {
     if (!user) return;
@@ -80,11 +87,11 @@ export function Navbar({ user: propUser }: NavbarProps) {
   const navLinks = [
     { href: "/", label: "Home", icon: Compass },
     ...(user ? [{ href: "/my-learning", label: "My Learning", icon: BookOpen }] : []),
-    { href: "/subscribe", label: "Subscribe", icon: Zap },
+    ...(isSubscriptionsEnabled ? [{ href: "/subscribe", label: "Subscribe", icon: Zap }] : []),
     ...(user
       ? [
-          { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
-          { href: "/notes", label: "Notes", icon: FileText },
+          ...(isBookmarksEnabled ? [{ href: "/bookmarks", label: "Bookmarks", icon: Bookmark }] : []),
+          ...(isNotesEnabled ? [{ href: "/notes", label: "Notes", icon: FileText }] : []),
           { href: "/account", label: "Account", icon: User },
         ]
       : []),
@@ -143,7 +150,7 @@ export function Navbar({ user: propUser }: NavbarProps) {
             )}
 
             {/* Student Wallet Pill (links directly to /wallet) */}
-            {user && (
+            {user && isWalletEnabled && (
               <Link
                 href="/wallet"
                 className="px-2.5 py-1 rounded-full bg-emerald-950/40 hover:bg-emerald-900/40 border border-emerald-500/30 text-[11px] font-mono font-bold text-emerald-400 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
@@ -161,7 +168,7 @@ export function Navbar({ user: propUser }: NavbarProps) {
             )}
 
             {/* Subscribe CTA or Membership Indicator */}
-            {user && !isPlatformStaffRole(user.role) && (
+            {user && !isPlatformStaffRole(user.role) && isSubscriptionsEnabled && (
               hasActiveMembership === false ? (
                 <Link
                   href="/subscribe"

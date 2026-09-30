@@ -7,11 +7,15 @@ import {
 } from "@/lib/auth-server";
 import { debitUserWallet, getUserWalletBalance } from "@/lib/wallet";
 import { resolveItemPriceForRegion } from "@/lib/payments/regional";
+import { requireFeature } from "@/lib/features/service";
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const gate = await requireFeature("feature.individual_purchase");
+  if (!gate.allowed) return gate.response;
+
   const { user, error } = await requireActiveUser();
   if (error || !user) {
     const status = error === "ACCOUNT_PENDING" ? 403 : 401;

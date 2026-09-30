@@ -567,9 +567,19 @@ export async function DELETE(
       );
     }
 
-    // 5. Validate strict confirmation
+    // 5. Validate strict two-field confirmation (Email match + exact keyword "DELETE")
     const body = await req.json().catch(() => ({}));
-    if (body.confirmation !== "DELETE") {
+    const confirmationEmail = (body.confirmationEmail || "").trim().toLowerCase();
+    const confirmationToken = (body.confirmation || "").trim();
+
+    if (!targetUser.email || confirmationEmail !== targetUser.email.toLowerCase()) {
+      return NextResponse.json(
+        { error: "Confirmation failed. Email address does not match target user email." },
+        { status: 400 }
+      );
+    }
+
+    if (confirmationToken !== "DELETE") {
       return NextResponse.json(
         { error: "Confirmation failed. You must type 'DELETE' exactly to confirm permanent deletion." },
         { status: 400 }

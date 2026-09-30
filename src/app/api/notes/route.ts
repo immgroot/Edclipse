@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireActiveUser, checkCourseEntitlement, checkLectureEntitlement } from "@/lib/auth-server";
+import { requireActiveUser, checkCourseEntitlement } from "@/lib/auth-server";
+import { requireFeature } from "@/lib/features/service";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+  const gate = await requireFeature("feature.notes");
+  if (!gate.allowed) return gate.response;
+
   const { user, error: authError } = await requireActiveUser();
   if (authError || !user) {
     if (authError === "ACCOUNT_PENDING") {
@@ -63,6 +69,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const gate = await requireFeature("feature.notes");
+  if (!gate.allowed) return gate.response;
+
   const { user, error: authError } = await requireActiveUser();
   if (authError || !user) {
     if (authError === "ACCOUNT_PENDING") {

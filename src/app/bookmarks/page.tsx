@@ -6,6 +6,9 @@ import { Bookmark, Clock, ArrowRight, BookOpen, Layers } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { formatTime } from "@/lib/utils";
 
+import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
+
 interface BookmarkItem {
   id: string;
   lectureId: string;
@@ -27,13 +30,19 @@ interface BookmarkItem {
 }
 
 export default function BookmarksPage() {
+  const { isFeatureEnabled } = useSiteSettings();
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [featureBlocked, setFeatureBlocked] = useState(false);
 
   useEffect(() => {
     async function load() {
       try {
         const res = await fetch("/api/bookmarks");
+        if (res.status === 403 || res.status === 503) {
+          setFeatureBlocked(true);
+          return;
+        }
         if (res.ok) {
           const data = await res.json();
           setBookmarks(data.bookmarks || []);
@@ -46,6 +55,22 @@ export default function BookmarksPage() {
     }
     load();
   }, []);
+
+  const isEnabled = isFeatureEnabled("feature.bookmarks", true) && !featureBlocked;
+
+  if (!isEnabled && !isLoading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#09090b]">
+        <Navbar />
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <FeatureUnavailable
+            title="Lecture Bookmarks Unavailable"
+            description="The bookmarks feature is currently disabled or temporarily paused by system administrator. Your saved bookmarks remain safely preserved."
+          />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#09090b]">

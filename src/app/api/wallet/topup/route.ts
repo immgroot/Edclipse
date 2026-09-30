@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireActiveUser, createAuditLog } from "@/lib/auth-server";
 import { generateOrderNumber } from "@/lib/order-utils";
 import { formatMoney } from "@/lib/payments/regional";
+import { requireFeature } from "@/lib/features/service";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,9 @@ export const dynamic = "force-dynamic";
  * Fetches the current active pending wallet top-up request for the authenticated user, if any.
  */
 export async function GET() {
+  const gate = await requireFeature("feature.wallet_topup");
+  if (!gate.allowed) return gate.response;
+
   const { user, error } = await requireActiveUser();
   if (error || !user) {
     const status = error === "ACCOUNT_PENDING" ? 403 : 401;
@@ -61,6 +65,9 @@ export async function GET() {
  * after administrative verification.
  */
 export async function POST(req: Request) {
+  const gate = await requireFeature("feature.wallet_topup");
+  if (!gate.allowed) return gate.response;
+
   const { user, error } = await requireActiveUser();
   if (error || !user) {
     const status = error === "ACCOUNT_PENDING" ? 403 : 401;

@@ -17,6 +17,7 @@ import {
   Archive,
   Info,
 } from "lucide-react";
+import { invalidateSiteSettingsCache } from "@/hooks/useSiteSettings";
 
 interface Feature {
   id: string;
@@ -130,6 +131,7 @@ export default function FeaturesAdminPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load features");
       setFeatures(data.features || []);
+      invalidateSiteSettingsCache();
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -146,6 +148,17 @@ export default function FeaturesAdminPage() {
       alert("Google Drive Player is permanently retired and cannot be re-activated. Edclipse exclusively uses Bunny Stream CDN.");
       return;
     }
+
+    // High impact confirmation before disabling
+    if (currentVal) {
+      const isHighImpact = ["feature.bunny_stream", "feature.subscriptions", "feature.wallet"].includes(key);
+      const friendlyName = key.replace("feature.", "").replace(/_/g, " ");
+      const confirmPrompt = isHighImpact
+        ? `HIGH-IMPACT ACTION: Are you sure you want to disable ${friendlyName.toUpperCase()}? This will immediately suspend student access to this core service. Existing database records will remain safely preserved.`
+        : `Are you sure you want to disable ${friendlyName}? Student UI and operations will be paused. Existing data will remain preserved.`;
+      if (!confirm(confirmPrompt)) return;
+    }
+
     try {
       const res = await fetch("/api/admin/features", {
         method: "POST",
@@ -159,6 +172,7 @@ export default function FeaturesAdminPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setSuccessMsg(data.message);
+      invalidateSiteSettingsCache();
       fetchFeatures();
     } catch (err: any) {
       alert(err.message || "Failed to update global state");
@@ -185,6 +199,7 @@ export default function FeaturesAdminPage() {
       setKillModalFeature(null);
       setKillReason("");
       setSuccessMsg(data.message);
+      invalidateSiteSettingsCache();
       fetchFeatures();
     } catch (err: any) {
       alert(err.message || "Failed to update kill switch");
@@ -353,20 +368,22 @@ export default function FeaturesAdminPage() {
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1 border-t border-zinc-800/60">
           {/* Search Box */}
           <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search features by name, key, or description..."
-              className="w-full pl-9.5 pr-8 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 text-xs focus:outline-none focus:border-violet-500 placeholder-zinc-500"
+              className="w-full pl-10 pr-9 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 text-xs focus:outline-none focus:border-violet-500 placeholder-zinc-500"
             />
             {search && (
               <button
+                type="button"
                 onClick={() => setSearch("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 text-xs"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-200 rounded cursor-pointer transition-colors"
+                title="Clear search"
               >
-                ✕
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>

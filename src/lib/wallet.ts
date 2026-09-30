@@ -55,7 +55,6 @@ export async function creditUserWallet(params: {
   const {
     userId,
     amountMinor,
-    currency = "USD",
     type = "PAYMENT_CREDIT",
     source = "MANUAL_PAYMENT",
     description,
@@ -73,11 +72,22 @@ export async function creditUserWallet(params: {
   const effectiveAdminId = adminId || createdByAdminId || null;
 
   const execute = async (client: any) => {
+    let effectiveCurrency = params.currency;
+    if (!effectiveCurrency) {
+      const u = await client.user.findUnique({
+        where: { id: userId },
+        select: { walletCurrency: true, pricingRegion: true },
+      });
+      effectiveCurrency =
+        u?.walletCurrency ||
+        (u?.pricingRegion === "PK" ? "PKR" : u?.pricingRegion === "IN" ? "INR" : "USD");
+    }
+
     const transaction = await client.walletTransaction.create({
       data: {
         userId,
         amountMinor: Math.floor(amountMinor),
-        currency: currency.toUpperCase(),
+        currency: (effectiveCurrency || "USD").toUpperCase(),
         type,
         status: "COMPLETED",
         source,
@@ -144,7 +154,6 @@ export async function debitUserWallet(params: {
   const {
     userId,
     amountMinor,
-    currency = "USD",
     expectedCurrency,
     type = "COURSE_PURCHASE",
     source = "STUDENT_CHECKOUT",
@@ -171,7 +180,7 @@ export async function debitUserWallet(params: {
     const userCurrency =
       user?.walletCurrency ||
       (user?.pricingRegion === "PK" ? "PKR" : user?.pricingRegion === "IN" ? "INR" : "USD");
-    const targetCurrency = (expectedCurrency || currency || "USD").toUpperCase();
+    const targetCurrency = (expectedCurrency || params.currency || userCurrency || "USD").toUpperCase();
 
     // Invariant: Reject incompatible wallet currency rather than silently converting
     if (user && user.walletBalanceMinor > 0 && userCurrency !== targetCurrency) {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser } from "@/lib/auth-server";
 import { resolveCourseAccess } from "@/lib/course-access-resolver";
+import { requireFeature } from "@/lib/features/service";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,9 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const gate = await requireFeature("feature.free_trial");
+  if (!gate.allowed) return gate.response;
+
   try {
     const { user, error } = await requireActiveUser();
     if (error || !user) {

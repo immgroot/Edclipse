@@ -19,6 +19,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
 
 interface RewardItem {
   id: string;
@@ -54,6 +56,7 @@ interface ReferralItem {
 }
 
 export default function RewardsPage() {
+  const { isFeatureEnabled } = useSiteSettings();
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
   const [loyaltyPoints, setLoyaltyPoints] = useState(0);
@@ -174,6 +177,20 @@ export default function RewardsPage() {
       setIsRedeemingId(null);
     }
   };
+
+  if (!isFeatureEnabled("feature.rewards", true)) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
+        <Navbar user={user} />
+        <main className="flex-1 max-w-4xl mx-auto px-4 py-16 w-full flex items-center justify-center">
+          <FeatureUnavailable
+            featureName="Loyalty & Referral Rewards"
+            description="The loyalty rewards and referral program is currently disabled or undergoing scheduled maintenance. Please check back later."
+          />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireActiveUser } from "@/lib/auth-server";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 import { sendNewTicketNotificationEmail } from "@/lib/email";
+import { requireFeature } from "@/lib/features/service";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,9 @@ const UNRESOLVED_STATUSES = [
 ];
 
 export async function GET() {
+  const gate = await requireFeature("feature.support");
+  if (!gate.allowed) return gate.response;
+
   try {
     const { user, error } = await requireActiveUser();
     if (error || !user) {
@@ -47,6 +51,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const gate = await requireFeature("feature.support");
+  if (!gate.allowed) return gate.response;
+
   try {
     const ip = getClientIp(req);
     const rl = await rateLimit(`create-ticket:${ip}`, RATE_LIMIT_CONFIGS.general);
