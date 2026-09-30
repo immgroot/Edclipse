@@ -153,7 +153,7 @@ export default function FAQPage() {
   const isGlobalSearch = Boolean(searchQuery.trim());
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
+    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col [scrollbar-gutter:stable]">
       <Navbar user={user} />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-12 space-y-10">
@@ -207,7 +207,7 @@ export default function FAQPage() {
                   onClick={() => setActiveCategory(catKey)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 transition-all cursor-pointer ${
                     isActive
-                      ? "bg-violet-600 text-white shadow-md shadow-violet-600/30"
+                      ? "bg-violet-600 text-white shadow-md shadow-violet-600/30 border border-violet-500"
                       : "bg-zinc-900/80 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800"
                   }`}
                 >

@@ -103,6 +103,18 @@ export const DEFAULT_FEATURES = [
     description: "Exclusive high-performance global CDN streaming via Bunny Stream.",
     enabled: true,
   },
+  {
+    key: "feature.wishlist",
+    name: "Course Wishlist",
+    description: "Allows students to save and manage a wishlist of courses to purchase or claim later.",
+    enabled: true,
+  },
+  {
+    key: "feature.learning_tracks",
+    name: "Specialized Learning Tracks",
+    description: "Enables curated multi-course learning roadmaps and career tracks on discovery surfaces.",
+    enabled: true,
+  },
 ];
 
 /**

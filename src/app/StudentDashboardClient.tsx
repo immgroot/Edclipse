@@ -225,8 +225,13 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
   }, [courses]);
 
   // Filtered courses based on search, tabs, and tags
+  // Filtered courses based on search, tabs, and tags
+  // Platform Invariant: My Learning displays ONLY courses the student is actively enrolled in!
   const filteredCourses = useMemo(() => {
     return courses.filter((c) => {
+      // Must be an actively enrolled course
+      if (!c.isEnrolled) return false;
+
       // 1. Text Search Filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
@@ -243,15 +248,15 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
 
       // 2. Tab Filter
       if (activeTab === "IN_PROGRESS") {
-        if (!c.isEnrolled || c.progressPercentage === 0 || c.progressPercentage >= 100) {
+        if (c.progressPercentage === 0 || c.progressPercentage >= 100) {
           return false;
         }
       } else if (activeTab === "COMPLETED") {
-        if (!c.isEnrolled || c.progressPercentage < 100) {
+        if (c.progressPercentage < 100) {
           return false;
         }
       } else if (activeTab === "NOT_STARTED") {
-        if (!c.isEnrolled || c.progressPercentage > 0) {
+        if (c.progressPercentage > 0) {
           return false;
         }
       }
@@ -287,8 +292,10 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
   return (
     <div className="space-y-8">
       {/* 1. Compact Dashboard Welcome & Live Search Hero */}
-      <section className="relative overflow-hidden rounded-2xl border border-zinc-800/80 bg-gradient-to-br from-zinc-900/90 via-zinc-900/60 to-zinc-950 p-5 sm:p-7 shadow-xl">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-violet-600/10 rounded-full blur-3xl pointer-events-none -mr-16 -mt-16" />
+      <section className="relative rounded-2xl border border-zinc-800/80 bg-gradient-to-br from-zinc-900/90 via-zinc-900/60 to-zinc-950 p-5 sm:p-7 shadow-xl">
+        <div className="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none">
+          <div className="absolute top-0 right-0 w-80 h-80 bg-violet-600/10 rounded-full blur-3xl -mr-16 -mt-16" />
+        </div>
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-1">
@@ -617,17 +624,19 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
 
         {/* Courses Cards Grid */}
         {filteredCourses.length === 0 ? (
-          <div className="text-center py-14 bg-zinc-900/30 border border-dashed border-zinc-800 rounded-2xl p-8">
-            <BookOpen className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
-            <h4 className="text-base font-medium text-zinc-300">
-              No matching courses found
+          <div className="text-center py-16 bg-zinc-900/40 border border-zinc-800/80 rounded-2xl p-8 max-w-lg mx-auto">
+            <BookOpen className="w-12 h-12 text-zinc-600 mx-auto mb-3" />
+            <h4 className="text-base sm:text-lg font-semibold text-zinc-200">
+              {searchQuery || activeTab !== "ALL" || selectedTagSlug
+                ? "No matching courses found"
+                : "Your Learning Library is Empty"}
             </h4>
-            <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
+            <p className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-sm mx-auto leading-relaxed">
               {searchQuery || activeTab !== "ALL" || selectedTagSlug
                 ? "Try adjusting your search query, status tab, or topic filters."
-                : "Ask your administrator to publish courses to begin learning."}
+                : "You haven't enrolled in any courses yet. Browse our technical curriculum or activate your free trial to begin."}
             </p>
-            {(searchQuery || activeTab !== "ALL" || selectedTagSlug) && (
+            {searchQuery || activeTab !== "ALL" || selectedTagSlug ? (
               <button
                 type="button"
                 onClick={() => {
@@ -635,10 +644,18 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
                   setActiveTab("ALL");
                   setSelectedTagSlug(null);
                 }}
-                className="mt-4 px-4 py-2 text-xs font-medium text-violet-300 bg-violet-950/60 border border-violet-800/50 rounded-lg hover:bg-violet-900/60 transition-colors cursor-pointer"
+                className="mt-5 px-4 py-2 text-xs font-medium text-violet-300 bg-violet-950/60 border border-violet-800/50 rounded-lg hover:bg-violet-900/60 transition-colors cursor-pointer"
               >
                 Reset All Filters
               </button>
+            ) : (
+              <Link
+                href="/courses"
+                className="mt-6 inline-flex items-center gap-2 px-6 py-2.5 bg-violet-600 hover:bg-violet-500 text-white font-medium text-xs sm:text-sm rounded-xl transition-colors shadow-lg shadow-violet-600/20"
+              >
+                <Compass className="w-4 h-4" />
+                <span>Explore Catalog</span>
+              </Link>
             )}
           </div>
         ) : (

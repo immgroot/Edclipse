@@ -437,6 +437,122 @@ export async function PATCH(
     });
   }
 
+  // 5. Dynamic Free Trial Administration
+  if (body.trialStatus && ["ELIGIBLE", "ACTIVE", "EXPIRED", "ADMIN_BLOCKED", "REVIEW_REQUIRED"].includes(body.trialStatus)) {
+    updateData.trialStatus = body.trialStatus;
+    actionsTaken.push(`TRIAL_STATUS_${body.trialStatus}`);
+
+    await prisma.accountAction.create({
+      data: {
+        userId: id,
+        action: "TRIAL_STATUS_CHANGED",
+        reason: `Trial status set to ${body.trialStatus}. ${reason || ""}`.trim(),
+        performedByAdminId: admin.id,
+      },
+    });
+  }
+
+  if (typeof body.trialDurationValueOverride === "number") {
+    updateData.trialDurationValueOverride = Math.max(1, body.trialDurationValueOverride);
+    const unit = String(body.trialDurationUnitOverride || "DAYS").toUpperCase() === "HOURS" ? "HOURS" : "DAYS";
+    updateData.trialDurationUnitOverride = unit;
+    updateData.trialDurationDaysOverride = unit === "HOURS" ? Math.max(1, Math.ceil(body.trialDurationValueOverride / 24)) : body.trialDurationValueOverride;
+    actionsTaken.push(`TRIAL_DURATION_OVERRIDE_${body.trialDurationValueOverride}_${unit}`);
+  } else if (body.trialDurationValueOverride === null) {
+    updateData.trialDurationValueOverride = null;
+    updateData.trialDurationUnitOverride = null;
+    updateData.trialDurationDaysOverride = null;
+    actionsTaken.push("TRIAL_DURATION_OVERRIDE_CLEARED");
+  } else if (typeof body.trialDurationDaysOverride === "number") {
+    updateData.trialDurationDaysOverride = Math.max(1, body.trialDurationDaysOverride);
+    updateData.trialDurationValueOverride = Math.max(1, body.trialDurationDaysOverride);
+    updateData.trialDurationUnitOverride = "DAYS";
+    actionsTaken.push(`TRIAL_DAYS_OVERRIDE_${body.trialDurationDaysOverride}`);
+  } else if (body.trialDurationDaysOverride === null) {
+    updateData.trialDurationDaysOverride = null;
+    updateData.trialDurationValueOverride = null;
+    updateData.trialDurationUnitOverride = null;
+    actionsTaken.push("TRIAL_DAYS_OVERRIDE_CLEARED");
+  }
+
+  if (typeof body.trialCourseLimitOverride === "number") {
+    updateData.trialCourseLimitOverride = Math.max(1, body.trialCourseLimitOverride);
+    actionsTaken.push(`TRIAL_LIMIT_OVERRIDE_${body.trialCourseLimitOverride}`);
+  } else if (body.trialCourseLimitOverride === null) {
+    updateData.trialCourseLimitOverride = null;
+    actionsTaken.push("TRIAL_LIMIT_OVERRIDE_CLEARED");
+  }
+
+  if (body.extendTrialHours && typeof body.extendTrialHours === "number" && body.extendTrialHours > 0) {
+    const currentExpiry = user.trialExpiresAt && user.trialExpiresAt > new Date() ? user.trialExpiresAt : new Date();
+    const newExpiry = new Date(currentExpiry.getTime() + body.extendTrialHours * 60 * 60 * 1000);
+    updateData.trialExpiresAt = newExpiry;
+    updateData.trialStatus = "ACTIVE";
+    actionsTaken.push(`TRIAL_EXTENDED_${body.extendTrialHours}_HOURS`);
+
+    await prisma.accountAction.create({
+      data: {
+        userId: id,
+        action: "TRIAL_EXTENDED",
+        reason: `Trial extended by ${body.extendTrialHours} hours until ${newExpiry.toISOString()}`,
+        performedByAdminId: admin.id,
+      },
+    });
+  } else if (body.extendTrialDays && typeof body.extendTrialDays === "number" && body.extendTrialDays > 0) {
+    const currentExpiry = user.trialExpiresAt && user.trialExpiresAt > new Date() ? user.trialExpiresAt : new Date();
+    const newExpiry = new Date(currentExpiry.getTime() + body.extendTrialDays * 24 * 60 * 60 * 1000);
+    updateData.trialExpiresAt = newExpiry;
+    updateData.trialStatus = "ACTIVE";
+    actionsTaken.push(`TRIAL_EXTENDED_${body.extendTrialDays}_DAYS`);
+
+    await prisma.accountAction.create({
+      data: {
+        userId: id,
+        action: "TRIAL_EXTENDED",
+        reason: `Trial extended by ${body.extendTrialDays} days until ${newExpiry.toISOString()}`,
+        performedByAdminId: admin.id,
+      },
+    });
+  }
+
+  if (body.endTrialNow === true) {
+    updateData.trialExpiresAt = new Date();
+    updateData.trialStatus = "EXPIRED";
+    actionsTaken.push("TRIAL_ENDED_EARLY");
+
+    await prisma.accountAction.create({
+      data: {
+        userId: id,
+        action: "TRIAL_ENDED",
+        reason: "Administrator ended free trial immediately",
+        performedByAdminId: admin.id,
+      },
+    });
+  }
+
+  if (body.resetTrialEligibility === true) {
+    updateData.trialUsed = false;
+    updateData.trialStatus = "ELIGIBLE";
+    updateData.trialCourseId = null;
+    updateData.trialStartedAt = null;
+    updateData.trialExpiresAt = null;
+    updateData.trialDurationValueSnapshot = null;
+    updateData.trialDurationUnitSnapshot = null;
+    updateData.trialCourseLimitSnapshot = null;
+    updateData.trialAbuseScore = 0;
+    updateData.trialAbuseFlags = null;
+    actionsTaken.push("TRIAL_ELIGIBILITY_RESET");
+
+    await prisma.accountAction.create({
+      data: {
+        userId: id,
+        action: "TRIAL_RESET",
+        reason: "Administrator reset trial usage and restored full trial eligibility",
+        performedByAdminId: admin.id,
+      },
+    });
+  }
+
   // 6. Pricing Region Update (strictly PK, IN, or GLOBAL)
   if (pricingRegion !== undefined) {
     const normalized = ["PK", "IN", "GLOBAL"].includes(String(pricingRegion).toUpperCase())

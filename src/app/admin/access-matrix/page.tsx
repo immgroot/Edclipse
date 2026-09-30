@@ -1,0 +1,525 @@
+"use client";
+
+import React, { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
+import {
+  Layers,
+  Save,
+  RefreshCw,
+  Search,
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  ArrowLeft,
+  Sliders,
+  Check,
+  X,
+  HelpCircle,
+} from "lucide-react";
+import { useToast } from "@/components/ui/Toast";
+
+interface CourseRow {
+  id: string;
+  title: string;
+  slug: string;
+  status: string;
+  priceMinor: number;
+  currency: string;
+  pricePKRMinor?: number | null;
+  priceINRMinor?: number | null;
+}
+
+interface TierCol {
+  id: string;
+  name: string;
+  slug: string;
+  accessMode: string; // "SELECTED_COURSE_RULES" | "ALL_PUBLISHED_COURSES_INCLUDED" | "UNLIMITED_ALLOWANCE"
+  courseAllowance: number;
+  isUnlimited: boolean;
+  priceMinor: number;
+  currency: string;
+}
+
+interface RuleData {
+  courseId: string;
+  tierId: string | null;
+  isIncluded: boolean;
+  isAllowanceEligible: boolean;
+  allowanceCost: number;
+  isPurchasable: boolean;
+  isTrialEligible: boolean;
+}
+
+export default function AccessMatrixPage() {
+  const { success, error } = useToast();
+
+  const [courses, setCourses] = useState<CourseRow[]>([]);
+  const [tiers, setTiers] = useState<TierCol[]>([]);
+  const [rules, setRules] = useState<Record<string, RuleData>>({});
+  const [initialRules, setInitialRules] = useState<Record<string, RuleData>>({});
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "PUBLISHED" | "DRAFT">("ALL");
+
+  const buildRuleKey = (courseId: string, tierId: string | null) => `${courseId}__${tierId || "FREE"}`;
+
+  const loadData = async () => {
+    try {
+      setIsLoading(true);
+      const res = await fetch("/api/admin/access-matrix");
+      if (!res.ok) throw new Error("Failed to load access matrix");
+      const data = await res.json();
+
+      setCourses(data.courses || []);
+      setTiers(data.tiers || []);
+
+      const ruleMap: Record<string, RuleData> = {};
+      if (Array.isArray(data.rules)) {
+        for (const r of data.rules) {
+          const key = buildRuleKey(r.courseId, r.tierId);
+          ruleMap[key] = {
+            courseId: r.courseId,
+            tierId: r.tierId,
+            isIncluded: Boolean(r.isIncluded),
+            isAllowanceEligible: Boolean(r.isAllowanceEligible),
+            allowanceCost: Math.max(1, Number(r.allowanceCost) || 1),
+            isPurchasable: r.isPurchasable ?? true,
+            isTrialEligible: r.isTrialEligible ?? true,
+          };
+        }
+      }
+
+      // Ensure every course x tier combination has an entry in ruleMap (default fail-closed)
+      for (const c of data.courses || []) {
+        // Free tier
+        const freeKey = buildRuleKey(c.id, null);
+        if (!ruleMap[freeKey]) {
+          ruleMap[freeKey] = {
+            courseId: c.id,
+            tierId: null,
+            isIncluded: false,
+            isAllowanceEligible: false,
+            allowanceCost: 1,
+            isPurchasable: true,
+            isTrialEligible: true,
+          };
+        }
+        // Membership tiers
+        for (const t of data.tiers || []) {
+          const tierKey = buildRuleKey(c.id, t.id);
+          if (!ruleMap[tierKey]) {
+            ruleMap[tierKey] = {
+              courseId: c.id,
+              tierId: t.id,
+              isIncluded: false,
+              isAllowanceEligible: false,
+              allowanceCost: 1,
+              isPurchasable: true,
+              isTrialEligible: true,
+            };
+          }
+        }
+      }
+
+      setRules(ruleMap);
+      setInitialRules(JSON.parse(JSON.stringify(ruleMap)));
+    } catch (err: any) {
+      error(err.message || "Failed to load access matrix data");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const getRule = (courseId: string, tierId: string | null): RuleData => {
+    const key = buildRuleKey(courseId, tierId);
+    return (
+      rules[key] || {
+        courseId,
+        tierId,
+        isIncluded: false,
+        isAllowanceEligible: false,
+        allowanceCost: 1,
+        isPurchasable: true,
+        isTrialEligible: true,
+      }
+    );
+  };
+
+  const updateRuleField = (
+    courseId: string,
+    tierId: string | null,
+    field: keyof RuleData,
+    value: any
+  ) => {
+    const key = buildRuleKey(courseId, tierId);
+    setRules((prev) => {
+      const current = prev[key] || {
+        courseId,
+        tierId,
+        isIncluded: false,
+        isAllowanceEligible: false,
+        allowanceCost: 1,
+        isPurchasable: true,
+        isTrialEligible: true,
+      };
+      return {
+        ...prev,
+        [key]: {
+          ...current,
+          [field]: value,
+        },
+      };
+    });
+  };
+
+  // Preset: apply setting to all courses for a given tier
+  const applyTierPreset = (
+    tierId: string | null,
+    preset: "ALL_INCLUDED" | "ALL_ALLOWANCE" | "CLEAR_ALL"
+  ) => {
+    setRules((prev) => {
+      const next = { ...prev };
+      for (const c of courses) {
+        const key = buildRuleKey(c.id, tierId);
+        const current = next[key] || {
+          courseId: c.id,
+          tierId,
+          isIncluded: false,
+          isAllowanceEligible: false,
+          allowanceCost: 1,
+          isPurchasable: true,
+          isTrialEligible: true,
+        };
+
+        if (preset === "ALL_INCLUDED") {
+          next[key] = { ...current, isIncluded: true };
+        } else if (preset === "ALL_ALLOWANCE") {
+          next[key] = { ...current, isAllowanceEligible: true, allowanceCost: 1 };
+        } else if (preset === "CLEAR_ALL") {
+          next[key] = { ...current, isIncluded: false, isAllowanceEligible: false };
+        }
+      }
+      return next;
+    });
+    success(`Applied preset to all courses for this tier.`);
+  };
+
+  // Check dirty state
+  const isDirty = useMemo(() => {
+    return JSON.stringify(rules) !== JSON.stringify(initialRules);
+  }, [rules, initialRules]);
+
+  const handleSave = async () => {
+    if (!isDirty || isSaving) return;
+
+    try {
+      setIsSaving(true);
+      const updatesList: RuleData[] = Object.values(rules);
+
+      const res = await fetch("/api/admin/access-matrix", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ updates: updatesList }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save matrix changes");
+
+      setInitialRules(JSON.parse(JSON.stringify(rules)));
+      success(data.message || "Access matrix saved successfully!");
+    } catch (err: any) {
+      error(err.message || "Failed to save access matrix changes");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Filtered courses
+  const filteredCourses = useMemo(() => {
+    return courses.filter((c) => {
+      if (statusFilter === "PUBLISHED" && c.status !== "PUBLISHED") return false;
+      if (statusFilter === "DRAFT" && c.status !== "DRAFT") return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return c.title.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q);
+      }
+      return true;
+    });
+  }, [courses, statusFilter, searchQuery]);
+
+  return (
+    <div className="space-y-6 max-w-[1700px] mx-auto p-4 sm:p-6 lg:p-8">
+      {/* Header Bar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <Link
+              href="/admin/courses"
+              className="text-xs text-zinc-400 hover:text-zinc-200 flex items-center gap-1 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Courses</span>
+            </Link>
+            <span className="text-zinc-600">/</span>
+            <span className="text-xs text-violet-400 font-mono">Central Access Authority</span>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
+            <Layers className="w-6 h-6 text-violet-400" />
+            <span>Course × Membership Access Matrix</span>
+          </h1>
+          <p className="text-xs text-zinc-400 mt-1 max-w-3xl leading-relaxed">
+            Configure direct tier inclusion, fail-closed allowance eligibility, and credit costs across every course and membership tier.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={loadData}
+            disabled={isLoading || isSaving}
+            className="p-2.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-xl border border-zinc-800 transition-colors cursor-pointer"
+            title="Reload Matrix"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+          </button>
+
+          <button
+            onClick={handleSave}
+            disabled={!isDirty || isSaving}
+            className={`px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-lg transition-all cursor-pointer ${
+              isDirty
+                ? "bg-violet-600 hover:bg-violet-500 text-white shadow-violet-600/30 active:scale-95"
+                : "bg-zinc-800 text-zinc-500 cursor-not-allowed border border-zinc-700/50"
+            }`}
+          >
+            {isSaving ? (
+              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
+            <span>{isDirty ? "Save Changes" : "Up to Date"}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Filter / Search Rail */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-zinc-900/60 p-3.5 rounded-xl border border-zinc-800/80">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-72">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+            <input
+              type="text"
+              placeholder="Filter courses..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500"
+            />
+          </div>
+
+          <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-lg border border-zinc-800 text-xs">
+            {(["ALL", "PUBLISHED", "DRAFT"] as const).map((s) => (
+              <button
+                key={s}
+                onClick={() => setStatusFilter(s)}
+                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                  statusFilter === s
+                    ? "bg-violet-600 text-white font-semibold"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="text-xs text-zinc-400 font-mono">
+          Showing {filteredCourses.length} of {courses.length} courses × {tiers.length} tiers
+        </div>
+      </div>
+
+      {/* High-Density 2D Matrix Table */}
+      {isLoading ? (
+        <div className="p-16 text-center text-zinc-500 text-xs space-y-3 bg-zinc-900/30 rounded-2xl border border-zinc-800 animate-pulse">
+          <Layers className="w-8 h-8 mx-auto text-zinc-600 animate-spin" />
+          <p>Loading course access matrix...</p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950 shadow-2xl">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="bg-zinc-900/90 border-b border-zinc-800 divide-x divide-zinc-800/80">
+                <th className="p-3.5 font-bold text-zinc-200 sticky left-0 z-20 bg-zinc-900 w-80 shadow-md">
+                  Course / Curriculum
+                </th>
+                {tiers.map((t) => (
+                  <th key={t.id} className="p-3.5 font-bold text-zinc-200 min-w-[220px]">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate">{t.name}</span>
+                        {t.accessMode === "ALL_PUBLISHED_COURSES_INCLUDED" ? (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 shrink-0">
+                            ALL INCLUDED
+                          </span>
+                        ) : t.accessMode === "UNLIMITED_ALLOWANCE" ? (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/30 shrink-0">
+                            UNLIMITED CREDITS
+                          </span>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono text-zinc-400 bg-zinc-800 border border-zinc-700 shrink-0">
+                            RULE-BASED
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10px] font-normal text-zinc-400 flex items-center justify-between">
+                        <span>{t.courseAllowance} monthly credits</span>
+                        {t.accessMode === "SELECTED_COURSE_RULES" && (
+                          <div className="flex items-center gap-1 text-[9px] text-violet-400">
+                            <button
+                              onClick={() => applyTierPreset(t.id, "ALL_INCLUDED")}
+                              className="hover:underline cursor-pointer"
+                              title="Set all courses to Direct Included for this tier"
+                            >
+                              All Inc
+                            </button>
+                            <span>•</span>
+                            <button
+                              onClick={() => applyTierPreset(t.id, "ALL_ALLOWANCE")}
+                              className="hover:underline cursor-pointer"
+                              title="Set all courses to Allowance Eligible for this tier"
+                            >
+                              All Allow
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-zinc-800/60">
+              {filteredCourses.map((c) => (
+                <tr
+                  key={c.id}
+                  className="hover:bg-zinc-900/40 transition-colors divide-x divide-zinc-800/40"
+                >
+                  {/* Course Column (Sticky) */}
+                  <td className="p-3 sticky left-0 z-10 bg-zinc-950/95 border-r border-zinc-800 shadow-md">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            c.status === "PUBLISHED" ? "bg-emerald-400" : "bg-amber-400"
+                          }`}
+                        />
+                        <Link
+                          href={`/courses/${c.slug}`}
+                          target="_blank"
+                          className="font-medium text-zinc-100 hover:text-violet-400 truncate block transition-colors"
+                        >
+                          {c.title}
+                        </Link>
+                      </div>
+                      <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-mono">
+                        <span>${((c.priceMinor || 0) / 100).toFixed(2)}</span>
+                        {c.pricePKRMinor ? <span>• Rs {(c.pricePKRMinor / 100).toLocaleString()}</span> : null}
+                        {c.priceINRMinor ? <span>• ₹{(c.priceINRMinor / 100).toLocaleString()}</span> : null}
+                      </div>
+                    </div>
+                  </td>
+
+                  {/* Tier Columns */}
+                  {tiers.map((t) => {
+                    const rule = getRule(c.id, t.id);
+                    const isAllIncludedMode = t.accessMode === "ALL_PUBLISHED_COURSES_INCLUDED";
+
+                    return (
+                      <td key={t.id} className="p-2.5">
+                        {isAllIncludedMode ? (
+                          <div className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-1.5 rounded border border-emerald-500/20 text-center">
+                            ✓ Unlocked via Tier
+                          </div>
+                        ) : (
+                          <div className="space-y-2 bg-zinc-900/60 p-2 rounded-lg border border-zinc-800/80">
+                            {/* Toggle 1: Direct Included */}
+                            <label className="flex items-center gap-2 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={rule.isIncluded}
+                                onChange={(e) =>
+                                  updateRuleField(c.id, t.id, "isIncluded", e.target.checked)
+                                }
+                                className="w-3.5 h-3.5 rounded bg-zinc-950 border-zinc-700 text-violet-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                              />
+                              <span
+                                className={`text-[11px] ${
+                                  rule.isIncluded ? "text-emerald-400 font-semibold" : "text-zinc-400"
+                                }`}
+                              >
+                                Direct Included
+                              </span>
+                            </label>
+
+                            {/* Toggle 2: Allowance Eligible (Fail-Closed) */}
+                            <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-800/60">
+                              <label className="flex items-center gap-2 cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={rule.isAllowanceEligible}
+                                  onChange={(e) =>
+                                    updateRuleField(c.id, t.id, "isAllowanceEligible", e.target.checked)
+                                  }
+                                  className="w-3.5 h-3.5 rounded bg-zinc-950 border-zinc-700 text-violet-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                                />
+                                <span
+                                  className={`text-[11px] ${
+                                    rule.isAllowanceEligible
+                                      ? "text-indigo-400 font-semibold"
+                                      : "text-zinc-500"
+                                  }`}
+                                >
+                                  Allowance Eligible
+                                </span>
+                              </label>
+
+                              {rule.isAllowanceEligible && (
+                                <div className="flex items-center gap-1 text-[10px]">
+                                  <span className="text-zinc-500 font-mono">Cost:</span>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={10}
+                                    value={rule.allowanceCost}
+                                    onChange={(e) =>
+                                      updateRuleField(
+                                        c.id,
+                                        t.id,
+                                        "allowanceCost",
+                                        Math.max(1, parseInt(e.target.value) || 1)
+                                      )
+                                    }
+                                    className="w-12 bg-zinc-950 border border-zinc-700 rounded px-1.5 py-0.5 text-center font-mono text-xs text-zinc-100"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

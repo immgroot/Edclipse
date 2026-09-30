@@ -327,23 +327,37 @@ export default function AccountOverviewPage() {
 
           {/* Profile Header Card */}
           <div className="p-6 sm:p-7 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-violet-900/30 shrink-0">
-                {user?.name ? user.name[0].toUpperCase() : "U"}
-              </div>
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-bold text-zinc-100 truncate">{user?.name || "Student"}</h2>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono">
-                    {user?.status || "ACTIVE"}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/30 font-mono">
-                    {user?.role || "STUDENT"}
-                  </span>
+            {loading && !user ? (
+              <div className="flex items-center gap-4 animate-pulse">
+                <div className="w-14 h-14 rounded-2xl bg-zinc-800 shrink-0" />
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <div className="h-5 w-32 bg-zinc-800 rounded" />
+                    <div className="h-4 w-14 bg-zinc-800/60 rounded-full" />
+                    <div className="h-4 w-16 bg-zinc-800/60 rounded-full" />
+                  </div>
+                  <div className="h-3 w-44 bg-zinc-800/50 rounded" />
                 </div>
-                <p className="text-xs text-zinc-400 font-mono">{user?.email}</p>
               </div>
-            </div>
+            ) : (
+              <div className="flex items-center gap-4">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-violet-900/30 shrink-0">
+                  {user?.name ? user.name[0].toUpperCase() : "U"}
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg font-bold text-zinc-100 truncate">{user?.name || "Student"}</h2>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono">
+                      {user?.status || "ACTIVE"}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/30 font-mono">
+                      {user?.role || "STUDENT"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-400 font-mono">{user?.email}</p>
+                </div>
+              </div>
+            )}
 
             <button
               onClick={fetchOverviewData}

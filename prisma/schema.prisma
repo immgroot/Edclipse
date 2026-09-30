@@ -47,11 +47,21 @@ model User {
   freeCourseAllowance    Int          @default(0)
   isUnlimitedFreeCourses Boolean      @default(false)
 
-  // One-time 24-hour trial
+  // Free trial configuration & state
   trialUsed              Boolean      @default(false)
   trialCourseId          String?
   trialStartedAt         DateTime?
   trialExpiresAt         DateTime?
+  trialStatus            String       @default("ELIGIBLE") // "ELIGIBLE", "ACTIVE", "USED", "EXPIRED", "ADMIN_BLOCKED", "REVIEW_REQUIRED"
+  trialCourseLimitOverride Int?
+  trialDurationDaysOverride Int?
+  trialDurationValueOverride Int?
+  trialDurationUnitOverride  String?      // "HOURS" | "DAYS"
+  trialDurationValueSnapshot Int?
+  trialDurationUnitSnapshot  String?      // "HOURS" | "DAYS"
+  trialCourseLimitSnapshot   Int?
+  trialAbuseScore        Int          @default(0)
+  trialAbuseFlags        String?      // JSON array of detected abuse signals
 
   // Referral & Loyalty
   referralCode           String?      @unique
@@ -97,6 +107,9 @@ model User {
   createdInvitations     PlatformInvitation[]       @relation("StaffInviter")
   trustedDevices         TrustedDevice[]
   contactSubmissions     ContactSubmission[]
+  courseReviews          CourseReview[]
+  recentlyViewed         RecentlyViewedCourse[]
+  wishlistItems          CourseWishlist[]
 }
 
 model Course {
@@ -105,7 +118,9 @@ model Course {
   slug               String       @unique
   description        String?
   thumbnailUrl       String?
-  category           String?
+  category           String?      // Legacy string mirror; synchronized with categoryRel
+  categoryId         String?
+  categoryRel        CourseCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   tags               String?      // e.g. "Security, Linux, Networking"
   status             String       @default("PUBLISHED") // "DRAFT", "PUBLISHED", "ARCHIVED"
   sortOrder          Int          @default(0)
@@ -113,6 +128,11 @@ model Course {
   currency           String       @default("USD")
   pricePKRMinor      Int?         // Regional price override for Pakistan (in PKR Paisa)
   priceINRMinor      Int?         // Regional price override for India (in INR Paise)
+  salePriceMinor     Int?         // Promotional sale price in USD cents
+  salePricePKRMinor  Int?         // Promotional sale price in PKR Paisa
+  salePriceINRMinor  Int?         // Promotional sale price in INR Paise
+  saleStartsAt       DateTime?    // Promotional sale window start
+  saleEndsAt         DateTime?    // Promotional sale window end
   accessDurationDays Int          @default(90) // Default paid access duration (3 months = 90 days)
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
@@ -124,6 +144,13 @@ model Course {
   payments           Payment[]
   courseTags         CourseTag[]
   accessRules        CourseAccessRule[]
+  homepageRowCourses HomepageRowCourse[]
+  reviews            CourseReview[]
+  recentlyViewed     RecentlyViewedCourse[]
+  wishlistItems      CourseWishlist[]
+  trackCourses       TrackCourse[]
+
+  @@index([categoryId])
 }
 
 model Section {
@@ -260,6 +287,8 @@ model Enrollment {
   isUnlimited          Boolean             @default(false)
   status               String              @default("ACTIVE") // "ACTIVE", "REVOKED", "EXPIRED"
   consumesFreeSlot     Boolean             @default(true)
+  isTrialEnrollment    Boolean             @default(false)
+  allowanceCost        Int                 @default(1)
   subscriptionPeriodId String?
   subscriptionPeriod   SubscriptionPeriod? @relation(fields: [subscriptionPeriodId], references: [id], onDelete: SetNull)
   paymentId            String?
@@ -419,6 +448,7 @@ model MembershipTier {
   durationDays        Int                  @default(30)
   courseAllowance     Int                  @default(3)
   isUnlimited         Boolean              @default(false)
+  accessMode          String               @default("SELECTED_COURSE_RULES") // "SELECTED_COURSE_RULES", "ALL_PUBLISHED_COURSES_INCLUDED", "UNLIMITED_ALLOWANCE"
   benefits            String               @default("[]") // JSON string array of features
   displayOrder        Int                  @default(0)
   isActive            Boolean              @default(true)
@@ -443,6 +473,8 @@ model CourseAccessRule {
   tierId             String?         // null means Free Tier / Everyone
   tier               MembershipTier? @relation(fields: [tierId], references: [id], onDelete: Cascade)
   isIncluded         Boolean         @default(false) // Included with this tier without consuming allowance
+  isAllowanceEligible Boolean        @default(false) // Can be redeemed using membership allowance credit
+  allowanceCost      Int             @default(1)     // Allowance slots consumed (default 1)
   isPurchasable      Boolean         @default(true)
   priceOverrideMinor Int?            // Custom price in cents for this tier (or null to use course default)
   isTrialEligible    Boolean         @default(true)
@@ -894,4 +926,140 @@ model ContactSubmission {
   @@index([email])
   @@index([createdAt])
 }
+
+// ------------------------------------------------------------------------------
+// NORMALIZED CATALOG, REVIEWS, HOMEPAGE TRACKS & USER RECENTS
+// ------------------------------------------------------------------------------
+
+model CourseCategory {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  slug         String   @unique
+  description  String?
+  icon         String?
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  courses      Course[]
+
+  @@index([slug])
+  @@index([displayOrder])
+  @@index([isActive])
+}
+
+model HomepageRow {
+  id           String              @id @default(cuid())
+  title        String
+  subtitle     String?
+  rowType      String              @default("CURATED_COURSES") // "CURATED_COURSES", "FEATURED_TIERS", "CATEGORY_SHOWCASE", "RECENTLY_VIEWED", "RECOMMENDED"
+  displayOrder Int                 @default(0)
+  isActive     Boolean             @default(true)
+  configJson   String?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  rowCourses   HomepageRowCourse[]
+
+  @@index([displayOrder])
+  @@index([isActive])
+}
+
+model HomepageRowCourse {
+  id        String      @id @default(cuid())
+  rowId     String
+  row       HomepageRow @relation(fields: [rowId], references: [id], onDelete: Cascade)
+  courseId  String
+  course    Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  sortOrder Int         @default(0)
+
+  @@unique([rowId, courseId])
+  @@index([rowId])
+  @@index([courseId])
+  @@index([sortOrder])
+}
+
+model CourseReview {
+  id               String    @id @default(cuid())
+  courseId         String
+  course           Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating           Int       // 1 to 5
+  title            String?
+  content          String
+  verificationType String    @default("VERIFIED_PURCHASE") // "VERIFIED_PURCHASE", "VERIFIED_LEARNER", "UNVERIFIED"
+  status           String    @default("PUBLISHED") // "PENDING", "PUBLISHED", "HIDDEN"
+  helpfulCount     Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([courseId, userId])
+  @@index([courseId])
+  @@index([userId])
+  @@index([status])
+  @@index([rating])
+}
+
+model RecentlyViewedCourse {
+  id       String   @id @default(cuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId String
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  viewedAt DateTime @default(now())
+
+  @@unique([userId, courseId])
+  @@index([userId, viewedAt(sort: Desc)])
+  @@index([courseId])
+}
+
+model CourseWishlist {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+}
+
+model LearningTrack {
+  id           String        @id @default(cuid())
+  title        String
+  slug         String        @unique
+  description  String?
+  icon         String?       // Lucide icon name or image URL
+  color        String?       // Brand color/gradient tag
+  displayOrder Int           @default(0)
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  trackCourses TrackCourse[]
+
+  @@index([slug])
+  @@index([displayOrder])
+  @@index([isActive])
+}
+
+model TrackCourse {
+  id        String        @id @default(cuid())
+  trackId   String
+  track     LearningTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  courseId  String
+  course    Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  sortOrder Int           @default(0)
+
+  @@unique([trackId, courseId])
+  @@index([trackId])
+  @@index([courseId])
+  @@index([sortOrder])
+}
+
+
 

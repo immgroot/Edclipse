@@ -64,6 +64,7 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
       title: "Commerce & Access",
       items: [
         { href: "/admin/membership-tiers", label: "Membership Tiers", icon: Layers },
+        { href: "/admin/access-matrix", label: "Access Matrix", icon: Sliders },
         { href: "/admin/payments", label: "Orders & Payments", icon: CreditCard },
         { href: "/admin/offers", label: "Offers & Promos", icon: Sparkles },
         { href: "/admin/rewards", label: "Rewards & Loyalty", icon: Gift },
@@ -73,6 +74,7 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
       title: "Users & Safety",
       items: [
         { href: "/admin/users", label: "Users & Access", icon: Users },
+        { href: "/admin/trial-reviews", label: "Trial Security Queue", icon: ShieldAlert },
         { href: "/admin/platform-team", label: "Staff & Permissions", icon: ShieldAlert },
         { href: "/admin/features", label: "Feature Controls", icon: Sliders },
       ],

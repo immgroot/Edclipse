@@ -123,6 +123,7 @@ export async function POST(req: Request) {
         durationDays: typeof durationDays === "number" ? Math.max(1, durationDays) : 30,
         courseAllowance: typeof courseAllowance === "number" ? Math.max(0, courseAllowance) : 3,
         isUnlimited: Boolean(isUnlimited),
+        accessMode: body.accessMode || "SELECTED_COURSE_RULES",
         benefits: stringifiedBenefits,
         displayOrder: typeof displayOrder === "number" ? displayOrder : 0,
         isActive: isActive !== false,

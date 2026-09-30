@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { resolveCoursePresentation, CoursePresentation, UserContext } from "@/lib/presentation-resolver";
 
 export interface HeroSlide {
   id: string;
@@ -29,6 +30,15 @@ export interface HomepageConfig {
   showMembershipBanner: boolean;
   showTopicTabs: boolean;
   featuredCourseIds: string[];
+}
+
+export interface NormalizedHomepageTrack {
+  id: string;
+  title: string;
+  subtitle?: string | null;
+  rowType: string;
+  displayOrder: number;
+  courses: CoursePresentation[];
 }
 
 export const DEFAULT_HOMEPAGE_CONFIG: HomepageConfig = {
@@ -118,13 +128,9 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
   },
 ];
 
-/**
- * In-memory / DB-backed store for custom homepage configuration.
- * Safely falls back to DEFAULT_HOMEPAGE_CONFIG if DB has no custom config or is unreachable.
- */
 let cachedConfig: HomepageConfig = DEFAULT_HOMEPAGE_CONFIG;
 let lastCacheTime = 0;
-const CACHE_TTL_MS = 60 * 1000; // 1 minute
+const CACHE_TTL_MS = 60 * 1000;
 
 export async function getAuthoritativeHomepageConfig(): Promise<HomepageConfig> {
   const now = Date.now();
@@ -138,7 +144,6 @@ export async function getAuthoritativeHomepageConfig(): Promise<HomepageConfig> 
     });
 
     if (setting && (setting as any).contactMessage) {
-      // Check if homepage config JSON is embedded or stored
       const raw = (setting as any).contactMessage;
       if (raw && raw.startsWith("__EDCLIPSE_HOMEPAGE_CONFIG__:")) {
         const jsonStr = raw.replace("__EDCLIPSE_HOMEPAGE_CONFIG__:", "");
@@ -165,4 +170,104 @@ export async function saveAuthoritativeHomepageConfig(config: HomepageConfig): P
   } catch {
     return false;
   }
+}
+
+/**
+ * Authoritative Homepage Tracks Resolver (Architecture Lock 2.0).
+ * Queries relational HomepageRow and HomepageRowCourse models, transforming each course
+ * into the standardized CoursePresentation contract.
+ */
+export async function getAuthoritativeHomepageTracks(
+  userContext: UserContext = {}
+): Promise<NormalizedHomepageTrack[]> {
+  try {
+    const rows = await prisma.homepageRow.findMany({
+      where: { isActive: true },
+      include: {
+        rowCourses: {
+          include: {
+            course: {
+              include: {
+                categoryRel: true,
+                courseTags: { include: { tag: true } },
+                sections: { include: { lectures: true } },
+                accessRules: { include: { tier: true } },
+                reviews: { where: { status: "PUBLISHED" } },
+              },
+            },
+          },
+          orderBy: { sortOrder: "asc" },
+        },
+      },
+      orderBy: { displayOrder: "asc" },
+    });
+
+    if (rows.length > 0) {
+      const tracks: NormalizedHomepageTrack[] = [];
+      for (const row of rows) {
+        const presentations: CoursePresentation[] = [];
+        for (const rc of row.rowCourses) {
+          if (rc.course && rc.course.status === "PUBLISHED") {
+            const pres = await resolveCoursePresentation(rc.course, userContext);
+            presentations.push(pres);
+          }
+        }
+
+        if (presentations.length > 0) {
+          tracks.push({
+            id: row.id,
+            title: row.title,
+            subtitle: row.subtitle,
+            rowType: row.rowType,
+            displayOrder: row.displayOrder,
+            courses: presentations,
+          });
+        }
+      }
+      if (tracks.length > 0) return tracks;
+    }
+  } catch (err) {
+    console.warn("HomepageRow query failed, falling back to published courses:", err);
+  }
+
+  // Fallback: Generate curated tracks from published courses
+  const publishedCourses = await prisma.course.findMany({
+    where: { status: "PUBLISHED" },
+    include: {
+      categoryRel: true,
+      courseTags: { include: { tag: true } },
+      sections: { include: { lectures: true } },
+      accessRules: { include: { tier: true } },
+      reviews: { where: { status: "PUBLISHED" } },
+    },
+    orderBy: { sortOrder: "asc" },
+    take: 12,
+  });
+
+  const presentations: CoursePresentation[] = [];
+  for (const c of publishedCourses) {
+    const pres = await resolveCoursePresentation(c, userContext);
+    presentations.push(pres);
+  }
+
+  if (presentations.length === 0) return [];
+
+  return [
+    {
+      id: "featured-track",
+      title: "Featured Masterclasses",
+      subtitle: "Industry-leading technical curriculums curated for high-velocity learners",
+      rowType: "CURATED_COURSES",
+      displayOrder: 0,
+      courses: presentations.slice(0, 6),
+    },
+    {
+      id: "trending-track",
+      title: "Trending & New Releases",
+      subtitle: "Hands-on projects covering cutting-edge security, architecture, and infrastructure",
+      rowType: "CURATED_COURSES",
+      displayOrder: 1,
+      courses: presentations.slice(6, 12).length > 0 ? presentations.slice(6, 12) : presentations.slice(0, 6),
+    },
+  ];
 }

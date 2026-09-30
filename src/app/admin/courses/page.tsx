@@ -368,13 +368,23 @@ export default function AdminCoursesPage() {
           </p>
         </div>
 
-        <button
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/20 transition-all active:scale-95"
-        >
-          <Plus className="w-4 h-4 stroke-[2.5]" />
-          <span>New Course</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/admin/access-matrix"
+            className="inline-flex items-center gap-2 px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-violet-400 border border-violet-500/30 font-semibold text-xs rounded-xl shadow-md transition-all active:scale-95"
+          >
+            <Layers className="w-4 h-4 text-violet-400" />
+            <span>Access Matrix</span>
+          </Link>
+
+          <button
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/20 transition-all active:scale-95"
+          >
+            <Plus className="w-4 h-4 stroke-[2.5]" />
+            <span>New Course</span>
+          </button>
+        </div>
       </div>
 
       {/* Courses List */}

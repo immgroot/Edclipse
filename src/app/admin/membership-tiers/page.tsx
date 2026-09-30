@@ -54,6 +54,7 @@ export default function AdminMembershipTiersPage() {
   const [durationDays, setDurationDays] = useState(30);
   const [courseAllowance, setCourseAllowance] = useState(3);
   const [isUnlimited, setIsUnlimited] = useState(false);
+  const [accessMode, setAccessMode] = useState("SELECTED_COURSE_RULES");
   const [benefitsText, setBenefitsText] = useState("");
   const [displayOrder, setDisplayOrder] = useState(1);
   const [isActive, setIsActive] = useState(true);
@@ -94,6 +95,7 @@ export default function AdminMembershipTiersPage() {
     setDurationDays(30);
     setCourseAllowance(3);
     setIsUnlimited(false);
+    setAccessMode("SELECTED_COURSE_RULES");
     setBenefitsText("Full HD video streaming\nDownloadable project assets\nCourse notes & bookmarks");
     setDisplayOrder(tiers.length + 1);
     setIsActive(true);
@@ -114,6 +116,7 @@ export default function AdminMembershipTiersPage() {
     setDurationDays(tier.durationDays);
     setCourseAllowance(tier.courseAllowance);
     setIsUnlimited(tier.isUnlimited);
+    setAccessMode((tier as any).accessMode || "SELECTED_COURSE_RULES");
     setBenefitsText(tier.benefits.join("\n"));
     setDisplayOrder(tier.displayOrder);
     setIsActive(tier.isActive);
@@ -147,6 +150,7 @@ export default function AdminMembershipTiersPage() {
       durationDays: parseInt(String(durationDays), 10) || 30,
       courseAllowance: isUnlimited ? 0 : parseInt(String(courseAllowance), 10) || 0,
       isUnlimited,
+      accessMode,
       benefits,
       displayOrder: parseInt(String(displayOrder), 10) || 0,
       isActive,
@@ -211,6 +215,14 @@ export default function AdminMembershipTiersPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <Link
+            href="/admin/access-matrix"
+            className="px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-violet-400 border border-violet-500/30 text-xs font-semibold transition-colors flex items-center gap-2"
+          >
+            <Layers className="w-4 h-4 text-violet-400" />
+            <span>Access Matrix</span>
+          </Link>
+
           <button
             type="button"
             onClick={loadTiers}
@@ -427,6 +439,22 @@ export default function AdminMembershipTiersPage() {
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 font-mono text-zinc-100 disabled:opacity-40 focus:border-violet-500"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-zinc-300 font-semibold mb-1">Access Mode *</label>
+            <select
+              value={accessMode}
+              onChange={(e) => setAccessMode(e.target.value)}
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-zinc-100 focus:border-violet-500 font-mono text-xs cursor-pointer"
+            >
+              <option value="SELECTED_COURSE_RULES">SELECTED_COURSE_RULES (Individual Course × Tier Rules)</option>
+              <option value="ALL_PUBLISHED_COURSES_INCLUDED">ALL_PUBLISHED_COURSES_INCLUDED (All-Access Pass / Ultimate)</option>
+              <option value="UNLIMITED_ALLOWANCE">UNLIMITED_ALLOWANCE (Unlimited Credits for Eligible Courses)</option>
+            </select>
+            <p className="text-[10px] text-zinc-500 mt-1">
+              Determines whether this tier requires individual course access rules or grants direct access to all published courses.
+            </p>
           </div>
 
           {/* Regional Price Overrides */}

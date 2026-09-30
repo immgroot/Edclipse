@@ -108,6 +108,7 @@ export async function POST(
           isUnlimited: subState.membershipType === "UNLIMITED",
           status: "ACTIVE",
           consumesFreeSlot: false,
+          allowanceCost: 0,
           subscriptionPeriodId: subState.subscriptionId,
           notes: `Included with ${subState.tierName || "Membership"} plan`,
         },
@@ -118,6 +119,7 @@ export async function POST(
           isUnlimited: subState.membershipType === "UNLIMITED",
           status: "ACTIVE",
           consumesFreeSlot: false,
+          allowanceCost: 0,
           subscriptionPeriodId: subState.subscriptionId,
           notes: `Included with ${subState.tierName || "Membership"} plan (renewed)`,
         },
@@ -133,6 +135,16 @@ export async function POST(
     // 3. MEMBERSHIP ALLOWANCE ENROLLMENT
     if (access.canUseAllowance) {
       const subState = await resolveUserSubscription(user.id);
+      const neededCost = access.allowanceCost > 0 ? access.allowanceCost : 1;
+      if (!subState.allowance.isUnlimited && subState.allowance.remaining < neededCost) {
+        return NextResponse.json(
+          {
+            error: `Insufficient membership course credits. This course costs ${neededCost} credit${neededCost > 1 ? "s" : ""}, but you only have ${subState.allowance.remaining} remaining.`,
+          },
+          { status: 400 }
+        );
+      }
+
       const enrollment = await prisma.enrollment.upsert({
         where: {
           userId_courseId: {
@@ -149,8 +161,9 @@ export async function POST(
           isUnlimited: subState.membershipType === "UNLIMITED",
           status: "ACTIVE",
           consumesFreeSlot: true,
+          allowanceCost: neededCost,
           subscriptionPeriodId: subState.subscriptionId,
-          notes: `Allowance course (${subState.allowance.used + 1} of ${subState.allowance.total}) under ${
+          notes: `Allowance course (cost: ${neededCost}) under ${
             subState.tierName || subState.offerName || "Membership"
           }`,
         },
@@ -161,8 +174,9 @@ export async function POST(
           isUnlimited: subState.membershipType === "UNLIMITED",
           status: "ACTIVE",
           consumesFreeSlot: true,
+          allowanceCost: neededCost,
           subscriptionPeriodId: subState.subscriptionId,
-          notes: `Allowance course (${subState.allowance.used + 1} of ${subState.allowance.total}) under ${
+          notes: `Allowance course (cost: ${neededCost}) under ${
             subState.tierName || subState.offerName || "Membership"
           }`,
         },
@@ -178,15 +192,16 @@ export async function POST(
         metadata: {
           courseTitle: course.title,
           consumesFreeSlot: true,
+          allowanceCost: neededCost,
           subscriptionPeriodId: subState.subscriptionId,
-          freeSlotsUsedNow: subState.allowance.used + 1,
+          freeSlotsUsedNow: subState.allowance.used + neededCost,
           freeSlotsTotal: subState.allowance.total,
         },
       });
 
       return NextResponse.json({
         success: true,
-        message: "Enrolled using membership course allowance!",
+        message: `Enrolled using membership course allowance (${neededCost} credit${neededCost > 1 ? "s" : ""})!`,
         enrollment,
       });
     }

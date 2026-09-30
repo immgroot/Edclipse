@@ -399,28 +399,7 @@ export function CourseOverviewClient({
                     </div>
                   )}
 
-                  {/* Dynamic Free Trial Option */}
-                  {(course as any).trialEligible && (
-                    <button
-                      type="button"
-                      onClick={handleActivateTrial}
-                      disabled={isActivatingTrial || isEnrolling || isPurchasingWithWallet}
-                      className="w-full py-2.5 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-[0.98] disabled:opacity-50 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      {isActivatingTrial ? (
-                        <span className="w-3.5 h-3.5 border-2 border-zinc-950/30 border-t-zinc-950 rounded-full animate-spin" />
-                      ) : (
-                        <>
-                          <Sparkles className="w-3.5 h-3.5 text-zinc-950 fill-current" />
-                          <span>
-                            Activate {formatTrialDuration((course as any).trialDurationValue, (course as any).trialDurationUnit, (course as any).trialDurationDays)} Free Trial
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  )}
-
-                  {/* Free Allowance Enrollment Button */}
+                  {/* Free Allowance or Free Course Enrollment Button */}
                   {(course.priceMinor === 0 || course.canEnrollFree) && (
                     <button
                       type="button"
@@ -436,11 +415,51 @@ export function CourseOverviewClient({
                           <span>
                             {course.priceMinor === 0
                               ? "Enroll Free"
-                              : "Enroll with Free Allowance"}
+                              : "Enroll with Membership Allowance"}
                           </span>
                         </>
                       )}
                     </button>
+                  )}
+
+                  {/* OR divider if Free + Trial or Paid */}
+                  {(course.priceMinor === 0 || course.canEnrollFree) && ((course as any).trialEligible || (course.priceMinor ?? 0) > 0) && (
+                    <div className="relative flex py-1 items-center">
+                      <div className="flex-grow border-t border-zinc-800" />
+                      <span className="flex-shrink mx-3 text-[10px] uppercase font-mono tracking-wider text-zinc-500">OR</span>
+                      <div className="flex-grow border-t border-zinc-800" />
+                    </div>
+                  )}
+
+                  {/* Dynamic Free Trial Option */}
+                  {(course as any).trialEligible && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleActivateTrial}
+                        disabled={isActivatingTrial || isEnrolling || isPurchasingWithWallet}
+                        className="w-full py-2.5 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-[0.98] disabled:opacity-50 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        {isActivatingTrial ? (
+                          <span className="w-3.5 h-3.5 border-2 border-zinc-950/30 border-t-zinc-950 rounded-full animate-spin" />
+                        ) : (
+                          <>
+                            <Sparkles className="w-3.5 h-3.5 text-zinc-950 fill-current" />
+                            <span>
+                              Start {formatTrialDuration((course as any).trialDurationValue, (course as any).trialDurationUnit, (course as any).trialDurationDays)} Free Trial
+                            </span>
+                          </>
+                        )}
+                      </button>
+
+                      {(course.priceMinor ?? 0) > 0 && (
+                        <div className="relative flex py-1 items-center">
+                          <div className="flex-grow border-t border-zinc-800" />
+                          <span className="flex-shrink mx-3 text-[10px] uppercase font-mono tracking-wider text-zinc-500">OR</span>
+                          <div className="flex-grow border-t border-zinc-800" />
+                        </div>
+                      )}
+                    </>
                   )}
 
                   {/* Quick Purchase with Wallet Balance Option */}

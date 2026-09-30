@@ -65,9 +65,8 @@ export async function resolveUserSubscription(
       activeSub.baseAllowanceSnapshot >= 999 ||
       activeSub.totalAllowanceSnapshot >= 999;
 
-    // Count enrollments that consume allowance under this active subscription
-    // Either linked to this subscriptionPeriodId or active enrollments with consumesFreeSlot
-    const usedCount = await prisma.enrollment.count({
+    // Count and sum allowanceCost across enrollments that consume allowance under this active subscription
+    const activeEnrollments = await prisma.enrollment.findMany({
       where: {
         userId,
         status: "ACTIVE",
@@ -77,7 +76,10 @@ export async function resolveUserSubscription(
           { grantedAt: { gte: activeSub.startedAt, lte: activeSub.expiresAt } },
         ],
       },
+      select: { allowanceCost: true },
     });
+
+    const usedCount = activeEnrollments.reduce((sum, enr) => sum + (enr.allowanceCost || 1), 0);
 
     const totalAllowance = isUnlimited
       ? 999

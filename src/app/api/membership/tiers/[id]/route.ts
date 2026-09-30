@@ -72,6 +72,7 @@ export async function PUT(
     if (durationDays !== undefined) data.durationDays = Math.max(1, parseInt(durationDays, 10) || 30);
     if (courseAllowance !== undefined) data.courseAllowance = Math.max(0, parseInt(courseAllowance, 10) || 0);
     if (isUnlimited !== undefined) data.isUnlimited = Boolean(isUnlimited);
+    if (body.accessMode !== undefined) data.accessMode = body.accessMode;
     if (benefits !== undefined) {
       data.benefits = Array.isArray(benefits)
         ? JSON.stringify(benefits)
