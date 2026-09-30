@@ -40,6 +40,7 @@ export function Navbar({ user: propUser }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [walletBalanceMinor, setWalletBalanceMinor] = useState<number | null>(null);
+  const [walletCurrency, setWalletCurrency] = useState<string | null>(null);
   const [hasActiveMembership, setHasActiveMembership] = useState<boolean | null>(null);
   const [daysRemaining, setDaysRemaining] = useState<number>(0);
 
@@ -57,6 +58,9 @@ export function Navbar({ user: propUser }: NavbarProps) {
           const data = await res.json();
           if (typeof data.walletBalanceMinor === "number") {
             setWalletBalanceMinor(data.walletBalanceMinor);
+          }
+          if (typeof data.currency === "string" && data.currency.trim()) {
+            setWalletCurrency(data.currency.trim().toUpperCase());
           }
           if (typeof data.hasActiveMembership === "boolean") {
             setHasActiveMembership(data.hasActiveMembership);
@@ -83,6 +87,15 @@ export function Navbar({ user: propUser }: NavbarProps) {
       setIsLoggingOut(false);
     }
   };
+
+  const fallbackCurrency =
+    (user as any)?.walletCurrency ||
+    ((user as any)?.pricingRegion === "PK"
+      ? "PKR"
+      : (user as any)?.pricingRegion === "IN"
+      ? "INR"
+      : "USD");
+  const effectiveWalletCurrency = walletCurrency || fallbackCurrency;
 
   const navLinks = [
     { href: "/", label: "Home", icon: Compass },
@@ -160,7 +173,7 @@ export function Navbar({ user: propUser }: NavbarProps) {
                 <span className="whitespace-nowrap">
                   {formatMoney({
                     amountMinor: walletBalanceMinor ?? 0,
-                    currency: (user as any)?.walletCurrency || ((user as any)?.pricingRegion === "PK" ? "PKR" : (user as any)?.pricingRegion === "IN" ? "INR" : "USD"),
+                    currency: effectiveWalletCurrency,
                     showFree: false,
                   })}
                 </span>
@@ -224,7 +237,7 @@ export function Navbar({ user: propUser }: NavbarProps) {
                 <span>
                   {formatMoney({
                     amountMinor: walletBalanceMinor ?? 0,
-                    currency: (user as any)?.walletCurrency || ((user as any)?.pricingRegion === "PK" ? "PKR" : (user as any)?.pricingRegion === "IN" ? "INR" : "USD"),
+                    currency: effectiveWalletCurrency,
                     showFree: false,
                   })}
                 </span>
