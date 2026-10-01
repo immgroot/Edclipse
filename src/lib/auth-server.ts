@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "./db";
 import { SessionUser, UserRole, AccountStatus } from "./types";
 import { resolveItemPriceForRegion } from "./payments/regional";
+import { resolveCourseAccess } from "./course-access-resolver";
 
 export const SESSION_COOKIE_NAME = "private_lms_session";
 const JWT_SECRET = new TextEncoder().encode(
@@ -276,47 +277,27 @@ export async function checkCourseEntitlement(
     return { hasAccess: true };
   }
 
-  const enrollment = await prisma.enrollment.findUnique({
-    where: {
-      userId_courseId: {
-        userId,
-        courseId,
+  // Canonical server-authoritative evaluation
+  const access = await resolveCourseAccess(userId, courseId, userRole);
+
+  if (access.hasAccess) {
+    const enrollment = await prisma.enrollment.findUnique({
+      where: {
+        userId_courseId: {
+          userId,
+          courseId,
+        },
       },
-    },
-  });
-
-  if (!enrollment) {
-    return { hasAccess: false, reason: "NOT_ENROLLED" };
-  }
-
-  if (enrollment.status !== "ACTIVE") {
-    return { hasAccess: false, reason: "REVOKED", enrollment };
-  }
-
-  // If not unlimited, check expiration
-  if (!enrollment.isUnlimited && enrollment.expiresAt) {
-    if (new Date(enrollment.expiresAt) < new Date()) {
-      return { hasAccess: false, reason: "EXPIRED", enrollment };
-    }
-  }
-
-  // If this enrollment is tied to a subscription (consumesFreeSlot), ensure user's membership is still active
-  if (enrollment.consumesFreeSlot) {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { membershipType: true, membershipExpiresAt: true },
     });
-    if (
-      user &&
-      user.membershipType !== "UNLIMITED" &&
-      user.membershipExpiresAt &&
-      new Date(user.membershipExpiresAt) < new Date()
-    ) {
-      return { hasAccess: false, reason: "EXPIRED", enrollment };
-    }
+
+    return { hasAccess: true, enrollment: enrollment || access.canonical?.access };
   }
 
-  return { hasAccess: true, enrollment };
+  let reason: "NOT_ENROLLED" | "EXPIRED" | "REVOKED" | "COURSE_NOT_FOUND" = "NOT_ENROLLED";
+  if (access.enrollmentStatus === "REVOKED" || access.canonical?.access?.status === "REVOKED") reason = "REVOKED";
+  else if (access.isExpired || access.canonical?.access?.status === "EXPIRED") reason = "EXPIRED";
+
+  return { hasAccess: false, reason };
 }
 
 /**
@@ -369,6 +350,9 @@ export async function getUserCourseEntitlementStatus(
     };
   }
 
+  // Canonical evaluation
+  const access = await resolveCourseAccess(userId, courseId, user.role);
+
   const enrollment = await prisma.enrollment.findUnique({
     where: {
       userId_courseId: {
@@ -378,126 +362,42 @@ export async function getUserCourseEntitlementStatus(
     },
   });
 
-  if (!enrollment) {
-    return { status: "NONE", hasActiveAccess: false, enrollment: null };
+  if (access.hasAccess) {
+    let status: CourseEntitlementStatus = "ACTIVE_PAID";
+    if (access.accessSource === "TRIAL") {
+      status = "ACTIVE_TRIAL";
+    } else if (
+      access.accessSource === "MEMBERSHIP_ALLOWANCE" ||
+      access.accessSource === "MEMBERSHIP_DIRECT" ||
+      access.accessSource === "MEMBERSHIP_ALL_ACCESS"
+    ) {
+      status = "ACTIVE_SUBSCRIPTION";
+    } else if (access.accessSource === "ADMIN_COMPLIMENTARY") {
+      status = "ACTIVE_COMPLIMENTARY";
+    }
+
+    return {
+      status,
+      hasActiveAccess: true,
+      enrollment: enrollment || (access.canonical?.access as any),
+      message: access.reason || "Active course access",
+    };
   }
 
-  const now = new Date();
-
-  // If status is not ACTIVE (e.g. REVOKED or EXPIRED)
-  if (enrollment.status !== "ACTIVE") {
+  if (access.isExpired) {
     return {
       status: "EXPIRED_ONLY",
       hasActiveAccess: false,
       enrollment,
-      message: "Previous access is no longer active",
-    };
-  }
-
-  // Check enrollment expiration date if not unlimited
-  const isExpiredByDate =
-    !enrollment.isUnlimited && enrollment.expiresAt && new Date(enrollment.expiresAt) <= now;
-
-  // One-Time Course Trial access
-  if (enrollment.enrollmentType === "TRIAL") {
-    if (isExpiredByDate) {
-      return {
-        status: "EXPIRED_ONLY",
-        hasActiveAccess: false,
-        enrollment,
-        message: "Course trial period has expired.",
-      };
-    }
-
-    return {
-      status: "ACTIVE_TRIAL",
-      hasActiveAccess: true,
-      enrollment,
-      message: "Student has active trial access to this course.",
-    };
-  }
-
-  // Subscription-tied course access
-  if (
-    enrollment.consumesFreeSlot ||
-    enrollment.enrollmentType === "FREE_ALLOWANCE" ||
-    enrollment.enrollmentType === "MEMBERSHIP_ALL_ACCESS"
-  ) {
-    const isMembershipExpired =
-      user.membershipType !== "UNLIMITED" &&
-      user.membershipExpiresAt &&
-      new Date(user.membershipExpiresAt) <= now;
-
-    if (isExpiredByDate || isMembershipExpired) {
-      return {
-        status: "EXPIRED_ONLY",
-        hasActiveAccess: false,
-        enrollment,
-        message: "Subscription course access expired",
-      };
-    }
-
-    return {
-      status: "ACTIVE_SUBSCRIPTION",
-      hasActiveAccess: true,
-      enrollment,
-      message: "Student already has active access to this course through their subscription.",
-    };
-  }
-
-  // Paid course access
-  if (enrollment.enrollmentType === "PAID") {
-    if (isExpiredByDate) {
-      return {
-        status: "EXPIRED_ONLY",
-        hasActiveAccess: false,
-        enrollment,
-        message: "Paid course access expired",
-      };
-    }
-
-    return {
-      status: "ACTIVE_PAID",
-      hasActiveAccess: true,
-      enrollment,
-      message: "Student already has active paid access to this course.",
-    };
-  }
-
-  // Complimentary / Admin grant access
-  if (enrollment.enrollmentType === "ADMIN_GRANT") {
-    if (isExpiredByDate) {
-      return {
-        status: "EXPIRED_ONLY",
-        hasActiveAccess: false,
-        enrollment,
-        message: "Complimentary course access expired",
-      };
-    }
-
-    return {
-      status: "ACTIVE_COMPLIMENTARY",
-      hasActiveAccess: true,
-      enrollment,
-      message: "Student already has active complimentary access to this course.",
-    };
-  }
-
-  // Fallback for other active enrollments
-  if (isExpiredByDate) {
-    return {
-      status: "EXPIRED_ONLY",
-      hasActiveAccess: false,
-      enrollment,
-      message: "Course access expired",
+      message: access.reason || "Course access expired",
     };
   }
 
   return {
-    status: "ACTIVE_PAID",
-    hasActiveAccess: true,
+    status: "NONE",
+    hasActiveAccess: false,
     enrollment,
-    message: "Active course access",
+    message: access.reason || "No active enrollment found",
   };
 }
 
@@ -652,6 +552,9 @@ export interface UserCourseEntitlement {
     currentPosition: number;
     duration: number;
   } | null;
+  isFree?: boolean;
+  membershipOptions?: any[];
+  membershipAccessOptions?: any[];
 }
 
 /**
@@ -687,6 +590,9 @@ export async function getUserCourseEntitlements(
       courseTags: {
         include: { tag: true },
       },
+      accessRules: {
+        include: { tier: true },
+      },
       sections: {
         where: { status: { equals: "PUBLISHED", mode: "insensitive" as const } },
         orderBy: { sortOrder: "asc" },
@@ -700,7 +606,9 @@ export async function getUserCourseEntitlements(
     },
   });
 
-  const [userEnrollments, userProgress] = await Promise.all([
+  const now = new Date();
+
+  const [userEnrollments, userProgress, activeTiers, activeSub] = await Promise.all([
     prisma.enrollment.findMany({
       where: { userId },
     }),
@@ -724,6 +632,18 @@ export async function getUserCourseEntitlements(
       },
       orderBy: { lastWatchedAt: "desc" },
     }),
+    prisma.membershipTier.findMany({
+      where: { isActive: true },
+      orderBy: [{ displayOrder: "asc" }, { priceMinor: "asc" }],
+    }),
+    prisma.subscriptionPeriod.findFirst({
+      where: {
+        userId,
+        status: "ACTIVE",
+        expiresAt: { gt: now },
+      },
+      include: { tier: true },
+    }),
   ]);
 
   const progressMap = new Map<string, (typeof userProgress)[0]>();
@@ -735,8 +655,6 @@ export async function getUserCourseEntitlements(
   for (const e of userEnrollments) {
     enrollmentMap.set(e.courseId, e);
   }
-
-  const now = new Date();
 
   return courses.map((course) => {
     let totalDuration = 0;
@@ -801,6 +719,43 @@ export async function getUserCourseEntitlements(
     let isUnlimited = false;
     let consumesFreeSlot = false;
 
+    const isFree = Boolean((course as any).isFree || course.priceMinor === 0);
+
+    // Build truthful membershipOptions for this course (omitted if course is free)
+    const membershipOptions = isFree
+      ? []
+      : activeTiers.map((tier) => {
+          let relationship = "NOT_INCLUDED";
+          let allowanceCost = 1;
+
+          if (tier.accessMode === "ALL_PUBLISHED_COURSES_INCLUDED") {
+            relationship = "ALL_ACCESS";
+          } else if (tier.accessMode === "UNLIMITED_ALLOWANCE") {
+            relationship = "ALLOWANCE_ELIGIBLE";
+            allowanceCost = 1;
+          } else {
+            const rule = (course as any).accessRules?.find((r: any) => r.tierId === tier.id);
+            if (rule) {
+              if (rule.isIncludedInTier) {
+                relationship = "DIRECT_INCLUDED";
+              } else if (rule.isAllowanceEligible) {
+                relationship = "ALLOWANCE_ELIGIBLE";
+                allowanceCost = rule.allowanceCost || 1;
+              }
+            }
+          }
+
+          return {
+            tierId: tier.id,
+            tierName: tier.name,
+            tierSlug: tier.slug,
+            accessMode: tier.accessMode,
+            relationship,
+            allowanceCost,
+            isCurrentTier: activeSub ? activeSub.tierId === tier.id : false,
+          };
+        });
+
     if (isAdmin) {
       hasAccess = true;
       accessStatus = "ACTIVE";
@@ -830,6 +785,22 @@ export async function getUserCourseEntitlements(
       } else {
         hasAccess = true;
         accessStatus = "ACTIVE";
+      }
+    } else if (activeSub && activeSub.tier) {
+      // Direct membership entitlement without separate enrollment row
+      if (activeSub.tier.accessMode === "ALL_PUBLISHED_COURSES_INCLUDED") {
+        hasAccess = true;
+        accessStatus = "ACTIVE";
+        enrollmentType = "MEMBERSHIP_ALL_ACCESS";
+        expiresAt = activeSub.expiresAt;
+      } else if (activeSub.tier.accessMode === "SELECTED_COURSE_RULES") {
+        const rule = (course as any).accessRules?.find((r: any) => r.tierId === activeSub.tierId);
+        if (rule?.isIncludedInTier) {
+          hasAccess = true;
+          accessStatus = "ACTIVE";
+          enrollmentType = "MEMBERSHIP_ALL_ACCESS";
+          expiresAt = activeSub.expiresAt;
+        }
       }
     }
 
@@ -879,6 +850,9 @@ export async function getUserCourseEntitlements(
       sectionsCount: course.sections.length,
       isEnrolled: hasAccess,
       hasAccess,
+      isFree,
+      membershipOptions,
+      membershipAccessOptions: membershipOptions,
       accessStatus,
       enrollmentType,
       grantedAt,

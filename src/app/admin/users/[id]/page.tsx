@@ -2122,6 +2122,20 @@ export default function AdminUserDetailPage() {
                         </span>
                       </div>
                     </div>
+
+                    {(accessDiagnosticResult.accessSource || accessDiagnosticResult.access?.accessSource) && (
+                      <div className="p-2.5 rounded-xl bg-violet-950/20 border border-violet-700/30 flex items-center justify-between text-[11px] font-mono">
+                        <span className="text-zinc-400">Canonical Entitlement Source:</span>
+                        <span className="font-bold text-violet-300">
+                          {accessDiagnosticResult.accessSource || accessDiagnosticResult.access?.accessSource}
+                        </span>
+                        {accessDiagnosticResult.accessExpiresAt && (
+                          <span className="text-zinc-500">
+                            (Expires: {new Date(accessDiagnosticResult.accessExpiresAt).toLocaleDateString()})
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </>
                 )}
               </div>

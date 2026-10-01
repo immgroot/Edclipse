@@ -17,6 +17,8 @@ export interface ResolvedSubscriptionState {
   subscriptionId: string | null;
   tierId: string | null;
   tierName: string | null;
+  tierSlug: string | null;
+  accessMode: "SELECTED_COURSE_RULES" | "ALL_PUBLISHED_COURSES_INCLUDED" | "UNLIMITED_ALLOWANCE" | null;
   offerName: string | null;
   allowance: ResolvedAllowance;
   isExpired: boolean;
@@ -60,9 +62,10 @@ export async function resolveUserSubscription(
   });
 
   if (activeSub) {
+    // Mode 3 (UNLIMITED_ALLOWANCE) is credit-based catalog selection: it spends configured allowance credits!
+    // It is NOT infinite credits. Only true isUnlimited or >=999 snapshot is unlimited.
     const isUnlimited =
       Boolean(activeSub.tier?.isUnlimited) ||
-      activeSub.tier?.accessMode === "UNLIMITED_ALLOWANCE" ||
       activeSub.baseAllowanceSnapshot >= 999 ||
       activeSub.totalAllowanceSnapshot >= 999;
 
@@ -102,6 +105,8 @@ export async function resolveUserSubscription(
       subscriptionId: activeSub.id,
       tierId: activeSub.tierId,
       tierName: activeSub.tier?.name || activeSub.tierNameSnapshot || null,
+      tierSlug: activeSub.tier?.slug || null,
+      accessMode: (activeSub.tier?.accessMode as any) || "SELECTED_COURSE_RULES",
       offerName: activeSub.offer?.name || activeSub.offerNameSnapshot || null,
       allowance: {
         total: isUnlimited ? 0 : totalAllowance,
@@ -145,6 +150,8 @@ export async function resolveUserSubscription(
     subscriptionId: null,
     tierId: null,
     tierName: null,
+    tierSlug: null,
+    accessMode: null,
     offerName: null,
     allowance: {
       total: 0,

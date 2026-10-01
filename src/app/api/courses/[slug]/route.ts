@@ -206,59 +206,22 @@ export async function GET(
       };
     });
 
-    const activeTiers = await prisma.membershipTier.findMany({
-      where: { isActive: true },
-      orderBy: [{ displayOrder: "asc" }, { priceMinor: "asc" }],
-    });
-
-    const membershipAccessOptions =
-      (course as any).accessRules && (course as any).accessRules.length > 0
-        ? (course as any).accessRules
-            .filter((r: any) => r.tier && r.tier.isActive)
-            .map((r: any) => {
-              const tierPrice = resolveItemPriceForRegion({
-                pricingRegion: (user as any).pricingRegion,
-                basePriceMinor: r.tier.priceMinor,
-                baseCurrency: r.tier.currency,
-                pricePKRMinor: r.tier.pricePKRMinor,
-                priceINRMinor: r.tier.priceINRMinor,
-              });
-              return {
-                id: r.tier.id,
-                name: r.tier.name,
-                slug: r.tier.slug,
-                priceMinor: tierPrice.effectivePriceMinor,
-                currency: tierPrice.effectiveCurrency,
-                formattedPrice: tierPrice.formattedPrice,
-                isRegionalOverride: tierPrice.isRegionalOverride,
-                durationDays: r.tier.durationDays,
-                ruleType: r.ruleType,
-                badgeText: r.tier.badgeText,
-                isUnlimited: r.tier.isUnlimited,
-              };
-            })
-        : activeTiers.map((t) => {
-            const tierPrice = resolveItemPriceForRegion({
-              pricingRegion: (user as any).pricingRegion,
-              basePriceMinor: t.priceMinor,
-              baseCurrency: t.currency,
-              pricePKRMinor: (t as any).pricePKRMinor,
-              priceINRMinor: (t as any).priceINRMinor,
-            });
-            return {
-              id: t.id,
-              name: t.name,
-              slug: t.slug,
-              priceMinor: tierPrice.effectivePriceMinor,
-              currency: tierPrice.effectiveCurrency,
-              formattedPrice: tierPrice.formattedPrice,
-              isRegionalOverride: tierPrice.isRegionalOverride,
-              durationDays: t.durationDays,
-              ruleType: "ALL_COURSES",
-              badgeText: t.badgeText,
-              isUnlimited: t.isUnlimited,
-            };
-          });
+    const membershipAccessOptions = (access.membershipOptions || []).map((mo) => ({
+      id: mo.tierId,
+      name: mo.tierName,
+      slug: mo.tierSlug,
+      priceMinor: mo.priceMinor,
+      currency: mo.currency,
+      formattedPrice: mo.formattedPrice,
+      isRegionalOverride: false,
+      durationDays: mo.durationDays,
+      ruleType: mo.relationship,
+      relationship: mo.relationship,
+      allowanceCost: mo.allowanceCost,
+      isCurrentTier: mo.isCurrentPlan,
+      badgeText: mo.badgeText,
+      isUnlimited: mo.accessMode === "ALL_PUBLISHED_COURSES_INCLUDED",
+    }));
 
     const progressPercentage =
       totalLectures > 0 ? Math.round((completedLectures / totalLectures) * 100) : 0;
@@ -282,12 +245,18 @@ export async function GET(
           isRegionalOverride: access.isRegionalOverride,
           accessDurationDays: course.accessDurationDays,
           isEnrolled,
+          isFree: access.isFree,
+          accessSource: access.accessSource,
+          accessExpiresAt: access.accessExpiresAt,
           access,
+          canonical: access.canonical,
+          membershipOptions: access.membershipOptions,
           membershipAccessOptions,
           canEnrollFree: access.canEnrollFree,
           canUseAllowance: access.canUseAllowance,
           canStartTrial: access.canStartTrial,
           canPurchase: access.canPurchase,
+          allowanceCost: access.allowanceCost,
           effectivePriceMinor: access.effectivePriceMinor,
           freeCoursesUsed: 0,
           freeCourseAllowance: access.allowanceRemaining,

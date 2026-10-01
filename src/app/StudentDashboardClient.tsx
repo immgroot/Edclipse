@@ -21,6 +21,7 @@ import { formatDuration, formatTime } from "@/lib/utils";
 import { formatMoney } from "@/lib/payments/regional";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { CourseCardSkeleton, DashboardHeroSkeleton } from "@/components/ui/Skeleton";
+import { MembershipChips } from "@/components/commerce/MembershipChips";
 
 function formatTrialDuration(val?: number, unit?: string, daysFallback?: number): string {
   if (val && unit) {
@@ -757,6 +758,14 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
                       <span>•</span>
                       <span>{formatDuration(course.totalDuration)}</span>
                     </div>
+
+                    {/* Truthful membership eligibility chips (omitted for free courses) */}
+                    {!course.isEnrolled && (
+                      <MembershipChips
+                        membershipOptions={(course as any).membershipOptions || (course as any).membershipAccessOptions}
+                        isFree={course.priceMinor === 0 || (course as any).isFree}
+                      />
+                    )}
                   </div>
 
                   {/* Progress & Actions */}

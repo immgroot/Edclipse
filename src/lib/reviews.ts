@@ -28,8 +28,8 @@ export async function submitCourseReview(
 ): Promise<ReviewResult> {
   const { courseId, userId, rating, title, content } = params;
 
-  if (rating < 1 || rating > 5) {
-    return { success: false, message: "Rating must be between 1 and 5." };
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return { success: false, message: "Rating must be an integer between 1 and 5." };
   }
 
   if (!content || content.trim().length < 10) {

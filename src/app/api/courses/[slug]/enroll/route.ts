@@ -15,6 +15,12 @@ export async function POST(
   }
 
   const { slug } = await params;
+  let body: { action?: string } = {};
+  try {
+    body = await req.json().catch(() => ({}));
+  } catch {
+    body = {};
+  }
 
   try {
     const course = await prisma.course.findUnique({
@@ -28,21 +34,27 @@ export async function POST(
       return NextResponse.json({ error: "Course not found" }, { status: 404 });
     }
 
-    // Authoritative access check
+    // Server-authoritative access check
     const access = await resolveCourseAccess(user.id, course.id, user.role);
 
+    // If already has access from an active entitlement, reject redundant enrollment
     if (access.hasAccess) {
       return NextResponse.json(
-        { error: "You already have active access to this course.", isEnrolled: true },
+        {
+          error: "You already have active access to this course.",
+          isEnrolled: true,
+          accessSource: access.accessSource,
+          expiresAt: access.accessExpiresAt,
+        },
         { status: 400 }
       );
     }
 
     const now = new Date();
 
-    // 1. FREE COURSE ENROLLMENT (Direct 1-click free enrollment)
-    // Works for any active user, even if their subscription expired!
-    if (access.canEnrollFree) {
+    // 1. FREE COURSE ENROLLMENT (Permanent, 1-click free enrollment)
+    // Works for any user regardless of subscription state. Free courses remain truly free.
+    if (access.canEnrollFree && (!body.action || body.action === "enroll_free")) {
       const enrollment = await prisma.enrollment.upsert({
         where: {
           userId_courseId: {
@@ -59,6 +71,7 @@ export async function POST(
           isUnlimited: true,
           status: "ACTIVE",
           consumesFreeSlot: false,
+          allowanceCost: 0,
           notes: "Public free course enrollment",
         },
         update: {
@@ -68,6 +81,7 @@ export async function POST(
           isUnlimited: true,
           status: "ACTIVE",
           consumesFreeSlot: false,
+          allowanceCost: 0,
           notes: "Public free course enrollment (re-activated)",
         },
       });
@@ -89,9 +103,17 @@ export async function POST(
       });
     }
 
-    // 2. TIER INCLUDED ENROLLMENT (e.g. Unlimited pass or tier-specific inclusion rule)
-    if (access.isIncludedInMembership) {
+    // 2. DIRECT MEMBERSHIP INCLUSION ENROLLMENT
+    // (Mode 2 All-Access or Mode 1 direct inclusion rule — does NOT consume allowance)
+    if (access.isIncludedInMembership && (!body.action || body.action === "enroll_membership")) {
       const subState = await resolveUserSubscription(user.id);
+      if (!subState.hasActiveMembership || !subState.expiresAt) {
+        return NextResponse.json(
+          { error: "Active membership required for tier-included access." },
+          { status: 400 }
+        );
+      }
+
       const enrollment = await prisma.enrollment.upsert({
         where: {
           userId_courseId: {
@@ -132,57 +154,118 @@ export async function POST(
       });
     }
 
-    // 3. MEMBERSHIP ALLOWANCE ENROLLMENT
-    if (access.canUseAllowance) {
-      const subState = await resolveUserSubscription(user.id);
+    // 3. MEMBERSHIP ALLOWANCE REDEMPTION (Atomically consumes allowance credits)
+    if (access.canUseAllowance && (!body.action || body.action === "redeem_allowance")) {
       const neededCost = access.allowanceCost > 0 ? access.allowanceCost : 1;
-      if (!subState.allowance.isUnlimited && subState.allowance.remaining < neededCost) {
-        return NextResponse.json(
-          {
-            error: `Insufficient membership course credits. This course costs ${neededCost} credit${neededCost > 1 ? "s" : ""}, but you only have ${subState.allowance.remaining} remaining.`,
-          },
-          { status: 400 }
-        );
-      }
 
-      const enrollment = await prisma.enrollment.upsert({
-        where: {
-          userId_courseId: {
+      // Execute within an atomic transaction to eliminate race conditions and double-spending
+      const transactionResult = await prisma.$transaction(async (tx) => {
+        // Explicit pessimistic row-level lock on User to prevent concurrent double-redemptions
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+
+        // Fetch the user's authoritative active subscription period
+        const activeSub = await tx.subscriptionPeriod.findFirst({
+          where: {
+            userId: user.id,
+            status: "ACTIVE",
+            expiresAt: { gt: now },
+          },
+          orderBy: { expiresAt: "desc" },
+          include: { tier: true, offer: true },
+        });
+
+        if (!activeSub) {
+          throw new Error("No active membership found to redeem allowance.");
+        }
+
+        const tierAccessMode = activeSub.tier?.accessMode || "SELECTED_COURSE_RULES";
+        const isUnlimited = activeSub.tier?.isUnlimited || false;
+
+        // In Mode 2 (All Courses Included), courses should not consume allowance
+        if (tierAccessMode === "ALL_PUBLISHED_COURSES_INCLUDED") {
+          throw new Error("Your membership includes all courses directly; no allowance needed.");
+        }
+
+        // Calculate used allowance within the transaction
+        const activeEnrollments = await tx.enrollment.findMany({
+          where: {
+            userId: user.id,
+            consumesFreeSlot: true,
+            status: "ACTIVE",
+            OR: [
+              { subscriptionPeriodId: activeSub.id },
+              { grantedAt: { gte: activeSub.startedAt, lte: activeSub.expiresAt } },
+            ],
+          },
+          select: { allowanceCost: true },
+        });
+
+        const usedCount = activeEnrollments.reduce((sum, enr) => sum + (enr.allowanceCost || 1), 0);
+        const totalAllowance = isUnlimited
+          ? 999
+          : activeSub.totalAllowanceSnapshot || activeSub.tier?.courseAllowance || 3;
+        const remaining = isUnlimited ? 999 : Math.max(0, totalAllowance - usedCount);
+
+        if (!isUnlimited && remaining < neededCost) {
+          throw new Error(
+            `Insufficient membership course credits. This course costs ${neededCost} credit${
+              neededCost > 1 ? "s" : ""
+            }, but you only have ${remaining} remaining.`
+          );
+        }
+
+        // Upsert enrollment record
+        const enrollment = await tx.enrollment.upsert({
+          where: {
+            userId_courseId: {
+              userId: user.id,
+              courseId: course.id,
+            },
+          },
+          create: {
             userId: user.id,
             courseId: course.id,
+            enrollmentType: "FREE_ALLOWANCE",
+            grantedAt: now,
+            expiresAt: activeSub.expiresAt,
+            isUnlimited: isUnlimited,
+            status: "ACTIVE",
+            consumesFreeSlot: true,
+            allowanceCost: neededCost,
+            subscriptionPeriodId: activeSub.id,
+            notes: `Allowance course (cost: ${neededCost}) under ${
+              activeSub.tierNameSnapshot || activeSub.tier?.name || "Membership"
+            }`,
           },
-        },
-        create: {
-          userId: user.id,
-          courseId: course.id,
-          enrollmentType: "FREE_ALLOWANCE",
-          grantedAt: now,
-          expiresAt: subState.expiresAt,
-          isUnlimited: subState.membershipType === "UNLIMITED",
-          status: "ACTIVE",
-          consumesFreeSlot: true,
-          allowanceCost: neededCost,
-          subscriptionPeriodId: subState.subscriptionId,
-          notes: `Allowance course (cost: ${neededCost}) under ${
-            subState.tierName || subState.offerName || "Membership"
-          }`,
-        },
-        update: {
-          enrollmentType: "FREE_ALLOWANCE",
-          grantedAt: now,
-          expiresAt: subState.expiresAt,
-          isUnlimited: subState.membershipType === "UNLIMITED",
-          status: "ACTIVE",
-          consumesFreeSlot: true,
-          allowanceCost: neededCost,
-          subscriptionPeriodId: subState.subscriptionId,
-          notes: `Allowance course (cost: ${neededCost}) under ${
-            subState.tierName || subState.offerName || "Membership"
-          }`,
-        },
+          update: {
+            enrollmentType: "FREE_ALLOWANCE",
+            grantedAt: now,
+            expiresAt: activeSub.expiresAt,
+            isUnlimited: isUnlimited,
+            status: "ACTIVE",
+            consumesFreeSlot: true,
+            allowanceCost: neededCost,
+            subscriptionPeriodId: activeSub.id,
+            notes: `Allowance course (cost: ${neededCost}) under ${
+              activeSub.tierNameSnapshot || activeSub.tier?.name || "Membership"
+            }`,
+          },
+        });
+
+        // Atomically sync User table allowance count
+        const newRemaining = isUnlimited ? 999 : Math.max(0, remaining - neededCost);
+        await tx.user.update({
+          where: { id: user.id },
+          data: {
+            freeCourseAllowance: newRemaining,
+            membershipExpiresAt: activeSub.expiresAt,
+          },
+        });
+
+        return { enrollment, remaining: newRemaining, neededCost, activeSub };
       });
 
-      // Synchronize User table allowance column
+      // Synchronize in background if necessary
       await syncUserMembership(user.id);
 
       await createAuditLog({
@@ -192,17 +275,19 @@ export async function POST(
         metadata: {
           courseTitle: course.title,
           consumesFreeSlot: true,
-          allowanceCost: neededCost,
-          subscriptionPeriodId: subState.subscriptionId,
-          freeSlotsUsedNow: subState.allowance.used + neededCost,
-          freeSlotsTotal: subState.allowance.total,
+          allowanceCost: transactionResult.neededCost,
+          subscriptionPeriodId: transactionResult.activeSub.id,
+          freeSlotsRemaining: transactionResult.remaining,
         },
       });
 
       return NextResponse.json({
         success: true,
-        message: `Enrolled using membership course allowance (${neededCost} credit${neededCost > 1 ? "s" : ""})!`,
-        enrollment,
+        message: `Enrolled using membership course allowance (${transactionResult.neededCost} credit${
+          transactionResult.neededCost > 1 ? "s" : ""
+        })!`,
+        enrollment: transactionResult.enrollment,
+        allowanceRemaining: transactionResult.remaining,
       });
     }
 
@@ -217,8 +302,11 @@ export async function POST(
       },
       { status: 403 }
     );
-  } catch (err) {
+  } catch (err: any) {
     console.error("Enrollment error:", err);
-    return NextResponse.json({ error: "Failed to enroll in course." }, { status: 500 });
+    return NextResponse.json(
+      { error: err?.message || "Failed to enroll in course." },
+      { status: 500 }
+    );
   }
 }

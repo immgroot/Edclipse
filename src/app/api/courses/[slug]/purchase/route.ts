@@ -98,6 +98,8 @@ export async function POST(
           userId: user.id,
           courseId: course.id,
           amountMinor: effectivePrice,
+          purchasePriceSnapshot: effectivePrice,
+          durationDaysSnapshot: durationDays,
           currency: priceRes.effectiveCurrency,
           pricingRegion: priceRes.region,
           regionalRuleSnapshot: priceRes.ruleApplied,

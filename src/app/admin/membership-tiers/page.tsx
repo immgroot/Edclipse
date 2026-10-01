@@ -118,18 +118,51 @@ export default function AdminMembershipTiersPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
+  const [customComparisonRows, setCustomComparisonRows] = useState<any[]>([]);
+  const [isSavingComparison, setIsSavingComparison] = useState(false);
+  const [comparisonNotice, setComparisonNotice] = useState<string | null>(null);
+
   const loadTiers = async () => {
     try {
       setIsLoading(true);
-      const res = await fetch("/api/membership/tiers", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
+      const [tiersRes, compRes] = await Promise.all([
+        fetch("/api/membership/tiers", { cache: "no-store" }),
+        fetch("/api/admin/membership-comparison", { cache: "no-store" }).catch(() => null),
+      ]);
+      if (tiersRes.ok) {
+        const data = await tiersRes.json();
         setTiers(data.tiers || []);
       }
+      if (compRes && compRes.ok) {
+        const compData = await compRes.json();
+        setCustomComparisonRows(compData.customRows || []);
+      }
     } catch (err) {
-      console.error("Failed to load tiers:", err);
+      console.error("Failed to load tiers or comparison data:", err);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleSaveComparison = async () => {
+    setIsSavingComparison(true);
+    setComparisonNotice(null);
+    try {
+      const res = await fetch("/api/admin/membership-comparison", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rows: customComparisonRows }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setComparisonNotice(`Error: ${data.error || "Failed to save comparison rows"}`);
+      } else {
+        setComparisonNotice("Comparison matrix rows saved successfully.");
+      }
+    } catch {
+      setComparisonNotice("Network error while saving comparison rows.");
+    } finally {
+      setIsSavingComparison(false);
     }
   };
 
@@ -400,6 +433,142 @@ export default function AdminMembershipTiersPage() {
         </div>
       )}
 
+      {/* Plan Comparison Table Builder */}
+      <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-mono text-violet-400 uppercase tracking-wider mb-1">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Public Storefront Merchandising</span>
+            </div>
+            <h2 className="text-lg font-bold text-white">Membership Comparison Builder</h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Customize the feature rows displayed on the public /subscribe plan comparison table. Factual rows (Access Mode, Allowance, Duration, Price) are derived automatically.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                const newRow = {
+                  id: `custom_${Date.now()}`,
+                  featureName: "New Feature",
+                  freeTierValue: "—",
+                  tierValues: {},
+                };
+                setCustomComparisonRows([...customComparisonRows, newRow]);
+              }}
+              className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-violet-400" />
+              <span>Add Feature Row</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSaveComparison}
+              disabled={isSavingComparison}
+              className="px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer"
+            >
+              {isSavingComparison ? (
+                <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              ) : (
+                <Check className="w-3.5 h-3.5" />
+              )}
+              <span>Save Comparison Table</span>
+            </button>
+          </div>
+        </div>
+
+        {comparisonNotice && (
+          <div className="p-3 rounded-xl bg-violet-950/40 border border-violet-700/40 text-violet-300 text-xs flex items-center justify-between">
+            <span>{comparisonNotice}</span>
+            <button onClick={() => setComparisonNotice(null)} className="underline text-[11px]">Dismiss</button>
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs text-zinc-300">
+            <thead>
+              <tr className="border-b border-zinc-800 text-zinc-400 uppercase font-mono text-[11px]">
+                <th className="py-2.5 px-3 min-w-[180px]">Feature Name</th>
+                <th className="py-2.5 px-3 min-w-[140px]">Free Tier Value</th>
+                {tiers.map((t) => (
+                  <th key={t.id} className="py-2.5 px-3 min-w-[150px] text-zinc-300">
+                    {t.name}
+                  </th>
+                ))}
+                <th className="py-2.5 px-3 w-16 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-800/60 font-sans">
+              {customComparisonRows.map((row, idx) => (
+                <tr key={row.id || idx} className="hover:bg-zinc-800/10 transition-colors">
+                  <td className="py-2 px-3">
+                    <input
+                      type="text"
+                      value={row.featureName}
+                      onChange={(e) => {
+                        const updated = [...customComparisonRows];
+                        updated[idx].featureName = e.target.value;
+                        setCustomComparisonRows(updated);
+                      }}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-xs text-white focus:border-violet-500 font-medium"
+                    />
+                  </td>
+                  <td className="py-2 px-3">
+                    <input
+                      type="text"
+                      value={row.freeTierValue}
+                      onChange={(e) => {
+                        const updated = [...customComparisonRows];
+                        updated[idx].freeTierValue = e.target.value;
+                        setCustomComparisonRows(updated);
+                      }}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-xs text-zinc-300 focus:border-violet-500"
+                    />
+                  </td>
+                  {tiers.map((t) => (
+                    <td key={t.id} className="py-2 px-3">
+                      <input
+                        type="text"
+                        value={
+                          row.tierValues?.[t.id] ??
+                          row.tierValues?.[t.slug] ??
+                          row.tierValues?.[t.slug.toLowerCase()] ??
+                          "Included"
+                        }
+                        onChange={(e) => {
+                          const updated = [...customComparisonRows];
+                          if (!updated[idx].tierValues) updated[idx].tierValues = {};
+                          updated[idx].tierValues[t.id] = e.target.value;
+                          setCustomComparisonRows(updated);
+                        }}
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-xs text-zinc-300 focus:border-violet-500"
+                      />
+                    </td>
+                  ))}
+                  <td className="py-2 px-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = customComparisonRows.filter((_, i) => i !== idx);
+                        setCustomComparisonRows(updated);
+                      }}
+                      className="p-1.5 rounded-lg bg-zinc-800 hover:bg-rose-950/40 text-zinc-400 hover:text-rose-400 border border-zinc-700 transition-colors"
+                      title="Delete row"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       {/* Modal: Create or Edit Plan */}
       <Modal
         isOpen={isModalOpen}
@@ -504,17 +673,17 @@ export default function AdminMembershipTiersPage() {
                 {
                   value: "SELECTED_COURSE_RULES",
                   title: "1. Selected Courses (Rule-Based)",
-                  desc: "Access is defined per course in the course editor or access matrix. (Supports monthly course credits).",
+                  desc: "Membership access is determined per-course through CourseAccessRule / Access Matrix. Fail-closed: missing rule = NO membership access. Rules can configure Direct Included (no allowance spent) or Allowance Eligible (costs allowance credits).",
                 },
                 {
                   value: "ALL_PUBLISHED_COURSES_INCLUDED",
-                  title: "2. All Published Courses Included (All-Access Pass)",
-                  desc: "Subscribers automatically get instant access to every published course on the platform without spending credits.",
+                  title: "2. All Published Courses Included (Elite / All-Access Pass)",
+                  desc: "Subscribers automatically get instant direct access to all published courses while active. NO allowance credits are spent. Allowance count is not consumed.",
                 },
                 {
                   value: "UNLIMITED_ALLOWANCE",
-                  title: "3. Credit-Based / Unlimited Selection",
-                  desc: "Course allowance determines how many eligible courses students can unlock from the curriculum catalog.",
+                  title: "3. Credit-Based Catalog Selection (Allowance Redemption)",
+                  desc: "Subscribers can unlock ANY published course from the catalog by spending allowance credits. NOT FREE: Each course costs allowance credits. Fail-safe: Once allowance is exhausted, courses require purchase or upgrade.",
                 },
               ].map((opt) => (
                 <div

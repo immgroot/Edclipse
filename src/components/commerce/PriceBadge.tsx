@@ -12,6 +12,7 @@ export interface PriceBadgeProps {
   originalFormattedPrice?: string;
   isEnrolled?: boolean;
   isIncludedInMembership?: boolean;
+  membershipTierName?: string | null;
   isFree?: boolean;
   size?: "sm" | "md" | "lg";
   className?: string;
@@ -26,24 +27,25 @@ export function PriceBadge({
   originalFormattedPrice,
   isEnrolled = false,
   isIncludedInMembership = false,
+  membershipTierName,
   isFree = false,
-  size = "md",
+  size = "sm",
   className = "",
   showIcon = false,
 }: PriceBadgeProps) {
   // 1. Enrolled State
   if (isEnrolled) {
     const sizeClasses = {
-      sm: "text-xs px-2 py-0.5 gap-1",
+      sm: "text-[11px] px-2 py-0.5 gap-1",
       md: "text-xs px-2.5 py-1 gap-1.5 font-medium",
       lg: "text-sm px-3.5 py-1.5 gap-2 font-semibold",
     }[size];
 
     return (
       <span
-        className={`inline-flex items-center rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-xs dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-600/30 ${sizeClasses} ${className}`}
+        className={`inline-flex items-center rounded-full bg-emerald-950/60 text-emerald-300 border border-emerald-600/30 font-medium ${sizeClasses} ${className}`}
       >
-        <CheckCircle2 className={size === "lg" ? "w-4 h-4 text-emerald-600 dark:text-emerald-400" : "w-3 h-3 text-emerald-600 dark:text-emerald-400"} />
+        <CheckCircle2 className={size === "lg" ? "w-4 h-4 text-emerald-400" : "w-3 h-3 text-emerald-400"} />
         <span>Enrolled</span>
       </span>
     );
@@ -52,17 +54,17 @@ export function PriceBadge({
   // 2. Included in Membership State
   if (isIncludedInMembership) {
     const sizeClasses = {
-      sm: "text-xs px-2 py-0.5 gap-1",
+      sm: "text-[11px] px-2 py-0.5 gap-1",
       md: "text-xs px-2.5 py-1 gap-1.5 font-medium",
       lg: "text-sm px-3.5 py-1.5 gap-2 font-semibold",
     }[size];
 
     return (
       <span
-        className={`inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 shadow-xs dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-600/30 ${sizeClasses} ${className}`}
+        className={`inline-flex items-center rounded-full bg-violet-950/50 text-violet-300 border border-violet-600/30 ${sizeClasses} ${className}`}
       >
-        <Sparkles className={size === "lg" ? "w-4 h-4 text-indigo-600 dark:text-indigo-400" : "w-3 h-3 text-indigo-600 dark:text-indigo-400"} />
-        <span>Included with Pro</span>
+        <Sparkles className={size === "lg" ? "w-4 h-4 text-violet-400" : "w-3 h-3 text-violet-400"} />
+        <span>{membershipTierName ? `Included with ${membershipTierName}` : "Included with Membership"}</span>
       </span>
     );
   }
@@ -73,21 +75,21 @@ export function PriceBadge({
 
   if (effectiveFree) {
     const sizeClasses = {
-      sm: "text-xs px-2 py-0.5",
-      md: "text-xs px-2.5 py-1 font-semibold",
-      lg: "text-sm px-3.5 py-1.5 font-bold",
+      sm: "text-[11px] px-2 py-0.5 font-semibold",
+      md: "text-xs px-2.5 py-0.5 font-semibold",
+      lg: "text-sm px-3 py-1 font-bold",
     }[size];
 
     return (
       <span
-        className={`inline-flex items-center rounded-full bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30 ${sizeClasses} ${className}`}
+        className={`inline-flex items-center rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 ${sizeClasses} ${className}`}
       >
         Free
       </span>
     );
   }
 
-  // 4. Standard Paid State with Optional Discount Strikethrough
+  // 4. Standard Paid State (Subordinate sizing to not overpower membership chips)
   const displayPrice = formattedPrice || formatRegionalPrice(numericPrice, currency);
   const displayOriginalPrice =
     originalFormattedPrice ||
@@ -96,24 +98,24 @@ export function PriceBadge({
       : null);
 
   const containerSizes = {
-    sm: "text-xs px-2 py-0.5 gap-1 font-semibold",
-    md: "text-sm px-2.5 py-1 gap-1.5 font-bold",
-    lg: "text-base px-3.5 py-1.5 gap-2 font-bold",
+    sm: "text-[11px] px-2 py-0.5 gap-1 font-medium",
+    md: "text-xs px-2.5 py-0.5 gap-1.5 font-semibold",
+    lg: "text-sm px-3 py-1 gap-2 font-bold",
   }[size];
 
   return (
     <div
-      className={`inline-flex items-center rounded-lg bg-zinc-50 border border-zinc-200 text-zinc-900 shadow-xs transition-colors dark:bg-zinc-900/90 dark:border-zinc-700/80 dark:text-zinc-100 dark:shadow-[0_0_12px_rgba(139,92,246,0.12)] ${containerSizes} ${className}`}
+      className={`inline-flex items-center rounded-md bg-zinc-900 border border-zinc-800 text-zinc-300 transition-colors ${containerSizes} ${className}`}
     >
-      {showIcon && <Tag className={size === "lg" ? "w-4 h-4 text-violet-600 dark:text-violet-400" : "w-3 h-3 text-violet-600 dark:text-violet-400"} />}
+      {showIcon && <Tag className={size === "lg" ? "w-3.5 h-3.5 text-zinc-400" : "w-3 h-3 text-zinc-400"} />}
 
       {displayOriginalPrice && (
-        <span className="text-zinc-400 dark:text-zinc-500 line-through text-xs font-normal mr-0.5">
+        <span className="text-zinc-500 line-through text-[10px] font-normal mr-0.5">
           {displayOriginalPrice}
         </span>
       )}
 
-      <span className="tracking-tight text-zinc-900 dark:text-white">
+      <span className="font-mono tracking-tight text-zinc-200">
         {displayPrice}
       </span>
     </div>

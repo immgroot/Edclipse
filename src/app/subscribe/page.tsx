@@ -104,6 +104,24 @@ export default function SubscribePage() {
   const [walletCurrency, setWalletCurrency] = useState<string | null>(null);
   const [siteSettings, setSiteSettings] = useState<SiteSettingsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [comparisonMatrix, setComparisonMatrix] = useState<{
+    columns: Array<{
+      id: string;
+      name: string;
+      slug: string;
+      isFreeTier: boolean;
+      accessMode?: string;
+      isCurrentPlan?: boolean;
+      priceFormatted?: string;
+    }>;
+    rows: Array<{
+      id: string;
+      featureName: string;
+      isFactual: boolean;
+      freeTierValue: string;
+      tierValues: Record<string, string>;
+    }>;
+  } | null>(null);
 
   // Purchasing states
   const [isPurchasingTier, setIsPurchasingTier] = useState<string | null>(null);
@@ -113,11 +131,12 @@ export default function SubscribePage() {
 
   const loadData = async () => {
     try {
-      const [meRes, tiersRes, walletRes, settingsRes] = await Promise.all([
+      const [meRes, tiersRes, walletRes, settingsRes, compRes] = await Promise.all([
         fetch("/api/auth/me", { cache: "no-store" }),
         fetch("/api/membership/tiers", { cache: "no-store" }),
         fetch("/api/wallet", { cache: "no-store" }),
         fetch("/api/settings/public", { cache: "no-store" }),
+        fetch("/api/membership-comparison", { cache: "no-store" }).catch(() => null),
       ]);
 
       if (meRes.ok) {
@@ -141,6 +160,13 @@ export default function SubscribePage() {
       if (settingsRes.ok) {
         const settingsJson = await settingsRes.json();
         setSiteSettings(settingsJson.settings || null);
+      }
+
+      if (compRes && compRes.ok) {
+        const compJson = await compRes.json();
+        if (compJson.matrix) {
+          setComparisonMatrix(compJson.matrix);
+        }
       }
     } catch (err) {
       console.error("Failed to load subscription data:", err);
@@ -553,13 +579,20 @@ export default function SubscribePage() {
           )}
         </div>
 
-        {/* Feature Comparison Matrix */}
+        {/* Dynamic Feature Comparison Matrix */}
         <div className="p-8 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-6">
-          <div>
-            <h3 className="text-xl font-bold text-white">Compare Membership Plans</h3>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Side-by-side feature comparison across Free Tier and paid access options.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-xl font-bold text-white">Compare Membership Plans</h3>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Side-by-side feature comparison across Free Tier and active paid access options.
+              </p>
+            </div>
+            {user?.membership?.isActive && (
+              <span className="self-start sm:self-auto text-xs font-mono px-3 py-1 rounded-full bg-violet-950/60 text-violet-300 border border-violet-700/40">
+                Current: {user.activeSubscription?.offerName || user.membership.type}
+              </span>
+            )}
           </div>
 
           <div className="overflow-x-auto">
@@ -567,55 +600,74 @@ export default function SubscribePage() {
               <thead>
                 <tr className="border-b border-zinc-800 text-zinc-400 uppercase font-mono text-[11px]">
                   <th className="py-3 px-4">Feature</th>
-                  <th className="py-3 px-4">Free Tier</th>
-                  <th className="py-3 px-4">Standard Pass</th>
-                  <th className="py-3 px-4 text-violet-400 font-bold">Pro Pass</th>
-                  <th className="py-3 px-4 text-emerald-400 font-bold">Unlimited Pass</th>
+                  {(comparisonMatrix?.columns || [
+                    { id: "free", name: "Free Tier", isFreeTier: true, priceFormatted: "Free" },
+                    ...tiers.map((t) => ({ id: t.id, name: t.name, isFreeTier: false, priceFormatted: t.formattedPrice }))
+                  ]).map((col) => {
+                    const isUserCurrent = Boolean(
+                      (col.isFreeTier && !user?.membership?.isActive) ||
+                      (user?.activeSubscription && (col.id === user.activeSubscription.id || col.name === user.activeSubscription.offerName))
+                    );
+
+                    return (
+                      <th
+                        key={col.id}
+                        className={`py-3 px-4 font-bold ${
+                          col.isFreeTier
+                            ? "text-zinc-400"
+                            : isUserCurrent
+                            ? "text-violet-300 bg-violet-950/20"
+                            : "text-white"
+                        }`}
+                      >
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span>{col.name}</span>
+                            {isUserCurrent && (
+                              <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-violet-600/30 text-violet-200 border border-violet-500/40 uppercase">
+                                Current
+                              </span>
+                            )}
+                          </div>
+                          {col.priceFormatted && (
+                            <span className="text-[10px] font-normal text-zinc-400 font-mono">
+                              {col.priceFormatted}
+                            </span>
+                          )}
+                        </div>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800/60 font-sans">
-                <tr>
-                  <td className="py-3 px-4 font-medium text-white">Course Allowance</td>
-                  <td className="py-3 px-4 text-zinc-500">Free courses only</td>
-                  <td className="py-3 px-4 font-mono font-bold text-white">3 Courses</td>
-                  <td className="py-3 px-4 font-mono font-bold text-violet-300">5 Courses</td>
-                  <td className="py-3 px-4 font-mono font-bold text-emerald-400">All Courses (Unlimited)</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium text-white">Access Duration</td>
-                  <td className="py-3 px-4 text-zinc-500">Ongoing</td>
-                  <td className="py-3 px-4">30 Days</td>
-                  <td className="py-3 px-4 text-violet-300 font-semibold">45 Days</td>
-                  <td className="py-3 px-4 text-emerald-400 font-semibold">90 Days</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium text-white">Streaming CDN Quality</td>
-                  <td className="py-3 px-4">Standard (720p)</td>
-                  <td className="py-3 px-4">Bunny Stream 1080p Full HD</td>
-                  <td className="py-3 px-4">Bunny Stream 1080p Full HD</td>
-                  <td className="py-3 px-4">Bunny Stream 1080p Full HD</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium text-white">Concurrent Devices</td>
-                  <td className="py-3 px-4">1 Device</td>
-                  <td className="py-3 px-4">1 Device</td>
-                  <td className="py-3 px-4 text-violet-300 font-semibold">2 Devices</td>
-                  <td className="py-3 px-4 text-emerald-400 font-semibold">2 Devices</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium text-white">Lecture Notes & Bookmarks</td>
-                  <td className="py-3 px-4 text-emerald-400">Included</td>
-                  <td className="py-3 px-4 text-emerald-400">Included</td>
-                  <td className="py-3 px-4 text-emerald-400">Included</td>
-                  <td className="py-3 px-4 text-emerald-400">Included</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium text-white">Student Support Priority</td>
-                  <td className="py-3 px-4 text-zinc-500">Community</td>
-                  <td className="py-3 px-4">Standard</td>
-                  <td className="py-3 px-4 text-violet-300 font-semibold">Priority Live Chat</td>
-                  <td className="py-3 px-4 text-emerald-400 font-semibold">VIP 24/7 Priority</td>
-                </tr>
+                {(comparisonMatrix?.rows || []).map((row) => (
+                  <tr key={row.id} className="hover:bg-zinc-800/20 transition-colors">
+                    <td className="py-3 px-4 font-medium text-white">
+                      {row.featureName}
+                    </td>
+                    {(comparisonMatrix?.columns || []).map((col) => {
+                      const val = col.isFreeTier
+                        ? row.freeTierValue
+                        : row.tierValues[col.id] || "Included";
+                      const isUserCurrent = Boolean(
+                        (col.isFreeTier && !user?.membership?.isActive) ||
+                        (user?.activeSubscription && (col.id === user.activeSubscription.id || col.name === user.activeSubscription.offerName))
+                      );
+
+                      return (
+                        <td
+                          key={col.id}
+                          className={`py-3 px-4 ${
+                            isUserCurrent ? "bg-violet-950/10 font-semibold text-violet-200" : ""
+                          }`}
+                        >
+                          {val}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

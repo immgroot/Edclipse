@@ -153,7 +153,7 @@ export function CourseOverviewClient({
     }
   };
 
-  const handleEnroll = async () => {
+  const handleEnroll = async (action?: "enroll_free" | "enroll_membership" | "redeem_allowance") => {
     setIsEnrolling(true);
     setEnrollError("");
     setEnrollSuccess("");
@@ -161,6 +161,8 @@ export function CourseOverviewClient({
     try {
       const res = await fetch(`/api/courses/${slug}/enroll`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -168,7 +170,7 @@ export function CourseOverviewClient({
         setIsEnrolling(false);
         return;
       }
-      setEnrollSuccess("Enrolled successfully! Loading course...");
+      setEnrollSuccess(data.message || "Enrolled successfully! Loading course...");
       setTimeout(() => {
         window.location.reload();
       }, 800);
@@ -386,27 +388,33 @@ export function CourseOverviewClient({
               {course.isEnrolled ? (
                 <>
                   <div className={`flex items-center justify-between text-xs font-semibold px-3 py-1.5 rounded-lg border ${
-                    (course as any).isTrialActive
+                    (course as any).isTrialActive || (course as any).accessSource === "TRIAL"
                       ? "text-amber-300 bg-amber-500/10 border-amber-500/20"
                       : "text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
                   }`}>
                     <span className="flex items-center gap-1.5">
-                      {(course as any).isTrialActive ? (
+                      {(course as any).isTrialActive || (course as any).accessSource === "TRIAL" ? (
                         <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                       ) : (
                         <CheckCircle2 className="w-3.5 h-3.5" />
                       )}
                       <span>
-                        {(course as any).isTrialActive
+                        {(course as any).isTrialActive || (course as any).accessSource === "TRIAL"
                           ? `${formatTrialDuration((course as any).trialDurationValue, (course as any).trialDurationUnit, (course as any).trialDurationDays)} Trial Active`
+                          : (course as any).accessSource === "FREE" || course.entitlement?.enrollmentType === "FREE_COURSE"
+                          ? "Free Course Access"
+                          : (course as any).accessSource === "PURCHASE" || course.entitlement?.enrollmentType === "PAID"
+                          ? "Purchased Course"
+                          : (course as any).accessSource === "MEMBERSHIP_ALLOWANCE" || course.entitlement?.enrollmentType === "FREE_ALLOWANCE"
+                          ? "Membership Allowance Redeemed"
                           : "Enrolled"}
                       </span>
                     </span>
                     <span className="font-mono text-[11px] text-zinc-400">
-                      {course.entitlement?.isUnlimited
-                        ? "Unlimited Access"
-                        : course.entitlement?.expiresAt
-                        ? `Valid until ${new Date(course.entitlement.expiresAt).toLocaleDateString()}`
+                      {course.entitlement?.isUnlimited || (course as any).accessSource === "FREE"
+                        ? "Lifetime Access"
+                        : course.entitlement?.expiresAt || (course as any).accessExpiresAt
+                        ? `Valid until ${new Date(course.entitlement?.expiresAt || (course as any).accessExpiresAt).toLocaleDateString()}`
                         : "Active"}
                     </span>
                   </div>
@@ -437,22 +445,25 @@ export function CourseOverviewClient({
                   )}
                 </>
               ) : (
-                <div className="space-y-3">
-                  <div className="p-3 bg-zinc-900/90 border border-zinc-800 rounded-xl space-y-1.5">
+                <div className="space-y-4">
+                  {/* Access Duration & Regional Price */}
+                  <div className="p-3 bg-zinc-900/90 border border-zinc-800 rounded-xl space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-zinc-400">Access Duration</span>
                       <span className="text-xs font-semibold text-zinc-200">
-                        {course.accessDurationDays || 90} Days
+                        {(course as any).isFree || course.priceMinor === 0
+                          ? "Lifetime (Free Course)"
+                          : `${course.accessDurationDays || 90} Days`}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-zinc-400">Price</span>
+                      <span className="text-xs text-zinc-400">Individual Price</span>
                       <PriceBadge
                         priceMinor={course.priceMinor}
                         currency={course.currency}
                         formattedPrice={(course as any).formattedPrice}
                         isEnrolled={course.isEnrolled}
-                        isFree={course.priceMinor === 0}
+                        isFree={(course as any).isFree || course.priceMinor === 0}
                         size="md"
                       />
                     </div>
@@ -472,150 +483,242 @@ export function CourseOverviewClient({
                     </div>
                   )}
 
-                  {/* Free Allowance or Free Course Enrollment Button */}
-                  {(course.priceMinor === 0 || course.canEnrollFree) && (
-                    <button
-                      type="button"
-                      onClick={handleEnroll}
-                      disabled={isEnrolling || isPurchasingWithWallet}
-                      className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] disabled:opacity-50 text-white font-semibold text-sm rounded-xl shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      {isEnrolling ? (
-                        <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      ) : (
-                        <>
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>
-                            {course.priceMinor === 0
-                              ? "Enroll Free"
-                              : "Enroll with Membership Allowance"}
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  )}
-
-                  {/* OR divider if Free + Trial or Paid */}
-                  {(course.priceMinor === 0 || course.canEnrollFree) && ((course as any).trialEligible || (course.priceMinor ?? 0) > 0) && (
-                    <div className="relative flex py-1 items-center">
-                      <div className="flex-grow border-t border-zinc-800" />
-                      <span className="flex-shrink mx-3 text-[10px] uppercase font-mono tracking-wider text-zinc-500">OR</span>
-                      <div className="flex-grow border-t border-zinc-800" />
-                    </div>
-                  )}
-
-                  {/* Dynamic Free Trial Option */}
-                  {(course as any).trialEligible && (
-                    <>
+                  {/* 1. FREE COURSE ENROLLMENT (Case A) */}
+                  {((course as any).isFree || course.priceMinor === 0 || course.canEnrollFree) && (
+                    <div className="space-y-1.5">
                       <button
                         type="button"
-                        onClick={handleActivateTrial}
-                        disabled={isActivatingTrial || isEnrolling || isPurchasingWithWallet}
-                        className="w-full py-2.5 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-[0.98] disabled:opacity-50 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        onClick={() => handleEnroll("enroll_free")}
+                        disabled={isEnrolling || isPurchasingWithWallet}
+                        className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] disabled:opacity-50 text-white font-semibold text-sm rounded-xl shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
                       >
-                        {isActivatingTrial ? (
-                          <span className="w-3.5 h-3.5 border-2 border-zinc-950/30 border-t-zinc-950 rounded-full animate-spin" />
+                        {isEnrolling ? (
+                          <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                         ) : (
                           <>
-                            <Sparkles className="w-3.5 h-3.5 text-zinc-950 fill-current" />
-                            <span>
-                              Start {formatTrialDuration((course as any).trialDurationValue, (course as any).trialDurationUnit, (course as any).trialDurationDays)} Free Trial
-                            </span>
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>Enroll Free</span>
                           </>
                         )}
                       </button>
-
-                      {(course.priceMinor ?? 0) > 0 && (
-                        <div className="relative flex py-1 items-center">
-                          <div className="flex-grow border-t border-zinc-800" />
-                          <span className="flex-shrink mx-3 text-[10px] uppercase font-mono tracking-wider text-zinc-500">OR</span>
-                          <div className="flex-grow border-t border-zinc-800" />
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {/* Quick Purchase with Wallet Balance Option */}
-                  {(course.priceMinor ?? 0) > 0 && (
-                    <div className="space-y-1.5 pt-1">
-                      {walletBalanceMinor !== null && walletBalanceMinor >= (course.priceMinor ?? 0) ? (
-                        <button
-                          type="button"
-                          onClick={handlePurchaseWithWallet}
-                          disabled={isPurchasingWithWallet || isEnrolling}
-                          className="w-full py-2.5 px-3 bg-violet-600 hover:bg-violet-500 active:scale-[0.98] disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-                        >
-                          {isPurchasingWithWallet ? (
-                            <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                          ) : (
-                            <>
-                              <Wallet className="w-3.5 h-3.5 text-white" />
-                              <span>
-                                Quick Purchase ({(course as any).formattedPrice || formatMoney({ amountMinor: course.priceMinor ?? 0, currency: course.currency })})
-                              </span>
-                            </>
-                          )}
-                        </button>
-                      ) : !course.canEnrollFree ? (
-                        <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-center space-y-2">
-                          <p className="font-semibold text-zinc-200">Paid Course</p>
-                          <p className="text-zinc-400 text-[11px]">
-                            Allowance exhausted. Wallet balance:{" "}
-                            <span className="font-mono text-amber-400">
-                              {formatMoney({ amountMinor: walletBalanceMinor || 0, currency: course.currency, showFree: false })}
-                            </span>
-                            {walletBalanceMinor !== null && (
-                              <span>
-                                {" "}
-                                (Need{" "}
-                                {formatMoney({
-                                  amountMinor: Math.max(0, (course.priceMinor || 0) - (walletBalanceMinor || 0)),
-                                  currency: course.currency,
-                                  showFree: false,
-                                })}{" "}
-                                more)
-                              </span>
-                            )}
-                          </p>
-                          <Link
-                            href="/wallet"
-                            className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-semibold transition-colors cursor-pointer"
-                          >
-                            <CreditCard className="w-3.5 h-3.5 text-zinc-400" />
-                            <span>Top Up Wallet Balance</span>
-                          </Link>
-                        </div>
-                      ) : null}
+                      <p className="text-[11px] text-zinc-500 text-center font-mono">
+                        Free public access • No membership required
+                      </p>
                     </div>
                   )}
 
-                  {/* Membership & Access Pass Options */}
-                  {(course as any).membershipAccessOptions && (course as any).membershipAccessOptions.length > 0 && (
-                    <div className="p-3 bg-zinc-900/60 border border-zinc-800/80 rounded-xl space-y-2">
+                  {/* 2. DIRECT MEMBERSHIP INCLUSION (Case B: Mode 2 All-Access or Mode 1 Direct Included) */}
+                  {!((course as any).isFree || course.priceMinor === 0) &&
+                    ((course as any).access?.isIncludedInMembership ||
+                      (course as any).canonical?.access?.source === "MEMBERSHIP_DIRECT" ||
+                      (course as any).canonical?.access?.source === "MEMBERSHIP_ALL_ACCESS") && (
+                    <div className="p-3.5 rounded-xl bg-violet-950/40 border border-violet-700/50 space-y-2.5">
+                      <div className="flex items-center gap-2 text-violet-300 text-xs font-semibold">
+                        <Sparkles className="w-4 h-4 text-violet-400" />
+                        <span>Included with Your Membership</span>
+                      </div>
+                      <p className="text-xs text-zinc-400">
+                        This course is fully unlocked by your active plan at no additional cost.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleEnroll("enroll_membership")}
+                        disabled={isEnrolling}
+                        className="w-full py-2.5 px-3 bg-violet-600 hover:bg-violet-500 active:scale-[0.98] disabled:opacity-50 text-white font-semibold text-xs rounded-lg shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        {isEnrolling ? (
+                          <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        ) : (
+                          <>
+                            <Play className="w-3.5 h-3.5 fill-current" />
+                            <span>Start Course (Included in Plan)</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* 3. MEMBERSHIP ALLOWANCE REDEMPTION (Case C: Mode 1 Allowance-Eligible or Mode 3 Credit Selection) */}
+                  {!((course as any).isFree || course.priceMinor === 0) &&
+                    !((course as any).access?.isIncludedInMembership) &&
+                    course.canUseAllowance && (
+                    <div className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-zinc-300 font-semibold flex items-center gap-1.5">
+                          <Layers className="w-3.5 h-3.5 text-violet-400" />
+                          <span>Membership Course Credits</span>
+                        </span>
+                        <span className="font-mono text-zinc-400 text-[11px]">
+                          Cost: <strong className="text-white font-bold">{(course as any).allowanceCost || 1} Credit</strong>
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px] text-zinc-400 border-t border-zinc-800/80 pt-2">
+                        <span>Remaining Allowance:</span>
+                        <span className="font-mono font-bold text-emerald-400">
+                          {course.freeCourseAllowance ?? 0} Credit{(course.freeCourseAllowance ?? 0) === 1 ? "" : "s"}
+                        </span>
+                      </div>
+
+                      {(course.freeCourseAllowance ?? 0) >= ((course as any).allowanceCost || 1) ? (
+                        <button
+                          type="button"
+                          onClick={() => handleEnroll("redeem_allowance")}
+                          disabled={isEnrolling}
+                          className="w-full py-2.5 px-3 bg-violet-600 hover:bg-violet-500 active:scale-[0.98] disabled:opacity-50 text-white font-bold text-xs rounded-lg shadow-md shadow-violet-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          {isEnrolling ? (
+                            <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          ) : (
+                            <>
+                              <Layers className="w-3.5 h-3.5" />
+                              <span>Use {(course as any).allowanceCost || 1} Allowance Credit{((course as any).allowanceCost || 1) > 1 ? "s" : ""}</span>
+                            </>
+                          )}
+                        </button>
+                      ) : (
+                        <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-300 text-center">
+                          Insufficient course credits remaining this period.
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 4. PURCHASE & TRIAL OPTIONS (Side-by-side row) */}
+                  {!((course as any).isFree || (course.priceMinor ?? 0) <= 0) && (
+                    <div className="space-y-2 pt-1 border-t border-zinc-800/80">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {/* Buy Course Button / Wallet */}
+                        {walletBalanceMinor !== null && walletBalanceMinor >= (course.priceMinor ?? 0) ? (
+                          <button
+                            type="button"
+                            onClick={handlePurchaseWithWallet}
+                            disabled={isPurchasingWithWallet || isEnrolling}
+                            className="w-full py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 active:scale-[0.98] disabled:opacity-50 text-white font-bold text-xs rounded-xl border border-zinc-700 shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            {isPurchasingWithWallet ? (
+                              <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            ) : (
+                              <>
+                                <Wallet className="w-3.5 h-3.5 text-zinc-300" />
+                                <span>Buy Course</span>
+                              </>
+                            )}
+                          </button>
+                        ) : (
+                          <Link
+                            href="/wallet"
+                            className="w-full py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 active:scale-[0.98] text-white font-bold text-xs rounded-xl border border-zinc-700 shadow-sm transition-all flex items-center justify-center gap-1.5 text-center cursor-pointer"
+                          >
+                            <CreditCard className="w-3.5 h-3.5 text-zinc-300" />
+                            <span>Buy Course</span>
+                          </Link>
+                        )}
+
+                        {/* Distinct Free Trial Button */}
+                        {(course as any).trialEligible ? (
+                          <button
+                            type="button"
+                            onClick={handleActivateTrial}
+                            disabled={isActivatingTrial || isEnrolling || isPurchasingWithWallet}
+                            className="w-full py-2.5 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-[0.98] disabled:opacity-50 text-zinc-950 font-bold text-xs rounded-xl shadow-md shadow-amber-500/10 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            {isActivatingTrial ? (
+                              <span className="w-3.5 h-3.5 border-2 border-zinc-950/30 border-t-zinc-950 rounded-full animate-spin" />
+                            ) : (
+                              <>
+                                <Sparkles className="w-3.5 h-3.5 text-zinc-950 fill-current" />
+                                <span>Start {formatTrialDuration((course as any).trialDurationValue, (course as any).trialDurationUnit, (course as any).trialDurationDays)} Trial</span>
+                              </>
+                            )}
+                          </button>
+                        ) : (
+                          <div className="py-2 px-3 text-center text-[11px] text-zinc-500 bg-zinc-900/60 rounded-xl border border-zinc-800/80 flex items-center justify-center">
+                            {(course as any).trialUsed ? "Trial Already Used" : "Trial Not Available"}
+                          </div>
+                        )}
+                      </div>
+
+                      {walletBalanceMinor !== null && walletBalanceMinor < (course.priceMinor ?? 0) && (
+                        <p className="text-[11px] text-zinc-500 text-center font-mono">
+                          Wallet balance: {formatMoney({ amountMinor: walletBalanceMinor || 0, currency: course.currency })} (Need {formatMoney({ amountMinor: Math.max(0, (course.priceMinor || 0) - (walletBalanceMinor || 0)), currency: course.currency })} more)
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 5. MEMBERSHIP TIERS UNLOCK OPTIONS */}
+                  {!((course as any).isFree || course.priceMinor === 0) &&
+                    ((course as any).membershipOptions || (course as any).membershipAccessOptions)?.length > 0 && (
+                    <div className="p-3.5 bg-zinc-900/60 border border-zinc-800/80 rounded-xl space-y-2.5">
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-semibold text-zinc-300 flex items-center gap-1.5">
-                          <Sparkles className="w-3 h-3 text-violet-400" />
-                          <span>Included in Membership Passes</span>
+                          <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+                          <span>Unlock with Membership</span>
                         </span>
-                        <Link href="/subscribe" className="text-[10px] text-violet-400 hover:text-violet-300">
-                          All Plans &rarr;
+                        <Link href="/subscribe" className="text-[10px] text-violet-400 hover:text-violet-300 font-semibold">
+                          Compare Plans &rarr;
                         </Link>
                       </div>
-                      <div className="space-y-1">
-                        {(course as any).membershipAccessOptions.slice(0, 3).map((opt: any) => (
-                          <div key={opt.id} className="flex items-center justify-between p-1.5 rounded-lg bg-zinc-950/80 border border-zinc-800/80 text-[11px]">
-                            <div>
-                              <p className="font-semibold text-zinc-200">{opt.name}</p>
-                              <p className="text-[9px] text-zinc-500 font-mono">{opt.durationDays} Days</p>
-                            </div>
-                            <Link
-                              href="/subscribe"
-                              className="px-2 py-0.5 rounded bg-violet-600/20 hover:bg-violet-600/30 text-violet-300 border border-violet-500/30 text-[10px] font-semibold transition-colors"
+
+                      <div className="space-y-1.5">
+                        {((course as any).membershipOptions || (course as any).membershipAccessOptions).map((opt: any) => {
+                          const slug = (opt.tierSlug || opt.slug || opt.name || "").toLowerCase();
+                          let icon = "🟣";
+                          if (opt.accessMode === "ALL_PUBLISHED_COURSES_INCLUDED" || slug.includes("elite") || slug.includes("unlimited")) {
+                            icon = "👑";
+                          } else if (opt.accessMode === "UNLIMITED_ALLOWANCE" || slug.includes("plus") || slug.includes("pro")) {
+                            icon = "💎";
+                          }
+
+                          let accessLabel = "Included";
+                          if (opt.relationship === "ALL_ACCESS" || opt.accessMode === "ALL_PUBLISHED_COURSES_INCLUDED") {
+                            accessLabel = "All-Access";
+                          } else if (opt.relationship === "ALLOWANCE_ELIGIBLE" || (opt.accessMode === "UNLIMITED_ALLOWANCE" && opt.relationship !== "NOT_INCLUDED")) {
+                            accessLabel = `${opt.allowanceCost || 1} Credit${(opt.allowanceCost || 1) > 1 ? "s" : ""}`;
+                          } else if (opt.relationship === "NOT_INCLUDED") {
+                            accessLabel = "Not Included";
+                          } else if (opt.relationship === "DIRECT_INCLUDED") {
+                            accessLabel = "Included";
+                          }
+
+                          const isCurrent = opt.isCurrentPlan || opt.isCurrentTier || opt.relationship === "CURRENT_PLAN";
+
+                          return (
+                            <div
+                              key={opt.tierId || opt.id}
+                              className={`flex items-center justify-between p-2 rounded-lg text-xs border ${
+                                isCurrent
+                                  ? "bg-violet-950/30 border-violet-600/40"
+                                  : "bg-zinc-950/80 border-zinc-800/80"
+                              }`}
                             >
-                              {opt.formattedPrice || formatRegionalPrice(opt.priceMinor, opt.currency)}
-                            </Link>
-                          </div>
-                        ))}
+                              <div className="flex items-center gap-1.5">
+                                <span>{icon}</span>
+                                <div>
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-semibold text-zinc-200">{opt.tierName || opt.name}</span>
+                                    {isCurrent && (
+                                      <span className="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-violet-600/20 text-violet-300 border border-violet-500/30">
+                                        Your Plan
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-[10px] text-zinc-500 font-mono">
+                                    {accessLabel}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <Link
+                                href="/subscribe"
+                                className="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-[10px] font-semibold transition-colors"
+                              >
+                                {opt.formattedPrice || (opt.priceMinor ? formatRegionalPrice(opt.priceMinor, opt.currency) : "View")}
+                              </Link>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -855,9 +958,9 @@ export function CourseOverviewClient({
               {/* Star Distribution Bars */}
               <div className="md:col-span-2 space-y-2 justify-center flex flex-col px-2">
                 {[5, 4, 3, 2, 1].map((stars) => {
-                  const count = reviewsData?.ratingDistribution[stars] || 0;
-                  const total = reviewsData?.totalReviews || 1;
-                  const pct = Math.round((count / total) * 100);
+                  const count = reviewsData?.ratingDistribution?.[stars] || 0;
+                  const total = reviewsData?.totalReviews || 0;
+                  const pct = total > 0 ? Math.round((count / total) * 100) : 0;
 
                   return (
                     <div key={stars} className="flex items-center gap-3 text-xs">
@@ -868,11 +971,11 @@ export function CourseOverviewClient({
                       <div className="flex-1 h-2 rounded-full bg-zinc-800 overflow-hidden">
                         <div
                           className="h-full bg-amber-400 rounded-full transition-all"
-                          style={{ width: `${reviewsData?.totalReviews ? pct : stars === 5 ? 100 : 0}%` }}
+                          style={{ width: `${pct}%` }}
                         />
                       </div>
                       <span className="w-10 text-right font-mono text-zinc-500 text-[11px] shrink-0">
-                        {reviewsData?.totalReviews ? `${pct}%` : stars === 5 ? "100%" : "0%"}
+                        {`${pct}%`}
                       </span>
                     </div>
                   );

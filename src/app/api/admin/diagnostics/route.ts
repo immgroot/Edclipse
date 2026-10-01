@@ -52,6 +52,9 @@ export async function POST(req: Request) {
         user: targetUser,
         course: targetCourse,
         access,
+        canonical: access.canonical,
+        accessSource: access.accessSource,
+        accessExpiresAt: access.accessExpiresAt,
         blockingReasons: access.hasAccess ? [] : [access.reason],
       });
     }

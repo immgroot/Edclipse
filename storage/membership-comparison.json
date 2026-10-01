@@ -1,0 +1,12 @@
+[
+  {
+    "id": "feature_ai_review",
+    "featureName": "AI Code Review",
+    "freeTierValue": "—",
+    "tierValues": {
+      "tier_core": "10 Reviews/mo",
+      "tier_plus": "50 Reviews/mo",
+      "tier_elite": "Unlimited Reviews"
+    }
+  }
+]

@@ -40,6 +40,7 @@ services:
       - .env.production
     volumes:
       - /var/lib/GeoIP:/usr/share/GeoIP:ro
+      - storage_data:/app/storage
     environment:
       - NODE_ENV=production
       - PORT=3000
@@ -110,6 +111,8 @@ volumes:
     name: edclipse_caddy_data
   caddy_config:
     name: edclipse_caddy_config
+  storage_data:
+    name: edclipse_storage_data
 
 networks:
   edclipse-public:

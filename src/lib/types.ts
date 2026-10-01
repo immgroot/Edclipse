@@ -92,6 +92,14 @@ export interface CourseData {
   accessDurationDays?: number;
   isEnrolled?: boolean;
   canEnrollFree?: boolean;
+  canUseAllowance?: boolean;
+  canStartTrial?: boolean;
+  canPurchase?: boolean;
+  allowanceCost?: number;
+  accessSource?: string | null;
+  accessExpiresAt?: string | Date | null;
+  membershipOptions?: any[];
+  membershipAccessOptions?: any[];
   freeCoursesUsed?: number;
   freeCourseAllowance?: number;
   isUnlimitedFreeCourses?: boolean;

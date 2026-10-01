@@ -28,6 +28,7 @@ import { SessionUser } from "@/lib/types";
 import { formatDuration } from "@/lib/utils";
 import { HomepageConfig, HeroSlide, SkillCategory, SKILL_CATEGORIES } from "@/lib/homepage-config";
 import { PriceBadge } from "@/components/commerce/PriceBadge";
+import { MembershipChips } from "@/components/commerce/MembershipChips";
 
 interface CourseItem {
   id: string;
@@ -573,6 +574,14 @@ export function DiscoveryStorefront({
                           <span>{formatDuration(course.totalDuration)}</span>
                         </div>
                       </div>
+
+                      {/* Truthful membership eligibility chips (omitted for free courses) */}
+                      {!course.isEnrolled && (
+                        <MembershipChips
+                          membershipOptions={(course as any).membershipOptions || (course as any).membershipAccessOptions}
+                          isFree={course.priceMinor === 0 || (course as any).isFree}
+                        />
+                      )}
 
                       <div className="flex items-center justify-between pt-1">
                         <PriceBadge

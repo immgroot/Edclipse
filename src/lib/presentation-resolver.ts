@@ -49,6 +49,8 @@ export interface CoursePresentation {
     primaryActionLabel: string;
     primaryActionUrl: string;
     unlockOptions: UnlockOption[];
+    membershipOptions?: any[];
+    canonical?: any;
   };
 
   // Social Proof & Metadata
@@ -204,15 +206,18 @@ export async function resolveCoursePresentation(
   }
 
   // 6. Aggregate Reviews / Rating
-  let ratingAvg = 4.9; // Platform default baseline
+  let ratingAvg = 0.0;
   let reviewCount = 0;
 
   if (course.reviews && Array.isArray(course.reviews) && course.reviews.length > 0) {
     const published = course.reviews.filter((r: any) => r.status === "PUBLISHED");
-    if (published.length > 0) {
-      const sum = published.reduce((acc: number, r: any) => acc + (r.rating || 5), 0);
-      ratingAvg = Number((sum / published.length).toFixed(1));
-      reviewCount = published.length;
+    const validRatings = published.filter(
+      (r: any) => typeof r.rating === "number" && Number.isInteger(r.rating) && r.rating >= 1 && r.rating <= 5
+    );
+    if (validRatings.length > 0) {
+      const sum = validRatings.reduce((acc: number, r: any) => acc + r.rating, 0);
+      ratingAvg = Number((sum / validRatings.length).toFixed(1));
+      reviewCount = validRatings.length;
     }
   }
 
@@ -292,6 +297,8 @@ export async function resolveCoursePresentation(
       primaryActionLabel,
       primaryActionUrl,
       unlockOptions: resolvedAccess.unlockOptions,
+      membershipOptions: resolvedAccess.membershipOptions,
+      canonical: resolvedAccess.canonical,
     },
 
     rating: {

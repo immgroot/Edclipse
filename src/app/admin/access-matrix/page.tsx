@@ -519,19 +519,45 @@ export default function AccessMatrixPage() {
                   {tiers.map((t) => {
                     const rule = getRule(c.id, t.id);
                     const isAllIncludedMode = t.accessMode === "ALL_PUBLISHED_COURSES_INCLUDED";
+                    const isCreditBasedMode = t.accessMode === "UNLIMITED_ALLOWANCE";
+                    const isFreeCourse = c.priceMinor === 0;
 
                     return (
                       <td key={t.id} className="p-2.5">
-                        {isAllIncludedMode ? (
+                        {isFreeCourse ? (
+                          <div className="p-2.5 rounded-lg bg-emerald-950/20 border border-emerald-500/30 text-center space-y-1">
+                            <div className="text-[11px] font-mono font-bold text-emerald-400 flex items-center justify-center gap-1">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Public Free Course</span>
+                            </div>
+                            <span className="text-[10px] text-zinc-500 block">No credits or fees required</span>
+                            <div className="pt-1 border-t border-emerald-500/20 text-[10px] text-emerald-300 font-mono">
+                              <span>Student sees: </span>
+                              <span className="font-bold underline">[ Enroll Free ]</span>
+                            </div>
+                          </div>
+                        ) : isAllIncludedMode ? (
                           <div className="p-2.5 rounded-lg bg-emerald-950/20 border border-emerald-500/30 text-center space-y-1">
                             <div className="text-[11px] font-mono font-bold text-emerald-400 flex items-center justify-center gap-1">
                               <Check className="w-3.5 h-3.5" />
                               <span>Direct Access Unlocked</span>
                             </div>
-                            <span className="text-[10px] text-zinc-500 block">Tier policy override</span>
+                            <span className="text-[10px] text-zinc-500 block">All-Access Pass policy override</span>
                             <div className="pt-1 border-t border-emerald-500/20 text-[10px] text-emerald-300 font-mono">
                               <span>Student sees: </span>
                               <span className="font-bold underline">[ Watch Now ]</span>
+                            </div>
+                          </div>
+                        ) : isCreditBasedMode ? (
+                          <div className="p-2.5 rounded-lg bg-violet-950/20 border border-violet-500/30 text-center space-y-1">
+                            <div className="text-[11px] font-mono font-bold text-violet-400 flex items-center justify-center gap-1">
+                              <Coins className="w-3.5 h-3.5" />
+                              <span>Catalog Allowance Eligible</span>
+                            </div>
+                            <span className="text-[10px] text-zinc-500 block">Mode 3: Any course costs 1 credit</span>
+                            <div className="pt-1 border-t border-violet-500/20 text-[10px] text-violet-300 font-mono">
+                              <span>Student sees: </span>
+                              <span className="font-bold underline">[ Use 1 Credit ]</span>
                             </div>
                           </div>
                         ) : (
@@ -608,18 +634,14 @@ export default function AccessMatrixPage() {
                                     ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                                     : rule.isAllowanceEligible
                                     ? "bg-violet-500/10 text-violet-400 border border-violet-500/20"
-                                    : c.priceMinor > 0
-                                    ? "bg-zinc-800 text-zinc-300"
-                                    : "bg-rose-950/40 text-rose-400 border border-rose-900/30"
+                                    : "bg-zinc-800 text-zinc-300"
                                 }`}
                               >
                                 {rule.isIncluded
                                   ? "[ Watch Now ]"
                                   : rule.isAllowanceEligible
-                                  ? "[ Use 1 Credit ]"
-                                  : c.priceMinor > 0
-                                  ? `[ Buy ${formatMoney({ amountMinor: c.priceMinor, currency: c.currency || "USD" })} ]`
-                                  : "[ Excluded ]"}
+                                  ? `[ Use ${rule.allowanceCost || 1} Credit${(rule.allowanceCost || 1) > 1 ? "s" : ""} ]`
+                                  : `[ Buy ${formatMoney({ amountMinor: c.priceMinor, currency: c.currency || "USD" })} ]`}
                               </span>
                             </div>
                           </div>
