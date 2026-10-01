@@ -20,13 +20,20 @@ export interface PurchaseOfferResult {
   };
 }
 
+export interface PurchaseConfirmationOptions {
+  expectedPriceMinor?: number;
+  expectedDurationDays?: number;
+  expectedAllowance?: number;
+}
+
 /**
  * Server-authoritative purchase validation and atomic execution for
  * subscribing to an Offer using stored Edclipse Wallet balance.
  */
 export async function purchaseOfferWithWallet(
   userId: string,
-  offerId: string
+  offerId: string,
+  options?: PurchaseConfirmationOptions
 ): Promise<PurchaseOfferResult> {
   const now = new Date();
 
@@ -164,9 +171,77 @@ export async function purchaseOfferWithWallet(
   const totalAllowance = offer.baseAllowance + offer.bonusAllowance;
   const receiptNumber = generateOrderNumber("EDC-PAY");
 
+  // Stale Quote Protection
+  if (typeof options?.expectedPriceMinor === "number" && options.expectedPriceMinor !== requiredMinor) {
+    return {
+      success: false,
+      code: "STALE_QUOTE",
+      error: "Offer price has changed since review. Please review the updated price before confirming.",
+      requiredMinor,
+      currentBalanceMinor: user.walletBalanceMinor,
+    };
+  }
+
+  if (typeof options?.expectedDurationDays === "number" && options.expectedDurationDays !== durationDays) {
+    return {
+      success: false,
+      code: "STALE_QUOTE",
+      error: "Offer duration terms have changed since review. Please review before confirming.",
+      requiredMinor,
+      currentBalanceMinor: user.walletBalanceMinor,
+    };
+  }
+
+  if (typeof options?.expectedAllowance === "number" && options.expectedAllowance !== totalAllowance) {
+    return {
+      success: false,
+      code: "STALE_QUOTE",
+      error: "Offer course allowance terms have changed since review. Please review before confirming.",
+      requiredMinor,
+      currentBalanceMinor: user.walletBalanceMinor,
+    };
+  }
+
   // 9. Atomic Transaction
   return await prisma.$transaction(
     async (tx) => {
+      // Explicit pessimistic row-level lock on User to prevent concurrent double-subscription
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+
+      // Strict Anti-Stacking Rule: Re-verify active subscription under lock
+      const lockedActiveSub = await tx.subscriptionPeriod.findFirst({
+        where: {
+          userId: user.id,
+          status: "ACTIVE",
+          expiresAt: { gt: now },
+        },
+      });
+
+      if (lockedActiveSub) {
+        throw new Error("ACTIVE_SUBSCRIPTION_EXISTS");
+      }
+
+      // Re-verify Per-User Limit under lock
+      if (offer.perUserLimit) {
+        const lockedUserRedemptions = await tx.subscriptionPeriod.count({
+          where: { userId: user.id, offerId: offer.id },
+        });
+        if (lockedUserRedemptions >= offer.perUserLimit) {
+          throw new Error("USER_LIMIT_REACHED");
+        }
+      }
+
+      // Re-verify Max Global Redemptions under lock
+      if (offer.maxRedemptions) {
+        const lockedOffer = await tx.offer.findUnique({
+          where: { id: offer.id },
+          select: { redemptionCount: true, maxRedemptions: true },
+        });
+        if (lockedOffer && lockedOffer.maxRedemptions && lockedOffer.redemptionCount >= lockedOffer.maxRedemptions) {
+          throw new Error("OFFER_SOLD_OUT");
+        }
+      }
+
       // Re-verify wallet with non-negative check
       if (requiredMinor > 0) {
         const refreshedUser = await tx.user.findUnique({
@@ -326,6 +401,27 @@ export async function purchaseOfferWithWallet(
       maxWait: 15000,
     }
   ).catch((err) => {
+    if (err.message === "ACTIVE_SUBSCRIPTION_EXISTS") {
+      return {
+        success: false,
+        code: "ACTIVE_SUBSCRIPTION_EXISTS",
+        error: "An active membership subscription already exists. Early renewal or stacking is not permitted.",
+      };
+    }
+    if (err.message === "USER_LIMIT_REACHED") {
+      return {
+        success: false,
+        code: "USER_LIMIT_REACHED",
+        error: "You have reached the maximum allowed activations for this offer.",
+      };
+    }
+    if (err.message === "OFFER_SOLD_OUT") {
+      return {
+        success: false,
+        code: "OFFER_SOLD_OUT",
+        error: "This promotion has reached its maximum global redemption limit.",
+      };
+    }
     if (err.message === "INSUFFICIENT_FUNDS_RACE") {
       return {
         success: false,
@@ -367,7 +463,8 @@ export interface PurchaseTierResult {
  */
 export async function purchaseTierWithWallet(
   userId: string,
-  tierId: string
+  tierId: string,
+  options?: PurchaseConfirmationOptions
 ): Promise<PurchaseTierResult> {
   const now = new Date();
 
@@ -452,8 +549,55 @@ export async function purchaseTierWithWallet(
   const totalAllowance = tier.isUnlimited ? 999 : tier.courseAllowance;
   const receiptNumber = generateOrderNumber("EDC-MEM");
 
+  // Stale Quote Protection
+  if (typeof options?.expectedPriceMinor === "number" && options.expectedPriceMinor !== requiredMinor) {
+    return {
+      success: false,
+      code: "STALE_QUOTE",
+      error: "Membership pricing has changed since review. Please review the updated price before confirming.",
+      requiredMinor,
+      currentBalanceMinor: user.walletBalanceMinor,
+    };
+  }
+
+  if (typeof options?.expectedDurationDays === "number" && options.expectedDurationDays !== durationDays) {
+    return {
+      success: false,
+      code: "STALE_QUOTE",
+      error: "Membership duration terms have changed since review. Please review the updated terms before confirming.",
+      requiredMinor,
+      currentBalanceMinor: user.walletBalanceMinor,
+    };
+  }
+
+  if (typeof options?.expectedAllowance === "number" && options.expectedAllowance !== totalAllowance) {
+    return {
+      success: false,
+      code: "STALE_QUOTE",
+      error: "Membership course allowance terms have changed since review. Please review the updated terms before confirming.",
+      requiredMinor,
+      currentBalanceMinor: user.walletBalanceMinor,
+    };
+  }
+
   return await prisma.$transaction(
     async (tx) => {
+      // Explicit pessimistic row-level lock on User to prevent concurrent double-subscription
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+
+      // Strict Anti-Stacking Rule: Re-verify active subscription under lock
+      const lockedActiveSub = await tx.subscriptionPeriod.findFirst({
+        where: {
+          userId: user.id,
+          status: "ACTIVE",
+          expiresAt: { gt: now },
+        },
+      });
+
+      if (lockedActiveSub) {
+        throw new Error("ACTIVE_SUBSCRIPTION_EXISTS");
+      }
+
       // Re-verify wallet balance in transaction
       if (requiredMinor > 0) {
         const refreshedUser = await tx.user.findUnique({
@@ -581,6 +725,13 @@ export async function purchaseTierWithWallet(
     },
     { timeout: 25000, maxWait: 15000 }
   ).catch((err) => {
+    if (err.message === "ACTIVE_SUBSCRIPTION_EXISTS") {
+      return {
+        success: false,
+        code: "ACTIVE_SUBSCRIPTION_EXISTS",
+        error: "An active membership subscription already exists. Early renewal or stacking is not permitted.",
+      };
+    }
     if (err.message === "INSUFFICIENT_FUNDS_RACE") {
       return {
         success: false,

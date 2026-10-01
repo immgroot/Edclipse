@@ -1,11 +1,15 @@
 "use client";
 
 import React from "react";
+import { getTierPresentation } from "@/lib/tier-presentation";
 
 export interface MembershipOptionChip {
   tierId: string;
   tierName: string;
   tierSlug: string;
+  icon?: string | null;
+  color?: string | null;
+  chipClasses?: string | null;
   accessMode?: string;
   relationship: "CURRENT_PLAN" | "DIRECT_INCLUDED" | "ALLOWANCE_ELIGIBLE" | "ALL_ACCESS" | "NOT_INCLUDED" | string;
   allowanceCost?: number;
@@ -43,26 +47,15 @@ export function MembershipChips({
   return (
     <div className={`flex flex-wrap items-center gap-1.5 ${className}`}>
       {eligibleTiers.map((tier) => {
-        const slug = (tier.tierSlug || tier.tierName || "").toLowerCase();
-        let icon = "🟣";
-        let tierColorClasses = "bg-purple-950/40 text-purple-300 border-purple-800/40";
-
-        if (
-          tier.accessMode === "ALL_PUBLISHED_COURSES_INCLUDED" ||
-          tier.relationship === "ALL_ACCESS" ||
-          slug.includes("elite") ||
-          slug.includes("unlimited")
-        ) {
-          icon = "👑";
-          tierColorClasses = "bg-amber-950/40 text-amber-300 border-amber-800/40";
-        } else if (
-          tier.accessMode === "UNLIMITED_ALLOWANCE" ||
-          slug.includes("plus") ||
-          slug.includes("pro")
-        ) {
-          icon = "💎";
-          tierColorClasses = "bg-sky-950/40 text-sky-300 border-sky-800/40";
-        }
+        const presentation = getTierPresentation({
+          tierName: tier.tierName,
+          tierSlug: tier.tierSlug,
+          icon: tier.icon,
+          color: tier.color,
+          chipClasses: tier.chipClasses,
+          accessMode: tier.accessMode,
+          relationship: tier.relationship,
+        });
 
         let accessText = "Included";
         if (tier.relationship === "ALL_ACCESS") {
@@ -75,11 +68,11 @@ export function MembershipChips({
         return (
           <span
             key={tier.tierId}
-            title={`${tier.tierName}: ${accessText}`}
-            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono border backdrop-blur-xs transition-colors ${tierColorClasses}`}
+            title={`${presentation.cleanName}: ${accessText}`}
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono border backdrop-blur-xs transition-colors ${presentation.chipClasses}`}
           >
-            <span>{icon}</span>
-            <span className="font-semibold">{tier.tierName}:</span>
+            <span>{presentation.icon}</span>
+            <span className="font-semibold">{presentation.cleanName}:</span>
             <span>{accessText}</span>
           </span>
         );

@@ -145,8 +145,18 @@ export async function POST(
         ? await prisma.course.findUnique({ where: { id: payment.courseId } })
         : null;
 
-      const durationDays = course?.accessDurationDays || 90;
-      const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+      const snapshottedDuration = payment.durationDaysSnapshot;
+      const configuredDuration = course?.accessDurationDays;
+      const effectiveDuration =
+        typeof snapshottedDuration === "number"
+          ? snapshottedDuration
+          : typeof configuredDuration === "number"
+          ? configuredDuration
+          : null;
+
+      const isLifetime = !effectiveDuration || effectiveDuration <= 0;
+      const durationDays = isLifetime ? null : effectiveDuration;
+      const expiresAt = isLifetime ? null : new Date(now.getTime() + durationDays! * 24 * 60 * 60 * 1000);
 
       const courseResult = await prisma.$transaction(async (tx) => {
         // 1. Mark payment verified
@@ -156,6 +166,7 @@ export async function POST(
             status: "VERIFIED",
             verifiedAt: now,
             verifiedByAdminId: admin.id,
+            durationDaysSnapshot: payment.durationDaysSnapshot ?? durationDays,
             externalReference: externalReference !== undefined ? String(externalReference).trim() : payment.externalReference,
             notes: notes ? `${payment.notes ? payment.notes + " | " : ""}${String(notes).trim()}` : payment.notes,
           },
@@ -177,7 +188,7 @@ export async function POST(
               enrollmentType: "PAID",
               grantedAt: now,
               expiresAt,
-              isUnlimited: false,
+              isUnlimited: isLifetime,
               status: "ACTIVE",
               consumesFreeSlot: false,
               paymentId: payment.id,
@@ -187,7 +198,7 @@ export async function POST(
               enrollmentType: "PAID",
               grantedAt: now,
               expiresAt,
-              isUnlimited: false,
+              isUnlimited: isLifetime,
               status: "ACTIVE",
               consumesFreeSlot: false,
               paymentId: payment.id,

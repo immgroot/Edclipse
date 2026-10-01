@@ -29,6 +29,8 @@ import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/lib/payments/regional";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
+import { ConfirmModal } from "@/components/commerce/ConfirmModal";
+import { getTierPresentation } from "@/lib/tier-presentation";
 
 interface SessionUser {
   id: string;
@@ -125,6 +127,7 @@ export default function SubscribePage() {
 
   // Purchasing states
   const [isPurchasingTier, setIsPurchasingTier] = useState<string | null>(null);
+  const [confirmingTier, setConfirmingTier] = useState<MembershipTierOption | null>(null);
   const [orderConfirmation, setOrderConfirmation] = useState<any | null>(null);
   const [copiedOrderId, setCopiedOrderId] = useState(false);
   const [actionNotice, setActionNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -179,17 +182,7 @@ export default function SubscribePage() {
     loadData();
   }, []);
 
-  const handleSubscribeWithWallet = async (tier: MembershipTierOption) => {
-    if (!user) {
-      router.push(`/login?redirect=${encodeURIComponent("/subscribe")}`);
-      return;
-    }
-
-    if (walletBalanceMinor < tier.priceMinor) {
-      router.push(`/wallet?needed=${tier.priceMinor - walletBalanceMinor}&plan=${tier.slug}`);
-      return;
-    }
-
+  const executeSubscribeWithWallet = async (tier: MembershipTierOption) => {
     setIsPurchasingTier(tier.id);
     setActionNotice(null);
 
@@ -207,9 +200,11 @@ export default function SubscribePage() {
           type: "error",
           text: data.error || "Failed to complete subscription purchase.",
         });
+        setConfirmingTier(null);
         return;
       }
 
+      setConfirmingTier(null);
       // Success confirmation
       setOrderConfirmation({
         orderNumber: data.receiptNumber,
@@ -222,14 +217,29 @@ export default function SubscribePage() {
 
       // Refresh balances
       await loadData();
-    } catch (err) {
+    } catch {
       setActionNotice({
         type: "error",
         text: "Connection interrupted. Please verify your connection and try again.",
       });
+      setConfirmingTier(null);
     } finally {
       setIsPurchasingTier(null);
     }
+  };
+
+  const handleSubscribeWithWallet = (tier: MembershipTierOption) => {
+    if (!user) {
+      router.push(`/login?redirect=${encodeURIComponent("/subscribe")}`);
+      return;
+    }
+
+    if (walletBalanceMinor < tier.priceMinor) {
+      router.push(`/wallet?needed=${tier.priceMinor - walletBalanceMinor}&plan=${tier.slug}`);
+      return;
+    }
+
+    setConfirmingTier(tier);
   };
 
   const handleCopyOrderId = (orderNum: string) => {
@@ -479,9 +489,19 @@ export default function SubscribePage() {
 
                     <div className="space-y-5">
                       <div>
-                        <h3 className="text-xl font-bold text-white group-hover:text-violet-300 transition-colors">
-                          {tier.name}
-                        </h3>
+                        {(() => {
+                          const presentation = getTierPresentation({
+                            name: tier.name,
+                            slug: tier.slug,
+                            badgeText: tier.badgeText,
+                          });
+                          return (
+                            <h3 className="text-xl font-bold text-white group-hover:text-violet-300 transition-colors flex items-center gap-2">
+                              <span>{presentation.icon}</span>
+                              <span>{presentation.cleanName}</span>
+                            </h3>
+                          );
+                        })()}
                         <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed min-h-[36px]">
                           {tier.description || "Comprehensive access to technical curriculum tracks."}
                         </p>
@@ -815,6 +835,55 @@ export default function SubscribePage() {
             </button>
           </div>
         </Modal>
+      )}
+
+      {/* 5.0 Subscription Purchase Confirmation Modal */}
+      {confirmingTier && (
+        <ConfirmModal
+          isOpen={!!confirmingTier}
+          onClose={() => setConfirmingTier(null)}
+          onConfirm={() => executeSubscribeWithWallet(confirmingTier)}
+          title={`Activate Plan: ${getTierPresentation({ name: confirmingTier.name, slug: confirmingTier.slug }).cleanName}`}
+          badge={{ text: "Membership Subscription", variant: "violet" }}
+          description="Confirming will activate your access pass immediately. Edclipse memberships operate on fixed durations and never auto-renew."
+          details={[
+            {
+              label: "Membership Plan",
+              value: getTierPresentation({ name: confirmingTier.name, slug: confirmingTier.slug }).cleanName,
+            },
+            {
+              label: "Access Duration",
+              value: `${confirmingTier.durationDays} Days Active Access`,
+              highlight: true,
+            },
+            {
+              label: "Course Allowance",
+              value: confirmingTier.isUnlimited ? "Unlimited Course Access" : `${confirmingTier.courseAllowance} Course Credits Included`,
+              highlight: true,
+            },
+            {
+              label: "Plan Price",
+              value: confirmingTier.formattedPrice || formatMoney({ amountMinor: confirmingTier.priceMinor, currency: confirmingTier.currency }),
+              highlight: true,
+            },
+            {
+              label: "Wallet Balance (Before)",
+              value: formatMoney({ amountMinor: walletBalanceMinor, currency: confirmingTier.currency }),
+            },
+            {
+              label: "Wallet Balance (After)",
+              value: formatMoney({
+                amountMinor: Math.max(0, walletBalanceMinor - confirmingTier.priceMinor),
+                currency: confirmingTier.currency,
+              }),
+              highlight: true,
+            },
+          ]}
+          disclaimer="Your wallet balance will be debited immediately. At the end of the duration, your account transitions gracefully to Free Tier with progress and notes preserved."
+          confirmText="Confirm & Activate Plan"
+          cancelText="Cancel"
+          isLoading={isPurchasingTier === confirmingTier.id}
+        />
       )}
     </div>
   );

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { syncUserMembership } from "@/lib/subscription-resolver";
 
 export async function GET(
   req: Request,
@@ -46,10 +47,10 @@ export async function POST(
   const {
     courseId,
     grantType = "ADMIN_COMPLIMENTARY",
-    durationDays = 90,
+    durationDays,
     isUnlimited = false,
     customExpiresAt,
-    consumesFreeSlot = false, // Admin grants do NOT consume free slots by default!
+    consumesFreeSlot = false,
     notes,
   } = body;
 
@@ -64,13 +65,21 @@ export async function POST(
 
   const now = new Date();
   let expiresAt: Date | null = null;
+  let effectiveIsUnlimited = Boolean(isUnlimited);
 
-  if (!isUnlimited) {
+  if (!effectiveIsUnlimited) {
     if (customExpiresAt) {
       expiresAt = new Date(customExpiresAt);
     } else {
-      const days = Number(durationDays) || course.accessDurationDays || 90;
-      expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+      const parsedDays = Number(durationDays);
+      const configuredDays = course.accessDurationDays;
+      const days = parsedDays > 0 ? parsedDays : configuredDays && configuredDays > 0 ? configuredDays : null;
+      if (days) {
+        expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+      } else {
+        effectiveIsUnlimited = true;
+        expiresAt = null;
+      }
     }
   }
 
@@ -87,7 +96,7 @@ export async function POST(
       enrollmentType: grantType,
       grantedAt: now,
       expiresAt,
-      isUnlimited: Boolean(isUnlimited),
+      isUnlimited: effectiveIsUnlimited,
       status: "ACTIVE",
       consumesFreeSlot: Boolean(consumesFreeSlot),
       grantedByAdminId: admin.id,
@@ -97,7 +106,7 @@ export async function POST(
       enrollmentType: grantType,
       grantedAt: now,
       expiresAt,
-      isUnlimited: Boolean(isUnlimited),
+      isUnlimited: effectiveIsUnlimited,
       status: "ACTIVE",
       consumesFreeSlot: Boolean(consumesFreeSlot),
       grantedByAdminId: admin.id,
@@ -136,8 +145,31 @@ export async function DELETE(
 
   const { id: userId } = await params;
   const { searchParams } = new URL(req.url);
-  const courseId = searchParams.get("courseId");
-  const enrollmentId = searchParams.get("enrollmentId");
+
+  let courseId = searchParams.get("courseId");
+  let enrollmentId = searchParams.get("enrollmentId");
+  let reason = searchParams.get("reason") || "";
+  let restoreAllowance = searchParams.get("restoreAllowance") === "true";
+
+  // Also check if JSON body was provided
+  try {
+    const body = await req.json().catch(() => null);
+    if (body) {
+      if (body.courseId) courseId = body.courseId;
+      if (body.enrollmentId) enrollmentId = body.enrollmentId;
+      if (body.reason) reason = body.reason;
+      if (body.restoreAllowance !== undefined) restoreAllowance = Boolean(body.restoreAllowance);
+    }
+  } catch {
+    // Ignore JSON parse errors
+  }
+
+  if (!reason || typeof reason !== "string" || !reason.trim()) {
+    return NextResponse.json(
+      { error: "A non-empty revocation reason is required for platform auditing." },
+      { status: 400 }
+    );
+  }
 
   if (!courseId && !enrollmentId) {
     return NextResponse.json(
@@ -150,20 +182,217 @@ export async function DELETE(
     ? { id: enrollmentId, userId }
     : { userId_courseId: { userId, courseId: courseId! } };
 
-  const enrollment = await prisma.enrollment.update({
+  const existing = await prisma.enrollment.findUnique({
     where,
-    data: {
-      status: "REVOKED",
-    },
+    include: { course: true },
   });
+
+  if (!existing) {
+    return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
+  }
+
+  const revocationNote = `Revoked by ${admin.name || "Administrator"}: ${reason || "Administrative revocation"}${
+    restoreAllowance ? " (Allowance credit restored)" : ""
+  }`;
+
+  // Transaction-safe revocation and idempotent allowance restoration with row-level locking
+  let updatedEnrollment: any = null;
+  try {
+    updatedEnrollment = await prisma.$transaction(async (tx) => {
+      // Explicit pessimistic lock on User to prevent concurrent mutations
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+
+      const freshEnrollment = await tx.enrollment.findUnique({
+        where,
+        include: { course: true },
+      });
+
+      if (!freshEnrollment) {
+        throw new Error("ENROLLMENT_NOT_FOUND");
+      }
+
+      // Determine if this revocation actually changes consumesFreeSlot
+      const alreadyRestored = freshEnrollment.status === "REVOKED" && freshEnrollment.consumesFreeSlot === false;
+      const shouldRestore = restoreAllowance && !alreadyRestored && freshEnrollment.consumesFreeSlot === true;
+
+      const newConsumesFreeSlot = shouldRestore ? false : freshEnrollment.consumesFreeSlot;
+
+      const updated = await tx.enrollment.update({
+        where: { id: freshEnrollment.id },
+        data: {
+          status: "REVOKED",
+          consumesFreeSlot: newConsumesFreeSlot,
+          notes: freshEnrollment.notes ? `${freshEnrollment.notes} | ${revocationNote}` : revocationNote,
+        },
+      });
+
+      return updated;
+    });
+  } catch (txErr: any) {
+    if (txErr.message === "ENROLLMENT_NOT_FOUND") {
+      return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
+    }
+    throw txErr;
+  }
+
+  // Reconcile user membership quota and allowance
+  await syncUserMembership(userId);
 
   await createAuditLog({
     action: "ADMIN_REVOKE_COURSE",
     userId,
     adminId: admin.id,
-    courseId: enrollment.courseId,
-    metadata: { enrollmentId: enrollment.id },
+    courseId: existing.courseId,
+    metadata: {
+      enrollmentId: existing.id,
+      courseTitle: existing.course?.title,
+      reason: reason || "Administrative revocation",
+      restoredAllowance: restoreAllowance,
+    },
   });
 
-  return NextResponse.json({ success: true, message: "Course access revoked." });
+  return NextResponse.json({
+    success: true,
+    message: `Course access revoked.${restoreAllowance ? " Allowance credit restored to student." : ""}`,
+    enrollment: updatedEnrollment,
+  });
+}
+
+/**
+ * PATCH / PUT handler: Restore revoked enrollment back to ACTIVE
+ */
+export async function PATCH(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { user: admin, error } = await requireAdmin();
+  if (error || !admin) {
+    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  }
+
+  const { id: userId } = await params;
+  const body = await req.json().catch(() => ({}));
+  const { enrollmentId, courseId, action = "RESTORE" } = body;
+
+  if (action && action !== "RESTORE") {
+    return NextResponse.json({ error: "Invalid action for restoration" }, { status: 400 });
+  }
+
+  if (!enrollmentId && !courseId) {
+    return NextResponse.json({ error: "enrollmentId or courseId is required" }, { status: 400 });
+  }
+
+  const where: any = enrollmentId
+    ? { id: enrollmentId, userId }
+    : { userId_courseId: { userId, courseId } };
+
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      // Explicit pessimistic row-level lock on User
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+
+      const fresh = await tx.enrollment.findUnique({ where, include: { course: true } });
+      if (!fresh) {
+        throw new Error("ENROLLMENT_NOT_FOUND");
+      }
+
+      // If already ACTIVE, idempotent return
+      if (fresh.status === "ACTIVE") {
+        return fresh;
+      }
+
+      const isAllowanceEnrollment = fresh.enrollmentType === "FREE_ALLOWANCE";
+      let willConsumeCredit = fresh.consumesFreeSlot;
+
+      // If it was an allowance enrollment whose credit was previously restored,
+      // reinstating it must safely re-claim the allowance slot
+      if (isAllowanceEnrollment && fresh.consumesFreeSlot === false) {
+        const activeSub = await tx.subscriptionPeriod.findFirst({
+          where: {
+            userId,
+            status: "ACTIVE",
+            expiresAt: { gt: new Date() },
+          },
+          include: { tier: true },
+        });
+
+        if (!activeSub) {
+          throw new Error("NO_ACTIVE_MEMBERSHIP_FOR_REINSTATEMENT");
+        }
+
+        const isUnlimited = Boolean(activeSub.tier?.isUnlimited) || activeSub.totalAllowanceSnapshot >= 999;
+        if (!isUnlimited) {
+          const usedEnrollments = await tx.enrollment.findMany({
+            where: {
+              userId,
+              status: { in: ["ACTIVE", "REVOKED"] },
+              consumesFreeSlot: true,
+              OR: [
+                { subscriptionPeriodId: activeSub.id },
+                { grantedAt: { gte: activeSub.startedAt, lte: activeSub.expiresAt } },
+              ],
+            },
+            select: { allowanceCost: true },
+          });
+
+          const usedCount = usedEnrollments.reduce((sum, enr) => sum + (enr.allowanceCost || 1), 0);
+          const totalAllowance = activeSub.totalAllowanceSnapshot || activeSub.tier?.courseAllowance || 3;
+          const remaining = Math.max(0, totalAllowance - usedCount);
+          const costToReclaim = fresh.allowanceCost || 1;
+
+          if (remaining < costToReclaim) {
+            throw new Error("INSUFFICIENT_ALLOWANCE_FOR_REINSTATEMENT");
+          }
+        }
+
+        willConsumeCredit = true;
+      }
+
+      const restoredNote = `Restored by ${admin.name || "Administrator"} on ${new Date().toISOString()}`;
+      return await tx.enrollment.update({
+        where: { id: fresh.id },
+        data: {
+          status: "ACTIVE",
+          consumesFreeSlot: willConsumeCredit,
+          notes: fresh.notes ? `${fresh.notes} | ${restoredNote}` : restoredNote,
+        },
+      });
+    });
+
+    // Reconcile user membership quota and allowance
+    await syncUserMembership(userId);
+
+    await createAuditLog({
+      action: "ADMIN_RESTORE_COURSE",
+      userId,
+      adminId: admin.id,
+      courseId: updated.courseId,
+      metadata: {
+        enrollmentId: updated.id,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Course access restored successfully.",
+      enrollment: updated,
+    });
+  } catch (err: any) {
+    if (err.message === "ENROLLMENT_NOT_FOUND") {
+      return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
+    }
+    if (err.message === "NO_ACTIVE_MEMBERSHIP_FOR_REINSTATEMENT") {
+      return NextResponse.json(
+        { error: "Cannot reinstate allowance course: student has no active membership subscription." },
+        { status: 400 }
+      );
+    }
+    if (err.message === "INSUFFICIENT_ALLOWANCE_FOR_REINSTATEMENT") {
+      return NextResponse.json(
+        { error: "Cannot reinstate allowance course: student has insufficient allowance credits remaining." },
+        { status: 400 }
+      );
+    }
+    throw err;
+  }
 }

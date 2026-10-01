@@ -22,14 +22,131 @@ export interface SkillCategory {
   courseCountLabel: string;
 }
 
-export type HomepageSectionAudience = "ALL" | "GUEST_ONLY" | "STUDENT_ONLY" | "PRO_ONLY";
+export type HomepageSectionAudience =
+  | "EVERYONE"
+  | "GUESTS_ONLY"
+  | "AUTHENTICATED_STUDENTS"
+  | "NO_ACTIVE_MEMBERSHIP"
+  | "ANY_ACTIVE_MEMBERSHIP"
+  | "SPECIFIC_TIER"
+  // Backward compatibility legacy aliases
+  | "ALL"
+  | "GUEST_ONLY"
+  | "STUDENT_ONLY"
+  | "PRO_ONLY";
 
 export interface HomepageSectionItem {
-  id: string; // "hero" | "explore_skills" | "membership_banner" | "courses"
+  id: string; // "hero" | "explore_skills" | "membership_banner" | "courses" | "specialized_tracks" | custom
   name: string;
   enabled: boolean;
   audience: HomepageSectionAudience;
   order: number;
+  moduleType?:
+    | "HERO"
+    | "COURSE_CAROUSEL"
+    | "CATEGORY_GRID"
+    | "SPECIALIZED_TRACKS"
+    | "MEMBERSHIP_BANNER"
+    | "CUSTOM_COLLECTION";
+  targetTierId?: string | null;
+  emptyHide?: boolean;
+  status?: "DRAFT" | "PUBLISHED";
+}
+
+export interface UserAudienceContext {
+  role?: string | null;
+  isPlatformStaff?: boolean;
+  hasActiveMembership?: boolean;
+  isPro?: boolean;
+  membershipTierId?: string | null;
+  tierId?: string | null;
+  tierSlug?: string | null;
+}
+
+export interface EvaluateAudienceOptions {
+  bypassAudience?: boolean;
+  isPreviewSimulation?: boolean;
+}
+
+/**
+ * Normalizes any audience string or legacy alias into canonical 5.0 audience semantics.
+ */
+export function normalizeAudience(rawAudience?: string | null): HomepageSectionAudience {
+  switch (rawAudience?.toUpperCase()?.trim()) {
+    case "PRO_ONLY":
+      return "ANY_ACTIVE_MEMBERSHIP";
+    case "STUDENT_ONLY":
+      return "NO_ACTIVE_MEMBERSHIP";
+    case "GUEST_ONLY":
+      return "GUESTS_ONLY";
+    case "ALL":
+      return "EVERYONE";
+    case "AUTHENTICATED_STUDENTS":
+    case "NO_ACTIVE_MEMBERSHIP":
+    case "ANY_ACTIVE_MEMBERSHIP":
+    case "GUESTS_ONLY":
+    case "SPECIFIC_TIER":
+    case "EVERYONE":
+      return rawAudience as HomepageSectionAudience;
+    default:
+      return "EVERYONE";
+  }
+}
+
+/**
+ * Authoritative Homepage Audience Evaluator (Edclipse 5.0)
+ * Evaluates whether a module or section is visible to the given user context.
+ * Purges legacy "No Pro" semantics while maintaining 100% backward compatibility.
+ * Platform staff viewing the storefront experience genuine audience evaluation unless
+ * an explicit simulation bypass option is provided.
+ */
+export function evaluateAudience(
+  audience: HomepageSectionAudience,
+  user: any,
+  targetTierId?: string | null,
+  options?: EvaluateAudienceOptions
+): boolean {
+  // Only bypass audience filtering if explicitly configured for simulation/preview
+  if (options?.bypassAudience) return true;
+
+  const isUserAuthenticated = Boolean(user);
+  const isMember = Boolean(
+    user?.hasActiveMembership === true ||
+    user?.isPro === true ||
+    user?.membership?.isActive === true ||
+    user?.membershipTierId ||
+    user?.tierId
+  );
+
+  switch (audience) {
+    case "EVERYONE":
+    case "ALL":
+      return true;
+
+    case "GUESTS_ONLY":
+    case "GUEST_ONLY":
+      return !isUserAuthenticated;
+
+    case "AUTHENTICATED_STUDENTS":
+      return isUserAuthenticated;
+
+    case "NO_ACTIVE_MEMBERSHIP":
+    case "STUDENT_ONLY": // Legacy upsell banner shown to non-subscribers
+      return isUserAuthenticated && !isMember;
+
+    case "ANY_ACTIVE_MEMBERSHIP":
+    case "PRO_ONLY": // Legacy alias: subscribers with active membership
+      return isUserAuthenticated && isMember;
+
+    case "SPECIFIC_TIER": {
+      if (!isUserAuthenticated || !isMember || !targetTierId) return false;
+      const userTier = (user?.membershipTierId || user?.tierId || user?.tierSlug || "").toLowerCase();
+      return userTier === targetTierId.toLowerCase();
+    }
+
+    default:
+      return true;
+  }
 }
 
 export interface HomepageConfig {
@@ -41,6 +158,7 @@ export interface HomepageConfig {
   showTopicTabs: boolean;
   featuredCourseIds: string[];
   sections?: HomepageSectionItem[];
+  status?: "DRAFT" | "PUBLISHED";
 }
 
 export interface NormalizedHomepageTrack {
@@ -53,10 +171,10 @@ export interface NormalizedHomepageTrack {
 }
 
 export const DEFAULT_HOMEPAGE_SECTIONS: HomepageSectionItem[] = [
-  { id: "hero", name: "Hero Carousel", enabled: true, audience: "ALL", order: 0 },
-  { id: "explore_skills", name: "Explore Skills Grid", enabled: true, audience: "ALL", order: 1 },
-  { id: "membership_banner", name: "Membership Pass Banner", enabled: true, audience: "ALL", order: 2 },
-  { id: "courses", name: "Course Catalog & Tabs", enabled: true, audience: "ALL", order: 3 },
+  { id: "hero", name: "Hero Carousel", enabled: true, audience: "EVERYONE", order: 0, moduleType: "HERO", status: "PUBLISHED" },
+  { id: "explore_skills", name: "Explore Skills Grid", enabled: true, audience: "EVERYONE", order: 1, moduleType: "CATEGORY_GRID", status: "PUBLISHED" },
+  { id: "membership_banner", name: "Membership Pass Banner", enabled: true, audience: "NO_ACTIVE_MEMBERSHIP", order: 2, moduleType: "MEMBERSHIP_BANNER", status: "PUBLISHED" },
+  { id: "courses", name: "Course Catalog & Tabs", enabled: true, audience: "EVERYONE", order: 3, moduleType: "COURSE_CAROUSEL", status: "PUBLISHED" },
 ];
 
 export const DEFAULT_HOMEPAGE_CONFIG: HomepageConfig = {
@@ -167,13 +285,18 @@ export async function getAuthoritativeHomepageConfig(): Promise<HomepageConfig> 
       if (raw && raw.startsWith("__EDCLIPSE_HOMEPAGE_CONFIG__:")) {
         const jsonStr = raw.replace("__EDCLIPSE_HOMEPAGE_CONFIG__:", "");
         const parsed = JSON.parse(jsonStr);
+        const rawSections =
+          Array.isArray(parsed.sections) && parsed.sections.length > 0
+            ? parsed.sections
+            : DEFAULT_HOMEPAGE_SECTIONS;
+
         cachedConfig = {
           ...DEFAULT_HOMEPAGE_CONFIG,
           ...parsed,
-          sections:
-            Array.isArray(parsed.sections) && parsed.sections.length > 0
-              ? parsed.sections
-              : DEFAULT_HOMEPAGE_SECTIONS,
+          sections: rawSections.map((sec: any) => ({
+            ...sec,
+            audience: normalizeAudience(sec.audience),
+          })),
         };
         lastCacheTime = now;
         return cachedConfig;
@@ -190,16 +313,24 @@ export async function getAuthoritativeHomepageConfig(): Promise<HomepageConfig> 
 
 export async function saveAuthoritativeHomepageConfig(config: HomepageConfig): Promise<boolean> {
   try {
-    cachedConfig = config;
+    const normalizedConfig: HomepageConfig = {
+      ...config,
+      sections: (config.sections || []).map((sec) => ({
+        ...sec,
+        audience: normalizeAudience(sec.audience),
+      })),
+    };
+
+    cachedConfig = normalizedConfig;
     lastCacheTime = Date.now();
     await prisma.siteSetting.upsert({
       where: { id: "default" },
       update: {
-        contactMessage: `__EDCLIPSE_HOMEPAGE_CONFIG__:${JSON.stringify(config)}`,
+        contactMessage: `__EDCLIPSE_HOMEPAGE_CONFIG__:${JSON.stringify(normalizedConfig)}`,
       },
       create: {
         id: "default",
-        contactMessage: `__EDCLIPSE_HOMEPAGE_CONFIG__:${JSON.stringify(config)}`,
+        contactMessage: `__EDCLIPSE_HOMEPAGE_CONFIG__:${JSON.stringify(normalizedConfig)}`,
       },
     });
     return true;

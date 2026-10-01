@@ -23,6 +23,7 @@ import {
   Sliders,
   LifeBuoy,
   Activity,
+  Compass,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
@@ -57,6 +58,7 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
       items: [
         { href: "/admin/courses", label: "Courses", icon: BookOpen },
         { href: "/admin/content", label: "Curriculum Content", icon: FolderTree },
+        { href: "/admin/tracks", label: "Specialized Tracks", icon: Compass },
         { href: "/admin/homepage", label: "Homepage Editor", icon: Eye },
         { href: "/admin/faq", label: "FAQ / Help Center", icon: HelpCircle },
       ],

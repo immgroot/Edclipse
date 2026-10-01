@@ -72,15 +72,31 @@ export async function POST(req: Request) {
             secondaryCtaLink: s.secondaryCtaLink ? String(s.secondaryCtaLink).slice(0, 100) : undefined,
           }))
         : current.heroSlides,
+      status: body.status === "DRAFT" ? "DRAFT" : "PUBLISHED",
       sections: Array.isArray(body.sections) && body.sections.length > 0
         ? body.sections.map((sec: any, idx: number) => ({
             id: String(sec.id),
             name: String(sec.name || sec.id),
             enabled: typeof sec.enabled === "boolean" ? sec.enabled : true,
-            audience: ["ALL", "GUEST_ONLY", "STUDENT_ONLY", "PRO_ONLY"].includes(sec.audience)
+            audience: [
+              "EVERYONE",
+              "GUESTS_ONLY",
+              "AUTHENTICATED_STUDENTS",
+              "NO_ACTIVE_MEMBERSHIP",
+              "ANY_ACTIVE_MEMBERSHIP",
+              "SPECIFIC_TIER",
+              "ALL",
+              "GUEST_ONLY",
+              "STUDENT_ONLY",
+              "PRO_ONLY",
+            ].includes(sec.audience)
               ? sec.audience
-              : "ALL",
+              : "EVERYONE",
             order: typeof sec.order === "number" ? sec.order : idx,
+            moduleType: sec.moduleType || "CUSTOM_COLLECTION",
+            targetTierId: sec.targetTierId ? String(sec.targetTierId) : null,
+            emptyHide: typeof sec.emptyHide === "boolean" ? sec.emptyHide : false,
+            status: sec.status === "DRAFT" ? "DRAFT" : "PUBLISHED",
           }))
         : (current.sections || DEFAULT_HOMEPAGE_CONFIG.sections),
     };

@@ -25,98 +25,147 @@ export async function GET(req: Request) {
     ];
   }
 
-  const users = await prisma.user.findMany({
-    where,
-    orderBy: [{ createdAt: "desc" }],
-    include: {
-      _count: {
-        select: {
-          enrollments: true,
-          progress: true,
+    const now = new Date();
+
+    const users = await prisma.user.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }],
+      include: {
+        _count: {
+          select: {
+            progress: true,
+          },
+        },
+        subscriptionPeriods: {
+          where: { status: "ACTIVE", expiresAt: { gt: now } },
+          include: { tier: true },
+          orderBy: { expiresAt: "desc" },
+          take: 1,
+        },
+        enrollments: {
+          select: {
+            id: true,
+            status: true,
+            expiresAt: true,
+            consumesFreeSlot: true,
+            allowanceCost: true,
+            enrollmentType: true,
+            subscriptionPeriodId: true,
+          },
         },
       },
-      enrollments: {
-        where: { consumesFreeSlot: true, status: "ACTIVE" },
-        select: { id: true },
-      },
-    },
-  });
+    });
 
-  // Fetch trial courses for users
-  const trialCourseIds = users
-    .map((u) => u.trialCourseId)
-    .filter(Boolean) as string[];
+    // Fetch trial courses for users
+    const trialCourseIds = users
+      .map((u) => u.trialCourseId)
+      .filter(Boolean) as string[];
 
-  const trialCourses = trialCourseIds.length > 0
-    ? await prisma.course.findMany({
-        where: { id: { in: trialCourseIds } },
-        select: { id: true, title: true, slug: true },
-      })
-    : [];
-  const courseMap = new Map(trialCourses.map((c) => [c.id, c]));
+    const trialCourses = trialCourseIds.length > 0
+      ? await prisma.course.findMany({
+          where: { id: { in: trialCourseIds } },
+          select: { id: true, title: true, slug: true },
+        })
+      : [];
+    const courseMap = new Map(trialCourses.map((c) => [c.id, c]));
 
-  const now = new Date();
+    const formatted = users.map((u) => {
+      const activeSub = u.subscriptionPeriods?.[0];
+      const tier = activeSub?.tier;
+      const hasActiveMembership = Boolean(activeSub || (u.membershipExpiresAt && u.membershipExpiresAt > now));
 
-  const formatted = users.map((u) => {
-    const freeUsed = u.enrollments.length;
-    const remaining = u.isUnlimitedFreeCourses
-      ? Infinity
-      : Math.max(0, u.freeCourseAllowance - freeUsed);
+      let freeAllowanceTotal = 0;
+      let freeUsed = 0;
+      let remaining = 0;
+      let isUnlimitedAllowance = false;
 
-    const hasActiveMembership =
-      u.membershipType === "UNLIMITED" ||
-      Boolean(u.membershipExpiresAt && u.membershipExpiresAt > now);
+      if (tier) {
+        isUnlimitedAllowance = Boolean(tier.isUnlimited || tier.accessMode === "ALL_PUBLISHED_COURSES_INCLUDED");
+        freeAllowanceTotal = isUnlimitedAllowance ? 9999 : tier.courseAllowance;
+        freeUsed = u.enrollments
+          .filter(
+            (e) =>
+              (e.status === "ACTIVE" || (e.status === "REVOKED" && e.consumesFreeSlot)) &&
+              e.consumesFreeSlot &&
+              (!e.subscriptionPeriodId || e.subscriptionPeriodId === activeSub.id)
+          )
+          .reduce((sum, e) => sum + ((e as any).allowanceCost || 1), 0);
+        remaining = isUnlimitedAllowance ? Infinity : Math.max(0, freeAllowanceTotal - freeUsed);
+      } else if (u.isUnlimitedFreeCourses) {
+        isUnlimitedAllowance = true;
+        freeAllowanceTotal = 9999;
+        freeUsed = u.enrollments
+          .filter(
+            (e) => (e.status === "ACTIVE" || (e.status === "REVOKED" && e.consumesFreeSlot)) && e.consumesFreeSlot
+          )
+          .reduce((sum, e) => sum + ((e as any).allowanceCost || 1), 0);
+        remaining = Infinity;
+      }
 
-    const accessTier =
-      u.membershipType === "UNLIMITED"
+      // Truthful enrollment status breakdown (Revoked/Expired NEVER count as active access)
+      const activeCoursesCount = u.enrollments.filter(
+        (e) => e.status === "ACTIVE" && (!e.expiresAt || new Date(e.expiresAt) > now)
+      ).length;
+      const revokedCoursesCount = u.enrollments.filter((e) => e.status === "REVOKED").length;
+      const expiredCoursesCount = u.enrollments.filter(
+        (e) => e.status === "EXPIRED" || (e.status === "ACTIVE" && e.expiresAt && new Date(e.expiresAt) <= now)
+      ).length;
+
+      const accessTier = tier
+        ? tier.name
+        : u.membershipType === "UNLIMITED"
         ? "UNLIMITED"
         : hasActiveMembership
         ? "PAID_MEMBERSHIP"
         : "FREE_TIER";
 
-    const isTrialActive = Boolean(u.trialUsed && u.trialExpiresAt && u.trialExpiresAt > now);
-    const isTrialExpired = Boolean(u.trialUsed && u.trialExpiresAt && u.trialExpiresAt <= now);
-    const trialStatus = !u.trialUsed
-      ? "AVAILABLE"
-      : isTrialActive
-      ? "ACTIVE"
-      : "EXPIRED";
+      const isTrialActive = Boolean(u.trialUsed && u.trialExpiresAt && u.trialExpiresAt > now);
+      const isTrialExpired = Boolean(u.trialUsed && u.trialExpiresAt && u.trialExpiresAt <= now);
+      const trialStatus = !u.trialUsed
+        ? "AVAILABLE"
+        : isTrialActive
+        ? "ACTIVE"
+        : "EXPIRED";
 
-    const trialCourse = u.trialCourseId ? courseMap.get(u.trialCourseId) || null : null;
+      const trialCourse = u.trialCourseId ? courseMap.get(u.trialCourseId) || null : null;
 
-    return {
-      id: u.id,
-      email: u.email,
-      name: u.name,
-      role: u.role,
-      status: u.status,
-      accessTier,
-      hasActiveMembership,
-      membershipType: u.membershipType,
-      membershipStartedAt: u.membershipStartedAt,
-      membershipExpiresAt: u.membershipExpiresAt,
-      freeCourseAllowance: u.freeCourseAllowance,
-      isUnlimitedFreeCourses: u.isUnlimitedFreeCourses,
-      freeCoursesUsed: freeUsed,
-      freeCoursesRemaining: remaining,
-      // One-time 24-hour trial fields (0/1 allowance)
-      trialUsed: u.trialUsed,
-      trialStatus,
-      isTrialActive,
-      isTrialExpired,
-      trialAllowanceUsed: u.trialUsed ? 1 : 0,
-      trialAllowanceTotal: 1,
-      trialAllowanceFormatted: u.trialUsed ? "1 / 1 used" : "0 / 1 used",
-      trialCourseTitle: trialCourse?.title || null,
-      trialCourseSlug: trialCourse?.slug || null,
-      trialStartedAt: u.trialStartedAt,
-      trialExpiresAt: u.trialExpiresAt,
-      totalEnrollments: u._count.enrollments,
-      totalCompletedLectures: u._count.progress,
-      lastLoginAt: u.lastLoginAt,
-      createdAt: u.createdAt,
-    };
-  });
+      return {
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        role: u.role,
+        status: u.status,
+        accessTier,
+        hasActiveMembership,
+        membershipType: tier?.name || u.membershipType,
+        membershipStartedAt: activeSub?.startedAt || u.membershipStartedAt,
+        membershipExpiresAt: activeSub?.expiresAt || u.membershipExpiresAt,
+        freeCourseAllowance: freeAllowanceTotal,
+        isUnlimitedFreeCourses: isUnlimitedAllowance,
+        freeCoursesUsed: freeUsed,
+        freeCoursesRemaining: remaining,
+        // One-time 24-hour trial fields (0/1 allowance)
+        trialUsed: u.trialUsed,
+        trialStatus,
+        isTrialActive,
+        isTrialExpired,
+        trialAllowanceUsed: u.trialUsed ? 1 : 0,
+        trialAllowanceTotal: 1,
+        trialAllowanceFormatted: u.trialUsed ? "1 / 1 used" : "0 / 1 used",
+        trialCourseTitle: trialCourse?.title || null,
+        trialCourseSlug: trialCourse?.slug || null,
+        trialStartedAt: u.trialStartedAt,
+        trialExpiresAt: u.trialExpiresAt,
+        activeCoursesCount,
+        revokedCoursesCount,
+        expiredCoursesCount,
+        totalEnrollments: activeCoursesCount, // Truthful: active courses only!
+        allEnrollmentsCount: u.enrollments.length,
+        totalCompletedLectures: u._count.progress,
+        lastLoginAt: u.lastLoginAt,
+        createdAt: u.createdAt,
+      };
+    });
 
   return NextResponse.json({ users: formatted });
 }

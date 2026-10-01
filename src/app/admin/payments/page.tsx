@@ -295,10 +295,10 @@ export default function AdminPaymentsPage() {
 
       if (paymentPurpose === "COURSE_PURCHASE") {
         payload.courseId = selectedCourseId;
-        payload.durationDays = Number(durationDays) || 90;
+        payload.durationDays = typeof durationDays === "number" && durationDays > 0 ? durationDays : undefined;
       } else if (paymentPurpose === "SUBSCRIPTION_PURCHASE") {
         payload.offerId = selectedOfferId || undefined;
-        payload.durationDays = Number(durationDays) || 45;
+        payload.durationDays = typeof durationDays === "number" && durationDays > 0 ? durationDays : undefined;
       }
 
       const res = await fetch("/api/admin/payments", {

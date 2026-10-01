@@ -23,9 +23,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Membership tier ID is required." }, { status: 400 });
     }
 
-    const result = await purchaseTierWithWallet(user.id, tierId);
+    const result = await purchaseTierWithWallet(user.id, tierId, {
+      expectedPriceMinor: typeof body.expectedPriceMinor === "number" ? body.expectedPriceMinor : undefined,
+      expectedDurationDays: typeof body.expectedDurationDays === "number" ? body.expectedDurationDays : undefined,
+      expectedAllowance: typeof body.expectedAllowance === "number" ? body.expectedAllowance : undefined,
+    });
 
     if (!result.success) {
+      const httpStatus = result.code === "STALE_QUOTE" ? 409 : 400;
       return NextResponse.json(
         {
           error: result.error || "Failed to purchase membership.",
@@ -33,7 +38,7 @@ export async function POST(req: Request) {
           requiredMinor: result.requiredMinor,
           currentBalanceMinor: result.currentBalanceMinor,
         },
-        { status: 400 }
+        { status: httpStatus }
       );
     }
 

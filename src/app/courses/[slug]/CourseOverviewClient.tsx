@@ -31,6 +31,8 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { PriceBadge } from "@/components/commerce/PriceBadge";
 import { formatRegionalPrice, formatMoney } from "@/lib/payments/regional";
+import { ConfirmModal } from "@/components/commerce/ConfirmModal";
+import { getTierPresentation } from "@/lib/tier-presentation";
 
 function formatTrialDuration(val?: number, unit?: string, daysFallback?: number): string {
   if (val && unit) {
@@ -58,6 +60,12 @@ export function CourseOverviewClient({
   const [walletBalanceMinor, setWalletBalanceMinor] = useState<number | null>(null);
   const [isPurchasingWithWallet, setIsPurchasingWithWallet] = useState(false);
   const [isActivatingTrial, setIsActivatingTrial] = useState(false);
+
+  // 5.0 Commerce & Allowance Confirmation Safeguards
+  const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
+  const [isAllowanceModalOpen, setIsAllowanceModalOpen] = useState(false);
+  const [isTrialModalOpen, setIsTrialModalOpen] = useState(false);
+  const [isRevalidatingQuote, setIsRevalidatingQuote] = useState(false);
 
   // Reviews & Verification State
   const [reviewsData, setReviewsData] = useState<{
@@ -127,7 +135,7 @@ export function CourseOverviewClient({
     }
   };
 
-  const handleActivateTrial = async () => {
+  const executeActivateTrial = async () => {
     if (isActivatingTrial || !course) return;
     setIsActivatingTrial(true);
     setEnrollError("");
@@ -141,8 +149,10 @@ export function CourseOverviewClient({
       if (!res.ok) {
         setEnrollError(data.error || "Failed to activate course trial.");
         setIsActivatingTrial(false);
+        setIsTrialModalOpen(false);
         return;
       }
+      setIsTrialModalOpen(false);
       setEnrollSuccess(data.message || "Course free trial activated! Loading course...");
       setTimeout(() => {
         window.location.reload();
@@ -150,10 +160,11 @@ export function CourseOverviewClient({
     } catch {
       setEnrollError("Failed to connect to server. Please try again.");
       setIsActivatingTrial(false);
+      setIsTrialModalOpen(false);
     }
   };
 
-  const handleEnroll = async (action?: "enroll_free" | "enroll_membership" | "redeem_allowance") => {
+  const executeEnroll = async (action?: "enroll_free" | "enroll_membership" | "redeem_allowance") => {
     setIsEnrolling(true);
     setEnrollError("");
     setEnrollSuccess("");
@@ -168,8 +179,10 @@ export function CourseOverviewClient({
       if (!res.ok) {
         setEnrollError(data.error || "Enrollment failed.");
         setIsEnrolling(false);
+        setIsAllowanceModalOpen(false);
         return;
       }
+      setIsAllowanceModalOpen(false);
       setEnrollSuccess(data.message || "Enrolled successfully! Loading course...");
       setTimeout(() => {
         window.location.reload();
@@ -177,16 +190,42 @@ export function CourseOverviewClient({
     } catch {
       setEnrollError("Failed to connect to server. Please try again.");
       setIsEnrolling(false);
+      setIsAllowanceModalOpen(false);
     }
   };
 
-  const handlePurchaseWithWallet = async () => {
+  const handleEnroll = (action?: "enroll_free" | "enroll_membership" | "redeem_allowance") => {
+    if (action === "redeem_allowance") {
+      setIsAllowanceModalOpen(true);
+    } else {
+      executeEnroll(action);
+    }
+  };
+
+  const executePurchaseWithWallet = async () => {
     if (isPurchasingWithWallet || !course) return;
     setIsPurchasingWithWallet(true);
+    setIsRevalidatingQuote(true);
     setEnrollError("");
     setEnrollSuccess("");
 
     try {
+      // 5.0 Stale Quote Re-validation: verify price hasn't shifted
+      const quoteRes = await fetch(`/api/courses/${course.slug}`, { cache: "no-store" });
+      if (quoteRes.ok) {
+        const quoteData = await quoteRes.json();
+        const latestPrice = quoteData.course?.priceMinor;
+        if (latestPrice !== undefined && latestPrice !== course.priceMinor) {
+          setCourse(quoteData.course);
+          setEnrollError("Course pricing has updated since this page was loaded. Please review the updated price and confirm again.");
+          setIsPurchasingWithWallet(false);
+          setIsRevalidatingQuote(false);
+          setIsPurchaseModalOpen(false);
+          return;
+        }
+      }
+      setIsRevalidatingQuote(false);
+
       const res = await fetch(`/api/courses/${course.slug}/purchase`, {
         method: "POST",
       });
@@ -194,8 +233,10 @@ export function CourseOverviewClient({
       if (!res.ok) {
         setEnrollError(data.error || "Failed to purchase course with wallet.");
         setIsPurchasingWithWallet(false);
+        setIsPurchaseModalOpen(false);
         return;
       }
+      setIsPurchaseModalOpen(false);
       setEnrollSuccess(`Successfully purchased "${course.title}"! Loading course...`);
       setTimeout(() => {
         window.location.reload();
@@ -203,6 +244,8 @@ export function CourseOverviewClient({
     } catch {
       setEnrollError("Failed to connect to server. Please try again.");
       setIsPurchasingWithWallet(false);
+      setIsRevalidatingQuote(false);
+      setIsPurchaseModalOpen(false);
     }
   };
 
@@ -453,7 +496,9 @@ export function CourseOverviewClient({
                       <span className="text-xs font-semibold text-zinc-200">
                         {(course as any).isFree || course.priceMinor === 0
                           ? "Lifetime (Free Course)"
-                          : `${course.accessDurationDays || 90} Days`}
+                          : course.accessDurationDays
+                          ? `${course.accessDurationDays} Days`
+                          : "Lifetime Access"}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
@@ -563,7 +608,7 @@ export function CourseOverviewClient({
                       {(course.freeCourseAllowance ?? 0) >= ((course as any).allowanceCost || 1) ? (
                         <button
                           type="button"
-                          onClick={() => handleEnroll("redeem_allowance")}
+                          onClick={() => setIsAllowanceModalOpen(true)}
                           disabled={isEnrolling}
                           className="w-full py-2.5 px-3 bg-violet-600 hover:bg-violet-500 active:scale-[0.98] disabled:opacity-50 text-white font-bold text-xs rounded-lg shadow-md shadow-violet-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
                         >
@@ -592,7 +637,7 @@ export function CourseOverviewClient({
                         {walletBalanceMinor !== null && walletBalanceMinor >= (course.priceMinor ?? 0) ? (
                           <button
                             type="button"
-                            onClick={handlePurchaseWithWallet}
+                            onClick={() => setIsPurchaseModalOpen(true)}
                             disabled={isPurchasingWithWallet || isEnrolling}
                             className="w-full py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 active:scale-[0.98] disabled:opacity-50 text-white font-bold text-xs rounded-xl border border-zinc-700 shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                           >
@@ -619,7 +664,7 @@ export function CourseOverviewClient({
                         {(course as any).trialEligible ? (
                           <button
                             type="button"
-                            onClick={handleActivateTrial}
+                            onClick={() => setIsTrialModalOpen(true)}
                             disabled={isActivatingTrial || isEnrolling || isPurchasingWithWallet}
                             className="w-full py-2.5 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-[0.98] disabled:opacity-50 text-zinc-950 font-bold text-xs rounded-xl shadow-md shadow-amber-500/10 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                           >
@@ -663,13 +708,15 @@ export function CourseOverviewClient({
 
                       <div className="space-y-1.5">
                         {((course as any).membershipOptions || (course as any).membershipAccessOptions).map((opt: any) => {
-                          const slug = (opt.tierSlug || opt.slug || opt.name || "").toLowerCase();
-                          let icon = "🟣";
-                          if (opt.accessMode === "ALL_PUBLISHED_COURSES_INCLUDED" || slug.includes("elite") || slug.includes("unlimited")) {
-                            icon = "👑";
-                          } else if (opt.accessMode === "UNLIMITED_ALLOWANCE" || slug.includes("plus") || slug.includes("pro")) {
-                            icon = "💎";
-                          }
+                          const presentation = getTierPresentation({
+                            tierName: opt.tierName || opt.name,
+                            tierSlug: opt.tierSlug || opt.slug,
+                            icon: opt.icon,
+                            color: opt.color,
+                            chipClasses: opt.chipClasses,
+                            accessMode: opt.accessMode,
+                            relationship: opt.relationship,
+                          });
 
                           let accessLabel = "Included";
                           if (opt.relationship === "ALL_ACCESS" || opt.accessMode === "ALL_PUBLISHED_COURSES_INCLUDED") {
@@ -694,10 +741,10 @@ export function CourseOverviewClient({
                               }`}
                             >
                               <div className="flex items-center gap-1.5">
-                                <span>{icon}</span>
+                                <span>{presentation.icon}</span>
                                 <div>
                                   <div className="flex items-center gap-1.5">
-                                    <span className="font-semibold text-zinc-200">{opt.tierName || opt.name}</span>
+                                    <span className="font-semibold text-zinc-200">{presentation.cleanName}</span>
                                     {isCurrent && (
                                       <span className="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-violet-600/20 text-violet-300 border border-violet-500/30">
                                         Your Plan
@@ -1150,6 +1197,117 @@ export function CourseOverviewClient({
           </div>
         )}
       </section>
+
+      {/* 5.0 Commerce Safeguard Confirmation Modals */}
+      {/* 1. Individual Course Purchase Confirmation Modal */}
+      {course && (
+        <ConfirmModal
+          isOpen={isPurchaseModalOpen}
+          onClose={() => setIsPurchaseModalOpen(false)}
+          onConfirm={executePurchaseWithWallet}
+          title={`Purchase Course: ${course.title}`}
+          badge={{ text: "Individual Course Purchase", variant: "emerald" }}
+          description="Purchasing this course grants direct individual access that remains permanently valid in your account."
+          details={[
+            { label: "Course Title", value: course.title },
+            {
+              label: "Access Duration",
+              value: course.accessDurationDays ? `${course.accessDurationDays} Days Access` : "Lifetime Access",
+              highlight: true,
+            },
+            {
+              label: "Course Price",
+              value: formatRegionalPrice(course.priceMinor ?? 0, course.currency),
+              highlight: true,
+            },
+            {
+              label: "Wallet Balance (Before)",
+              value: formatMoney({ amountMinor: walletBalanceMinor ?? 0, currency: course.currency }),
+            },
+            {
+              label: "Wallet Balance (After)",
+              value: formatMoney({
+                amountMinor: Math.max(0, (walletBalanceMinor ?? 0) - (course.priceMinor ?? 0)),
+                currency: course.currency,
+              }),
+              highlight: true,
+            },
+          ]}
+          disclaimer="Independent course purchases remain active in your account regardless of your membership status or subscription expiration."
+          confirmText={isRevalidatingQuote ? "Verifying Quote..." : "Confirm & Pay"}
+          cancelText="Cancel"
+          isLoading={isPurchasingWithWallet || isRevalidatingQuote}
+        />
+      )}
+
+      {/* 2. Membership Allowance Redemption Confirmation Modal */}
+      {course && (
+        <ConfirmModal
+          isOpen={isAllowanceModalOpen}
+          onClose={() => setIsAllowanceModalOpen(false)}
+          onConfirm={() => executeEnroll("redeem_allowance")}
+          title={`Redeem Course Credit: ${course.title}`}
+          badge={{ text: "Membership Allowance", variant: "violet" }}
+          description="Use your active membership allowance quota to unlock this full curriculum."
+          details={[
+            { label: "Course Title", value: course.title },
+            {
+              label: "Allowance Cost",
+              value: `${(course as any).allowanceCost || 1} Credit${((course as any).allowanceCost || 1) > 1 ? "s" : ""}`,
+              highlight: true,
+            },
+            {
+              label: "Available Quota (Before)",
+              value: `${course.freeCourseAllowance ?? 0} Credits`,
+            },
+            {
+              label: "Remaining Quota (After)",
+              value: `${Math.max(0, (course.freeCourseAllowance ?? 0) - ((course as any).allowanceCost || 1))} Credits`,
+              highlight: true,
+            },
+            {
+              label: "Access Term",
+              value: "Bound to active subscription period",
+            },
+          ]}
+          disclaimer="Access is granted under your current active membership period. Redeemed credits cannot be reversed once lessons have started."
+          confirmText="Confirm Credit Redemption"
+          cancelText="Cancel"
+          isLoading={isEnrolling}
+        />
+      )}
+
+      {/* 3. Free Trial Activation Confirmation Modal */}
+      {course && (
+        <ConfirmModal
+          isOpen={isTrialModalOpen}
+          onClose={() => setIsTrialModalOpen(false)}
+          onConfirm={executeActivateTrial}
+          title={`Start Course Trial: ${course.title}`}
+          badge={{ text: "Free Trial", variant: "amber" }}
+          description="Explore this full curriculum and start watching video lectures immediately with zero financial commitment."
+          details={[
+            { label: "Course Title", value: course.title },
+            {
+              label: "Trial Duration",
+              value: formatTrialDuration((course as any).trialDurationValue, (course as any).trialDurationUnit, (course as any).trialDurationDays),
+              highlight: true,
+            },
+            {
+              label: "Cost",
+              value: "Free (0 Credits / $0.00)",
+            },
+            {
+              label: "Allowance Quota",
+              value: "Does NOT consume course allowance",
+            },
+          ]}
+          disclaimer="You are activating your 1-time course trial. Access automatically concludes upon expiry. Progress and notes remain saved if you choose to purchase or subscribe later."
+          confirmText="Start Free Trial"
+          cancelText="Cancel"
+          isLoading={isActivatingTrial}
+        />
+      )}
     </div>
   );
 }

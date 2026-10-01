@@ -61,6 +61,13 @@ export async function POST(
       select: { pricingRegion: true },
     });
 
+    let body: any = {};
+    try {
+      body = await req.json();
+    } catch {
+      // Body is optional
+    }
+
     const priceRes = resolveItemPriceForRegion({
       pricingRegion: userRecord?.pricingRegion || "GLOBAL",
       basePriceMinor: course.priceMinor,
@@ -70,6 +77,20 @@ export async function POST(
     });
 
     const effectivePrice = priceRes.effectivePriceMinor;
+
+    // Stale Quote Protection: Verify expected quote matches current authoritative price
+    if (typeof body.expectedPriceMinor === "number" && body.expectedPriceMinor !== effectivePrice) {
+      return NextResponse.json(
+        {
+          error: "Course price has changed since review. Please review the updated price before confirming.",
+          code: "STALE_QUOTE",
+          currentPriceMinor: effectivePrice,
+          expectedPriceMinor: body.expectedPriceMinor,
+          currency: priceRes.effectiveCurrency,
+        },
+        { status: 409 }
+      );
+    }
 
     const wallet = await getUserWalletBalance(user.id);
     if (wallet.walletBalanceMinor < effectivePrice) {
@@ -87,86 +108,141 @@ export async function POST(
     }
 
     const now = new Date();
-    const durationDays = course.accessDurationDays || 90;
-    const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+    // Lifetime courses have null or <= 0 accessDurationDays: NEVER invent 90-day fallback
+    const isLifetime = !course.accessDurationDays || course.accessDurationDays <= 0;
+    const durationDays = isLifetime ? null : course.accessDurationDays;
+    const expiresAt = isLifetime ? null : new Date(now.getTime() + durationDays! * 24 * 60 * 60 * 1000);
 
-    // 3. Atomic Purchase: Payment + Wallet Debit + Paid Enrollment
-    const purchaseResult = await prisma.$transaction(async (tx) => {
-      // Create Payment record
-      const payment = await tx.payment.create({
-        data: {
-          userId: user.id,
-          courseId: course.id,
-          amountMinor: effectivePrice,
-          purchasePriceSnapshot: effectivePrice,
-          durationDaysSnapshot: durationDays,
-          currency: priceRes.effectiveCurrency,
-          pricingRegion: priceRes.region,
-          regionalRuleSnapshot: priceRes.ruleApplied,
-          status: "COMPLETED",
-          purpose: "COURSE_PURCHASE",
-          paymentMethod: "WALLET",
-          notes: `Course purchase with wallet balance: ${course.title} (${priceRes.formattedPrice})`,
-          verifiedAt: now,
-        },
-      });
+    // 3. Atomic Purchase: Payment + Wallet Debit + Paid Enrollment with pessimistic row-level locking
+    let purchaseResult: any;
+    try {
+      purchaseResult = await prisma.$transaction(async (tx) => {
+        // Explicit pessimistic row-level lock on User to prevent concurrent double-charging
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
 
-      // Debit user wallet inside transaction
-      await tx.user.update({
-        where: { id: user.id },
-        data: {
-          walletBalanceMinor: { decrement: effectivePrice },
-        },
-      });
+        // Re-read user's balance under lock
+        const lockedUser = await tx.user.findUnique({
+          where: { id: user.id },
+          select: { walletBalanceMinor: true },
+        });
 
-      const txRecord = await tx.walletTransaction.create({
-        data: {
-          userId: user.id,
-          amountMinor: -effectivePrice,
-          currency: priceRes.effectiveCurrency,
-          type: "PURCHASE",
-          status: "COMPLETED",
-          source: "COURSE_PURCHASE",
-          referenceId: course.id,
-          paymentId: payment.id,
-          description: `Purchased course: ${course.title}`,
-        },
-      });
+        if (!lockedUser || (lockedUser.walletBalanceMinor ?? 0) < effectivePrice) {
+          throw new Error("INSUFFICIENT_FUNDS");
+        }
 
-      // Upsert PAID enrollment with consumesFreeSlot: false (leaves subscription allowance untouched!)
-      const enrollment = await tx.enrollment.upsert({
-        where: {
-          userId_courseId: {
+        // Re-verify existing enrollment under lock
+        const existingEnrollment = await tx.enrollment.findUnique({
+          where: {
+            userId_courseId: {
+              userId: user.id,
+              courseId: course.id,
+            },
+          },
+        });
+
+        if (existingEnrollment && existingEnrollment.status === "ACTIVE") {
+          const isExpired = existingEnrollment.expiresAt && existingEnrollment.expiresAt < now;
+          if (!isExpired) {
+            throw new Error("DUPLICATE_ENTITLEMENT_BLOCKED");
+          }
+        }
+
+        // Create Payment record
+        const payment = await tx.payment.create({
+          data: {
             userId: user.id,
             courseId: course.id,
+            amountMinor: effectivePrice,
+            purchasePriceSnapshot: effectivePrice,
+            durationDaysSnapshot: durationDays,
+            currency: priceRes.effectiveCurrency,
+            pricingRegion: priceRes.region,
+            regionalRuleSnapshot: priceRes.ruleApplied,
+            status: "COMPLETED",
+            purpose: "COURSE_PURCHASE",
+            paymentMethod: "WALLET",
+            notes: `Course purchase with wallet balance: ${course.title} (${priceRes.formattedPrice})`,
+            verifiedAt: now,
           },
-        },
-        create: {
-          userId: user.id,
-          courseId: course.id,
-          enrollmentType: "PAID",
-          grantedAt: now,
-          expiresAt,
-          isUnlimited: false,
-          status: "ACTIVE",
-          consumesFreeSlot: false, // ZERO free slot impact
-          paymentId: payment.id,
-          notes: `Purchased with wallet balance ($${(course.priceMinor / 100).toFixed(2)})`,
-        },
-        update: {
-          enrollmentType: "PAID",
-          grantedAt: now,
-          expiresAt,
-          isUnlimited: false,
-          status: "ACTIVE",
-          consumesFreeSlot: false, // ZERO free slot impact, preserves existing progress
-          paymentId: payment.id,
-          notes: `Purchased with wallet balance ($${(course.priceMinor / 100).toFixed(2)})`,
-        },
-      });
+        });
 
-      return { payment, enrollment, txRecord };
-    });
+        // Debit user wallet inside transaction
+        await tx.user.update({
+          where: { id: user.id },
+          data: {
+            walletBalanceMinor: { decrement: effectivePrice },
+          },
+        });
+
+        const txRecord = await tx.walletTransaction.create({
+          data: {
+            userId: user.id,
+            amountMinor: -effectivePrice,
+            currency: priceRes.effectiveCurrency,
+            type: "PURCHASE",
+            status: "COMPLETED",
+            source: "COURSE_PURCHASE",
+            referenceId: course.id,
+            paymentId: payment.id,
+            description: `Purchased course: ${course.title}`,
+          },
+        });
+
+        // Upsert PAID enrollment with consumesFreeSlot: false (leaves subscription allowance untouched!)
+        const enrollment = await tx.enrollment.upsert({
+          where: {
+            userId_courseId: {
+              userId: user.id,
+              courseId: course.id,
+            },
+          },
+          create: {
+            userId: user.id,
+            courseId: course.id,
+            enrollmentType: "PAID",
+            grantedAt: now,
+            expiresAt,
+            isUnlimited: isLifetime,
+            status: "ACTIVE",
+            consumesFreeSlot: false, // ZERO free slot impact
+            paymentId: payment.id,
+            notes: `Purchased with wallet balance ($${(course.priceMinor / 100).toFixed(2)})`,
+          },
+          update: {
+            enrollmentType: "PAID",
+            grantedAt: now,
+            expiresAt,
+            isUnlimited: isLifetime,
+            status: "ACTIVE",
+            consumesFreeSlot: false, // ZERO free slot impact, preserves existing progress
+            paymentId: payment.id,
+            notes: `Purchased with wallet balance ($${(course.priceMinor / 100).toFixed(2)})`,
+          },
+        });
+
+        return { payment, enrollment, txRecord };
+      });
+    } catch (txErr: any) {
+      if (txErr.message === "DUPLICATE_ENTITLEMENT_BLOCKED") {
+        return NextResponse.json(
+          {
+            error: "You already have active access to this course.",
+            code: "DUPLICATE_ENTITLEMENT_BLOCKED",
+          },
+          { status: 400 }
+        );
+      }
+      if (txErr.message === "INSUFFICIENT_FUNDS") {
+        return NextResponse.json(
+          {
+            error: "Insufficient wallet balance to purchase this course.",
+            code: "INSUFFICIENT_FUNDS",
+          },
+          { status: 400 }
+        );
+      }
+      throw txErr;
+    }
 
     await createAuditLog({
       action: "STUDENT_COURSE_PURCHASE_WALLET",

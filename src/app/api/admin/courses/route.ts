@@ -98,7 +98,7 @@ export async function POST(req: Request) {
       priceMinor = 0,
       pricePKRMinor = null,
       priceINRMinor = null,
-      accessDurationDays = 90,
+      accessDurationDays = null,
     } = body;
 
     if (!title || !title.trim()) {
@@ -118,6 +118,11 @@ export async function POST(req: Request) {
 
     const count = await prisma.course.count();
 
+    const parsedDays = accessDurationDays !== undefined && accessDurationDays !== null && accessDurationDays !== ""
+      ? Number(accessDurationDays)
+      : null;
+    const finalAccessDurationDays = parsedDays !== null && parsedDays > 0 ? Math.round(parsedDays) : 0;
+
     const course = await prisma.course.create({
       data: {
         title: title.trim(),
@@ -131,7 +136,7 @@ export async function POST(req: Request) {
         priceMinor: Number(priceMinor) || 0,
         pricePKRMinor: pricePKRMinor !== null && pricePKRMinor !== undefined && Number(pricePKRMinor) > 0 ? Math.round(Number(pricePKRMinor)) : null,
         priceINRMinor: priceINRMinor !== null && priceINRMinor !== undefined && Number(priceINRMinor) > 0 ? Math.round(Number(priceINRMinor)) : null,
-        accessDurationDays: Number(accessDurationDays) || 90,
+        accessDurationDays: finalAccessDurationDays,
       },
     });
 

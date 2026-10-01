@@ -17,6 +17,20 @@ import {
   Clock,
   Tag as TagIcon,
   X,
+  FileText,
+  Image as ImageIcon,
+  BookOpen,
+  DollarSign,
+  ShieldCheck,
+  ListChecks,
+  AlertTriangle,
+  Play,
+  Sparkles,
+  ArrowRight,
+  ArrowLeft,
+  Video,
+  Check,
+  RefreshCw,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -62,6 +76,9 @@ export default function AdminCoursesPage() {
   // Modal states
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<CourseItem | null>(null);
+  const [builderTab, setBuilderTab] = useState<
+    "metadata" | "media" | "curriculum" | "commerce" | "access" | "readiness"
+  >("metadata");
 
   // Form states
   const [formTitle, setFormTitle] = useState("");
@@ -73,7 +90,7 @@ export default function AdminCoursesPage() {
   const [formPriceDollars, setFormPriceDollars] = useState("0.00");
   const [formPricePKR, setFormPricePKR] = useState("");
   const [formPriceINR, setFormPriceINR] = useState("");
-  const [formAccessDurationDays, setFormAccessDurationDays] = useState(90);
+  const [formAccessDurationDays, setFormAccessDurationDays] = useState(0);
   const [formStatus, setFormStatus] = useState<"DRAFT" | "PUBLISHED" | "ARCHIVED">("PUBLISHED");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -125,6 +142,7 @@ export default function AdminCoursesPage() {
 
   const openCreateModal = () => {
     setEditingCourse(null);
+    setBuilderTab("metadata");
     setFormTitle("");
     setFormSlug("");
     setFormDescription("");
@@ -145,6 +163,7 @@ export default function AdminCoursesPage() {
 
   const openEditModal = (course: CourseItem) => {
     setEditingCourse(course);
+    setBuilderTab("metadata");
     setFormTitle(course.title);
     setFormSlug(course.slug);
     setFormDescription(course.description || "");
@@ -157,7 +176,7 @@ export default function AdminCoursesPage() {
     setFormPriceDollars(((course.priceMinor || 0) / 100).toFixed(2));
     setFormPricePKR(course.pricePKRMinor ? (course.pricePKRMinor / 100).toFixed(0) : "");
     setFormPriceINR(course.priceINRMinor ? (course.priceINRMinor / 100).toFixed(0) : "");
-    setFormAccessDurationDays(course.accessDurationDays || 90);
+    setFormAccessDurationDays(course.accessDurationDays ?? 0);
     setFormStatus(course.status);
     setIsEditorOpen(true);
     loadAllTags();
@@ -279,7 +298,7 @@ export default function AdminCoursesPage() {
           priceMinor: Math.round(parseFloat(formPriceDollars || "0") * 100),
           pricePKRMinor: formPricePKR.trim() ? Math.round(parseFloat(formPricePKR.trim()) * 100) : null,
           priceINRMinor: formPriceINR.trim() ? Math.round(parseFloat(formPriceINR.trim()) * 100) : null,
-          accessDurationDays: Number(formAccessDurationDays) || 90,
+          accessDurationDays: Number(formAccessDurationDays) > 0 ? Number(formAccessDurationDays) : null,
           status: formStatus,
         }),
       });
@@ -542,291 +561,651 @@ export default function AdminCoursesPage() {
         </div>
       )}
 
-      {/* Create / Edit Course Modal */}
+      {/* Create / Edit Course Modal — 6-Step Multi-Tab Builder */}
       <Modal
         isOpen={isEditorOpen}
         onClose={() => setIsEditorOpen(false)}
-        title={editingCourse ? "Edit Course" : "Create New Course"}
-        description="Configure metadata, category, and access status for this course."
+        title={editingCourse ? `Course Builder: ${editingCourse.title}` : "Course Builder: New Course"}
+        description="Structured 6-step builder for course metadata, media, curriculum, regional pricing, and access matrix readiness."
+        maxWidth="max-w-3xl"
       >
-        <form onSubmit={handleSaveCourse} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-              Course Title *
-            </label>
-            <input
-              type="text"
-              required
-              value={formTitle}
-              onChange={(e) => setFormTitle(e.target.value)}
-              placeholder="e.g. Complete Ethical Hacking Course"
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
-            />
+        <form onSubmit={handleSaveCourse} className="space-y-5">
+          {/* Builder Step Tabs */}
+          <div className="flex items-center gap-1 p-1 bg-zinc-950/80 rounded-xl border border-zinc-800/80 overflow-x-auto">
+            {[
+              { id: "metadata", label: "Metadata", icon: FileText },
+              { id: "media", label: "Media & CDN", icon: ImageIcon },
+              { id: "curriculum", label: "Curriculum", icon: BookOpen },
+              { id: "commerce", label: "Commerce", icon: DollarSign },
+              { id: "access", label: "Access Rules", icon: ShieldCheck },
+              { id: "readiness", label: "Readiness", icon: ListChecks },
+            ].map((tab, idx) => {
+              const Icon = tab.icon;
+              const isActive = builderTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setBuilderTab(tab.id as any)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    isActive
+                      ? "bg-violet-600 text-white shadow-md shadow-violet-950/50"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900"
+                  }`}
+                >
+                  <span className="text-[10px] font-mono opacity-60">{idx + 1}.</span>
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-              URL Slug (Optional)
-            </label>
-            <input
-              type="text"
-              value={formSlug}
-              onChange={(e) => setFormSlug(e.target.value)}
-              placeholder="e.g. complete-ethical-hacking"
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-              Description
-            </label>
-            <textarea
-              rows={3}
-              value={formDescription}
-              onChange={(e) => setFormDescription(e.target.value)}
-              placeholder="Brief course overview..."
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors resize-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-                Category
-              </label>
-              <input
-                type="text"
-                value={formCategory}
-                onChange={(e) => setFormCategory(e.target.value)}
-                placeholder="e.g. Cybersecurity"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-                Course Tags (Filter Chips &amp; Search)
-              </label>
-
-              {/* Assigned Tags List */}
-              <div className="flex flex-wrap items-center gap-1.5 min-h-[38px] p-2 bg-zinc-950 border border-zinc-800 rounded-lg mb-2">
-                {assignedTags.length === 0 ? (
-                  <span className="text-xs text-zinc-500">No tags assigned to this course yet.</span>
-                ) : (
-                  assignedTags.map((tag) => (
-                    <span
-                      key={tag.id}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-violet-950/60 border border-violet-800/50 text-violet-300"
-                    >
-                      <span>#{tag.name}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveTag(tag.id)}
-                        disabled={isTagActionLoading}
-                        className="hover:text-rose-400 text-zinc-400 ml-0.5 cursor-pointer disabled:opacity-50"
-                        title={`Remove ${tag.name}`}
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))
-                )}
+          {/* TAB 1: METADATA */}
+          {builderTab === "metadata" && (
+            <div className="space-y-4 animate-fade-in">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  Course Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formTitle}
+                  onChange={(e) => {
+                    setFormTitle(e.target.value);
+                    if (!editingCourse && !formSlug) {
+                      setFormSlug(
+                        e.target.value
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, "-")
+                          .replace(/^-+|-+$/g, "")
+                      );
+                    }
+                  }}
+                  placeholder="e.g. Advanced Web Application Penetration Testing"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors"
+                />
               </div>
 
-              {/* Tag Selector & Inline Creator */}
-              <div className="flex items-center gap-2">
-                {/* Select from existing tags */}
-                {allTags.filter((t) => !assignedTags.some((at) => at.id === t.id)).length > 0 && (
-                  <select
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value) handleAssignTag(e.target.value);
-                    }}
-                    disabled={isTagActionLoading}
-                    className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-violet-500 cursor-pointer disabled:opacity-50"
-                  >
-                    <option value="">+ Assign existing tag...</option>
-                    {allTags
-                      .filter((t) => !assignedTags.some((at) => at.id === t.id))
-                      .map((t) => (
-                        <option key={t.id} value={t.id}>
-                          #{t.name}
-                        </option>
-                      ))}
-                  </select>
-                )}
-
-                {/* Inline new tag input */}
-                <div className="flex items-center gap-1 flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                    URL Slug
+                  </label>
                   <input
                     type="text"
-                    value={newTagNameInput}
-                    onChange={(e) => setNewTagNameInput(e.target.value)}
-                    placeholder="Create new tag..."
-                    disabled={isTagActionLoading}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 disabled:opacity-50"
+                    value={formSlug}
+                    onChange={(e) => setFormSlug(e.target.value)}
+                    placeholder="e.g. web-app-pentesting"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors"
                   />
-                  <button
-                    type="button"
-                    onClick={handleCreateAndAssignTag}
-                    disabled={!newTagNameInput.trim() || isTagActionLoading}
-                    className="px-2.5 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40"
-                  >
-                    Add
-                  </button>
                 </div>
-              </div>
-            </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-              Thumbnail Image URL
-            </label>
-            <input
-              type="url"
-              value={formThumbnailUrl}
-              onChange={(e) => setFormThumbnailUrl(e.target.value)}
-              placeholder="https://example.com/thumbnail.jpg"
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-                Course Price (USD $)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={formPriceDollars}
-                onChange={(e) => setFormPriceDollars(e.target.value)}
-                placeholder="0.00 for free"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
-              />
-              <span className="text-[10px] text-zinc-500 mt-0.5 block">
-                0.00 = Free course (or uses 1 free allowance slot).
-              </span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-                Access Duration (Days)
-              </label>
-              <input
-                type="number"
-                min="1"
-                max="3650"
-                value={formAccessDurationDays}
-                onChange={(e) => setFormAccessDurationDays(Number(e.target.value))}
-                placeholder="90"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
-              />
-              <span className="text-[10px] text-zinc-500 mt-0.5 block">
-                Default: 90 days access from enrollment.
-              </span>
-            </div>
-          </div>
-
-          {/* Regional Price Overrides */}
-          <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-zinc-200 uppercase tracking-wider">
-                Regional Price Overrides (Optional)
-              </span>
-              <span className="text-[10px] text-zinc-500">
-                Fallback: USD default price
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Pakistan Price (PKR Rs)
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-2.5 text-xs text-zinc-500 font-mono">Rs</span>
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                    Primary Category
+                  </label>
                   <input
-                    type="number"
-                    step="1"
-                    min="0"
-                    value={formPricePKR}
-                    onChange={(e) => setFormPricePKR(e.target.value)}
-                    placeholder="e.g. 2500"
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-9 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 transition-colors"
+                    type="text"
+                    value={formCategory}
+                    onChange={(e) => setFormCategory(e.target.value)}
+                    placeholder="e.g. Cybersecurity"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors"
                   />
                 </div>
-                <span className="text-[10px] text-zinc-500 mt-0.5 block">
-                  Leave blank to use default USD price.
-                </span>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  India Price (INR ₹)
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  Description &amp; Syllabus Overview
                 </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-2.5 text-xs text-zinc-500 font-mono">₹</span>
-                  <input
-                    type="number"
-                    step="1"
-                    min="0"
-                    value={formPriceINR}
-                    onChange={(e) => setFormPriceINR(e.target.value)}
-                    placeholder="e.g. 999"
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-8 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 transition-colors"
-                  />
+                <textarea
+                  rows={3}
+                  value={formDescription}
+                  onChange={(e) => setFormDescription(e.target.value)}
+                  placeholder="Comprehensive syllabus overview, target audience, and key learning outcomes..."
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors resize-none"
+                />
+              </div>
+
+              {/* Tags Section */}
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  Course Tags (Discovery &amp; Search Chips)
+                </label>
+                <div className="flex flex-wrap items-center gap-1.5 min-h-[38px] p-2 bg-zinc-950 border border-zinc-800 rounded-lg mb-2">
+                  {assignedTags.length === 0 ? (
+                    <span className="text-xs text-zinc-500">No tags assigned yet.</span>
+                  ) : (
+                    assignedTags.map((tag) => (
+                      <span
+                        key={tag.id}
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-violet-950/60 border border-violet-800/50 text-violet-300"
+                      >
+                        <span>#{tag.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveTag(tag.id)}
+                          disabled={isTagActionLoading}
+                          className="hover:text-rose-400 text-zinc-400 ml-0.5 cursor-pointer disabled:opacity-50"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))
+                  )}
                 </div>
-                <span className="text-[10px] text-zinc-500 mt-0.5 block">
-                  Leave blank to use default USD price.
-                </span>
+
+                <div className="flex items-center gap-2">
+                  {allTags.filter((t) => !assignedTags.some((at) => at.id === t.id)).length > 0 && (
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) handleAssignTag(e.target.value);
+                      }}
+                      disabled={isTagActionLoading}
+                      className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-violet-500 cursor-pointer disabled:opacity-50"
+                    >
+                      <option value="">+ Assign existing tag...</option>
+                      {allTags
+                        .filter((t) => !assignedTags.some((at) => at.id === t.id))
+                        .map((t) => (
+                          <option key={t.id} value={t.id}>
+                            #{t.name}
+                          </option>
+                        ))}
+                    </select>
+                  )}
+
+                  <div className="flex items-center gap-1 flex-1">
+                    <input
+                      type="text"
+                      value={newTagNameInput}
+                      onChange={(e) => setNewTagNameInput(e.target.value)}
+                      placeholder="Create new tag..."
+                      disabled={isTagActionLoading}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 disabled:opacity-50"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleCreateAndAssignTag}
+                      disabled={!newTagNameInput.trim() || isTagActionLoading}
+                      className="px-2.5 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
-          <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-              Status
-            </label>
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              {(["PUBLISHED", "DRAFT", "ARCHIVED"] as const).map((st) => (
-                <label key={st} className="flex items-center gap-2 cursor-pointer text-xs">
-                  <input
-                    type="radio"
-                    name="status"
-                    checked={formStatus === st}
-                    onChange={() => setFormStatus(st)}
-                    className="accent-amber-500"
-                  />
-                  <span className={st === "PUBLISHED" ? "text-emerald-400 font-medium" : "text-zinc-300"}>
-                    {st === "PUBLISHED"
-                      ? "PUBLISHED (Visible to students)"
-                      : st === "DRAFT"
-                      ? "DRAFT (Hidden)"
-                      : "ARCHIVED"}
+          {/* TAB 2: MEDIA & STREAMING */}
+          {builderTab === "media" && (
+            <div className="space-y-4 animate-fade-in">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                  Course Thumbnail Image URL
+                </label>
+                <input
+                  type="url"
+                  value={formThumbnailUrl}
+                  onChange={(e) => setFormThumbnailUrl(e.target.value)}
+                  placeholder="https://images.unsplash.com/... or CDN image URL"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors"
+                />
+              </div>
+
+              {/* Thumbnail Live Preview */}
+              <div>
+                <label className="block text-[11px] font-semibold text-zinc-400 uppercase mb-1">
+                  Card Cover Preview
+                </label>
+                <div className="aspect-video w-full max-w-sm rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 flex items-center justify-center">
+                  {formThumbnailUrl.trim() ? (
+                    <img
+                      src={formThumbnailUrl.trim()}
+                      alt="Thumbnail Preview"
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.target as any).style.display = "none";
+                      }}
+                    />
+                  ) : (
+                    <div className="text-center p-4 text-zinc-600">
+                      <ImageIcon className="w-8 h-8 mx-auto mb-1 stroke-[1.5]" />
+                      <span className="text-xs">Enter image URL above to preview thumbnail</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Streaming Engine Badge & Invariant Notice */}
+              <div className="p-4 rounded-xl bg-violet-950/20 border border-violet-800/40 space-y-2">
+                <div className="flex items-center gap-2">
+                  <Video className="w-4 h-4 text-violet-400" />
+                  <span className="text-xs font-bold text-violet-300">
+                    Bunny Stream Video CDN Infrastructure
                   </span>
-                </label>
-              ))}
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950/60 text-emerald-400 border border-emerald-800/50">
+                    ACTIVE PROVIDER
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-300 leading-relaxed">
+                  Edclipse delivers lecture videos exclusively through Bunny Stream via token-authenticated HLS playback with adaptive bitrates. Google Drive video streaming is permanently deprecated.
+                </p>
+                <p className="text-[11px] text-zinc-400">
+                  Bunny Stream Video IDs and Direct Play URLs are assigned individually to each lecture in the Curriculum Content Editor.
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-800">
-            <button
-              type="button"
-              onClick={() => setIsEditorOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-zinc-300 hover:text-white bg-zinc-800 rounded-lg"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-4 py-2 text-xs font-semibold text-zinc-950 bg-amber-500 hover:bg-amber-400 rounded-lg flex items-center gap-2"
-            >
-              {isSubmitting ? "Saving..." : "Save Course"}
-            </button>
+          {/* TAB 3: CURRICULUM */}
+          {builderTab === "curriculum" && (
+            <div className="space-y-4 animate-fade-in">
+              {editingCourse ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-center">
+                      <span className="text-xl font-bold text-violet-400 block font-mono">
+                        {editingCourse.sectionsCount}
+                      </span>
+                      <span className="text-[11px] text-zinc-400 uppercase font-mono">Sections</span>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-center">
+                      <span className="text-xl font-bold text-indigo-400 block font-mono">
+                        {editingCourse.totalLectures}
+                      </span>
+                      <span className="text-[11px] text-zinc-400 uppercase font-mono">Lectures</span>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-center">
+                      <span className="text-xl font-bold text-emerald-400 block font-mono">
+                        {formatDuration(editingCourse.totalDuration)}
+                      </span>
+                      <span className="text-[11px] text-zinc-400 uppercase font-mono">Total Duration</span>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 flex items-center justify-between gap-4">
+                    <div>
+                      <h4 className="text-xs font-bold text-zinc-200">
+                        Curriculum Structure &amp; Video Assets
+                      </h4>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Add sections, arrange lectures, assign Bunny Stream Video IDs, and upload downloadable exercise files.
+                      </p>
+                    </div>
+
+                    <Link
+                      href={`/admin/content?courseId=${editingCourse.id}`}
+                      target="_blank"
+                      className="px-3.5 py-2 rounded-xl text-xs font-semibold text-violet-300 bg-violet-950/60 hover:bg-violet-900/60 border border-violet-800/50 transition-colors flex items-center gap-1.5 shrink-0"
+                    >
+                      <span>Edit Curriculum</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-6 rounded-xl bg-zinc-950/40 border border-dashed border-zinc-800 text-center space-y-2">
+                  <BookOpen className="w-8 h-8 text-zinc-600 mx-auto" />
+                  <h4 className="text-sm font-semibold text-zinc-300">Curriculum Setup Follows Creation</h4>
+                  <p className="text-xs text-zinc-400 max-w-md mx-auto">
+                    Once this course is saved, you can add sections, attach Bunny Stream video IDs, and upload study materials in the Curriculum Content Editor.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 4: REGIONAL COMMERCE */}
+          {builderTab === "commerce" && (
+            <div className="space-y-4 animate-fade-in">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                    Base Course Price (USD $)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={formPriceDollars}
+                    onChange={(e) => setFormPriceDollars(e.target.value)}
+                    placeholder="0.00 for free"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors"
+                  />
+                  <span className="text-[10px] text-zinc-400 mt-1 block">
+                    {parseFloat(formPriceDollars || "0") === 0
+                      ? "Free Course — zero-cost enrollment for all students."
+                      : "Paid Course — requires wallet balance, direct purchase, or membership allowance."}
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
+                    Access Duration (Days)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="3650"
+                    value={formAccessDurationDays}
+                    onChange={(e) => setFormAccessDurationDays(Number(e.target.value))}
+                    placeholder="0 = Lifetime"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors"
+                  />
+                  <p className="text-[10px] text-zinc-500 mt-1 font-mono">0 represents permanent / lifetime individual access.</p>
+                  {/* Preset duration buttons */}
+                  <div className="flex items-center gap-1.5 mt-1.5">
+                    {[
+                      { label: "Lifetime (0)", days: 0 },
+                      { label: "30d", days: 30 },
+                      { label: "90d", days: 90 },
+                      { label: "180d", days: 180 },
+                      { label: "1 Year", days: 365 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.days}
+                        type="button"
+                        onClick={() => setFormAccessDurationDays(preset.days)}
+                        className={`text-[10px] font-mono px-2 py-0.5 rounded border transition-colors cursor-pointer ${
+                          formAccessDurationDays === preset.days
+                            ? "bg-violet-950 text-violet-300 border-violet-700"
+                            : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Regional Price Overrides */}
+              <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-zinc-200 uppercase tracking-wider">
+                    Regional Price Overrides
+                  </span>
+                  <span className="text-[10px] text-zinc-400">
+                    Fallback: Base USD price
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">
+                      Pakistan Override (PKR Rs)
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-2.5 text-xs text-zinc-500 font-mono">Rs</span>
+                      <input
+                        type="number"
+                        step="1"
+                        min="0"
+                        value={formPricePKR}
+                        onChange={(e) => setFormPricePKR(e.target.value)}
+                        placeholder="e.g. 2500"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-9 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">
+                      India Override (INR ₹)
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-2.5 text-xs text-zinc-500 font-mono">₹</span>
+                      <input
+                        type="number"
+                        step="1"
+                        min="0"
+                        value={formPriceINR}
+                        onChange={(e) => setFormPriceINR(e.target.value)}
+                        placeholder="e.g. 999"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-8 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 transition-colors"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <p className="text-[11px] text-zinc-400 leading-relaxed">
+                  Visitors located in Pakistan or India are automatically charged in their local currency without currency exchange overhead.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: ACCESS RULES */}
+          {builderTab === "access" && (
+            <div className="space-y-4 animate-fade-in">
+              <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-violet-400" />
+                    <h4 className="text-xs font-bold text-zinc-200 uppercase">
+                      Membership Tier Access &amp; Allowance Rules
+                    </h4>
+                  </div>
+                  <Link
+                    href="/admin/access-matrix"
+                    target="_blank"
+                    className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1 font-semibold"
+                  >
+                    <span>Configure in Access Matrix</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 rounded-lg bg-zinc-900/80 border border-zinc-800/80">
+                    <span className="font-bold text-zinc-200 block mb-1">Direct Tier Inclusion</span>
+                    <p className="text-zinc-400 text-[11px]">
+                      When granted direct inclusion for a tier, all active members of that tier can access this course immediately without consuming allowance credits.
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-zinc-900/80 border border-zinc-800/80">
+                    <span className="font-bold text-zinc-200 block mb-1">Allowance Redemption</span>
+                    <p className="text-zinc-400 text-[11px]">
+                      When marked allowance-eligible, active subscribers can use their monthly allowance slots to claim access. Revoking restores the allowance slot.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {parseFloat(formPriceDollars || "0") === 0 && (
+                <div className="p-3.5 rounded-xl bg-emerald-950/20 border border-emerald-800/40 flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <p className="text-xs text-emerald-300 leading-relaxed">
+                    This course is marked <strong>FREE ($0.00)</strong>. Any registered student can enroll at zero cost without consuming membership credits.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 6: READINESS CHECKLIST */}
+          {builderTab === "readiness" && (
+            <div className="space-y-4 animate-fade-in">
+              <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-3">
+                <h4 className="text-xs font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
+                  <ListChecks className="w-4 h-4 text-violet-400" />
+                  <span>Pre-Publish Readiness Checklist</span>
+                </h4>
+
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-900/60 border border-zinc-800/60">
+                    <span className="text-zinc-300">Course Title Provided</span>
+                    {formTitle.trim() ? (
+                      <span className="flex items-center gap-1 text-emerald-400 font-bold">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Valid
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 text-rose-400 font-bold">
+                        <AlertTriangle className="w-3.5 h-3.5" /> Required
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-900/60 border border-zinc-800/60">
+                    <span className="text-zinc-300">Description &amp; Syllabus Overview</span>
+                    {formDescription.trim() ? (
+                      <span className="flex items-center gap-1 text-emerald-400 font-bold">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Provided
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 text-amber-400 font-bold">
+                        <AlertTriangle className="w-3.5 h-3.5" /> Optional
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-900/60 border border-zinc-800/60">
+                    <span className="text-zinc-300">Cover Thumbnail Image URL</span>
+                    {formThumbnailUrl.trim() ? (
+                      <span className="flex items-center gap-1 text-emerald-400 font-bold">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Configured
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 text-amber-400 font-bold">
+                        <AlertTriangle className="w-3.5 h-3.5" /> Recommended
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-900/60 border border-zinc-800/60">
+                    <span className="text-zinc-300">Commerce Pricing &amp; Duration</span>
+                    <span className="flex items-center gap-1 text-emerald-400 font-bold">
+                      <CheckCircle2 className="w-3.5 h-3.5" />{" "}
+                      {parseFloat(formPriceDollars || "0") === 0 ? "Free" : `$${formPriceDollars}`} · {formAccessDurationDays > 0 ? `${formAccessDurationDays}d` : "Lifetime"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-900/60 border border-zinc-800/60">
+                    <span className="text-zinc-300">Curriculum Video Delivery</span>
+                    <span className="flex items-center gap-1 text-violet-400 font-bold">
+                      <Video className="w-3.5 h-3.5" /> Bunny Stream CDN
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Course Status Selector */}
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-2">
+                  Lifecycle Status
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {(["PUBLISHED", "DRAFT", "ARCHIVED"] as const).map((st) => (
+                    <label
+                      key={st}
+                      className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start gap-2.5 ${
+                        formStatus === st
+                          ? st === "PUBLISHED"
+                            ? "bg-emerald-950/40 border-emerald-500/60"
+                            : st === "DRAFT"
+                            ? "bg-amber-950/40 border-amber-500/60"
+                            : "bg-zinc-900 border-zinc-700"
+                          : "bg-zinc-950/60 border-zinc-800 opacity-60 hover:opacity-80"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="status"
+                        checked={formStatus === st}
+                        onChange={() => setFormStatus(st)}
+                        className="mt-0.5 accent-violet-600"
+                      />
+                      <div>
+                        <span
+                          className={`text-xs font-bold block ${
+                            st === "PUBLISHED"
+                              ? "text-emerald-400"
+                              : st === "DRAFT"
+                              ? "text-amber-400"
+                              : "text-zinc-400"
+                          }`}
+                        >
+                          {st}
+                        </span>
+                        <span className="text-[10px] text-zinc-400 block mt-0.5 leading-snug">
+                          {st === "PUBLISHED"
+                            ? "Visible to students on discovery & search"
+                            : st === "DRAFT"
+                            ? "Hidden from catalog; visible to staff only"
+                            : "Archived & retired"}
+                        </span>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Builder Step Navigation & Form Actions */}
+          <div className="flex items-center justify-between pt-4 border-t border-zinc-800">
+            <div>
+              {builderTab !== "metadata" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const tabs = ["metadata", "media", "curriculum", "commerce", "access", "readiness"] as const;
+                    const idx = tabs.indexOf(builderTab);
+                    if (idx > 0) setBuilderTab(tabs[idx - 1]);
+                  }}
+                  className="px-3.5 py-2 text-xs font-semibold text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Previous Step</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsEditorOpen(false)}
+                className="px-4 py-2 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 hover:bg-zinc-850 rounded-xl transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+
+              {builderTab !== "readiness" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const tabs = ["metadata", "media", "curriculum", "commerce", "access", "readiness"] as const;
+                    const idx = tabs.indexOf(builderTab);
+                    if (idx < tabs.length - 1) setBuilderTab(tabs[idx + 1]);
+                  }}
+                  className="px-4 py-2 text-xs font-semibold text-violet-300 bg-violet-950/60 hover:bg-violet-900/60 border border-violet-800/50 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>Next Step</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : null}
+
+              <button
+                type="submit"
+                disabled={isSubmitting || !formTitle.trim()}
+                className="px-5 py-2 text-xs font-bold text-white bg-violet-600 hover:bg-violet-500 disabled:opacity-50 rounded-xl shadow-lg shadow-violet-600/25 transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                {isSubmitting ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{editingCourse ? "Save Course" : "Create Course"}</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </form>
       </Modal>

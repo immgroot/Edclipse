@@ -232,9 +232,12 @@ export async function POST(req: Request) {
         );
       }
 
-      // Calculate paid expiration
-      const days = Number(durationDays) || course.accessDurationDays || 90;
-      const expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+      // Calculate paid expiration without invented 90-day fallback
+      const parsedDays = durationDays !== undefined && durationDays !== null && durationDays !== "" ? Number(durationDays) : null;
+      const configuredDays = course.accessDurationDays && course.accessDurationDays > 0 ? course.accessDurationDays : null;
+      const effectiveDays = parsedDays !== null ? (parsedDays > 0 ? parsedDays : null) : configuredDays;
+      const isLifetime = effectiveDays === null || effectiveDays <= 0;
+      const expiresAt = isLifetime ? null : new Date(now.getTime() + effectiveDays! * 24 * 60 * 60 * 1000);
 
       // Create Payment
       const payment = await prisma.payment.create({
@@ -243,6 +246,7 @@ export async function POST(req: Request) {
           courseId,
           amountMinor: cleanAmount,
           currency: currency.toUpperCase(),
+          durationDaysSnapshot: effectiveDays,
           status: "MANUALLY_VERIFIED",
           purpose: "COURSE_PURCHASE",
           paymentMethod,
@@ -267,7 +271,7 @@ export async function POST(req: Request) {
           enrollmentType: "PAID",
           grantedAt: now,
           expiresAt,
-          isUnlimited: false,
+          isUnlimited: isLifetime,
           status: "ACTIVE",
           consumesFreeSlot: false, // Never touches free course allowance!
           paymentId: payment.id,
@@ -278,7 +282,7 @@ export async function POST(req: Request) {
           enrollmentType: "PAID",
           grantedAt: now,
           expiresAt,
-          isUnlimited: false,
+          isUnlimited: isLifetime,
           status: "ACTIVE",
           consumesFreeSlot: false, // Preserves previous progress, resets to active paid
           paymentId: payment.id,

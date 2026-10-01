@@ -291,73 +291,150 @@ export async function activateTrial(
       : durationValue === 1 ? "day" : "days"
   }`;
 
-  // 6. Atomically Provision Trial State
-  await prisma.$transaction(async (tx) => {
-    // A. Update User State Machine & Snapshots
-    await tx.user.update({
-      where: { id: user.id },
-      data: {
-        trialStatus: "ACTIVE",
-        trialUsed: true,
-        trialCourseId: course.id,
-        trialStartedAt: now,
-        trialExpiresAt: expiresAt,
-        trialDurationValueSnapshot: durationValue,
-        trialDurationUnitSnapshot: durationUnit,
-        trialCourseLimitSnapshot: user.trialCourseLimitOverride || siteSettings?.trialAllowance || 1,
-        trialAbuseScore: abuseAssessment.riskScore,
-        trialAbuseFlags: abuseAssessment.flags.length > 0 ? JSON.stringify(abuseAssessment.flags) : null,
-      },
-    });
+  // 6. Atomically Provision Trial State with pessimistic row-level locking
+  let provisionResult: any;
+  try {
+    provisionResult = await prisma.$transaction(async (tx) => {
+      // Explicit pessimistic row-level lock on User
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
 
-    // B. Create / Update Course Enrollment
-    await tx.enrollment.upsert({
-      where: {
-        userId_courseId: {
+      // Re-read user's trial state under lock
+      const lockedUser = await tx.user.findUnique({
+        where: { id: user.id },
+        select: {
+          trialStatus: true,
+          trialUsed: true,
+          trialCourseId: true,
+          trialExpiresAt: true,
+        },
+      });
+
+      if (lockedUser) {
+        if (lockedUser.trialStatus === "ACTIVE") {
+          if (lockedUser.trialCourseId === course.id) {
+            // Idempotent: return existing active trial with its authoritative single expiry
+            return {
+              alreadyActive: true,
+              expiresAt: lockedUser.trialExpiresAt,
+            };
+          } else {
+            throw new Error("TRIAL_ALREADY_ACTIVE_OTHER_COURSE");
+          }
+        }
+
+        if (lockedUser.trialUsed || lockedUser.trialStatus === "USED" || lockedUser.trialStatus === "EXPIRED") {
+          throw new Error("TRIAL_ALREADY_USED");
+        }
+
+        if (lockedUser.trialStatus === "REVIEW_REQUIRED") {
+          throw new Error("TRIAL_REVIEW_REQUIRED");
+        }
+      }
+
+      // A. Update User State Machine & Snapshots
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          trialStatus: "ACTIVE",
+          trialUsed: true,
+          trialCourseId: course.id,
+          trialStartedAt: now,
+          trialExpiresAt: expiresAt,
+          trialDurationValueSnapshot: durationValue,
+          trialDurationUnitSnapshot: durationUnit,
+          trialCourseLimitSnapshot: user.trialCourseLimitOverride || siteSettings?.trialAllowance || 1,
+          trialAbuseScore: abuseAssessment.riskScore,
+          trialAbuseFlags: abuseAssessment.flags.length > 0 ? JSON.stringify(abuseAssessment.flags) : null,
+        },
+      });
+
+      // B. Create / Update Course Enrollment
+      await tx.enrollment.upsert({
+        where: {
+          userId_courseId: {
+            userId: user.id,
+            courseId: course.id,
+          },
+        },
+        update: {
+          enrollmentType: "FREE_TRIAL",
+          isTrialEnrollment: true,
+          status: "ACTIVE",
+          grantedAt: now,
+          expiresAt,
+          isUnlimited: false,
+          consumesFreeSlot: false,
+        },
+        create: {
           userId: user.id,
           courseId: course.id,
+          enrollmentType: "FREE_TRIAL",
+          isTrialEnrollment: true,
+          status: "ACTIVE",
+          grantedAt: now,
+          expiresAt,
+          isUnlimited: false,
+          consumesFreeSlot: false,
         },
-      },
-      update: {
-        enrollmentType: "FREE_TRIAL",
-        isTrialEnrollment: true,
-        status: "ACTIVE",
-        grantedAt: now,
-        expiresAt,
-        isUnlimited: false,
-        consumesFreeSlot: false,
-      },
-      create: {
-        userId: user.id,
-        courseId: course.id,
-        enrollmentType: "FREE_TRIAL",
-        isTrialEnrollment: true,
-        status: "ACTIVE",
-        grantedAt: now,
-        expiresAt,
-        isUnlimited: false,
-        consumesFreeSlot: false,
-      },
-    });
+      });
 
-    // C. Record Audit Log
-    await tx.auditLog.create({
-      data: {
-        action: "TRIAL_ACTIVATED",
-        userId: user.id,
-        courseId: course.id,
-        metadata: JSON.stringify({
-          courseTitle: course.title,
-          durationValue,
-          durationUnit,
-          durationLabel,
-          expiresAt: expiresAt.toISOString(),
-          riskScore: abuseAssessment.riskScore,
-          flags: abuseAssessment.flags,
-        }),
-      },
+      // C. Record Audit Log
+      await tx.auditLog.create({
+        data: {
+          action: "TRIAL_ACTIVATED",
+          userId: user.id,
+          courseId: course.id,
+          metadata: JSON.stringify({
+            courseTitle: course.title,
+            durationValue,
+            durationUnit,
+            durationLabel,
+            expiresAt: expiresAt.toISOString(),
+            riskScore: abuseAssessment.riskScore,
+            flags: abuseAssessment.flags,
+          }),
+        },
+      });
+
+      return {
+        alreadyActive: false,
+        expiresAt,
+      };
     });
-  });
+  } catch (txErr: any) {
+    if (txErr.message === "TRIAL_ALREADY_ACTIVE_OTHER_COURSE") {
+      return {
+        success: false,
+        status: "INELIGIBLE",
+        message: "You already have an active trial for another course.",
+      };
+    }
+    if (txErr.message === "TRIAL_ALREADY_USED") {
+      return {
+        success: false,
+        status: "INELIGIBLE",
+        message: "You have already used your complimentary free trial.",
+      };
+    }
+    if (txErr.message === "TRIAL_REVIEW_REQUIRED") {
+      return {
+        success: false,
+        status: "REVIEW_REQUIRED",
+        message: "Your trial request is currently under review by our support team.",
+      };
+    }
+    throw txErr;
+  }
+
+  if (provisionResult?.alreadyActive) {
+    return {
+      success: true,
+      status: "ACTIVE",
+      message: `Your free trial for "${course.title}" is already active!`,
+      expiresAt: provisionResult.expiresAt || expiresAt,
+      riskScore: abuseAssessment.riskScore,
+    };
+  }
 
   return {
     success: true,

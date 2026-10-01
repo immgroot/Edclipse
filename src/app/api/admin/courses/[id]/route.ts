@@ -117,8 +117,10 @@ export async function PUT(
             ? Math.round(priceINRMinor)
             : existing.priceINRMinor,
         accessDurationDays:
-          typeof accessDurationDays === "number"
-            ? Math.max(1, accessDurationDays)
+          accessDurationDays === 0 || accessDurationDays === null
+            ? 0
+            : typeof accessDurationDays === "number" && accessDurationDays > 0
+            ? Math.round(accessDurationDays)
             : existing.accessDurationDays,
       },
     });

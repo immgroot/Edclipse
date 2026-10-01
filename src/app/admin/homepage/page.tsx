@@ -22,6 +22,8 @@ import {
   X,
   Play,
   Monitor,
+  Tag,
+  EyeOff,
 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -31,6 +33,7 @@ import {
   HomepageSectionAudience,
   DEFAULT_HOMEPAGE_CONFIG,
   DEFAULT_HOMEPAGE_SECTIONS,
+  evaluateAudience,
 } from "@/lib/homepage-config";
 
 export default function AdminHomepageEditorPage() {
@@ -39,16 +42,40 @@ export default function AdminHomepageEditorPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [config, setConfig] = useState<HomepageConfig>(DEFAULT_HOMEPAGE_CONFIG);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
-  const [previewPersona, setPreviewPersona] = useState<"GUEST" | "STUDENT" | "PRO">("GUEST");
+  const [previewPersona, setPreviewPersona] = useState<
+    "GUEST" | "STUDENT_NO_PASS" | "SUBSCRIBER" | "SPECIFIC_TIER" | "STAFF"
+  >("GUEST");
+  const [previewTierId, setPreviewTierId] = useState("pro");
+  const [tiers, setTiers] = useState<Array<{ id: string; name: string; slug: string }>>([]);
+
+  // Add Module Modal state
+  const [addModuleModalOpen, setAddModuleModalOpen] = useState(false);
+  const [newModuleName, setNewModuleName] = useState("");
+  const [newModuleId, setNewModuleId] = useState("");
+  const [newModuleType, setNewModuleType] = useState<
+    "HERO" | "COURSE_CAROUSEL" | "CATEGORY_GRID" | "SPECIALIZED_TRACKS" | "MEMBERSHIP_BANNER" | "CUSTOM_COLLECTION"
+  >("CUSTOM_COLLECTION");
+  const [newModuleAudience, setNewModuleAudience] = useState<HomepageSectionAudience>("EVERYONE");
 
   useEffect(() => {
-    async function loadConfig() {
+    async function loadData() {
       try {
-        const res = await fetch("/api/admin/homepage");
-        if (res.ok) {
-          const data = await res.json();
+        const [configRes, tiersRes] = await Promise.all([
+          fetch("/api/admin/homepage"),
+          fetch("/api/membership/tiers").catch(() => null),
+        ]);
+
+        if (configRes.ok) {
+          const data = await configRes.json();
           if (data.config) {
             setConfig(data.config);
+          }
+        }
+
+        if (tiersRes && tiersRes.ok) {
+          const tiersData = await tiersRes.json();
+          if (Array.isArray(tiersData.tiers)) {
+            setTiers(tiersData.tiers);
           }
         }
       } catch {
@@ -57,7 +84,7 @@ export default function AdminHomepageEditorPage() {
         setIsLoading(false);
       }
     }
-    loadConfig();
+    loadData();
   }, []);
 
   const handleSave = async () => {
@@ -138,6 +165,11 @@ export default function AdminHomepageEditorPage() {
     setConfig((prev) => ({ ...prev, sections: updated }));
   };
 
+  const handleUpdateTargetTier = (id: string, targetTierId: string) => {
+    const updated = sections.map((s) => (s.id === id ? { ...s, targetTierId } : s));
+    setConfig((prev) => ({ ...prev, sections: updated }));
+  };
+
   const handleToggleSection = (id: string, enabled: boolean) => {
     const updated = sections.map((s) => (s.id === id ? { ...s, enabled } : s));
     setConfig((prev) => {
@@ -150,6 +182,82 @@ export default function AdminHomepageEditorPage() {
     });
   };
 
+  const handleToggleStatus = (id: string) => {
+    const updated = sections.map((s) =>
+      s.id === id
+        ? { ...s, status: (s.status === "DRAFT" ? "PUBLISHED" : "DRAFT") as "DRAFT" | "PUBLISHED" }
+        : s
+    );
+    setConfig((prev) => ({ ...prev, sections: updated }));
+  };
+
+  const handleToggleEmptyHide = (id: string, emptyHide: boolean) => {
+    const updated = sections.map((s) => (s.id === id ? { ...s, emptyHide } : s));
+    setConfig((prev) => ({ ...prev, sections: updated }));
+  };
+
+  const handleDeleteSection = (id: string) => {
+    const isCore = ["hero", "explore_skills", "membership_banner", "courses"].includes(id);
+    if (isCore) {
+      error("Core system sections cannot be removed. You can disable them instead.");
+      return;
+    }
+    const updated = sections.filter((s) => s.id !== id).map((s, idx) => ({ ...s, order: idx }));
+    setConfig((prev) => ({ ...prev, sections: updated }));
+    success("Section removed.");
+  };
+
+  const handleCreateModule = () => {
+    if (!newModuleName.trim()) {
+      error("Module title is required.");
+      return;
+    }
+    const cleanId = (newModuleId.trim() || newModuleName.toLowerCase().replace(/[^a-z0-9]+/g, "_")).replace(/^_+|_+$/g, "");
+    if (sections.some((s) => s.id === cleanId)) {
+      error("A module with this ID already exists.");
+      return;
+    }
+
+    const newSec: HomepageSectionItem = {
+      id: cleanId,
+      name: newModuleName.trim(),
+      enabled: true,
+      audience: newModuleAudience,
+      order: sections.length,
+      moduleType: newModuleType,
+      status: "PUBLISHED",
+      emptyHide: false,
+    };
+
+    setConfig((prev) => ({
+      ...prev,
+      sections: [...(prev.sections || DEFAULT_HOMEPAGE_SECTIONS), newSec],
+    }));
+
+    setAddModuleModalOpen(false);
+    setNewModuleName("");
+    setNewModuleId("");
+    setNewModuleType("CUSTOM_COLLECTION");
+    setNewModuleAudience("EVERYONE");
+    success(`Module "${newSec.name}" added.`);
+  };
+
+  // Build mock user for simulation
+  const getSimulatedUser = () => {
+    switch (previewPersona) {
+      case "GUEST":
+        return null;
+      case "STUDENT_NO_PASS":
+        return { id: "mock-student", role: "STUDENT", hasActiveMembership: false, isPro: false };
+      case "SUBSCRIBER":
+        return { id: "mock-sub", role: "STUDENT", hasActiveMembership: true, isPro: true, membershipTierId: "pro" };
+      case "SPECIFIC_TIER":
+        return { id: "mock-tier", role: "STUDENT", hasActiveMembership: true, isPro: true, membershipTierId: previewTierId };
+      case "STAFF":
+        return { id: "mock-staff", role: "SUPER_ADMIN", isPlatformStaff: true };
+    }
+  };
+
   return (
     <div className="space-y-8 pb-12 max-w-5xl">
       {/* Header */}
@@ -160,10 +268,10 @@ export default function AdminHomepageEditorPage() {
             <span>Storefront Management</span>
           </div>
           <h1 className="text-2xl font-bold text-zinc-100 mt-1">
-            Homepage & Discovery Editor
+            Homepage & Discovery Editor (5.0)
           </h1>
           <p className="text-xs text-zinc-400 mt-1">
-            Configure storefront hero slides, section visibility, order, and audience targeting.
+            Configure storefront hero slides, dynamic audience targeting, section order, and custom modules.
           </p>
         </div>
 
@@ -217,14 +325,23 @@ export default function AdminHomepageEditorPage() {
               <div>
                 <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
                   <Layers className="w-4 h-4 text-violet-400" />
-                  <span>Section Order & Audience Targeting</span>
+                  <span>Homepage Modules & Audience Rules</span>
                 </h2>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Control the sequential rendering order and audience visibility rules for each homepage module.
+                  Control the sequential rendering order, lifecycle status (Published/Draft), and dynamic audience visibility.
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setAddModuleModalOpen(true)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-800/50 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Module</span>
+                </button>
+
                 <label className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-950/60 border border-zinc-800 text-xs text-zinc-300 cursor-pointer">
                   <input
                     type="checkbox"
@@ -240,88 +357,170 @@ export default function AdminHomepageEditorPage() {
             </div>
 
             <div className="space-y-2.5 pt-2">
-              {sections.map((section, idx) => (
-                <div
-                  key={section.id}
-                  className={`p-4 rounded-xl border transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 ${
-                    section.enabled
-                      ? "bg-zinc-950/70 border-zinc-800/90"
-                      : "bg-zinc-950/30 border-zinc-800/40 opacity-60"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    {/* Reorder Buttons */}
-                    <div className="flex flex-col gap-1 shrink-0">
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() => handleMoveSection(idx, "UP")}
-                        className="p-1 rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-zinc-900 text-zinc-300 transition-colors cursor-pointer"
-                        title="Move Up"
-                      >
-                        <ArrowUp className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === sections.length - 1}
-                        onClick={() => handleMoveSection(idx, "DOWN")}
-                        className="p-1 rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-zinc-900 text-zinc-300 transition-colors cursor-pointer"
-                        title="Move Down"
-                      >
-                        <ArrowDown className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+              {sections.map((section, idx) => {
+                const isCore = ["hero", "explore_skills", "membership_banner", "courses"].includes(section.id);
+                return (
+                  <div
+                    key={section.id}
+                    className={`p-4 rounded-xl border transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                      section.enabled
+                        ? "bg-zinc-950/70 border-zinc-800/90"
+                        : "bg-zinc-950/30 border-zinc-800/40 opacity-60"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      {/* Reorder Buttons */}
+                      <div className="flex flex-col gap-1 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveSection(idx, "UP")}
+                          className="p-1 rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-zinc-900 text-zinc-300 transition-colors cursor-pointer"
+                          title="Move Up"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === sections.length - 1}
+                          onClick={() => handleMoveSection(idx, "DOWN")}
+                          className="p-1 rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-zinc-900 text-zinc-300 transition-colors cursor-pointer"
+                          title="Move Down"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
 
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-6 h-6 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-[11px] font-mono font-bold text-violet-400">
-                        {idx + 1}
-                      </span>
-                      <div>
-                        <span className="text-xs font-semibold text-zinc-100 block">
-                          {section.name}
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-6 h-6 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-[11px] font-mono font-bold text-violet-400">
+                          {idx + 1}
                         </span>
-                        <span className="text-[11px] text-zinc-400 block font-mono">
-                          ID: {section.id}
-                        </span>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-zinc-100 block">
+                              {section.name}
+                            </span>
+                            {section.moduleType && (
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700/50">
+                                {section.moduleType}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(section.id)}
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border cursor-pointer transition-colors ${
+                                section.status === "DRAFT"
+                                  ? "bg-amber-950/60 text-amber-400 border-amber-800/50"
+                                  : "bg-emerald-950/60 text-emerald-400 border-emerald-800/50"
+                              }`}
+                              title="Click to toggle Published / Draft"
+                            >
+                              {section.status || "PUBLISHED"}
+                            </button>
+                          </div>
+                          <span className="text-[11px] text-zinc-400 block font-mono mt-0.5">
+                            ID: {section.id}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-3 md:gap-4 ml-9 md:ml-0">
-                    {/* Audience Selector */}
-                    <div className="flex items-center gap-2">
-                      <label className="text-[11px] text-zinc-400 uppercase font-mono">
-                        Audience:
+                    <div className="flex flex-wrap items-center gap-3 md:gap-4 ml-9 md:ml-0">
+                      {/* Audience Selector */}
+                      <div className="flex items-center gap-2">
+                        <label className="text-[11px] text-zinc-400 uppercase font-mono">
+                          Audience:
+                        </label>
+                        <select
+                          value={section.audience}
+                          onChange={(e) =>
+                            handleUpdateAudience(section.id, e.target.value as HomepageSectionAudience)
+                          }
+                          className="bg-zinc-900 border border-zinc-700/80 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                        >
+                          <option value="EVERYONE">Everyone (Guests & Students)</option>
+                          <option value="GUESTS_ONLY">Guests Only (Logged Out)</option>
+                          <option value="AUTHENTICATED_STUDENTS">All Logged-in Students</option>
+                          <option value="NO_ACTIVE_MEMBERSHIP">No Active Membership (Upsell)</option>
+                          <option value="ANY_ACTIVE_MEMBERSHIP">Any Active Membership</option>
+                          <option value="SPECIFIC_TIER">Specific Tier Only</option>
+                          <option value="ALL">Everyone [Legacy ALL]</option>
+                          <option value="GUEST_ONLY">Guests Only [Legacy GUEST_ONLY]</option>
+                          <option value="STUDENT_ONLY">Free Students [Legacy STUDENT_ONLY]</option>
+                          <option value="PRO_ONLY">Pro Members [Legacy PRO_ONLY]</option>
+                        </select>
+                      </div>
+
+                      {/* Target Tier (if SPECIFIC_TIER) */}
+                      {section.audience === "SPECIFIC_TIER" && (
+                        <div className="flex items-center gap-1.5">
+                          <label className="text-[11px] text-zinc-400 uppercase font-mono">
+                            Tier:
+                          </label>
+                          {tiers.length > 0 ? (
+                            <select
+                              value={section.targetTierId || ""}
+                              onChange={(e) => handleUpdateTargetTier(section.id, e.target.value)}
+                              className="bg-zinc-900 border border-zinc-700/80 rounded-lg px-2 py-1 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                            >
+                              <option value="">Select Tier...</option>
+                              {tiers.map((t) => (
+                                <option key={t.id} value={t.slug || t.id}>
+                                  {t.name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              type="text"
+                              placeholder="e.g. tier-pro"
+                              value={section.targetTierId || ""}
+                              onChange={(e) => handleUpdateTargetTier(section.id, e.target.value)}
+                              className="bg-zinc-900 border border-zinc-700/80 rounded-lg px-2 py-1 text-xs text-zinc-200 w-28 focus:outline-none focus:border-violet-500"
+                            />
+                          )}
+                        </div>
+                      )}
+
+                      {/* Empty Auto-Hide */}
+                      <label className="flex items-center gap-1.5 cursor-pointer text-xs text-zinc-400 hover:text-zinc-200">
+                        <input
+                          type="checkbox"
+                          checked={section.emptyHide || false}
+                          onChange={(e) => handleToggleEmptyHide(section.id, e.target.checked)}
+                          className="w-3.5 h-3.5 rounded text-violet-600 focus:ring-violet-500 border-zinc-700 bg-zinc-900 cursor-pointer"
+                        />
+                        <span className="text-[11px]">Auto-Hide Empty</span>
                       </label>
-                      <select
-                        value={section.audience}
-                        onChange={(e) =>
-                          handleUpdateAudience(section.id, e.target.value as HomepageSectionAudience)
-                        }
-                        className="bg-zinc-900 border border-zinc-700/80 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
-                      >
-                        <option value="ALL">Everyone (Guests & Students)</option>
-                        <option value="GUEST_ONLY">Guests Only (Logged Out)</option>
-                        <option value="STUDENT_ONLY">Free Students (No Pro)</option>
-                        <option value="PRO_ONLY">Pro Members Only (Active Pass)</option>
-                      </select>
-                    </div>
 
-                    {/* Enable Toggle */}
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={section.enabled}
-                        onChange={(e) => handleToggleSection(section.id, e.target.checked)}
-                        className="w-4 h-4 rounded text-violet-600 focus:ring-violet-500 border-zinc-700 bg-zinc-900 cursor-pointer"
-                      />
-                      <span className="text-xs text-zinc-300">
-                        {section.enabled ? "Visible" : "Hidden"}
-                      </span>
-                    </label>
+                      {/* Enable Toggle */}
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={section.enabled}
+                          onChange={(e) => handleToggleSection(section.id, e.target.checked)}
+                          className="w-4 h-4 rounded text-violet-600 focus:ring-violet-500 border-zinc-700 bg-zinc-900 cursor-pointer"
+                        />
+                        <span className="text-xs text-zinc-300">
+                          {section.enabled ? "Visible" : "Hidden"}
+                        </span>
+                      </label>
+
+                      {/* Delete Custom Section */}
+                      {!isCore && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSection(section.id)}
+                          className="p-1 rounded text-zinc-500 hover:text-rose-400 transition-colors cursor-pointer"
+                          title="Delete module"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -462,6 +661,103 @@ export default function AdminHomepageEditorPage() {
         </div>
       )}
 
+      {/* Add Module Modal */}
+      {addModuleModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
+          <div className="bg-zinc-950 border border-zinc-800 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                <Plus className="w-4 h-4 text-emerald-400" />
+                <span>Add Homepage Module</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setAddModuleModalOpen(false)}
+                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-zinc-300">Module Title</label>
+                <input
+                  type="text"
+                  value={newModuleName}
+                  onChange={(e) => setNewModuleName(e.target.value)}
+                  placeholder="e.g. Specialized Red Teaming Tracks"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-zinc-300">
+                  Unique Identifier (slug)
+                </label>
+                <input
+                  type="text"
+                  value={newModuleId}
+                  onChange={(e) => setNewModuleId(e.target.value)}
+                  placeholder="e.g. red_team_tracks"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-100 font-mono focus:outline-none focus:border-violet-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-zinc-300">Module Type</label>
+                  <select
+                    value={newModuleType}
+                    onChange={(e) => setNewModuleType(e.target.value as any)}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                  >
+                    <option value="CUSTOM_COLLECTION">Custom Collection</option>
+                    <option value="SPECIALIZED_TRACKS">Specialized Tracks</option>
+                    <option value="COURSE_CAROUSEL">Course Carousel</option>
+                    <option value="CATEGORY_GRID">Category Grid</option>
+                    <option value="MEMBERSHIP_BANNER">Membership Banner</option>
+                    <option value="HERO">Hero</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-zinc-300">Initial Audience</label>
+                  <select
+                    value={newModuleAudience}
+                    onChange={(e) => setNewModuleAudience(e.target.value as any)}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                  >
+                    <option value="EVERYONE">Everyone</option>
+                    <option value="GUESTS_ONLY">Guests Only</option>
+                    <option value="AUTHENTICATED_STUDENTS">All Students</option>
+                    <option value="NO_ACTIVE_MEMBERSHIP">No Active Membership</option>
+                    <option value="ANY_ACTIVE_MEMBERSHIP">Any Active Membership</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setAddModuleModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-zinc-200 bg-zinc-900 hover:bg-zinc-800 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleCreateModule}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors shadow-lg shadow-emerald-600/20"
+              >
+                Create Module
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Audience Experience Simulator Modal */}
       {previewModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
@@ -473,10 +769,10 @@ export default function AdminHomepageEditorPage() {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-zinc-100">
-                    Storefront Audience Simulator
+                    Storefront Audience Simulator (Authoritative)
                   </h3>
                   <p className="text-xs text-zinc-400">
-                    Test homepage section sequence and visibility across visitor personas.
+                    Test live rendering decisions across guest, student, subscriber, and staff personas.
                   </p>
                 </div>
               </div>
@@ -491,25 +787,42 @@ export default function AdminHomepageEditorPage() {
             </div>
 
             {/* Persona Switcher Tabs */}
-            <div className="flex items-center p-1 bg-zinc-900 rounded-2xl border border-zinc-800 shrink-0">
-              {[
-                { id: "GUEST", label: "Guest (Logged Out)" },
-                { id: "STUDENT", label: "Free Student (Logged In)" },
-                { id: "PRO", label: "Pro Member (Active Pass)" },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setPreviewPersona(tab.id as any)}
-                  className={`flex-1 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    previewPersona === tab.id
-                      ? "bg-violet-600 text-white shadow-md shadow-violet-950/50"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            <div className="space-y-2 shrink-0">
+              <div className="flex items-center p-1 bg-zinc-900 rounded-2xl border border-zinc-800 overflow-x-auto">
+                {[
+                  { id: "GUEST", label: "Guest (Logged Out)" },
+                  { id: "STUDENT_NO_PASS", label: "Free Student (No Pass)" },
+                  { id: "SUBSCRIBER", label: "Subscriber (Any Tier)" },
+                  { id: "SPECIFIC_TIER", label: "Specific Tier" },
+                  { id: "STAFF", label: "Platform Staff (Admin)" },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setPreviewPersona(tab.id as any)}
+                    className={`flex-1 min-w-[100px] py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap text-center ${
+                      previewPersona === tab.id
+                        ? "bg-violet-600 text-white shadow-md shadow-violet-950/50"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {previewPersona === "SPECIFIC_TIER" && (
+                <div className="flex items-center gap-2 px-3 py-2 bg-zinc-900/60 rounded-xl border border-zinc-800 text-xs">
+                  <span className="text-zinc-400">Simulate Member with Tier:</span>
+                  <input
+                    type="text"
+                    value={previewTierId}
+                    onChange={(e) => setPreviewTierId(e.target.value)}
+                    placeholder="e.g. pro or tier-pro"
+                    className="bg-zinc-950 border border-zinc-750 px-2 py-0.5 rounded text-zinc-200 text-xs w-36 font-mono"
+                  />
+                </div>
+              )}
             </div>
 
             {/* Simulated Stream of Sections */}
@@ -520,34 +833,34 @@ export default function AdminHomepageEditorPage() {
               </div>
 
               {sections.map((sec, idx) => {
-                let isVisible = sec.enabled;
+                const simulatedUser = getSimulatedUser();
+                let isAllowed = sec.enabled;
                 let reason = "Visible to everyone";
 
                 if (!sec.enabled) {
-                  isVisible = false;
-                  reason = "Disabled in settings";
-                } else if (sec.audience === "GUEST_ONLY") {
-                  isVisible = previewPersona === "GUEST";
-                  reason = isVisible
-                    ? "Visible: Visitor is an unauthenticated guest"
-                    : "Hidden: Target is Guests Only";
-                } else if (sec.audience === "STUDENT_ONLY") {
-                  isVisible = previewPersona === "STUDENT";
-                  reason = isVisible
-                    ? "Visible: Visitor is a registered free student"
-                    : "Hidden: Target is Free Students Only";
-                } else if (sec.audience === "PRO_ONLY") {
-                  isVisible = previewPersona === "PRO";
-                  reason = isVisible
-                    ? "Visible: Visitor has an active Pro membership"
-                    : "Hidden: Target is Pro Members Only";
+                  isAllowed = false;
+                  reason = "Module is disabled";
+                } else if (sec.status === "DRAFT" && previewPersona !== "STAFF") {
+                  isAllowed = false;
+                  reason = "Suppressed: Module status is DRAFT (visible to staff only)";
+                } else {
+                  const passedAudience = evaluateAudience(sec.audience, simulatedUser, sec.targetTierId);
+                  if (!passedAudience) {
+                    isAllowed = false;
+                    reason = `Suppressed by audience rule: ${sec.audience}${
+                      sec.targetTierId ? ` (Target: ${sec.targetTierId})` : ""
+                    }`;
+                  } else {
+                    isAllowed = true;
+                    reason = `Satisfies rule: ${sec.audience}`;
+                  }
                 }
 
                 return (
                   <div
                     key={sec.id}
                     className={`p-4 rounded-2xl border transition-all ${
-                      isVisible
+                      isAllowed
                         ? "bg-zinc-900/80 border-emerald-500/40 shadow-sm"
                         : "bg-zinc-950/40 border-zinc-800/50 opacity-50"
                     }`}
@@ -558,9 +871,16 @@ export default function AdminHomepageEditorPage() {
                           {idx + 1}
                         </span>
                         <div>
-                          <span className="text-xs font-bold text-zinc-100 block">
-                            {sec.name}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-zinc-100 block">
+                              {sec.name}
+                            </span>
+                            {sec.status === "DRAFT" && (
+                              <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-amber-950/80 text-amber-400 border border-amber-800/50">
+                                DRAFT
+                              </span>
+                            )}
+                          </div>
                           <span className="text-[11px] text-zinc-400 block font-mono">
                             {sec.id} • Rule: {sec.audience}
                           </span>
@@ -570,12 +890,12 @@ export default function AdminHomepageEditorPage() {
                       <div className="text-right shrink-0">
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                            isVisible
+                            isAllowed
                               ? "bg-emerald-950/60 text-emerald-400 border border-emerald-800/40"
                               : "bg-zinc-900 text-zinc-400 border border-zinc-800"
                           }`}
                         >
-                          {isVisible ? "RENDERED" : "SUPPRESSED"}
+                          {isAllowed ? "RENDERED" : "SUPPRESSED"}
                         </span>
                         <span className="text-[10px] text-zinc-400 block mt-0.5">
                           {reason}

@@ -158,6 +158,22 @@ export async function POST(
     if (access.canUseAllowance && (!body.action || body.action === "redeem_allowance")) {
       const neededCost = access.allowanceCost > 0 ? access.allowanceCost : 1;
 
+      // Stale Quote Protection: Verify expected allowance cost matches current cost
+      if (
+        typeof (body as any).expectedAllowanceCost === "number" &&
+        (body as any).expectedAllowanceCost !== neededCost
+      ) {
+        return NextResponse.json(
+          {
+            error: "Course allowance credit requirement has changed since review. Please review the updated cost before confirming.",
+            code: "STALE_QUOTE",
+            currentAllowanceCost: neededCost,
+            expectedAllowanceCost: (body as any).expectedAllowanceCost,
+          },
+          { status: 409 }
+        );
+      }
+
       // Execute within an atomic transaction to eliminate race conditions and double-spending
       const transactionResult = await prisma.$transaction(async (tx) => {
         // Explicit pessimistic row-level lock on User to prevent concurrent double-redemptions
@@ -191,7 +207,7 @@ export async function POST(
           where: {
             userId: user.id,
             consumesFreeSlot: true,
-            status: "ACTIVE",
+            status: { in: ["ACTIVE", "REVOKED"] },
             OR: [
               { subscriptionPeriodId: activeSub.id },
               { grantedAt: { gte: activeSub.startedAt, lte: activeSub.expiresAt } },
@@ -212,6 +228,26 @@ export async function POST(
               neededCost > 1 ? "s" : ""
             }, but you only have ${remaining} remaining.`
           );
+        }
+
+        // Re-verify if already actively enrolled under lock to prevent double redemption on concurrent requests
+        const existing = await tx.enrollment.findUnique({
+          where: {
+            userId_courseId: {
+              userId: user.id,
+              courseId: course.id,
+            },
+          },
+        });
+
+        if (existing && existing.status === "ACTIVE" && (!existing.expiresAt || existing.expiresAt > now)) {
+          return {
+            enrollment: existing,
+            remaining,
+            neededCost: 0,
+            activeSub,
+            alreadyEnrolled: true,
+          };
         }
 
         // Upsert enrollment record
@@ -283,9 +319,11 @@ export async function POST(
 
       return NextResponse.json({
         success: true,
-        message: `Enrolled using membership course allowance (${transactionResult.neededCost} credit${
-          transactionResult.neededCost > 1 ? "s" : ""
-        })!`,
+        message: (transactionResult as any).alreadyEnrolled
+          ? `You are already enrolled in "${course.title}".`
+          : `Enrolled using membership course allowance (${transactionResult.neededCost} credit${
+              transactionResult.neededCost > 1 ? "s" : ""
+            })!`,
         enrollment: transactionResult.enrollment,
         allowanceRemaining: transactionResult.remaining,
       });

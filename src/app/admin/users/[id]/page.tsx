@@ -32,6 +32,7 @@ import {
   Smartphone,
   Tablet,
   UserCheck,
+  RotateCcw,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatCountryName } from "@/lib/geoip-format";
@@ -224,11 +225,20 @@ export default function AdminUserDetailPage() {
   // Grant course access modal state
   const [isGrantModalOpen, setIsGrantModalOpen] = useState(false);
   const [selectedCourseId, setSelectedCourseId] = useState("");
-  const [grantDurationDays, setGrantDurationDays] = useState(90);
+  const [grantDurationDays, setGrantDurationDays] = useState(30);
   const [grantIsUnlimited, setGrantIsUnlimited] = useState(false);
   const [grantConsumesFreeSlot, setGrantConsumesFreeSlot] = useState(false);
   const [grantNotes, setGrantNotes] = useState("");
   const [isGranting, setIsGranting] = useState(false);
+
+  // 5.0 Entitlement Status Filter & Revocation Semantics
+  const [enrollmentStatusFilter, setEnrollmentStatusFilter] = useState<"ACTIVE" | "EXPIRED" | "REVOKED" | "ALL">("ACTIVE");
+  const [revokeTarget, setRevokeTarget] = useState<any | null>(null);
+  const [revokeReason, setRevokeReason] = useState("Administrative revocation");
+  const [revokeNotes, setRevokeNotes] = useState("");
+  const [revokeRestoreAllowance, setRevokeRestoreAllowance] = useState(false);
+  const [isRevoking, setIsRevoking] = useState(false);
+  const [isRestoring, setIsRestoring] = useState<string | null>(null);
 
   // Reject modal state
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
@@ -654,23 +664,64 @@ export default function AdminUserDetailPage() {
     }
   };
 
-  // Revoke Course Access
-  const handleRevokeCourse = async (courseId: string) => {
-    if (!confirm("Are you sure you want to revoke this student's access to this course?")) {
-      return;
-    }
+  // 5.0 Course Revocation & Restoration
+  const openRevokeModal = (enr: any) => {
+    setRevokeTarget(enr);
+    setRevokeReason("Administrative revocation");
+    setRevokeNotes("");
+    setRevokeRestoreAllowance(Boolean(enr.consumesFreeSlot || enr.enrollmentType === "FREE_ALLOWANCE"));
+  };
+
+  const handleConfirmRevoke = async () => {
+    if (!revokeTarget) return;
+    setIsRevoking(true);
     try {
-      const res = await fetch(`/api/admin/users/${userId}/courses?courseId=${courseId}`, {
+      const fullReason = revokeNotes.trim() ? `${revokeReason}: ${revokeNotes.trim()}` : revokeReason;
+      const res = await fetch(`/api/admin/users/${userId}/courses`, {
         method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enrollmentId: revokeTarget.id,
+          reason: fullReason,
+          restoreAllowance: revokeRestoreAllowance,
+        }),
       });
-      if (res.ok) {
-        showNotification("success", "Course access revoked.");
-        loadUserData();
-      } else {
-        showNotification("error", "Failed to revoke course access.");
+      const data = await res.json();
+      if (!res.ok) {
+        showNotification("error", data.error || "Failed to revoke course access.");
+        return;
       }
+      showNotification("success", data.message || "Course access revoked.");
+      setRevokeTarget(null);
+      loadUserData();
     } catch {
       showNotification("error", "Network error revoking course.");
+    } finally {
+      setIsRevoking(false);
+    }
+  };
+
+  const handleRestoreCourse = async (enr: any) => {
+    setIsRestoring(enr.id);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/courses`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enrollmentId: enr.id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showNotification("error", data.error || "Failed to restore course access.");
+        return;
+      }
+      showNotification("success", data.message || "Course access restored successfully.");
+      loadUserData();
+    } catch {
+      showNotification("error", "Network error restoring course.");
+    } finally {
+      setIsRestoring(null);
     }
   };
 
@@ -1564,95 +1615,203 @@ export default function AdminUserDetailPage() {
       )}
 
       {/* TAB 4: COURSES / ENTITLEMENTS */}
-      {activeTab === "COURSES_ENTITLEMENTS" && (
-        <div className="space-y-6">
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
-              <div>
-                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-amber-500" />
-                  <span>Course Entitlements &amp; Enrollments ({user.enrollments?.length || 0})</span>
-                </h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Authoritative student enrollment records, progress tracking, and administrative access grants.
-                </p>
+      {activeTab === "COURSES_ENTITLEMENTS" && (() => {
+        const now = new Date();
+        const allEnrollments = user.enrollments || [];
+        const activeEnrollments = allEnrollments.filter(
+          (e: any) => e.status === "ACTIVE" && (!e.expiresAt || new Date(e.expiresAt) > now)
+        );
+        const expiredEnrollments = allEnrollments.filter(
+          (e: any) => e.status === "EXPIRED" || (e.status === "ACTIVE" && e.expiresAt && new Date(e.expiresAt) <= now)
+        );
+        const revokedEnrollments = allEnrollments.filter((e: any) => e.status === "REVOKED");
+
+        const displayList =
+          enrollmentStatusFilter === "ACTIVE"
+            ? activeEnrollments
+            : enrollmentStatusFilter === "EXPIRED"
+            ? expiredEnrollments
+            : enrollmentStatusFilter === "REVOKED"
+            ? revokedEnrollments
+            : allEnrollments;
+
+        return (
+          <div className="space-y-6">
+            <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
+                <div>
+                  <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                    <BookOpen className="w-4 h-4 text-amber-500" />
+                    <span>Course Entitlements &amp; Enrollments ({activeEnrollments.length} Active · {revokedEnrollments.length} Revoked · {expiredEnrollments.length} Expired)</span>
+                  </h3>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    Authoritative student enrollment records, progress tracking, and administrative access grants.
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => setIsGrantModalOpen(true)}
+                  className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>+ Grant Course Access</span>
+                </button>
               </div>
 
-              <button
-                onClick={() => setIsGrantModalOpen(true)}
-                className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-              >
-                <Plus className="w-4 h-4" />
-                <span>+ Grant Course Access</span>
-              </button>
-            </div>
+              {/* Status Filter Tabs */}
+              <div className="flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setEnrollmentStatusFilter("ACTIVE")}
+                  className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    enrollmentStatusFilter === "ACTIVE"
+                      ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/40"
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  <span>Active ({activeEnrollments.length})</span>
+                </button>
 
-            {(!user.enrollments || user.enrollments.length === 0) ? (
-              <div className="py-12 text-center text-xs text-zinc-400">
-                This student is not currently enrolled in any courses.
+                <button
+                  type="button"
+                  onClick={() => setEnrollmentStatusFilter("EXPIRED")}
+                  className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    enrollmentStatusFilter === "EXPIRED"
+                      ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/40"
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-amber-400" />
+                  <span>Expired ({expiredEnrollments.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setEnrollmentStatusFilter("REVOKED")}
+                  className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    enrollmentStatusFilter === "REVOKED"
+                      ? "bg-rose-500/20 text-rose-400 border border-rose-500/30"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/40"
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-rose-400" />
+                  <span>Revoked ({revokedEnrollments.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setEnrollmentStatusFilter("ALL")}
+                  className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
+                    enrollmentStatusFilter === "ALL"
+                      ? "bg-zinc-800 text-white border border-zinc-700"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/40"
+                  }`}
+                >
+                  All ({allEnrollments.length})
+                </button>
               </div>
-            ) : (
-              <div className="overflow-x-auto rounded-2xl border border-zinc-200 dark:border-zinc-800">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800 text-zinc-400 uppercase font-mono text-[10px]">
-                    <tr>
-                      <th className="py-3 px-3">Course</th>
-                      <th className="py-3 px-3">Type</th>
-                      <th className="py-3 px-3">Status</th>
-                      <th className="py-3 px-3">Expires At</th>
-                      <th className="py-3 px-3">Progress</th>
-                      <th className="py-3 px-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                    {user.enrollments.map((enr) => (
-                      <tr key={enr.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors">
-                        <td className="py-3 px-3 max-w-xs">
-                          <p className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
-                            {enr.course.title}
-                          </p>
-                          <span className="text-[10px] text-zinc-400 font-mono">
-                            {enr.course.slug}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
-                            {enr.enrollmentType}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                            enr.status === "ACTIVE"
-                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
-                              : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400"
-                          }`}>
-                            {enr.status}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 font-mono text-zinc-500 whitespace-nowrap">
-                          {enr.isUnlimited ? "Unlimited" : enr.expiresAt ? new Date(enr.expiresAt).toLocaleDateString() : "None"}
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap font-mono">
-                          {enr.progressPercentage || 0}% ({enr.completedLectures || 0}/{enr.totalLectures || 0})
-                        </td>
-                        <td className="py-3 px-3 text-right whitespace-nowrap">
-                          <button
-                            onClick={() => handleRevokeCourse(enr.courseId)}
-                            className="p-1.5 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                            title="Revoke course access"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </td>
+
+              {displayList.length === 0 ? (
+                <div className="py-12 text-center text-xs text-zinc-400">
+                  No {enrollmentStatusFilter.toLowerCase()} course records found.
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-2xl border border-zinc-200 dark:border-zinc-800">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800 text-zinc-400 uppercase font-mono text-[10px]">
+                      <tr>
+                        <th className="py-3 px-3">Course</th>
+                        <th className="py-3 px-3">Type</th>
+                        <th className="py-3 px-3">Status</th>
+                        <th className="py-3 px-3">Expires At</th>
+                        <th className="py-3 px-3">Progress</th>
+                        <th className="py-3 px-3 text-right">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                      {displayList.map((enr: any) => {
+                        const isRevoked = enr.status === "REVOKED";
+                        const isExpired =
+                          enr.status === "EXPIRED" ||
+                          (enr.status === "ACTIVE" && enr.expiresAt && new Date(enr.expiresAt) <= now);
+                        const isRowActive = enr.status === "ACTIVE" && !isExpired;
+
+                        return (
+                          <tr key={enr.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors">
+                            <td className="py-3 px-3 max-w-xs">
+                              <p className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                                {enr.course?.title}
+                              </p>
+                              <span className="text-[10px] text-zinc-400 font-mono">
+                                {enr.course?.slug}
+                              </span>
+                              {enr.notes && (
+                                <p className="text-[10px] text-zinc-500 truncate max-w-xs mt-0.5" title={enr.notes}>
+                                  Note: {enr.notes}
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                                {enr.enrollmentType}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              {isRevoked ? (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-800/40">
+                                  REVOKED
+                                </span>
+                              ) : isExpired ? (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-800/40">
+                                  EXPIRED
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-800/40">
+                                  ACTIVE
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 font-mono text-zinc-500 whitespace-nowrap">
+                              {enr.isUnlimited ? "Unlimited" : enr.expiresAt ? new Date(enr.expiresAt).toLocaleDateString() : "None"}
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap font-mono">
+                              {enr.progressPercentage || 0}% ({enr.completedLectures || 0}/{enr.totalLectures || 0})
+                            </td>
+                            <td className="py-3 px-3 text-right whitespace-nowrap">
+                              {isRevoked ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRestoreCourse(enr)}
+                                  disabled={isRestoring === enr.id}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-emerald-400 bg-emerald-950/40 border border-emerald-800/40 rounded-lg hover:bg-emerald-900/60 transition-colors cursor-pointer disabled:opacity-50"
+                                  title="Reinstate course access"
+                                >
+                                  <RotateCcw className={`w-3.5 h-3.5 ${isRestoring === enr.id ? "animate-spin" : ""}`} />
+                                  <span>Reinstate Access</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => openRevokeModal(enr)}
+                                  className="p-1.5 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                                  title="Revoke course access"
+                                >
+                                  <ShieldAlert className="w-4 h-4" />
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* TAB 5: REGION & PRICING */}
       {activeTab === "REGION_PRICING" && (
@@ -2338,6 +2497,98 @@ export default function AdminUserDetailPage() {
           </div>
         </form>
       </Modal>
+
+      {/* 5.0 Course Access Revocation Modal */}
+      {revokeTarget && (
+        <Modal
+          isOpen={!!revokeTarget}
+          onClose={() => setRevokeTarget(null)}
+          title={`Revoke Access: ${revokeTarget.course?.title || "Course"}`}
+          description={`Revoking access will immediately disable video playback and catalog access for ${user.name || user.email}.`}
+        >
+          <div className="space-y-4 text-xs">
+            <div className="p-3 bg-zinc-50 dark:bg-zinc-950/80 border border-zinc-200 dark:border-zinc-800 rounded-xl space-y-1.5 text-zinc-700 dark:text-zinc-300">
+              <div className="flex justify-between">
+                <span className="text-zinc-500 font-mono">Course:</span>
+                <span className="font-semibold text-zinc-900 dark:text-white">{revokeTarget.course?.title}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500 font-mono">Enrollment Type:</span>
+                <span className="font-mono">{revokeTarget.enrollmentType}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500 font-mono">Consumed Allowance:</span>
+                <span className="font-mono">{revokeTarget.consumesFreeSlot ? "Yes (1 Credit)" : "No"}</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-zinc-600 dark:text-zinc-400 font-semibold mb-1 uppercase text-[11px]">
+                Revocation Reason *
+              </label>
+              <select
+                value={revokeReason}
+                onChange={(e) => setRevokeReason(e.target.value)}
+                className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs"
+              >
+                <option value="Administrative revocation">Administrative revocation</option>
+                <option value="Course refund / payment reversed">Course refund / payment reversed</option>
+                <option value="Student requested cancellation">Student requested cancellation</option>
+                <option value="Accidental grant">Accidental grant</option>
+                <option value="Policy violation / security breach">Policy violation / security breach</option>
+                <option value="Other">Other / custom</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-zinc-600 dark:text-zinc-400 font-semibold mb-1 uppercase text-[11px]">
+                Admin Notes (Optional)
+              </label>
+              <input
+                type="text"
+                value={revokeNotes}
+                onChange={(e) => setRevokeNotes(e.target.value)}
+                placeholder="Optional explanation for internal audit trail..."
+                className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs"
+              />
+            </div>
+
+            {Boolean(revokeTarget.consumesFreeSlot || revokeTarget.enrollmentType === "FREE_ALLOWANCE") && (
+              <label className="flex items-center gap-2 p-3 bg-violet-50 dark:bg-violet-950/20 border border-violet-200 dark:border-violet-800/40 rounded-xl text-violet-800 dark:text-violet-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={revokeRestoreAllowance}
+                  onChange={(e) => setRevokeRestoreAllowance(e.target.checked)}
+                  className="rounded border-zinc-400 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-violet-600 focus:ring-violet-500 w-4 h-4"
+                />
+                <span className="text-xs">
+                  <strong>Restore consumed allowance credit ({revokeTarget.allowanceCost || 1} credit{(revokeTarget.allowanceCost || 1) > 1 ? "s" : ""})</strong> to student&apos;s active subscription quota
+                </span>
+              </label>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setRevokeTarget(null)}
+                disabled={isRevoking}
+                className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmRevoke}
+                disabled={isRevoking}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-rose-950/40 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {isRevoking && <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
+                <span>Confirm Revocation</span>
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {/* Adjust Loyalty Points Modal */}
       <Modal

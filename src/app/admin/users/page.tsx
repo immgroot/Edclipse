@@ -34,6 +34,10 @@ interface AdminUserItem {
   freeCoursesUsed: number;
   freeCoursesRemaining: number;
   totalEnrollments: number;
+  activeCoursesCount?: number;
+  revokedCoursesCount?: number;
+  expiredCoursesCount?: number;
+  allEnrollmentsCount?: number;
   totalCompletedLectures: number;
   lastLoginAt: string | null;
   createdAt: string;
@@ -472,8 +476,26 @@ export default function AdminUsersPage() {
                       </td>
 
                       {/* Enrollments Count */}
-                      <td className="py-3.5 px-4 font-mono text-zinc-300">
-                        <span>{u.totalEnrollments} courses</span>
+                      <td className="py-3.5 px-4 font-mono text-xs">
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-1.5 font-semibold text-emerald-400">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                            <span>{u.activeCoursesCount ?? u.totalEnrollments} Active</span>
+                          </div>
+                          {((u.revokedCoursesCount || 0) > 0 || (u.expiredCoursesCount || 0) > 0) && (
+                            <div className="text-[10px] text-zinc-500 font-mono flex items-center gap-1.5">
+                              {(u.revokedCoursesCount || 0) > 0 && (
+                                <span className="text-rose-400">{u.revokedCoursesCount} Revoked</span>
+                              )}
+                              {(u.revokedCoursesCount || 0) > 0 && (u.expiredCoursesCount || 0) > 0 && (
+                                <span>•</span>
+                              )}
+                              {(u.expiredCoursesCount || 0) > 0 && (
+                                <span className="text-amber-400/80">{u.expiredCoursesCount} Expired</span>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </td>
 
                       {/* Actions */}

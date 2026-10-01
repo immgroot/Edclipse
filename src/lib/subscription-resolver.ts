@@ -73,7 +73,7 @@ export async function resolveUserSubscription(
     const activeEnrollments = await prisma.enrollment.findMany({
       where: {
         userId,
-        status: "ACTIVE",
+        status: { in: ["ACTIVE", "REVOKED"] },
         consumesFreeSlot: true,
         OR: [
           { subscriptionPeriodId: activeSub.id },

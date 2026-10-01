@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { formatDuration } from "@/lib/utils";
-import { HomepageConfig, HeroSlide, SkillCategory, SKILL_CATEGORIES } from "@/lib/homepage-config";
+import { HomepageConfig, HeroSlide, SkillCategory, SKILL_CATEGORIES, evaluateAudience } from "@/lib/homepage-config";
 import { PriceBadge } from "@/components/commerce/PriceBadge";
 import { MembershipChips } from "@/components/commerce/MembershipChips";
 
@@ -202,9 +202,16 @@ export function DiscoveryStorefront({
     const sec = config.sections?.find((s) => s.id === sectionId);
     if (sec) {
       if (!sec.enabled) return false;
-      if (sec.audience === "GUEST_ONLY" && user) return false;
-      if (sec.audience === "STUDENT_ONLY" && (!user || isUserPro)) return false;
-      if (sec.audience === "PRO_ONLY" && (!user || !isUserPro)) return false;
+      const isStaff =
+        user?.role === "ADMIN" ||
+        user?.role === "SUPER_ADMIN" ||
+        (user as any)?.isPlatformStaff === true;
+      if (sec.status === "DRAFT" && !isStaff) return false;
+      if (!evaluateAudience(sec.audience, user, sec.targetTierId)) return false;
+      if (sec.emptyHide) {
+        if (sectionId === "hero" && slides.length === 0) return false;
+        if (sectionId === "courses" && courses.length === 0) return false;
+      }
     }
 
     if (sectionId === "hero" && !config.showHero) return false;
