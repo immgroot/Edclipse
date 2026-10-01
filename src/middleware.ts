@@ -116,11 +116,11 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // If student is PENDING, block them from protected student routes
-  if (session.status === "PENDING" && !isStaffRole(session.role)) {
+  // If student is not ACTIVE (e.g. PENDING, UNVERIFIED, SUSPENDED, REJECTED), block from protected student routes
+  if (session.status !== "ACTIVE" && !isStaffRole(session.role)) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(
-        { error: "Your account is pending administrator approval." },
+        { error: `Account status is ${session.status}. Access restricted.` },
         { status: 403 }
       );
     }

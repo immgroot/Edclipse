@@ -33,6 +33,7 @@ import { PriceBadge } from "@/components/commerce/PriceBadge";
 import { formatRegionalPrice, formatMoney } from "@/lib/payments/regional";
 import { ConfirmModal } from "@/components/commerce/ConfirmModal";
 import { getTierPresentation } from "@/lib/tier-presentation";
+import { emitPlatformStateSync } from "@/lib/state-sync";
 
 function formatTrialDuration(val?: number, unit?: string, daysFallback?: number): string {
   if (val && unit) {
@@ -154,6 +155,7 @@ export function CourseOverviewClient({
       }
       setIsTrialModalOpen(false);
       setEnrollSuccess(data.message || "Course free trial activated! Loading course...");
+      emitPlatformStateSync("TRIAL_ACTIVATED", { courseSlug: slug });
       setTimeout(() => {
         window.location.reload();
       }, 800);
@@ -184,6 +186,11 @@ export function CourseOverviewClient({
       }
       setIsAllowanceModalOpen(false);
       setEnrollSuccess(data.message || "Enrolled successfully! Loading course...");
+      if (action === "redeem_allowance") {
+        emitPlatformStateSync("ALLOWANCE_REDEEMED", { courseSlug: slug });
+      } else {
+        emitPlatformStateSync("COURSE_ENROLLED", { courseSlug: slug });
+      }
       setTimeout(() => {
         window.location.reload();
       }, 800);
@@ -238,6 +245,7 @@ export function CourseOverviewClient({
       }
       setIsPurchaseModalOpen(false);
       setEnrollSuccess(`Successfully purchased "${course.title}"! Loading course...`);
+      emitPlatformStateSync("COURSE_PURCHASED", { courseSlug: course.slug });
       setTimeout(() => {
         window.location.reload();
       }, 800);

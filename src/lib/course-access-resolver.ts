@@ -880,7 +880,7 @@ export async function resolveCourseAccess(
             : canonicalSource === "FREE"
             ? "Enrolled in Free Course"
             : canonicalSource === "MEMBERSHIP_ALL_ACCESS"
-            ? `Included with ${subState.tierName || "Elite"} All-Access Pass`
+            ? `Included with ${subState.tierName || "All-Access"} Pass`
             : canonicalSource === "MEMBERSHIP_DIRECT"
             ? `Directly included with ${subState.tierName || "Membership"}`
             : canonicalSource === "MEMBERSHIP_ALLOWANCE"
@@ -1121,7 +1121,7 @@ export async function resolveCourseAccess(
       unlockOptions: [],
       reason:
         activeTierAccessSource === "MEMBERSHIP_ALL_ACCESS"
-          ? `Included with your ${subState.tierName || "Elite"} All-Access Pass`
+          ? `Included with your ${subState.tierName || "All-Access"} Pass`
           : `Directly included with your ${subState.tierName || "Membership"} plan`,
     };
   }

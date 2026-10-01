@@ -1,19 +1,30 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { isPlatformStaffRole } from "@/lib/types";
+import { prisma } from "@/lib/db";
 import { createAuditLog } from "@/lib/auth-server";
 import {
   getAuthoritativeHomepageConfig,
   saveAuthoritativeHomepageConfig,
+  getAuthoritativeDraftBuilderConfig,
+  saveAuthoritativeDraftBuilderConfig,
+  publishDraftToLiveBuilder,
+  getVersionHistoryBuilder,
+  restoreVersionToDraftBuilder,
+  getSectionTemplatesBuilder,
+  saveSectionTemplateBuilder,
+  deleteSectionTemplateBuilder,
   DEFAULT_HOMEPAGE_CONFIG,
   HomepageConfig,
+  HomepageBuilderConfig,
 } from "@/lib/homepage-config";
+import { validateHomepageConfig } from "@/lib/homepage-validator";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/admin/homepage
- * Fetches current homepage configuration.
+ * Fetches draft config, published config, version history, templates, active tiers, published courses, and diagnostics.
  */
 export async function GET() {
   const session = await getSession();
@@ -21,13 +32,66 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const config = await getAuthoritativeHomepageConfig();
-  return NextResponse.json({ success: true, config });
+  try {
+    const [draftConfig, publishedConfig, versions, templates, tiers, courses] =
+      await Promise.all([
+        getAuthoritativeDraftBuilderConfig(),
+        getAuthoritativeHomepageConfig(),
+        getVersionHistoryBuilder(),
+        getSectionTemplatesBuilder(),
+        prisma.membershipTier.findMany({
+          where: { isActive: true },
+          orderBy: { displayOrder: "asc" },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            accessMode: true,
+            priceMinor: true,
+            currency: true,
+            badgeText: true,
+          },
+        }),
+        prisma.course.findMany({
+          where: { status: "PUBLISHED" },
+          orderBy: { sortOrder: "asc" },
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            category: true,
+            priceMinor: true,
+            currency: true,
+          },
+        }),
+      ]);
+
+    // Run health validation on current draft
+    const validation = await validateHomepageConfig(draftConfig);
+
+    return NextResponse.json({
+      success: true,
+      draftConfig,
+      publishedConfig,
+      config: publishedConfig, // backward-compat with 5.0
+      versions,
+      templates,
+      tiers,
+      courses,
+      validation,
+    });
+  } catch (err: any) {
+    console.error("Failed to load admin homepage data:", err);
+    return NextResponse.json(
+      { error: err.message || "Failed to load homepage data" },
+      { status: 500 }
+    );
+  }
 }
 
 /**
  * POST /api/admin/homepage
- * Updates homepage configuration (hero slides, section toggles).
+ * Handles draft saving, live publishing, version restores, template management, and health validation.
  */
 export async function POST(req: Request) {
   const session = await getSession();
@@ -37,8 +101,161 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const current = await getAuthoritativeHomepageConfig();
+    const action = body.action;
 
+    // 1. SAVE DRAFT
+    if (action === "SAVE_DRAFT") {
+      if (!body.config || !Array.isArray(body.config.sections)) {
+        return NextResponse.json(
+          { error: "Invalid draft configuration. 'sections' array required." },
+          { status: 400 }
+        );
+      }
+
+      await saveAuthoritativeDraftBuilderConfig(body.config);
+
+      await createAuditLog({
+        action: "HOMEPAGE_DRAFT_SAVED",
+        userId: session.userId,
+        metadata: JSON.stringify({
+          sectionsCount: body.config.sections.length,
+          timestamp: new Date().toISOString(),
+        }),
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: "Draft configuration saved successfully.",
+      });
+    }
+
+    // 2. PUBLISH TO LIVE
+    if (action === "PUBLISH") {
+      const configToPublish = body.config || (await getAuthoritativeDraftBuilderConfig());
+
+      // Pre-publish validation gate: Check for hard blocking errors
+      const validation = await validateHomepageConfig(configToPublish);
+      if (validation.hasErrors) {
+        return NextResponse.json(
+          {
+            error: "Cannot publish homepage: configuration contains blocking errors.",
+            validation,
+          },
+          { status: 400 }
+        );
+      }
+
+      // If valid, save draft first then publish
+      if (body.config) {
+        await saveAuthoritativeDraftBuilderConfig(body.config);
+      }
+
+      const result = await publishDraftToLiveBuilder(
+        session.email || session.name || session.userId,
+        body.changeNote || "Published from Visual Storefront Builder"
+      );
+
+      if (!result.success) {
+        return NextResponse.json(
+          { error: result.error || "Failed to publish homepage draft." },
+          { status: 500 }
+        );
+      }
+
+      await createAuditLog({
+        action: "HOMEPAGE_PUBLISHED",
+        userId: session.userId,
+        metadata: JSON.stringify({
+          version: result.version,
+          changeNote: body.changeNote || null,
+          sectionsCount: configToPublish.sections.length,
+        }),
+      });
+
+      return NextResponse.json({
+        success: true,
+        version: result.version,
+        message: `Homepage version ${result.version} successfully published to live storefront.`,
+      });
+    }
+
+    // 3. RESTORE HISTORICAL VERSION
+    if (action === "RESTORE_VERSION") {
+      const versionNumber = Number(body.versionNumber);
+      if (!versionNumber || isNaN(versionNumber)) {
+        return NextResponse.json(
+          { error: "Valid 'versionNumber' parameter required." },
+          { status: 400 }
+        );
+      }
+
+      const restored = await restoreVersionToDraftBuilder(versionNumber);
+      if (!restored) {
+        return NextResponse.json(
+          { error: `Version ${versionNumber} not found in history.` },
+          { status: 404 }
+        );
+      }
+
+      await createAuditLog({
+        action: "HOMEPAGE_VERSION_RESTORED",
+        userId: session.userId,
+        metadata: JSON.stringify({ versionNumber }),
+      });
+
+      const updatedDraft = await getAuthoritativeDraftBuilderConfig();
+      return NextResponse.json({
+        success: true,
+        message: `Version ${versionNumber} restored to working draft.`,
+        draftConfig: updatedDraft,
+      });
+    }
+
+    // 4. SAVE SECTION TEMPLATE
+    if (action === "SAVE_TEMPLATE") {
+      if (!body.template || !body.template.section) {
+        return NextResponse.json(
+          { error: "Valid template with section required." },
+          { status: 400 }
+        );
+      }
+
+      await saveSectionTemplateBuilder(body.template);
+      const templates = await getSectionTemplatesBuilder();
+      return NextResponse.json({
+        success: true,
+        message: "Template saved successfully.",
+        templates,
+      });
+    }
+
+    // 5. DELETE SECTION TEMPLATE
+    if (action === "DELETE_TEMPLATE") {
+      if (!body.templateId) {
+        return NextResponse.json(
+          { error: "templateId parameter required." },
+          { status: 400 }
+        );
+      }
+
+      await deleteSectionTemplateBuilder(body.templateId);
+      const templates = await getSectionTemplatesBuilder();
+      return NextResponse.json({
+        success: true,
+        message: "Template deleted successfully.",
+        templates,
+      });
+    }
+
+    // 6. HEALTH VALIDATION ON DEMAND
+    if (action === "VALIDATE") {
+      const configToValidate = body.config || (await getAuthoritativeDraftBuilderConfig());
+      const validation = await validateHomepageConfig(configToValidate);
+      return NextResponse.json({ success: true, validation });
+    }
+
+    // 7. BACKWARD COMPATIBILITY: 5.0 legacy update payload
+    const current = await getAuthoritativeHomepageConfig();
     const updatedConfig: HomepageConfig = {
       showHero: typeof body.showHero === "boolean" ? body.showHero : current.showHero,
       showExploreSkills:
@@ -74,30 +291,7 @@ export async function POST(req: Request) {
         : current.heroSlides,
       status: body.status === "DRAFT" ? "DRAFT" : "PUBLISHED",
       sections: Array.isArray(body.sections) && body.sections.length > 0
-        ? body.sections.map((sec: any, idx: number) => ({
-            id: String(sec.id),
-            name: String(sec.name || sec.id),
-            enabled: typeof sec.enabled === "boolean" ? sec.enabled : true,
-            audience: [
-              "EVERYONE",
-              "GUESTS_ONLY",
-              "AUTHENTICATED_STUDENTS",
-              "NO_ACTIVE_MEMBERSHIP",
-              "ANY_ACTIVE_MEMBERSHIP",
-              "SPECIFIC_TIER",
-              "ALL",
-              "GUEST_ONLY",
-              "STUDENT_ONLY",
-              "PRO_ONLY",
-            ].includes(sec.audience)
-              ? sec.audience
-              : "EVERYONE",
-            order: typeof sec.order === "number" ? sec.order : idx,
-            moduleType: sec.moduleType || "CUSTOM_COLLECTION",
-            targetTierId: sec.targetTierId ? String(sec.targetTierId) : null,
-            emptyHide: typeof sec.emptyHide === "boolean" ? sec.emptyHide : false,
-            status: sec.status === "DRAFT" ? "DRAFT" : "PUBLISHED",
-          }))
+        ? body.sections
         : (current.sections || DEFAULT_HOMEPAGE_CONFIG.sections),
     };
 
@@ -109,7 +303,6 @@ export async function POST(req: Request) {
       metadata: JSON.stringify({
         slidesCount: updatedConfig.heroSlides.length,
         showHero: updatedConfig.showHero,
-        showExploreSkills: updatedConfig.showExploreSkills,
       }),
     });
 

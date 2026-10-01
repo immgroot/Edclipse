@@ -31,6 +31,7 @@ import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
 import { ConfirmModal } from "@/components/commerce/ConfirmModal";
 import { getTierPresentation } from "@/lib/tier-presentation";
+import { emitPlatformStateSync, usePlatformStateSync } from "@/lib/state-sync";
 
 interface SessionUser {
   id: string;
@@ -182,6 +183,11 @@ export default function SubscribePage() {
     loadData();
   }, []);
 
+  // Hook into platform state sync: reload subscription state if mutated in another tab
+  usePlatformStateSync((_event) => {
+    loadData();
+  });
+
   const executeSubscribeWithWallet = async (tier: MembershipTierOption) => {
     setIsPurchasingTier(tier.id);
     setActionNotice(null);
@@ -214,6 +220,9 @@ export default function SubscribePage() {
         allowance: tier.isUnlimited ? "Unlimited" : `${tier.courseAllowance} Courses`,
         paymentMethod: "EDCLIPSE WALLET",
       });
+
+      // Emit platform state sync to update Navbar, courses, and homepage across tabs
+      emitPlatformStateSync("MEMBERSHIP_MUTATED", { tierId: tier.id });
 
       // Refresh balances
       await loadData();

@@ -26,6 +26,7 @@ import { PromotionalPopup } from "@/components/notifications/PromotionalPopup";
 import { formatMoney } from "@/lib/payments/regional";
 import { useSession } from "@/components/auth/SessionContext";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { usePlatformStateSync } from "@/lib/state-sync";
 
 interface NavbarProps {
   user?: SessionUser | null;
@@ -49,32 +50,38 @@ export function Navbar({ user: propUser }: NavbarProps) {
   const isNotesEnabled = isFeatureEnabled("feature.notes", true);
   const isWalletEnabled = isFeatureEnabled("feature.wallet", true);
 
-  React.useEffect(() => {
+  const loadWallet = React.useCallback(async () => {
     if (!user) return;
-    async function loadWallet() {
-      try {
-        const res = await fetch("/api/wallet", { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
-          if (typeof data.walletBalanceMinor === "number") {
-            setWalletBalanceMinor(data.walletBalanceMinor);
-          }
-          if (typeof data.currency === "string" && data.currency.trim()) {
-            setWalletCurrency(data.currency.trim().toUpperCase());
-          }
-          if (typeof data.hasActiveMembership === "boolean") {
-            setHasActiveMembership(data.hasActiveMembership);
-          }
-          if (typeof data.daysRemaining === "number") {
-            setDaysRemaining(data.daysRemaining);
-          }
+    try {
+      const res = await fetch("/api/wallet", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data.walletBalanceMinor === "number") {
+          setWalletBalanceMinor(data.walletBalanceMinor);
         }
-      } catch {
-        // ignore
+        if (typeof data.currency === "string" && data.currency.trim()) {
+          setWalletCurrency(data.currency.trim().toUpperCase());
+        }
+        if (typeof data.hasActiveMembership === "boolean") {
+          setHasActiveMembership(data.hasActiveMembership);
+        }
+        if (typeof data.daysRemaining === "number") {
+          setDaysRemaining(data.daysRemaining);
+        }
       }
+    } catch {
+      // ignore
     }
-    loadWallet();
   }, [user]);
+
+  React.useEffect(() => {
+    loadWallet();
+  }, [loadWallet]);
+
+  // Reactive state synchronization: updates wallet balance and membership across tabs instantly
+  usePlatformStateSync((_event) => {
+    loadWallet();
+  });
 
   const handleLogout = async () => {
     try {
