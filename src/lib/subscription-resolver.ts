@@ -62,6 +62,7 @@ export async function resolveUserSubscription(
   if (activeSub) {
     const isUnlimited =
       Boolean(activeSub.tier?.isUnlimited) ||
+      activeSub.tier?.accessMode === "UNLIMITED_ALLOWANCE" ||
       activeSub.baseAllowanceSnapshot >= 999 ||
       activeSub.totalAllowanceSnapshot >= 999;
 

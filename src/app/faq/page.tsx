@@ -218,7 +218,7 @@ export default function FAQPage() {
                       isActive ? "bg-white/20 text-white" : "bg-zinc-800 text-zinc-400"
                     }`}
                   >
-                    {count}
+                    {isLoading ? "—" : count}
                   </span>
                 </button>
               );
@@ -246,7 +246,9 @@ export default function FAQPage() {
           <div className="flex items-center gap-2 font-mono">
             <Layers className="w-3.5 h-3.5 text-violet-400" />
             <span>
-              {isGlobalSearch
+              {isLoading
+                ? "Loading questions..."
+                : isGlobalSearch
                 ? `Search results (${filteredFaqs.length})`
                 : `${CATEGORY_MAP[activeCategory]?.label || "Category"} (${filteredFaqs.length})`}
             </span>

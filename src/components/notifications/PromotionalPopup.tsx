@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Sparkles, X, ArrowRight, ShieldCheck, Clock } from "lucide-react";
 import { SessionUser, isPlatformStaffRole } from "@/lib/types";
+import { formatMoney } from "@/lib/payments/regional";
 
 interface PromotionalPopupProps {
   user?: SessionUser | null;
@@ -78,7 +79,10 @@ export function PromotionalPopup({ user }: PromotionalPopupProps) {
   if (!isVisible || !welcomeOffer) return null;
 
   const totalAllowance = welcomeOffer.baseAllowance + (welcomeOffer.bonusAllowance || 0);
-  const priceFormatted = `$${((welcomeOffer.priceMinor || 599) / 100).toFixed(2)}`;
+  const priceFormatted = formatMoney({
+    amountMinor: welcomeOffer.priceMinor ?? 599,
+    currency: welcomeOffer.currency || (user as any)?.walletCurrency || "USD",
+  });
 
   return (
     <div className="fixed bottom-6 right-6 z-50 max-w-sm w-full p-4 animate-slide-up">

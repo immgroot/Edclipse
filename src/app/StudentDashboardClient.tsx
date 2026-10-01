@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { formatDuration, formatTime } from "@/lib/utils";
+import { formatMoney } from "@/lib/payments/regional";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { CourseCardSkeleton, DashboardHeroSkeleton } from "@/components/ui/Skeleton";
 
@@ -702,7 +703,11 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
                       <span className="px-2 py-0.5 text-[10px] font-semibold text-zinc-300 bg-black/80 backdrop-blur-md rounded border border-zinc-700">
                         {course.priceMinor === 0
                           ? "Free"
-                          : `$${((course.priceMinor || 0) / 100).toFixed(2)}`}
+                          : formatMoney({
+                              amountMinor: course.priceMinor || 0,
+                              currency: course.currency || "USD",
+                              showFree: true,
+                            })}
                       </span>
                     )}
                   </div>

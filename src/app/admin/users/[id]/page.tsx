@@ -194,7 +194,8 @@ type UserAdminTab =
   | "COURSES_ENTITLEMENTS"
   | "REGION_PRICING"
   | "SECURITY"
-  | "ADMIN_ACTIONS";
+  | "ADMIN_ACTIONS"
+  | "DIAGNOSTICS";
 
 export default function AdminUserDetailPage() {
   const params = useParams();
@@ -209,6 +210,16 @@ export default function AdminUserDetailPage() {
     type: "success" | "error";
     text: string;
   } | null>(null);
+
+  // Diagnostic Tools State
+  const [diagCourseId, setDiagCourseId] = useState("");
+  const [isExplainingAccess, setIsExplainingAccess] = useState(false);
+  const [accessDiagnosticResult, setAccessDiagnosticResult] = useState<any>(null);
+
+  const [diagPriceCourseId, setDiagPriceCourseId] = useState("");
+  const [diagRegionOverride, setDiagRegionOverride] = useState("");
+  const [isExplainingPrice, setIsExplainingPrice] = useState(false);
+  const [priceDiagnosticResult, setPriceDiagnosticResult] = useState<any>(null);
 
   // Grant course access modal state
   const [isGrantModalOpen, setIsGrantModalOpen] = useState(false);
@@ -808,6 +819,53 @@ export default function AdminUserDetailPage() {
     }
   };
 
+  const handleExplainAccess = async () => {
+    if (!diagCourseId || !user) return;
+    setIsExplainingAccess(true);
+    setAccessDiagnosticResult(null);
+    try {
+      const res = await fetch("/api/admin/diagnostics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "explain-access",
+          userId: user.id,
+          courseId: diagCourseId,
+        }),
+      });
+      const data = await res.json();
+      setAccessDiagnosticResult(data);
+    } catch {
+      setAccessDiagnosticResult({ error: "Diagnostic connection failed" });
+    } finally {
+      setIsExplainingAccess(false);
+    }
+  };
+
+  const handleExplainPrice = async () => {
+    if (!diagPriceCourseId || !user) return;
+    setIsExplainingPrice(true);
+    setPriceDiagnosticResult(null);
+    try {
+      const res = await fetch("/api/admin/diagnostics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "explain-price",
+          userId: user.id,
+          courseId: diagPriceCourseId,
+          pricingRegion: diagRegionOverride || undefined,
+        }),
+      });
+      const data = await res.json();
+      setPriceDiagnosticResult(data);
+    } catch {
+      setPriceDiagnosticResult({ error: "Price diagnostic connection failed" });
+    } finally {
+      setIsExplainingPrice(false);
+    }
+  };
+
   if (isLoading || !user) {
     return (
       <div className="py-20 text-center text-zinc-500">
@@ -1006,6 +1064,7 @@ export default function AdminUserDetailPage() {
           { key: "REGION_PRICING", label: "Region & Pricing", icon: Globe },
           { key: "SECURITY", label: "Security & Sessions", icon: Shield },
           { key: "ADMIN_ACTIONS", label: "Admin Actions", icon: ShieldAlert },
+          { key: "DIAGNOSTICS", label: "Diagnostic Tools", icon: Sparkles },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -1054,7 +1113,11 @@ export default function AdminUserDetailPage() {
                 Wallet Balance
               </span>
               <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 font-mono">
-                ${((user.walletBalanceMinor || 0) / 100).toFixed(2)}
+                {formatMoney({
+                  amountMinor: user.walletBalanceMinor || 0,
+                  currency: userWalletCurrency,
+                  showFree: false,
+                })}
               </div>
             </div>
 
@@ -1949,6 +2012,214 @@ export default function AdminUserDetailPage() {
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 8: DIAGNOSTICS (Explain Access & Price) */}
+      {activeTab === "DIAGNOSTICS" && (
+        <div className="space-y-6">
+          {/* Explain Course Access */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800">
+              <div>
+                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-violet-500" />
+                  <span>Explain Course Access (Server-Authoritative)</span>
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Evaluates the server-authoritative resolver for this student against any curriculum course.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <select
+                value={diagCourseId}
+                onChange={(e) => setDiagCourseId(e.target.value)}
+                className="flex-1 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 font-medium"
+              >
+                <option value="">-- Select Course to Test Access --</option>
+                {coursesList.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                onClick={handleExplainAccess}
+                disabled={!diagCourseId || isExplainingAccess}
+                className="px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {isExplainingAccess ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Evaluating...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Explain Access</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {accessDiagnosticResult && (
+              <div className="mt-4 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-3 text-xs">
+                {accessDiagnosticResult.error ? (
+                  <div className="text-rose-500 font-semibold">{accessDiagnosticResult.error}</div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-zinc-900 dark:text-zinc-100">Access Decision:</span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase ${
+                            accessDiagnosticResult.access?.hasAccess
+                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800"
+                              : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-300 dark:border-rose-800"
+                          }`}
+                        >
+                          {accessDiagnosticResult.access?.hasAccess ? "ACCESS GRANTED" : "ACCESS DENIED"}
+                        </span>
+                      </div>
+                      <span className="font-mono text-zinc-500 text-[11px]">
+                        Type: {accessDiagnosticResult.access?.accessType || "NONE"}
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                      <p className="font-semibold text-zinc-800 dark:text-zinc-200">
+                        {accessDiagnosticResult.access?.reason || "No reason specified."}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-[11px]">
+                      <div className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-900/60">
+                        <span className="text-zinc-500 block">Can Stream</span>
+                        <span className={accessDiagnosticResult.access?.canStream ? "text-emerald-500 font-bold" : "text-rose-500"}>
+                          {accessDiagnosticResult.access?.canStream ? "YES" : "NO"}
+                        </span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-900/60">
+                        <span className="text-zinc-500 block">Direct Purchase</span>
+                        <span className={accessDiagnosticResult.access?.isDirectPurchase ? "text-emerald-500 font-bold" : "text-zinc-400"}>
+                          {accessDiagnosticResult.access?.isDirectPurchase ? "YES" : "NO"}
+                        </span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-900/60">
+                        <span className="text-zinc-500 block">Tier Included</span>
+                        <span className={accessDiagnosticResult.access?.isMembershipIncluded ? "text-emerald-500 font-bold" : "text-zinc-400"}>
+                          {accessDiagnosticResult.access?.isMembershipIncluded ? "YES" : "NO"}
+                        </span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-900/60">
+                        <span className="text-zinc-500 block">Trial Active</span>
+                        <span className={accessDiagnosticResult.access?.isTrialActive ? "text-amber-500 font-bold" : "text-zinc-400"}>
+                          {accessDiagnosticResult.access?.isTrialActive ? "YES" : "NO"}
+                        </span>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Explain Regional Price */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800">
+              <div>
+                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-emerald-500" />
+                  <span>Explain Regional Price (Server-Authoritative)</span>
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Simulates currency, regional overrides, and checkout price for this student.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <select
+                value={diagPriceCourseId}
+                onChange={(e) => setDiagPriceCourseId(e.target.value)}
+                className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 font-medium"
+              >
+                <option value="">-- Select Course --</option>
+                {coursesList.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={diagRegionOverride}
+                onChange={(e) => setDiagRegionOverride(e.target.value)}
+                className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 font-medium"
+              >
+                <option value="">Auto (Student&apos;s Region: {user.pricingRegion || "GLOBAL"})</option>
+                <option value="GLOBAL">Force GLOBAL (USD)</option>
+                <option value="PK">Force PK (PKR)</option>
+                <option value="IN">Force IN (INR)</option>
+              </select>
+
+              <button
+                onClick={handleExplainPrice}
+                disabled={!diagPriceCourseId || isExplainingPrice}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {isExplainingPrice ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Evaluating...</span>
+                  </>
+                ) : (
+                  <>
+                    <Globe className="w-3.5 h-3.5" />
+                    <span>Explain Price</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {priceDiagnosticResult && (
+              <div className="mt-4 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-3 text-xs">
+                {priceDiagnosticResult.error ? (
+                  <div className="text-rose-500 font-semibold">{priceDiagnosticResult.error}</div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                      <span className="text-[11px] text-zinc-500 uppercase font-mono block">Effective Price</span>
+                      <span className="text-lg font-black font-mono text-emerald-500 mt-1 block">
+                        {priceDiagnosticResult.pricing?.formattedPrice}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                      <span className="text-[11px] text-zinc-500 uppercase font-mono block">Currency</span>
+                      <span className="text-base font-bold font-mono text-zinc-900 dark:text-zinc-100 mt-1 block">
+                        {priceDiagnosticResult.pricing?.effectiveCurrency}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                      <span className="text-[11px] text-zinc-500 uppercase font-mono block">Resolved Region</span>
+                      <span className="text-base font-bold font-mono text-zinc-900 dark:text-zinc-100 mt-1 block">
+                        {priceDiagnosticResult.effectiveRegion}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                      <span className="text-[11px] text-zinc-500 uppercase font-mono block">Override Active</span>
+                      <span className={`text-base font-bold font-mono mt-1 block ${priceDiagnosticResult.pricing?.isOverrideApplied ? "text-violet-400" : "text-zinc-400"}`}>
+                        {priceDiagnosticResult.pricing?.isOverrideApplied ? "YES" : "NO"}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

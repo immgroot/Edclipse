@@ -22,6 +22,7 @@ import {
   HelpCircle,
   Sliders,
   LifeBuoy,
+  Activity,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
@@ -83,6 +84,7 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
       title: "Support & System",
       items: [
         { href: "/admin/support", label: "Support Desk", icon: LifeBuoy },
+        { href: "/admin/health", label: "Platform Health Center", icon: Activity },
         { href: "/admin/settings", label: "Platform Settings", icon: Settings },
       ],
     },

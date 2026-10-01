@@ -102,8 +102,9 @@ export default function AccountOverviewPage() {
   const { settings } = useSiteSettings();
   const [loading, setLoading] = useState(true);
   const [account, setAccount] = useState<any>(null);
-  const [walletBalanceFormatted, setWalletBalanceFormatted] = useState("$0.00");
+  const [walletBalanceFormatted, setWalletBalanceFormatted] = useState("");
   const [walletBalanceMinor, setWalletBalanceMinor] = useState(0);
+  const [walletCurrency, setWalletCurrency] = useState<string | null>(null);
   const [walletError, setWalletError] = useState(false);
   const [loyaltyPoints, setLoyaltyPoints] = useState(0);
   const [totalReferrals, setTotalReferrals] = useState(0);
@@ -167,8 +168,11 @@ export default function AccountOverviewPage() {
       if (walletRes && walletRes.ok) {
         try {
           const wData = await walletRes.json();
-          setWalletBalanceFormatted(wData.walletBalanceFormatted || "$0.00");
+          setWalletBalanceFormatted(wData.walletBalanceFormatted || "");
           setWalletBalanceMinor(wData.walletBalanceMinor || 0);
+          if (typeof wData.currency === "string" && wData.currency.trim()) {
+            setWalletCurrency(wData.currency.trim().toUpperCase());
+          }
           setWalletError(false);
         } catch {
           setWalletError(true);
@@ -327,7 +331,7 @@ export default function AccountOverviewPage() {
 
           {/* Profile Header Card */}
           <div className="p-6 sm:p-7 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            {loading && !user ? (
+            {loading || !user ? (
               <div className="flex items-center gap-4 animate-pulse">
                 <div className="w-14 h-14 rounded-2xl bg-zinc-800 shrink-0" />
                 <div className="space-y-2">
@@ -370,108 +374,117 @@ export default function AccountOverviewPage() {
           </div>
 
           {/* 4 Summary Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* 1. Membership Snapshot */}
-            <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col justify-between space-y-4 shadow-lg">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-zinc-300 text-sm font-bold">
-                    <Zap className="w-4 h-4 text-violet-400" />
-                    <span>Platform Membership</span>
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-44 rounded-2xl bg-zinc-900/60 border border-zinc-800 animate-pulse" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* 1. Membership Snapshot */}
+              <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col justify-between space-y-4 shadow-lg">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-zinc-300 text-sm font-bold">
+                      <Zap className="w-4 h-4 text-violet-400" />
+                      <span>Platform Membership</span>
+                    </div>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${
+                        hasActiveMembership
+                          ? "bg-violet-500/10 text-violet-300 border-violet-500/30"
+                          : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                      }`}
+                    >
+                      {membershipType === "UNLIMITED"
+                        ? "Unlimited Access"
+                        : hasActiveMembership
+                        ? "Active Plan"
+                        : "No Active Plan"}
+                    </span>
                   </div>
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${
-                      hasActiveMembership
-                        ? "bg-violet-500/10 text-violet-300 border-violet-500/30"
-                        : "bg-zinc-800 text-zinc-400 border-zinc-700"
-                    }`}
-                  >
+
+                  <div className="pt-1">
+                    {hasActiveMembership ? (
+                      <div className="space-y-1">
+                        <p className="text-2xl font-black font-mono text-zinc-100">
+                          {membershipType === "UNLIMITED" ? "Lifetime Unlimited" : `${membershipDaysRemaining} Days Left`}
+                        </p>
+                        <p className="text-xs text-zinc-400">
+                          Course Selection Allowance:{" "}
+                          <strong className="text-emerald-400 font-mono">
+                            {isUnlimitedAllowance ? "Unlimited slots" : `${allowanceRemaining} / ${allowanceTotal} slots`}
+                          </strong>
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        <p className="text-lg font-bold text-zinc-200">No active subscription</p>
+                        <p className="text-xs text-zinc-400 leading-relaxed">
+                          Choose an access plan to unlock video lectures, curriculum materials, and course selections.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
+                  <span className="text-[11px] text-zinc-500 font-mono">
                     {membershipType === "UNLIMITED"
-                      ? "Unlimited Access"
-                      : hasActiveMembership
-                      ? "Active Plan"
-                      : "No Active Plan"}
+                      ? "Status: Lifetime Unlimited"
+                      : membershipExpiresAt
+                      ? `Expires: ${formatSafeDate(membershipExpiresAt, "No expiry")}`
+                      : "Status: Inactive"}
                   </span>
+                  <Link
+                    href="/subscribe"
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-md shadow-violet-900/30 transition-all flex items-center gap-1.5"
+                  >
+                    <span>Manage Membership</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
                 </div>
+              </div>
 
-                <div className="pt-1">
-                  {hasActiveMembership ? (
-                    <div className="space-y-1">
-                      <p className="text-2xl font-black font-mono text-zinc-100">
-                        {membershipType === "UNLIMITED" ? "Lifetime Unlimited" : `${membershipDaysRemaining} Days Left`}
-                      </p>
-                      <p className="text-xs text-zinc-400">
-                        Course Selection Allowance:{" "}
-                        <strong className="text-emerald-400 font-mono">
-                          {isUnlimitedAllowance ? "Unlimited slots" : `${allowanceRemaining} / ${allowanceTotal} slots`}
-                        </strong>
-                      </p>
+              {/* 2. Wallet Snapshot */}
+              <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col justify-between space-y-4 shadow-lg">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-zinc-300 text-sm font-bold">
+                      <Wallet className="w-4 h-4 text-emerald-400" />
+                      <span>Edclipse Wallet</span>
                     </div>
-                  ) : (
-                    <div className="space-y-1">
-                      <p className="text-lg font-bold text-zinc-200">No active subscription</p>
-                      <p className="text-xs text-zinc-400 leading-relaxed">
-                        Choose an access plan to unlock video lectures, curriculum materials, and course selections.
-                      </p>
-                    </div>
-                  )}
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                      Authoritative
+                    </span>
+                  </div>
+
+                  <div className="pt-1 space-y-1">
+                    <span className="text-3xl font-black font-mono text-zinc-100">
+                      {walletError ? "—" : walletBalanceFormatted || "—"}
+                    </span>
+                    <p className="text-xs text-zinc-400">
+                      {walletError
+                        ? "Wallet balance temporarily unavailable."
+                        : "Stored balance for 1-click subscription activations and course enrollments."}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
+                  <span className="text-[11px] text-zinc-500 font-mono">
+                    {(walletCurrency || (account?.user?.pricingRegion === "PK" ? "PKR" : account?.user?.pricingRegion === "IN" ? "INR" : "USD"))} Balance
+                  </span>
+                  <Link
+                    href="/wallet"
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-950/40 transition-all flex items-center gap-1.5"
+                  >
+                    <span>Manage Wallet</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
                 </div>
               </div>
-
-            <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
-              <span className="text-[11px] text-zinc-500 font-mono">
-                {membershipType === "UNLIMITED"
-                  ? "Status: Lifetime Unlimited"
-                  : membershipExpiresAt
-                  ? `Expires: ${formatSafeDate(membershipExpiresAt, "No expiry")}`
-                  : "Status: Inactive"}
-              </span>
-              <Link
-                href="/subscribe"
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-md shadow-violet-900/30 transition-all flex items-center gap-1.5"
-              >
-                <span>Manage Membership</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
-
-          {/* 2. Wallet Snapshot */}
-          <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col justify-between space-y-4 shadow-lg">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-zinc-300 text-sm font-bold">
-                  <Wallet className="w-4 h-4 text-emerald-400" />
-                  <span>Edclipse Wallet</span>
-                </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                  Authoritative
-                </span>
-              </div>
-
-              <div className="pt-1 space-y-1">
-                <span className="text-3xl font-black font-mono text-zinc-100">
-                  {walletError ? "—" : walletBalanceFormatted}
-                </span>
-                <p className="text-xs text-zinc-400">
-                  {walletError
-                    ? "Wallet balance temporarily unavailable."
-                    : "Stored balance for 1-click subscription activations and course enrollments."}
-                </p>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
-              <span className="text-[11px] text-zinc-500 font-mono">USD Balance</span>
-              <Link
-                href="/wallet"
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-950/40 transition-all flex items-center gap-1.5"
-              >
-                <span>Manage Wallet</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
 
           {/* 3. Security & Devices Snapshot */}
           <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col justify-between space-y-4 shadow-lg">
@@ -565,6 +578,7 @@ export default function AccountOverviewPage() {
             </div>
           </div>
         </div>
+      )}
 
         {/* 5. Active Enrolled Courses */}
         <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">

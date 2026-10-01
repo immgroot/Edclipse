@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { syncUserMembership } from "@/lib/subscription-resolver";
+import { formatMoney } from "@/lib/payments/regional";
 
 export interface RefundOptions {
   paymentId: string;
@@ -91,7 +92,7 @@ export async function executeRefund(options: RefundOptions): Promise<RefundResul
       return {
         success: false,
         code: "INSUFFICIENT_WALLET_BALANCE_TO_REVERSE",
-        error: `Cannot refund top-up of $${(payment.amountMinor / 100).toFixed(2)}: user has already spent these wallet funds (current balance: $${(currentBalance / 100).toFixed(2)}).`,
+        error: `Cannot refund top-up of ${formatMoney(payment.amountMinor, payment.currency)}: user has already spent these wallet funds (current balance: ${formatMoney(currentBalance, payment.currency)}).`,
       };
     }
   }

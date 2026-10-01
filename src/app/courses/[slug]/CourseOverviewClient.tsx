@@ -20,6 +20,10 @@ import {
   AlertCircle,
   Wallet,
   CreditCard,
+  Star,
+  MessageSquare,
+  Send,
+  Check,
 } from "lucide-react";
 import { CourseData, SessionUser } from "@/lib/types";
 import { formatDuration, formatTime } from "@/lib/utils";
@@ -54,6 +58,74 @@ export function CourseOverviewClient({
   const [walletBalanceMinor, setWalletBalanceMinor] = useState<number | null>(null);
   const [isPurchasingWithWallet, setIsPurchasingWithWallet] = useState(false);
   const [isActivatingTrial, setIsActivatingTrial] = useState(false);
+
+  // Reviews & Verification State
+  const [reviewsData, setReviewsData] = useState<{
+    totalReviews: number;
+    averageRating: number;
+    ratingDistribution: Record<number, number>;
+    reviews: any[];
+    canReview: boolean;
+    userReview: any;
+  } | null>(null);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+
+  // Review Form state
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewTitle, setReviewTitle] = useState("");
+  const [reviewContent, setReviewContent] = useState("");
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [reviewMsg, setReviewMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const loadReviews = async () => {
+    try {
+      setReviewsLoading(true);
+      const res = await fetch(`/api/courses/${slug}/reviews`);
+      if (res.ok) {
+        const data = await res.json();
+        setReviewsData(data);
+        if (data.userReview) {
+          setReviewRating(data.userReview.rating || 5);
+          setReviewTitle(data.userReview.title || "");
+          setReviewContent(data.userReview.content || "");
+        }
+      }
+    } catch {
+      //
+    } finally {
+      setReviewsLoading(false);
+    }
+  };
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewContent.trim() || isSubmittingReview) return;
+    setIsSubmittingReview(true);
+    setReviewMsg(null);
+
+    try {
+      const res = await fetch(`/api/courses/${slug}/reviews`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rating: reviewRating,
+          title: reviewTitle.trim() || undefined,
+          content: reviewContent.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setReviewMsg({ type: "error", text: data.error || "Failed to submit review." });
+        return;
+      }
+      setReviewMsg({ type: "success", text: "Your verified review has been published!" });
+      loadReviews();
+    } catch {
+      setReviewMsg({ type: "error", text: "Network error submitting review." });
+    } finally {
+      setIsSubmittingReview(false);
+    }
+  };
 
   const handleActivateTrial = async () => {
     if (isActivatingTrial || !course) return;
@@ -168,6 +240,7 @@ export function CourseOverviewClient({
       }
     }
     loadCourse();
+    loadReviews();
   }, [slug]);
 
   const toggleSection = (sectionId: string) => {
@@ -728,6 +801,251 @@ export function CourseOverviewClient({
             );
           })}
         </div>
+      </section>
+
+      {/* Student Reviews & Verified Ratings Section */}
+      <section className="space-y-6 pt-4 border-t border-zinc-800/80">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-amber-400">
+              <Star className="w-3.5 h-3.5 fill-amber-400" />
+              <span>Verified Student Feedback</span>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-bold text-white mt-1">
+              Student Reviews &amp; Ratings
+            </h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Authentic reviews submitted by verified course purchasers and active enrolled learners.
+            </p>
+          </div>
+        </div>
+
+        {reviewsLoading ? (
+          <div className="h-40 rounded-2xl bg-zinc-900/40 border border-zinc-800 animate-pulse" />
+        ) : (
+          <div className="space-y-8">
+            {/* Reviews Summary Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 backdrop-blur-sm">
+              {/* Overall Score */}
+              <div className="flex flex-col items-center justify-center text-center p-4 border-b md:border-b-0 md:border-r border-zinc-800/80 space-y-2">
+                <span className="text-5xl font-black font-mono text-white">
+                  {reviewsData && reviewsData.totalReviews > 0
+                    ? reviewsData.averageRating.toFixed(1)
+                    : "0.0"}
+                </span>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Star
+                      key={star}
+                      className={`w-4 h-4 ${
+                        reviewsData && reviewsData.totalReviews > 0 && star <= Math.round(reviewsData.averageRating)
+                          ? "text-amber-400 fill-amber-400"
+                          : "text-zinc-600"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className="text-xs text-zinc-400 font-mono">
+                  {reviewsData && reviewsData.totalReviews > 0
+                    ? `Course Rating • ${reviewsData.totalReviews} Rating${reviewsData.totalReviews === 1 ? "" : "s"}`
+                    : "No ratings yet"}
+                </span>
+              </div>
+
+              {/* Star Distribution Bars */}
+              <div className="md:col-span-2 space-y-2 justify-center flex flex-col px-2">
+                {[5, 4, 3, 2, 1].map((stars) => {
+                  const count = reviewsData?.ratingDistribution[stars] || 0;
+                  const total = reviewsData?.totalReviews || 1;
+                  const pct = Math.round((count / total) * 100);
+
+                  return (
+                    <div key={stars} className="flex items-center gap-3 text-xs">
+                      <div className="flex items-center gap-1 w-12 text-zinc-400 font-mono shrink-0">
+                        <span>{stars}</span>
+                        <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
+                      </div>
+                      <div className="flex-1 h-2 rounded-full bg-zinc-800 overflow-hidden">
+                        <div
+                          className="h-full bg-amber-400 rounded-full transition-all"
+                          style={{ width: `${reviewsData?.totalReviews ? pct : stars === 5 ? 100 : 0}%` }}
+                        />
+                      </div>
+                      <span className="w-10 text-right font-mono text-zinc-500 text-[11px] shrink-0">
+                        {reviewsData?.totalReviews ? `${pct}%` : stars === 5 ? "100%" : "0%"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Submit / Edit Review Card */}
+            {reviewsData?.canReview && (
+              <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <MessageSquare className="w-4 h-4 text-violet-400" />
+                    <span>{reviewsData.userReview ? "Update Your Verified Review" : "Write a Verified Review"}</span>
+                  </h3>
+                  <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                    Eligible Learner
+                  </span>
+                </div>
+
+                <form onSubmit={handleSubmitReview} className="space-y-4 text-xs">
+                  {reviewMsg && (
+                    <div
+                      className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                        reviewMsg.type === "success"
+                          ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-300"
+                          : "bg-rose-950/40 border-rose-500/40 text-rose-300"
+                      }`}
+                    >
+                      <Check className="w-4 h-4 shrink-0" />
+                      <span>{reviewMsg.text}</span>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-zinc-300 font-medium mb-1.5">Rating (1 to 5 Stars)</label>
+                    <div className="flex items-center gap-1.5">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setReviewRating(star)}
+                          className="p-1 text-zinc-500 hover:text-amber-400 transition-colors cursor-pointer"
+                        >
+                          <Star
+                            className={`w-6 h-6 ${
+                              star <= reviewRating
+                                ? "text-amber-400 fill-amber-400"
+                                : "text-zinc-700 hover:text-zinc-500"
+                            }`}
+                          />
+                        </button>
+                      ))}
+                      <span className="ml-2 font-mono text-xs text-zinc-400 font-bold">
+                        {reviewRating} of 5 Stars
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-zinc-300 font-medium mb-1">Headline / Title (Optional)</label>
+                    <input
+                      type="text"
+                      value={reviewTitle}
+                      onChange={(e) => setReviewTitle(e.target.value)}
+                      placeholder="e.g. Excellent hands-on coverage of realistic exploit chains!"
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-zinc-300 font-medium mb-1">
+                      Your Review * <span className="text-zinc-500">(Minimum 10 characters)</span>
+                    </label>
+                    <textarea
+                      required
+                      rows={3}
+                      value={reviewContent}
+                      onChange={(e) => setReviewContent(e.target.value)}
+                      placeholder="Share what you liked, key learnings, and advice for other students..."
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 leading-relaxed resize-none"
+                    />
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={isSubmittingReview || reviewContent.trim().length < 10}
+                      className="px-5 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-40 text-white font-bold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>{isSubmittingReview ? "Submitting..." : reviewsData.userReview ? "Update Review" : "Publish Review"}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {/* Reviews List */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-bold text-zinc-200">
+                All Verified Reviews ({reviewsData?.reviews?.length || 0})
+              </h3>
+
+              {(!reviewsData?.reviews || reviewsData.reviews.length === 0) ? (
+                <div className="p-8 rounded-2xl bg-zinc-900/40 border border-zinc-800 text-center space-y-2">
+                  <Star className="w-8 h-8 text-zinc-700 mx-auto" />
+                  <p className="text-xs text-zinc-400 font-medium">No student reviews published yet.</p>
+                  <p className="text-[11px] text-zinc-600">Be the first enrolled student to review this curriculum track.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {reviewsData.reviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="p-5 rounded-2xl bg-zinc-900/60 border border-zinc-800/80 space-y-3"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-full bg-violet-950/60 border border-violet-800/60 flex items-center justify-center font-bold text-xs text-violet-300">
+                            {(rev.user?.name || "Student").charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <span className="font-semibold text-zinc-200 text-xs block">
+                              {rev.user?.name || "Verified Student"}
+                            </span>
+                            <div className="flex items-center gap-1.5 text-[10px] text-zinc-500">
+                              <span>{new Date(rev.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Verified Badges */}
+                        <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-0.5">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star
+                                key={star}
+                                className={`w-3.5 h-3.5 ${
+                                  star <= rev.rating
+                                    ? "text-amber-400 fill-amber-400"
+                                    : "text-zinc-700"
+                                }`}
+                              />
+                            ))}
+                          </div>
+
+                          {rev.verificationType === "VERIFIED_PURCHASE" ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                              ✓ Verified Purchase
+                            </span>
+                          ) : rev.verificationType === "VERIFIED_LEARNER" ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-violet-500/10 text-violet-400 border border-violet-500/30">
+                              ✓ Verified Learner
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      {rev.title && (
+                        <h4 className="text-xs font-bold text-zinc-100">{rev.title}</h4>
+                      )}
+
+                      <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap">
+                        {rev.content}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

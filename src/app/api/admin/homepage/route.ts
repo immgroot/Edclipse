@@ -72,6 +72,17 @@ export async function POST(req: Request) {
             secondaryCtaLink: s.secondaryCtaLink ? String(s.secondaryCtaLink).slice(0, 100) : undefined,
           }))
         : current.heroSlides,
+      sections: Array.isArray(body.sections) && body.sections.length > 0
+        ? body.sections.map((sec: any, idx: number) => ({
+            id: String(sec.id),
+            name: String(sec.name || sec.id),
+            enabled: typeof sec.enabled === "boolean" ? sec.enabled : true,
+            audience: ["ALL", "GUEST_ONLY", "STUDENT_ONLY", "PRO_ONLY"].includes(sec.audience)
+              ? sec.audience
+              : "ALL",
+            order: typeof sec.order === "number" ? sec.order : idx,
+          }))
+        : (current.sections || DEFAULT_HOMEPAGE_CONFIG.sections),
     };
 
     await saveAuthoritativeHomepageConfig(updatedConfig);

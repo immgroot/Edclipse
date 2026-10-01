@@ -15,6 +15,9 @@ import {
   Sparkles,
   ArrowUpDown,
   RefreshCw,
+  Eye,
+  Check,
+  ShieldCheck,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 
@@ -60,6 +63,56 @@ export default function AdminMembershipTiersPage() {
   const [isActive, setIsActive] = useState(true);
   const [isFeatured, setIsFeatured] = useState(false);
   const [badgeText, setBadgeText] = useState("");
+  const [previewRegion, setPreviewRegion] = useState<"USD" | "PKR" | "INR">("USD");
+
+  const STANDARD_BENEFITS = [
+    "Full HD Video Streaming",
+    "Community & Discord Access",
+    "Downloadable Notes & Project Assets",
+    "Priority Technical Support",
+    "Certificate of Completion",
+  ];
+
+  const toggleStandardBenefit = (bText: string) => {
+    const current = benefitsText
+      .split("\n")
+      .map((b) => b.trim())
+      .filter(Boolean);
+    if (current.includes(bText)) {
+      setBenefitsText(current.filter((b) => b !== bText).join("\n"));
+    } else {
+      setBenefitsText([...current, bText].join("\n"));
+    }
+  };
+
+  const getConfigurationHealth = () => {
+    const issues: { type: "WARNING" | "BLOCKER"; message: string }[] = [];
+    const parsedPrice = parseFloat(priceDollars || "0");
+
+    if (accessMode === "ALL_PUBLISHED_COURSES_INCLUDED" && courseAllowance > 0) {
+      issues.push({
+        type: "WARNING",
+        message: `Course allowance (${courseAllowance} slots) is redundant because all published courses are unlocked directly by tier policy.`,
+      });
+    }
+
+    if (parsedPrice > 0) {
+      if (pricePKR.trim() === "0") {
+        issues.push({
+          type: "WARNING",
+          message: "Pakistan price is explicitly 0 while USD is paid. This makes this tier free in Pakistan.",
+        });
+      }
+      if (priceINR.trim() === "0") {
+        issues.push({
+          type: "WARNING",
+          message: "India price is explicitly 0 while USD is paid. This makes this tier free in India.",
+        });
+      }
+    }
+
+    return issues;
+  };
 
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -441,20 +494,52 @@ export default function AdminMembershipTiersPage() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-zinc-300 font-semibold mb-1">Access Mode *</label>
-            <select
-              value={accessMode}
-              onChange={(e) => setAccessMode(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-zinc-100 focus:border-violet-500 font-mono text-xs cursor-pointer"
-            >
-              <option value="SELECTED_COURSE_RULES">SELECTED_COURSE_RULES (Individual Course × Tier Rules)</option>
-              <option value="ALL_PUBLISHED_COURSES_INCLUDED">ALL_PUBLISHED_COURSES_INCLUDED (All-Access Pass / Ultimate)</option>
-              <option value="UNLIMITED_ALLOWANCE">UNLIMITED_ALLOWANCE (Unlimited Credits for Eligible Courses)</option>
-            </select>
-            <p className="text-[10px] text-zinc-500 mt-1">
-              Determines whether this tier requires individual course access rules or grants direct access to all published courses.
-            </p>
+          {/* Visual Radio Cards for Access Mode */}
+          <div className="space-y-2">
+            <label className="block text-zinc-300 font-semibold mb-1">
+              Curriculum Access Mode *
+            </label>
+            <div className="grid grid-cols-1 gap-2.5">
+              {[
+                {
+                  value: "SELECTED_COURSE_RULES",
+                  title: "1. Selected Courses (Rule-Based)",
+                  desc: "Access is defined per course in the course editor or access matrix. (Supports monthly course credits).",
+                },
+                {
+                  value: "ALL_PUBLISHED_COURSES_INCLUDED",
+                  title: "2. All Published Courses Included (All-Access Pass)",
+                  desc: "Subscribers automatically get instant access to every published course on the platform without spending credits.",
+                },
+                {
+                  value: "UNLIMITED_ALLOWANCE",
+                  title: "3. Credit-Based / Unlimited Selection",
+                  desc: "Course allowance determines how many eligible courses students can unlock from the curriculum catalog.",
+                },
+              ].map((opt) => (
+                <div
+                  key={opt.value}
+                  onClick={() => setAccessMode(opt.value)}
+                  className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
+                    accessMode === opt.value
+                      ? "bg-violet-950/40 border-violet-500 shadow-md shadow-violet-950/20"
+                      : "bg-zinc-950/60 border-zinc-800 hover:border-zinc-700"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="accessMode"
+                    checked={accessMode === opt.value}
+                    onChange={() => setAccessMode(opt.value)}
+                    className="mt-0.5 text-violet-600 focus:ring-violet-500 cursor-pointer"
+                  />
+                  <div className="space-y-0.5">
+                    <span className="font-bold text-zinc-100 text-xs block">{opt.title}</span>
+                    <span className="text-[11px] text-zinc-400 block leading-relaxed">{opt.desc}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Regional Price Overrides */}
@@ -512,7 +597,7 @@ export default function AdminMembershipTiersPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-6 pt-1">
+          <div className="flex flex-wrap items-center gap-6 pt-1">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -567,17 +652,181 @@ export default function AdminMembershipTiersPage() {
             </div>
           </div>
 
+          {/* Standard Benefit Checklist */}
+          <div className="space-y-2 p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80">
+            <span className="text-xs font-semibold text-zinc-200 uppercase tracking-wider block">
+              Standard Benefits Checklist
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              {STANDARD_BENEFITS.map((b) => {
+                const isSelected = benefitsText
+                  .split("\n")
+                  .map((line) => line.trim())
+                  .includes(b);
+                return (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => toggleStandardBenefit(b)}
+                    className={`flex items-center gap-2 p-2 rounded-lg text-left text-xs transition-colors cursor-pointer border ${
+                      isSelected
+                        ? "bg-violet-950/40 text-violet-300 border-violet-500/50"
+                        : "bg-zinc-900/60 text-zinc-400 border-zinc-800 hover:text-zinc-200"
+                    }`}
+                  >
+                    <div
+                      className={`w-4 h-4 rounded flex items-center justify-center border text-[10px] shrink-0 ${
+                        isSelected
+                          ? "bg-violet-600 border-violet-500 text-white"
+                          : "border-zinc-700 bg-zinc-950"
+                      }`}
+                    >
+                      {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                    </div>
+                    <span className="truncate">{b}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Custom Benefits Textarea */}
           <div>
             <label className="block text-zinc-300 font-semibold mb-1">
-              Benefits List (One per line)
+              All Active Benefits (One per line)
             </label>
             <textarea
-              rows={4}
+              rows={3}
               value={benefitsText}
               onChange={(e) => setBenefitsText(e.target.value)}
               placeholder="Full HD video streaming&#10;Downloadable resources&#10;Multi-device sessions"
               className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 font-mono text-zinc-100 focus:border-violet-500 leading-relaxed"
             />
+          </div>
+
+          {/* Configuration Health Validator */}
+          {(() => {
+            const healthIssues = getConfigurationHealth();
+            const isHealthy = healthIssues.length === 0;
+            return (
+              <div
+                className={`p-3.5 rounded-xl border flex items-start gap-2.5 ${
+                  isHealthy
+                    ? "bg-emerald-950/30 border-emerald-500/30 text-emerald-300"
+                    : "bg-amber-950/30 border-amber-500/30 text-amber-300"
+                }`}
+              >
+                {isHealthy ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                )}
+                <div className="space-y-0.5 text-xs">
+                  <div className="font-bold flex items-center gap-2">
+                    <span>Configuration Health:</span>
+                    <span className="font-mono text-[11px] uppercase">
+                      {isHealthy ? "Healthy" : "Attention Recommended"}
+                    </span>
+                  </div>
+                  {isHealthy ? (
+                    <p className="text-zinc-400 text-[11px]">
+                      Access mode, allowance quotas, and pricing consistency verified.
+                    </p>
+                  ) : (
+                    <ul className="list-disc list-inside space-y-0.5 text-[11px] text-amber-200/90 pt-0.5">
+                      {healthIssues.map((issue, idx) => (
+                        <li key={idx}>{issue.message}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Live Student Preview Card */}
+          <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5 text-violet-400" />
+                <span>Live Student Preview (/subscribe)</span>
+              </span>
+              <div className="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800 text-[10px] font-mono">
+                {(["USD", "PKR", "INR"] as const).map((curr) => (
+                  <button
+                    key={curr}
+                    type="button"
+                    onClick={() => setPreviewRegion(curr)}
+                    className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                      previewRegion === curr
+                        ? "bg-violet-600 text-white font-bold"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {curr}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Preview Card Body */}
+            <div className="p-5 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h4 className="text-base font-bold text-white">{name || "Untitled Tier"}</h4>
+                  <p className="text-xs text-zinc-400 mt-0.5 line-clamp-2">
+                    {description || "Access to high-performance curriculum tracks."}
+                  </p>
+                </div>
+                {badgeText && (
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-violet-600 text-white border border-violet-400 shrink-0">
+                    {badgeText}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-3xl font-black font-mono text-white">
+                  {previewRegion === "PKR"
+                    ? pricePKR.trim()
+                      ? `Rs ${Number(pricePKR).toLocaleString()}`
+                      : `$${parseFloat(priceDollars || "0").toFixed(2)}`
+                    : previewRegion === "INR"
+                    ? priceINR.trim()
+                      ? `₹${Number(priceINR).toLocaleString()}`
+                      : `$${parseFloat(priceDollars || "0").toFixed(2)}`
+                    : `$${parseFloat(priceDollars || "0").toFixed(2)}`}
+                </span>
+                <span className="text-xs text-zinc-400 font-mono">/ {durationDays} Days</span>
+              </div>
+
+              <div className="text-[11px] text-emerald-400 font-mono flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>
+                  {accessMode === "ALL_PUBLISHED_COURSES_INCLUDED"
+                    ? "All Published Courses Included Directly"
+                    : isUnlimited
+                    ? "Unlimited Course Unlocks"
+                    : `${courseAllowance} Course Credits Included`}
+                </span>
+              </div>
+
+              {benefitsText.trim() && (
+                <div className="space-y-1 pt-1 border-t border-zinc-800">
+                  {benefitsText
+                    .split("\n")
+                    .map((b) => b.trim())
+                    .filter(Boolean)
+                    .slice(0, 3)
+                    .map((b, idx) => (
+                      <div key={idx} className="flex items-center gap-2 text-xs text-zinc-300">
+                        <Check className="w-3 h-3 text-emerald-400 shrink-0" />
+                        <span className="truncate">{b}</span>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex justify-end gap-3 pt-3 border-t border-zinc-800">

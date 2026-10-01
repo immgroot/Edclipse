@@ -190,396 +190,419 @@ export function DiscoveryStorefront({
 
   const currentSlide = slides[activeSlideIndex] || slides[0];
 
-  return (
-    <div className="space-y-12 sm:space-y-16 pb-12">
-      {/* 1. HERO CAROUSEL */}
-      {config.showHero && slides.length > 0 && (
-        <div
-          className="relative rounded-3xl overflow-hidden bg-zinc-950 border border-zinc-800/90 shadow-2xl"
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
-        >
-          {/* Subtle gradient backdrop */}
-          <div className="absolute inset-0 bg-gradient-to-r from-violet-950/40 via-zinc-900/60 to-zinc-950/80 pointer-events-none" />
+  const isUserPro =
+    user?.role === "ADMIN" ||
+    user?.role === "SUPER_ADMIN" ||
+    (user as any)?.isPro === true ||
+    (user as any)?.hasActiveMembership === true ||
+    !!(user as any)?.membershipTierId;
 
-          {/* Slide Content */}
-          <div className="relative z-10 px-6 sm:px-10 lg:px-16 py-12 sm:py-16 lg:py-20 max-w-4xl">
-            {currentSlide.badge && (
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-violet-950/60 border border-violet-800/50 text-violet-300 mb-4 animate-fade-in">
-                <Sparkles className="w-3.5 h-3.5 text-violet-400" />
-                <span>{currentSlide.badge}</span>
+  const isSectionAllowed = (sectionId: string): boolean => {
+    const sec = config.sections?.find((s) => s.id === sectionId);
+    if (sec) {
+      if (!sec.enabled) return false;
+      if (sec.audience === "GUEST_ONLY" && user) return false;
+      if (sec.audience === "STUDENT_ONLY" && (!user || isUserPro)) return false;
+      if (sec.audience === "PRO_ONLY" && (!user || !isUserPro)) return false;
+    }
+
+    if (sectionId === "hero" && !config.showHero) return false;
+    if (sectionId === "explore_skills" && !config.showExploreSkills) return false;
+    if (sectionId === "membership_banner" && !config.showMembershipBanner) return false;
+    if (sectionId === "courses" && !config.showTrendingCourses) return false;
+
+    return true;
+  };
+
+  const sortedSectionIds = React.useMemo(() => {
+    const defaultOrder = ["hero", "explore_skills", "membership_banner", "courses"];
+    if (!config.sections || config.sections.length === 0) return defaultOrder;
+    return [...config.sections]
+      .sort((a, b) => a.order - b.order)
+      .map((s) => s.id);
+  }, [config.sections]);
+
+  const renderSection = (sectionId: string) => {
+    if (!isSectionAllowed(sectionId)) return null;
+
+    switch (sectionId) {
+      case "hero":
+        if (slides.length === 0) return null;
+        return (
+          <div
+            key="hero"
+            className="relative rounded-3xl overflow-hidden bg-zinc-950 border border-zinc-800/90 shadow-2xl"
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+          >
+            {/* Subtle gradient backdrop */}
+            <div className="absolute inset-0 bg-gradient-to-r from-violet-950/40 via-zinc-900/60 to-zinc-950/80 pointer-events-none" />
+
+            {/* Slide Content */}
+            <div className="relative z-10 px-6 sm:px-10 lg:px-16 py-12 sm:py-16 lg:py-20 max-w-4xl">
+              {currentSlide.badge && (
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-violet-950/60 border border-violet-800/50 text-violet-300 mb-4 animate-fade-in">
+                  <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+                  <span>{currentSlide.badge}</span>
+                </div>
+              )}
+
+              <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold text-zinc-100 tracking-tight leading-tight sm:leading-tight animate-fade-in">
+                {currentSlide.title}
+              </h1>
+
+              <p className="mt-4 sm:mt-6 text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl animate-fade-in">
+                {currentSlide.subtitle}
+              </p>
+
+              {/* CTAs */}
+              <div className="mt-8 flex flex-wrap items-center gap-3 sm:gap-4">
+                <Link
+                  href={currentSlide.primaryCtaLink}
+                  className="px-6 py-3.5 rounded-xl font-semibold text-sm bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-600/30 transition-all flex items-center gap-2"
+                >
+                  <span>{currentSlide.primaryCtaText}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+
+                {currentSlide.secondaryCtaText && currentSlide.secondaryCtaLink && (
+                  <Link
+                    href={currentSlide.secondaryCtaLink}
+                    className="px-5 py-3.5 rounded-xl font-semibold text-sm bg-zinc-800/80 hover:bg-zinc-800 text-zinc-200 border border-zinc-700/80 transition-all flex items-center gap-2"
+                  >
+                    <Zap className="w-4 h-4 text-violet-400" />
+                    <span>{currentSlide.secondaryCtaText}</span>
+                  </Link>
+                )}
+
+                {user && (
+                  <Link
+                    href="/my-learning"
+                    className="px-5 py-3.5 rounded-xl font-medium text-sm text-zinc-400 hover:text-zinc-200 transition-colors flex items-center gap-2"
+                  >
+                    <BookOpen className="w-4 h-4" />
+                    <span>Go to My Learning</span>
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {/* Carousel Navigation Controls */}
+            {slides.length > 1 && (
+              <div className="absolute bottom-5 right-6 sm:bottom-8 sm:right-10 z-20 flex items-center gap-3">
+                <div className="flex items-center gap-1.5 mr-2">
+                  {slides.map((slide, idx) => (
+                    <button
+                      key={slide.id}
+                      onClick={() => setActiveSlideIndex(idx)}
+                      aria-label={`Go to slide ${idx + 1}`}
+                      className={`h-2 rounded-full transition-all cursor-pointer ${
+                        activeSlideIndex === idx
+                          ? "w-6 bg-violet-500"
+                          : "w-2 bg-zinc-700 hover:bg-zinc-500"
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                <button
+                  onClick={handlePrevSlide}
+                  aria-label="Previous slide"
+                  className="p-2 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 border border-zinc-700/80 transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={handleNextSlide}
+                  aria-label="Next slide"
+                  className="p-2 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 border border-zinc-700/80 transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        );
+
+      case "explore_skills":
+        return (
+          <section key="explore_skills" className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-violet-400">
+                  <Compass className="w-3.5 h-3.5" />
+                  <span>Specialized Tracks</span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold text-zinc-100 mt-1">
+                  Explore Core Technical Skills
+                </h2>
+              </div>
+              <p className="text-xs text-zinc-400 max-w-sm">
+                Deep curriculum paths structured by senior engineers and security practitioners.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+              {SKILL_CATEGORIES.map((cat) => {
+                const isSelected = activeCategory === cat.slug;
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => handleSelectCategory(isSelected ? "ALL" : cat.slug)}
+                    className={`text-left p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between space-y-3 group ${
+                      isSelected
+                        ? "bg-violet-950/40 border-violet-500/60 shadow-lg shadow-violet-900/20"
+                        : "bg-zinc-900/70 hover:bg-zinc-850 border-zinc-800/80 hover:border-zinc-700"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <div className="p-2.5 rounded-xl bg-zinc-950/80 border border-zinc-800/80 group-hover:scale-105 transition-transform">
+                        {getCategoryIcon(cat.iconName)}
+                      </div>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-800/60 text-zinc-400 border border-zinc-700/50">
+                        {cat.courseCountLabel}
+                      </span>
+                    </div>
+
+                    <div>
+                      <h3 className="text-sm font-bold text-zinc-100 group-hover:text-violet-300 transition-colors">
+                        {cat.title}
+                      </h3>
+                      <p className="text-xs text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
+                        {cat.description}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+
+      case "membership_banner":
+        return (
+          <section
+            key="membership_banner"
+            className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-violet-950/60 via-zinc-900/90 to-zinc-950 border border-violet-800/40 p-6 sm:p-10 shadow-2xl"
+          >
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="space-y-3 max-w-2xl">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-violet-600 text-white">
+                  <Zap className="w-3 h-3 fill-current" />
+                  <span>Edclipse All-Access Pass</span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold text-zinc-100">
+                  Unlock Every Technical Course with One Subscription
+                </h2>
+                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                  Zero individual course paywalls. Gain full streaming access to technical courses, downloadable resources, self-paced progress tracking, and dedicated support.
+                </p>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 text-xs text-zinc-300">
+                  <div className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>All Curricula</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>HD Streaming</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>Code & Notes</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>Course Access</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="shrink-0 flex flex-col sm:flex-row items-center gap-3">
+                <Link
+                  href="/subscribe"
+                  className="w-full sm:w-auto px-6 py-3.5 rounded-xl font-bold text-sm bg-violet-600 hover:bg-violet-500 text-white shadow-xl shadow-violet-600/30 transition-transform active:scale-95 text-center flex items-center justify-center gap-2"
+                >
+                  <span>View Membership Plans</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+          </section>
+        );
+
+      case "courses":
+        return (
+          <section key="courses" ref={courseSectionRef} id="courses" className="space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-violet-400">
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Full Curriculum</span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold text-zinc-100 mt-0.5">
+                  Available Engineering Courses
+                </h2>
+              </div>
+
+              {/* Search bar */}
+              <div className="relative w-full md:w-72">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search courses or topics..."
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                />
+              </div>
+            </div>
+
+            {/* Topic filter tabs */}
+            {config.showTopicTabs && (
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                {[
+                  { id: "ALL", label: "All Courses" },
+                  { id: "cybersecurity", label: "Cybersecurity" },
+                  { id: "ai", label: "AI & ML" },
+                  { id: "development", label: "Full-Stack Dev" },
+                  { id: "cloud", label: "Cloud & DevOps" },
+                  { id: "data", label: "Data Engineering" },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveCategory(tab.id)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                      activeCategory === tab.id
+                        ? "bg-violet-600 text-white shadow-sm"
+                        : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
             )}
 
-            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold text-zinc-100 tracking-tight leading-tight sm:leading-tight animate-fade-in">
-              {currentSlide.title}
-            </h1>
-
-            <p className="mt-4 sm:mt-6 text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl animate-fade-in">
-              {currentSlide.subtitle}
-            </p>
-
-            {/* CTAs */}
-            <div className="mt-8 flex flex-wrap items-center gap-3 sm:gap-4">
-              <Link
-                href={currentSlide.primaryCtaLink}
-                className="px-6 py-3.5 rounded-xl font-semibold text-sm bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-600/30 transition-all flex items-center gap-2"
-              >
-                <span>{currentSlide.primaryCtaText}</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-
-              {currentSlide.secondaryCtaText && currentSlide.secondaryCtaLink && (
-                <Link
-                  href={currentSlide.secondaryCtaLink}
-                  className="px-5 py-3.5 rounded-xl font-semibold text-sm bg-zinc-800/80 hover:bg-zinc-800 text-zinc-200 border border-zinc-700/80 transition-all flex items-center gap-2"
-                >
-                  <Zap className="w-4 h-4 text-violet-400" />
-                  <span>{currentSlide.secondaryCtaText}</span>
-                </Link>
-              )}
-
-              {user && (
-                <Link
-                  href="/my-learning"
-                  className="px-5 py-3.5 rounded-xl font-medium text-sm text-zinc-400 hover:text-zinc-200 transition-colors flex items-center gap-2"
-                >
-                  <BookOpen className="w-4 h-4" />
-                  <span>Go to My Learning</span>
-                </Link>
-              )}
-            </div>
-          </div>
-
-          {/* Carousel Navigation Controls */}
-          {slides.length > 1 && (
-            <div className="absolute bottom-5 right-6 sm:bottom-8 sm:right-10 z-20 flex items-center gap-3">
-              <div className="flex items-center gap-1.5 mr-2">
-                {slides.map((slide, idx) => (
-                  <button
-                    key={slide.id}
-                    onClick={() => setActiveSlideIndex(idx)}
-                    aria-label={`Go to slide ${idx + 1}`}
-                    className={`h-2 rounded-full transition-all cursor-pointer ${
-                      activeSlideIndex === idx
-                        ? "w-6 bg-violet-500"
-                        : "w-2 bg-zinc-700 hover:bg-zinc-500"
-                    }`}
+            {/* Course cards grid */}
+            {isLoading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                  <div
+                    key={i}
+                    className="h-80 rounded-2xl bg-zinc-900/60 border border-zinc-800/80 animate-pulse"
                   />
                 ))}
               </div>
-
-              <button
-                onClick={handlePrevSlide}
-                aria-label="Previous slide"
-                className="p-2 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 border border-zinc-700/80 transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                onClick={handleNextSlide}
-                aria-label="Next slide"
-                className="p-2 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 border border-zinc-700/80 transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 2. EXPLORE SKILLS / CATEGORIES */}
-      {config.showExploreSkills && (
-        <section className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-violet-400">
-                <Compass className="w-3.5 h-3.5" />
-                <span>Specialized Tracks</span>
-              </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-zinc-100 mt-1">
-                Explore Core Technical Skills
-              </h2>
-            </div>
-            <p className="text-xs text-zinc-400 max-w-sm">
-              Deep curriculum paths structured by senior engineers and security practitioners.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-            {SKILL_CATEGORIES.map((cat) => {
-              const isSelected = activeCategory === cat.slug;
-              return (
+            ) : filteredCourses.length === 0 ? (
+              <div className="text-center py-16 px-4 rounded-2xl bg-zinc-900/30 border border-zinc-800/50">
+                <BookOpen className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
+                <h3 className="text-base font-semibold text-zinc-200">No courses match your criteria</h3>
+                <p className="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">
+                  Try adjusting your search query or selecting a different category filter.
+                </p>
                 <button
-                  key={cat.id}
-                  onClick={() => handleSelectCategory(isSelected ? "ALL" : cat.slug)}
-                  className={`text-left p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between space-y-3 group ${
-                    isSelected
-                      ? "bg-violet-950/40 border-violet-500/60 shadow-lg shadow-violet-900/20"
-                      : "bg-zinc-900/70 hover:bg-zinc-850 border-zinc-800/80 hover:border-zinc-700"
-                  }`}
+                  onClick={() => {
+                    setSearchQuery("");
+                    setActiveCategory("ALL");
+                  }}
+                  className="mt-4 px-4 py-2 rounded-xl text-xs font-medium text-violet-400 hover:text-violet-300 bg-violet-950/40 border border-violet-800/40 transition-colors"
                 >
-                  <div className="flex items-center justify-between w-full">
-                    <div className="p-2.5 rounded-xl bg-zinc-950/80 border border-zinc-800/80 group-hover:scale-105 transition-transform">
-                      {getCategoryIcon(cat.iconName)}
-                    </div>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-800/60 text-zinc-400 border border-zinc-700/50">
-                      {cat.courseCountLabel}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-bold text-zinc-100 group-hover:text-violet-300 transition-colors">
-                      {cat.title}
-                    </h3>
-                    <p className="text-xs text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
-                      {cat.description}
-                    </p>
-                  </div>
+                  Clear Filters
                 </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* 3. ALL-ACCESS MEMBERSHIP PASS BANNER */}
-      {config.showMembershipBanner && (
-        <section className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-violet-950/60 via-zinc-900/90 to-zinc-950 border border-violet-800/40 p-6 sm:p-10 shadow-2xl">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="space-y-3 max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-violet-600 text-white">
-                <Zap className="w-3 h-3 fill-current" />
-                <span>Edclipse All-Access Pass</span>
               </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-zinc-100">
-                Unlock Every Technical Course with One Subscription
-              </h2>
-              <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                Zero individual course paywalls. Gain full streaming access to technical courses, downloadable resources, self-paced progress tracking, and dedicated support.
-              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                {filteredCourses.map((course) => (
+                  <Link
+                    key={course.id}
+                    href={`/courses/${course.slug}`}
+                    className="group rounded-2xl bg-zinc-900/70 border border-zinc-800/80 hover:border-zinc-700/90 overflow-hidden flex flex-col justify-between transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-violet-950/20"
+                  >
+                    <div>
+                      {/* Course Thumbnail */}
+                      <div className="relative aspect-video w-full bg-zinc-950 overflow-hidden">
+                        {course.thumbnailUrl ? (
+                          <img
+                            src={course.thumbnailUrl}
+                            alt={course.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-900 to-zinc-950 text-zinc-700">
+                            <BookOpen className="w-10 h-10 stroke-[1.5]" />
+                          </div>
+                        )}
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 text-xs text-zinc-300">
-                <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>All Curricula</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>HD Streaming</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Code & Notes</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Course Access</span>
-                </div>
-              </div>
-            </div>
+                        {course.isEnrolled && (
+                          <div className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/90 text-zinc-950 shadow-md">
+                            Enrolled
+                          </div>
+                        )}
+                      </div>
 
-            <div className="shrink-0 flex flex-col sm:flex-row items-center gap-3">
-              <Link
-                href="/subscribe"
-                className="w-full sm:w-auto px-6 py-3.5 rounded-xl font-bold text-sm bg-violet-600 hover:bg-violet-500 text-white shadow-xl shadow-violet-600/30 transition-transform active:scale-95 text-center flex items-center justify-center gap-2"
-              >
-                <span>View Membership Plans</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </div>
-        </section>
-      )}
+                      {/* Course Info */}
+                      <div className="p-4 space-y-2">
+                        {course.category && (
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-violet-400 block">
+                            {course.category}
+                          </span>
+                        )}
 
-      {/* 4. TRENDING COURSES & TOPIC TABS */}
-      <section ref={courseSectionRef} id="courses" className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-violet-400">
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>Full Curriculum</span>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-zinc-100 mt-0.5">
-              Available Engineering Courses
-            </h2>
-          </div>
+                        <h3 className="text-sm font-bold text-zinc-100 group-hover:text-violet-300 transition-colors line-clamp-2 leading-snug">
+                          {course.title}
+                        </h3>
 
-          {/* Search bar */}
-          <div className="relative w-full md:w-72">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search courses or topics..."
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
-            />
-          </div>
-        </div>
-
-        {/* Topic filter tabs */}
-        {config.showTopicTabs && (
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-            {[
-              { id: "ALL", label: "All Courses" },
-              { id: "cybersecurity", label: "Cybersecurity" },
-              { id: "ai", label: "AI & ML" },
-              { id: "development", label: "Full-Stack Dev" },
-              { id: "cloud", label: "Cloud & DevOps" },
-              { id: "data", label: "Data Engineering" },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveCategory(tab.id)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  activeCategory === tab.id
-                    ? "bg-violet-600 text-white shadow-sm"
-                    : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Course Cards Grid */}
-        {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="h-80 rounded-2xl bg-zinc-900/50 border border-zinc-800/80 animate-pulse"
-              />
-            ))}
-          </div>
-        ) : filteredCourses.length === 0 ? (
-          <div className="text-center py-16 bg-zinc-900/40 border border-dashed border-zinc-800 rounded-2xl p-8">
-            <Layers className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
-            <h3 className="text-base font-semibold text-zinc-300">
-              No matching courses found
-            </h3>
-            <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
-              Try adjusting your category filter or search keywords.
-            </p>
-            <button
-              onClick={() => {
-                setActiveCategory("ALL");
-                setSearchQuery("");
-              }}
-              className="mt-4 px-4 py-2 rounded-xl text-xs font-medium text-violet-400 bg-violet-950/40 border border-violet-800/50 hover:bg-violet-900/40 transition-colors cursor-pointer"
-            >
-              Reset Filters
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredCourses.map((course) => (
-              <div
-                key={course.id}
-                className="group flex flex-col bg-zinc-900/80 border border-zinc-800 hover:border-zinc-700/80 rounded-2xl overflow-hidden shadow-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl"
-              >
-                {/* Clickable Course Thumbnail */}
-                <Link
-                  href={`/courses/${course.slug}`}
-                  className="block relative aspect-video w-full bg-zinc-950 overflow-hidden cursor-pointer"
-                  tabIndex={-1}
-                  aria-label={`View ${course.title} overview`}
-                >
-                  {course.thumbnailUrl ? (
-                    <img
-                      src={course.thumbnailUrl}
-                      alt={course.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-violet-950/40 via-zinc-900 to-zinc-950 flex items-center justify-center text-zinc-600">
-                      <Layers className="w-10 h-10 stroke-[1.5]" />
+                        {course.description && (
+                          <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">
+                            {course.description}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  )}
 
-                  <div className="absolute top-2.5 left-2.5 pointer-events-none">
-                    {course.category && (
-                      <span className="px-2 py-0.5 text-[10px] font-semibold text-zinc-200 bg-black/70 backdrop-blur-md rounded border border-white/10">
-                        {course.category}
-                      </span>
-                    )}
-                  </div>
+                    {/* Footer / Meta & Price */}
+                    <div className="p-4 pt-0 space-y-3">
+                      <div className="flex items-center justify-between text-[11px] text-zinc-400 font-mono border-t border-zinc-800/80 pt-3">
+                        <div className="flex items-center gap-1.5">
+                          <Layers className="w-3.5 h-3.5 text-zinc-500" />
+                          <span>{course.totalLectures} lessons</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-zinc-500" />
+                          <span>{formatDuration(course.totalDuration)}</span>
+                        </div>
+                      </div>
 
-                  <div className="absolute top-2.5 right-2.5 pointer-events-none">
-                    <PriceBadge
-                      priceMinor={course.priceMinor}
-                      currency={course.currency}
-                      formattedPrice={course.formattedPrice}
-                      isEnrolled={course.isEnrolled}
-                      isFree={course.priceMinor === 0}
-                      size="sm"
-                    />
-                  </div>
-                </Link>
+                      <div className="flex items-center justify-between pt-1">
+                        <PriceBadge
+                          formattedPrice={course.formattedPrice}
+                          priceMinor={course.priceMinor}
+                          currency={course.currency}
+                          isEnrolled={course.isEnrolled}
+                        />
 
-                {/* Content */}
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                  <div className="space-y-2">
-                    <Link
-                      href={`/courses/${course.slug}`}
-                      className="block group/title focus:outline-none"
-                    >
-                      <h3 className="font-semibold text-sm sm:text-base text-zinc-100 group-hover/title:text-violet-400 transition-colors line-clamp-2">
-                        {course.title}
-                      </h3>
-                    </Link>
-
-                    {course.description && (
-                      <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">
-                        {course.description}
-                      </p>
-                    )}
-
-                    <div className="flex items-center gap-2 text-xs text-zinc-500 pt-1">
-                      <span>{course.sectionsCount} Sections</span>
-                      <span>•</span>
-                      <span>{course.totalLectures} Lectures</span>
-                      <span>•</span>
-                      <span>{formatDuration(course.totalDuration)}</span>
+                        <span className="text-xs font-semibold text-violet-400 group-hover:text-violet-300 transition-colors flex items-center gap-1">
+                          <span>View Details</span>
+                          <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                        </span>
+                      </div>
                     </div>
-                  </div>
-
-                  {/* Actions (non-nested) */}
-                  <div className="flex items-center gap-2 pt-3 border-t border-zinc-800/80">
-                    <Link
-                      href={`/courses/${course.slug}`}
-                      className="flex-1 py-2 px-3 text-center text-xs font-medium text-zinc-300 hover:text-white bg-zinc-800/80 hover:bg-zinc-800 rounded-xl transition-colors"
-                    >
-                      Overview
-                    </Link>
-
-                    <Link
-                      href={`/courses/${course.slug}`}
-                      className={`py-2 px-3.5 text-center text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 ${
-                        course.isEnrolled
-                          ? "bg-violet-600 hover:bg-violet-500 text-white"
-                          : "bg-emerald-600 hover:bg-emerald-500 text-white"
-                      }`}
-                    >
-                      {course.isEnrolled ? (
-                        <>
-                          <Play className="w-3 h-3 fill-current" />
-                          <span>Learn</span>
-                        </>
-                      ) : (
-                        <span>Enroll</span>
-                      )}
-                    </Link>
-                  </div>
-                </div>
+                  </Link>
+                ))}
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+            )}
+          </section>
+        );
 
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="space-y-12 sm:space-y-16 pb-12">
+      {sortedSectionIds.map((id) => renderSection(id))}
       {/* 5. COMMUNITY & SUPPORT BOX */}
       <section className="rounded-3xl bg-zinc-900/40 border border-zinc-800 p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-1.5">

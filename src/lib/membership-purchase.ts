@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { generateOrderNumber } from "@/lib/order-utils";
-import { resolveItemPriceForRegion } from "@/lib/payments/regional";
+import { resolveItemPriceForRegion, formatMoney } from "@/lib/payments/regional";
 
 export interface PurchaseOfferResult {
   success: boolean;
@@ -39,6 +39,8 @@ export async function purchaseOfferWithWallet(
       name: true,
       status: true,
       walletBalanceMinor: true,
+      pricingRegion: true,
+      walletCurrency: true,
     },
   });
 
@@ -142,11 +144,15 @@ export async function purchaseOfferWithWallet(
   // 7. Authoritative Wallet Balance Check (ZERO SIDE EFFECTS IF INSUFFICIENT)
   const requiredMinor = offer.priceMinor;
   if (requiredMinor > 0 && user.walletBalanceMinor < requiredMinor) {
-    const neededDollars = ((requiredMinor - user.walletBalanceMinor) / 100).toFixed(2);
+    const needed = formatMoney({
+      amountMinor: requiredMinor - user.walletBalanceMinor,
+      currency: offer.currency || user.walletCurrency || (user.pricingRegion === "PK" ? "PKR" : user.pricingRegion === "IN" ? "INR" : "USD"),
+      showFree: false,
+    });
     return {
       success: false,
       code: "INSUFFICIENT_FUNDS",
-      error: `Insufficient wallet balance. You need an additional $${neededDollars} to subscribe.`,
+      error: `Insufficient wallet balance. You need an additional ${needed} to subscribe.`,
       requiredMinor,
       currentBalanceMinor: user.walletBalanceMinor,
     };
@@ -229,7 +235,7 @@ export async function purchaseOfferWithWallet(
           priceSnapshot: offer.priceMinor,
           currencySnapshot: offer.currency,
           source: "PURCHASE",
-          notes: `Activated via wallet purchase ($${(requiredMinor / 100).toFixed(2)}) • ${receiptNumber}`,
+          notes: `Activated via wallet purchase (${formatMoney({ amountMinor: requiredMinor, currency: offer.currency || user.walletCurrency || "USD" })}) • ${receiptNumber}`,
         },
       });
 
@@ -427,11 +433,15 @@ export async function purchaseTierWithWallet(
 
   const requiredMinor = priceRes.effectivePriceMinor;
   if (requiredMinor > 0 && user.walletBalanceMinor < requiredMinor) {
-    const needed = ((requiredMinor - user.walletBalanceMinor) / 100).toFixed(2);
+    const needed = formatMoney({
+      amountMinor: requiredMinor - user.walletBalanceMinor,
+      currency: priceRes.effectiveCurrency,
+      showFree: false,
+    });
     return {
       success: false,
       code: "INSUFFICIENT_FUNDS",
-      error: `Insufficient wallet balance. You need an additional ${priceRes.currencySymbol}${needed} to subscribe.`,
+      error: `Insufficient wallet balance. You need an additional ${needed} to subscribe.`,
       requiredMinor,
       currentBalanceMinor: user.walletBalanceMinor,
     };

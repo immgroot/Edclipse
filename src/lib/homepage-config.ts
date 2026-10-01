@@ -22,6 +22,16 @@ export interface SkillCategory {
   courseCountLabel: string;
 }
 
+export type HomepageSectionAudience = "ALL" | "GUEST_ONLY" | "STUDENT_ONLY" | "PRO_ONLY";
+
+export interface HomepageSectionItem {
+  id: string; // "hero" | "explore_skills" | "membership_banner" | "courses"
+  name: string;
+  enabled: boolean;
+  audience: HomepageSectionAudience;
+  order: number;
+}
+
 export interface HomepageConfig {
   heroSlides: HeroSlide[];
   showHero: boolean;
@@ -30,6 +40,7 @@ export interface HomepageConfig {
   showMembershipBanner: boolean;
   showTopicTabs: boolean;
   featuredCourseIds: string[];
+  sections?: HomepageSectionItem[];
 }
 
 export interface NormalizedHomepageTrack {
@@ -41,6 +52,13 @@ export interface NormalizedHomepageTrack {
   courses: CoursePresentation[];
 }
 
+export const DEFAULT_HOMEPAGE_SECTIONS: HomepageSectionItem[] = [
+  { id: "hero", name: "Hero Carousel", enabled: true, audience: "ALL", order: 0 },
+  { id: "explore_skills", name: "Explore Skills Grid", enabled: true, audience: "ALL", order: 1 },
+  { id: "membership_banner", name: "Membership Pass Banner", enabled: true, audience: "ALL", order: 2 },
+  { id: "courses", name: "Course Catalog & Tabs", enabled: true, audience: "ALL", order: 3 },
+];
+
 export const DEFAULT_HOMEPAGE_CONFIG: HomepageConfig = {
   showHero: true,
   showExploreSkills: true,
@@ -48,6 +66,7 @@ export const DEFAULT_HOMEPAGE_CONFIG: HomepageConfig = {
   showMembershipBanner: true,
   showTopicTabs: true,
   featuredCourseIds: [],
+  sections: DEFAULT_HOMEPAGE_SECTIONS,
   heroSlides: [
     {
       id: "slide-cybersecurity",
@@ -148,7 +167,14 @@ export async function getAuthoritativeHomepageConfig(): Promise<HomepageConfig> 
       if (raw && raw.startsWith("__EDCLIPSE_HOMEPAGE_CONFIG__:")) {
         const jsonStr = raw.replace("__EDCLIPSE_HOMEPAGE_CONFIG__:", "");
         const parsed = JSON.parse(jsonStr);
-        cachedConfig = { ...DEFAULT_HOMEPAGE_CONFIG, ...parsed };
+        cachedConfig = {
+          ...DEFAULT_HOMEPAGE_CONFIG,
+          ...parsed,
+          sections:
+            Array.isArray(parsed.sections) && parsed.sections.length > 0
+              ? parsed.sections
+              : DEFAULT_HOMEPAGE_SECTIONS,
+        };
         lastCacheTime = now;
         return cachedConfig;
       }
@@ -166,8 +192,19 @@ export async function saveAuthoritativeHomepageConfig(config: HomepageConfig): P
   try {
     cachedConfig = config;
     lastCacheTime = Date.now();
+    await prisma.siteSetting.upsert({
+      where: { id: "default" },
+      update: {
+        contactMessage: `__EDCLIPSE_HOMEPAGE_CONFIG__:${JSON.stringify(config)}`,
+      },
+      create: {
+        id: "default",
+        contactMessage: `__EDCLIPSE_HOMEPAGE_CONFIG__:${JSON.stringify(config)}`,
+      },
+    });
     return true;
-  } catch {
+  } catch (err) {
+    console.error("Failed to persist homepage config to DB:", err);
     return false;
   }
 }

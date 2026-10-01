@@ -12,10 +12,39 @@ import {
   Activity,
   Plus,
   CheckCircle2,
-  Play,
+  AlertTriangle,
+  CreditCard,
+  LifeBuoy,
+  UserCheck,
+  ShieldAlert,
+  Coins,
+  ArrowUpRight,
+  Sparkles,
   Layers,
+  Sliders,
 } from "lucide-react";
 import { formatDuration, formatTime } from "@/lib/utils";
+
+interface OperationalQueue {
+  pendingPayments: number;
+  pendingUsers: number;
+  openSupportTickets: number;
+  oldestTicketAgeMinutes: number | null;
+  pendingTrialReviews: number;
+  totalActionRequired: number;
+}
+
+interface MonthlyRevenueItem {
+  amountMinor: number;
+  formatted: string;
+  count: number;
+}
+
+interface MonthlyRevenue {
+  PKR: MonthlyRevenueItem;
+  INR: MonthlyRevenueItem;
+  USD: MonthlyRevenueItem;
+}
 
 interface StatsData {
   totalCourses: number;
@@ -24,6 +53,18 @@ interface StatsData {
   totalDurationSeconds: number;
   recentCourses: any[];
   recentActivity: any[];
+  operationalQueue?: OperationalQueue;
+  monthlyRevenue?: MonthlyRevenue;
+}
+
+function formatWaitTime(minutes: number | null): string {
+  if (minutes === null || minutes === undefined) return "Queue Clear";
+  if (minutes < 60) return `${minutes}m oldest`;
+  const hours = Math.floor(minutes / 60);
+  const remainingMins = minutes % 60;
+  if (hours < 24) return `${hours}h ${remainingMins}m oldest`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ${hours % 24}h oldest`;
 }
 
 export default function AdminDashboardPage() {
@@ -50,110 +91,380 @@ export default function AdminDashboardPage() {
   if (isLoading) {
     return (
       <div className="space-y-8 animate-pulse">
-        <div className="h-8 w-48 bg-zinc-800 rounded" />
+        <div className="h-10 w-64 bg-zinc-900 rounded-xl" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 bg-zinc-900 rounded-xl" />
+            <div key={i} className="h-32 bg-zinc-900/60 rounded-2xl border border-zinc-800" />
           ))}
         </div>
+        <div className="h-44 bg-zinc-900/40 rounded-2xl border border-zinc-800" />
       </div>
     );
   }
 
+  const queue = stats?.operationalQueue || {
+    pendingPayments: 0,
+    pendingUsers: 0,
+    openSupportTickets: 0,
+    oldestTicketAgeMinutes: null,
+    pendingTrialReviews: 0,
+    totalActionRequired: 0,
+  };
+
+  const revenue = stats?.monthlyRevenue || {
+    PKR: { amountMinor: 0, formatted: "PKR 0", count: 0 },
+    INR: { amountMinor: 0, formatted: "₹0", count: 0 },
+    USD: { amountMinor: 0, formatted: "$0.00", count: 0 },
+  };
+
   return (
-    <div className="space-y-8 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-8 animate-fade-in pb-12 max-w-7xl">
+      {/* 1. Header & Live Platform Status */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-100">Admin Dashboard</h1>
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-amber-400">
+            <Activity className="w-3.5 h-3.5" />
+            <span>Platform Operations & Control</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-zinc-100 mt-1">
+            Operations Command Center
+          </h1>
           <p className="text-xs text-zinc-400 mt-1">
-            Platform overview, content metrics, and student activity.
+            Real-time fulfillment triage, payment verification, student access governance, and regional commerce.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/admin/access-matrix"
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition-colors flex items-center gap-1.5"
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            <span>Access Matrix</span>
+          </Link>
           <Link
             href="/admin/courses?action=new"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/20 transition-all active:scale-95"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-violet-600/25 transition-all active:scale-95"
           >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
+            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>Create Course</span>
           </Link>
         </div>
       </div>
 
-      {/* Metric Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Courses */}
-        <div className="p-5 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-zinc-400 uppercase">
-              Total Courses
+      {/* 2. OPERATIONAL QUEUE (Attention Required) */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-mono uppercase tracking-wider text-zinc-400 font-bold">
+              Action Required Queue
             </span>
-            <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400">
-              <BookOpen className="w-4 h-4" />
-            </div>
+            {queue.totalActionRequired > 0 ? (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-950/80 text-amber-300 border border-amber-800/60">
+                {queue.totalActionRequired} Action{queue.totalActionRequired > 1 ? "s" : ""} Pending
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" />
+                <span>All Queues Clear</span>
+              </span>
+            )}
           </div>
-          <div className="text-2xl sm:text-3xl font-bold text-zinc-100">
-            {stats?.totalCourses || 0}
-          </div>
+          <span className="text-[11px] text-zinc-500 font-mono">
+            Auto-refreshed with server authority
+          </span>
         </div>
 
-        {/* Total Sections */}
-        <div className="p-5 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-zinc-400 uppercase">
-              Curriculum Sections
-            </span>
-            <div className="p-2 rounded-lg bg-violet-500/10 text-violet-400">
-              <FolderTree className="w-4 h-4" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {/* Card 1: Pending Payment Proofs */}
+          <Link
+            href="/admin/payments?status=UNDER_REVIEW"
+            className={`p-4 rounded-2xl border transition-all flex flex-col justify-between group ${
+              queue.pendingPayments > 0
+                ? "bg-amber-950/20 hover:bg-amber-950/30 border-amber-800/50 hover:border-amber-600/60 shadow-lg shadow-amber-950/20"
+                : "bg-zinc-900/60 hover:bg-zinc-900 border-zinc-800/80 hover:border-zinc-700"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className={`p-2 rounded-xl ${queue.pendingPayments > 0 ? "bg-amber-500/20 text-amber-400" : "bg-zinc-800 text-zinc-400"}`}>
+                  <CreditCard className="w-4 h-4" />
+                </div>
+                <span className="text-xs font-semibold text-zinc-200">Payment Proofs</span>
+              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition-colors" />
             </div>
+
+            <div className="mt-4 flex items-baseline justify-between">
+              <div className="text-2xl font-bold font-mono text-zinc-100">
+                {queue.pendingPayments}
+              </div>
+              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-md ${
+                queue.pendingPayments > 0
+                  ? "bg-amber-900/60 text-amber-300 border border-amber-700/50 font-semibold"
+                  : "text-zinc-500 bg-zinc-800/50"
+              }`}>
+                {queue.pendingPayments > 0 ? "Review Required" : "Up to date"}
+              </span>
+            </div>
+          </Link>
+
+          {/* Card 2: Open Support Inquiries */}
+          <Link
+            href="/admin/support"
+            className={`p-4 rounded-2xl border transition-all flex flex-col justify-between group ${
+              queue.openSupportTickets > 0
+                ? "bg-rose-950/20 hover:bg-rose-950/30 border-rose-800/50 hover:border-rose-600/60 shadow-lg shadow-rose-950/20"
+                : "bg-zinc-900/60 hover:bg-zinc-900 border-zinc-800/80 hover:border-zinc-700"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className={`p-2 rounded-xl ${queue.openSupportTickets > 0 ? "bg-rose-500/20 text-rose-400" : "bg-zinc-800 text-zinc-400"}`}>
+                  <LifeBuoy className="w-4 h-4" />
+                </div>
+                <span className="text-xs font-semibold text-zinc-200">Support Desk</span>
+              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition-colors" />
+            </div>
+
+            <div className="mt-4 flex items-baseline justify-between">
+              <div className="text-2xl font-bold font-mono text-zinc-100">
+                {queue.openSupportTickets}
+              </div>
+              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-md ${
+                queue.openSupportTickets > 0
+                  ? "bg-rose-900/60 text-rose-300 border border-rose-700/50 font-semibold"
+                  : "text-zinc-500 bg-zinc-800/50"
+              }`}>
+                {formatWaitTime(queue.oldestTicketAgeMinutes)}
+              </span>
+            </div>
+          </Link>
+
+          {/* Card 3: Pending Student Approvals */}
+          <Link
+            href="/admin/users?status=PENDING"
+            className={`p-4 rounded-2xl border transition-all flex flex-col justify-between group ${
+              queue.pendingUsers > 0
+                ? "bg-blue-950/20 hover:bg-blue-950/30 border-blue-800/50 hover:border-blue-600/60 shadow-lg shadow-blue-950/20"
+                : "bg-zinc-900/60 hover:bg-zinc-900 border-zinc-800/80 hover:border-zinc-700"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className={`p-2 rounded-xl ${queue.pendingUsers > 0 ? "bg-blue-500/20 text-blue-400" : "bg-zinc-800 text-zinc-400"}`}>
+                  <UserCheck className="w-4 h-4" />
+                </div>
+                <span className="text-xs font-semibold text-zinc-200">Student Approvals</span>
+              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition-colors" />
+            </div>
+
+            <div className="mt-4 flex items-baseline justify-between">
+              <div className="text-2xl font-bold font-mono text-zinc-100">
+                {queue.pendingUsers}
+              </div>
+              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-md ${
+                queue.pendingUsers > 0
+                  ? "bg-blue-900/60 text-blue-300 border border-blue-700/50 font-semibold"
+                  : "text-zinc-500 bg-zinc-800/50"
+              }`}>
+                {queue.pendingUsers > 0 ? "Pending Verify" : "All Approved"}
+              </span>
+            </div>
+          </Link>
+
+          {/* Card 4: Free Trial Security Reviews */}
+          <Link
+            href="/admin/trial-reviews"
+            className={`p-4 rounded-2xl border transition-all flex flex-col justify-between group ${
+              queue.pendingTrialReviews > 0
+                ? "bg-violet-950/20 hover:bg-violet-950/30 border-violet-800/50 hover:border-violet-600/60 shadow-lg shadow-violet-950/20"
+                : "bg-zinc-900/60 hover:bg-zinc-900 border-zinc-800/80 hover:border-zinc-700"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className={`p-2 rounded-xl ${queue.pendingTrialReviews > 0 ? "bg-violet-500/20 text-violet-400" : "bg-zinc-800 text-zinc-400"}`}>
+                  <ShieldAlert className="w-4 h-4" />
+                </div>
+                <span className="text-xs font-semibold text-zinc-200">Trial Reviews</span>
+              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition-colors" />
+            </div>
+
+            <div className="mt-4 flex items-baseline justify-between">
+              <div className="text-2xl font-bold font-mono text-zinc-100">
+                {queue.pendingTrialReviews}
+              </div>
+              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-md ${
+                queue.pendingTrialReviews > 0
+                  ? "bg-violet-900/60 text-violet-300 border border-violet-700/50 font-semibold"
+                  : "text-zinc-500 bg-zinc-800/50"
+              }`}>
+                {queue.pendingTrialReviews > 0 ? "Security Flag" : "Clean"}
+              </span>
+            </div>
+          </Link>
+        </div>
+      </div>
+
+      {/* 3. MULTI-CURRENCY REGIONAL REVENUE SNAPSHOT */}
+      <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800/80 pb-3">
+          <div className="flex items-center gap-2">
+            <Coins className="w-4 h-4 text-emerald-400" />
+            <h2 className="text-sm font-bold text-zinc-100">
+              Current Month Regional Gross Settlement
+            </h2>
           </div>
-          <div className="text-2xl sm:text-3xl font-bold text-zinc-100">
-            {stats?.totalSections || 0}
-          </div>
+          <span className="text-[11px] font-mono text-zinc-400">
+            Authoritative Ledgers • Zero Automated FX Conversion
+          </span>
         </div>
 
-        {/* Total Lectures */}
-        <div className="p-5 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-zinc-400 uppercase">
-              Total Lectures
-            </span>
-            <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
-              <Video className="w-4 h-4" />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+          {/* PKR Card */}
+          <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col justify-between space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono text-zinc-400 uppercase font-semibold">
+                Pakistan (PKR)
+              </span>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950/50 text-emerald-400 border border-emerald-800/40">
+                PK Region
+              </span>
+            </div>
+            <div>
+              <div className="text-2xl font-bold font-mono text-zinc-100">
+                {revenue.PKR.formatted}
+              </div>
+              <span className="text-[11px] text-zinc-500 font-mono mt-0.5 block">
+                {revenue.PKR.count} verified settlement{revenue.PKR.count === 1 ? "" : "s"}
+              </span>
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-bold text-zinc-100">
-            {stats?.totalLectures || 0}
-          </div>
-        </div>
 
-        {/* Total Learning Time */}
-        <div className="p-5 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-zinc-400 uppercase">
-              Total Content Length
-            </span>
-            <div className="p-2 rounded-lg bg-blue-500/10 text-blue-400">
-              <Clock className="w-4 h-4" />
+          {/* INR Card */}
+          <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col justify-between space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono text-zinc-400 uppercase font-semibold">
+                India (INR)
+              </span>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-950/50 text-sky-400 border border-sky-800/40">
+                IN Region
+              </span>
+            </div>
+            <div>
+              <div className="text-2xl font-bold font-mono text-zinc-100">
+                {revenue.INR.formatted}
+              </div>
+              <span className="text-[11px] text-zinc-500 font-mono mt-0.5 block">
+                {revenue.INR.count} verified settlement{revenue.INR.count === 1 ? "" : "s"}
+              </span>
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-bold font-mono text-zinc-100">
-            {formatDuration(stats?.totalDurationSeconds || 0)}
+
+          {/* USD Card */}
+          <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col justify-between space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono text-zinc-400 uppercase font-semibold">
+                Global (USD)
+              </span>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-violet-950/50 text-violet-400 border border-violet-800/40">
+                Default Global
+              </span>
+            </div>
+            <div>
+              <div className="text-2xl font-bold font-mono text-zinc-100">
+                {revenue.USD.formatted}
+              </div>
+              <span className="text-[11px] text-zinc-500 font-mono mt-0.5 block">
+                {revenue.USD.count} verified settlement{revenue.USD.count === 1 ? "" : "s"}
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Two Columns: Recent Courses + Recent Student Activity */}
+      {/* 4. PLATFORM CONTENT & CURRICULUM METRICS */}
+      <div className="space-y-3">
+        <h2 className="text-xs font-mono uppercase tracking-wider text-zinc-400 font-bold">
+          Curriculum & Content Inventory
+        </h2>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Total Courses */}
+          <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono text-zinc-400 uppercase">
+                Published Courses
+              </span>
+              <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
+                <BookOpen className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-bold text-zinc-100 font-mono">
+              {stats?.totalCourses || 0}
+            </div>
+          </div>
+
+          {/* Total Sections */}
+          <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono text-zinc-400 uppercase">
+                Curriculum Sections
+              </span>
+              <div className="p-2 rounded-xl bg-violet-500/10 text-violet-400">
+                <FolderTree className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-bold text-zinc-100 font-mono">
+              {stats?.totalSections || 0}
+            </div>
+          </div>
+
+          {/* Total Lectures */}
+          <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono text-zinc-400 uppercase">
+                Lectures & Labs
+              </span>
+              <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400">
+                <Video className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-bold text-zinc-100 font-mono">
+              {stats?.totalLectures || 0}
+            </div>
+          </div>
+
+          {/* Total Content Length */}
+          <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono text-zinc-400 uppercase">
+                Video Library Duration
+              </span>
+              <div className="p-2 rounded-xl bg-blue-500/10 text-blue-400">
+                <Clock className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-bold font-mono text-zinc-100">
+              {formatDuration(stats?.totalDurationSeconds || 0)}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. TWO COLUMNS: Recent Courses + Recent Student Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left: Recent Courses */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden flex flex-col">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden flex flex-col">
           <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-zinc-200">Recent Courses</h2>
+            <h2 className="text-sm font-semibold text-zinc-200">Recent Curricula</h2>
             <Link
               href="/admin/courses"
-              className="text-xs text-amber-400 hover:text-amber-300 flex items-center gap-1"
+              className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1 font-semibold"
             >
               <span>Manage all</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -169,7 +480,7 @@ export default function AdminDashboardPage() {
               stats.recentCourses.map((c) => (
                 <div
                   key={c.id}
-                  className="p-3 hover:bg-zinc-900 rounded-lg transition-colors flex items-center justify-between"
+                  className="p-3 hover:bg-zinc-900 rounded-xl transition-colors flex items-center justify-between"
                 >
                   <div className="min-w-0 pr-3">
                     <h3 className="text-sm font-medium text-zinc-200 truncate">
@@ -184,7 +495,7 @@ export default function AdminDashboardPage() {
 
                   <Link
                     href={`/admin/content?courseId=${c.id}`}
-                    className="px-2.5 py-1 text-xs font-medium text-amber-300 bg-amber-950/40 border border-amber-600/30 rounded-lg hover:bg-amber-950/70 transition-colors shrink-0"
+                    className="px-2.5 py-1 text-xs font-semibold text-violet-300 bg-violet-950/40 border border-violet-600/30 rounded-lg hover:bg-violet-900/60 transition-colors shrink-0"
                   >
                     Edit Content
                   </Link>
@@ -195,19 +506,19 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Right: Recent Student Activity */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden flex flex-col">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden flex flex-col">
           <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-emerald-400" />
               <h2 className="text-sm font-semibold text-zinc-200">
-                Recent Student Activity
+                Real-Time Learning Pulse
               </h2>
             </div>
             <Link
               href="/admin/progress"
-              className="text-xs text-amber-400 hover:text-amber-300 flex items-center gap-1"
+              className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1 font-semibold"
             >
-              <span>Detailed Progress</span>
+              <span>Full Activity</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -221,7 +532,7 @@ export default function AdminDashboardPage() {
               stats.recentActivity.map((act) => (
                 <div
                   key={act.id}
-                  className="p-3 hover:bg-zinc-900 rounded-lg transition-colors flex items-center justify-between gap-3"
+                  className="p-3 hover:bg-zinc-900 rounded-xl transition-colors flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -230,17 +541,17 @@ export default function AdminDashboardPage() {
                       </span>
                       {act.completed && (
                         <span className="text-[10px] text-emerald-400 bg-emerald-950/60 border border-emerald-800/40 px-1.5 rounded">
-                          Done ✓
+                          Completed ✓
                         </span>
                       )}
                     </div>
                     <p className="text-[11px] text-zinc-400 font-mono mt-0.5 truncate">
-                      {act.courseTitle} • {formatTime(act.currentPosition)} /{" "}
+                      {act.userName || "Student"} • {act.courseTitle} • {formatTime(act.currentPosition)} /{" "}
                       {formatTime(act.duration)}
                     </p>
                   </div>
 
-                  <span className="text-[10px] text-zinc-400 font-mono shrink-0">
+                  <span className="text-[10px] text-zinc-500 font-mono shrink-0">
                     {new Date(act.lastWatchedAt).toLocaleDateString(undefined, {
                       month: "short",
                       day: "numeric",

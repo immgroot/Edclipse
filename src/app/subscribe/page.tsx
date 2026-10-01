@@ -101,6 +101,7 @@ export default function SubscribePage() {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [tiers, setTiers] = useState<MembershipTierOption[]>([]);
   const [walletBalanceMinor, setWalletBalanceMinor] = useState<number>(0);
+  const [walletCurrency, setWalletCurrency] = useState<string | null>(null);
   const [siteSettings, setSiteSettings] = useState<SiteSettingsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -131,7 +132,10 @@ export default function SubscribePage() {
 
       if (walletRes.ok) {
         const walletJson = await walletRes.json();
-        setWalletBalanceMinor(walletJson.balanceMinor || 0);
+        setWalletBalanceMinor(walletJson.walletBalanceMinor ?? walletJson.balanceMinor ?? 0);
+        if (typeof walletJson.currency === "string" && walletJson.currency.trim()) {
+          setWalletCurrency(walletJson.currency.trim().toUpperCase());
+        }
       }
 
       if (settingsRes.ok) {
@@ -273,102 +277,124 @@ export default function SubscribePage() {
         )}
 
         {/* User Status Bar & Wallet Balance */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Access Status Card */}
-          <div className="lg:col-span-2 p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 backdrop-blur-sm space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
-              <span className="text-xs uppercase font-mono tracking-wider text-zinc-400 font-semibold">
-                Your Current Access Tier
-              </span>
-              {hasActiveMembership ? (
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-violet-500/20 text-violet-300 border border-violet-500/40 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-violet-400" />
-                  <span>MEMBERSHIP ACTIVE • {user?.membership?.daysRemaining}d remaining</span>
-                </span>
-              ) : isTrialActive ? (
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-amber-400" />
-                  <span>FREE TRIAL ACTIVE</span>
-                </span>
-              ) : (
-                <span className="px-3 py-1 rounded-full text-xs font-medium bg-zinc-800 text-zinc-400 border border-zinc-700">
-                  FREE TIER
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              <div>
-                <p className="text-xs text-zinc-500 font-medium">Status & Plan</p>
-                <h3 className="text-lg font-bold text-zinc-100 mt-0.5">
-                  {hasActiveMembership
-                    ? user?.activeSubscription?.offerName || "Standard Membership"
-                    : isTrialActive
-                    ? "Course Free Trial"
-                    : "Free Tier"}
-                </h3>
-                <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                  {hasActiveMembership
-                    ? `Active through ${new Date(user!.membership!.expiresAt!).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
-                    : isTrialActive
-                    ? "Full access to your selected trial course."
-                    : "Select a membership tier below to unlock full course catalogs and video playback."}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs text-zinc-500 font-medium">Course Selection Allowance</p>
-                <div className="flex items-baseline gap-2 mt-0.5">
-                  <span className="text-2xl font-black font-mono text-emerald-400">
-                    {user?.freeCourseAllowance?.isUnlimited ? "Unlimited" : remainingAllowance}
-                  </span>
-                  {!user?.freeCourseAllowance?.isUnlimited && (
-                    <span className="text-xs text-zinc-400">
-                      of {totalAllowance} slots remaining
-                    </span>
-                  )}
+        {isLoading ? (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-4 animate-pulse">
+              <div className="h-4 w-40 bg-zinc-800 rounded" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                <div className="space-y-2">
+                  <div className="h-3 w-20 bg-zinc-800 rounded" />
+                  <div className="h-6 w-32 bg-zinc-800 rounded" />
                 </div>
-                <p className="text-xs text-zinc-400 mt-1">
-                  Enrolling in a course unlocks all its lectures, materials, notes, and progress.
-                </p>
+                <div className="space-y-2">
+                  <div className="h-3 w-32 bg-zinc-800 rounded" />
+                  <div className="h-6 w-24 bg-zinc-800 rounded" />
+                </div>
               </div>
+            </div>
+            <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-4 animate-pulse">
+              <div className="h-4 w-28 bg-zinc-800 rounded" />
+              <div className="h-8 w-36 bg-zinc-800 rounded mt-4" />
             </div>
           </div>
-
-          {/* Student Wallet Card */}
-          <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 backdrop-blur-sm flex flex-col justify-between space-y-4">
-            <div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Access Status Card */}
+            <div className="lg:col-span-2 p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 backdrop-blur-sm space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
                 <span className="text-xs uppercase font-mono tracking-wider text-zinc-400 font-semibold">
-                  Student Wallet
+                  Your Current Access Tier
                 </span>
-                <Wallet className="w-4 h-4 text-emerald-400" />
+                {hasActiveMembership ? (
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-violet-500/20 text-violet-300 border border-violet-500/40 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-violet-400" />
+                    <span>MEMBERSHIP ACTIVE • {user?.membership?.daysRemaining}d remaining</span>
+                  </span>
+                ) : isTrialActive ? (
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-amber-400" />
+                    <span>FREE TRIAL ACTIVE</span>
+                  </span>
+                ) : (
+                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-zinc-800 text-zinc-400 border border-zinc-700">
+                    FREE TIER
+                  </span>
+                )}
               </div>
 
-              <div className="mt-4">
-                <span className="text-xs text-zinc-500 font-medium">Available Balance</span>
-                <div className="text-3xl font-black font-mono text-emerald-400 mt-1">
-                  {formatMoney({
-                    amountMinor: walletBalanceMinor,
-                    currency: user?.walletCurrency || (user?.pricingRegion === "PK" ? "PKR" : user?.pricingRegion === "IN" ? "INR" : "USD"),
-                    showFree: false,
-                  })}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                <div>
+                  <p className="text-xs text-zinc-500 font-medium">Status & Plan</p>
+                  <h3 className="text-lg font-bold text-zinc-100 mt-0.5">
+                    {hasActiveMembership
+                      ? user?.activeSubscription?.offerName || "Standard Membership"
+                      : isTrialActive
+                      ? "Course Free Trial"
+                      : "Free Tier"}
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
+                    {hasActiveMembership
+                      ? `Active through ${new Date(user!.membership!.expiresAt!).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
+                      : isTrialActive
+                      ? "Full access to your selected trial course."
+                      : "Select a membership tier below to unlock full course catalogs and video playback."}
+                  </p>
                 </div>
-                <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                  Wallet funds enable instant 1-click tier activation without waiting for manual invoice verification.
-                </p>
+
+                <div>
+                  <p className="text-xs text-zinc-500 font-medium">Course Selection Allowance</p>
+                  <div className="flex items-baseline gap-2 mt-0.5">
+                    <span className="text-2xl font-black font-mono text-emerald-400">
+                      {user?.freeCourseAllowance?.isUnlimited ? "Unlimited" : remainingAllowance}
+                    </span>
+                    {!user?.freeCourseAllowance?.isUnlimited && (
+                      <span className="text-xs text-zinc-400">
+                        of {totalAllowance} slots remaining
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Enrolling in a course unlocks all its lectures, materials, notes, and progress.
+                  </p>
+                </div>
               </div>
             </div>
 
-            <Link
-              href="/wallet"
-              className="w-full py-2.5 px-3 text-center rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-semibold transition-colors flex items-center justify-center gap-2"
-            >
-              <CreditCard className="w-3.5 h-3.5 text-zinc-400" />
-              <span>Top Up / Manage Wallet</span>
-            </Link>
+            {/* Student Wallet Card */}
+            <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 backdrop-blur-sm flex flex-col justify-between space-y-4">
+              <div>
+                <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+                  <span className="text-xs uppercase font-mono tracking-wider text-zinc-400 font-semibold">
+                    Student Wallet
+                  </span>
+                  <Wallet className="w-4 h-4 text-emerald-400" />
+                </div>
+
+                <div className="mt-4">
+                  <span className="text-xs text-zinc-500 font-medium">Available Balance</span>
+                  <div className="text-3xl font-black font-mono text-emerald-400 mt-1">
+                    {formatMoney({
+                      amountMinor: walletBalanceMinor,
+                      currency: walletCurrency || user?.walletCurrency || (user?.pricingRegion === "PK" ? "PKR" : user?.pricingRegion === "IN" ? "INR" : "USD"),
+                      showFree: false,
+                    })}
+                  </div>
+                  <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
+                    Wallet funds enable instant 1-click tier activation without waiting for manual invoice verification.
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                href="/wallet"
+                className="w-full py-2.5 px-3 text-center rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-semibold transition-colors flex items-center justify-center gap-2"
+              >
+                <CreditCard className="w-3.5 h-3.5 text-zinc-400" />
+                <span>Top Up / Manage Wallet</span>
+              </Link>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Dynamic Membership Tiers Grid */}
         <div className="space-y-6">

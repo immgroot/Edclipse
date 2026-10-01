@@ -15,8 +15,13 @@ import {
   Check,
   X,
   HelpCircle,
+  Lock,
+  Coins,
+  Info,
 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
+import { Modal } from "@/components/ui/Modal";
+import { formatMoney } from "@/lib/payments/regional";
 
 interface CourseRow {
   id: string;
@@ -61,6 +66,12 @@ export default function AccessMatrixPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "PUBLISHED" | "DRAFT">("ALL");
+  const [bulkModal, setBulkModal] = useState<{
+    isOpen: boolean;
+    tierId: string | null;
+    tierName: string;
+    preset: "ALL_INCLUDED" | "ALL_ALLOWANCE" | "CLEAR_ALL";
+  } | null>(null);
 
   const buildRuleKey = (courseId: string, tierId: string | null) => `${courseId}__${tierId || "FREE"}`;
 
@@ -177,14 +188,26 @@ export default function AccessMatrixPage() {
     });
   };
 
-  // Preset: apply setting to all courses for a given tier
-  const applyTierPreset = (
+  // Preset: open bulk confirmation modal before applying changes
+  const openBulkModal = (
     tierId: string | null,
+    tierName: string,
     preset: "ALL_INCLUDED" | "ALL_ALLOWANCE" | "CLEAR_ALL"
   ) => {
+    setBulkModal({
+      isOpen: true,
+      tierId,
+      tierName,
+      preset,
+    });
+  };
+
+  const handleConfirmBulk = () => {
+    if (!bulkModal) return;
+    const { tierId, preset, tierName } = bulkModal;
     setRules((prev) => {
       const next = { ...prev };
-      for (const c of courses) {
+      for (const c of filteredCourses) {
         const key = buildRuleKey(c.id, tierId);
         const current = next[key] || {
           courseId: c.id,
@@ -206,7 +229,8 @@ export default function AccessMatrixPage() {
       }
       return next;
     });
-    success(`Applied preset to all courses for this tier.`);
+    success(`Applied ${preset.replace("_", " ")} to ${filteredCourses.length} courses for "${tierName}".`);
+    setBulkModal(null);
   };
 
   // Check dirty state
@@ -306,6 +330,55 @@ export default function AccessMatrixPage() {
         </div>
       </div>
 
+      {/* Visible Guide Banner */}
+      <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-bold text-zinc-200">
+          <Info className="w-4 h-4 text-violet-400" />
+          <span>Matrix Structure &amp; Rule Priority Guide (Rows = Courses, Columns = Membership Tiers, Cells = Access Rules)</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="p-3 rounded-lg bg-zinc-950/60 border border-emerald-500/30 space-y-1">
+            <div className="flex items-center gap-1.5 font-bold text-emerald-400">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Direct Included</span>
+            </div>
+            <p className="text-[11px] text-zinc-400 leading-relaxed">
+              Instant curriculum access for tier subscribers without spending credits or fees.
+            </p>
+          </div>
+
+          <div className="p-3 rounded-lg bg-zinc-950/60 border border-indigo-500/30 space-y-1">
+            <div className="flex items-center gap-1.5 font-bold text-indigo-400">
+              <Coins className="w-3.5 h-3.5" />
+              <span>Allowance Eligible</span>
+            </div>
+            <p className="text-[11px] text-zinc-400 leading-relaxed">
+              Subscribers can redeem 1 of their monthly credits to unlock this course.
+            </p>
+          </div>
+
+          <div className="p-3 rounded-lg bg-zinc-950/60 border border-amber-500/30 space-y-1">
+            <div className="flex items-center gap-1.5 font-bold text-amber-400">
+              <Lock className="w-3.5 h-3.5" />
+              <span>Purchase Only</span>
+            </div>
+            <p className="text-[11px] text-zinc-400 leading-relaxed">
+              Not covered by membership credits. Students must purchase the course individually.
+            </p>
+          </div>
+
+          <div className="p-3 rounded-lg bg-zinc-950/60 border border-rose-500/30 space-y-1">
+            <div className="flex items-center gap-1.5 font-bold text-rose-400">
+              <X className="w-3.5 h-3.5" />
+              <span>Excluded</span>
+            </div>
+            <p className="text-[11px] text-zinc-400 leading-relaxed">
+              Explicitly excluded from this tier. Students on this plan cannot access this course.
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* Filter / Search Rail */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-zinc-900/60 p-3.5 rounded-xl border border-zinc-800/80">
         <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -380,7 +453,7 @@ export default function AccessMatrixPage() {
                         {t.accessMode === "SELECTED_COURSE_RULES" && (
                           <div className="flex items-center gap-1 text-[9px] text-violet-400">
                             <button
-                              onClick={() => applyTierPreset(t.id, "ALL_INCLUDED")}
+                              onClick={() => openBulkModal(t.id, t.name, "ALL_INCLUDED")}
                               className="hover:underline cursor-pointer"
                               title="Set all courses to Direct Included for this tier"
                             >
@@ -388,11 +461,19 @@ export default function AccessMatrixPage() {
                             </button>
                             <span>•</span>
                             <button
-                              onClick={() => applyTierPreset(t.id, "ALL_ALLOWANCE")}
+                              onClick={() => openBulkModal(t.id, t.name, "ALL_ALLOWANCE")}
                               className="hover:underline cursor-pointer"
                               title="Set all courses to Allowance Eligible for this tier"
                             >
                               All Allow
+                            </button>
+                            <span>•</span>
+                            <button
+                              onClick={() => openBulkModal(t.id, t.name, "CLEAR_ALL")}
+                              className="hover:underline text-rose-400 cursor-pointer"
+                              title="Exclude all courses from this tier"
+                            >
+                              Clear
                             </button>
                           </div>
                         )}
@@ -427,9 +508,9 @@ export default function AccessMatrixPage() {
                         </Link>
                       </div>
                       <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-mono">
-                        <span>${((c.priceMinor || 0) / 100).toFixed(2)}</span>
-                        {c.pricePKRMinor ? <span>• Rs {(c.pricePKRMinor / 100).toLocaleString()}</span> : null}
-                        {c.priceINRMinor ? <span>• ₹{(c.priceINRMinor / 100).toLocaleString()}</span> : null}
+                        <span>{formatMoney({ amountMinor: c.priceMinor || 0, currency: c.currency || "USD" })}</span>
+                        {c.pricePKRMinor ? <span>• {formatMoney({ amountMinor: c.pricePKRMinor, currency: "PKR" })}</span> : null}
+                        {c.priceINRMinor ? <span>• {formatMoney({ amountMinor: c.priceINRMinor, currency: "INR" })}</span> : null}
                       </div>
                     </div>
                   </td>
@@ -442,8 +523,16 @@ export default function AccessMatrixPage() {
                     return (
                       <td key={t.id} className="p-2.5">
                         {isAllIncludedMode ? (
-                          <div className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-1.5 rounded border border-emerald-500/20 text-center">
-                            ✓ Unlocked via Tier
+                          <div className="p-2.5 rounded-lg bg-emerald-950/20 border border-emerald-500/30 text-center space-y-1">
+                            <div className="text-[11px] font-mono font-bold text-emerald-400 flex items-center justify-center gap-1">
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Direct Access Unlocked</span>
+                            </div>
+                            <span className="text-[10px] text-zinc-500 block">Tier policy override</span>
+                            <div className="pt-1 border-t border-emerald-500/20 text-[10px] text-emerald-300 font-mono">
+                              <span>Student sees: </span>
+                              <span className="font-bold underline">[ Watch Now ]</span>
+                            </div>
                           </div>
                         ) : (
                           <div className="space-y-2 bg-zinc-900/60 p-2 rounded-lg border border-zinc-800/80">
@@ -509,6 +598,30 @@ export default function AccessMatrixPage() {
                                 </div>
                               )}
                             </div>
+
+                            {/* Student Impact Preview */}
+                            <div className="pt-1.5 border-t border-zinc-800/80 flex items-center justify-between text-[10px]">
+                              <span className="text-zinc-500">Student sees:</span>
+                              <span
+                                className={`font-mono font-semibold px-1.5 py-0.5 rounded ${
+                                  rule.isIncluded
+                                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                                    : rule.isAllowanceEligible
+                                    ? "bg-violet-500/10 text-violet-400 border border-violet-500/20"
+                                    : c.priceMinor > 0
+                                    ? "bg-zinc-800 text-zinc-300"
+                                    : "bg-rose-950/40 text-rose-400 border border-rose-900/30"
+                                }`}
+                              >
+                                {rule.isIncluded
+                                  ? "[ Watch Now ]"
+                                  : rule.isAllowanceEligible
+                                  ? "[ Use 1 Credit ]"
+                                  : c.priceMinor > 0
+                                  ? `[ Buy ${formatMoney({ amountMinor: c.priceMinor, currency: c.currency || "USD" })} ]`
+                                  : "[ Excluded ]"}
+                              </span>
+                            </div>
                           </div>
                         )}
                       </td>
@@ -519,6 +632,53 @@ export default function AccessMatrixPage() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {/* Bulk Operation Confirmation Modal */}
+      {bulkModal && (
+        <Modal
+          isOpen={bulkModal.isOpen}
+          onClose={() => setBulkModal(null)}
+          title={`Confirm Bulk Update: ${bulkModal.tierName}`}
+        >
+          <div className="space-y-4 text-xs">
+            <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-500/30 text-amber-200 space-y-1">
+              <span className="font-bold flex items-center gap-1.5">
+                <AlertCircle className="w-4 h-4 text-amber-400" />
+                <span>Bulk Action Warning</span>
+              </span>
+              <p className="text-[11px] leading-relaxed text-amber-200/90">
+                You are about to apply the{" "}
+                <strong className="text-white uppercase font-mono">
+                  {bulkModal.preset.replace("_", " ")}
+                </strong>{" "}
+                preset across all <strong className="text-white font-mono">{filteredCourses.length}</strong> currently visible courses for the tier{" "}
+                <strong className="text-white">&ldquo;{bulkModal.tierName}&rdquo;</strong>.
+              </p>
+            </div>
+
+            <p className="text-zinc-400 text-xs">
+              This updates the local draft state. Remember to click &ldquo;Save Changes&rdquo; on the matrix page to persist these rules to the database.
+            </p>
+
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setBulkModal(null)}
+                className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmBulk}
+                className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold cursor-pointer shadow-md shadow-violet-950/40"
+              >
+                Apply to {filteredCourses.length} Courses
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

@@ -74,7 +74,7 @@ export default function WalletPage() {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
   const [walletBalanceMinor, setWalletBalanceMinor] = useState(0);
-  const [walletBalanceFormatted, setWalletBalanceFormatted] = useState("$0.00");
+  const [walletBalanceFormatted, setWalletBalanceFormatted] = useState("");
   const [hasActiveMembership, setHasActiveMembership] = useState(false);
   const [daysRemaining, setDaysRemaining] = useState(0);
   const [transactions, setTransactions] = useState<WalletTransactionItem[]>([]);
@@ -422,12 +422,18 @@ export default function WalletPage() {
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-4 mb-6">
-              <span className="text-4xl sm:text-5xl font-black font-mono tracking-tight text-white">
-                {walletBalanceFormatted}
-              </span>
-              <span className="text-xs text-zinc-400">
-                {user?.walletCurrency || (user?.pricingRegion === "PK" ? "PKR" : user?.pricingRegion === "IN" ? "INR" : "USD")} • Server-Authoritative
-              </span>
+              {loading ? (
+                <div className="h-12 w-48 bg-zinc-800 rounded animate-pulse" />
+              ) : (
+                <>
+                  <span className="text-4xl sm:text-5xl font-black font-mono tracking-tight text-white">
+                    {walletBalanceFormatted || "—"}
+                  </span>
+                  <span className="text-xs text-zinc-400">
+                    {walletCurrency} • Server-Authoritative
+                  </span>
+                </>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
