@@ -562,7 +562,13 @@ export interface UserCourseEntitlement {
  */
 export async function getUserCourseEntitlements(
   userId: string,
-  options?: { includeAllCoursesForAdmin?: boolean }
+  options?: {
+    includeAllCoursesForAdmin?: boolean;
+    search?: string;
+    category?: string;
+    limit?: number;
+    skip?: number;
+  }
 ): Promise<UserCourseEntitlement[]> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -579,13 +585,29 @@ export async function getUserCourseEntitlements(
   if (!user) return [];
 
   const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN" || user.role === "PLATFORM_ADMIN";
-  const courseFilter = isAdmin && options?.includeAllCoursesForAdmin
+  const courseFilter: any = isAdmin && options?.includeAllCoursesForAdmin
     ? {}
     : { status: { equals: "PUBLISHED", mode: "insensitive" as const } };
+
+  if (options?.search && options.search.trim()) {
+    const q = options.search.trim();
+    courseFilter.OR = [
+      { title: { contains: q, mode: "insensitive" } },
+      { description: { contains: q, mode: "insensitive" } },
+      { category: { contains: q, mode: "insensitive" } },
+      { tags: { contains: q, mode: "insensitive" } },
+    ];
+  }
+
+  if (options?.category && options.category !== "ALL") {
+    courseFilter.category = { equals: options.category, mode: "insensitive" };
+  }
 
   const courses = await prisma.course.findMany({
     where: courseFilter,
     orderBy: { sortOrder: "asc" },
+    take: options?.limit,
+    skip: options?.skip,
     include: {
       courseTags: {
         include: { tag: true },

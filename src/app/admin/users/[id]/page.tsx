@@ -35,6 +35,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatCountryName } from "@/lib/geoip-format";
 import { formatMoney } from "@/lib/payments/regional";
 import { formatTrialDuration } from "@/lib/site-settings";
@@ -447,8 +448,16 @@ export default function AdminUserDetailPage() {
     }
   };
 
-  // Force Logout
-  const handleForceLogout = async () => {
+  // Force Logout Confirmation
+  const [isForceLogoutConfirmOpen, setIsForceLogoutConfirmOpen] = useState(false);
+  const [isForcingLogout, setIsForcingLogout] = useState(false);
+
+  const handleForceLogout = () => {
+    setIsForceLogoutConfirmOpen(true);
+  };
+
+  const executeForceLogout = async () => {
+    setIsForcingLogout(true);
     try {
       const res = await fetch(`/api/admin/users/${userId}`, {
         method: "PATCH",
@@ -460,23 +469,35 @@ export default function AdminUserDetailPage() {
         showNotification("error", data.error || "Failed to force logout.");
         return;
       }
+      setIsForceLogoutConfirmOpen(false);
       showNotification("success", "Active sessions invalidated via sessionVersion increment.");
       loadUserData();
     } catch {
       showNotification("error", "Network error forcing logout.");
+    } finally {
+      setIsForcingLogout(false);
     }
   };
 
-  // Revoke Specific Session
-  const handleRevokeSession = async (sessionId: string) => {
-    if (!confirm("Are you sure you want to revoke this session?")) return;
+  // Revoke Specific Session Confirmation
+  const [sessionToRevoke, setSessionToRevoke] = useState<string | null>(null);
+  const [isRevokingSession, setIsRevokingSession] = useState(false);
+
+  const handleRevokeSession = (sessionId: string) => {
+    setSessionToRevoke(sessionId);
+  };
+
+  const executeRevokeSession = async () => {
+    if (!sessionToRevoke) return;
+    setIsRevokingSession(true);
     try {
       const res = await fetch(`/api/admin/users/${userId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ revokeSessionId: sessionId }),
+        body: JSON.stringify({ revokeSessionId: sessionToRevoke }),
       });
       if (res.ok) {
+        setSessionToRevoke(null);
         showNotification("success", "Session revoked successfully.");
         loadUserData();
       } else {
@@ -484,25 +505,34 @@ export default function AdminUserDetailPage() {
       }
     } catch {
       showNotification("error", "Network error revoking session.");
+    } finally {
+      setIsRevokingSession(false);
     }
   };
 
-  // Role Change
-  const handleRoleChange = async (newRole: string) => {
-    if (!confirm(`Are you sure you want to change this user's role to ${newRole}?`)) return;
+  // Role Change Confirmation
+  const [pendingRoleChange, setPendingRoleChange] = useState<string | null>(null);
+
+  const handleRoleChange = (newRole: string) => {
+    setPendingRoleChange(newRole);
+  };
+
+  const executeRoleChange = async () => {
+    if (!pendingRoleChange) return;
     setIsUpdatingRole(true);
     try {
       const res = await fetch(`/api/admin/users/${userId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: newRole }),
+        body: JSON.stringify({ role: pendingRoleChange }),
       });
       const data = await res.json();
       if (!res.ok) {
         showNotification("error", data.error || "Failed to update role.");
         return;
       }
-      showNotification("success", `User role updated to ${newRole}.`);
+      setPendingRoleChange(null);
+      showNotification("success", `User role updated to ${pendingRoleChange}.`);
       loadUserData();
     } catch {
       showNotification("error", "Network error updating role.");
@@ -2937,6 +2967,42 @@ export default function AdminUserDetailPage() {
           </div>
         </form>
       </Modal>
+
+      {/* Force Logout Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={isForceLogoutConfirmOpen}
+        onClose={() => setIsForceLogoutConfirmOpen(false)}
+        onConfirm={executeForceLogout}
+        title="Force Logout All Sessions"
+        description={`Are you sure you want to force logout ${user?.name || user?.email}? This increments the session version and immediately invalidates all active login tokens and devices for this account.`}
+        confirmLabel="Force Logout"
+        isDestructive={true}
+        isLoading={isForcingLogout}
+      />
+
+      {/* Revoke Session Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={Boolean(sessionToRevoke)}
+        onClose={() => setSessionToRevoke(null)}
+        onConfirm={executeRevokeSession}
+        title="Revoke Device Session"
+        description="Are you sure you want to revoke this specific device session? The student will be signed out on that device immediately."
+        confirmLabel="Revoke Session"
+        isDestructive={true}
+        isLoading={isRevokingSession}
+      />
+
+      {/* Role Change Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={Boolean(pendingRoleChange)}
+        onClose={() => setPendingRoleChange(null)}
+        onConfirm={executeRoleChange}
+        title="Update User Role"
+        description={`Are you sure you want to change this user's role to ${pendingRoleChange}? This alters their authorization level and permissions across the entire platform.`}
+        confirmLabel="Update Role"
+        isDestructive={pendingRoleChange === "SUSPENDED" || pendingRoleChange === "REJECTED"}
+        isLoading={isUpdatingRole}
+      />
     </div>
   );
 }

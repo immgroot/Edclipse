@@ -1,9 +1,12 @@
 # Neon to OVH VPS-2 Database Migration Runbook — EDCLIPSE
+> [!NOTE] HISTORICAL / SUPERSEDED RUNBOOK
+> This runbook is a historical document from an earlier infrastructure evaluation.
+> Current Edclipse production architecture is deployed on a **Contabo VPS** (Docker, Docker Compose, PostgreSQL in Docker, Caddy reverse proxy, Next.js web container) with **Bunny Stream** video delivery.
 
-**Target Server**: OVHcloud VPS-2 (Germany/Limburg, 4 vCores, 8 GB RAM, 75 GB NVMe, Ubuntu 24.04 LTS)  
-**Source Database**: Neon Serverless PostgreSQL  
-**Destination Database**: Self-Hosted PostgreSQL 16 (Docker persistent volume on NVMe SSD)  
-**Execution Status**: PREPARATION ONLY — DO NOT EXECUTE TODAY. Current staging/production continues running on Vercel + Neon + Google Drive.
+**Target Server**: OVHcloud VPS-2 (Germany/Limburg, 4 vCores, 8 GB RAM, 75 GB NVMe, Ubuntu 24.04 LTS) [Historical]
+**Source Database**: Neon Serverless PostgreSQL [Historical]
+**Destination Database**: Self-Hosted PostgreSQL 16 (Docker persistent volume on NVMe SSD)
+**Execution Status**: HISTORICAL / ARCHIVED. Current production runs on Contabo VPS + Docker + PostgreSQL + Bunny Stream.
 
 ---
 

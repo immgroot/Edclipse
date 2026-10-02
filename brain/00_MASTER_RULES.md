@@ -18,9 +18,10 @@ This document establishes the inviolable architectural, security, and operationa
    - Standardized authorization helpers: `getUserCourseEntitlements(userId)`, `authorizeCourseAccess(userId, courseId)`, and `authorizeLessonAccess(userId, lectureId)`.
 
 3. **Media URL Privacy & Obfuscation**:
-   - Raw Google Drive URLs, upstream storage identifiers, and direct video file links must **NEVER** be exposed in client-facing JSON payloads to students.
-   - Unenrolled students receive masked video and embed URLs (`null` or `"/courses/[slug]"`).
-   - Enrolled students receive server-proxied endpoints (`/api/video/[lectureId]`, `/api/embed/[lectureId]`, `/api/attachments/[id]`).
+   - Direct video stream URLs and token signatures must **NEVER** be exposed in unauthenticated payloads.
+   - Production streaming is powered exclusively by Bunny Stream with signed tokens and watermarking.
+   - Unenrolled students receive masked video endpoints (`null` or `"/courses/[slug]"`).
+   - Enrolled students receive secure server-proxied endpoints (`/api/video/[lectureId]`, `/api/embed/[lectureId]`, `/api/attachments/[id]`).
 
 4. **Single Active Session per Student**:
    - A student account is permitted exactly **ONE** concurrent active session.
@@ -29,7 +30,8 @@ This document establishes the inviolable architectural, security, and operationa
    - Invalidated sessions receive `401 Unauthorized` with `SESSION_EXPIRED` and are redirected to `/login` with safe error codes (`reason=session_expired`).
 
 5. **Permanent Data Preservation & Non-Destructive Migrations**:
-   - The production PostgreSQL database (Neon) must never be reset, cleared, or dropped.
+   - The production PostgreSQL database (Contabo VPS / Docker / PostgreSQL / Caddy) must never be reset, cleared, or dropped.
+   - Current production hosting architecture: Contabo VPS, Docker / Docker Compose, PostgreSQL in Docker, Caddy reverse proxy with automated HTTPS, Next.js web service in Docker, and Bunny Stream exclusive video CDN.
    - Existing course curriculums, sections, lectures, attachments, user notes, bookmarks, and student progress records must be preserved with 100% integrity.
    - Schema updates must use safe migration patterns (`prisma db push` only with verified non-destructive column definitions).
 
@@ -37,22 +39,23 @@ This document establishes the inviolable architectural, security, and operationa
    - Once a lecture is marked as completed by a student (`completed: true`), it **cannot** be reverted to incomplete.
    - Any progress save payload attempting to set `completed: false` for a completed lecture must preserve `completed: true`.
 
-7. **Dual-Engine Video Player Preservation**:
-   - For Google Drive lectures, students must have the option to switch between:
-     1. **Google Cloud Player** (Engine A): Provides original Google cloud-transcoded 1080p, 720p, 480p, 360p quality selection and cloud subtitles.
-     2. **Secure Custom HTML5 Player** (Engine B): Provides clean custom playback controls, WebVTT subtitle tracks, playback speed, and keyboard shortcuts.
-   - Both engines must support full browser container expansion.
+7. **Bunny Stream Video CDN Architecture**:
+   - Production video streaming is delivered exclusively via Bunny Stream CDN.
+   - The player provides clean custom playback controls, WebVTT subtitle tracks, playback speed adjustment, dynamic anti-piracy watermarking, and keyboard shortcuts.
+   - Full container and fullscreen expansion are supported across all viewports.
+   - (Historical Google Drive integration is deprecated and preserved only as a legacy fallback).
 
-8. **Membership Duration Governed Strictly by Admin Approval**:
-   - **Membership** controls general platform access and eligibility to use free course allowance slots.
-   - Default duration is **45 days**.
-   - The 45-day duration begins **strictly upon administrator approval**, NEVER upon initial registration or email verification.
-   - Re-approval of previously rejected or expired accounts resets and initializes an active 45-day membership window.
+8. **Account Approval Product Model & Free Tier Access (SUPERSEDES legacy 45-day rule)**:
+   - Platform admission is strictly controlled by administrator approval.
+   - Administrator approval transitions an account to `ACTIVE` status on the **Free Tier** (`membershipType: "NONE"`).
+   - Approval grants access to published free courses and platform features, but does **NOT** grant an automatic paid 45-day membership or allowance credits.
+   - Paid membership tiers and allowance credits are acquired strictly through active subscription offers, verified payments, or explicit complimentary administrative grants.
+   - (Historical note: The initial prototype provisioned a fixed 45-day membership on approval; this was formally superseded by the Free Tier + dynamic MembershipTier architecture).
 
-9. **Free Course Quota Accounting**:
-   - Standard students have an allowance of **5 free courses**.
-   - Student self-enrollments in priced courses consume 1 free slot (`consumesFreeSlot: true`).
-   - Admin complimentary overrides and verified paid enrollments do **NOT** consume the student's free quota (`consumesFreeSlot: false`).
+9. **Allowance Accounting & Entitlement Governance**:
+   - Dynamic membership tiers define allowance rules per billing period (e.g. Mode 1, Mode 2, Mode 3).
+   - Allowance consumption is snapshot permanently into `Enrollment.allowanceCost` upon redemption.
+   - Admin complimentary overrides and verified direct purchases do **NOT** consume the student's membership allowance.
 
 10. **Anti-Piracy Video Watermarking**:
     - When enabled via platform settings (`videoWatermarkEnabled`), learning video players display a dynamic, low-opacity, periodically repositioned watermark showing the learner's masked email and student ID.

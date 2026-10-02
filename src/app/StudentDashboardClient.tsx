@@ -15,6 +15,8 @@ import {
   Tag as TagIcon,
   X,
   Compass,
+  SlidersHorizontal,
+  Filter,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { formatDuration, formatTime } from "@/lib/utils";
@@ -102,6 +104,8 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
   // Tab & Tag filter state
   const [activeTab, setActiveTab] = useState<FilterTab>("ALL");
   const [selectedTagSlug, setSelectedTagSlug] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
 
   useEffect(() => {
     async function loadData() {
@@ -211,11 +215,11 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
     }
   };
 
-  // Collect all unique tags across courses for filter chips
+  // Collect all unique tags across enrolled courses
   const allUniqueTags = useMemo(() => {
     const map = new Map<string, CourseTagItem>();
     for (const c of courses) {
-      if (c.courseTags && Array.isArray(c.courseTags)) {
+      if (c.isEnrolled && c.courseTags && Array.isArray(c.courseTags)) {
         for (const ct of c.courseTags) {
           if (ct && ct.slug && !map.has(ct.slug)) {
             map.set(ct.slug, ct);
@@ -223,18 +227,28 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
         }
       }
     }
-    return Array.from(map.values());
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [courses]);
 
-  // Filtered courses based on search, tabs, and tags
-  // Filtered courses based on search, tabs, and tags
+  // Collect all unique categories across enrolled courses
+  const allUniqueCategories = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of courses) {
+      if (c.isEnrolled && c.category && c.category.trim()) {
+        set.add(c.category.trim());
+      }
+    }
+    return Array.from(set).sort();
+  }, [courses]);
+
+  // Filtered courses based on search, tabs, category, and tags
   // Platform Invariant: My Learning displays ONLY courses the student is actively enrolled in!
   const filteredCourses = useMemo(() => {
     return courses.filter((c) => {
       // Must be an actively enrolled course
       if (!c.isEnrolled) return false;
 
-      // 1. Text Search Filter
+      // 1. Text Search Filter (matches title, description, category, and tags)
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchesTitle = c.title.toLowerCase().includes(q);
@@ -263,7 +277,14 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
         }
       }
 
-      // 3. Tag Filter
+      // 3. Category Filter
+      if (selectedCategory) {
+        if (!c.category || c.category.toLowerCase() !== selectedCategory.toLowerCase()) {
+          return false;
+        }
+      }
+
+      // 4. Tag Filter
       if (selectedTagSlug) {
         const hasTag = c.courseTags?.some((t) => t.slug === selectedTagSlug);
         if (!hasTag) return false;
@@ -271,7 +292,7 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
 
       return true;
     });
-  }, [courses, searchQuery, activeTab, selectedTagSlug]);
+  }, [courses, searchQuery, activeTab, selectedCategory, selectedTagSlug]);
 
   if (isLoading) {
     return (
@@ -558,69 +579,142 @@ export function StudentDashboardClient({ user }: { user: SessionUser | null }) {
             </p>
           </div>
 
-          {/* Status Filter Tabs */}
-          <div className="max-w-full min-w-0 flex items-center gap-1 bg-zinc-900 border border-zinc-800 p-1 rounded-xl shrink-0 overflow-x-auto no-scrollbar">
-            {(
-              [
-                { id: "ALL", label: "All" },
-                { id: "IN_PROGRESS", label: "In Progress" },
-                { id: "COMPLETED", label: "Completed" },
-                { id: "NOT_STARTED", label: "Not Started" },
-              ] as const
-            ).map((tab) => (
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Status Filter Tabs */}
+            <div className="max-w-full min-w-0 flex items-center gap-1 bg-zinc-900 border border-zinc-800 p-1 rounded-xl shrink-0 overflow-x-auto no-scrollbar">
+              {(
+                [
+                  { id: "ALL", label: "All" },
+                  { id: "IN_PROGRESS", label: "In Progress" },
+                  { id: "COMPLETED", label: "Completed" },
+                  { id: "NOT_STARTED", label: "Not Started" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                    activeTab === tab.id
+                      ? "bg-violet-600 text-white shadow-sm"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Collapsible Advanced Filters Toggle */}
+            {(allUniqueCategories.length > 0 || allUniqueTags.length > 0) && (
               <button
-                key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                  activeTab === tab.id
-                    ? "bg-violet-600 text-white shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
+                onClick={() => setShowAdvancedFilters((prev) => !prev)}
+                className={`px-3 py-2 text-xs font-semibold rounded-xl border transition-all flex items-center gap-1.5 cursor-pointer ${
+                  selectedCategory || selectedTagSlug || showAdvancedFilters
+                    ? "bg-violet-950/60 border-violet-800/60 text-violet-300 shadow-sm"
+                    : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200"
                 }`}
+                title="Toggle Category & Tag Filters"
               >
-                {tab.label}
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Filters</span>
+                {(selectedCategory || selectedTagSlug) && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse" />
+                )}
               </button>
-            ))}
+            )}
           </div>
         </div>
 
-        {/* Dynamic Tag Filter Chips */}
-        {allUniqueTags.length > 0 && (
-          <div className="w-full max-w-full min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-            <span className="text-[11px] font-mono text-zinc-500 shrink-0 mr-1 flex items-center gap-1">
-              <TagIcon className="w-3 h-3" />
-              <span>Tags:</span>
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setSelectedTagSlug(null)}
-              className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors shrink-0 cursor-pointer ${
-                selectedTagSlug === null
-                  ? "bg-zinc-200 text-zinc-900 font-semibold"
-                  : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800 hover:border-zinc-700"
-              }`}
-            >
-              All Topics
-            </button>
-
-            {allUniqueTags.map((t) => {
-              const isActive = selectedTagSlug === t.slug;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setSelectedTagSlug(isActive ? null : t.slug)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors shrink-0 cursor-pointer ${
-                    isActive
-                      ? "bg-violet-600 text-white font-semibold shadow-sm"
-                      : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800 hover:border-zinc-700"
-                  }`}
+        {/* Collapsible Advanced Filters Panel */}
+        {showAdvancedFilters && (allUniqueCategories.length > 0 || allUniqueTags.length > 0) && (
+          <div className="p-3.5 bg-zinc-900/60 border border-zinc-800/80 rounded-2xl animate-fade-in flex flex-wrap items-center gap-3">
+            {/* Category Select */}
+            {allUniqueCategories.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-mono text-zinc-400 uppercase">Category:</span>
+                <select
+                  value={selectedCategory || "ALL"}
+                  onChange={(e) => setSelectedCategory(e.target.value === "ALL" ? null : e.target.value)}
+                  className="bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
                 >
-                  #{t.name}
+                  <option value="ALL">All Categories</option>
+                  {allUniqueCategories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Tag Select */}
+            {allUniqueTags.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-mono text-zinc-400 uppercase">Topic Tag:</span>
+                <select
+                  value={selectedTagSlug || "ALL"}
+                  onChange={(e) => setSelectedTagSlug(e.target.value === "ALL" ? null : e.target.value)}
+                  className="bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                >
+                  <option value="ALL">All Topic Tags</option>
+                  {allUniqueTags.map((tag) => (
+                    <option key={tag.id} value={tag.slug}>
+                      #{tag.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Clear Filters Button */}
+            {(selectedCategory || selectedTagSlug) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory(null);
+                  setSelectedTagSlug(null);
+                }}
+                className="text-xs text-violet-400 hover:text-violet-300 font-medium ml-auto cursor-pointer flex items-center gap-1"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Reset Filters</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Active Filter Badges */}
+        {(selectedCategory || selectedTagSlug) && !showAdvancedFilters && (
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            <span className="text-zinc-500 text-[11px] font-mono">Active Filters:</span>
+            {selectedCategory && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-violet-950/60 border border-violet-800/50 text-violet-300 text-xs font-medium">
+                <span>Category: {selectedCategory}</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory(null)}
+                  className="hover:text-white cursor-pointer"
+                  title="Remove filter"
+                >
+                  <X className="w-3 h-3" />
                 </button>
-              );
-            })}
+              </span>
+            )}
+            {selectedTagSlug && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-violet-950/60 border border-violet-800/50 text-violet-300 text-xs font-medium">
+                <span>Tag: #{allUniqueTags.find((t) => t.slug === selectedTagSlug)?.name || selectedTagSlug}</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTagSlug(null)}
+                  className="hover:text-white cursor-pointer"
+                  title="Remove filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
           </div>
         )}
 

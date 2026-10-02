@@ -439,27 +439,52 @@ export default function AdminHomepageEditorPage() {
 
                     <div className="flex flex-wrap items-center gap-3 md:gap-4 ml-9 md:ml-0">
                       {/* Audience Selector */}
-                      <div className="flex items-center gap-2">
-                        <label className="text-[11px] text-zinc-400 uppercase font-mono">
-                          Audience:
-                        </label>
-                        <select
-                          value={section.audience}
-                          onChange={(e) =>
-                            handleUpdateAudience(section.id, e.target.value as HomepageSectionAudience)
-                          }
-                          className="bg-zinc-900 border border-zinc-700/80 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
-                        >
-                          <option value="EVERYONE">Everyone (Approved Students)</option>
-                          <option value="GUESTS_ONLY">Guests Only [Fail-closed: Hidden for logged-in students]</option>
-                          <option value="AUTHENTICATED_STUDENTS">All Logged-in Students</option>
-                          <option value="NO_ACTIVE_MEMBERSHIP">No Active Membership (Upsell)</option>
-                          <option value="ANY_ACTIVE_MEMBERSHIP">Any Active Membership</option>
-                          <option value="SPECIFIC_TIER">Specific Tier Only</option>
-                          <option value="ALL">Everyone [Legacy ALL]</option>
-                          <option value="STUDENT_ONLY">Free Students [Legacy STUDENT_ONLY]</option>
-                          <option value="PRO_ONLY">Pro Members [Legacy PRO_ONLY]</option>
-                        </select>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <label className="text-[11px] text-zinc-400 uppercase font-mono">
+                            Audience:
+                          </label>
+                          <select
+                            value={section.audience}
+                            onChange={(e) =>
+                              handleUpdateAudience(section.id, e.target.value as HomepageSectionAudience)
+                            }
+                            className="bg-zinc-900 border border-zinc-700/80 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                          >
+                            <optgroup label="Canonical Audiences">
+                              <option value="EVERYONE">Everyone / Approved Students</option>
+                              <option value="AUTHENTICATED_STUDENTS">All Logged-in Students</option>
+                              <option value="NO_ACTIVE_MEMBERSHIP">No Active Membership (Upsell)</option>
+                              <option value="ANY_ACTIVE_MEMBERSHIP">Any Active Membership</option>
+                              <option value="SPECIFIC_TIER">Specific Membership Tier</option>
+                            </optgroup>
+                            {["GUESTS_ONLY", "ALL", "STUDENT_ONLY", "PRO_ONLY"].includes(section.audience) && (
+                              <optgroup label="Current Legacy Audience (Deprecated)">
+                                <option value={section.audience} disabled>
+                                  Legacy: {section.audience} (Deprecated)
+                                </option>
+                              </optgroup>
+                            )}
+                          </select>
+                        </div>
+                        {["GUESTS_ONLY", "ALL", "STUDENT_ONLY", "PRO_ONLY"].includes(section.audience) && (
+                          <div className="p-1.5 rounded-lg bg-amber-950/40 border border-amber-800/60 text-[10px] text-amber-300 font-medium max-w-xs mt-1">
+                            ⚠️ Deprecated Legacy Audience: This section uses legacy audience '{section.audience}'. Select a canonical audience above to update.
+                          </div>
+                        )}
+                        <span className="text-[10px] text-zinc-500 italic max-w-xs">
+                          {section.audience === "EVERYONE" || section.audience === "ALL"
+                            ? "Show this section to all approved students."
+                            : section.audience === "AUTHENTICATED_STUDENTS"
+                            ? "Show this section to all signed-in students."
+                            : section.audience === "NO_ACTIVE_MEMBERSHIP" || section.audience === "STUDENT_ONLY"
+                            ? "Show this section to students who currently have no active paid membership."
+                            : section.audience === "ANY_ACTIVE_MEMBERSHIP" || section.audience === "PRO_ONLY"
+                            ? "Show this section to students with any currently active membership."
+                            : section.audience === "SPECIFIC_TIER"
+                            ? "Show this section only to students whose active membership matches the selected tier."
+                            : "Fail-closed safety: Disabled and hidden from logged-in students."}
+                        </span>
                       </div>
 
                       {/* Target Tier (if SPECIFIC_TIER) */}
@@ -754,11 +779,11 @@ export default function AdminHomepageEditorPage() {
                     onChange={(e) => setNewModuleAudience(e.target.value as any)}
                     className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
                   >
-                    <option value="EVERYONE">Everyone (Approved Students)</option>
+                    <option value="EVERYONE">Everyone / Approved Students</option>
                     <option value="AUTHENTICATED_STUDENTS">All Logged-in Students</option>
-                    <option value="NO_ACTIVE_MEMBERSHIP">No Active Membership</option>
+                    <option value="NO_ACTIVE_MEMBERSHIP">No Active Membership (Upsell)</option>
                     <option value="ANY_ACTIVE_MEMBERSHIP">Any Active Membership</option>
-                    <option value="GUESTS_ONLY">Guests Only</option>
+                    <option value="SPECIFIC_TIER">Specific Membership Tier</option>
                   </select>
                 </div>
               </div>

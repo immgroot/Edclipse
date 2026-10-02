@@ -2,14 +2,22 @@ import React from "react";
 import { getSession } from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { DiscoveryStorefront } from "@/components/home/DiscoveryStorefront";
-import { getAuthoritativeHomepageConfig } from "@/lib/homepage-config";
+import { CourseCatalogClient } from "@/components/courses/CourseCatalogClient";
+import { getUserCourseEntitlements } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
 export default async function CourseCatalogPage() {
   const session = await getSession();
-  const homepageConfig = await getAuthoritativeHomepageConfig();
+  let initialCourses: any[] = [];
+
+  if (session?.userId) {
+    try {
+      initialCourses = await getUserCourseEntitlements(session.userId);
+    } catch {
+      initialCourses = [];
+    }
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#09090b]">
@@ -28,7 +36,7 @@ export default async function CourseCatalogPage() {
             Browse our curated curriculum of hands-on technical tracks, red teaming labs, and production engineering.
           </p>
         </div>
-        <DiscoveryStorefront user={session} config={homepageConfig} />
+        <CourseCatalogClient user={session} initialCourses={initialCourses} />
       </main>
       <Footer />
     </div>

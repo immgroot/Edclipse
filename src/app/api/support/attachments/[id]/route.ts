@@ -32,6 +32,9 @@ export async function GET(
         conversation: {
           select: { id: true, userId: true },
         },
+        message: {
+          select: { id: true, isInternalNote: true },
+        },
       },
     });
 
@@ -50,6 +53,11 @@ export async function GET(
     }
 
     if (!isAuthor && !isAuthorizedStaff) {
+      return NextResponse.json({ error: "Access denied to this attachment" }, { status: 403 });
+    }
+
+    // Confidentiality Check: Attachments linked to internal notes are strictly staff-only
+    if (attachment.message?.isInternalNote && !isAuthorizedStaff) {
       return NextResponse.json({ error: "Access denied to this attachment" }, { status: 403 });
     }
 

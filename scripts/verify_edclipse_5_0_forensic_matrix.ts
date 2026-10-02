@@ -402,9 +402,9 @@ console.log("\n--- 8. CATALOG ROUTE & SPECIALIZED TRACKS ARCHITECTURE ---");
 
   const catalogContent = fs.readFileSync(catalogRoutePath, "utf-8");
   assert(
-    catalogContent.includes("DiscoveryStorefront"),
+    catalogContent.includes("CourseCatalogClient") || catalogContent.includes("DiscoveryStorefront"),
     "CATALOG_STOREFRONT",
-    "/courses reuses canonical DiscoveryStorefront component"
+    "/courses reuses canonical CourseCatalogClient or DiscoveryStorefront component"
   );
 
   const adminTracksRoute = path.join(process.cwd(), "src/app/api/admin/tracks/route.ts");

@@ -570,36 +570,174 @@ export default function AdminCoursesPage() {
         maxWidth="max-w-3xl"
       >
         <form onSubmit={handleSaveCourse} className="space-y-5">
-          {/* Builder Step Tabs */}
-          <div className="flex items-center gap-1 p-1 bg-zinc-950/80 rounded-xl border border-zinc-800/80 overflow-x-auto">
-            {[
-              { id: "metadata", label: "Metadata", icon: FileText },
-              { id: "media", label: "Media & CDN", icon: ImageIcon },
-              { id: "curriculum", label: "Curriculum", icon: BookOpen },
-              { id: "commerce", label: "Commerce", icon: DollarSign },
-              { id: "access", label: "Access Rules", icon: ShieldCheck },
-              { id: "readiness", label: "Readiness", icon: ListChecks },
-            ].map((tab, idx) => {
-              const Icon = tab.icon;
-              const isActive = builderTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setBuilderTab(tab.id as any)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                    isActive
-                      ? "bg-violet-600 text-white shadow-md shadow-violet-950/50"
-                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900"
-                  }`}
+          {/* Responsive Professional Course Stepper */}
+          {(() => {
+            const steps = [
+              {
+                id: "metadata",
+                label: "Metadata",
+                icon: FileText,
+                isCompleted: !!formTitle.trim(),
+              },
+              {
+                id: "media",
+                label: "Media & CDN",
+                icon: ImageIcon,
+                isCompleted: !!formThumbnailUrl.trim() || !!editingCourse?.thumbnailUrl,
+              },
+              {
+                id: "curriculum",
+                label: "Curriculum",
+                icon: BookOpen,
+                isCompleted: (editingCourse?.totalLectures ?? 0) > 0,
+              },
+              {
+                id: "commerce",
+                label: "Commerce",
+                icon: DollarSign,
+                isCompleted: formPriceDollars.trim() !== "",
+              },
+              {
+                id: "access",
+                label: "Access Rules",
+                icon: ShieldCheck,
+                isCompleted: true,
+              },
+              {
+                id: "readiness",
+                label: "Readiness",
+                icon: ListChecks,
+                isCompleted: !!formTitle.trim(),
+              },
+            ] as const;
+
+            const currentIdx = steps.findIndex((s) => s.id === builderTab);
+            const currentStep = steps[currentIdx] || steps[0];
+            const CurrentIcon = currentStep.icon;
+
+            return (
+              <div className="space-y-2">
+                {/* Desktop Stepper */}
+                <div
+                  className="hidden md:flex items-center justify-between p-3.5 bg-zinc-950/90 rounded-2xl border border-zinc-800/80"
+                  role="tablist"
+                  aria-label="Course Builder Step Navigation"
                 >
-                  <span className="text-[10px] font-mono opacity-60">{idx + 1}.</span>
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+                  {steps.map((st, idx) => {
+                    const isActive = builderTab === st.id;
+                    const Icon = st.icon;
+
+                    return (
+                      <React.Fragment key={st.id}>
+                        {idx > 0 && (
+                          <div
+                            className={`flex-1 h-0.5 mx-2 rounded-full transition-colors ${
+                              steps[idx - 1].isCompleted
+                                ? "bg-emerald-500/40"
+                                : "bg-zinc-800"
+                            }`}
+                          />
+                        )}
+
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          onClick={() => setBuilderTab(st.id as any)}
+                          className={`flex items-center gap-2 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 rounded-lg p-1 transition-all ${
+                            isActive ? "opacity-100" : "opacity-80 hover:opacity-100"
+                          }`}
+                        >
+                          <span
+                            className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition-all ${
+                              isActive
+                                ? "bg-violet-600 text-white ring-2 ring-violet-400 ring-offset-2 ring-offset-zinc-950 shadow-md shadow-violet-600/30"
+                                : st.isCompleted
+                                ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
+                                : "bg-zinc-900 text-zinc-500 border border-zinc-800"
+                            }`}
+                          >
+                            {st.isCompleted && !isActive ? (
+                              <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                            ) : (
+                              idx + 1
+                            )}
+                          </span>
+
+                          <span
+                            className={`text-xs whitespace-nowrap transition-colors ${
+                              isActive
+                                ? "font-bold text-white"
+                                : st.isCompleted
+                                ? "font-semibold text-zinc-300"
+                                : "font-medium text-zinc-500 group-hover:text-zinc-300"
+                            }`}
+                          >
+                            {st.label}
+                          </span>
+                        </button>
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+
+                {/* Mobile Stepper */}
+                <div className="flex md:hidden flex-col gap-2 p-3 bg-zinc-950/90 rounded-2xl border border-zinc-800/80">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-violet-400 font-semibold block">
+                        Step {currentIdx + 1} of {steps.length}
+                      </span>
+                      <h4 className="text-xs font-bold text-zinc-100 flex items-center gap-1.5 mt-0.5">
+                        <CurrentIcon className="w-3.5 h-3.5 text-violet-400" />
+                        <span>{currentStep.label}</span>
+                      </h4>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={currentIdx === 0}
+                        onClick={() => setBuilderTab(steps[currentIdx - 1].id as any)}
+                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-zinc-850"
+                        title="Previous Step"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={currentIdx === steps.length - 1}
+                        onClick={() => setBuilderTab(steps[currentIdx + 1].id as any)}
+                        className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-zinc-850"
+                        title="Next Step"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Mobile Segment Progress */}
+                  <div className="grid grid-cols-6 gap-1 pt-1">
+                    {steps.map((st, idx) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setBuilderTab(st.id as any)}
+                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                          idx === currentIdx
+                            ? "bg-violet-500 shadow-sm"
+                            : st.isCompleted
+                            ? "bg-emerald-500/70"
+                            : "bg-zinc-800"
+                        }`}
+                        title={st.label}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* TAB 1: METADATA */}
           {builderTab === "metadata" && (

@@ -32,6 +32,7 @@ export async function GET() {
             id: true,
             permission: true,
             effect: true,
+            reason: true,
           },
         },
         _count: {

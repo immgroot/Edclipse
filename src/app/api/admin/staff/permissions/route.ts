@@ -62,6 +62,7 @@ export async function GET(req: Request) {
         userOverrides = overrides.map((o) => ({
           permissionKey: o.permission,
           effect: o.effect,
+          reason: o.reason,
         }));
         const eff = await getEffectivePermissions(targetUserId);
         userEffectivePermissions = Object.keys(eff.permissions).filter((k) => eff.permissions[k]);
@@ -98,7 +99,53 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { type, role, userId, permissionKey, enabled, effect } = body;
+    const { type, role, userId, permissionKey, enabled, effect, reason } = body;
+
+    // 0. Reset All Individual Overrides
+    if (type === "RESET_ALL_OVERRIDES") {
+      if (!userId) {
+        return NextResponse.json({ error: "User ID is required" }, { status: 400 });
+      }
+
+      const targetUser = await prisma.user.findUnique({
+        where: { id: userId },
+      });
+
+      if (!targetUser) {
+        return NextResponse.json({ error: "Target staff user not found" }, { status: 404 });
+      }
+
+      if (targetUser.role === "SUPER_ADMIN") {
+        return NextResponse.json(
+          { error: "Super Admin already possesses absolute platform authority and cannot have individual overrides." },
+          { status: 400 }
+        );
+      }
+
+      await prisma.staffPermissionOverride.deleteMany({
+        where: { userId },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          action: "STAFF_OVERRIDES_RESET_ALL",
+          userId: auth.user.id,
+          metadata: JSON.stringify({
+            targetUserId: userId,
+            targetEmail: targetUser.email,
+          }),
+        },
+      });
+
+      const eff = await getEffectivePermissions(userId);
+      const updatedEffective = Object.keys(eff.permissions).filter((k) => eff.permissions[k]);
+
+      return NextResponse.json({
+        success: true,
+        message: "All individual permission overrides have been reset to role defaults.",
+        effectivePermissions: updatedEffective,
+      });
+    }
 
     // Reject tampering with OWNER_ONLY permissions
     if (OWNER_ONLY_PERMISSIONS.includes(permissionKey)) {
@@ -187,11 +234,16 @@ export async function POST(req: Request) {
               permission: permissionKey,
             },
           },
-          update: { effect },
+          update: {
+            effect,
+            reason: typeof reason === "string" ? reason.trim() : undefined,
+          },
           create: {
             userId,
             permission: permissionKey,
             effect,
+            reason: typeof reason === "string" ? reason.trim() : null,
+            createdByAdminId: auth.user.id,
           },
         });
       } else {
@@ -200,12 +252,6 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
-
-      // Invalidate target user session so changes apply immediately
-      await prisma.user.update({
-        where: { id: userId },
-        data: { sessionVersion: { increment: 1 } },
-      });
 
       await prisma.auditLog.create({
         data: {
@@ -216,6 +262,7 @@ export async function POST(req: Request) {
             targetEmail: targetUser.email,
             permissionKey,
             effect,
+            reason: reason || null,
           }),
         },
       });

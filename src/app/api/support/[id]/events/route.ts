@@ -81,11 +81,16 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
           }
 
           // Check for new messages since last check
+          const messageWhere: any = {
+            conversationId: id,
+            createdAt: { gt: new Date(lastChecked - 1000) }, // 1s buffer for clock drift
+          };
+          if (!isAuthorizedStaff) {
+            messageWhere.isInternalNote = false;
+          }
+
           const newMessages = await prisma.supportMessage.findMany({
-            where: {
-              conversationId: id,
-              createdAt: { gt: new Date(lastChecked - 1000) }, // 1s buffer for clock drift
-            },
+            where: messageWhere,
             orderBy: { createdAt: "asc" },
             include: {
               sender: {

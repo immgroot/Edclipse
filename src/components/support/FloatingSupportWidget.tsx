@@ -18,7 +18,39 @@ export function FloatingSupportWidget() {
   const pathname = usePathname();
   const { settings, isLoading } = useSiteSettings();
   const [isOpen, setIsOpen] = useState(false);
+  const [hasUnreadReply, setHasUnreadReply] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+
+  // Poll for active ticket status to alert student if staff replied
+  useEffect(() => {
+    let active = true;
+    const checkSupportStatus = async () => {
+      try {
+        const res = await fetch("/api/support", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (active && data.hasActiveTicket) {
+            const status = data.activeTicket?.status;
+            if (status === "WAITING_FOR_USER" || status === "STAFF_REPLIED") {
+              setHasUnreadReply(true);
+            } else {
+              setHasUnreadReply(false);
+            }
+          } else if (active) {
+            setHasUnreadReply(false);
+          }
+        }
+      } catch {
+        // silent
+      }
+    };
+    checkSupportStatus();
+    const interval = setInterval(checkSupportStatus, 15000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [pathname]);
 
   // Close widget when clicking outside
   useEffect(() => {
@@ -99,11 +131,18 @@ export function FloatingSupportWidget() {
                   <MessageSquare className="w-3.5 h-3.5" />
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-zinc-900 group-hover:text-violet-700 dark:text-zinc-200 dark:group-hover:text-white">
-                    Chat with Support
-                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-xs font-semibold text-zinc-900 group-hover:text-violet-700 dark:text-zinc-200 dark:group-hover:text-white">
+                      Chat with Support
+                    </p>
+                    {hasUnreadReply && (
+                      <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[9px] font-bold animate-pulse">
+                        Reply
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                    Open our platform ticket desk
+                    {hasUnreadReply ? "Staff has replied to your ticket" : "Open our platform ticket desk"}
                   </p>
                 </div>
               </div>
@@ -187,10 +226,18 @@ export function FloatingSupportWidget() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-12 h-12 rounded-full bg-violet-600 hover:bg-violet-500 text-white flex items-center justify-center shadow-xl shadow-violet-600/30 transition-all transform hover:scale-105 active:scale-95 cursor-pointer border border-violet-400/40"
+        className="relative w-12 h-12 rounded-full bg-violet-600 hover:bg-violet-500 text-white flex items-center justify-center shadow-xl shadow-violet-600/30 transition-all transform hover:scale-105 active:scale-95 cursor-pointer border border-violet-400/40"
         title={isOpen ? "Close Support" : "Open Support"}
         aria-label="Support Assistant"
       >
+        {hasUnreadReply && !isOpen && (
+          <span className="absolute -top-1 -right-1 flex h-4 w-4">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-4 w-4 bg-rose-500 text-[9px] font-bold text-white items-center justify-center border-2 border-zinc-950">
+              !
+            </span>
+          </span>
+        )}
         {isOpen ? (
           <X className="w-5 h-5" />
         ) : (

@@ -29,6 +29,7 @@ export async function GET() {
       orderBy: { updatedAt: "desc" },
       include: {
         messages: {
+          where: { isInternalNote: false },
           orderBy: { createdAt: "desc" },
           take: 1,
         },

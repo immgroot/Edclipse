@@ -13,6 +13,7 @@ import {
   User,
   ShieldCheck,
   ChevronRight,
+  ChevronLeft,
   X,
   UserCheck,
   Paperclip,
@@ -20,7 +21,17 @@ import {
   Trash2,
   Eye,
   Globe,
+  Lock,
+  ArrowRight,
+  UserPlus,
+  AlertCircle,
+  ExternalLink,
+  ShieldAlert,
+  Check,
+  Copy,
+  Search,
 } from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface Ticket {
   id: string;
@@ -34,6 +45,12 @@ interface Ticket {
     id: string;
     name: string | null;
     email: string | null;
+    status?: string;
+    createdAt?: string;
+    tierName?: string | null;
+    enrollmentsCount?: number;
+    walletBalance?: number | null;
+    walletCurrency?: string;
   };
   assignedTo: {
     id: string;
@@ -42,14 +59,16 @@ interface Ticket {
     role: string;
   } | null;
   course?: { id: string; title: string; slug: string } | null;
-  messages?: Array<{
+  lastMessage?: {
     id: string;
-    content: string;
-    senderRole: string;
+    body: string;
+    senderType: string;
+    isInternalNote: boolean;
     createdAt: string;
-  }>;
+  } | null;
   _count?: {
     messages: number;
+    attachments: number;
   };
 }
 
@@ -64,21 +83,47 @@ const CATEGORY_LABELS: Record<string, string> = {
   OTHER: "General",
 };
 
+const STATUS_CONFIGS: Record<string, { label: string; badgeClass: string }> = {
+  OPEN: { label: "Open", badgeClass: "bg-blue-500/10 text-blue-400 border-blue-500/30" },
+  IN_PROGRESS: { label: "In Progress", badgeClass: "bg-cyan-500/10 text-cyan-400 border-cyan-500/30" },
+  WAITING_FOR_USER: { label: "Waiting on User", badgeClass: "bg-purple-500/10 text-purple-300 border-purple-500/30" },
+  WAITING_FOR_SUPPORT: { label: "Waiting on Staff", badgeClass: "bg-amber-500/10 text-amber-400 border-amber-500/30" },
+  RESOLVED: { label: "Resolved", badgeClass: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" },
+  CLOSED: { label: "Closed", badgeClass: "bg-zinc-800 text-zinc-400 border-zinc-700" },
+};
+
+const PRIORITY_CONFIGS: Record<string, { label: string; badgeClass: string }> = {
+  URGENT: { label: "Urgent", badgeClass: "bg-red-500/20 text-red-300 border-red-500/40" },
+  HIGH: { label: "High", badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
+  NORMAL: { label: "Normal", badgeClass: "bg-zinc-800 text-zinc-300 border-zinc-700" },
+  LOW: { label: "Low", badgeClass: "bg-zinc-900 text-zinc-500 border-zinc-800" },
+};
+
 interface StaffUser {
   id: string;
   name: string | null;
   email: string | null;
   role: string;
+  activeTicketsCount?: number;
+  permissions?: string[];
 }
 
 export default function AdminSupportPage() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [staffMembers, setStaffMembers] = useState<StaffUser[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [permissions, setPermissions] = useState({
+    canAssign: true,
+    canResolve: true,
+    canManageWallet: false,
+    canViewFinancialContext: false,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   // Filters
+  const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
   const [assignedFilter, setAssignedFilter] = useState("ALL");
@@ -87,11 +132,34 @@ export default function AdminSupportPage() {
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<any | null>(null);
   const [loadingThread, setLoadingThread] = useState(false);
+
+  // Composition State
+  const [replyMode, setReplyMode] = useState<"PUBLIC" | "INTERNAL">("PUBLIC");
   const [replyText, setReplyText] = useState("");
+  const [nextStatusOnSend, setNextStatusOnSend] = useState("DEFAULT");
   const [sendingReply, setSendingReply] = useState(false);
   const [pendingAttachments, setPendingAttachments] = useState<any[]>([]);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [enlargedImage, setEnlargedImage] = useState<{ src: string; title: string } | null>(null);
+  const [copiedId, setCopiedId] = useState(false);
+
+  // Modals
+  const [takeOverConfirmOpen, setTakeOverConfirmOpen] = useState(false);
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [transferStaffId, setTransferStaffId] = useState("");
+  const [transferHandoffNote, setTransferHandoffNote] = useState("");
+  const [transferring, setTransferring] = useState(false);
+
+  const [escalateModalOpen, setEscalateModalOpen] = useState(false);
+  const [escalateStaffId, setEscalateStaffId] = useState("");
+  const [escalateReason, setEscalateReason] = useState("");
+  const [escalateCategory, setEscalateCategory] = useState("");
+  const [escalateRequiredCapability, setEscalateRequiredCapability] = useState("");
+  const [escalatePriority, setEscalatePriority] = useState("NORMAL");
+  const [escalating, setEscalateing] = useState(false);
+
+  // Mobile column switch
+  const [mobileView, setMobileView] = useState<"QUEUE" | "THREAD" | "CONTEXT">("QUEUE");
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -104,6 +172,9 @@ export default function AdminSupportPage() {
         priority: priorityFilter,
         assignedTo: assignedFilter,
       });
+      if (searchQuery.trim()) {
+        params.set("q", searchQuery.trim());
+      }
 
       const res = await fetch(`/api/admin/support?${params.toString()}`);
       const data = await res.json();
@@ -111,6 +182,9 @@ export default function AdminSupportPage() {
       setTickets(data.tickets || []);
       setStaffMembers(data.staffMembers || []);
       setCurrentUserId(data.currentUserId);
+      if (data.permissions) {
+        setPermissions(data.permissions);
+      }
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -125,7 +199,6 @@ export default function AdminSupportPage() {
       const data = await res.json();
       if (res.ok && data.conversation) {
         setSelectedTicket((prev: any) => {
-          // Check scroll position before updating messages
           if (scrollContainerRef.current) {
             const el = scrollContainerRef.current;
             const isNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
@@ -152,21 +225,30 @@ export default function AdminSupportPage() {
     fetchTickets();
   }, [statusFilter, priorityFilter, assignedFilter]);
 
+  // Debounced search
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      fetchTickets();
+    }, 300);
+    return () => clearTimeout(handler);
+  }, [searchQuery]);
+
   useEffect(() => {
     if (selectedTicketId) {
       setPendingAttachments([]);
       fetchThread(selectedTicketId, false);
+      setMobileView("THREAD");
       setTimeout(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
       }, 120);
     } else {
       setSelectedTicket(null);
       setPendingAttachments([]);
+      setMobileView("QUEUE");
     }
   }, [selectedTicketId]);
 
-  // Live Queue & Thread Revalidation (4s bounded polling when visible + focus catch-up)
-  // Background polling passes isSilent = true so conversation window never flashes loading spinner
+  // Live polling revalidation
   useEffect(() => {
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
@@ -196,7 +278,7 @@ export default function AdminSupportPage() {
       window.removeEventListener("visibilitychange", handleFocus);
       window.removeEventListener("online", handleFocus);
     };
-  }, [selectedTicketId, statusFilter, priorityFilter, assignedFilter]);
+  }, [selectedTicketId, statusFilter, priorityFilter, assignedFilter, searchQuery]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -251,487 +333,1220 @@ export default function AdminSupportPage() {
         body: JSON.stringify({ ticketId, status: newStatus }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) throw new Error(data.error || "Failed to update status");
+      setSuccessMsg(`Ticket status updated to ${STATUS_CONFIGS[newStatus]?.label || newStatus}`);
       fetchTickets();
       if (selectedTicketId === ticketId) {
         fetchThread(ticketId);
       }
     } catch (err: any) {
-      alert(err.message || "Failed to update status");
+      setError(err.message);
     }
   };
 
-  const handleAssign = async (ticketId: string, staffId: string) => {
+  const handleUpdatePriority = async (ticketId: string, newPriority: string) => {
     try {
       const res = await fetch("/api/admin/support", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ticketId, assignedToId: staffId }),
+        body: JSON.stringify({ ticketId, priority: newPriority }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) throw new Error(data.error || "Failed to update priority");
+      setSuccessMsg(`Ticket priority updated to ${newPriority}`);
       fetchTickets();
       if (selectedTicketId === ticketId) {
         fetchThread(ticketId);
       }
     } catch (err: any) {
-      alert(err.message || "Failed to assign staff");
+      setError(err.message);
     }
   };
 
-  const handleSendStaffReply = async (e: React.FormEvent) => {
+  const handleClaimTicket = async (ticketId: string) => {
+    if (!currentUserId) return;
+    try {
+      const current = tickets.find((t) => t.id === ticketId);
+      const res = await fetch("/api/admin/support", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticketId,
+          assignedToId: currentUserId,
+          expectedPreviousAssigneeId: current?.assignedTo?.id || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to claim ticket");
+      setSuccessMsg("Ticket claimed and assigned to you.");
+      fetchTickets();
+      if (selectedTicketId === ticketId) {
+        fetchThread(ticketId);
+      }
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const handleConfirmTakeOver = async () => {
+    if (!selectedTicketId || !currentUserId) return;
+    try {
+      const current = tickets.find((t) => t.id === selectedTicketId);
+      const res = await fetch("/api/admin/support", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticketId: selectedTicketId,
+          assignedToId: currentUserId,
+          expectedPreviousAssigneeId: current?.assignedTo?.id || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to take over ticket");
+      setTakeOverConfirmOpen(false);
+      setSuccessMsg("Ticket successfully taken over and assigned to you.");
+      fetchTickets();
+      fetchThread(selectedTicketId);
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const handleExecuteTransfer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicketId || !transferStaffId) return;
+    setTransferring(true);
+    try {
+      const res = await fetch("/api/admin/support", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticketId: selectedTicketId,
+          action: "TRANSFER",
+          transferToStaffId: transferStaffId,
+          handoffNote: transferHandoffNote,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to transfer ticket");
+      setTransferModalOpen(false);
+      setTransferStaffId("");
+      setTransferHandoffNote("");
+      setSuccessMsg("Ticket successfully transferred with handoff note.");
+      fetchTickets();
+      fetchThread(selectedTicketId);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setTransferring(false);
+    }
+  };
+
+  const handleExecuteEscalate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicketId || !escalateReason.trim()) return;
+    setEscalateing(true);
+    try {
+      const res = await fetch("/api/admin/support", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticketId: selectedTicketId,
+          action: "ESCALATE",
+          escalateToStaffId: escalateStaffId || undefined,
+          escalationReason: escalateReason,
+          escalationCategory: escalateCategory || undefined,
+          requiredCapability: escalateRequiredCapability || undefined,
+          priority: escalatePriority,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to escalate ticket");
+      setEscalateModalOpen(false);
+      setEscalateStaffId("");
+      setEscalateReason("");
+      setEscalateCategory("");
+      setEscalateRequiredCapability("");
+      setSuccessMsg("Ticket escalated to specialist with internal handoff note.");
+      fetchTickets();
+      fetchThread(selectedTicketId);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setEscalateing(false);
+    }
+  };
+
+  const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if ((!replyText.trim() && pendingAttachments.length === 0) || !selectedTicketId) return;
 
     setSendingReply(true);
+    setError(null);
     try {
+      const isInternal = replyMode === "INTERNAL";
+      const statusUpdate = nextStatusOnSend !== "DEFAULT" ? nextStatusOnSend : undefined;
+
       const res = await fetch(`/api/support/${selectedTicketId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           content: replyText,
           attachmentIds: pendingAttachments.map((a) => a.id),
+          isInternalNote: isInternal,
+          statusUpdate,
         }),
       });
       const data = await res.json();
       if (res.ok) {
         setReplyText("");
         setPendingAttachments([]);
+        setNextStatusOnSend("DEFAULT");
+        setSuccessMsg(isInternal ? "Internal note added." : "Reply sent to student.");
         await fetchThread(selectedTicketId, true);
         fetchTickets();
         setTimeout(() => {
           messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
         }, 50);
       } else {
-        alert(data.error || "Failed to post reply");
+        setError(data.error || "Failed to post message");
       }
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      setError(err.message || "Failed to post message");
     } finally {
       setSendingReply(false);
     }
   };
 
+  const copyTicketId = (id: string) => {
+    navigator.clipboard.writeText(id);
+    setCopiedId(true);
+    setTimeout(() => setCopiedId(false), 2000);
+  };
+
+  const activeSelected = tickets.find((t) => t.id === selectedTicketId) || selectedTicket;
+
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
-            <LifeBuoy className="w-7 h-7 text-purple-400" />
-            Staff Support Center
-          </h1>
-          <p className="text-sm text-zinc-400 mt-1">
-            Resolve student support queries, reassign tickets, and track communication.
-          </p>
+    <div className="flex flex-col h-[calc(100vh-80px)] overflow-hidden bg-zinc-950 text-white">
+      {/* Top Bar Notifications */}
+      {error && (
+        <div className="px-4 py-2.5 bg-red-950/80 border-b border-red-800/80 text-xs text-red-200 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button onClick={() => setError(null)} className="text-zinc-400 hover:text-white">
+            <X className="w-4 h-4" />
+          </button>
         </div>
+      )}
 
-        <button
-          onClick={fetchTickets}
-          className="flex items-center gap-2 px-3.5 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors"
+      {successMsg && (
+        <div className="px-4 py-2 bg-emerald-950/80 border-b border-emerald-800/80 text-xs text-emerald-200 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+          <button onClick={() => setSuccessMsg(null)} className="text-zinc-400 hover:text-white">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Main 3-Column Workspace */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* COLUMN 1: TICKET QUEUE */}
+        <div
+          className={`${
+            mobileView === "QUEUE" ? "flex" : "hidden md:flex"
+          } w-full md:w-80 lg:w-96 flex-col border-r border-zinc-800 bg-zinc-950 shrink-0 overflow-hidden`}
         >
-          <RefreshCw className="w-4 h-4" />
-          <span>Refresh Queue</span>
-        </button>
-      </div>
+          {/* Queue Header & Search */}
+          <div className="p-3.5 border-b border-zinc-800 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h1 className="text-sm font-bold text-white flex items-center gap-2">
+                <LifeBuoy className="w-4 h-4 text-purple-400" />
+                Support Queue
+              </h1>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] text-zinc-500 font-mono">
+                  {tickets.length} ticket{tickets.length !== 1 ? "s" : ""}
+                </span>
+                <button
+                  onClick={fetchTickets}
+                  className="p-1 text-zinc-400 hover:text-white rounded hover:bg-zinc-800 transition-colors"
+                  title="Refresh"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
 
-      {/* Filter Bar */}
-      <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 flex flex-wrap items-center gap-4">
-        <div className="flex items-center gap-2 text-xs font-semibold text-zinc-400">
-          <Filter className="w-4 h-4 text-purple-400" />
-          <span>Filters:</span>
-        </div>
+            {/* Search Input */}
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-zinc-500" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search ID, subject, student..."
+                className="w-full pl-8 pr-7 py-1.5 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2 top-2 text-zinc-500 hover:text-zinc-300"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-zinc-500">Status:</span>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-white focus:outline-none focus:border-purple-500"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="PENDING_STAFF">Waiting on Staff</option>
-            <option value="PENDING_USER">Waiting on Student</option>
-            <option value="RESOLVED">Resolved</option>
-            <option value="CLOSED">Closed</option>
-          </select>
-        </div>
+            {/* Quick Filter Status Tabs */}
+            <div className="flex items-center gap-1 overflow-x-auto pb-1 text-[11px] scrollbar-none">
+              {[
+                { id: "ALL", label: "All" },
+                { id: "OPEN", label: "Open" },
+                { id: "WAITING_FOR_SUPPORT", label: "Staff Action" },
+                { id: "WAITING_FOR_USER", label: "User Action" },
+                { id: "RESOLVED", label: "Resolved" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-colors ${
+                    statusFilter === tab.id
+                      ? "bg-purple-600 text-white font-semibold"
+                      : "bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-zinc-500">Priority:</span>
-          <select
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value)}
-            className="px-2.5 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-white focus:outline-none focus:border-purple-500"
-          >
-            <option value="ALL">All Priorities</option>
-            <option value="URGENT">Urgent</option>
-            <option value="HIGH">High</option>
-            <option value="NORMAL">Normal</option>
-            <option value="LOW">Low</option>
-          </select>
-        </div>
+            {/* Dropdown Filters */}
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <select
+                value={assignedFilter}
+                onChange={(e) => setAssignedFilter(e.target.value)}
+                className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-300 text-[11px] focus:outline-none focus:border-purple-500"
+              >
+                <option value="ALL">All Assignees</option>
+                <option value="ME">Assigned to Me</option>
+                <option value="UNASSIGNED">Unassigned</option>
+                {staffMembers.map((sm) => (
+                  <option key={sm.id} value={sm.id}>
+                    {sm.name || sm.email} ({sm.activeTicketsCount || 0})
+                  </option>
+                ))}
+              </select>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-zinc-500">Assignment:</span>
-          <select
-            value={assignedFilter}
-            onChange={(e) => setAssignedFilter(e.target.value)}
-            className="px-2.5 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-white focus:outline-none focus:border-purple-500"
-          >
-            <option value="ALL">All Tickets</option>
-            <option value="ME">Assigned to Me</option>
-            <option value="UNASSIGNED">Unassigned</option>
-          </select>
-        </div>
-      </div>
+              <select
+                value={priorityFilter}
+                onChange={(e) => setPriorityFilter(e.target.value)}
+                className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-300 text-[11px] focus:outline-none focus:border-purple-500"
+              >
+                <option value="ALL">All Priorities</option>
+                <option value="URGENT">Urgent</option>
+                <option value="HIGH">High</option>
+                <option value="NORMAL">Normal</option>
+                <option value="LOW">Low</option>
+              </select>
+            </div>
+          </div>
 
-      {/* Ticket Table */}
-      <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-zinc-300">
-            <thead className="bg-zinc-950/80 border-b border-zinc-800 text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-              <tr>
-                <th className="px-5 py-3.5">Student</th>
-                <th className="px-5 py-3.5">Subject</th>
-                <th className="px-5 py-3.5">Priority</th>
-                <th className="px-5 py-3.5">Status</th>
-                <th className="px-5 py-3.5">Assigned Agent</th>
-                <th className="px-5 py-3.5">Updated</th>
-                <th className="px-5 py-3.5 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/60">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="px-5 py-8 text-center text-zinc-500">
-                    <div className="flex items-center justify-center gap-2">
-                      <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
-                      <span>Loading support tickets...</span>
+          {/* Ticket List Cards */}
+          <div className="flex-1 overflow-y-auto divide-y divide-zinc-800/60">
+            {loading ? (
+              <div className="p-8 text-center text-zinc-500 text-xs flex items-center justify-center gap-2">
+                <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
+                <span>Loading tickets...</span>
+              </div>
+            ) : tickets.length === 0 ? (
+              <div className="p-8 text-center text-zinc-500 text-xs">
+                No tickets match the current queue filters.
+              </div>
+            ) : (
+              tickets.map((t) => {
+                const isSelected = t.id === selectedTicketId;
+                const isUrgent = t.priority === "URGENT";
+                const statusCfg = STATUS_CONFIGS[t.status] || { label: t.status, badgeClass: "bg-zinc-800 text-zinc-400" };
+                const isAssignedToMe = t.assignedTo?.id === currentUserId;
+
+                return (
+                  <div
+                    key={t.id}
+                    onClick={() => setSelectedTicketId(t.id)}
+                    className={`p-3.5 cursor-pointer transition-colors ${
+                      isSelected
+                        ? "bg-purple-950/40 border-l-4 border-l-purple-500"
+                        : "hover:bg-zinc-900/60"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="font-semibold text-xs text-white truncate max-w-[200px]">
+                        {t.user.name || "Student"}
+                      </div>
+                      <span className="text-[10px] text-zinc-500 font-mono shrink-0">
+                        {new Date(t.updatedAt).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
                     </div>
-                  </td>
-                </tr>
-              ) : tickets.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-5 py-8 text-center text-zinc-500">
-                    No tickets match the selected filters.
-                  </td>
-                </tr>
-              ) : (
-                tickets.map((t) => {
-                  const isUrgent = t.priority === "URGENT";
-                  const isHigh = t.priority === "HIGH";
 
-                  return (
-                    <tr key={t.id} className="hover:bg-zinc-800/20 transition-colors">
-                      <td className="px-5 py-4">
-                        <div className="font-semibold text-white">
-                          {t.user.name || "Student"}
-                        </div>
-                        <div className="text-[11px] text-zinc-500">{t.user.email}</div>
-                      </td>
+                    <div className="text-xs text-zinc-300 font-medium line-clamp-1 mt-0.5">
+                      {t.subject}
+                    </div>
 
-                      <td className="px-5 py-4">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold text-white">{t.subject}</span>
-                          {t.category === "ACCOUNT_REGION" ? (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                              Account / Regional Pricing
-                            </span>
-                          ) : t.category && t.category !== "OTHER" ? (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-zinc-800 text-zinc-400">
-                              {CATEGORY_LABELS[t.category] || t.category}
-                            </span>
-                          ) : null}
-                        </div>
-                        {t.course && (
-                          <div className="text-[10px] text-purple-400">
-                            Course: {t.course.title}
-                          </div>
+                    {t.lastMessage && (
+                      <div className="text-[11px] text-zinc-500 line-clamp-1 mt-1 flex items-center gap-1">
+                        {t.lastMessage.isInternalNote && (
+                          <span className="text-[10px] text-amber-400 font-bold">[NOTE]</span>
                         )}
-                      </td>
+                        <span>{t.lastMessage.body}</span>
+                      </div>
+                    )}
 
-                      <td className="px-5 py-4">
+                    {/* Metadata Badges */}
+                    <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${statusCfg.badgeClass}`}>
+                        {statusCfg.label}
+                      </span>
+
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border flex items-center gap-1 ${
+                          isUrgent
+                            ? "bg-red-500/20 text-red-300 border-red-500/40"
+                            : PRIORITY_CONFIGS[t.priority]?.badgeClass || "bg-zinc-800 text-zinc-400"
+                        }`}
+                      >
+                        {isUrgent && <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />}
+                        {t.priority}
+                      </span>
+
+                      {t.assignedTo ? (
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                            isUrgent
-                              ? "bg-red-500/20 text-red-300 border border-red-500/40"
-                              : isHigh
-                              ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                              : "bg-zinc-800 text-zinc-400"
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${
+                            isAssignedToMe
+                              ? "bg-purple-500/10 text-purple-300 border-purple-500/30"
+                              : "bg-zinc-900 text-zinc-400 border-zinc-800"
                           }`}
                         >
-                          {t.priority}
+                          {isAssignedToMe ? "You" : t.assignedTo.name || t.assignedTo.email}
                         </span>
-                      </td>
+                      ) : (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                          Unassigned
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
 
-                      <td className="px-5 py-4">
-                        <select
-                          value={t.status}
-                          onChange={(e) => handleUpdateStatus(t.id, e.target.value)}
-                          className="px-2 py-1 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-purple-500"
-                        >
-                          <option value="OPEN">Open</option>
-                          <option value="PENDING_STAFF">Waiting on Staff</option>
-                          <option value="PENDING_USER">Waiting on Student</option>
-                          <option value="RESOLVED">Resolved</option>
-                          <option value="CLOSED">Closed</option>
-                        </select>
-                      </td>
+        {/* COLUMN 2: CONVERSATION THREAD */}
+        <div
+          className={`${
+            mobileView === "THREAD" ? "flex" : "hidden md:flex"
+          } flex-1 flex-col min-w-0 border-r border-zinc-800 bg-zinc-900/40 overflow-hidden`}
+        >
+          {selectedTicketId && selectedTicket ? (
+            <>
+              {/* Thread Header */}
+              <div className="p-3.5 border-b border-zinc-800 bg-zinc-950/80 flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <button
+                    onClick={() => setMobileView("QUEUE")}
+                    className="md:hidden p-1 text-zinc-400 hover:text-white"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
 
-                      <td className="px-5 py-4">
-                        <select
-                          value={t.assignedTo?.id || ""}
-                          onChange={(e) => handleAssign(t.id, e.target.value)}
-                          className="px-2 py-1 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-purple-500"
-                        >
-                          <option value="">Unassigned</option>
-                          {staffMembers.map((sm) => (
-                            <option key={sm.id} value={sm.id}>
-                              {sm.name || sm.email} ({sm.role.replace(/_/g, " ")})
-                            </option>
-                          ))}
-                        </select>
-                      </td>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-sm font-bold text-white truncate max-w-md">
+                        {selectedTicket.subject}
+                      </h2>
+                      <button
+                        onClick={() => copyTicketId(selectedTicket.id)}
+                        className="px-1.5 py-0.5 bg-zinc-900 border border-zinc-800 rounded text-[10px] font-mono text-zinc-400 hover:text-zinc-200 flex items-center gap-1"
+                        title="Click to copy ID"
+                      >
+                        <span>#{selectedTicket.id.slice(-6).toUpperCase()}</span>
+                        {copiedId ? <Check className="w-2.5 h-2.5 text-emerald-400" /> : <Copy className="w-2.5 h-2.5" />}
+                      </button>
+                    </div>
 
-                      <td className="px-5 py-4 text-zinc-400 text-[11px]">
-                        {new Date(t.updatedAt).toLocaleDateString()}
-                      </td>
+                    <div className="flex items-center gap-2 text-xs text-zinc-400 mt-0.5 flex-wrap">
+                      <span>{selectedTicket.user?.name || selectedTicket.user?.email}</span>
+                      <span>•</span>
+                      <span className="text-zinc-500">{CATEGORY_LABELS[selectedTicket.category] || selectedTicket.category}</span>
+                      <span>•</span>
+                      <span className="text-zinc-500">{new Date(selectedTicket.createdAt).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                </div>
 
-                      <td className="px-5 py-4 text-right">
-                        <button
-                          onClick={() => setSelectedTicketId(t.id)}
-                          className="px-3 py-1.5 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
-                        >
-                          <MessageSquare className="w-3.5 h-3.5" />
-                          <span>View Thread</span>
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => setMobileView("CONTEXT")}
+                    className="lg:hidden px-2.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-xs font-semibold"
+                  >
+                    Context
+                  </button>
+                </div>
+              </div>
+
+              {/* Regional Pricing Quick Action Banner */}
+              {selectedTicket.category === "ACCOUNT_REGION" && (
+                <div className="px-4 py-2 bg-amber-950/30 border-b border-amber-800/40 flex items-center justify-between gap-3 text-xs text-amber-200 shrink-0">
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span>
+                      <strong>Regional Pricing Request:</strong> Verify regional credentials on user profile.
+                    </span>
+                  </div>
+                  <a
+                    href={`/admin/users/${selectedTicket.user?.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white font-medium text-xs rounded-lg transition-colors shrink-0"
+                  >
+                    Manage Region ↗
+                  </a>
+                </div>
               )}
-            </tbody>
-          </table>
+
+              {/* Messages History List */}
+              <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4">
+                {loadingThread ? (
+                  <div className="h-full flex items-center justify-center text-xs text-zinc-500 gap-2">
+                    <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
+                    <span>Loading conversation history...</span>
+                  </div>
+                ) : selectedTicket.messages?.length === 0 ? (
+                  <div className="text-center text-xs text-zinc-500 py-12">
+                    No messages recorded in this conversation yet.
+                  </div>
+                ) : (
+                  selectedTicket.messages?.map((m: any) => {
+                    const isStaff = m.senderRole === "STAFF";
+                    const isNote = m.isInternalNote;
+
+                    if (isNote) {
+                      return (
+                        <div
+                          key={m.id}
+                          className="my-3 p-3.5 rounded-xl bg-amber-950/25 border-2 border-amber-600/50 text-xs shadow-md"
+                        >
+                          <div className="flex items-center justify-between gap-2 border-b border-amber-800/40 pb-2 mb-2">
+                            <div className="flex items-center gap-1.5 font-bold text-amber-300">
+                              <Lock className="w-3.5 h-3.5 text-amber-400" />
+                              <span>STAFF INTERNAL NOTE (Never Visible to Student)</span>
+                            </div>
+                            <span className="text-[10px] text-amber-400/80 font-mono">
+                              By {m.sender?.name || m.sender?.email || "Staff"} •{" "}
+                              {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                            </span>
+                          </div>
+                          <p className="whitespace-pre-wrap text-amber-100 font-sans leading-relaxed">
+                            {m.content}
+                          </p>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={m.id}
+                        className={`flex flex-col ${isStaff ? "items-end" : "items-start"}`}
+                      >
+                        <div className="flex items-center gap-1.5 mb-1 px-1">
+                          {isStaff ? (
+                            <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />
+                          ) : (
+                            <User className="w-3.5 h-3.5 text-zinc-400" />
+                          )}
+                          <span className="text-[11px] font-semibold text-zinc-300">
+                            {isStaff ? m.sender?.name || "Staff Specialist" : selectedTicket.user?.name || "Student"}
+                          </span>
+                          {isStaff && (
+                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 font-semibold">
+                              STAFF
+                            </span>
+                          )}
+                          <span className="text-[10px] text-zinc-500">
+                            {new Date(m.createdAt).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+
+                        <div
+                          className={`max-w-xl rounded-2xl px-4 py-3 text-xs leading-relaxed ${
+                            isStaff
+                              ? "bg-purple-600 text-white rounded-br-xs shadow-md"
+                              : "bg-zinc-800 border border-zinc-700/80 text-zinc-200 rounded-bl-xs"
+                          }`}
+                        >
+                          {m.content && <p className="whitespace-pre-wrap">{m.content}</p>}
+
+                          {/* Image Attachments */}
+                          {m.attachments && m.attachments.length > 0 && (
+                            <div className={`${m.content ? "mt-2.5" : ""} space-y-2`}>
+                              {m.attachments.map((att: any) => (
+                                <div
+                                  key={att.id}
+                                  className="overflow-hidden rounded-xl border border-zinc-700/60 bg-zinc-950/80 shadow-md max-w-sm"
+                                >
+                                  {att.isPurged ? (
+                                    <div className="p-2.5 text-[11px] text-zinc-400 italic flex items-center gap-2 bg-zinc-900/90">
+                                      <Clock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                                      <span>[Image purged after 5h per retention policy]</span>
+                                    </div>
+                                  ) : (
+                                    <div
+                                      className="group relative cursor-pointer"
+                                      onClick={() =>
+                                        setEnlargedImage({
+                                          src: `/api/support/attachments/${att.id}`,
+                                          title: att.originalName,
+                                        })
+                                      }
+                                    >
+                                      <img
+                                        src={`/api/support/attachments/${att.id}`}
+                                        alt={att.originalName}
+                                        className="max-h-60 w-full object-contain hover:opacity-90 transition-opacity bg-black/40"
+                                        loading="lazy"
+                                      />
+                                      <div className="px-2.5 py-1.5 flex items-center justify-between text-[10px] text-zinc-300 bg-zinc-950/90 border-t border-zinc-800">
+                                        <span className="truncate max-w-[180px] font-mono">{att.originalName}</span>
+                                        <span className="font-mono text-zinc-500">
+                                          {(att.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB
+                                        </span>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* Pending Attachment Chips */}
+              {pendingAttachments.length > 0 && (
+                <div className="px-4 py-2 bg-zinc-900/90 border-t border-zinc-800 flex flex-wrap gap-2 shrink-0">
+                  {pendingAttachments.map((att) => (
+                    <div
+                      key={att.id}
+                      className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-xs text-zinc-200"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5 text-purple-400" />
+                      <span className="font-mono text-[11px] truncate max-w-[160px]">{att.originalName}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePendingAttachment(att.id)}
+                        className="text-zinc-400 hover:text-rose-400 cursor-pointer ml-1"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Bottom Reply Composer */}
+              <div className="p-3.5 border-t border-zinc-800 bg-zinc-950 shrink-0 space-y-2.5">
+                {/* Segmented Mode Selector: Public Reply vs Internal Note */}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-1 bg-zinc-900 border border-zinc-800 p-0.5 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setReplyMode("PUBLIC")}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                        replyMode === "PUBLIC"
+                          ? "bg-purple-600 text-white shadow-sm shadow-purple-900/30"
+                          : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Public Reply</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReplyMode("INTERNAL")}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                        replyMode === "INTERNAL"
+                          ? "bg-amber-600 text-white shadow-sm shadow-amber-900/30"
+                          : "text-zinc-400 hover:text-amber-400"
+                      }`}
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Internal Note</span>
+                    </button>
+                  </div>
+
+                  {/* Status On Send Dropdown */}
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <span className="text-zinc-500 text-[11px] hidden sm:inline">On Send:</span>
+                    <select
+                      value={nextStatusOnSend}
+                      onChange={(e) => setNextStatusOnSend(e.target.value)}
+                      className="px-2.5 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 focus:outline-none focus:border-purple-500"
+                    >
+                      <option value="DEFAULT">
+                        {replyMode === "PUBLIC" ? "Waiting on Student" : "Keep Current Status"}
+                      </option>
+                      <option value="WAITING_FOR_SUPPORT">Waiting on Staff</option>
+                      <option value="IN_PROGRESS">In Progress</option>
+                      <option value="RESOLVED">Mark Resolved</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Internal Note Banner Warning */}
+                {replyMode === "INTERNAL" && (
+                  <div className="px-3 py-1.5 bg-amber-950/30 border border-amber-800/40 rounded-lg flex items-center gap-2 text-[11px] text-amber-300">
+                    <Lock className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                    <span>Internal Note: Private to platform staff. Never visible to students or sent via email.</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleSendReply} className="flex items-end gap-2">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingAttachment}
+                    className="p-2.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-zinc-800 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                    title="Attach Image (Max 5 MB - JPG, PNG, WEBP)"
+                  >
+                    {uploadingAttachment ? (
+                      <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
+                    ) : (
+                      <Paperclip className="w-4 h-4" />
+                    )}
+                  </button>
+
+                  <textarea
+                    rows={2}
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    placeholder={
+                      replyMode === "PUBLIC"
+                        ? "Write official reply to student..."
+                        : "Write staff-only internal note..."
+                    }
+                    className={`flex-1 p-2.5 bg-zinc-900 border rounded-xl text-white text-xs focus:outline-none focus:ring-1 resize-none placeholder-zinc-500 ${
+                      replyMode === "INTERNAL"
+                        ? "border-amber-800/60 focus:border-amber-500 focus:ring-amber-500 bg-amber-950/10"
+                        : "border-zinc-800 focus:border-purple-500 focus:ring-purple-500"
+                    }`}
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={sendingReply || (!replyText.trim() && pendingAttachments.length === 0)}
+                    className={`px-4 py-2.5 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-lg flex items-center gap-1.5 transition-colors shrink-0 ${
+                      replyMode === "INTERNAL"
+                        ? "bg-amber-600 hover:bg-amber-500 shadow-amber-900/30"
+                        : "bg-purple-600 hover:bg-purple-500 shadow-purple-900/30"
+                    }`}
+                  >
+                    {sendingReply ? (
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    ) : replyMode === "INTERNAL" ? (
+                      <Lock className="w-3.5 h-3.5" />
+                    ) : (
+                      <Send className="w-3.5 h-3.5" />
+                    )}
+                    <span>{replyMode === "INTERNAL" ? "Post Note" : "Send Reply"}</span>
+                  </button>
+                </form>
+              </div>
+            </>
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-zinc-500">
+              <LifeBuoy className="w-12 h-12 text-zinc-700 mb-3" />
+              <div className="font-semibold text-zinc-400 text-sm">No ticket selected</div>
+              <p className="text-xs text-zinc-600 max-w-sm mt-1">
+                Choose a ticket from the queue on the left to inspect conversation history, view student details, and take action.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* COLUMN 3: CONTEXT & ACTION PANEL */}
+        <div
+          className={`${
+            mobileView === "CONTEXT" ? "flex" : "hidden lg:flex"
+          } w-full lg:w-80 xl:w-96 flex-col bg-zinc-950 shrink-0 overflow-y-auto p-4 space-y-5`}
+        >
+          {selectedTicketId && selectedTicket ? (
+            <>
+              {/* Mobile Back to Thread */}
+              <button
+                onClick={() => setMobileView("THREAD")}
+                className="lg:hidden flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white pb-2 border-b border-zinc-800"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Back to Conversation</span>
+              </button>
+
+              {/* Student Summary Card */}
+              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
+                    Student Details
+                  </span>
+                  <a
+                    href={`/admin/users/${selectedTicket.user?.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] text-purple-400 hover:text-purple-300 flex items-center gap-1 font-medium"
+                  >
+                    <span>Profile</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center font-bold text-zinc-300 text-sm">
+                    {selectedTicket.user?.name ? selectedTicket.user.name.slice(0, 2).toUpperCase() : "ST"}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-semibold text-xs text-white truncate">
+                      {selectedTicket.user?.name || "Student"}
+                    </div>
+                    <div className="text-[11px] text-zinc-500 truncate">{selectedTicket.user?.email}</div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-800/80 text-xs">
+                  <div className="bg-zinc-950/80 p-2 rounded-xl">
+                    <span className="text-[10px] text-zinc-500 block">Active Tier</span>
+                    <span className="font-semibold text-purple-300 text-xs">
+                      {activeSelected?.user?.tierName || "None (Student)"}
+                    </span>
+                  </div>
+
+                  <div className="bg-zinc-950/80 p-2 rounded-xl">
+                    <span className="text-[10px] text-zinc-500 block">Enrolled Courses</span>
+                    <span className="font-semibold text-zinc-200 text-xs">
+                      {activeSelected?.user?.enrollmentsCount || 0}
+                    </span>
+                  </div>
+
+                  {permissions.canViewFinancialContext && activeSelected?.user?.walletBalance !== null && (
+                    <div className="bg-zinc-950/80 p-2 rounded-xl col-span-2 flex items-center justify-between">
+                      <span className="text-[10px] text-zinc-500">Wallet Balance</span>
+                      <span className="font-semibold text-emerald-400 text-xs">
+                        ${Number(activeSelected.user.walletBalance).toFixed(2)} {activeSelected.user.walletCurrency || "USD"}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Linked Course Card */}
+              {activeSelected?.course && (
+                <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 space-y-2">
+                  <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block">
+                    Linked Course
+                  </span>
+                  <div className="text-xs font-semibold text-white">
+                    {activeSelected.course.title}
+                  </div>
+                  <a
+                    href={`/admin/courses?courseId=${activeSelected.course.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs text-purple-400 hover:text-purple-300 pt-1"
+                  >
+                    <span>Open in Course Builder</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              )}
+
+              {/* Staff Assignment & Actions */}
+              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 space-y-3.5">
+                <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block">
+                  Assignment & Routing
+                </span>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] text-zinc-400 block font-medium">Assigned Staff</label>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white">
+                      {selectedTicket.assignedStaff ? (
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold">{selectedTicket.assignedStaff.name || selectedTicket.assignedStaff.email}</span>
+                          <span className="text-[10px] text-zinc-500">{selectedTicket.assignedStaff.role.replace(/_/g, " ")}</span>
+                        </div>
+                      ) : (
+                        <span className="text-amber-400 font-semibold italic">Unassigned</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Claim / Take Over / Transfer / Escalate Actions */}
+                <div className="space-y-2 pt-1">
+                  {!selectedTicket.assignedStaff ? (
+                    <button
+                      onClick={() => handleClaimTicket(selectedTicket.id)}
+                      className="w-full py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-purple-900/30 transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>Claim Ticket (Assign to Me)</span>
+                    </button>
+                  ) : selectedTicket.assignedStaff.id !== currentUserId ? (
+                    <button
+                      onClick={() => setTakeOverConfirmOpen(true)}
+                      className="w-full py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <UserCheck className="w-3.5 h-3.5 text-purple-400" />
+                      <span>Take Over Ticket</span>
+                    </button>
+                  ) : (
+                    <div className="p-2 rounded-lg bg-emerald-950/30 border border-emerald-800/40 text-[11px] text-emerald-300 text-center font-medium">
+                      Assigned to you
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() => setTransferModalOpen(true)}
+                      className="py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1"
+                    >
+                      <ArrowRight className="w-3 h-3 text-cyan-400" />
+                      <span>Transfer</span>
+                    </button>
+
+                    <button
+                      onClick={() => setEscalateModalOpen(true)}
+                      className="py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1"
+                    >
+                      <ShieldAlert className="w-3 h-3 text-red-400" />
+                      <span>Escalate</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Priority & Status Quick Controls */}
+              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 space-y-3.5">
+                <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block">
+                  Ticket Lifecycle
+                </span>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] text-zinc-400 block font-medium">Priority Level</label>
+                  <select
+                    value={selectedTicket.priority}
+                    onChange={(e) => handleUpdatePriority(selectedTicket.id, e.target.value)}
+                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-purple-500"
+                  >
+                    <option value="LOW">Low</option>
+                    <option value="NORMAL">Normal</option>
+                    <option value="HIGH">High</option>
+                    <option value="URGENT">Urgent (Red Alert)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] text-zinc-400 block font-medium">Status Workflow</label>
+                  <select
+                    value={selectedTicket.status}
+                    onChange={(e) => handleUpdateStatus(selectedTicket.id, e.target.value)}
+                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-purple-500"
+                  >
+                    <option value="OPEN">Open</option>
+                    <option value="IN_PROGRESS">In Progress</option>
+                    <option value="WAITING_FOR_USER">Waiting on Student</option>
+                    <option value="WAITING_FOR_SUPPORT">Waiting on Staff</option>
+                    <option value="RESOLVED">Resolved (Purge in 5h)</option>
+                    <option value="CLOSED">Closed</option>
+                  </select>
+                </div>
+
+                <div className="pt-2 flex flex-col gap-2">
+                  {selectedTicket.status !== "RESOLVED" && selectedTicket.status !== "CLOSED" ? (
+                    <button
+                      onClick={() => handleUpdateStatus(selectedTicket.id, "RESOLVED")}
+                      className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-emerald-900/30 transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Mark Resolved</span>
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleUpdateStatus(selectedTicket.id, "WAITING_FOR_SUPPORT")}
+                      className="w-full py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-amber-900/30 transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Reopen Ticket</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="text-center text-xs text-zinc-500 py-12">
+              Select a ticket to view metadata and controls.
+            </div>
+          )}
         </div>
       </div>
 
-      {/* THREAD DRAWER / MODAL */}
-      {selectedTicketId && (
+      {/* MODAL: TAKE OVER CONFIRMATION */}
+      <ConfirmDialog
+        isOpen={takeOverConfirmOpen}
+        onClose={() => setTakeOverConfirmOpen(false)}
+        onConfirm={handleConfirmTakeOver}
+        title="Take Over Support Ticket"
+        description={`This ticket is currently assigned to ${
+          selectedTicket?.assignedStaff?.name || selectedTicket?.assignedStaff?.email || "another staff member"
+        }. Are you sure you want to take over ownership and assign it to yourself?`}
+        confirmLabel="Take Over Ticket"
+        isDestructive={false}
+      />
+
+      {/* MODAL: TRANSFER TICKET */}
+      {transferModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl h-[85vh] flex flex-col overflow-hidden">
-            {/* Thread Header */}
-            <div className="p-4 border-b border-zinc-800 bg-zinc-950/80 flex items-center justify-between gap-4">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                    <LifeBuoy className="w-4 h-4 text-purple-400" />
-                    {selectedTicket?.subject || "Support Thread"}
-                  </h2>
-                  {selectedTicket?.category === "ACCOUNT_REGION" ? (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                      Account / Regional Pricing
-                    </span>
-                  ) : selectedTicket?.category && selectedTicket?.category !== "OTHER" ? (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-zinc-800 text-zinc-400">
-                      {CATEGORY_LABELS[selectedTicket.category] || selectedTicket.category}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="text-xs text-zinc-400 mt-0.5">
-                  Student:{" "}
-                  <span className="text-zinc-200 font-semibold">
-                    {selectedTicket?.user?.name || selectedTicket?.user?.email}
-                  </span>{" "}
-                  ({selectedTicket?.user?.email})
-                </div>
-              </div>
-              <button
-                onClick={() => setSelectedTicketId(null)}
-                className="text-zinc-500 hover:text-white"
-              >
+          <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+              <h2 className="text-base font-bold text-white flex items-center gap-2">
+                <ArrowRight className="w-4 h-4 text-cyan-400" />
+                Transfer Support Ticket
+              </h2>
+              <button onClick={() => setTransferModalOpen(false)} className="text-zinc-500 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Account / Regional Pricing Quick Action Banner */}
-            {selectedTicket?.category === "ACCOUNT_REGION" && (
-              <div className="px-6 py-2.5 bg-amber-950/30 border-b border-amber-800/40 flex items-center justify-between gap-4 text-xs text-amber-200">
-                <div className="flex items-center gap-2">
-                  <Globe className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span>
-                    <strong>Regional Pricing Request:</strong> Student is requesting a commerce region change. Verify their request, then manage region on their User Profile.
-                  </span>
-                </div>
-                <a
-                  href={`/admin/users/${selectedTicket.user.id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white font-medium text-xs rounded-lg transition-colors shrink-0"
+            <form onSubmit={handleExecuteTransfer} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  Select Target Staff Member
+                </label>
+                <select
+                  required
+                  value={transferStaffId}
+                  onChange={(e) => setTransferStaffId(e.target.value)}
+                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-cyan-500"
                 >
-                  Manage User Region
-                </a>
+                  <option value="">Choose a staff specialist...</option>
+                  {staffMembers.map((sm) => (
+                    <option key={sm.id} value={sm.id}>
+                      {sm.name || sm.email} ({sm.role.replace(/_/g, " ")}) — {sm.activeTicketsCount || 0} active tickets
+                    </option>
+                  ))}
+                </select>
               </div>
-            )}
 
-            {/* Conversation History */}
-            <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
-              {loadingThread ? (
-                <div className="h-full flex items-center justify-center text-xs text-zinc-500 gap-2">
-                  <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
-                  <span>Loading messages...</span>
-                </div>
-              ) : selectedTicket?.messages?.length === 0 ? (
-                <div className="text-center text-xs text-zinc-500 py-8">
-                  No messages recorded in this conversation yet.
-                </div>
-              ) : (
-                selectedTicket?.messages?.map((m: any) => {
-                  const isStaff = m.senderRole === "STAFF";
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  Handoff Note (Recorded as Internal Note)
+                </label>
+                <textarea
+                  rows={3}
+                  value={transferHandoffNote}
+                  onChange={(e) => setTransferHandoffNote(e.target.value)}
+                  placeholder="Explain why you are transferring this ticket and what steps are needed..."
+                  className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-cyan-500 resize-none placeholder-zinc-600"
+                />
+              </div>
 
-                  return (
-                    <div
-                      key={m.id}
-                      className={`flex flex-col ${isStaff ? "items-end" : "items-start"}`}
-                    >
-                      <div className="flex items-center gap-1.5 mb-1 px-1">
-                        {isStaff && <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />}
-                        <span className="text-[11px] font-semibold text-zinc-400">
-                          {isStaff ? "Staff Reply" : selectedTicket?.user?.name || "Student"}
-                        </span>
-                        <span className="text-[10px] text-zinc-600">
-                          {new Date(m.createdAt).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </span>
-                      </div>
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setTransferModalOpen(false)}
+                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={transferring || !transferStaffId}
+                  className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-lg shadow-cyan-900/30 flex items-center gap-1.5"
+                >
+                  {transferring && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Transfer Ticket</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
-                      <div
-                        className={`max-w-xl rounded-2xl px-4 py-3 text-xs leading-relaxed ${
-                          isStaff
-                            ? "bg-purple-600 text-white rounded-br-xs"
-                            : "bg-zinc-800 border border-zinc-700 text-zinc-200 rounded-bl-xs"
-                        }`}
-                      >
-                        {m.content && <p className="whitespace-pre-wrap">{m.content}</p>}
-
-                        {/* Support Image Attachments */}
-                        {m.attachments && m.attachments.length > 0 && (
-                          <div className={`${m.content ? "mt-2.5" : ""} space-y-2`}>
-                            {m.attachments.map((att: any) => (
-                              <div
-                                key={att.id}
-                                className="overflow-hidden rounded-xl border border-zinc-700/60 bg-zinc-950/80 shadow-md max-w-sm"
-                              >
-                                {att.isPurged ? (
-                                  <div className="p-2.5 text-[11px] text-zinc-400 italic flex items-center gap-2 bg-zinc-900/90">
-                                    <Clock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                                    <span>[Image purged after 5h per retention policy]</span>
-                                  </div>
-                                ) : (
-                                  <div
-                                    className="group relative cursor-pointer"
-                                    onClick={() =>
-                                      setEnlargedImage({
-                                        src: `/api/support/attachments/${att.id}`,
-                                        title: att.originalName,
-                                      })
-                                    }
-                                  >
-                                    <img
-                                      src={`/api/support/attachments/${att.id}`}
-                                      alt={att.originalName}
-                                      className="max-h-60 w-full object-contain hover:opacity-90 transition-opacity bg-black/40"
-                                      loading="lazy"
-                                    />
-                                    <div className="px-2.5 py-1.5 flex items-center justify-between text-[10px] text-zinc-300 bg-zinc-950/90 border-t border-zinc-800">
-                                      <span className="truncate max-w-[180px] font-mono">{att.originalName}</span>
-                                      <span className="font-mono text-zinc-500">
-                                        {(att.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB
-                                      </span>
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-              <div ref={messagesEndRef} />
+      {/* MODAL: ESCALATE TICKET */}
+      {escalateModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+              <h2 className="text-base font-bold text-white flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-purple-400" />
+                Escalate to Specialist
+              </h2>
+              <button onClick={() => setEscalateModalOpen(false)} className="text-zinc-500 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            {/* Pending Attachment Chips Preview */}
-            {pendingAttachments.length > 0 && (
-              <div className="px-4 py-2 bg-zinc-900/90 border-t border-zinc-800 flex flex-wrap gap-2">
-                {pendingAttachments.map((att) => (
-                  <div
-                    key={att.id}
-                    className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-xs text-zinc-200"
-                  >
-                    <ImageIcon className="w-3.5 h-3.5 text-purple-400" />
-                    <span className="font-mono text-[11px] truncate max-w-[160px]">{att.originalName}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemovePendingAttachment(att.id)}
-                      className="text-zinc-400 hover:text-rose-400 cursor-pointer ml-1"
-                      title="Remove attachment"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <div className="p-3 rounded-xl bg-purple-950/30 border border-purple-800/40 text-xs text-purple-300 leading-relaxed">
+              This request requires a specialist capability that your current access does not include. Routing is determined by authoritative effective permissions.
+            </div>
 
-            {/* Reply Input */}
-            <form
-              onSubmit={handleSendStaffReply}
-              className="p-3 border-t border-zinc-800 bg-zinc-950 flex items-center gap-2"
-            >
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileUpload}
-                accept="image/jpeg,image/png,image/webp"
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploadingAttachment}
-                className="p-2.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-zinc-800 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-                title="Attach Image (Max 5 MB - JPG, PNG, WEBP)"
-              >
-                {uploadingAttachment ? (
-                  <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
-                ) : (
-                  <Paperclip className="w-4 h-4" />
-                )}
-              </button>
-              <input
-                type="text"
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
-                placeholder="Write official staff reply..."
-                className="flex-1 px-4 py-2.5 bg-zinc-900 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-500"
-              />
-              <button
-                type="submit"
-                disabled={sendingReply || (!replyText.trim() && pendingAttachments.length === 0)}
-                className="px-4 py-2.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-lg shadow-purple-900/30 flex items-center gap-1.5 transition-colors shrink-0"
-              >
-                {sendingReply ? (
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Send className="w-3.5 h-3.5" />
-                )}
-                <span>Reply</span>
-              </button>
+            <form onSubmit={handleExecuteEscalate} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  Required Specialist Capability
+                </label>
+                <select
+                  value={escalateRequiredCapability}
+                  onChange={(e) => {
+                    setEscalateRequiredCapability(e.target.value);
+                    setEscalateStaffId("");
+                  }}
+                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                >
+                  <option value="">Any Specialist / Senior Pool</option>
+                  <option value="courses.manage">Curriculum & Course Management (courses.manage)</option>
+                  <option value="payments.verify">Financial Ledger & Invoices (payments.verify)</option>
+                  <option value="wallet.adjust">Wallet Adjustments & Balances (wallet.adjust)</option>
+                  <option value="subscriptions.manage">Membership & Tier Grants (subscriptions.manage)</option>
+                  <option value="users.suspend">Account Status & Suspensions (users.suspend)</option>
+                  <option value="security.manage">Device & Session Eviction (security.manage)</option>
+                  <option value="settings.manage">Platform Settings & Config (settings.manage)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  Eligible Specialist {escalateRequiredCapability ? `(Filtered by capability)` : `(All Active Staff)`}
+                </label>
+                <select
+                  value={escalateStaffId}
+                  onChange={(e) => setEscalateStaffId(e.target.value)}
+                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                >
+                  <option value="">Unassigned Specialist Pool</option>
+                  {staffMembers
+                    .filter(
+                      (sm) =>
+                        !escalateRequiredCapability ||
+                        sm.role === "SUPER_ADMIN" ||
+                        sm.permissions?.includes(escalateRequiredCapability)
+                    )
+                    .map((sm) => (
+                      <option key={sm.id} value={sm.id}>
+                        {sm.name || sm.email} ({sm.role.replace(/_/g, " ")}) — {sm.activeTicketsCount || 0} active tickets
+                      </option>
+                    ))}
+                </select>
+                {escalateRequiredCapability &&
+                  !staffMembers.some(
+                    (sm) =>
+                      sm.role === "SUPER_ADMIN" ||
+                      sm.permissions?.includes(escalateRequiredCapability)
+                  ) && (
+                    <span className="text-[10px] text-amber-400 block mt-1">
+                      No non-owner staff member currently holds the effective permission for this capability.
+                    </span>
+                  )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Ticket Priority
+                  </label>
+                  <select
+                    value={escalatePriority}
+                    onChange={(e) => setEscalatePriority(e.target.value)}
+                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                  >
+                    <option value="LOW">Low</option>
+                    <option value="NORMAL">Normal (Default)</option>
+                    <option value="HIGH">High</option>
+                    <option value="URGENT">Urgent (Time-Sensitive)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Category (Optional)
+                  </label>
+                  <select
+                    value={escalateCategory}
+                    onChange={(e) => setEscalateCategory(e.target.value)}
+                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                  >
+                    <option value="">Preserve Current Category</option>
+                    <option value="TECHNICAL">Technical</option>
+                    <option value="PAYMENT">Payment</option>
+                    <option value="WALLET">Wallet</option>
+                    <option value="ACCOUNT">Account</option>
+                    <option value="SUBSCRIPTION">Subscription</option>
+                    <option value="COURSE_VIDEO">Course Video</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  Escalation Reason & Handoff Note *
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  value={escalateReason}
+                  onChange={(e) => setEscalateReason(e.target.value)}
+                  placeholder="Explain why this request requires specialist handling and what specific action is needed..."
+                  className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 resize-none placeholder-zinc-600"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEscalateModalOpen(false)}
+                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={escalating || !escalateReason.trim()}
+                  className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-lg shadow-purple-900/30 flex items-center gap-1.5"
+                >
+                  {escalating && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Escalate to Specialist</span>
+                </button>
+              </div>
             </form>
           </div>
         </div>

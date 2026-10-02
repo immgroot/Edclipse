@@ -10,6 +10,11 @@ import {
   AlertCircle,
   ExternalLink,
   Check,
+  LifeBuoy,
+  UserCheck,
+  ShieldAlert,
+  ShieldCheck,
+  GraduationCap,
 } from "lucide-react";
 
 interface NotificationItem {
@@ -102,6 +107,20 @@ export function NotificationCenter() {
 
   const getIcon = (type: string) => {
     switch (type) {
+      case "SUPPORT":
+      case "TICKET":
+      case "TICKET_REPLY":
+        return <LifeBuoy className="w-4 h-4 text-cyan-400" />;
+      case "ASSIGNMENT":
+      case "TICKET_ASSIGNED":
+        return <UserCheck className="w-4 h-4 text-emerald-400" />;
+      case "ESCALATION":
+      case "TICKET_ESCALATED":
+        return <ShieldAlert className="w-4 h-4 text-rose-400" />;
+      case "SECURITY":
+        return <ShieldCheck className="w-4 h-4 text-amber-400" />;
+      case "ENROLLMENT":
+        return <GraduationCap className="w-4 h-4 text-purple-400" />;
       case "PROMOTION":
         return <Sparkles className="w-4 h-4 text-amber-400" />;
       case "ACCOUNT":
