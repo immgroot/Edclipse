@@ -66,6 +66,14 @@ interface PermissionItem {
   ownerOnly?: boolean;
 }
 
+const ROLE_HUMAN_LABELS: Record<string, string> = {
+  SUPER_ADMIN: "Owner / Super Administrator",
+  PLATFORM_ADMIN: "Platform Administrator",
+  BILLING_ADMIN: "Billing Administrator",
+  SUPPORT_AGENT: "Support Agent",
+  STUDENT: "Student",
+};
+
 export default function PlatformTeamPage() {
   const [activeTab, setActiveTab] = useState<"staff" | "roles" | "invites">("staff");
   const [loading, setLoading] = useState(true);
@@ -478,7 +486,7 @@ export default function PlatformTeamPage() {
                         <span
                           className={`inline-block px-2.5 py-1 rounded-md text-[11px] font-semibold border ${roleBadgeColor}`}
                         >
-                          {member.role.replace(/_/g, " ")}
+                          {ROLE_HUMAN_LABELS[member.role] || member.role.replace(/_/g, " ")}
                         </span>
                       </td>
                       <td className="px-5 py-4">
@@ -775,7 +783,7 @@ export default function PlatformTeamPage() {
                         <td className="px-5 py-3.5 font-semibold text-white">{inv.email}</td>
                         <td className="px-5 py-3.5">
                           <span className="px-2.5 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/30 text-[11px] font-semibold">
-                            {inv.role.replace(/_/g, " ")}
+                            {ROLE_HUMAN_LABELS[inv.role] || inv.role.replace(/_/g, " ")}
                           </span>
                         </td>
                         <td className="px-5 py-3.5">
@@ -864,9 +872,9 @@ export default function PlatformTeamPage() {
                   onChange={(e) => setInviteRole(e.target.value)}
                   className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
                 >
-                  <option value="SUPPORT_AGENT">SUPPORT_AGENT (Customer support & tickets)</option>
-                  <option value="BILLING_ADMIN">BILLING_ADMIN (Wallet, ledger & manual top-ups)</option>
-                  <option value="PLATFORM_ADMIN">PLATFORM_ADMIN (Course management & content)</option>
+                  <option value="SUPPORT_AGENT">Support Agent (Customer support & tickets)</option>
+                  <option value="BILLING_ADMIN">Billing Administrator (Wallet, ledger & manual top-ups)</option>
+                  <option value="PLATFORM_ADMIN">Platform Administrator (Course management & content)</option>
                 </select>
                 <p className="text-[11px] text-zinc-500 mt-1">
                   Note: Super Admin cannot be created or invited.
@@ -907,7 +915,7 @@ export default function PlatformTeamPage() {
                   Individual Staff Overrides: {overrideModalUser.name || overrideModalUser.email}
                 </h2>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Role: <span className="text-purple-300 font-semibold">{overrideModalUser.role}</span>.
+                  Role: <span className="text-purple-300 font-semibold">{ROLE_HUMAN_LABELS[overrideModalUser.role] || overrideModalUser.role}</span>.
                   Explicit overrides take precedence over role defaults.
                 </p>
               </div>
@@ -1195,7 +1203,7 @@ export default function PlatformTeamPage() {
             onClose={() => setResetAllConfirmOpen(false)}
             onConfirm={handleResetAllOverrides}
             title="Reset All Overrides"
-            description={`Are you sure you want to reset all individual permission overrides for ${overrideModalUser.name || overrideModalUser.email}? They will immediately revert to the default permissions for the ${overrideModalUser.role} role.`}
+            description={`Are you sure you want to reset all individual permission overrides for ${overrideModalUser.name || overrideModalUser.email}? They will immediately revert to the default permissions for the ${ROLE_HUMAN_LABELS[overrideModalUser.role] || overrideModalUser.role} role.`}
             confirmLabel="Reset All to Defaults"
             isDestructive={true}
             isLoading={resettingAll}

@@ -110,6 +110,7 @@ model User {
   courseReviews          CourseReview[]
   recentlyViewed         RecentlyViewedCourse[]
   wishlistItems          CourseWishlist[]
+  walletEras             WalletEra[]
 }
 
 model Course {
@@ -361,12 +362,15 @@ model Payment {
   subscriptionPeriods   SubscriptionPeriod[]
   referrals             Referral[]
   walletTransactions    WalletTransaction[]
+  walletEraId           String?
+  walletEra             WalletEra?           @relation(fields: [walletEraId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([status])
   @@index([purpose])
   @@index([orderNumber])
   @@index([isBinned])
+  @@index([walletEraId])
 }
 
 model WalletTransaction {
@@ -383,6 +387,8 @@ model WalletTransaction {
   payment            Payment?  @relation(fields: [paymentId], references: [id], onDelete: SetNull)
   description        String?
   createdByAdminId   String?
+  walletEraId        String?
+  walletEra          WalletEra? @relation(fields: [walletEraId], references: [id], onDelete: SetNull)
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -390,6 +396,30 @@ model WalletTransaction {
   @@index([type])
   @@index([status])
   @@index([createdAt])
+  @@index([walletEraId])
+}
+
+model WalletEra {
+  id                  String              @id @default(cuid())
+  userId              String
+  user                User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eraNumber           Int                 @default(1)
+  region              String              // "PK", "IN", "GLOBAL"
+  currency            String              // "PKR", "INR", "USD"
+  openedAt            DateTime            @default(now())
+  closedAt            DateTime?
+  closingBalanceMinor Int?                @default(0)
+  reason              String?
+  adminId             String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  transactions        WalletTransaction[]
+  payments            Payment[]
+
+  @@unique([userId, eraNumber])
+  @@index([userId])
+  @@index([userId, eraNumber])
 }
 
 model AuditLog {
@@ -777,6 +807,8 @@ model SupportConversation {
   relatedCourseId   String?
   resolvedAt        DateTime?
   resolvedByStaffId String?
+  lastStudentReadAt DateTime?
+  lastStaffReadAt   DateTime?
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
 

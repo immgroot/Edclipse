@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser, checkMembershipActive } from "@/lib/auth-server";
-import { getUserWalletBalance, getUserWalletTransactions } from "@/lib/wallet";
+import { getUserWalletBalance, getUserWalletTransactions, getOrCreateActiveWalletEra } from "@/lib/wallet";
 import { formatMoney } from "@/lib/payments/regional";
 
 import { requireFeature } from "@/lib/features/service";
@@ -18,14 +18,27 @@ export async function GET() {
     return NextResponse.json({ error: error || "Unauthorized" }, { status });
   }
 
-  const [balance, transactions, topups, siteSetting] = await Promise.all([
+  // Authoritative active era resolution (self-healing)
+  const activeEra = await getOrCreateActiveWalletEra(user.id, prisma);
+
+  const topupWhere: any = {
+    userId: user.id,
+    purpose: "WALLET_TOP_UP",
+  };
+
+  if (activeEra) {
+    if (activeEra.eraNumber > 1) {
+      topupWhere.walletEraId = activeEra.id;
+    } else {
+      topupWhere.OR = [{ walletEraId: activeEra.id }, { walletEraId: null, currency: user.walletCurrency }];
+    }
+  }
+
+  const [balance, transactions, topups, eras, siteSetting] = await Promise.all([
     getUserWalletBalance(user.id),
-    getUserWalletTransactions(user.id, 50),
+    getUserWalletTransactions(user.id, 50, activeEra ? { eraId: activeEra.id } : undefined),
     prisma.payment.findMany({
-      where: {
-        userId: user.id,
-        purpose: "WALLET_TOP_UP",
-      },
+      where: topupWhere,
       orderBy: { createdAt: "desc" },
       take: 20,
       select: {
@@ -38,6 +51,19 @@ export async function GET() {
         rejectionReason: true,
         createdAt: true,
         verifiedAt: true,
+      },
+    }),
+    prisma.walletEra.findMany({
+      where: { userId: user.id },
+      orderBy: { eraNumber: "desc" },
+      select: {
+        id: true,
+        eraNumber: true,
+        region: true,
+        currency: true,
+        openedAt: true,
+        closedAt: true,
+        closingBalanceMinor: true,
       },
     }),
     prisma.siteSetting.findUnique({
@@ -58,6 +84,8 @@ export async function GET() {
     hasActiveMembership: membership.isActive,
     isUnlimited: membership.isUnlimited,
     daysRemaining: membership.daysRemaining,
+    currentEra: activeEra || null,
+    eras,
     transactions,
     pendingTopup: pendingTopup
       ? {

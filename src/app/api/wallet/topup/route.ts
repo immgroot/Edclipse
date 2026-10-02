@@ -89,89 +89,87 @@ export async function POST(req: Request) {
       );
     }
 
-    // Resolve user's authoritative regional currency
-    const userCurrency =
-      (user as any).walletCurrency ||
-      ((user as any).pricingRegion === "PK" ? "PKR" : (user as any).pricingRegion === "IN" ? "INR" : "USD");
+    // Execute top-up request creation inside an atomic database transaction with exclusive row-level locking
+    const payment = await prisma.$transaction(async (tx) => {
+      // 1. Acquire exclusive PostgreSQL row-level lock on the target User row
+      // Cooperates with region-change transaction to serialize financial operations and prevent cross-currency races
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
 
-    let minMinor = 500;
-    let maxMinor = 100000;
-    let minFormatted = "$5.00";
-    let maxFormatted = "$1,000.00";
+      // 2. Read fresh authoritative regional currency under lock
+      const freshUser = await tx.user.findUnique({
+        where: { id: user.id },
+        select: { pricingRegion: true, walletCurrency: true },
+      });
 
-    if (userCurrency === "PKR") {
-      minMinor = 50000; // Rs 500
-      maxMinor = 20000000; // Rs 200,000
-      minFormatted = "Rs 500";
-      maxFormatted = "Rs 200,000";
-    } else if (userCurrency === "INR") {
-      minMinor = 20000; // ₹200
-      maxMinor = 10000000; // ₹100,000
-      minFormatted = "₹200";
-      maxFormatted = "₹100,000";
-    }
+      const effectiveCurrency =
+        freshUser?.walletCurrency ||
+        (freshUser?.pricingRegion === "PK" ? "PKR" : freshUser?.pricingRegion === "IN" ? "INR" : "USD");
+      const effectiveRegion = freshUser?.pricingRegion || "GLOBAL";
 
-    if (isNaN(amountMinor) || amountMinor < minMinor) {
-      return NextResponse.json(
-        { error: `Minimum wallet top-up amount is ${minFormatted}.` },
-        { status: 400 }
-      );
-    }
+      // Re-verify bounds under lock
+      let minMinor = 500;
+      let maxMinor = 100000;
+      let minFormatted = "$5.00";
+      let maxFormatted = "$1,000.00";
 
-    if (amountMinor > maxMinor) {
-      return NextResponse.json(
-        { error: `Maximum single wallet top-up amount is ${maxFormatted}.` },
-        { status: 400 }
-      );
-    }
+      if (effectiveCurrency === "PKR") {
+        minMinor = 50000;
+        maxMinor = 20000000;
+        minFormatted = "Rs 500";
+        maxFormatted = "Rs 200,000";
+      } else if (effectiveCurrency === "INR") {
+        minMinor = 20000;
+        maxMinor = 10000000;
+        minFormatted = "₹200";
+        maxFormatted = "₹100,000";
+      }
 
-    // Invariant Check: Exactly ONE active pending top-up request per student
-    const existingPending = await prisma.payment.findFirst({
-      where: {
-        userId: user.id,
-        purpose: "WALLET_TOP_UP",
-        status: { in: ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"] },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+      if (isNaN(amountMinor) || amountMinor < minMinor) {
+        throw new Error(`Minimum wallet top-up amount is ${minFormatted}.`);
+      }
 
-    if (existingPending) {
-      return NextResponse.json(
-        {
-          error: "You already have an active pending wallet top-up request.",
-          code: "PENDING_TOPUP_EXISTS",
-          order: {
-            id: existingPending.id,
-            orderNumber: existingPending.orderNumber,
-            amountMinor: existingPending.amountMinor,
-            amountFormatted: formatMoney({ amountMinor: existingPending.amountMinor, currency: existingPending.currency, showFree: false }),
-            currency: existingPending.currency,
-            status: existingPending.status,
-            createdAt: existingPending.createdAt,
-          },
+      if (amountMinor > maxMinor) {
+        throw new Error(`Maximum single wallet top-up amount is ${maxFormatted}.`);
+      }
+
+      // 3. Invariant Check under lock: Exactly ONE active pending top-up request per student
+      const existingPending = await tx.payment.findFirst({
+        where: {
+          userId: user.id,
+          purpose: "WALLET_TOP_UP",
+          status: { in: ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"] },
         },
-        { status: 409 }
-      );
-    }
+        orderBy: { createdAt: "desc" },
+      });
 
+      if (existingPending) {
+        const err: any = new Error("You already have an active pending wallet top-up request.");
+        err.code = "PENDING_TOPUP_EXISTS";
+        err.existingPending = existingPending;
+        throw err;
+      }
 
-    // Generate human-readable public Order ID
-    const orderNumber = generateOrderNumber("EDC-TOP");
+      // Generate human-readable public Order ID
+      const orderNumber = generateOrderNumber("EDC-TOP");
 
-    // Create Payment record (AWAITING_PAYMENT, does NOT credit wallet)
-    const payment = await prisma.payment.create({
-      data: {
-        userId: user.id,
-        orderNumber,
-        amountMinor,
-        currency: userCurrency,
-        pricingRegion: (user as any).pricingRegion || "GLOBAL",
-        purpose: "WALLET_TOP_UP",
-        status: "AWAITING_PAYMENT",
-        paymentMethod: "EXTERNAL",
-        notes: `Manual Wallet Top-Up request for ${formatMoney({ amountMinor, currency: userCurrency, showFree: false })} (${orderNumber})`,
-      },
+      // 4. Create Payment record (AWAITING_PAYMENT, does NOT credit wallet)
+      return await tx.payment.create({
+        data: {
+          userId: user.id,
+          orderNumber,
+          amountMinor,
+          currency: effectiveCurrency,
+          pricingRegion: effectiveRegion,
+          purpose: "WALLET_TOP_UP",
+          status: "AWAITING_PAYMENT",
+          paymentMethod: "EXTERNAL",
+          notes: `Manual Wallet Top-Up request for ${formatMoney({ amountMinor, currency: effectiveCurrency, showFree: false })} (${orderNumber})`,
+        },
+      });
     });
+
+    const orderNumber = payment.orderNumber;
+    const userCurrency = payment.currency;
 
     // Student notification
     await prisma.notification.create({
@@ -206,8 +204,8 @@ export async function POST(req: Request) {
         id: payment.id,
         orderNumber,
         amountMinor,
-        amountFormatted: `$${(amountMinor / 100).toFixed(2)}`,
-        currency: "USD",
+        amountFormatted: formatMoney({ amountMinor, currency: userCurrency, showFree: false }),
+        currency: userCurrency,
         status: "AWAITING_PAYMENT",
         createdAt: payment.createdAt,
       },
@@ -215,7 +213,31 @@ export async function POST(req: Request) {
       paymentInstructions: siteSetting?.paymentInstructions || "Complete your external transfer and open an Edclipse Discord payment ticket.",
       paymentTicketInstructions: siteSetting?.paymentTicketInstructions || "Provide your Order ID and attach payment receipt in the Discord ticket.",
     });
-  } catch (err) {
+  } catch (err: any) {
+    if (err.code === "PENDING_TOPUP_EXISTS") {
+      const existing = err.existingPending;
+      return NextResponse.json(
+        {
+          error: "You already have an active pending wallet top-up request.",
+          code: "PENDING_TOPUP_EXISTS",
+          order: existing
+            ? {
+                id: existing.id,
+                orderNumber: existing.orderNumber,
+                amountMinor: existing.amountMinor,
+                amountFormatted: formatMoney({ amountMinor: existing.amountMinor, currency: existing.currency, showFree: false }),
+                currency: existing.currency,
+                status: existing.status,
+                createdAt: existing.createdAt,
+              }
+            : undefined,
+        },
+        { status: 409 }
+      );
+    }
+    if (err.message && (err.message.includes("Minimum wallet") || err.message.includes("Maximum single"))) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
     console.error("Wallet top-up request error:", err);
     return NextResponse.json(
       { error: "Failed to create wallet top-up request." },

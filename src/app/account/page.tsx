@@ -588,10 +588,10 @@ export default function AccountOverviewPage() {
               <span>Enrolled Courses ({enrolledCourses.length})</span>
             </h3>
             <Link
-              href="/"
-              className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1"
+              href="/my-learning/library"
+              className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1 font-semibold"
             >
-              <span>Explore All Courses</span>
+              <span>View Full Library</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -625,21 +625,18 @@ export default function AccountOverviewPage() {
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {enrolledCourses.map((c) => {
+            <div className="space-y-3">
+              {enrolledCourses.slice(0, 3).map((c) => {
                 const enrollmentType = c.enrollmentType || c.entitlement?.enrollmentType || "ENROLLED";
-                const isUnlimited = c.isUnlimited ?? c.entitlement?.isUnlimited ?? false;
-                const expiresAt = c.expiresAt || c.entitlement?.expiresAt;
-                const grantedAt = c.grantedAt;
                 const status = c.accessStatus || (c.hasAccess ? "ACTIVE" : "EXPIRED");
 
                 return (
                   <div
                     key={c.id}
-                    className="p-5 rounded-xl bg-zinc-950/70 border border-zinc-800 hover:border-zinc-700/80 transition-all flex flex-col justify-between space-y-4"
+                    className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-[10px] font-mono uppercase tracking-wider text-violet-400 bg-violet-950/50 px-2 py-0.5 rounded border border-violet-800/40">
                           {enrollmentType.replace(/_/g, " ")}
                         </span>
@@ -652,58 +649,31 @@ export default function AccountOverviewPage() {
                         >
                           {status}
                         </span>
+                        <span className="text-[11px] text-zinc-500 font-mono">
+                          {c.completedLectures || 0}/{c.totalLectures || 0} lectures ({c.progressPercentage}%)
+                        </span>
                       </div>
 
-                      <h4 className="text-sm font-bold text-zinc-100 line-clamp-1">
+                      <h4 className="text-sm font-bold text-zinc-100 truncate">
                         {c.title}
                       </h4>
 
-                      {/* Progress bar */}
-                      <div className="space-y-1.5 pt-1">
-                        <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                          <span>Progress</span>
-                          <span className="font-semibold text-zinc-200">
-                            {c.progressPercentage}%
-                            {c.totalLectures > 0 && (
-                              <span className="text-zinc-500 font-normal">
-                                {" "}({c.completedLectures || 0}/{c.totalLectures})
-                              </span>
-                            )}
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full bg-zinc-800 rounded-full overflow-hidden">
+                      <div className="w-full max-w-md">
+                        <div className="h-1.5 w-full bg-zinc-800 rounded-full overflow-hidden mt-1">
                           <div
                             className="h-full bg-gradient-to-r from-violet-600 to-indigo-500 transition-all duration-300"
                             style={{ width: `${Math.min(100, Math.max(0, c.progressPercentage))}%` }}
                           />
                         </div>
                       </div>
-
-                      {/* Dates meta */}
-                      <div className="grid grid-cols-2 gap-2 text-[11px] text-zinc-400 pt-2 border-t border-zinc-800/60 font-mono">
-                        <div>
-                          <span className="text-zinc-500 block text-[10px] uppercase">Granted</span>
-                          <span>{formatSafeDate(grantedAt, "Active")}</span>
-                        </div>
-                        <div>
-                          <span className="text-zinc-500 block text-[10px] uppercase">Expires</span>
-                          <span>
-                            {isUnlimited
-                              ? "Unlimited"
-                              : expiresAt
-                              ? formatSafeDate(expiresAt, "No expiry")
-                              : "No expiry"}
-                          </span>
-                        </div>
-                      </div>
                     </div>
 
-                    <div className="pt-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2 shrink-0">
                       <Link
                         href={`/courses/${c.slug}`}
-                        className="text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
+                        className="py-1.5 px-3 text-xs text-zinc-400 hover:text-zinc-200 bg-zinc-900 border border-zinc-800 rounded-lg transition-colors"
                       >
-                        Course Details
+                        Overview
                       </Link>
                       <Link
                         href={
@@ -713,13 +683,27 @@ export default function AccountOverviewPage() {
                         }
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-xs font-semibold shadow-md shadow-violet-900/30 transition-colors"
                       >
-                        <span>Continue Course</span>
+                        <span>{c.progressPercentage > 0 ? "Continue" : "Start"}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </Link>
                     </div>
                   </div>
                 );
               })}
+
+              {/* Link to Full Library */}
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <span className="text-zinc-400">
+                  Showing {Math.min(3, enrolledCourses.length)} of {enrolledCourses.length} enrolled courses
+                </span>
+                <Link
+                  href="/my-learning/library"
+                  className="text-violet-400 hover:text-violet-300 font-semibold flex items-center gap-1.5"
+                >
+                  <span>View all {enrolledCourses.length} courses in your Library</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
           )}
         </div>

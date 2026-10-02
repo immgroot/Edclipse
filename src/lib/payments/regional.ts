@@ -47,15 +47,24 @@ export interface FormatMoneyOptions {
   amountMinor: number;
   currency?: string;
   showFree?: boolean;
+  context?: "detailed" | "compact";
+  showCurrencyCode?: boolean;
 }
 
 /**
  * Centralized platform money formatter.
  * Formats minor units (cents/paise) into authoritative regional strings.
  *
- * Examples:
- * - PKR 250000 -> "Rs 2,500"
- * - PKR 80000  -> "Rs 800"
+ * Detailed representation (context: "detailed" or showCurrencyCode: true):
+ * - PKR 100000 -> "Rs 1,000.00 PKR"
+ * - INR 100000 -> "₹1,000.00 INR"
+ * - USD 100000 -> "$1,000.00 USD"
+ * - Zero PKR   -> "Rs 0.00 PKR"
+ * - Zero INR   -> "₹0.00 INR"
+ * - Zero USD   -> "$0.00 USD"
+ *
+ * Compact representation (default):
+ * - PKR 100000 -> "Rs 1,000"
  * - INR 149900 -> "₹1,499"
  * - USD 899    -> "$8.99"
  * - 0 with showFree: true -> "Free"
@@ -68,11 +77,13 @@ export function formatMoney(
   let amountMinor: number;
   let currency: string;
   let showFree = false;
+  let isDetailed = false;
 
   if (typeof paramsOrAmount === "object" && paramsOrAmount !== null) {
     amountMinor = paramsOrAmount.amountMinor ?? 0;
     currency = paramsOrAmount.currency || "USD";
     showFree = Boolean(paramsOrAmount.showFree);
+    isDetailed = paramsOrAmount.context === "detailed" || Boolean(paramsOrAmount.showCurrencyCode);
   } else {
     amountMinor = Number(paramsOrAmount) || 0;
     currency = maybeCurrency || "USD";
@@ -87,18 +98,55 @@ export function formatMoney(
   const absAmount = Math.abs(amountMinor);
   const prefix = isNegative ? "-" : "";
 
+  if (isDetailed) {
+    const formatted = (absAmount / 100).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    if (upper === "PKR") {
+      return `${prefix}Rs ${formatted} PKR`;
+    }
+    if (upper === "INR") {
+      return `${prefix}₹${formatted} INR`;
+    }
+    // Default USD
+    return `${prefix}$${formatted} USD`;
+  }
+
+  // Compact context (default)
   if (upper === "PKR") {
     const whole = Math.round(absAmount / 100);
-    return `${prefix}Rs ${whole.toLocaleString()}`;
+    return `${prefix}Rs ${whole.toLocaleString("en-US")}`;
   }
 
   if (upper === "INR") {
     const whole = Math.round(absAmount / 100);
-    return `${prefix}₹${whole.toLocaleString()}`;
+    return `${prefix}₹${whole.toLocaleString("en-US")}`;
   }
 
   // Default USD
-  return `${prefix}$${(absAmount / 100).toFixed(2)}`;
+  const formattedUsd = (absAmount / 100).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${prefix}$${formattedUsd}`;
+}
+
+/**
+ * Explicit helper for regional money formatting.
+ */
+export function formatRegionalMoney(params: FormatMoneyOptions): string {
+  return formatMoney(params);
+}
+
+/**
+ * Returns the currency symbol for a given currency code.
+ */
+export function getCurrencySymbol(currency = "USD"): string {
+  const upper = (currency || "USD").toUpperCase();
+  if (upper === "PKR") return "Rs";
+  if (upper === "INR") return "₹";
+  return "$";
 }
 
 /**

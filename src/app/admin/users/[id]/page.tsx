@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   User,
   Shield,
@@ -152,6 +152,17 @@ interface UserDetail {
     referenceId?: string | null;
     createdAt: string;
   }>;
+  walletEras?: Array<{
+    id: string;
+    eraNumber: number;
+    region: string;
+    currency: string;
+    openedAt: string;
+    closedAt?: string | null;
+    closingBalanceMinor?: number | null;
+    reason?: string | null;
+    adminId?: string | null;
+  }>;
   sessions?: Array<{
     id: string;
     browserFamily?: string | null;
@@ -202,9 +213,33 @@ type UserAdminTab =
 export default function AdminUserDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const userId = params?.id as string;
 
   const [activeTab, setActiveTab] = useState<UserAdminTab>("OVERVIEW");
+
+  useEffect(() => {
+    const tabParam = searchParams?.get("tab")?.toLowerCase();
+    if (!tabParam) return;
+    if (tabParam === "region-pricing" || tabParam === "region_pricing") {
+      setActiveTab("REGION_PRICING");
+    } else if (tabParam === "overview") {
+      setActiveTab("OVERVIEW");
+    } else if (tabParam === "access-membership" || tabParam === "access_membership") {
+      setActiveTab("ACCESS_MEMBERSHIP");
+    } else if (tabParam === "purchases-wallet" || tabParam === "purchases_wallet") {
+      setActiveTab("PURCHASES_WALLET");
+    } else if (tabParam === "courses-entitlements" || tabParam === "courses_entitlements") {
+      setActiveTab("COURSES_ENTITLEMENTS");
+    } else if (tabParam === "security") {
+      setActiveTab("SECURITY");
+    } else if (tabParam === "admin-actions" || tabParam === "admin_actions") {
+      setActiveTab("ADMIN_ACTIONS");
+    } else if (tabParam === "diagnostics") {
+      setActiveTab("DIAGNOSTICS");
+    }
+  }, [searchParams]);
+
   const [user, setUser] = useState<UserDetail | null>(null);
   const [coursesList, setCoursesList] = useState<CourseOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -1152,7 +1187,11 @@ export default function AdminUserDetailPage() {
           return (
             <button
               key={tab.key}
-              onClick={() => setActiveTab(tab.key as UserAdminTab)}
+              onClick={() => {
+                setActiveTab(tab.key as UserAdminTab);
+                const tabSlug = tab.key.toLowerCase().replace(/_/g, "-");
+                router.replace(`/admin/users/${userId}?tab=${tabSlug}`, { scroll: false });
+              }}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 isActive
                   ? "bg-amber-500 text-zinc-950 shadow-xs"
@@ -1885,66 +1924,90 @@ export default function AdminUserDetailPage() {
               </div>
             </div>
 
-            {/* Region Override Form */}
-            <form onSubmit={handleSavePricingRegion} className="pt-2 border-t border-zinc-100 dark:border-zinc-800 space-y-4">
-              <h4 className="text-xs font-bold text-zinc-700 dark:text-zinc-300 uppercase tracking-wider">
-                Administrative Region Override
-              </h4>
+            {/* 5-Step Guided Region Change Wizard */}
+            <RegionChangeWizard
+              user={user}
+              onRegionUpdated={loadUserData}
+            />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            {/* Historical Regional Wallet Eras */}
+            <div className="pt-6 border-t border-zinc-100 dark:border-zinc-800 space-y-4">
+              <div className="flex items-center justify-between">
                 <div>
-                  <label className="block text-zinc-500 dark:text-zinc-400 font-semibold mb-1">
-                    Select New Pricing Region
-                  </label>
-                  <select
-                    value={selectedPricingRegion}
-                    onChange={(e) => setSelectedPricingRegion(e.target.value)}
-                    className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
-                  >
-                    <option value="GLOBAL">GLOBAL — Global Default (USD, $)</option>
-                    <option value="PK">PK — Pakistan (PKR, Rs)</option>
-                    <option value="IN">IN — India (INR, ₹)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-zinc-500 dark:text-zinc-400 font-semibold mb-1">
-                    Support Ticket Ref (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={regionSupportTicketRef}
-                    onChange={(e) => setRegionSupportTicketRef(e.target.value)}
-                    placeholder="e.g. TICKET-4029"
-                    className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
-                  />
+                  <h4 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-violet-500" />
+                    <span>Regional Wallet Eras &amp; Financial History</span>
+                  </h4>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    Separates current-region transactions from historical currency eras. Past financial records remain immutable.
+                  </p>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-zinc-500 dark:text-zinc-400 font-semibold mb-1">
-                  Reason for Region Change <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={regionChangeReason}
-                  onChange={(e) => setRegionChangeReason(e.target.value)}
-                  placeholder="e.g. Student relocated; provided verified national residency documents"
-                  className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
-                />
-              </div>
+              {user.walletEras && user.walletEras.length > 0 ? (
+                <div className="space-y-3">
+                  {user.walletEras.map((era) => {
+                    const isCurrent = !era.closedAt;
+                    return (
+                      <div
+                        key={era.id}
+                        className={`p-4 rounded-2xl border text-xs space-y-2 transition-all ${
+                          isCurrent
+                            ? "bg-violet-950/20 border-violet-500/30"
+                            : "bg-zinc-50 dark:bg-zinc-950/60 border-zinc-200 dark:border-zinc-800"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-sm text-zinc-900 dark:text-white font-mono">
+                              Era #{era.eraNumber}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                isCurrent
+                                  ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
+                                  : "bg-zinc-800 text-zinc-400 border border-zinc-700"
+                              }`}
+                            >
+                              {isCurrent ? "Current Active Era" : "Archived Era"}
+                            </span>
+                            <span className="text-violet-400 font-mono font-semibold">
+                              {era.region === "PK" ? "Pakistan (PK)" : era.region === "IN" ? "India (IN)" : "Global (USD)"} • {era.currency}
+                            </span>
+                          </div>
+                          <span className="text-zinc-400 text-[11px]">
+                            Opened: {new Date(era.openedAt).toLocaleDateString()}
+                            {era.closedAt ? ` • Closed: ${new Date(era.closedAt).toLocaleDateString()}` : " • Present"}
+                          </span>
+                        </div>
 
-              <div className="flex justify-end pt-2">
-                <button
-                  type="submit"
-                  disabled={isUpdatingRegion}
-                  className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {isUpdatingRegion ? "Saving..." : "Save Region Override"}
-                </button>
-              </div>
-            </form>
+                        <div className="flex flex-wrap items-center justify-between text-zinc-400 text-[11px] pt-1 border-t border-zinc-200/50 dark:border-zinc-800/60">
+                          <span>
+                            Closing Balance:{" "}
+                            <strong className="text-zinc-200 font-mono">
+                              {formatMoney({
+                                amountMinor: era.closingBalanceMinor ?? 0,
+                                currency: era.currency,
+                                context: "detailed",
+                              })}
+                            </strong>
+                          </span>
+                          {era.reason && (
+                            <span className="italic truncate max-w-md">
+                              Reason: {era.reason}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 border border-dashed border-zinc-200 dark:border-zinc-800 text-center text-xs text-zinc-400">
+                  Single lifecycle active. No previous regional currency migrations recorded for this account.
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -3003,6 +3066,551 @@ export default function AdminUserDetailPage() {
         isDestructive={pendingRoleChange === "SUSPENDED" || pendingRoleChange === "REJECTED"}
         isLoading={isUpdatingRole}
       />
+    </div>
+  );
+}
+
+function RegionChangeWizard({
+  user,
+  onRegionUpdated,
+}: {
+  user: UserDetail;
+  onRegionUpdated: () => void;
+}) {
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
+  const currentRegion = user.pricingRegion || "GLOBAL";
+  const [targetRegion, setTargetRegion] = useState<string>(
+    currentRegion === "PK" ? "GLOBAL" : "PK"
+  );
+  const [reasonCategory, setReasonCategory] = useState<string>("Student relocated");
+  const [reasonDetails, setReasonDetails] = useState<string>("");
+  const [ticketRef, setTicketRef] = useState<string>("");
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successInfo, setSuccessInfo] = useState<{
+    oldRegion: string;
+    newRegion: string;
+    oldCurrency: string;
+    newCurrency: string;
+    balanceFormatted: string;
+  } | null>(null);
+
+  const currentCurrency =
+    user.walletCurrency ||
+    (currentRegion === "PK" ? "PKR" : currentRegion === "IN" ? "INR" : "USD");
+  const currentBalance = user.walletBalanceMinor || 0;
+
+  // Eligibility Checks
+  const isBalanceZero = currentBalance === 0;
+  const pendingTopup = (user.payments || []).find(
+    (p: any) =>
+      ["WALLET_TOP_UP", "WALLET_CREDIT"].includes(p.purpose) &&
+      ["PENDING", "AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"].includes(p.status)
+  );
+  const isTopupSettled = !pendingTopup;
+  const isTargetDifferent = targetRegion !== currentRegion;
+  const isEligible = isBalanceZero && isTopupSettled && isTargetDifferent;
+
+  const getRegionName = (reg: string) => {
+    if (reg === "PK") return "Pakistan (PK)";
+    if (reg === "IN") return "India (IN)";
+    return "United States & Global (GLOBAL)";
+  };
+
+  const getRegionCurrency = (reg: string) => {
+    if (reg === "PK") return "PKR";
+    if (reg === "IN") return "INR";
+    return "USD";
+  };
+
+  const handleApplyChange = async () => {
+    setErrorMsg(null);
+    setIsSubmitting(true);
+    try {
+      const fullReason =
+        reasonCategory === "Other"
+          ? reasonDetails.trim()
+          : `${reasonCategory}${reasonDetails.trim() ? `: ${reasonDetails.trim()}` : ""}`;
+
+      if (!fullReason.trim()) {
+        setErrorMsg("A specific reason note is required.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      const res = await fetch(`/api/admin/users/${user.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pricingRegion: targetRegion,
+          reason: fullReason,
+          supportTicketRef: ticketRef.trim() || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "Failed to update pricing region.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      setSuccessInfo({
+        oldRegion: currentRegion,
+        newRegion: targetRegion,
+        oldCurrency: currentCurrency,
+        newCurrency: getRegionCurrency(targetRegion),
+        balanceFormatted: formatMoney({
+          amountMinor: 0,
+          currency: getRegionCurrency(targetRegion),
+          context: "detailed",
+        }),
+      });
+      setStep(6);
+      onRegionUpdated();
+    } catch (err: any) {
+      setErrorMsg(err.message || "Network error while saving region.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const resetWizard = () => {
+    setStep(1);
+    setTargetRegion(currentRegion === "PK" ? "GLOBAL" : "PK");
+    setReasonCategory("Student relocated");
+    setReasonDetails("");
+    setTicketRef("");
+    setErrorMsg(null);
+    setSuccessInfo(null);
+  };
+
+  return (
+    <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 p-5 space-y-5">
+      {/* Wizard Header Stepper */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/80 dark:border-zinc-800/80 pb-3">
+        <div>
+          <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
+            <Globe className="w-3.5 h-3.5 text-violet-400" />
+            <span>Guided Region Change Wizard</span>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-400 border border-violet-500/20">
+              {step === 6 ? "Completed" : `Step ${step} of 5`}
+            </span>
+          </h4>
+        </div>
+        {step > 1 && step < 6 && (
+          <button
+            type="button"
+            onClick={resetWizard}
+            className="text-[11px] text-zinc-400 hover:text-zinc-200 underline cursor-pointer"
+          >
+            Cancel Wizard
+          </button>
+        )}
+      </div>
+
+      {errorMsg && (
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* STEP 1: Current Region Overview */}
+      {step === 1 && (
+        <div className="space-y-4 text-xs">
+          <div className="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-2">
+            <span className="text-zinc-400 text-[11px] font-medium block">
+              Step 1: Current Region &amp; Wallet Verification
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <div>
+                <span className="text-zinc-500 block text-[10px] uppercase">Current Region</span>
+                <span className="font-bold text-zinc-900 dark:text-white text-sm">
+                  {getRegionName(currentRegion)}
+                </span>
+              </div>
+              <div>
+                <span className="text-zinc-500 block text-[10px] uppercase">Currency</span>
+                <span className="font-bold text-zinc-900 dark:text-white text-sm font-mono">
+                  {currentCurrency}
+                </span>
+              </div>
+              <div>
+                <span className="text-zinc-500 block text-[10px] uppercase">Wallet Balance</span>
+                <span
+                  className={`font-bold text-sm font-mono ${
+                    currentBalance === 0 ? "text-emerald-400" : "text-amber-400"
+                  }`}
+                >
+                  {formatMoney({
+                    amountMinor: currentBalance,
+                    currency: currentCurrency,
+                    context: "detailed",
+                  })}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <button
+              type="button"
+              onClick={() => setStep(2)}
+              className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+            >
+              Continue to Select Destination →
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* STEP 2: Select Requested Region */}
+      {step === 2 && (
+        <div className="space-y-4 text-xs">
+          <div className="space-y-2">
+            <span className="text-zinc-400 text-[11px] font-medium block">
+              Step 2: Select Requested Destination Region
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                { code: "GLOBAL", name: "United States & Global", currency: "USD", symbol: "$" },
+                { code: "PK", name: "Pakistan", currency: "PKR", symbol: "Rs" },
+                { code: "IN", name: "India", currency: "INR", symbol: "₹" },
+              ].map((dest) => {
+                const isCurrent = dest.code === currentRegion;
+                const isSelected = targetRegion === dest.code;
+                return (
+                  <button
+                    key={dest.code}
+                    type="button"
+                    disabled={isCurrent}
+                    onClick={() => setTargetRegion(dest.code)}
+                    className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      isCurrent
+                        ? "opacity-50 border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 cursor-not-allowed"
+                        : isSelected
+                        ? "border-violet-500 bg-violet-500/10 shadow-sm"
+                        : "border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-zinc-900 dark:text-white text-xs">
+                        {dest.name}
+                      </span>
+                      <span className="font-mono text-[10px] text-zinc-400">
+                        {dest.currency} ({dest.symbol})
+                      </span>
+                    </div>
+                    {isCurrent && (
+                      <span className="text-[10px] text-amber-500 font-semibold block mt-1">
+                        Current Region (Cannot Select)
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex justify-between pt-2">
+            <button
+              type="button"
+              onClick={() => setStep(1)}
+              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-300 font-semibold text-xs rounded-xl"
+            >
+              ← Back
+            </button>
+            <button
+              type="button"
+              disabled={!isTargetDifferent}
+              onClick={() => setStep(3)}
+              className="px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-semibold text-xs rounded-xl shadow-xs cursor-pointer"
+            >
+              Check Financial Eligibility →
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* STEP 3: Financial Eligibility Verification */}
+      {step === 3 && (
+        <div className="space-y-4 text-xs">
+          <div className="space-y-2">
+            <span className="text-zinc-400 text-[11px] font-medium block">
+              Step 3: Authoritative Financial Eligibility Checks
+            </span>
+            <div className="space-y-2.5">
+              {/* Check 1: Zero Balance */}
+              <div
+                className={`p-3 rounded-xl border flex items-start gap-2.5 ${
+                  isBalanceZero
+                    ? "bg-emerald-500/5 border-emerald-500/20 text-emerald-400"
+                    : "bg-rose-500/5 border-rose-500/20 text-rose-400"
+                }`}
+              >
+                {isBalanceZero ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+                )}
+                <div>
+                  <span className="font-bold block">
+                    {isBalanceZero
+                      ? "Wallet balance is settled at exactly zero (0.00)"
+                      : `Wallet balance is non-zero: ${formatMoney({ amountMinor: currentBalance, currency: currentCurrency, context: "detailed" })}`}
+                  </span>
+                  <span className="text-[11px] text-zinc-400 block mt-0.5">
+                    {isBalanceZero
+                      ? "Zero conversion risk: no funds will be stranded or auto-converted."
+                      : "Platform security invariant: zero automated FX conversion is permitted. The student must consume or settle remaining funds prior to migration."}
+                  </span>
+                </div>
+              </div>
+
+              {/* Check 2: No Pending Top-Ups */}
+              <div
+                className={`p-3 rounded-xl border flex items-start gap-2.5 ${
+                  isTopupSettled
+                    ? "bg-emerald-500/5 border-emerald-500/20 text-emerald-400"
+                    : "bg-rose-500/5 border-rose-500/20 text-rose-400"
+                }`}
+              >
+                {isTopupSettled ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+                )}
+                <div>
+                  <span className="font-bold block">
+                    {isTopupSettled
+                      ? "No pending top-up requests or unposted credits"
+                      : `Pending top-up request detected (${pendingTopup?.orderNumber || "Pending"})`}
+                  </span>
+                  <span className="text-[11px] text-zinc-400 block mt-0.5">
+                    {isTopupSettled
+                      ? "No active manual bank transfers or crypto intents pending verification."
+                      : "Unsettled top-up requests must be approved, voided, or cancelled prior to changing regions."}
+                  </span>
+                </div>
+              </div>
+
+              {/* Check 3: Staff Authorization */}
+              <div className="p-3 rounded-xl border bg-emerald-500/5 border-emerald-500/20 text-emerald-400 flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+                <div>
+                  <span className="font-bold block">Administrator Authorization Verified</span>
+                  <span className="text-[11px] text-zinc-400 block mt-0.5">
+                    Staff account has permission to adjust regional purchasing configurations.
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-between pt-2">
+            <button
+              type="button"
+              onClick={() => setStep(2)}
+              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-300 font-semibold text-xs rounded-xl"
+            >
+              ← Back
+            </button>
+            <button
+              type="button"
+              disabled={!isEligible}
+              onClick={() => setStep(4)}
+              className="px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-semibold text-xs rounded-xl shadow-xs cursor-pointer"
+            >
+              Proceed to Reason Documentation →
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* STEP 4: Structured Reason Documentation */}
+      {step === 4 && (
+        <div className="space-y-4 text-xs">
+          <div className="space-y-3">
+            <span className="text-zinc-400 text-[11px] font-medium block">
+              Step 4: Mandatory Compliance Reason &amp; Audit Trail
+            </span>
+
+            <div>
+              <label className="block text-zinc-500 dark:text-zinc-400 font-semibold mb-1">
+                Reason Classification <span className="text-rose-500">*</span>
+              </label>
+              <select
+                value={reasonCategory}
+                onChange={(e) => setReasonCategory(e.target.value)}
+                className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100"
+              >
+                <option value="Student relocated">Student relocated internationally</option>
+                <option value="Incorrect initial region">Incorrect initial region / registration correction</option>
+                <option value="Regional verification completed">Regional residency documents verified</option>
+                <option value="Administrative correction">Administrative compliance correction</option>
+                <option value="Other">Other (provide specific notes below)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-zinc-500 dark:text-zinc-400 font-semibold mb-1">
+                Detailed Notes {reasonCategory === "Other" && <span className="text-rose-500">*</span>}
+              </label>
+              <textarea
+                rows={2}
+                value={reasonDetails}
+                onChange={(e) => setReasonDetails(e.target.value)}
+                placeholder="e.g. Student submitted proof of residency in target country; verified by support team."
+                className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-zinc-500 dark:text-zinc-400 font-semibold mb-1">
+                Associated Support Ticket Reference (Optional)
+              </label>
+              <input
+                type="text"
+                value={ticketRef}
+                onChange={(e) => setTicketRef(e.target.value)}
+                placeholder="e.g. #XT8R7H or XT8R7H"
+                className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-mono text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-between pt-2">
+            <button
+              type="button"
+              onClick={() => setStep(3)}
+              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-300 font-semibold text-xs rounded-xl"
+            >
+              ← Back
+            </button>
+            <button
+              type="button"
+              disabled={reasonCategory === "Other" && !reasonDetails.trim()}
+              onClick={() => setStep(5)}
+              className="px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-semibold text-xs rounded-xl shadow-xs cursor-pointer"
+            >
+              Review Final Confirmation →
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* STEP 5: Final Confirmation */}
+      {step === 5 && (
+        <div className="space-y-4 text-xs">
+          <div className="p-4 rounded-xl bg-violet-500/5 border border-violet-500/20 space-y-3">
+            <span className="text-violet-400 text-xs font-bold block uppercase tracking-wider">
+              Step 5: Review &amp; Apply Region Migration
+            </span>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800">
+                <span className="text-zinc-500 block text-[10px] uppercase">Student</span>
+                <span className="font-semibold text-zinc-100">
+                  {user.name || "Student"} ({user.email})
+                </span>
+              </div>
+              <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800">
+                <span className="text-zinc-500 block text-[10px] uppercase">Migration Path</span>
+                <span className="font-semibold text-zinc-100 font-mono">
+                  {currentRegion} ({currentCurrency}) → {targetRegion} ({getRegionCurrency(targetRegion)})
+                </span>
+              </div>
+              <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800">
+                <span className="text-zinc-500 block text-[10px] uppercase">New Wallet Currency &amp; Balance</span>
+                <span className="font-semibold text-emerald-400 font-mono">
+                  {formatMoney({
+                    amountMinor: 0,
+                    currency: getRegionCurrency(targetRegion),
+                    context: "detailed",
+                  })}
+                </span>
+              </div>
+              <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800">
+                <span className="text-zinc-500 block text-[10px] uppercase">Historical Ledger Eras</span>
+                <span className="font-semibold text-zinc-300">
+                  Past {currentCurrency} transactions permanently archived in previous Era
+                </span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-zinc-400">
+              Future course catalog pricing, memberships, and manual top-up intents will be strictly denominated in{" "}
+              <strong className="text-zinc-200">{getRegionCurrency(targetRegion)}</strong>.
+            </p>
+          </div>
+
+          <div className="flex justify-between pt-2">
+            <button
+              type="button"
+              onClick={() => setStep(4)}
+              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-300 font-semibold text-xs rounded-xl"
+            >
+              ← Back
+            </button>
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={handleApplyChange}
+              className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+            >
+              {isSubmitting ? "Applying Migration..." : "Confirm & Apply Region Change"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* STEP 6: Success Screen (PART 025) */}
+      {step === 6 && successInfo && (
+        <div className="p-5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs space-y-3 text-center sm:text-left">
+          <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
+            <CheckCircle2 className="w-5 h-5" />
+            <span>Region updated successfully.</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
+            <div className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800">
+              <span className="text-zinc-500 block text-[10px] uppercase">Region</span>
+              <span className="font-semibold text-zinc-200">
+                {getRegionName(successInfo.oldRegion)} → {getRegionName(successInfo.newRegion)}
+              </span>
+            </div>
+            <div className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800">
+              <span className="text-zinc-500 block text-[10px] uppercase">Wallet Currency</span>
+              <span className="font-semibold text-zinc-200 font-mono">
+                {successInfo.oldCurrency} → {successInfo.newCurrency}
+              </span>
+            </div>
+            <div className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800">
+              <span className="text-zinc-500 block text-[10px] uppercase">Current Balance</span>
+              <span className="font-semibold text-emerald-400 font-mono">
+                {successInfo.balanceFormatted}
+              </span>
+            </div>
+            <div className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800">
+              <span className="text-zinc-500 block text-[10px] uppercase">Ledger Era</span>
+              <span className="font-semibold text-zinc-300">
+                Historical {successInfo.oldCurrency} transactions remain archived.
+              </span>
+            </div>
+          </div>
+
+          <div className="pt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={resetWizard}
+              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs rounded-xl"
+            >
+              Done / Return to Settings
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -566,8 +566,12 @@ export async function getUserCourseEntitlements(
     includeAllCoursesForAdmin?: boolean;
     search?: string;
     category?: string;
+    tag?: string;
     limit?: number;
     skip?: number;
+    enrolledOnly?: boolean;
+    status?: string;
+    sort?: string;
   }
 ): Promise<UserCourseEntitlement[]> {
   const user = await prisma.user.findUnique({
@@ -589,6 +593,15 @@ export async function getUserCourseEntitlements(
     ? {}
     : { status: { equals: "PUBLISHED", mode: "insensitive" as const } };
 
+  if (options?.enrolledOnly) {
+    courseFilter.enrollments = {
+      some: {
+        userId,
+        status: "ACTIVE",
+      },
+    };
+  }
+
   if (options?.search && options.search.trim()) {
     const q = options.search.trim();
     courseFilter.OR = [
@@ -603,11 +616,26 @@ export async function getUserCourseEntitlements(
     courseFilter.category = { equals: options.category, mode: "insensitive" };
   }
 
+  if (options?.tag && options.tag.trim()) {
+    courseFilter.courseTags = {
+      some: {
+        tag: {
+          OR: [
+            { slug: { equals: options.tag.trim(), mode: "insensitive" } },
+            { name: { equals: options.tag.trim(), mode: "insensitive" } },
+          ],
+        },
+      },
+    };
+  }
+
+  const shouldPaginateInPrisma = !options?.status && !options?.sort && !options?.enrolledOnly;
+
   const courses = await prisma.course.findMany({
     where: courseFilter,
     orderBy: { sortOrder: "asc" },
-    take: options?.limit,
-    skip: options?.skip,
+    take: shouldPaginateInPrisma ? options?.limit : undefined,
+    skip: shouldPaginateInPrisma ? options?.skip : undefined,
     include: {
       courseTags: {
         include: { tag: true },
@@ -678,7 +706,7 @@ export async function getUserCourseEntitlements(
     enrollmentMap.set(e.courseId, e);
   }
 
-  return courses.map((course) => {
+  const computedCourses: UserCourseEntitlement[] = courses.map((course) => {
     let totalDuration = 0;
     let totalLectures = 0;
     let completedLectures = 0;
@@ -891,6 +919,97 @@ export async function getUserCourseEntitlements(
       lastWatchedLecture,
     };
   });
+
+  let result: UserCourseEntitlement[] = computedCourses;
+  const { status, sort, limit, skip = 0, enrolledOnly } = options || {};
+
+  if (status && status !== "ALL") {
+    if (status === "IN_PROGRESS") {
+      result = result.filter((c: UserCourseEntitlement) => c.progressPercentage > 0 && c.progressPercentage < 100);
+    } else if (status === "COMPLETED") {
+      result = result.filter((c: UserCourseEntitlement) => c.progressPercentage === 100);
+    } else if (status === "NOT_STARTED") {
+      result = result.filter((c: UserCourseEntitlement) => c.progressPercentage === 0);
+    }
+  }
+
+  if (sort) {
+    if (sort === "title_asc") {
+      result.sort((a: UserCourseEntitlement, b: UserCourseEntitlement) => a.title.localeCompare(b.title));
+    } else if (sort === "title_desc") {
+      result.sort((a: UserCourseEntitlement, b: UserCourseEntitlement) => b.title.localeCompare(a.title));
+    } else if (sort === "progress_desc") {
+      result.sort((a: UserCourseEntitlement, b: UserCourseEntitlement) => b.progressPercentage - a.progressPercentage);
+    } else if (sort === "progress_asc") {
+      result.sort((a: UserCourseEntitlement, b: UserCourseEntitlement) => a.progressPercentage - b.progressPercentage);
+    } else if (sort === "recent") {
+      result.sort((a: UserCourseEntitlement, b: UserCourseEntitlement) => {
+        const aTime = a.lastWatchedAt ? new Date(a.lastWatchedAt).getTime() : 0;
+        const bTime = b.lastWatchedAt ? new Date(b.lastWatchedAt).getTime() : 0;
+        if (bTime !== aTime) return bTime - aTime;
+        return (a.sortOrder || 0) - (b.sortOrder || 0);
+      });
+    }
+  }
+
+  if (limit !== undefined && (status || sort || enrolledOnly)) {
+    return result.slice(skip, skip + limit);
+  }
+
+  return result;
+}
+
+export interface PaginatedUserCourseEntitlements {
+  courses: UserCourseEntitlement[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
+export async function getPaginatedUserCourseEntitlements(
+  userId: string,
+  options?: {
+    includeAllCoursesForAdmin?: boolean;
+    search?: string;
+    category?: string;
+    tag?: string;
+    limit?: number;
+    page?: number;
+    enrolledOnly?: boolean;
+    status?: string;
+    sort?: string;
+  }
+): Promise<PaginatedUserCourseEntitlements> {
+  const page = Math.max(1, options?.page || 1);
+  const limit = options?.limit ? Math.min(Math.max(1, options.limit), 100) : 12;
+  const skip = (page - 1) * limit;
+
+  // Retrieve full computed entitlements across library to compute authoritative total
+  const allMatching = await getUserCourseEntitlements(userId, {
+    includeAllCoursesForAdmin: options?.includeAllCoursesForAdmin,
+    search: options?.search,
+    category: options?.category,
+    tag: options?.tag,
+    enrolledOnly: options?.enrolledOnly,
+    status: options?.status,
+    sort: options?.sort,
+  });
+
+  const total = allMatching.length;
+  const totalPages = Math.ceil(total / limit);
+  const courses = allMatching.slice(skip, skip + limit);
+  const hasMore = page < totalPages;
+
+  return {
+    courses,
+    total,
+    page,
+    limit,
+    totalPages,
+    hasMore,
+  };
 }
 
 /**

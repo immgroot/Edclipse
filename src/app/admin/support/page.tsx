@@ -30,11 +30,23 @@ import {
   Check,
   Copy,
   Search,
+  BookOpen,
+  Layers,
+  Laptop,
+  Sparkles,
+  History,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface Ticket {
   id: string;
+  reference?: string;
+  isUnread?: boolean;
+  pricingRegionFormatted?: string;
+  walletBalanceFormatted?: string;
+  sessionSummary?: string;
   subject: string;
   category?: string;
   status: string;
@@ -47,6 +59,7 @@ interface Ticket {
     email: string | null;
     status?: string;
     createdAt?: string;
+    pricingRegion?: string;
     tierName?: string | null;
     enrollmentsCount?: number;
     walletBalance?: number | null;
@@ -71,6 +84,68 @@ interface Ticket {
     attachments: number;
   };
 }
+
+const SAVED_VIEWS = [
+  { id: "ALL", label: "All Tickets" },
+  { id: "UNASSIGNED", label: "Unassigned" },
+  { id: "ME", label: "Assigned to Me" },
+  { id: "URGENT_HIGH", label: "Urgent & High" },
+  { id: "WAITING_FOR_SUPPORT", label: "Waiting on Staff" },
+  { id: "WAITING_FOR_USER", label: "Waiting on Student" },
+  { id: "RESOLVED_CLOSED", label: "Resolved / Closed" },
+  { id: "ESCALATED", label: "Escalated" },
+];
+
+const ESCALATION_CATEGORIES = [
+  {
+    id: "REGION_PRICING",
+    label: "Region Change / Currency Mismatch",
+    description: "Requires capability to verify residency and safely change regional currency without FX loss.",
+    requiredCapability: "account.region.change",
+  },
+  {
+    id: "WALLET_ADJUST",
+    label: "Wallet Top-Up / Balance Correction",
+    description: "Requires ledger adjustment and wallet balance mutation capability.",
+    requiredCapability: "wallet.adjust",
+  },
+  {
+    id: "OFFLINE_PAYMENT",
+    label: "Offline Payment Verification / Invoices",
+    description: "Requires permission to audit bank receipts and approve offline transactions.",
+    requiredCapability: "payments.verify",
+  },
+  {
+    id: "SUBSCRIPTION_GRANT",
+    label: "Subscription / Tier Grant",
+    description: "Requires authority to grant, extend, or modify membership tiers.",
+    requiredCapability: "subscriptions.manage",
+  },
+  {
+    id: "SECURITY_SUSPENSION",
+    label: "Account Suspension / Security Lock",
+    description: "Requires elevated authority to suspend, lock, or release student accounts.",
+    requiredCapability: "users.suspend",
+  },
+  {
+    id: "SESSION_EVICTION",
+    label: "Device / Session Eviction",
+    description: "Requires security capability to inspect and terminate compromised sessions.",
+    requiredCapability: "security.manage",
+  },
+  {
+    id: "VIDEO_CDN",
+    label: "Video Delivery / Bunny CDN",
+    description: "Requires permission to manage video stream tokens and DRM CDN delivery.",
+    requiredCapability: "courses.manage",
+  },
+  {
+    id: "CURRICULUM_CONTENT",
+    label: "Curriculum / Course Content",
+    description: "Requires curriculum capability to modify lectures, tracks, or syllabus materials.",
+    requiredCapability: "courses.manage",
+  },
+];
 
 const CATEGORY_LABELS: Record<string, string> = {
   COURSE_VIDEO: "Video & Course",
@@ -127,6 +202,7 @@ export default function AdminSupportPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
   const [assignedFilter, setAssignedFilter] = useState("ALL");
+  const [savedView, setSavedView] = useState("ALL");
 
   // Selected ticket for conversation
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
@@ -142,6 +218,13 @@ export default function AdminSupportPage() {
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [enlargedImage, setEnlargedImage] = useState<{ src: string; title: string } | null>(null);
   const [copiedId, setCopiedId] = useState(false);
+  const [copiedRef, setCopiedRef] = useState<string | null>(null);
+
+  // Student 360 & Timeline State
+  const [student360Open, setStudent360Open] = useState(false);
+  const [student360Loading, setStudent360Loading] = useState(false);
+  const [student360Data, setStudent360Data] = useState<any | null>(null);
+  const [showTimeline, setShowTimeline] = useState(false);
 
   // Modals
   const [takeOverConfirmOpen, setTakeOverConfirmOpen] = useState(false);
@@ -153,8 +236,8 @@ export default function AdminSupportPage() {
   const [escalateModalOpen, setEscalateModalOpen] = useState(false);
   const [escalateStaffId, setEscalateStaffId] = useState("");
   const [escalateReason, setEscalateReason] = useState("");
-  const [escalateCategory, setEscalateCategory] = useState("");
-  const [escalateRequiredCapability, setEscalateRequiredCapability] = useState("");
+  const [escalateCategory, setEscalateCategory] = useState("REGION_PRICING");
+  const [escalateRequiredCapability, setEscalateRequiredCapability] = useState("account.region.change");
   const [escalatePriority, setEscalatePriority] = useState("NORMAL");
   const [escalating, setEscalateing] = useState(false);
 
@@ -518,11 +601,96 @@ export default function AdminSupportPage() {
     }
   };
 
-  const copyTicketId = (id: string) => {
-    navigator.clipboard.writeText(id);
+  const copyTicketReference = (refText: string) => {
+    navigator.clipboard.writeText(refText);
+    setCopiedRef(refText);
     setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 2000);
+    setTimeout(() => {
+      setCopiedRef(null);
+      setCopiedId(false);
+    }, 2000);
   };
+
+  const copyTicketId = (id: string) => {
+    const ref = `#${id.slice(-6).toUpperCase()}`;
+    copyTicketReference(ref);
+  };
+
+  const openEscalateModal = () => {
+    if (!selectedTicket) return;
+    const defaultCat = ESCALATION_CATEGORIES[0];
+    setEscalateCategory(defaultCat.id);
+    setEscalateRequiredCapability(defaultCat.requiredCapability);
+    setEscalatePriority(selectedTicket.priority || "NORMAL");
+    setEscalateReason("");
+    setEscalateStaffId("");
+    setEscalateModalOpen(true);
+  };
+
+  const handleSelectSavedView = (viewId: string) => {
+    setSavedView(viewId);
+    if (viewId === "ALL") {
+      setStatusFilter("ALL");
+      setPriorityFilter("ALL");
+      setAssignedFilter("ALL");
+    } else if (viewId === "UNASSIGNED") {
+      setStatusFilter("ALL");
+      setPriorityFilter("ALL");
+      setAssignedFilter("UNASSIGNED");
+    } else if (viewId === "ME") {
+      setStatusFilter("ALL");
+      setPriorityFilter("ALL");
+      setAssignedFilter("ME");
+    } else if (viewId === "URGENT_HIGH") {
+      setStatusFilter("ALL");
+      setPriorityFilter("URGENT_HIGH");
+      setAssignedFilter("ALL");
+    } else if (viewId === "WAITING_FOR_SUPPORT") {
+      setStatusFilter("WAITING_FOR_SUPPORT");
+      setPriorityFilter("ALL");
+      setAssignedFilter("ALL");
+    } else if (viewId === "WAITING_FOR_USER") {
+      setStatusFilter("WAITING_FOR_USER");
+      setPriorityFilter("ALL");
+      setAssignedFilter("ALL");
+    } else if (viewId === "RESOLVED_CLOSED") {
+      setStatusFilter("RESOLVED_CLOSED");
+      setPriorityFilter("ALL");
+      setAssignedFilter("ALL");
+    } else if (viewId === "ESCALATED") {
+      setStatusFilter("ALL");
+      setPriorityFilter("ALL");
+      setAssignedFilter("ALL");
+    }
+  };
+
+  const openStudent360 = async (userId: string) => {
+    setStudent360Open(true);
+    setStudent360Loading(true);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`);
+      const data = await res.json();
+      if (res.ok && data.user) {
+        setStudent360Data(data.user);
+      }
+    } catch (err) {
+      console.error("Failed to load Student 360 profile:", err);
+    } finally {
+      setStudent360Loading(false);
+    }
+  };
+
+  const displayedTickets = tickets.filter((t) => {
+    if (savedView === "ESCALATED") {
+      return (
+        t.priority === "URGENT" ||
+        t.lastMessage?.isInternalNote ||
+        t.category === "ACCOUNT_REGION" ||
+        t.category === "WALLET"
+      );
+    }
+    return true;
+  });
 
   const activeSelected = tickets.find((t) => t.id === selectedTicketId) || selectedTicket;
 
@@ -602,25 +770,19 @@ export default function AdminSupportPage() {
               )}
             </div>
 
-            {/* Quick Filter Status Tabs */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-1 text-[11px] scrollbar-none">
-              {[
-                { id: "ALL", label: "All" },
-                { id: "OPEN", label: "Open" },
-                { id: "WAITING_FOR_SUPPORT", label: "Staff Action" },
-                { id: "WAITING_FOR_USER", label: "User Action" },
-                { id: "RESOLVED", label: "Resolved" },
-              ].map((tab) => (
+            {/* 8 Saved Views Filter Bar */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] no-scrollbar">
+              {SAVED_VIEWS.map((v) => (
                 <button
-                  key={tab.id}
-                  onClick={() => setStatusFilter(tab.id)}
+                  key={v.id}
+                  onClick={() => handleSelectSavedView(v.id)}
                   className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-colors ${
-                    statusFilter === tab.id
-                      ? "bg-purple-600 text-white font-semibold"
+                    savedView === v.id
+                      ? "bg-purple-600 text-white font-semibold shadow-xs"
                       : "bg-zinc-900 text-zinc-400 hover:text-zinc-200"
                   }`}
                 >
-                  {tab.label}
+                  {v.label}
                 </button>
               ))}
             </div>
@@ -629,7 +791,10 @@ export default function AdminSupportPage() {
             <div className="grid grid-cols-2 gap-2 text-xs">
               <select
                 value={assignedFilter}
-                onChange={(e) => setAssignedFilter(e.target.value)}
+                onChange={(e) => {
+                  setAssignedFilter(e.target.value);
+                  setSavedView("CUSTOM");
+                }}
                 className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-300 text-[11px] focus:outline-none focus:border-purple-500"
               >
                 <option value="ALL">All Assignees</option>
@@ -644,7 +809,10 @@ export default function AdminSupportPage() {
 
               <select
                 value={priorityFilter}
-                onChange={(e) => setPriorityFilter(e.target.value)}
+                onChange={(e) => {
+                  setPriorityFilter(e.target.value);
+                  setSavedView("CUSTOM");
+                }}
                 className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-300 text-[11px] focus:outline-none focus:border-purple-500"
               >
                 <option value="ALL">All Priorities</option>
@@ -663,16 +831,17 @@ export default function AdminSupportPage() {
                 <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
                 <span>Loading tickets...</span>
               </div>
-            ) : tickets.length === 0 ? (
+            ) : displayedTickets.length === 0 ? (
               <div className="p-8 text-center text-zinc-500 text-xs">
                 No tickets match the current queue filters.
               </div>
             ) : (
-              tickets.map((t) => {
+              displayedTickets.map((t) => {
                 const isSelected = t.id === selectedTicketId;
                 const isUrgent = t.priority === "URGENT";
                 const statusCfg = STATUS_CONFIGS[t.status] || { label: t.status, badgeClass: "bg-zinc-800 text-zinc-400" };
                 const isAssignedToMe = t.assignedTo?.id === currentUserId;
+                const humanRef = t.reference || `#${t.id.slice(-6).toUpperCase()}`;
 
                 return (
                   <div
@@ -685,8 +854,19 @@ export default function AdminSupportPage() {
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="font-semibold text-xs text-white truncate max-w-[200px]">
-                        {t.user.name || "Student"}
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {t.isUnread && (
+                          <span
+                            className="w-2 h-2 rounded-full bg-violet-400 ring-4 ring-violet-500/20 shrink-0 animate-pulse"
+                            title="Unread updates from student"
+                          />
+                        )}
+                        <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-zinc-300 shrink-0">
+                          {humanRef}
+                        </span>
+                        <span className="font-semibold text-xs text-white truncate">
+                          {t.user.name || "Student"}
+                        </span>
                       </div>
                       <span className="text-[10px] text-zinc-500 font-mono shrink-0">
                         {new Date(t.updatedAt).toLocaleTimeString([], {
@@ -696,7 +876,7 @@ export default function AdminSupportPage() {
                       </span>
                     </div>
 
-                    <div className="text-xs text-zinc-300 font-medium line-clamp-1 mt-0.5">
+                    <div className="text-xs text-zinc-300 font-medium line-clamp-1 mt-1">
                       {t.subject}
                     </div>
 
@@ -772,14 +952,27 @@ export default function AdminSupportPage() {
                       <h2 className="text-sm font-bold text-white truncate max-w-md">
                         {selectedTicket.subject}
                       </h2>
-                      <button
-                        onClick={() => copyTicketId(selectedTicket.id)}
-                        className="px-1.5 py-0.5 bg-zinc-900 border border-zinc-800 rounded text-[10px] font-mono text-zinc-400 hover:text-zinc-200 flex items-center gap-1"
-                        title="Click to copy ID"
-                      >
-                        <span>#{selectedTicket.id.slice(-6).toUpperCase()}</span>
-                        {copiedId ? <Check className="w-2.5 h-2.5 text-emerald-400" /> : <Copy className="w-2.5 h-2.5" />}
-                      </button>
+                      {(() => {
+                        const humanRef = selectedTicket.reference || `#${selectedTicket.id.slice(-6).toUpperCase()}`;
+                        const isCopied = copiedRef === humanRef;
+                        return (
+                          <button
+                            onClick={() => copyTicketReference(humanRef)}
+                            className="px-2 py-0.5 bg-zinc-900 border border-zinc-800 rounded text-[10px] font-mono text-zinc-400 hover:text-zinc-200 flex items-center gap-1.5 transition-colors"
+                            title={`Click to copy ${humanRef}`}
+                          >
+                            <span>{humanRef}</span>
+                            {isCopied ? (
+                              <span className="text-emerald-400 font-sans font-semibold flex items-center gap-1">
+                                <Check className="w-2.5 h-2.5" />
+                                <span>Copied</span>
+                              </span>
+                            ) : (
+                              <Copy className="w-2.5 h-2.5" />
+                            )}
+                          </button>
+                        );
+                      })()}
                     </div>
 
                     <div className="flex items-center gap-2 text-xs text-zinc-400 mt-0.5 flex-wrap">
@@ -812,7 +1005,7 @@ export default function AdminSupportPage() {
                     </span>
                   </div>
                   <a
-                    href={`/admin/users/${selectedTicket.user?.id}`}
+                    href={`/admin/users/${selectedTicket.user?.id}?tab=region-pricing`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white font-medium text-xs rounded-lg transition-colors shrink-0"
@@ -1119,15 +1312,25 @@ export default function AdminSupportPage() {
                   <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
                     Student Details
                   </span>
-                  <a
-                    href={`/admin/users/${selectedTicket.user?.id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[11px] text-purple-400 hover:text-purple-300 flex items-center gap-1 font-medium"
-                  >
-                    <span>Profile</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openStudent360(selectedTicket.user?.id)}
+                      className="text-[11px] text-violet-400 hover:text-violet-300 flex items-center gap-1 font-semibold cursor-pointer"
+                    >
+                      <Sparkles className="w-3 h-3 text-violet-400" />
+                      <span>Student 360°</span>
+                    </button>
+                    <a
+                      href={`/admin/users/${selectedTicket.user?.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] text-zinc-400 hover:text-zinc-200 flex items-center gap-1 font-medium"
+                    >
+                      <span>Profile</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -1157,14 +1360,59 @@ export default function AdminSupportPage() {
                     </span>
                   </div>
 
-                  {permissions.canViewFinancialContext && activeSelected?.user?.walletBalance !== null && (
+                  <div className="bg-zinc-950/80 p-2 rounded-xl">
+                    <span className="text-[10px] text-zinc-500 block">Pricing Region</span>
+                    <span className="font-semibold text-cyan-300 text-xs uppercase">
+                      {activeSelected?.pricingRegionFormatted || activeSelected?.user?.pricingRegion || "—"}
+                    </span>
+                  </div>
+
+                  <div className="bg-zinc-950/80 p-2 rounded-xl">
+                    <span className="text-[10px] text-zinc-500 block">Active Devices</span>
+                    <span className="font-semibold text-zinc-200 text-xs">
+                      {activeSelected?.sessionSummary || "1 active session"}
+                    </span>
+                  </div>
+
+                  <div className="bg-zinc-950/80 p-2 rounded-xl">
+                    <span className="text-[10px] text-zinc-500 block">2FA Status</span>
+                    <span className={`font-semibold text-xs ${activeSelected?.user?.mfaEnabled ? "text-emerald-400" : "text-zinc-400"}`}>
+                      {activeSelected?.user?.mfaEnabled ? "Enabled" : "Disabled"}
+                    </span>
+                  </div>
+
+                  <div className="bg-zinc-950/80 p-2 rounded-xl">
+                    <span className="text-[10px] text-zinc-500 block">Last Active</span>
+                    <span className="font-semibold text-zinc-300 text-xs truncate">
+                      {activeSelected?.user?.lastLoginAt ? new Date(activeSelected.user.lastLoginAt).toLocaleDateString() : "Recent"}
+                    </span>
+                  </div>
+
+                  {permissions.canViewFinancialContext && (
                     <div className="bg-zinc-950/80 p-2 rounded-xl col-span-2 flex items-center justify-between">
                       <span className="text-[10px] text-zinc-500">Wallet Balance</span>
                       <span className="font-semibold text-emerald-400 text-xs">
-                        ${Number(activeSelected.user.walletBalance).toFixed(2)} {activeSelected.user.walletCurrency || "USD"}
+                        {activeSelected?.walletBalanceFormatted ||
+                          (activeSelected?.user?.walletBalance !== null && activeSelected?.user?.walletBalance !== undefined
+                            ? `$${Number(activeSelected.user.walletBalance).toFixed(2)} ${activeSelected.user.walletCurrency || "USD"}`
+                            : "—")}
                       </span>
                     </div>
                   )}
+                </div>
+
+                {/* Manage Region Deep Link Button */}
+                <div className="pt-2 border-t border-zinc-800/60 flex items-center justify-between">
+                  <span className="text-[10px] text-zinc-500 font-mono">Authoritative Region</span>
+                  <a
+                    href={`/admin/users/${selectedTicket.user?.id}?tab=region-pricing`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-lg text-xs font-semibold transition-colors"
+                  >
+                    <Globe className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Manage Region ↗</span>
+                  </a>
                 </div>
               </div>
 
@@ -1311,6 +1559,73 @@ export default function AdminSupportPage() {
                   )}
                 </div>
               </div>
+
+              {/* Support Timeline Panel */}
+              <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <History className="w-3.5 h-3.5 text-purple-400" />
+                    <span>Support Timeline</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowTimeline((prev) => !prev)}
+                    className="text-xs text-zinc-400 hover:text-white flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>{showTimeline ? "Hide" : "Show"}</span>
+                    {showTimeline ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+
+                {showTimeline && (
+                  <div className="space-y-3 pt-2 border-t border-zinc-800/60 max-h-72 overflow-y-auto pr-1">
+                    {/* Ticket Created */}
+                    <div className="flex gap-2.5 text-xs">
+                      <div className="w-2 h-2 rounded-full bg-blue-400 mt-1.5 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="font-semibold text-zinc-200">Ticket Created</div>
+                        <div className="text-[11px] text-zinc-400">
+                          Opened by {selectedTicket.user?.name || selectedTicket.user?.email || "Student"}
+                        </div>
+                        <div className="text-[10px] text-zinc-500 font-mono mt-0.5">
+                          {new Date(selectedTicket.createdAt).toLocaleString()}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Messages & Notes */}
+                    {selectedTicket.messages?.map((m: any) => {
+                      const isNote = m.isInternalNote;
+                      const isStaff = m.senderRole === "STAFF";
+                      return (
+                        <div key={m.id} className="flex gap-2.5 text-xs">
+                          <div
+                            className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                              isNote ? "bg-amber-400" : isStaff ? "bg-purple-400" : "bg-zinc-400"
+                            }`}
+                          />
+                          <div className="min-w-0">
+                            <div className="font-semibold text-zinc-200 flex items-center gap-1.5">
+                              <span>{isNote ? "Internal Staff Note" : isStaff ? "Staff Reply" : "Student Message"}</span>
+                              {isNote && (
+                                <span className="text-[9px] px-1 rounded bg-amber-500/20 text-amber-300 font-mono">
+                                  NOTE
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-zinc-400 line-clamp-2">
+                              {m.content || "(Attachment only)"}
+                            </div>
+                            <div className="text-[10px] text-zinc-500 font-mono mt-0.5">
+                              By {m.sender?.name || m.sender?.email || "Unknown"} • {new Date(m.createdAt).toLocaleString()}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </>
           ) : (
             <div className="text-center text-xs text-zinc-500 py-12">
@@ -1405,49 +1720,61 @@ export default function AdminSupportPage() {
       {/* MODAL: ESCALATE TICKET */}
       {escalateModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
               <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-purple-400" />
-                Escalate to Specialist
+                <ShieldAlert className="w-5 h-5 text-purple-400" />
+                Escalate Support Ticket
               </h2>
-              <button onClick={() => setEscalateModalOpen(false)} className="text-zinc-500 hover:text-white">
+              <button onClick={() => setEscalateModalOpen(false)} className="text-zinc-500 hover:text-white cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="p-3 rounded-xl bg-purple-950/30 border border-purple-800/40 text-xs text-purple-300 leading-relaxed">
-              This request requires a specialist capability that your current access does not include. Routing is determined by authoritative effective permissions.
+              Escalation transfers this ticket to a specialist handler. Routing is determined strictly by authoritative effective permissions.
             </div>
 
-            <form onSubmit={handleExecuteEscalate} className="space-y-3.5">
+            <form onSubmit={handleExecuteEscalate} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                  Required Specialist Capability
+                <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
+                  What does this ticket need help with? *
                 </label>
-                <select
-                  value={escalateRequiredCapability}
-                  onChange={(e) => {
-                    setEscalateRequiredCapability(e.target.value);
-                    setEscalateStaffId("");
-                  }}
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
-                >
-                  <option value="">Any Specialist / Senior Pool</option>
-                  <option value="courses.manage">Curriculum & Course Management (courses.manage)</option>
-                  <option value="payments.verify">Financial Ledger & Invoices (payments.verify)</option>
-                  <option value="wallet.adjust">Wallet Adjustments & Balances (wallet.adjust)</option>
-                  <option value="subscriptions.manage">Membership & Tier Grants (subscriptions.manage)</option>
-                  <option value="users.suspend">Account Status & Suspensions (users.suspend)</option>
-                  <option value="security.manage">Device & Session Eviction (security.manage)</option>
-                  <option value="settings.manage">Platform Settings & Config (settings.manage)</option>
-                </select>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {ESCALATION_CATEGORIES.map((cat) => {
+                    const isSelected = escalateCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => {
+                          setEscalateCategory(cat.id);
+                          setEscalateRequiredCapability(cat.requiredCapability);
+                          setEscalateStaffId("");
+                        }}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          isSelected
+                            ? "bg-purple-950/60 border-purple-500 text-white shadow-xs"
+                            : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700"
+                        }`}
+                      >
+                        <div className="font-semibold text-xs text-zinc-200">{cat.label}</div>
+                        <div className="text-[10px] text-zinc-500 mt-0.5 line-clamp-2">{cat.description}</div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                  Eligible Specialist {escalateRequiredCapability ? `(Filtered by capability)` : `(All Active Staff)`}
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-zinc-200">
+                    Eligible Specialist Handler
+                  </label>
+                  <span className="text-[10px] text-purple-300 font-mono">
+                    Capability: {escalateRequiredCapability}
+                  </span>
+                </div>
                 <select
                   value={escalateStaffId}
                   onChange={(e) => setEscalateStaffId(e.target.value)}
@@ -1457,31 +1784,29 @@ export default function AdminSupportPage() {
                   {staffMembers
                     .filter(
                       (sm) =>
-                        !escalateRequiredCapability ||
                         sm.role === "SUPER_ADMIN" ||
                         sm.permissions?.includes(escalateRequiredCapability)
                     )
                     .map((sm) => (
                       <option key={sm.id} value={sm.id}>
-                        {sm.name || sm.email} ({sm.role.replace(/_/g, " ")}) — {sm.activeTicketsCount || 0} active tickets
+                        {sm.name || sm.email} ({sm.role.replace(/_/g, " ")}) — {sm.activeTicketsCount || 0} active
                       </option>
                     ))}
                 </select>
-                {escalateRequiredCapability &&
-                  !staffMembers.some(
-                    (sm) =>
-                      sm.role === "SUPER_ADMIN" ||
-                      sm.permissions?.includes(escalateRequiredCapability)
-                  ) && (
-                    <span className="text-[10px] text-amber-400 block mt-1">
-                      No non-owner staff member currently holds the effective permission for this capability.
-                    </span>
-                  )}
+                {!staffMembers.some(
+                  (sm) =>
+                    sm.role === "SUPER_ADMIN" ||
+                    sm.permissions?.includes(escalateRequiredCapability)
+                ) && (
+                  <span className="text-[10px] text-amber-400 block mt-1">
+                    No standard staff member holds this capability. The ticket will route to the Super Admin pool.
+                  </span>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
                     Ticket Priority
                   </label>
                   <select
@@ -1490,34 +1815,27 @@ export default function AdminSupportPage() {
                     className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
                   >
                     <option value="LOW">Low</option>
-                    <option value="NORMAL">Normal (Default)</option>
+                    <option value="NORMAL">Normal</option>
                     <option value="HIGH">High</option>
                     <option value="URGENT">Urgent (Time-Sensitive)</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                    Category (Optional)
+                  <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
+                    Required Capability
                   </label>
-                  <select
-                    value={escalateCategory}
-                    onChange={(e) => setEscalateCategory(e.target.value)}
-                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
-                  >
-                    <option value="">Preserve Current Category</option>
-                    <option value="TECHNICAL">Technical</option>
-                    <option value="PAYMENT">Payment</option>
-                    <option value="WALLET">Wallet</option>
-                    <option value="ACCOUNT">Account</option>
-                    <option value="SUBSCRIPTION">Subscription</option>
-                    <option value="COURSE_VIDEO">Course Video</option>
-                  </select>
+                  <input
+                    type="text"
+                    disabled
+                    value={escalateRequiredCapability}
+                    className="w-full px-3 py-2 bg-zinc-950/70 border border-zinc-800/80 rounded-xl text-zinc-400 text-xs font-mono"
+                  />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
                   Escalation Reason & Handoff Note *
                 </label>
                 <textarea
@@ -1525,7 +1843,7 @@ export default function AdminSupportPage() {
                   rows={3}
                   value={escalateReason}
                   onChange={(e) => setEscalateReason(e.target.value)}
-                  placeholder="Explain why this request requires specialist handling and what specific action is needed..."
+                  placeholder="Explain why this ticket requires specialist intervention and what specific action is needed..."
                   className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 resize-none placeholder-zinc-600"
                 />
               </div>
@@ -1534,20 +1852,189 @@ export default function AdminSupportPage() {
                 <button
                   type="button"
                   onClick={() => setEscalateModalOpen(false)}
-                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold"
+                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={escalating || !escalateReason.trim()}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-lg shadow-purple-900/30 flex items-center gap-1.5"
+                  className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-lg shadow-purple-900/30 flex items-center gap-1.5 cursor-pointer"
                 >
                   {escalating && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                   <span>Escalate to Specialist</span>
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: STUDENT 360° DRAWER */}
+      {student360Open && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex justify-end animate-fade-in"
+          onClick={() => setStudent360Open(false)}
+        >
+          <div
+            className="w-full max-w-xl bg-zinc-950 border-l border-zinc-800 h-full p-6 overflow-y-auto space-y-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-violet-400" />
+                <h2 className="text-base font-bold text-white">Student 360° Profile</h2>
+              </div>
+              <button
+                onClick={() => setStudent360Open(false)}
+                className="p-1 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {student360Loading ? (
+              <div className="py-20 text-center text-zinc-500 text-xs flex items-center justify-center gap-2">
+                <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
+                <span>Loading complete 360° student data...</span>
+              </div>
+            ) : !student360Data ? (
+              <div className="py-20 text-center text-zinc-500 text-xs">
+                Unable to load student profile.
+              </div>
+            ) : (
+              <div className="space-y-6 text-xs">
+                {/* 1. Account Section */}
+                <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
+                  <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
+                    <User className="w-4 h-4 text-purple-400" />
+                    <span>Account & Identity</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <span className="text-[10px] text-zinc-500 block">Name</span>
+                      <span className="font-semibold text-zinc-200">{student360Data.name || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-zinc-500 block">Email</span>
+                      <span className="font-mono text-zinc-300">{student360Data.email}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-zinc-500 block">Account Status</span>
+                      <span className="font-semibold text-emerald-400">{student360Data.status}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-zinc-500 block">Registered</span>
+                      <span className="text-zinc-400">{new Date(student360Data.createdAt).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Commerce & Regional Wallet */}
+                <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
+                      <Globe className="w-4 h-4 text-cyan-400" />
+                      <span>Regional Wallet & Financial State</span>
+                    </div>
+                    <a
+                      href={`/admin/users/${student360Data.id}?tab=region-pricing`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] text-amber-400 hover:text-amber-300 font-semibold"
+                    >
+                      Manage Region ↗
+                    </a>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <span className="text-[10px] text-zinc-500 block">Configured Region</span>
+                      <span className="font-semibold text-cyan-300 uppercase">{student360Data.pricingRegion || "US"}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-zinc-500 block">Wallet Currency</span>
+                      <span className="font-semibold text-zinc-200">{student360Data.walletCurrency || "USD"}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-zinc-500 block">Wallet Balance</span>
+                      <span className="font-semibold text-emerald-400">
+                        {activeSelected?.walletBalanceFormatted || `$${(student360Data.walletBalanceMinor / 100).toFixed(2)} ${student360Data.walletCurrency || "USD"}`}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-zinc-500 block">Wallet Eras Recorded</span>
+                      <span className="text-zinc-300">{student360Data.walletEras?.length || 1} era(s)</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Learning & Courses */}
+                <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
+                  <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
+                    <BookOpen className="w-4 h-4 text-emerald-400" />
+                    <span>Learning & Enrolled Courses ({student360Data.enrollments?.length || 0})</span>
+                  </div>
+                  {student360Data.enrollments?.length === 0 ? (
+                    <div className="text-zinc-500 text-xs py-2">No active enrollments.</div>
+                  ) : (
+                    <div className="divide-y divide-zinc-800/60 max-h-48 overflow-y-auto">
+                      {student360Data.enrollments?.map((en: any) => (
+                        <div key={en.id} className="py-2 flex items-center justify-between gap-2">
+                          <span className="font-medium text-zinc-200 truncate">{en.course?.title || "Course"}</span>
+                          <span className="font-mono text-zinc-400 shrink-0 text-[11px]">{en.progressPercentage || 0}%</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Active Sessions & Security */}
+                <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
+                  <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
+                    <Laptop className="w-4 h-4 text-purple-400" />
+                    <span>Active Sessions & Security Context</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 pb-2 border-b border-zinc-800/60">
+                    <div>
+                      <span className="text-[10px] text-zinc-500 block">Two-Factor Authentication (2FA)</span>
+                      <span className={`font-semibold ${student360Data.mfaEnabled ? "text-emerald-400" : "text-zinc-400"}`}>
+                        {student360Data.mfaEnabled ? "Enabled (MFA Active)" : "Disabled (Password Only)"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-zinc-500 block">Last Login / Activity</span>
+                      <span className="text-zinc-300">
+                        {student360Data.lastLoginAt ? new Date(student360Data.lastLoginAt).toLocaleString() : "Recently active"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-[11px] font-semibold text-zinc-400">
+                    Active Devices ({student360Data.sessions?.length || 0})
+                  </div>
+                  {student360Data.sessions?.length === 0 ? (
+                    <div className="text-zinc-500 text-xs py-2">No active sessions.</div>
+                  ) : (
+                    <div className="space-y-2">
+                      {student360Data.sessions?.map((sess: any) => (
+                        <div key={sess.id} className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800/80 flex items-center justify-between">
+                          <div className="min-w-0">
+                            <div className="font-semibold text-zinc-300 truncate">
+                              {sess.browserFamily || "Browser"} on {sess.osFamily || "OS"}
+                            </div>
+                            <div className="text-[10px] text-zinc-500 font-mono">
+                              {sess.ipAddress ? `IP: ${sess.ipAddress} • ` : ""}Last seen: {new Date(sess.lastSeenAt).toLocaleString()}
+                            </div>
+                          </div>
+                          <span className="text-[10px] text-emerald-400 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30">
+                            Active
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -15,6 +15,8 @@ import {
 } from "@/lib/email";
 import { getLoginUrl } from "@/lib/app-url";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
+import { formatMoney } from "@/lib/payments/regional";
+import { hasPlatformPermission } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +65,9 @@ export async function GET(
         orderBy: { createdAt: "desc" },
         take: 50,
       },
+      walletEras: {
+        orderBy: { eraNumber: "desc" },
+      },
       sessions: {
         orderBy: { lastSeenAt: "desc" },
         take: 20,
@@ -80,6 +85,27 @@ export async function GET(
   if (!targetUser) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
+
+  // Strip sensitive credentials before returning
+  delete (targetUser as any).passwordHash;
+  delete (targetUser as any).mfaSecret;
+  delete (targetUser as any).mfaPendingSecret;
+  delete (targetUser as any).mfaRecoveryCodes;
+
+  // Field-level permission gating for security/session metadata
+  const canManageSecurity =
+    admin.role === "SUPER_ADMIN" ||
+    (await hasPlatformPermission(admin.id, "security.manage"));
+
+  const sanitizedSessions = targetUser.sessions.map((s) => ({
+    id: s.id,
+    browserFamily: s.browserFamily,
+    osFamily: s.osFamily,
+    lastSeenAt: s.lastSeenAt,
+    createdAt: s.createdAt,
+    revokedAt: s.revokedAt,
+    ipAddress: canManageSecurity ? s.ipAddress : null,
+  }));
 
   // Get authoritative computed entitlements with progress
   const [entitlements, subData] = await Promise.all([
@@ -181,6 +207,7 @@ export async function GET(
   return NextResponse.json({
     user: {
       ...targetUser,
+      sessions: sanitizedSessions,
       accessTier,
       hasActiveMembership,
       trial: trialData,
@@ -569,38 +596,230 @@ export async function PATCH(
       const trimmedReason = reason.trim();
       const ticketRef = (supportTicketId || supportTicketRef || "").toString().trim() || null;
       const oldRegion = user.pricingRegion || "GLOBAL";
+      const oldCurrency = user.walletCurrency || (oldRegion === "PK" ? "PKR" : oldRegion === "IN" ? "INR" : "USD");
+      const newCurrency = normalized === "PK" ? "PKR" : normalized === "IN" ? "INR" : "USD";
 
-      updateData.pricingRegion = normalized;
+      // Financial eligibility pre-check: Authoritative Zero Wallet Balance
+      if (user.walletBalanceMinor !== 0) {
+        const formattedBal = formatMoney({
+          amountMinor: user.walletBalanceMinor,
+          currency: user.walletCurrency || "USD",
+          context: "detailed",
+        });
+        return NextResponse.json(
+          {
+            error: `Region change blocked: Student wallet balance must equal exactly zero (current balance: ${formattedBal}). Zero automatic currency conversions are permitted.`,
+            code: "NON_ZERO_WALLET_BALANCE",
+            currentBalance: formattedBal,
+          },
+          { status: 400 }
+        );
+      }
 
-      // 1. Record user-visible AccountAction
-      await prisma.accountAction.create({
-        data: {
-          userId: id,
-          action: "PRICING_REGION_UPDATED",
-          reason: trimmedReason,
-          performedByAdminId: admin.id,
-        },
-      });
+      // Execute entire regional transition inside an atomic database transaction
+      try {
+        await prisma.$transaction(async (tx) => {
+          // 1. Explicit PostgreSQL pessimistic row-level lock on the target User row
+          // Serializes region change against concurrent top-ups, credit requests, and purchases
+          await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id} FOR UPDATE`;
 
-      // 2. Record immutable compliance AuditLog
-      await prisma.auditLog.create({
-        data: {
-          action: "PRICING_REGION_UPDATED",
-          userId: id,
-          adminId: admin.id,
-          metadata: JSON.stringify({
-            targetUserId: user.id,
-            targetUserEmail: user.email,
-            actingAdminId: admin.id,
-            actingAdminEmail: admin.email,
-            oldRegion,
-            newRegion: normalized,
-            reason: trimmedReason,
-            supportTicketId: ticketRef,
-            timestamp: new Date().toISOString(),
-          }),
-        },
-      });
+          // Re-fetch fresh user state inside transaction lock to prevent race conditions
+          const freshUser = await tx.user.findUnique({
+            where: { id },
+            select: { id: true, pricingRegion: true, walletCurrency: true, walletBalanceMinor: true, email: true, createdAt: true },
+          });
+
+          if (!freshUser) {
+            throw new Error("USER_NOT_FOUND");
+          }
+
+          // Financial eligibility check 1: Authoritative Zero Wallet Balance
+          // Zero means EXACTLY 0. 0.01 or -0.01 is blocked!
+          if (freshUser.walletBalanceMinor !== 0) {
+            const formattedBal = formatMoney({
+              amountMinor: freshUser.walletBalanceMinor,
+              currency: freshUser.walletCurrency || "USD",
+              context: "detailed",
+            });
+            const err: any = new Error(
+              `Region change blocked: Student wallet balance must equal exactly zero (current balance: ${formattedBal}). Zero automatic currency conversions are permitted.`
+            );
+            err.code = "NON_ZERO_WALLET_BALANCE";
+            err.currentBalance = formattedBal;
+            throw err;
+          }
+
+          // Financial eligibility check 2: No Pending Top-up or Direct Payments (WALLET_TOP_UP, WALLET_CREDIT, etc.)
+          const pendingPayment = await tx.payment.findFirst({
+            where: {
+              userId: id,
+              status: { in: ["PENDING", "AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"] },
+              purpose: { in: ["WALLET_TOP_UP", "WALLET_CREDIT", "COURSE_PURCHASE", "MEMBERSHIP"] },
+            },
+          });
+          if (pendingPayment) {
+            const err: any = new Error(
+              `Region change blocked: Student has an active or pending transaction (${pendingPayment.orderNumber || pendingPayment.id}) that must be settled or cancelled before changing billing regions.`
+            );
+            err.code = "PENDING_TOPUP_EXISTS";
+            err.pendingOrderNumber = pendingPayment.orderNumber;
+            throw err;
+          }
+
+          // Era Lifecycle Transition inside tx
+          const activeEra = await tx.walletEra.findFirst({
+            where: { userId: id, closedAt: null },
+            orderBy: { eraNumber: "desc" },
+          });
+
+          let nextEraNumber = 1;
+          if (activeEra) {
+            await tx.walletEra.update({
+              where: { id: activeEra.id },
+              data: {
+                closedAt: new Date(),
+                closingBalanceMinor: 0,
+              },
+            });
+            nextEraNumber = activeEra.eraNumber + 1;
+          } else {
+            const priorCount = await tx.walletTransaction.count({ where: { userId: id } });
+            if (priorCount > 0) {
+              const era1 = await tx.walletEra.create({
+                data: {
+                  userId: id,
+                  eraNumber: 1,
+                  region: oldRegion,
+                  currency: oldCurrency,
+                  openedAt: freshUser.createdAt,
+                  closedAt: new Date(),
+                  closingBalanceMinor: 0,
+                  reason: "Historical era preceding regional migration",
+                  adminId: admin.id,
+                },
+              });
+              await tx.walletTransaction.updateMany({
+                where: { userId: id, walletEraId: null },
+                data: { walletEraId: era1.id },
+              });
+              await tx.payment.updateMany({
+                where: { userId: id, walletEraId: null },
+                data: { walletEraId: era1.id },
+              });
+              nextEraNumber = 2;
+            }
+          }
+
+          const newEra = await tx.walletEra.create({
+            data: {
+              userId: id,
+              eraNumber: nextEraNumber,
+              region: normalized,
+              currency: newCurrency,
+              openedAt: new Date(),
+              closingBalanceMinor: 0,
+              reason: trimmedReason,
+              adminId: admin.id,
+            },
+          });
+
+          // Atomically update user pricingRegion, walletCurrency, and walletBalanceMinor
+          await tx.user.update({
+            where: { id },
+            data: {
+              pricingRegion: normalized,
+              walletCurrency: newCurrency,
+              walletBalanceMinor: 0,
+            },
+          });
+
+          // 1. Record user-visible AccountAction
+          await tx.accountAction.create({
+            data: {
+              userId: id,
+              action: "PRICING_REGION_UPDATED",
+              reason: trimmedReason,
+              performedByAdminId: admin.id,
+            },
+          });
+
+          // 2. Record immutable compliance AuditLog
+          await tx.auditLog.create({
+            data: {
+              action: "PRICING_REGION_UPDATED",
+              userId: id,
+              adminId: admin.id,
+              metadata: JSON.stringify({
+                targetUserId: id,
+                targetUserEmail: freshUser.email,
+                actingAdminId: admin.id,
+                actingAdminEmail: admin.email,
+                oldRegion,
+                newRegion: normalized,
+                oldCurrency,
+                newCurrency,
+                newEraId: newEra.id,
+                eraNumber: nextEraNumber,
+                reason: trimmedReason,
+                supportTicketId: ticketRef,
+                timestamp: new Date().toISOString(),
+              }),
+            },
+          });
+
+          // 3. Link to support conversation timeline if ticketRef provided
+          if (ticketRef) {
+            const ticket = await tx.supportConversation.findFirst({
+              where: {
+                OR: [
+                  { id: ticketRef },
+                  { id: { endsWith: ticketRef.toLowerCase() } },
+                  { id: { endsWith: ticketRef } },
+                ],
+              },
+            });
+            if (ticket) {
+              await tx.supportMessage.create({
+                data: {
+                  conversationId: ticket.id,
+                  senderId: admin.id,
+                  senderType: "STAFF",
+                  isInternalNote: true,
+                  body: `[REGION CHANGE COMPLETED]\nChanged region from ${oldRegion} (${oldCurrency}) to ${normalized} (${newCurrency}).\nReason: ${trimmedReason}`,
+                },
+              });
+            }
+          }
+        });
+
+        actionsTaken.push(`REGION_CHANGED_${normalized}`);
+      } catch (txErr: any) {
+        if (txErr.code === "NON_ZERO_WALLET_BALANCE") {
+          return NextResponse.json(
+            {
+              error: txErr.message,
+              code: txErr.code,
+              currentBalance: txErr.currentBalance,
+            },
+            { status: 400 }
+          );
+        }
+        if (txErr.code === "PENDING_TOPUP_EXISTS") {
+          return NextResponse.json(
+            {
+              error: txErr.message,
+              code: txErr.code,
+              pendingOrderNumber: txErr.pendingOrderNumber,
+            },
+            { status: 400 }
+          );
+        }
+        console.error("[Region Change Transaction Error]:", txErr);
+        return NextResponse.json(
+          { error: txErr.message || "Failed to update pricing region transactionally." },
+          { status: 500 }
+        );
+      }
     }
   }
 

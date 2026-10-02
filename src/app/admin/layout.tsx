@@ -1,6 +1,7 @@
 import React from "react";
 import { getSession } from "@/lib/auth";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { CommandPalette } from "@/components/admin/CommandPalette";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,9 @@ export default async function AdminLayout({
 
   return (
     <div className="min-h-screen bg-[#09090b] flex flex-col md:flex-row text-zinc-100">
+      {/* Admin Command Palette (Ctrl+K / Cmd+K) */}
+      <CommandPalette />
+
       {/* Admin Sidebar Navigation */}
       <AdminNav user={session} />
 

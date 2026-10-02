@@ -97,6 +97,19 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
           return !linkedMsg || !linkedMsg.isInternalNote;
         });
 
+    // Authoritative Read Tracking
+    if (isAuthorizedStaff) {
+      await prisma.supportConversation.update({
+        where: { id },
+        data: { lastStaffReadAt: new Date() },
+      });
+    } else if (isAuthor) {
+      await prisma.supportConversation.update({
+        where: { id },
+        data: { lastStudentReadAt: new Date() },
+      });
+    }
+
     return NextResponse.json({
       success: true,
       conversation: {
@@ -237,6 +250,9 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
           resolvedAt,
           resolvedByStaffId,
           updatedAt: new Date(),
+          ...(senderType === "USER"
+            ? { lastStudentReadAt: new Date() }
+            : { lastStaffReadAt: new Date() }),
         },
       }),
     ]);
@@ -274,13 +290,32 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
       },
     });
 
-    // Multi-channel notifications via Resend (NEVER notify student for internal notes)
+    // Multi-channel notifications via Resend and In-App Notifications (NEVER notify student for internal notes)
     if (!effectiveIsInternal) {
+      const ticketRef = (conversation as any).ticketNumber || id.slice(-6).toUpperCase();
       if (isAuthor) {
+        // 1. Notify assigned staff member via In-App Notification
+        if (conversation.assignedToStaffId) {
+          try {
+            await prisma.notification.create({
+              data: {
+                userId: conversation.assignedToStaffId,
+                title: `Student replied to #${ticketRef}`,
+                message: `${user.name || "Student"} replied: "${(content || "New attachment added").slice(0, 80)}"`,
+                link: `/admin/support?id=${id}`,
+                type: "SYSTEM",
+              },
+            });
+          } catch (notifErr) {
+            console.error("[In-App Notification Error] Staff notification failed:", notifErr);
+          }
+        }
+
+        // 2. Email notification
         try {
           await sendStudentTicketReplyNotificationEmail({
             ticketId: id,
-            ticketNumber: (conversation as any).ticketNumber || id.slice(-6).toUpperCase(),
+            ticketNumber: ticketRef,
             studentName: user.name || "Student",
             message: (content || "New attachment added").trim(),
           });
@@ -288,6 +323,22 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
           console.error("[Student Reply Email] Failed to notify support desk:", emailErr);
         }
       } else {
+        // 1. Notify student via In-App Notification with deep link
+        try {
+          await prisma.notification.create({
+            data: {
+              userId: conversation.userId,
+              title: `Support replied to #${ticketRef}`,
+              message: `${user.name || "Support Specialist"} replied: "${(content || "New attachment added").slice(0, 80)}"`,
+              link: `/support?id=${id}`,
+              type: "SYSTEM",
+            },
+          });
+        } catch (notifErr) {
+          console.error("[In-App Notification Error] Student notification failed:", notifErr);
+        }
+
+        // 2. Email notification
         try {
           const student = await prisma.user.findUnique({
             where: { id: conversation.userId },
@@ -296,7 +347,7 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
           if (student?.email) {
             await sendStaffTicketReplyNotificationEmail({
               ticketId: id,
-              ticketNumber: (conversation as any).ticketNumber || id.slice(-6).toUpperCase(),
+              ticketNumber: ticketRef,
               studentName: student.name || "Student",
               studentEmail: student.email,
               staffName: user.name || "Support Specialist",

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireStaffPermission, hasPlatformPermission, getEffectivePermissions } from "@/lib/permissions/service";
+import { formatMoney } from "@/lib/payments/regional";
 
 export const dynamic = "force-dynamic";
 
@@ -18,18 +19,30 @@ export async function GET(req: Request) {
     const assignedTo = searchParams.get("assignedTo");
 
     const where: any = {};
-    if (status && status !== "ALL") where.status = status;
-    if (priority && priority !== "ALL") where.priority = priority;
+    if (status === "RESOLVED_CLOSED") {
+      where.status = { in: ["RESOLVED", "CLOSED"] };
+    } else if (status && status !== "ALL") {
+      where.status = status;
+    }
+
+    if (priority === "URGENT_HIGH") {
+      where.priority = { in: ["URGENT", "HIGH"] };
+    } else if (priority && priority !== "ALL") {
+      where.priority = priority;
+    }
+
     if (assignedTo === "ME") where.assignedToStaffId = auth.user.id;
     else if (assignedTo === "UNASSIGNED") where.assignedToStaffId = null;
     else if (assignedTo && assignedTo !== "ALL") where.assignedToStaffId = assignedTo;
 
     if (q) {
+      const cleanRef = q.trim().replace(/^#/, "");
       where.OR = [
-        { id: { contains: q, mode: "insensitive" } },
-        { subject: { contains: q, mode: "insensitive" } },
-        { user: { name: { contains: q, mode: "insensitive" } } },
-        { user: { email: { contains: q, mode: "insensitive" } } },
+        { id: { contains: cleanRef, mode: "insensitive" } },
+        { id: { contains: q.trim(), mode: "insensitive" } },
+        { subject: { contains: q.trim(), mode: "insensitive" } },
+        { user: { name: { contains: q.trim(), mode: "insensitive" } } },
+        { user: { email: { contains: q.trim(), mode: "insensitive" } } },
       ];
     }
 
@@ -44,10 +57,17 @@ export async function GET(req: Request) {
             email: true,
             status: true,
             createdAt: true,
+            lastLoginAt: true,
+            mfaEnabled: true,
             membershipType: true,
             membershipExpiresAt: true,
             walletBalanceMinor: true,
             walletCurrency: true,
+            pricingRegion: true,
+            sessions: {
+              where: { revokedAt: null, expiresAt: { gt: new Date() } },
+              select: { id: true, browserFamily: true, osFamily: true, lastSeenAt: true },
+            },
             subscriptionPeriods: {
               where: { status: "ACTIVE" },
               select: {
@@ -67,7 +87,7 @@ export async function GET(req: Request) {
         },
         messages: {
           orderBy: { createdAt: "desc" },
-          take: 1,
+          take: 5,
           select: {
             id: true,
             body: true,
@@ -134,12 +154,40 @@ export async function GET(req: Request) {
       tickets: tickets.map((t) => {
         const activeSub = t.user.subscriptionPeriods?.[0];
         const tierName = activeSub?.tier?.name || activeSub?.tierNameSnapshot || (t.user.membershipType !== "NONE" ? t.user.membershipType : null);
+        const ref = `#${t.id.slice(-6).toUpperCase()}`;
+
+        // True Unread Tracking: Staff unread if latest user public message is newer than lastStaffReadAt
+        const lastStudentMsg = t.messages.find((m) => !m.isInternalNote && m.senderType === "USER");
+        const isUnreadForStaff = Boolean(
+          lastStudentMsg && (!t.lastStaffReadAt || lastStudentMsg.createdAt > t.lastStaffReadAt)
+        );
+
+        const activeSessions = (t.user as any).sessions || [];
+        const sessionCount = activeSessions.length;
+        const sessionSummary = `${sessionCount} active session${sessionCount !== 1 ? "s" : ""}`;
+
+        const reg = (t.user as any).pricingRegion || "GLOBAL";
+        const pricingRegionFormatted = reg === "PK" ? "Pakistan (PK)" : reg === "IN" ? "India (IN)" : "Global (USD)";
+
+        const curr = t.user.walletCurrency || (reg === "PK" ? "PKR" : reg === "IN" ? "INR" : "USD");
+        const walletBalanceFormatted = canViewFinancialContext
+          ? formatMoney({
+              amountMinor: t.user.walletBalanceMinor,
+              currency: curr,
+              context: "detailed",
+            })
+          : null;
+
         return {
           id: t.id,
+          reference: ref,
           subject: t.subject,
           category: t.category,
           status: t.status,
           priority: t.priority,
+          isUnread: isUnreadForStaff,
+          lastStaffReadAt: t.lastStaffReadAt,
+          lastStudentReadAt: t.lastStudentReadAt,
           updatedAt: t.updatedAt,
           createdAt: t.createdAt,
           user: {
@@ -148,10 +196,15 @@ export async function GET(req: Request) {
             email: t.user.email,
             status: t.user.status,
             createdAt: t.user.createdAt,
+            pricingRegion: reg,
+            pricingRegionFormatted,
             tierName,
             enrollmentsCount: t.user._count?.enrollments || 0,
+            activeSessionsCount: sessionCount,
+            sessionSummary,
             walletBalance: canViewFinancialContext ? (t.user.walletBalanceMinor / 100) : null,
-            walletCurrency: canViewFinancialContext ? (t.user.walletCurrency || "USD") : null,
+            walletCurrency: canViewFinancialContext ? curr : null,
+            walletBalanceFormatted,
           },
           assignedTo: t.assignedStaff,
           course: t.relatedCourseId ? courseMap.get(t.relatedCourseId) || null : null,
@@ -256,6 +309,22 @@ export async function PATCH(req: Request) {
         }
       });
 
+      // In-App Notification for target staff member
+      const transferRef = (currentTicket as any).ticketNumber || ticketId.slice(-6).toUpperCase();
+      try {
+        await prisma.notification.create({
+          data: {
+            userId: transferToStaffId,
+            title: `Ticket #${transferRef} assigned to you`,
+            message: `Ticket transferred by ${auth.user.name || auth.user.email}${handoffNote ? `: "${handoffNote.slice(0, 80)}"` : ""}`,
+            link: `/admin/support?id=${ticketId}`,
+            type: "SYSTEM",
+          },
+        });
+      } catch (notifErr) {
+        console.error("[In-App Notification Error] Transfer notification failed:", notifErr);
+      }
+
       const updated = await prisma.supportConversation.findUnique({
         where: { id: ticketId },
         include: { assignedStaff: { select: { id: true, name: true, email: true, role: true } } },
@@ -312,6 +381,24 @@ export async function PATCH(req: Request) {
           },
         });
       });
+
+      // In-App Notification for escalated specialist
+      if (escalateToStaffId) {
+        const escRef = (currentTicket as any).ticketNumber || ticketId.slice(-6).toUpperCase();
+        try {
+          await prisma.notification.create({
+            data: {
+              userId: escalateToStaffId,
+              title: `Ticket #${escRef} escalated to you`,
+              message: `Escalated by ${auth.user.name || auth.user.email}: "${escalationReason.slice(0, 80)}"`,
+              link: `/admin/support?id=${ticketId}`,
+              type: "SYSTEM",
+            },
+          });
+        } catch (notifErr) {
+          console.error("[In-App Notification Error] Escalation notification failed:", notifErr);
+        }
+      }
 
       const updated = await prisma.supportConversation.findUnique({
         where: { id: ticketId },

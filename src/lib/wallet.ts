@@ -37,6 +37,71 @@ export async function getUserWalletBalance(userId: string): Promise<WalletBalanc
 }
 
 /**
+ * Authoritative self-healing resolver for active wallet era.
+ * Guarantees every student has a valid Era 1 matching their authentic registration
+ * region, currency, and date even before manual backfill is run.
+ */
+export async function getOrCreateActiveWalletEra(userId: string, client: any = prisma) {
+  let activeEra = await client.walletEra.findFirst({
+    where: { userId, closedAt: null },
+    orderBy: { eraNumber: "desc" },
+  });
+
+  if (!activeEra) {
+    const user = await client.user.findUnique({
+      where: { id: userId },
+      select: { pricingRegion: true, walletCurrency: true, createdAt: true },
+    });
+    if (user) {
+      const region = user.pricingRegion || "GLOBAL";
+      const currency =
+        user.walletCurrency || (region === "PK" ? "PKR" : region === "IN" ? "INR" : "USD");
+
+      try {
+        activeEra = await client.walletEra.create({
+          data: {
+            userId,
+            eraNumber: 1,
+            region,
+            currency,
+            openedAt: user.createdAt,
+            closedAt: null,
+            closingBalanceMinor: 0,
+            reason: "Initial active regional wallet era",
+          },
+        });
+
+        // Link any prior transactions and payments
+        await client.walletTransaction.updateMany({
+          where: { userId, walletEraId: null },
+          data: { walletEraId: activeEra.id },
+        });
+        await client.payment.updateMany({
+          where: { userId, walletEraId: null },
+          data: { walletEraId: activeEra.id },
+        });
+      } catch (err: any) {
+        // Deterministic race resolution: If another concurrent request just created Era 1, fetch it gracefully
+        if (
+          err?.code === "P2002" ||
+          err?.message?.includes("Unique constraint") ||
+          err?.message?.includes("unique")
+        ) {
+          activeEra = await client.walletEra.findFirst({
+            where: { userId, closedAt: null },
+            orderBy: { eraNumber: "desc" },
+          });
+        } else {
+          throw err;
+        }
+      }
+    }
+  }
+
+  return activeEra;
+}
+
+/**
  * Transactionally credits a student's wallet with ledger entry and audit log.
  */
 export async function creditUserWallet(params: {
@@ -83,6 +148,8 @@ export async function creditUserWallet(params: {
         (u?.pricingRegion === "PK" ? "PKR" : u?.pricingRegion === "IN" ? "INR" : "USD");
     }
 
+    const activeEra = await getOrCreateActiveWalletEra(userId, client);
+
     const transaction = await client.walletTransaction.create({
       data: {
         userId,
@@ -95,6 +162,7 @@ export async function creditUserWallet(params: {
         paymentId: paymentId || null,
         referenceId: referenceId || null,
         createdByAdminId: effectiveAdminId,
+        walletEraId: activeEra?.id || null,
       },
     });
 
@@ -198,6 +266,8 @@ export async function debitUserWallet(params: {
       );
     }
 
+    const activeEra = await getOrCreateActiveWalletEra(userId, client);
+
     const transaction = await client.walletTransaction.create({
       data: {
         userId,
@@ -210,6 +280,7 @@ export async function debitUserWallet(params: {
         paymentId: paymentId || null,
         referenceId: referenceId || null,
         createdByAdminId: effectiveAdminId,
+        walletEraId: activeEra?.id || null,
       },
     });
 
@@ -251,13 +322,47 @@ export async function debitUserWallet(params: {
 
 /**
  * Fetches recent wallet activity ledger for a student or admin review.
+ * Supports filtering by current era or specific era ID.
  */
-export async function getUserWalletTransactions(userId: string, take = 50) {
+export async function getUserWalletTransactions(
+  userId: string,
+  take = 50,
+  options?: { eraId?: string | null; currentEraOnly?: boolean }
+) {
+  const where: any = { userId };
+  if (options?.eraId) {
+    const era = await prisma.walletEra.findUnique({
+      where: { id: options.eraId },
+      select: { eraNumber: true, currency: true },
+    });
+    if (era && era.eraNumber === 1) {
+      where.OR = [
+        { walletEraId: options.eraId },
+        { walletEraId: null, currency: era.currency },
+      ];
+    } else {
+      where.walletEraId = options.eraId;
+    }
+  } else if (options?.currentEraOnly) {
+    const activeEra = await getOrCreateActiveWalletEra(userId, prisma);
+    if (activeEra) {
+      if (activeEra.eraNumber === 1) {
+        where.OR = [
+          { walletEraId: activeEra.id },
+          { walletEraId: null, currency: activeEra.currency },
+        ];
+      } else {
+        where.walletEraId = activeEra.id;
+      }
+    }
+  }
+
   return await prisma.walletTransaction.findMany({
-    where: { userId },
+    where,
     orderBy: { createdAt: "desc" },
     take,
     include: {
+      walletEra: true,
       payment: {
         select: {
           id: true,

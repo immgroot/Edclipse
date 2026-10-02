@@ -24,6 +24,8 @@ import {
   LifeBuoy,
   Activity,
   Compass,
+  Search,
+  History,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
@@ -86,6 +88,7 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
       title: "Support & System",
       items: [
         { href: "/admin/support", label: "Support Desk", icon: LifeBuoy },
+        { href: "/admin/audit", label: "Audit Log & History", icon: History },
         { href: "/admin/health", label: "Platform Health Center", icon: Activity },
         { href: "/admin/settings", label: "Platform Settings", icon: Settings },
       ],
@@ -99,17 +102,27 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
         <Link href="/admin" className="flex items-center gap-2">
           <EdclipseLogo size="sm" subtitle="ADMIN" />
         </Link>
-        <button
-          onClick={() => setMobileOpen(!mobileOpen)}
-          className="p-1.5 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900"
-        >
-          {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent("open-admin-command-palette"))}
+            className="p-1.5 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+            aria-label="Search Command Palette"
+          >
+            <Search className="w-5 h-5" />
+          </button>
+          <button
+            onClick={() => setMobileOpen(!mobileOpen)}
+            className="p-1.5 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+          >
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Sidebar (Desktop permanent, Mobile collapsible) */}
       <aside
-        className={`w-64 bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 flex flex-col justify-between shrink-0 transition-all z-30 shadow-xs ${
+        className={`w-64 bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 md:sticky md:top-0 md:h-screen md:max-h-screen flex flex-col justify-between shrink-0 transition-all z-30 shadow-xs ${
           mobileOpen ? "block border-b md:border-b-0" : "hidden md:flex"
         }`}
       >
@@ -118,6 +131,21 @@ export function AdminNav({ user }: { user: SessionUser | null }) {
           <Link href="/admin" className="flex items-center gap-3 group pb-4 border-b border-zinc-200 dark:border-zinc-800/80">
             <EdclipseLogo size="md" subtitle="ADMIN CONSOLE" />
           </Link>
+
+          {/* Quick Search Trigger (⌘K) */}
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent("open-admin-command-palette"))}
+            className="mt-3 w-full flex items-center justify-between px-3 py-2 text-xs text-zinc-400 bg-zinc-900/80 hover:bg-zinc-800/80 border border-zinc-800 rounded-xl transition-colors cursor-pointer group"
+          >
+            <div className="flex items-center gap-2">
+              <Search className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300" />
+              <span>Quick Search...</span>
+            </div>
+            <kbd className="px-1.5 py-0.5 text-[10px] font-mono text-zinc-500 bg-zinc-800 rounded border border-zinc-700">
+              ⌘K
+            </kbd>
+          </button>
 
           {/* Navigation Links Grouped by Section */}
           <nav className="mt-4 space-y-4">
