@@ -111,6 +111,30 @@ model User {
   recentlyViewed         RecentlyViewedCourse[]
   wishlistItems          CourseWishlist[]
   walletEras             WalletEra[]
+
+  // Staff Operations 2.0 Hierarchy & RBAC
+  staffBranchId          String?
+  staffBranch            StaffBranch?               @relation("BranchMembers", fields: [staffBranchId], references: [id], onDelete: SetNull)
+  staffRoleId            String?
+  staffRole              StaffRole?                 @relation("RoleMembers", fields: [staffRoleId], references: [id], onDelete: SetNull)
+  staffStatus            String                     @default("ACTIVE") // "ACTIVE", "SUSPENDED", "REMOVED"
+  staffRemovalReason     String?
+  staffSuspensionReason  String?
+  staffTeamMemberships   StaffTeamMembership[]
+  temporaryPermissions   TemporaryPermissionGrant[] @relation("TargetStaffGrants")
+  grantedTemporaryPermissions TemporaryPermissionGrant[] @relation("GrantorUser")
+  revokedTemporaryPermissions TemporaryPermissionGrant[] @relation("RevokerUser")
+  permissionRequests     PermissionRequest[]        @relation("StaffPermissionRequests")
+  reviewedPermissionRequests PermissionRequest[]    @relation("ReviewerUser")
+  delegationsSent        StaffDelegation[]          @relation("DelegatorUser")
+  delegationsReceived    StaffDelegation[]          @relation("DelegateUser")
+  sensitiveActionsRequested SensitiveActionApproval[] @relation("ApprovalRequester")
+  sensitiveActionsApproved SensitiveActionApproval[] @relation("ApprovalReviewer")
+  breakGlassSessions     BreakGlassSession[]
+  availability           StaffAvailability?
+  savedSupportViews      SavedSupportView[]
+  ledTeams               StaffTeam[]                @relation("TeamLead")
+  isBreakGlassEligible   Boolean                    @default(false)
 }
 
 model Course {
@@ -780,10 +804,14 @@ model PlatformInvitation {
   note             String?
   invitedByAdminId String
   inviter          User      @relation("StaffInviter", fields: [invitedByAdminId], references: [id], onDelete: Cascade)
-  status           String    @default("PENDING") // "PENDING", "ACCEPTED", "REVOKED", "EXPIRED"
+  status           String    @default("PENDING") // "PENDING", "ACCEPTED", "REVOKED", "EXPIRED", "CANCELLED"
   expiresAt        DateTime
   acceptedAt       DateTime?
   acceptedByUserId String?
+  branchCode       String?   // "PLATFORM", "BILLING", "SUPPORT"
+  primaryTeamCode  String?
+  revokedAt        DateTime?
+  revokedByAdminId String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -792,33 +820,249 @@ model PlatformInvitation {
   @@index([status])
 }
 
-model SupportConversation {
-  id                String           @id @default(cuid())
-  userId            String
-  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  subject           String
-  category          String           // "ACCOUNT", "COURSE_VIDEO", "PAYMENT", "WALLET", "SUBSCRIPTION", "TECHNICAL", "OTHER"
-  status            String           @default("OPEN") // "OPEN", "WAITING_FOR_USER", "WAITING_FOR_SUPPORT", "RESOLVED", "CLOSED"
-  priority          String           @default("NORMAL")
-  assignedToStaffId String?
-  assignedStaff     User?            @relation("StaffAssignedTickets", fields: [assignedToStaffId], references: [id], onDelete: SetNull)
-  relatedOrderId    String?
-  relatedPaymentId  String?
-  relatedCourseId   String?
-  resolvedAt        DateTime?
-  resolvedByStaffId String?
-  lastStudentReadAt DateTime?
-  lastStaffReadAt   DateTime?
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
+// ------------------------------------------------------------------------------
+// STAFF OPERATIONS 2.0: BRANCHES, ROLES, TEAMS, DELEGATIONS & ADVANCED ACCESS
+// ------------------------------------------------------------------------------
 
-  messages          SupportMessage[]
-  attachments       SupportAttachment[]
+model StaffBranch {
+  id          String      @id @default(cuid())
+  code        String      @unique // "PLATFORM", "BILLING", "SUPPORT"
+  name        String      // "Platform", "Billing", "Support"
+  description String?
+  ceilingJson String      // JSON array of permitted permission codes (the branch ceiling)
+  adminUserId String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  roles       StaffRole[]
+  teams       StaffTeam[]
+  members     User[]      @relation("BranchMembers")
+}
+
+model StaffRole {
+  id             String         @id @default(cuid())
+  code           String         @unique // e.g. "PLATFORM_ADMIN", "SUPPORT_AGENT", etc.
+  name           String         // "Platform Administrator", "Support Agent"
+  description    String?
+  branchId       String
+  branch         StaffBranch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  hierarchyLevel Int            @default(100) // Lower number = higher authority (e.g. 10=Admin, 20=Manager, 30=Senior, 40=Agent)
+  isSystemRole   Boolean        @default(false)
+  isArchived     Boolean        @default(false)
+  parentRoleId   String?
+  parentRole     StaffRole?     @relation("RoleHierarchy", fields: [parentRoleId], references: [id], onDelete: SetNull)
+  childRoles     StaffRole[]    @relation("RoleHierarchy")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  members        User[]         @relation("RoleMembers")
+
+  @@index([branchId])
+  @@index([parentRoleId])
+}
+
+model StaffTeam {
+  id                 String                @id @default(cuid())
+  code               String                @unique // e.g. "technical-support", "billing-support", "general-support"
+  name               String                // e.g. "Technical Support"
+  description        String?
+  branchId           String
+  branch             StaffBranch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  teamLeadId         String?
+  teamLead           User?                 @relation("TeamLead", fields: [teamLeadId], references: [id], onDelete: SetNull)
+  isArchived         Boolean               @default(false)
+  assignmentStrategy String                @default("MANUAL") // "MANUAL", "ROUND_ROBIN", "LEAST_ACTIVE"
+  roundRobinCursor   Int                   @default(0)
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  memberships StaffTeamMembership[]
+  tickets     SupportConversation[] @relation("TeamTickets")
+  savedViews  SavedSupportView[]    @relation("TeamSavedViews")
+
+  @@index([branchId])
+}
+
+model StaffTeamMembership {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId     String
+  team       StaffTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  isPrimary  Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([userId, teamId])
+  @@index([userId])
+  @@index([teamId])
+}
+
+model TemporaryPermissionGrant {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation("TargetStaffGrants", fields: [userId], references: [id], onDelete: Cascade)
+  permission   String
+  reason       String
+  expiresAt    DateTime
+  grantorId    String
+  grantor      User      @relation("GrantorUser", fields: [grantorId], references: [id], onDelete: Cascade)
+  status       String    @default("ACTIVE") // "ACTIVE", "EXPIRED", "REVOKED"
+  revokedAt    DateTime?
+  revokedById  String?
+  revokedBy    User?     @relation("RevokerUser", fields: [revokedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId, status])
+  @@index([expiresAt])
+}
+
+model PermissionRequest {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation("StaffPermissionRequests", fields: [userId], references: [id], onDelete: Cascade)
+  permission      String
+  reason          String
+  durationMinutes Int       @default(120) // Duration in minutes (0 = permanent request)
+  contextRef      String?   // e.g. "Ticket #w6la8m"
+  status          String    @default("PENDING") // "PENDING", "APPROVED", "DENIED", "CANCELLED", "EXPIRED"
+  reviewedById    String?
+  reviewedBy      User?     @relation("ReviewerUser", fields: [reviewedById], references: [id], onDelete: SetNull)
+  decisionReason  String?
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([userId, status])
+  @@index([status])
+}
+
+model StaffDelegation {
+  id           String    @id @default(cuid())
+  delegatorId  String
+  delegator    User      @relation("DelegatorUser", fields: [delegatorId], references: [id], onDelete: Cascade)
+  delegateId   String
+  delegate     User      @relation("DelegateUser", fields: [delegateId], references: [id], onDelete: Cascade)
+  scope        String    // JSON array of delegated permission strings
+  reason       String
+  startsAt     DateTime  @default(now())
+  expiresAt    DateTime
+  status       String    @default("ACTIVE") // "ACTIVE", "EXPIRED", "REVOKED"
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([delegateId, status])
+  @@index([expiresAt])
+}
+
+model BreakGlassSession {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason     String
+  scope      String    // JSON array of activated permissions
+  startsAt   DateTime  @default(now())
+  expiresAt  DateTime
+  endedAt    DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model SensitiveActionApproval {
+  id             String    @id @default(cuid())
+  actionType     String    // e.g. "LARGE_WALLET_CREDIT", "PAYMENT_REFUND", "CRITICAL_FEATURE_TOGGLE"
+  payloadJson    String    // Serialized execution parameters
+  reason         String
+  requesterId    String
+  requester      User      @relation("ApprovalRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  status         String    @default("PENDING") // "PENDING", "APPROVED", "DENIED", "EXECUTED"
+  approverId     String?
+  approver       User?     @relation("ApprovalReviewer", fields: [approverId], references: [id], onDelete: SetNull)
+  decisionReason String?
+  executedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status])
+}
+
+model StaffAvailability {
+  id           String    @id @default(cuid())
+  userId       String    @unique
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status       String    @default("AVAILABLE") // "AVAILABLE", "BUSY", "AWAY", "OFFLINE"
+  statusNote   String?
+  updatedAt    DateTime  @updatedAt
+}
+
+model SavedSupportView {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId      String?
+  team        StaffTeam? @relation("TeamSavedViews", fields: [teamId], references: [id], onDelete: Cascade)
+  scope       String     @default("PERSONAL") // "PERSONAL", "TEAM"
+  name        String
+  filtersJson String
+  isDefault   Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([userId])
+  @@index([teamId])
+}
+
+model SlaPolicy {
+  id                      String   @id @default(cuid())
+  priority                String   @unique // "URGENT", "HIGH", "NORMAL", "LOW"
+  firstResponseMinutes    Int      @default(240) // 4 hours
+  resolutionMinutes       Int      @default(1440) // 24 hours
+  warningThresholdMinutes Int      @default(60) // 1 hour before breach
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+model SupportConversation {
+  id                    String              @id @default(cuid())
+  userId                String
+  user                  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject               String
+  category              String              // "ACCOUNT", "COURSE_VIDEO", "PAYMENT", "WALLET", "SUBSCRIPTION", "TECHNICAL", "OTHER"
+  status                String              @default("OPEN") // "OPEN", "WAITING_FOR_USER", "WAITING_FOR_SUPPORT", "RESOLVED", "CLOSED"
+  priority              String              @default("NORMAL")
+  assignedToStaffId     String?
+  assignedStaff         User?               @relation("StaffAssignedTickets", fields: [assignedToStaffId], references: [id], onDelete: SetNull)
+  teamId                String?
+  team                  StaffTeam?          @relation("TeamTickets", fields: [teamId], references: [id], onDelete: SetNull)
+  relatedOrderId        String?
+  relatedPaymentId      String?
+  relatedCourseId       String?
+  resolvedAt            DateTime?
+  resolvedByStaffId     String?
+  lastStudentReadAt     DateTime?
+  lastStaffReadAt       DateTime?
+  firstResponseTarget   DateTime?
+  resolutionTarget      DateTime?
+  firstResponseAt       DateTime?
+  slaStatus             String              @default("ON_TRACK") // "ON_TRACK", "APPROACHING_BREACH", "BREACHED"
+  handoverSummary       String?
+  lastHandoverAt        DateTime?
+  lastHandoverByStaffId String?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  messages              SupportMessage[]
+  attachments           SupportAttachment[]
 
   @@index([userId])
   @@index([assignedToStaffId])
+  @@index([teamId])
   @@index([status])
   @@index([category])
+  @@index([slaStatus])
   @@index([createdAt])
 }
 

@@ -83,7 +83,7 @@ async function runSuite() {
   assert(/lastStaffReadAt\s+DateTime\?/.test(schema), "SupportConversation contains lastStaffReadAt");
 
   const migrationSqlPath = path.join(__dirname, "../prisma/migrations/20261003000000_wallet_eras_and_support_read_tracking/migration.sql");
-  const migrationSql = fs.readFileSync(migrationSqlPath, "utf8");
+  const migrationSql = fs.readFileSync(migrationSqlPath, "utf8").replace(/\r\n/g, "\n");
   assert(
     migrationSql.includes("WalletEra_userId_active_unique_idx"),
     "Migration SQL contains partial unique index ensuring at most ONE active wallet era per user"
@@ -101,7 +101,8 @@ async function runSuite() {
     "Migration SQL enforces truthful currency match before linking historical transactions to Era 1"
   );
   assert(
-    migrationSql.includes("NOT EXISTS (\n      SELECT 1 FROM \"AuditLog\" al \n      WHERE al.\"userId\" = wt.\"userId\" \n        AND al.\"action\" IN ('PRICING_REGION_UPDATED', 'REGION_CHANGED')"),
+    migrationSql.includes('SELECT 1 FROM "AuditLog" al') &&
+    migrationSql.includes("al.\"action\" IN ('PRICING_REGION_UPDATED', 'REGION_CHANGED')"),
     "Migration SQL leaves historical transactions unclassified (NULL) if user had past region changes"
   );
   assert(

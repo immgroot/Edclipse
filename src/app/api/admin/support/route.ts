@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
-    const auth = await requireStaffPermission("support.view");
+    const auth = await requireStaffPermission("support.ticket.view");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -17,6 +17,7 @@ export async function GET(req: Request) {
     const status = searchParams.get("status");
     const priority = searchParams.get("priority");
     const assignedTo = searchParams.get("assignedTo");
+    const teamId = searchParams.get("teamId");
 
     const where: any = {};
     if (status === "RESOLVED_CLOSED") {
@@ -34,6 +35,10 @@ export async function GET(req: Request) {
     if (assignedTo === "ME") where.assignedToStaffId = auth.user.id;
     else if (assignedTo === "UNASSIGNED") where.assignedToStaffId = null;
     else if (assignedTo && assignedTo !== "ALL") where.assignedToStaffId = assignedTo;
+
+    if (teamId && teamId !== "ALL") {
+      where.teamId = teamId;
+    }
 
     if (q) {
       const cleanRef = q.trim().replace(/^#/, "");
@@ -85,6 +90,9 @@ export async function GET(req: Request) {
         assignedStaff: {
           select: { id: true, name: true, email: true, role: true },
         },
+        team: {
+          select: { id: true, name: true, code: true },
+        },
         messages: {
           orderBy: { createdAt: "desc" },
           take: 5,
@@ -112,12 +120,26 @@ export async function GET(req: Request) {
       : [];
     const courseMap = new Map(courses.map((c) => [c.id, c]));
 
+    // Fetch operational teams
+    const teams = await prisma.staffTeam.findMany({
+      select: { id: true, name: true, code: true, branch: { select: { code: true } } },
+      orderBy: { name: "asc" },
+    });
+
+    // Fetch staff members with availability and active load
     const staffMembers = await prisma.user.findMany({
       where: {
-        role: { in: ["SUPER_ADMIN", "ADMIN", "PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT"] },
-        status: "ACTIVE",
+        staffStatus: "ACTIVE",
       },
-      select: { id: true, name: true, email: true, role: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        staffBranch: { select: { code: true } },
+        staffRole: { select: { code: true, name: true } },
+        availability: { select: { status: true, statusNote: true } },
+      },
     });
 
     const staffMembersWithLoad = await Promise.all(
@@ -146,8 +168,14 @@ export async function GET(req: Request) {
       (await hasPlatformPermission(auth.user.id, "payments.view"));
 
     const canManageWallet = await hasPlatformPermission(auth.user.id, "wallet.adjust");
-    const canAssign = await hasPlatformPermission(auth.user.id, "support.assign");
-    const canResolve = await hasPlatformPermission(auth.user.id, "support.resolve");
+    const canAssign = await hasPlatformPermission(auth.user.id, "support.ticket.assign");
+    const canResolve = await hasPlatformPermission(auth.user.id, "support.ticket.resolve");
+    const canReply = await hasPlatformPermission(auth.user.id, "support.ticket.reply");
+    const canInternalNote = await hasPlatformPermission(auth.user.id, "support.ticket.internal_note");
+    const canEscalate = await hasPlatformPermission(auth.user.id, "support.ticket.escalate");
+    const canHandover = await hasPlatformPermission(auth.user.id, "support.ticket.handover");
+
+    const now = new Date();
 
     return NextResponse.json({
       success: true,
@@ -178,6 +206,22 @@ export async function GET(req: Request) {
             })
           : null;
 
+        // SLA Status calculation
+        let calculatedSlaStatus: "HEALTHY" | "WARNING" | "BREACHED" = "HEALTHY";
+        if (t.slaStatus === "BREACHED") {
+          calculatedSlaStatus = "BREACHED";
+        } else if (t.slaStatus === "APPROACHING_BREACH") {
+          calculatedSlaStatus = "WARNING";
+        } else if (t.firstResponseTarget && !t.firstResponseAt) {
+          const msLeft = t.firstResponseTarget.getTime() - now.getTime();
+          if (msLeft < 0) calculatedSlaStatus = "BREACHED";
+          else if (msLeft < 2 * 60 * 60 * 1000) calculatedSlaStatus = "WARNING";
+        } else if (t.resolutionTarget && !t.resolvedAt) {
+          const msLeft = t.resolutionTarget.getTime() - now.getTime();
+          if (msLeft < 0) calculatedSlaStatus = "BREACHED";
+          else if (msLeft < 4 * 60 * 60 * 1000) calculatedSlaStatus = "WARNING";
+        }
+
         return {
           id: t.id,
           reference: ref,
@@ -188,6 +232,12 @@ export async function GET(req: Request) {
           isUnread: isUnreadForStaff,
           lastStaffReadAt: t.lastStaffReadAt,
           lastStudentReadAt: t.lastStudentReadAt,
+          slaStatus: calculatedSlaStatus,
+          firstResponseTarget: t.firstResponseTarget,
+          firstResponseAt: t.firstResponseAt,
+          resolutionTarget: t.resolutionTarget,
+          handoverSummary: t.handoverSummary,
+          team: t.team,
           updatedAt: t.updatedAt,
           createdAt: t.createdAt,
           user: {
@@ -213,10 +263,15 @@ export async function GET(req: Request) {
         };
       }),
       staffMembers: staffMembersWithLoad,
+      teams,
       currentUserId: auth.user.id,
       permissions: {
         canAssign,
         canResolve,
+        canReply,
+        canInternalNote,
+        canEscalate,
+        canHandover,
         canManageWallet,
         canViewFinancialContext,
       },
@@ -229,7 +284,7 @@ export async function GET(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const auth = await requireStaffPermission("support.view");
+    const auth = await requireStaffPermission("support.ticket.view");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -241,12 +296,15 @@ export async function PATCH(req: Request) {
       status,
       priority,
       assignedToId,
+      teamId,
       expectedPreviousAssigneeId,
       transferToStaffId,
       handoffNote,
       escalateToStaffId,
       escalationReason,
       escalationCategory,
+      handoverSummary,
+      handoverTargetStaffId,
     } = body;
 
     if (!ticketId) {
@@ -277,11 +335,72 @@ export async function PATCH(req: Request) {
       }
     }
 
-    // Handle Specific Actions
+    // Action: HANDOVER (Support Operations 2.0 Shift Handover)
+    if (action === "HANDOVER") {
+      const canHandover = await hasPlatformPermission(auth.user.id, "support.ticket.handover");
+      if (!canHandover) {
+        return NextResponse.json({ error: "Missing support.ticket.handover permission." }, { status: 403 });
+      }
+
+      if (!handoverSummary || !handoverSummary.trim()) {
+        return NextResponse.json({ error: "Handover summary is required." }, { status: 400 });
+      }
+
+      await prisma.$transaction(async (tx) => {
+        await tx.supportConversation.update({
+          where: { id: ticketId },
+          data: {
+            handoverSummary: handoverSummary.trim(),
+            lastHandoverAt: new Date(),
+            lastHandoverByStaffId: auth.user.id,
+            assignedToStaffId: handoverTargetStaffId || currentTicket.assignedToStaffId,
+            updatedAt: new Date(),
+          },
+        });
+
+        await tx.supportMessage.create({
+          data: {
+            conversationId: ticketId,
+            senderId: auth.user.id,
+            senderType: "STAFF",
+            isInternalNote: true,
+            body: `[SHIFT HANDOVER SUMMARY]\n${handoverSummary.trim()}${
+              handoverTargetStaffId ? `\nHanded over to staff ID: ${handoverTargetStaffId}` : ""
+            }`,
+          },
+        });
+      });
+
+      if (handoverTargetStaffId) {
+        const ticketRef = (currentTicket as any).ticketNumber || ticketId.slice(-6).toUpperCase();
+        try {
+          await prisma.notification.create({
+            data: {
+              userId: handoverTargetStaffId,
+              title: `Ticket #${ticketRef} handed over to you`,
+              message: `Handover from ${auth.user.name || auth.user.email}: "${handoverSummary.slice(0, 80)}"`,
+              link: `/admin/support?id=${ticketId}`,
+              type: "SYSTEM",
+            },
+          });
+        } catch (notifErr) {
+          console.error("[Notification Error] Handover notification failed:", notifErr);
+        }
+      }
+
+      const updated = await prisma.supportConversation.findUnique({
+        where: { id: ticketId },
+        include: { assignedStaff: { select: { id: true, name: true, email: true, role: true } } },
+      });
+
+      return NextResponse.json({ success: true, ticket: updated });
+    }
+
+    // Action: TRANSFER
     if (action === "TRANSFER") {
-      const canAssign = await hasPlatformPermission(auth.user.id, "support.assign");
+      const canAssign = await hasPlatformPermission(auth.user.id, "support.ticket.assign");
       if (!canAssign) {
-        return NextResponse.json({ error: "Missing support.assign permission." }, { status: 403 });
+        return NextResponse.json({ error: "Missing support.ticket.assign permission." }, { status: 403 });
       }
       if (!transferToStaffId) {
         return NextResponse.json({ error: "Target staff member is required for transfer." }, { status: 400 });
@@ -309,7 +428,6 @@ export async function PATCH(req: Request) {
         }
       });
 
-      // In-App Notification for target staff member
       const transferRef = (currentTicket as any).ticketNumber || ticketId.slice(-6).toUpperCase();
       try {
         await prisma.notification.create({
@@ -333,14 +451,19 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: true, ticket: updated });
     }
 
+    // Action: ESCALATE
     if (action === "ESCALATE") {
+      const canEscalate = await hasPlatformPermission(auth.user.id, "support.ticket.escalate");
+      if (!canEscalate) {
+        return NextResponse.json({ error: "Missing support.ticket.escalate permission." }, { status: 403 });
+      }
+
       if (!escalationReason || !escalationReason.trim()) {
         return NextResponse.json({ error: "Escalation reason is required." }, { status: 400 });
       }
 
       const requiredCapability = body.requiredCapability || null;
 
-      // Specialist Routing by EFFECTIVE PERMISSION
       if (escalateToStaffId && requiredCapability) {
         const hasCapability = await hasPlatformPermission(escalateToStaffId, requiredCapability);
         if (!hasCapability) {
@@ -353,8 +476,8 @@ export async function PATCH(req: Request) {
 
       await prisma.$transaction(async (tx) => {
         const updateData: any = {
-          // Preserve current ticket priority by default; allow explicit priority selection if requested
           priority: priority || currentTicket.priority,
+          status: "ESCALATED",
           updatedAt: new Date(),
         };
         if (escalateToStaffId) {
@@ -382,7 +505,6 @@ export async function PATCH(req: Request) {
         });
       });
 
-      // In-App Notification for escalated specialist
       if (escalateToStaffId) {
         const escRef = (currentTicket as any).ticketNumber || ticketId.slice(-6).toUpperCase();
         try {
@@ -412,10 +534,10 @@ export async function PATCH(req: Request) {
     const dataToUpdate: any = {};
 
     if (status) {
-      const canResolve = await hasPlatformPermission(auth.user.id, "support.resolve");
+      const canResolve = await hasPlatformPermission(auth.user.id, "support.ticket.resolve");
       if (!canResolve) {
         return NextResponse.json(
-          { error: "You lack the support.resolve permission to change ticket status." },
+          { error: "You lack the support.ticket.resolve permission to change ticket status." },
           { status: 403 }
         );
       }
@@ -430,11 +552,15 @@ export async function PATCH(req: Request) {
       dataToUpdate.priority = priority;
     }
 
+    if (teamId !== undefined) {
+      dataToUpdate.teamId = teamId === "" ? null : teamId;
+    }
+
     if (assignedToId !== undefined) {
-      const canAssign = await hasPlatformPermission(auth.user.id, "support.assign");
+      const canAssign = await hasPlatformPermission(auth.user.id, "support.ticket.assign");
       if (!canAssign) {
         return NextResponse.json(
-          { error: "You lack the support.assign permission to assign tickets." },
+          { error: "You lack the support.ticket.assign permission to assign tickets." },
           { status: 403 }
         );
       }
@@ -449,6 +575,9 @@ export async function PATCH(req: Request) {
       include: {
         assignedStaff: {
           select: { id: true, name: true, email: true, role: true },
+        },
+        team: {
+          select: { id: true, name: true, code: true },
         },
       },
     });

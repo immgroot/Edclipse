@@ -1,19 +1,26 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireSuperAdmin, getEffectivePermissions } from "@/lib/permissions/service";
 import {
-  ALL_PERMISSIONS,
+  requireSuperAdmin,
+  requireStaffPermission,
+  getEffectivePermissions,
+  inspectPermission,
+  simulateRoleChange,
+  assertCanManageStaff,
+} from "@/lib/permissions/service";
+import {
+  PERMISSION_REGISTRY,
   PERMISSION_CATEGORIES,
   OWNER_ONLY_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS,
+  BRANCH_CEILINGS,
 } from "@/lib/permissions/registry";
-import { PlatformStaffRole } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
-    const auth = await requireSuperAdmin();
+    const auth = await requireStaffPermission("staff.view");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -21,19 +28,24 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const targetUserId = searchParams.get("userId");
 
-    // Fetch custom role permissions stored in DB
-    const dbRolePermissions = await prisma.rolePermission.findMany();
+    // Fetch branches and roles from database
+    const [branches, roles, dbRolePermissions] = await Promise.all([
+      prisma.staffBranch.findMany({
+        orderBy: { code: "asc" },
+      }),
+      prisma.staffRole.findMany({
+        orderBy: [{ branchId: "asc" }, { hierarchyLevel: "asc" }],
+      }),
+      prisma.rolePermission.findMany(),
+    ]);
 
-    // Map role defaults by role
-    const roles: PlatformStaffRole[] = ["PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT"];
+    // Build role defaults map for all available roles
     const rolePermissionsMap: Record<string, Record<string, boolean>> = {};
-
     for (const r of roles) {
-      rolePermissionsMap[r] = {};
-      const defaults = DEFAULT_ROLE_PERMISSIONS[r] || [];
-      for (const p of ALL_PERMISSIONS) {
-        // Base is in defaults
-        rolePermissionsMap[r][p.id] = defaults.includes(p.id);
+      rolePermissionsMap[r.code] = {};
+      const defaults = DEFAULT_ROLE_PERMISSIONS[r.code] || [];
+      for (const p of PERMISSION_REGISTRY) {
+        rolePermissionsMap[r.code][p.id] = defaults.includes(p.id);
       }
     }
 
@@ -44,14 +56,23 @@ export async function GET(req: Request) {
       }
     }
 
-    let userOverrides: Array<{ permissionKey: string; effect: string }> = [];
+    let userOverrides: Array<{ permissionKey: string; effect: string; reason?: string | null }> = [];
     let userEffectivePermissions: string[] = [];
+    let userDetailsBreakdown: Record<string, any> = {};
     let targetUserInfo = null;
 
     if (targetUserId) {
       const targetUser = await prisma.user.findUnique({
         where: { id: targetUserId },
-        select: { id: true, name: true, email: true, role: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          staffStatus: true,
+          staffBranch: { select: { id: true, code: true, name: true, ceilingJson: true } },
+          staffRole: { select: { id: true, code: true, name: true, hierarchyLevel: true } },
+        },
       });
 
       if (targetUser) {
@@ -64,26 +85,47 @@ export async function GET(req: Request) {
           effect: o.effect,
           reason: o.reason,
         }));
-        const eff = await getEffectivePermissions(targetUserId);
+
+        const eff = await getEffectivePermissions(targetUserId, { includeDetails: true });
         userEffectivePermissions = Object.keys(eff.permissions).filter((k) => eff.permissions[k]);
+        userDetailsBreakdown = eff.details || {};
       }
     }
 
     return NextResponse.json({
       success: true,
       categories: PERMISSION_CATEGORIES,
-      allPermissions: ALL_PERMISSIONS.map((p) => ({
+      allPermissions: PERMISSION_REGISTRY.map((p) => ({
         key: p.id,
         label: p.label,
         description: p.description,
         category: p.category,
+        riskLevel: p.riskLevel,
         isOwnerOnly: p.isOwnerOnly,
+        dependencies: p.dependencies || [],
       })),
       ownerOnlyPermissions: OWNER_ONLY_PERMISSIONS,
+      branchCeilings: BRANCH_CEILINGS,
+      branches: branches.map((b) => ({
+        id: b.id,
+        code: b.code,
+        name: b.name,
+        description: b.description,
+        ceiling: b.ceilingJson ? JSON.parse(b.ceilingJson) : BRANCH_CEILINGS[b.code] || [],
+      })),
+      roles: roles.map((r) => ({
+        id: r.id,
+        code: r.code,
+        name: r.name,
+        branchId: r.branchId,
+        hierarchyLevel: r.hierarchyLevel,
+        isSystem: r.isSystemRole,
+      })),
       roleDefaults: rolePermissionsMap,
       targetUser: targetUserInfo,
       userOverrides,
       userEffectivePermissions,
+      userDetailsBreakdown,
     });
   } catch (err: any) {
     console.error("[Get Permissions Error]:", err);
@@ -93,18 +135,53 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const auth = await requireSuperAdmin();
-    if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    const body = await req.json().catch(() => ({}));
+    const { type, role, userId, permissionKey, enabled, effect, reason, updatedDefaults } = body;
+
+    // A. Permission Inspection Endpoint
+    if (type === "INSPECT_PERMISSION") {
+      const auth = await requireStaffPermission("staff.view");
+      if (!auth.authorized) {
+        return NextResponse.json({ error: auth.error }, { status: auth.status });
+      }
+
+      if (!userId || !permissionKey) {
+        return NextResponse.json({ error: "userId and permissionKey are required" }, { status: 400 });
+      }
+
+      const detail = await inspectPermission(userId, permissionKey);
+      return NextResponse.json({ success: true, detail });
     }
 
-    const body = await req.json().catch(() => ({}));
-    const { type, role, userId, permissionKey, enabled, effect, reason } = body;
+    // B. Role Change Simulator Endpoint
+    if (type === "SIMULATE_ROLE_CHANGE") {
+      const auth = await requireStaffPermission("staff.role.manage");
+      if (!auth.authorized) {
+        return NextResponse.json({ error: auth.error }, { status: auth.status });
+      }
 
-    // 0. Reset All Individual Overrides
+      if (!role || !updatedDefaults || typeof updatedDefaults !== "object") {
+        return NextResponse.json({ error: "role and updatedDefaults object are required" }, { status: 400 });
+      }
+
+      const simulation = await simulateRoleChange(role, updatedDefaults);
+      return NextResponse.json({ success: true, simulation });
+    }
+
+    // C. Reset All Individual Overrides
     if (type === "RESET_ALL_OVERRIDES") {
+      const auth = await requireStaffPermission("staff.permission.edit");
+      if (!auth.authorized) {
+        return NextResponse.json({ error: auth.error }, { status: auth.status });
+      }
+
       if (!userId) {
         return NextResponse.json({ error: "User ID is required" }, { status: 400 });
+      }
+
+      const manageCheck = await assertCanManageStaff(auth.user.id, userId);
+      if (!manageCheck.authorized) {
+        return NextResponse.json({ error: manageCheck.error || "Cannot modify target staff member." }, { status: 403 });
       }
 
       const targetUser = await prisma.user.findUnique({
@@ -137,29 +214,34 @@ export async function POST(req: Request) {
         },
       });
 
-      const eff = await getEffectivePermissions(userId);
+      const eff = await getEffectivePermissions(userId, { includeDetails: true });
       const updatedEffective = Object.keys(eff.permissions).filter((k) => eff.permissions[k]);
 
       return NextResponse.json({
         success: true,
         message: "All individual permission overrides have been reset to role defaults.",
         effectivePermissions: updatedEffective,
+        details: eff.details,
       });
     }
 
     // Reject tampering with OWNER_ONLY permissions
-    if (OWNER_ONLY_PERMISSIONS.includes(permissionKey)) {
+    if (permissionKey && OWNER_ONLY_PERMISSIONS.includes(permissionKey)) {
       return NextResponse.json(
         { error: "Owner-only permissions cannot be modified, granted, or delegated." },
         { status: 403 }
       );
     }
 
-    // 1. Update Role Default
+    // D. Update Role Default
     if (type === "ROLE_DEFAULT") {
-      const validRoles: PlatformStaffRole[] = ["PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT"];
-      if (!validRoles.includes(role)) {
-        return NextResponse.json({ error: "Invalid role specified" }, { status: 400 });
+      const auth = await requireStaffPermission("staff.role.manage");
+      if (!auth.authorized) {
+        return NextResponse.json({ error: auth.error }, { status: auth.status });
+      }
+
+      if (!role || !permissionKey) {
+        return NextResponse.json({ error: "Role and permissionKey are required" }, { status: 400 });
       }
 
       await prisma.rolePermission.upsert({
@@ -197,14 +279,25 @@ export async function POST(req: Request) {
       });
     }
 
-    // 2. Update Individual Staff Override
+    // E. Update Individual Staff Override
     if (type === "USER_OVERRIDE") {
-      if (!userId) {
-        return NextResponse.json({ error: "User ID is required for user override" }, { status: 400 });
+      const auth = await requireStaffPermission("staff.permission.edit");
+      if (!auth.authorized) {
+        return NextResponse.json({ error: auth.error }, { status: auth.status });
+      }
+
+      if (!userId || !permissionKey) {
+        return NextResponse.json({ error: "User ID and permissionKey are required for user override" }, { status: 400 });
+      }
+
+      const manageCheck = await assertCanManageStaff(auth.user.id, userId);
+      if (!manageCheck.authorized) {
+        return NextResponse.json({ error: manageCheck.error || "Cannot modify target staff member." }, { status: 403 });
       }
 
       const targetUser = await prisma.user.findUnique({
         where: { id: userId },
+        include: { staffBranch: true, staffRole: true },
       });
 
       if (!targetUser) {
@@ -218,8 +311,43 @@ export async function POST(req: Request) {
         );
       }
 
+      // STRICT BRANCH CEILING CHECK FOR ALLOW OVERRIDES:
+      // An individual override can NEVER grant a permission outside the user's branch ceiling!
+      if (effect === "ALLOW") {
+        let branchCode = targetUser.staffBranch?.code;
+        if (!branchCode) {
+          const r = targetUser.staffRole?.code || targetUser.role;
+          if (r.startsWith("PLATFORM")) branchCode = "PLATFORM";
+          else if (r.startsWith("BILLING") || r === "PAYMENTS_SPECIALIST") branchCode = "BILLING";
+          else if (r.startsWith("SUPPORT") || r === "SENIOR_SUPPORT_AGENT") branchCode = "SUPPORT";
+          else branchCode = "PLATFORM";
+        }
+
+        let ceilingAllowed = false;
+        if (targetUser.staffBranch?.ceilingJson) {
+          try {
+            const parsed = JSON.parse(targetUser.staffBranch.ceilingJson);
+            if (Array.isArray(parsed)) {
+              ceilingAllowed = parsed.includes(permissionKey);
+            }
+          } catch {
+            ceilingAllowed = (BRANCH_CEILINGS[branchCode] || []).includes(permissionKey);
+          }
+        } else {
+          ceilingAllowed = (BRANCH_CEILINGS[branchCode] || []).includes(permissionKey);
+        }
+
+        if (!ceilingAllowed) {
+          return NextResponse.json(
+            {
+              error: `Permission "${permissionKey}" cannot be granted because it exceeds the ${branchCode} branch ceiling.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
       if (effect === "DEFAULT") {
-        // Remove the override
         await prisma.staffPermissionOverride.deleteMany({
           where: {
             userId,
@@ -267,13 +395,14 @@ export async function POST(req: Request) {
         },
       });
 
-      const eff = await getEffectivePermissions(userId);
+      const eff = await getEffectivePermissions(userId, { includeDetails: true });
       const updatedEffective = Object.keys(eff.permissions).filter((k) => eff.permissions[k]);
 
       return NextResponse.json({
         success: true,
         message: `Staff override updated.`,
         effectivePermissions: updatedEffective,
+        details: eff.details,
       });
     }
 

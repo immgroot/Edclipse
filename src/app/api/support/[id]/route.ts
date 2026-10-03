@@ -114,15 +114,24 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
       success: true,
       conversation: {
         ...conversation,
+        handoverSummary: isAuthorizedStaff ? conversation.handoverSummary : null,
+        internalStaffOnly: isAuthorizedStaff,
         messages: visibleMessages.map((m) => ({
           id: m.id,
           content: m.body,
           body: m.body,
           senderRole: m.senderType === "STAFF" ? "STAFF" : "STUDENT",
           senderType: m.senderType,
-          isInternalNote: m.isInternalNote,
+          isInternalNote: isAuthorizedStaff ? m.isInternalNote : false,
           createdAt: m.createdAt.toISOString(),
-          sender: m.sender,
+          sender: isAuthorizedStaff
+            ? m.sender
+            : {
+                id: m.sender.id,
+                name: m.sender.role === "STUDENT" ? m.sender.name : "Edclipse Support",
+                email: m.sender.role === "STUDENT" ? m.sender.email : null,
+                role: m.sender.role,
+              },
           attachments: (m.attachments || []).map((a) => ({
             id: a.id,
             filename: a.filename,
@@ -356,6 +365,40 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
           }
         } catch (emailErr) {
           console.error("[Staff Reply Email] Failed to notify student:", emailErr);
+        }
+      }
+    } else {
+      // Internal Note: Parse mentions for active staff members
+      const ticketRef = (conversation as any).ticketNumber || id.slice(-6).toUpperCase();
+      const mentionMatches = (content || "").match(/@([a-zA-Z0-9._-]+)/g);
+      if (mentionMatches && mentionMatches.length > 0) {
+        const cleanedMentions = mentionMatches.map((m: string) => m.slice(1).toLowerCase());
+        const mentionedStaff = await prisma.user.findMany({
+          where: {
+            staffStatus: "ACTIVE",
+            id: { not: user.id },
+            OR: [
+              ...cleanedMentions.map((handle: string) => ({ email: { contains: handle, mode: "insensitive" as const } })),
+              ...cleanedMentions.map((handle: string) => ({ name: { contains: handle, mode: "insensitive" as const } })),
+            ],
+          },
+          select: { id: true, email: true, name: true },
+        });
+
+        for (const target of mentionedStaff) {
+          try {
+            await prisma.notification.create({
+              data: {
+                userId: target.id,
+                title: `Mentioned in #${ticketRef}`,
+                message: `${user.name || user.email} mentioned you in an internal note: "${(content || "").slice(0, 80)}"`,
+                link: `/admin/support?id=${id}`,
+                type: "SYSTEM",
+              },
+            });
+          } catch (notifErr) {
+            console.error("[Mention Notification Error]:", notifErr);
+          }
         }
       }
     }

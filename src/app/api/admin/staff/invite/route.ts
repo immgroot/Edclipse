@@ -4,18 +4,74 @@ import { requireStaffPermission } from "@/lib/permissions/service";
 import { generateInvitationToken } from "@/lib/permissions/invitations";
 import { getInvitationUrl } from "@/lib/app-url";
 import { sendStaffInvitationEmail } from "@/lib/email";
-import { PlatformStaffRole } from "@/lib/types";
+import { isSuperAdmin } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+/**
+ * GET /api/admin/staff/invite
+ * Lists staff invitations separated into:
+ * - Pending Invitations: strictly status PENDING, acceptedAt null, expiresAt > now
+ * - Invitation History: ACCEPTED, EXPIRED, REVOKED, CANCELLED
+ */
+export async function GET(req: Request) {
   try {
     const auth = await requireStaffPermission("staff.view");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
-    const invitations = await prisma.platformInvitation.findMany({
+    const { searchParams } = new URL(req.url);
+    const view = searchParams.get("view") || "ALL"; // "PENDING", "HISTORY", "ALL"
+    const statusFilter = searchParams.get("status");
+    const branchFilter = searchParams.get("branch");
+    const roleFilter = searchParams.get("role");
+    const now = new Date();
+
+    // 1. Fetch pending invitations
+    const pendingWhere: any = {
+      status: "PENDING",
+      acceptedAt: null,
+      expiresAt: { gt: now },
+    };
+    if (branchFilter && branchFilter !== "ALL") pendingWhere.branchCode = branchFilter;
+    if (roleFilter && roleFilter !== "ALL") pendingWhere.role = roleFilter;
+
+    const pendingInvitations = await prisma.platformInvitation.findMany({
+      where: pendingWhere,
+      orderBy: { createdAt: "desc" },
+      include: {
+        inviter: {
+          select: { id: true, name: true, email: true },
+        },
+      },
+    });
+
+    // 2. Fetch invitation history
+    const historyWhere: any = {
+      OR: [
+        { acceptedAt: { not: null } },
+        { status: { in: ["ACCEPTED", "REVOKED", "CANCELLED"] } },
+        { expiresAt: { lte: now } },
+      ],
+    };
+
+    if (statusFilter && statusFilter !== "ALL") {
+      if (statusFilter === "ACCEPTED") {
+        historyWhere.OR = [{ status: "ACCEPTED" }, { acceptedAt: { not: null } }];
+      } else if (statusFilter === "EXPIRED") {
+        historyWhere.OR = [{ status: "EXPIRED" }, { AND: [{ expiresAt: { lte: now } }, { acceptedAt: null }] }];
+      } else if (statusFilter === "REVOKED") {
+        historyWhere.status = "REVOKED";
+        delete historyWhere.OR;
+      }
+    }
+
+    if (branchFilter && branchFilter !== "ALL") historyWhere.branchCode = branchFilter;
+    if (roleFilter && roleFilter !== "ALL") historyWhere.role = roleFilter;
+
+    const historyInvitations = await prisma.platformInvitation.findMany({
+      where: historyWhere,
       orderBy: { createdAt: "desc" },
       include: {
         inviter: {
@@ -26,7 +82,11 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
-      invitations,
+      pendingCount: pendingInvitations.length,
+      pendingInvitations,
+      historyInvitations,
+      // Backward compatibility for existing callers
+      invitations: view === "PENDING" ? pendingInvitations : view === "HISTORY" ? historyInvitations : pendingInvitations,
     });
   } catch (err: any) {
     console.error("[Get Invitations Error]:", err);
@@ -34,6 +94,10 @@ export async function GET() {
   }
 }
 
+/**
+ * POST /api/admin/staff/invite
+ * Dispatches a single-use staff invitation.
+ */
 export async function POST(req: Request) {
   try {
     const auth = await requireStaffPermission("staff.invite");
@@ -42,7 +106,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { email, role } = body;
+    const { email, role, branchCode, primaryTeamCode, note } = body;
 
     if (!email || typeof email !== "string" || !email.includes("@")) {
       return NextResponse.json({ error: "A valid email address is required" }, { status: 400 });
@@ -53,24 +117,32 @@ export async function POST(req: Request) {
     // Critical Requirement: SUPER_ADMIN cannot be invited
     if (role === "SUPER_ADMIN") {
       return NextResponse.json(
-        { error: "Cannot invite a Super Admin. Only one Super Admin exists." },
+        { error: "Cannot invite a Super Admin. Only one Owner exists." },
         { status: 400 }
       );
     }
 
-    const validRoles: PlatformStaffRole[] = ["PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT"];
-    if (!role || !validRoles.includes(role)) {
-      return NextResponse.json(
-        { error: "Valid staff role is required (PLATFORM_ADMIN, BILLING_ADMIN, or SUPPORT_AGENT)." },
-        { status: 400 }
-      );
+    // Branch and role validation
+    const targetBranch = branchCode || "SUPPORT";
+    if (!isSuperAdmin(auth.user.role)) {
+      const inviterUser = await prisma.user.findUnique({
+        where: { id: auth.user.id },
+        include: { staffBranch: true },
+      });
+
+      if (inviterUser?.staffBranch && inviterUser.staffBranch.code !== targetBranch) {
+        return NextResponse.json({
+          error: `You are only authorized to invite staff into your own branch (${inviterUser.staffBranch.name}).`,
+        }, { status: 403 });
+      }
     }
 
     // Check if user already exists with an active staff role
     const existingStaff = await prisma.user.findFirst({
       where: {
         email: normalizedEmail,
-        role: { in: ["SUPER_ADMIN", "ADMIN", "PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT"] },
+        staffStatus: "ACTIVE",
+        role: { not: "STUDENT" },
       },
     });
 
@@ -81,11 +153,17 @@ export async function POST(req: Request) {
       );
     }
 
-    // Invalidate any previous unaccepted invitations for this email
-    await prisma.platformInvitation.deleteMany({
+    // Expire any previous unaccepted invitations for this email
+    await prisma.platformInvitation.updateMany({
       where: {
         email: normalizedEmail,
+        status: "PENDING",
         acceptedAt: null,
+      },
+      data: {
+        status: "REVOKED",
+        revokedAt: new Date(),
+        revokedByAdminId: auth.user.id,
       },
     });
 
@@ -95,9 +173,13 @@ export async function POST(req: Request) {
     const invitation = await prisma.platformInvitation.create({
       data: {
         email: normalizedEmail,
-        role,
+        role: role || "SUPPORT_AGENT",
+        branchCode: targetBranch,
+        primaryTeamCode: primaryTeamCode || null,
+        note: note || null,
         tokenHash,
         expiresAt,
+        status: "PENDING",
         invitedByAdminId: auth.user.id,
       },
     });
@@ -107,19 +189,19 @@ export async function POST(req: Request) {
     await sendStaffInvitationEmail({
       email: normalizedEmail,
       inviterName: auth.user.name || "Edclipse Administrator",
-      role,
+      role: role || "SUPPORT_AGENT",
       acceptUrl,
     });
 
     await prisma.auditLog.create({
       data: {
-        action: "STAFF_INVITATION_SENT",
-        userId: auth.user.id,
+        action: "STAFF_INVITED",
+        adminId: auth.user.id,
         metadata: JSON.stringify({
-          recipientEmail: normalizedEmail,
+          details: `Invited ${normalizedEmail} to ${targetBranch} branch as ${role}. Expires: ${expiresAt.toISOString()}.`,
+          email: normalizedEmail,
+          branch: targetBranch,
           role,
-          invitationId: invitation.id,
-          expiresAt: expiresAt.toISOString(),
         }),
       },
     });
@@ -129,6 +211,7 @@ export async function POST(req: Request) {
       message: `Invitation successfully sent to ${normalizedEmail}.`,
       invitationId: invitation.id,
       expiresAt: expiresAt.toISOString(),
+      acceptUrl, // For testing & easy preview in local dev
     });
   } catch (err: any) {
     console.error("[Invite Staff Error]:", err);
@@ -136,6 +219,10 @@ export async function POST(req: Request) {
   }
 }
 
+/**
+ * DELETE /api/admin/staff/invite
+ * Revokes a pending invitation without deleting historical record.
+ */
 export async function DELETE(req: Request) {
   try {
     const auth = await requireStaffPermission("staff.invite");
@@ -150,13 +237,42 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Invitation ID is required" }, { status: 400 });
     }
 
-    await prisma.platformInvitation.delete({
+    const invite = await prisma.platformInvitation.findUnique({
       where: { id },
+    });
+
+    if (!invite) {
+      return NextResponse.json({ error: "Invitation not found" }, { status: 404 });
+    }
+
+    if (invite.acceptedAt) {
+      return NextResponse.json({ error: "Cannot revoke an invitation that has already been accepted." }, { status: 400 });
+    }
+
+    await prisma.platformInvitation.update({
+      where: { id },
+      data: {
+        status: "REVOKED",
+        revokedAt: new Date(),
+        revokedByAdminId: auth.user.id,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "STAFF_INVITE_REVOKED",
+        adminId: auth.user.id,
+        metadata: JSON.stringify({
+          details: `Revoked pending staff invitation for ${invite.email} (${invite.role}).`,
+          email: invite.email,
+          role: invite.role,
+        }),
+      },
     });
 
     return NextResponse.json({
       success: true,
-      message: "Invitation revoked successfully.",
+      message: "Invitation revoked successfully and archived to Invitation History.",
     });
   } catch (err: any) {
     console.error("[Revoke Invitation Error]:", err);

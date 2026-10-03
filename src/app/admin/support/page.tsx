@@ -37,8 +37,12 @@ import {
   History,
   ChevronDown,
   ChevronUp,
+  Sliders,
+  Archive,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { SlaPolicyModal } from "@/components/admin/SlaPolicyModal";
+import { TeamArchiveModal } from "@/components/admin/TeamArchiveModal";
 
 interface Ticket {
   id: string;
@@ -79,6 +83,10 @@ interface Ticket {
     isInternalNote: boolean;
     createdAt: string;
   } | null;
+  slaBreached?: boolean;
+  slaStatus?: "HEALTHY" | "WARNING" | "BREACHED";
+  slaRemainingMs?: number;
+  operationalTeam?: string | null;
   _count?: {
     messages: number;
     attachments: number;
@@ -226,7 +234,18 @@ export default function AdminSupportPage() {
   const [student360Data, setStudent360Data] = useState<any | null>(null);
   const [showTimeline, setShowTimeline] = useState(false);
 
-  // Modals
+  // Modals & Panels
+  const [queueCollapsed, setQueueCollapsed] = useState(false);
+  const [detailsCollapsed, setDetailsCollapsed] = useState(false);
+  const [teams, setTeams] = useState<any[]>([]);
+  const [slaModalOpen, setSlaModalOpen] = useState(false);
+  const [teamToArchive, setTeamToArchive] = useState<any | null>(null);
+
+  const [handoverModalOpen, setHandoverModalOpen] = useState(false);
+  const [handoverStaffId, setHandoverStaffId] = useState("");
+  const [handoverSummary, setHandoverSummary] = useState("");
+  const [handovering, setHandovering] = useState(false);
+
   const [takeOverConfirmOpen, setTakeOverConfirmOpen] = useState(false);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [transferStaffId, setTransferStaffId] = useState("");
@@ -264,6 +283,7 @@ export default function AdminSupportPage() {
       if (!res.ok) throw new Error(data.error || "Failed to load support queue");
       setTickets(data.tickets || []);
       setStaffMembers(data.staffMembers || []);
+      setTeams(data.teams || []);
       setCurrentUserId(data.currentUserId);
       if (data.permissions) {
         setPermissions(data.permissions);
@@ -560,6 +580,36 @@ export default function AdminSupportPage() {
     }
   };
 
+  const handleExecuteHandover = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicketId || !handoverSummary.trim()) return;
+    setHandovering(true);
+    try {
+      const res = await fetch("/api/admin/support", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticketId: selectedTicketId,
+          action: "HANDOVER",
+          handoverSummary: handoverSummary.trim(),
+          handoverTargetStaffId: handoverStaffId || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to handover ticket");
+      setHandoverModalOpen(false);
+      setHandoverStaffId("");
+      setHandoverSummary("");
+      setSuccessMsg("Shift handover recorded and ticket handed over.");
+      fetchTickets();
+      fetchThread(selectedTicketId);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setHandovering(false);
+    }
+  };
+
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if ((!replyText.trim() && pendingAttachments.length === 0) || !selectedTicketId) return;
@@ -724,31 +774,68 @@ export default function AdminSupportPage() {
       {/* Main 3-Column Workspace */}
       <div className="flex-1 flex overflow-hidden">
         {/* COLUMN 1: TICKET QUEUE */}
+        {/* COLUMN 1: TICKET QUEUE (Collapsible ~28-30% - Bug #4) */}
         <div
           className={`${
             mobileView === "QUEUE" ? "flex" : "hidden md:flex"
-          } w-full md:w-80 lg:w-96 flex-col border-r border-zinc-800 bg-zinc-950 shrink-0 overflow-hidden`}
+          } ${
+            queueCollapsed ? "w-14 shrink-0" : "w-full md:w-80 xl:w-[28%] min-w-[280px] max-w-[420px] shrink-0"
+          } flex-col border-r border-zinc-800 bg-zinc-950 overflow-hidden transition-all duration-200`}
         >
-          {/* Queue Header & Search */}
-          <div className="p-3.5 border-b border-zinc-800 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h1 className="text-sm font-bold text-white flex items-center gap-2">
-                <LifeBuoy className="w-4 h-4 text-purple-400" />
-                Support Queue
-              </h1>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] text-zinc-500 font-mono">
-                  {tickets.length} ticket{tickets.length !== 1 ? "s" : ""}
-                </span>
+          {queueCollapsed ? (
+            <div className="h-full flex flex-col items-center py-4 justify-between bg-zinc-950">
+              <div className="flex flex-col items-center gap-3">
                 <button
-                  onClick={fetchTickets}
-                  className="p-1 text-zinc-400 hover:text-white rounded hover:bg-zinc-800 transition-colors"
-                  title="Refresh"
+                  type="button"
+                  onClick={() => setQueueCollapsed(false)}
+                  title="Expand Ticket Queue"
+                  className="p-2 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-lg cursor-pointer"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-5 h-5 text-purple-400" />
                 </button>
+                <div className="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-xs font-mono font-bold text-purple-300">
+                  {tickets.length}
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={fetchTickets}
+                title="Refresh Queue"
+                className="p-2 text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
             </div>
+          ) : (
+            <>
+              {/* Queue Header & Search */}
+              <div className="p-3.5 border-b border-zinc-800 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h1 className="text-sm font-bold text-white flex items-center gap-2">
+                    <LifeBuoy className="w-4 h-4 text-purple-400" />
+                    Support Queue
+                  </h1>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] text-zinc-500 font-mono">
+                      {tickets.length} ticket{tickets.length !== 1 ? "s" : ""}
+                    </span>
+                    <button
+                      onClick={fetchTickets}
+                      className="p-1 text-zinc-400 hover:text-white rounded hover:bg-zinc-800 transition-colors"
+                      title="Refresh"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQueueCollapsed(true)}
+                      className="hidden md:flex p-1 text-zinc-500 hover:text-zinc-300 rounded hover:bg-zinc-800 transition-colors"
+                      title="Collapse Queue"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
 
             {/* Search Input */}
             <div className="relative">
@@ -927,18 +1014,247 @@ export default function AdminSupportPage() {
               })
             )}
           </div>
+            </>
+          )}
         </div>
 
-        {/* COLUMN 2: CONVERSATION THREAD */}
-        <div
-          className={`${
-            mobileView === "THREAD" ? "flex" : "hidden md:flex"
-          } flex-1 flex-col min-w-0 border-r border-zinc-800 bg-zinc-900/40 overflow-hidden`}
-        >
-          {selectedTicketId && selectedTicket ? (
-            <>
-              {/* Thread Header */}
-              <div className="p-3.5 border-b border-zinc-800 bg-zinc-950/80 flex items-center justify-between gap-3 shrink-0">
+        {/* RIGHT AREA: CONVERSATION & DETAILS OR UNIFIED OPERATIONAL COMMAND CENTER (Bug #4 Fix) */}
+        {!selectedTicketId ? (
+          /* UNIFIED OPERATIONAL COMMAND CENTER WORKSPACE */
+          <div className="flex-1 flex flex-col overflow-y-auto bg-zinc-950 p-6 lg:p-8 space-y-6">
+            {/* Header */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-zinc-800/80">
+              <div>
+                <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+                  <LifeBuoy className="w-6 h-6 text-purple-400" />
+                  Support Operations 2.0 Command Center
+                </h2>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Real-time ticket triage, SLA monitoring, and operational team routing.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSlaModalOpen(true)}
+                  className="px-3 py-1.5 bg-purple-600/10 hover:bg-purple-600/20 border border-purple-500/30 rounded-xl text-xs font-medium text-purple-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Sliders className="w-3.5 h-3.5 text-purple-400" />
+                  <span>SLA Policies</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={fetchTickets}
+                  className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-xl text-xs font-medium text-zinc-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Refresh Queue</span>
+                </button>
+              </div>
+            </div>
+
+            {/* 4 KPI Metric Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800/80">
+                <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
+                  <span>Total Active</span>
+                  <MessageSquare className="w-4 h-4 text-purple-400" />
+                </div>
+                <div className="text-2xl font-bold text-white font-mono">
+                  {tickets.filter((t) => !["RESOLVED", "CLOSED"].includes(t.status)).length}
+                </div>
+                <div className="text-[11px] text-zinc-500 mt-1">In progress & waiting</div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800/80">
+                <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
+                  <span>Waiting on Staff</span>
+                  <Clock className="w-4 h-4 text-amber-400" />
+                </div>
+                <div className="text-2xl font-bold text-amber-400 font-mono">
+                  {tickets.filter((t) => t.status === "WAITING_FOR_SUPPORT" || t.isUnread).length}
+                </div>
+                <div className="text-[11px] text-zinc-500 mt-1">Needs attention</div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800/80">
+                <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
+                  <span>Escalated & High SLA</span>
+                  <ShieldAlert className="w-4 h-4 text-red-400" />
+                </div>
+                <div className="text-2xl font-bold text-red-400 font-mono">
+                  {tickets.filter((t) => t.priority === "URGENT" || t.priority === "HIGH" || t.slaBreached).length}
+                </div>
+                <div className="text-[11px] text-zinc-500 mt-1">Specialist handling</div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800/80">
+                <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
+                  <span>Unassigned</span>
+                  <UserPlus className="w-4 h-4 text-cyan-400" />
+                </div>
+                <div className="text-2xl font-bold text-cyan-400 font-mono">
+                  {tickets.filter((t) => !t.assignedTo).length}
+                </div>
+                <div className="text-[11px] text-zinc-500 mt-1">Ready to claim</div>
+              </div>
+            </div>
+
+            {/* Fast Triage Action Strip */}
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-purple-950/30 via-zinc-900/40 to-zinc-900/60 border border-purple-800/30 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold text-white">Fast Queue Triage</div>
+                <div className="text-[11px] text-zinc-400">
+                  Select a quick filter or claim next available student ticket automatically.
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextUnassigned = tickets.find((t) => !t.assignedTo && !["RESOLVED", "CLOSED"].includes(t.status));
+                    if (nextUnassigned) {
+                      setSelectedTicketId(nextUnassigned.id);
+                    } else {
+                      handleSelectSavedView("UNASSIGNED");
+                    }
+                  }}
+                  className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-purple-900/30 transition-colors cursor-pointer"
+                >
+                  Triage First Unassigned Ticket ↗
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectSavedView("ME")}
+                  className="px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+                >
+                  My Inquiries ({tickets.filter((t) => t.assignedTo?.id === currentUserId).length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectSavedView("URGENT_HIGH")}
+                  className="px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+                >
+                  Urgent & High SLA
+                </button>
+              </div>
+            </div>
+
+            {/* Dual Grid: Teams & Active Roster */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Teams Card */}
+              <div className="p-5 rounded-2xl bg-zinc-900/40 border border-zinc-800/80 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-zinc-200 flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-purple-400" />
+                    <span>Operational Support Teams</span>
+                  </div>
+                  <span className="text-[10px] text-zinc-500 font-mono">Routing Only (Zero Security Perms)</span>
+                </div>
+                {teams.length === 0 ? (
+                  <div className="text-zinc-500 text-xs py-4 text-center">No operational teams configured yet.</div>
+                ) : (
+                  <div className="divide-y divide-zinc-800/60 max-h-56 overflow-y-auto">
+                    {teams.map((tm: any) => (
+                      <div key={tm.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                        <div>
+                          <div className="font-semibold text-zinc-200 flex items-center gap-1.5">
+                            <span>{tm.name}</span>
+                            <span className="text-[10px] text-zinc-500 font-mono">({tm.code})</span>
+                          </div>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="text-[10px] text-zinc-500">Routing:</span>
+                            <select
+                              value={tm.assignmentStrategy || "MANUAL"}
+                              onChange={async (e) => {
+                                const newStrat = e.target.value;
+                                await fetch("/api/admin/staff/teams", {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    action: "UPDATE_STRATEGY",
+                                    teamId: tm.id,
+                                    strategy: newStrat,
+                                  }),
+                                });
+                                fetchTickets();
+                              }}
+                              className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700/60 text-purple-300 font-mono text-[10px] focus:outline-none"
+                              title="Operational auto-assignment algorithm"
+                            >
+                              <option value="MANUAL">MANUAL</option>
+                              <option value="ROUND_ROBIN">ROUND_ROBIN</option>
+                              <option value="LEAST_ACTIVE">LEAST_ACTIVE</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div className="flex items-center space-x-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchQuery("");
+                              fetchTickets();
+                            }}
+                            className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[10px] text-zinc-300 font-mono transition-colors"
+                          >
+                            Filter Queue
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setTeamToArchive(tm)}
+                            className="p-1 hover:bg-red-500/20 text-zinc-500 hover:text-red-400 rounded transition-colors"
+                            title="Archive Operational Team"
+                          >
+                            <Archive className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Online Staff Roster */}
+              <div className="p-5 rounded-2xl bg-zinc-900/40 border border-zinc-800/80 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-zinc-200 flex items-center gap-2">
+                    <UserCheck className="w-4 h-4 text-emerald-400" />
+                    <span>Active Support Agents</span>
+                  </div>
+                  <span className="text-[10px] text-zinc-500 font-mono">{staffMembers.length} active</span>
+                </div>
+                <div className="divide-y divide-zinc-800/60 max-h-56 overflow-y-auto">
+                  {staffMembers.map((sm) => (
+                    <div key={sm.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-zinc-200 truncate">{sm.name || sm.email}</div>
+                        <div className="text-[10px] text-zinc-500 truncate">{sm.role.replace(/_/g, " ")}</div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[11px] font-mono text-zinc-400">
+                          {sm.activeTicketsCount || 0} active
+                        </span>
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-emerald-500/20" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* COLUMN 2: CONVERSATION THREAD */}
+            <div
+              className={`${
+                mobileView === "THREAD" ? "flex" : "hidden md:flex"
+              } flex-1 flex-col min-w-0 border-r border-zinc-800 bg-zinc-900/40 overflow-hidden`}
+            >
+              {selectedTicket ? (
+                <>
+                  {/* Thread Header */}
+                  <div className="p-3.5 border-b border-zinc-800 bg-zinc-950/80 flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <button
                     onClick={() => setMobileView("QUEUE")}
@@ -986,14 +1302,67 @@ export default function AdminSupportPage() {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  {/* SLA Countdown Badge */}
+                  {activeSelected?.slaStatus && (
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-semibold border flex items-center gap-1 ${
+                        activeSelected.slaStatus === "BREACHED"
+                          ? "bg-red-500/20 text-red-300 border-red-500/40"
+                          : activeSelected.slaStatus === "WARNING"
+                          ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                          : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                      }`}
+                    >
+                      <Clock className="w-2.5 h-2.5" />
+                      <span>
+                        {activeSelected.slaStatus === "BREACHED"
+                          ? "SLA BREACHED"
+                          : activeSelected.slaStatus === "WARNING"
+                          ? "SLA WARNING (<2H)"
+                          : "SLA HEALTHY"}
+                      </span>
+                    </span>
+                  )}
+
+                  {/* Operational Team Badge */}
+                  {activeSelected?.team && (
+                    <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
+                      Team: {activeSelected.team.name}
+                    </span>
+                  )}
+
+                  {/* Mobile Context Button */}
                   <button
                     onClick={() => setMobileView("CONTEXT")}
                     className="lg:hidden px-2.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-xs font-semibold"
                   >
                     Context
                   </button>
+
+                  {/* Desktop Details Panel Collapse Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => setDetailsCollapsed(!detailsCollapsed)}
+                    className="hidden lg:flex items-center gap-1 px-2 py-1 text-xs text-zinc-400 hover:text-white bg-zinc-900 border border-zinc-800 rounded-lg transition-colors cursor-pointer"
+                    title={detailsCollapsed ? "Expand Details Panel" : "Collapse Details Panel"}
+                  >
+                    {detailsCollapsed ? <ChevronLeft className="w-3.5 h-3.5 text-purple-400" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                    <span className="text-[10px] font-medium">{detailsCollapsed ? "Details" : "Hide"}</span>
+                  </button>
                 </div>
               </div>
+
+              {/* Handover Notice Strip */}
+              {activeSelected?.handoverSummary && (
+                <div className="px-4 py-2 bg-cyan-950/40 border-b border-cyan-800/50 flex items-center justify-between gap-3 text-xs text-cyan-200 shrink-0">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <span>
+                      <strong>Shift Handover Note:</strong> {activeSelected.handoverSummary}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               {/* Regional Pricing Quick Action Banner */}
               {selectedTicket.category === "ACCOUNT_REGION" && (
@@ -1277,26 +1646,24 @@ export default function AdminSupportPage() {
                   </button>
                 </form>
               </div>
-            </>
-          ) : (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-zinc-500">
-              <LifeBuoy className="w-12 h-12 text-zinc-700 mb-3" />
-              <div className="font-semibold text-zinc-400 text-sm">No ticket selected</div>
-              <p className="text-xs text-zinc-600 max-w-sm mt-1">
-                Choose a ticket from the queue on the left to inspect conversation history, view student details, and take action.
-              </p>
+                </>
+              ) : (
+                <div className="flex-1 flex items-center justify-center text-xs text-zinc-500 gap-2">
+                  <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
+                  <span>Loading ticket thread...</span>
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        {/* COLUMN 3: CONTEXT & ACTION PANEL */}
-        <div
-          className={`${
-            mobileView === "CONTEXT" ? "flex" : "hidden lg:flex"
-          } w-full lg:w-80 xl:w-96 flex-col bg-zinc-950 shrink-0 overflow-y-auto p-4 space-y-5`}
-        >
-          {selectedTicketId && selectedTicket ? (
-            <>
+            {/* COLUMN 3: CONTEXT & ACTION PANEL (Collapsible ~22-25% - Bug #4 Fix) */}
+            {!detailsCollapsed && (
+              <div
+                className={`${
+                  mobileView === "CONTEXT" ? "flex" : "hidden lg:flex"
+                } w-full lg:w-80 xl:w-[24%] min-w-[280px] max-w-[380px] flex-col bg-zinc-950 shrink-0 overflow-y-auto p-4 space-y-5 border-l border-zinc-800/80 transition-all duration-200`}
+              >
+                {selectedTicket ? (
+                  <>
               {/* Mobile Back to Thread */}
               <button
                 onClick={() => setMobileView("THREAD")}
@@ -1440,11 +1807,40 @@ export default function AdminSupportPage() {
               {/* Staff Assignment & Actions */}
               <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 space-y-3.5">
                 <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block">
-                  Assignment & Routing
+                  Assignment & Operational Routing
                 </span>
 
+                {/* Operational Team Routing */}
                 <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400 block font-medium">Assigned Staff</label>
+                  <label className="text-[11px] text-zinc-400 block font-medium">Support Team</label>
+                  <select
+                    value={activeSelected?.team?.id || ""}
+                    onChange={async (e) => {
+                      const newTeamId = e.target.value;
+                      await fetch("/api/admin/support", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          ticketId: selectedTicket.id,
+                          teamId: newTeamId,
+                        }),
+                      });
+                      fetchTickets();
+                      fetchThread(selectedTicket.id);
+                    }}
+                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-purple-500"
+                  >
+                    <option value="">No Team Assigned</option>
+                    {teams.map((tm: any) => (
+                      <option key={tm.id} value={tm.id}>
+                        {tm.name} ({tm.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] text-zinc-400 block font-medium">Assigned Staff Specialist</label>
                   <div className="flex items-center gap-2">
                     <div className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white">
                       {selectedTicket.assignedStaff ? (
@@ -1459,12 +1855,12 @@ export default function AdminSupportPage() {
                   </div>
                 </div>
 
-                {/* Claim / Take Over / Transfer / Escalate Actions */}
+                {/* Claim / Take Over / Handover / Transfer / Escalate Actions */}
                 <div className="space-y-2 pt-1">
                   {!selectedTicket.assignedStaff ? (
                     <button
                       onClick={() => handleClaimTicket(selectedTicket.id)}
-                      className="w-full py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-purple-900/30 transition-colors flex items-center justify-center gap-1.5"
+                      className="w-full py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-purple-900/30 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <UserCheck className="w-3.5 h-3.5" />
                       <span>Claim Ticket (Assign to Me)</span>
@@ -1472,7 +1868,7 @@ export default function AdminSupportPage() {
                   ) : selectedTicket.assignedStaff.id !== currentUserId ? (
                     <button
                       onClick={() => setTakeOverConfirmOpen(true)}
-                      className="w-full py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5"
+                      className="w-full py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <UserCheck className="w-3.5 h-3.5 text-purple-400" />
                       <span>Take Over Ticket</span>
@@ -1483,18 +1879,26 @@ export default function AdminSupportPage() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      onClick={() => setHandoverModalOpen(true)}
+                      className="py-2 bg-zinc-900 hover:bg-zinc-800 text-cyan-300 border border-zinc-800 rounded-xl text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Clock className="w-3 h-3 text-cyan-400" />
+                      <span>Handover</span>
+                    </button>
+
                     <button
                       onClick={() => setTransferModalOpen(true)}
-                      className="py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1"
+                      className="py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 rounded-xl text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer"
                     >
-                      <ArrowRight className="w-3 h-3 text-cyan-400" />
+                      <ArrowRight className="w-3 h-3 text-purple-400" />
                       <span>Transfer</span>
                     </button>
 
                     <button
                       onClick={() => setEscalateModalOpen(true)}
-                      className="py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1"
+                      className="py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 rounded-xl text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <ShieldAlert className="w-3 h-3 text-red-400" />
                       <span>Escalate</span>
@@ -1626,13 +2030,16 @@ export default function AdminSupportPage() {
                   </div>
                 )}
               </div>
-            </>
-          ) : (
-            <div className="text-center text-xs text-zinc-500 py-12">
-              Select a ticket to view metadata and controls.
+                </>
+              ) : (
+                <div className="text-center text-xs text-zinc-500 py-12">
+                  Select a ticket to view metadata and controls.
+                </div>
+              )}
             </div>
           )}
-        </div>
+        </>
+      )}
       </div>
 
       {/* MODAL: TAKE OVER CONFIRMATION */}
@@ -1870,6 +2277,79 @@ export default function AdminSupportPage() {
         </div>
       )}
 
+      {/* MODAL: SHIFT HANDOVER */}
+      {handoverModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+              <h2 className="text-base font-bold text-white flex items-center gap-2">
+                <Clock className="w-5 h-5 text-cyan-400" />
+                Shift Handover / Ticket Transfer
+              </h2>
+              <button onClick={() => setHandoverModalOpen(false)} className="text-zinc-500 hover:text-white cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-cyan-950/30 border border-cyan-800/40 text-xs text-cyan-300 leading-relaxed">
+              Record concise context for incoming staff before shift end. A private internal note will be posted automatically.
+            </div>
+
+            <form onSubmit={handleExecuteHandover} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
+                  Handover Context & Summary *
+                </label>
+                <textarea
+                  required
+                  rows={4}
+                  value={handoverSummary}
+                  onChange={(e) => setHandoverSummary(e.target.value)}
+                  placeholder="Summary of student issue, actions already taken, pending blockers, and immediate next steps for the next agent..."
+                  className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-cyan-500 resize-none placeholder-zinc-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
+                  Target Next Staff Assignee (Optional)
+                </label>
+                <select
+                  value={handoverStaffId}
+                  onChange={(e) => setHandoverStaffId(e.target.value)}
+                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-cyan-500"
+                >
+                  <option value="">Keep current / Route to queue pool</option>
+                  {staffMembers.map((sm) => (
+                    <option key={sm.id} value={sm.id}>
+                      {sm.name || sm.email} ({sm.role.replace(/_/g, " ")}) — {sm.activeTicketsCount || 0} active
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setHandoverModalOpen(false)}
+                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={handovering || !handoverSummary.trim()}
+                  className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-lg shadow-cyan-900/30 flex items-center gap-1.5 cursor-pointer"
+                >
+                  {handovering && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Record Handover</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* MODAL: STUDENT 360° DRAWER */}
       {student360Open && (
         <div
@@ -2068,6 +2548,22 @@ export default function AdminSupportPage() {
           </div>
         </div>
       )}
+
+      {/* SLA Policy Configuration Modal */}
+      <SlaPolicyModal
+        isOpen={slaModalOpen}
+        onClose={() => setSlaModalOpen(false)}
+        onSaved={fetchTickets}
+      />
+
+      {/* Team Archival Modal */}
+      <TeamArchiveModal
+        isOpen={Boolean(teamToArchive)}
+        onClose={() => setTeamToArchive(null)}
+        team={teamToArchive}
+        otherTeams={teams}
+        onArchived={fetchTickets}
+      />
     </div>
   );
 }

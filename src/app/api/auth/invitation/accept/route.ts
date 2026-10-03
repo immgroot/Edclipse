@@ -64,68 +64,127 @@ export async function POST(req: Request) {
     const passwordHash = await hashPassword(password);
     const normalizedEmail = invitation.email.toLowerCase().trim();
 
-    // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
-    });
+    // Resolve Branch & Role records if branchCode is present
+    let targetBranchId: string | null = null;
+    let targetRoleId: string | null = null;
 
-    let targetUser;
-
-    if (existingUser) {
-      targetUser = await prisma.user.update({
-        where: { id: existingUser.id },
-        data: {
-          name: name ? String(name).trim() : existingUser.name,
-          role: invitation.role,
-          status: "ACTIVE",
-          passwordHash,
-          ...(verifiedMfaSecret ? { mfaSecret: verifiedMfaSecret, mfaEnabled: true } : {}),
-          sessionVersion: { increment: 1 },
-          lastLoginAt: new Date(),
-        },
+    if (invitation.branchCode) {
+      const branchRecord = await prisma.staffBranch.findUnique({
+        where: { code: invitation.branchCode },
       });
-    } else {
-      targetUser = await prisma.user.create({
-        data: {
-          email: normalizedEmail,
-          name: name ? String(name).trim() : "Staff Member",
-          role: invitation.role,
-          status: "ACTIVE",
-          passwordHash,
-          membershipType: "NORMAL",
-          ...(verifiedMfaSecret ? { mfaSecret: verifiedMfaSecret, mfaEnabled: true } : {}),
-          lastLoginAt: new Date(),
-        },
-      });
+      if (branchRecord) targetBranchId = branchRecord.id;
     }
 
-    // Mark invitation accepted
-    await prisma.platformInvitation.update({
-      where: { id: invitation.id },
-      data: { acceptedAt: new Date() },
+    const roleRecord = await prisma.staffRole.findUnique({
+      where: { code: invitation.role },
     });
+    if (roleRecord) {
+      targetRoleId = roleRecord.id;
+      if (!targetBranchId) targetBranchId = roleRecord.branchId;
+    }
 
-    await prisma.auditLog.create({
-      data: {
-        action: "STAFF_INVITATION_ACCEPTED",
-        userId: targetUser.id,
-        metadata: JSON.stringify({
-          role: invitation.role,
-          invitationId: invitation.id,
-          acceptedAt: new Date().toISOString(),
-        }),
-      },
+    const result = await prisma.$transaction(async (tx) => {
+      // Re-verify invitation within transaction to prevent race conditions
+      const freshInvite = await tx.platformInvitation.findUnique({
+        where: { id: invitation.id },
+      });
+
+      if (!freshInvite || freshInvite.acceptedAt || freshInvite.status === "ACCEPTED") {
+        throw new Error("This invitation has already been accepted.");
+      }
+
+      // Check if user already exists
+      const existingUser = await tx.user.findUnique({
+        where: { email: normalizedEmail },
+      });
+
+      let targetUser;
+
+      if (existingUser) {
+        targetUser = await tx.user.update({
+          where: { id: existingUser.id },
+          data: {
+            name: name ? String(name).trim() : existingUser.name,
+            role: invitation.role,
+            status: "ACTIVE",
+            staffStatus: "ACTIVE",
+            staffBranchId: targetBranchId,
+            staffRoleId: targetRoleId,
+            passwordHash,
+            ...(verifiedMfaSecret ? { mfaSecret: verifiedMfaSecret, mfaEnabled: true } : {}),
+            sessionVersion: { increment: 1 },
+            lastLoginAt: new Date(),
+          },
+        });
+      } else {
+        targetUser = await tx.user.create({
+          data: {
+            email: normalizedEmail,
+            name: name ? String(name).trim() : "Staff Member",
+            role: invitation.role,
+            status: "ACTIVE",
+            staffStatus: "ACTIVE",
+            staffBranchId: targetBranchId,
+            staffRoleId: targetRoleId,
+            passwordHash,
+            membershipType: "NORMAL",
+            ...(verifiedMfaSecret ? { mfaSecret: verifiedMfaSecret, mfaEnabled: true } : {}),
+            lastLoginAt: new Date(),
+          },
+        });
+      }
+
+      // Operational Primary Team Assignment (never grants permissions)
+      if (invitation.primaryTeamCode) {
+        const team = await tx.staffTeam.findUnique({
+          where: { code: invitation.primaryTeamCode },
+        });
+        if (team) {
+          await tx.staffTeamMembership.upsert({
+            where: { userId_teamId: { userId: targetUser.id, teamId: team.id } },
+            update: { isPrimary: true },
+            create: { userId: targetUser.id, teamId: team.id, isPrimary: true },
+          });
+        }
+      }
+
+      // Set default staff availability
+      await tx.staffAvailability.upsert({
+        where: { userId: targetUser.id },
+        update: { status: "AVAILABLE" },
+        create: { userId: targetUser.id, status: "AVAILABLE" },
+      });
+
+      // Mark invitation accepted
+      await tx.platformInvitation.update({
+        where: { id: invitation.id },
+        data: {
+          status: "ACCEPTED",
+          acceptedAt: new Date(),
+          acceptedByUserId: targetUser.id,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "STAFF_INVITATION_ACCEPTED",
+          userId: targetUser.id,
+          metadata: `Accepted staff invitation for ${normalizedEmail} as ${invitation.role} (${invitation.branchCode || "Standard Branch"}).`,
+        },
+      });
+
+      return targetUser;
     });
 
     // Create session and set cookie
-    const serverSession = await createServerSession(targetUser.id, req);
+    const serverSession = await createServerSession(result.id, req);
     await setSessionCookie({
-      userId: targetUser.id,
-      email: targetUser.email,
-      role: targetUser.role as any,
-      name: targetUser.name || "Administrator",
-      status: targetUser.status as any,
-      sessionVersion: targetUser.sessionVersion,
+      userId: result.id,
+      email: result.email,
+      role: result.role as any,
+      name: result.name || "Staff Member",
+      status: result.status as any,
+      sessionVersion: result.sessionVersion,
       sessionId: serverSession.sessionId,
       sessionToken: serverSession.sessionToken,
     });
@@ -137,6 +196,6 @@ export async function POST(req: Request) {
     });
   } catch (err: any) {
     console.error("[Accept Invitation Error]:", err);
-    return NextResponse.json({ error: "Failed to accept invitation" }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Failed to accept invitation" }, { status: 500 });
   }
 }

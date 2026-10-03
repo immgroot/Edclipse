@@ -1,32 +1,226 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission } from "@/lib/permissions/service";
-import { isSuperAdmin, PlatformStaffRole } from "@/lib/types";
+import {
+  requireStaffPermission,
+  assertCanManageStaff,
+  getEffectivePermissions,
+  hasPlatformPermission,
+} from "@/lib/permissions/service";
+import { DEFAULT_ROLE_PERMISSIONS } from "@/lib/permissions/registry";
+import { isSuperAdmin, isPlatformStaffRole } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+/**
+ * GET /api/admin/staff
+ * Lists platform staff directory with branches, roles, teams, availability, and overrides count.
+ */
+export async function GET(req: Request) {
   try {
     const auth = await requireStaffPermission("staff.view");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
-    const staffMembers = await prisma.user.findMany({
-      where: {
-        role: {
-          in: ["SUPER_ADMIN", "ADMIN", "PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT"],
+    const { searchParams } = new URL(req.url);
+    const profileId = searchParams.get("staffId") || searchParams.get("profileId");
+
+    if (profileId) {
+      const targetUser = await prisma.user.findUnique({
+        where: { id: profileId },
+        include: {
+          staffBranch: true,
+          staffRole: true,
+          staffTeamMemberships: {
+            include: { team: true },
+          },
+          staffOverrides: true,
+          temporaryPermissions: {
+            where: { status: "ACTIVE", expiresAt: { gt: new Date() } },
+            include: { grantor: { select: { id: true, name: true, email: true } } },
+          },
+          delegationsSent: {
+            where: { status: "ACTIVE", expiresAt: { gt: new Date() } },
+            include: { delegate: { select: { id: true, name: true, email: true } } },
+          },
+          delegationsReceived: {
+            where: { status: "ACTIVE", expiresAt: { gt: new Date() } },
+            include: { delegator: { select: { id: true, name: true, email: true } } },
+          },
+          availability: true,
+          sessions: {
+            where: { revokedAt: null, expiresAt: { gt: new Date() } },
+            orderBy: { lastSeenAt: "desc" },
+            take: 10,
+          },
+          _count: {
+            select: {
+              assignedSupportTickets: true,
+              sessions: { where: { revokedAt: null, expiresAt: { gt: new Date() } } },
+            },
+          },
         },
+      });
+
+      if (!targetUser) {
+        return NextResponse.json({ error: "Staff member not found" }, { status: 404 });
+      }
+
+      // Fetch chronological activity timeline from AuditLog
+      const activityTimeline = await prisma.auditLog.findMany({
+        where: {
+          OR: [
+            { userId: targetUser.id },
+            { adminId: targetUser.id },
+          ],
+        },
+        orderBy: { createdAt: "desc" },
+        take: 30,
+      });
+
+      // Field-Level Privacy Redaction:
+      // Only Super Admin or authorized manager can see IP addresses
+      const canViewSensitiveSecurity = isSuperAdmin(auth.user.role) || (await hasPlatformPermission(auth.user.id, "security.view"));
+
+      const sanitizedSessions = targetUser.sessions.map((s) => ({
+        id: s.id,
+        browserFamily: s.browserFamily,
+        osFamily: s.osFamily,
+        ipAddress: canViewSensitiveSecurity ? s.ipAddress : "[REDACTED]",
+        lastSeenAt: s.lastSeenAt,
+        createdAt: s.createdAt,
+      }));
+
+      return NextResponse.json({
+        success: true,
+        staff360: {
+          id: targetUser.id,
+          name: targetUser.name,
+          email: targetUser.email,
+          role: targetUser.role,
+          staffRole: targetUser.staffRole,
+          staffBranch: targetUser.staffBranch,
+          staffStatus: targetUser.staffStatus,
+          mfaEnabled: targetUser.mfaEnabled,
+          isBreakGlassEligible: targetUser.isBreakGlassEligible,
+          teams: targetUser.staffTeamMemberships.map((m) => ({
+            id: m.team.id,
+            name: m.team.name,
+            code: m.team.code,
+            isPrimary: m.isPrimary,
+          })),
+          overrides: targetUser.staffOverrides,
+          temporaryGrants: targetUser.temporaryPermissions,
+          delegationsSent: targetUser.delegationsSent,
+          delegationsReceived: targetUser.delegationsReceived,
+          availability: targetUser.availability,
+          activeTicketsCount: targetUser._count.assignedSupportTickets,
+          activeSessionsCount: targetUser._count.sessions,
+          sessions: sanitizedSessions,
+          timeline: activityTimeline.map((t) => {
+            let meta = null;
+            try { meta = t.metadata ? JSON.parse(t.metadata) : null; } catch {}
+            return {
+              id: t.id,
+              action: t.action,
+              timestamp: t.createdAt,
+              metadata: meta,
+            };
+          }),
+          createdAt: targetUser.createdAt,
+          lastLoginAt: targetUser.lastLoginAt,
+        },
+      });
+    }
+
+    const branchFilter = searchParams.get("branch");
+    const roleFilter = searchParams.get("role");
+    const statusFilter = searchParams.get("status");
+    const teamFilter = searchParams.get("team");
+    const searchQuery = searchParams.get("search")?.toLowerCase().trim();
+
+    const whereClause: any = {
+      role: {
+        in: ["SUPER_ADMIN", "ADMIN", "PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT", "PLATFORM_MANAGER", "CONTENT_MANAGER", "PLATFORM_MODERATOR", "BILLING_MANAGER", "PAYMENTS_SPECIALIST", "BILLING_SUPPORT", "SUPPORT_ADMIN", "SUPPORT_MANAGER", "SENIOR_SUPPORT_AGENT"],
       },
+    };
+
+    if (statusFilter && statusFilter !== "ALL") {
+      whereClause.staffStatus = statusFilter;
+    }
+
+    if (branchFilter && branchFilter !== "ALL") {
+      whereClause.staffBranch = { code: branchFilter };
+    }
+
+    if (roleFilter && roleFilter !== "ALL") {
+      whereClause.OR = [
+        { role: roleFilter },
+        { staffRole: { code: roleFilter } },
+      ];
+    }
+
+    if (teamFilter && teamFilter !== "ALL") {
+      whereClause.staffTeamMemberships = {
+        some: { team: { code: teamFilter } },
+      };
+    }
+
+    if (searchQuery) {
+      whereClause.AND = [
+        {
+          OR: [
+            { name: { contains: searchQuery, mode: "insensitive" } },
+            { email: { contains: searchQuery, mode: "insensitive" } },
+          ],
+        },
+      ];
+    }
+
+    const staffMembers = await prisma.user.findMany({
+      where: whereClause,
       select: {
         id: true,
         name: true,
         email: true,
         role: true,
         status: true,
+        staffStatus: true,
+        staffRemovalReason: true,
+        staffSuspensionReason: true,
         superAdminClaimedAt: true,
         lastLoginAt: true,
         createdAt: true,
+        mfaEnabled: true,
+        isBreakGlassEligible: true,
+        staffBranch: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+          },
+        },
+        staffRole: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            hierarchyLevel: true,
+            isSystemRole: true,
+          },
+        },
+        staffTeamMemberships: {
+          select: {
+            isPrimary: true,
+            team: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+              },
+            },
+          },
+        },
         staffOverrides: {
           select: {
             id: true,
@@ -35,9 +229,37 @@ export async function GET() {
             reason: true,
           },
         },
+        temporaryPermissions: {
+          where: {
+            status: "ACTIVE",
+            expiresAt: { gt: new Date() },
+          },
+          select: {
+            id: true,
+            permission: true,
+            reason: true,
+            expiresAt: true,
+            grantor: {
+              select: { name: true, email: true },
+            },
+          },
+        },
+        availability: {
+          select: {
+            status: true,
+            statusNote: true,
+            updatedAt: true,
+          },
+        },
         _count: {
           select: {
             assignedSupportTickets: true,
+            sessions: {
+              where: {
+                revokedAt: null,
+                expiresAt: { gt: new Date() },
+              },
+            },
           },
         },
       },
@@ -56,93 +278,552 @@ export async function GET() {
   }
 }
 
+/**
+ * PATCH /api/admin/staff
+ * Handles staff lifecycle mutations: role changes, team updates, branch transfers, suspension, and restoration.
+ */
 export async function PATCH(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.edit_permissions");
+    const auth = await requireStaffPermission("staff.view");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
     const body = await req.json().catch(() => ({}));
-    const { userId, role, status } = body;
+    const {
+      userId,
+      action,
+      roleCode,
+      branchCode,
+      primaryTeamCode,
+      secondaryTeamCodes,
+      reason,
+    } = body;
 
     if (!userId) {
       return NextResponse.json({ error: "User ID is required" }, { status: 400 });
     }
 
+    // Check hierarchy authority
+    const canManage = await assertCanManageStaff(auth.user.id, userId);
+    if (!canManage.authorized) {
+      return NextResponse.json({ error: canManage.error || "Permission denied" }, { status: 403 });
+    }
+
     const targetUser = await prisma.user.findUnique({
       where: { id: userId },
+      include: {
+        staffBranch: true,
+        staffRole: true,
+      },
     });
 
     if (!targetUser) {
       return NextResponse.json({ error: "Staff member not found" }, { status: 404 });
     }
 
-    // Protection 1: Super Admin cannot be altered, suspended, or demoted
-    if (targetUser.role === "SUPER_ADMIN") {
-      return NextResponse.json(
-        { error: "The Super Admin account cannot be modified, suspended, or demoted." },
-        { status: 403 }
-      );
-    }
-
-    // Protection 2: Nobody can be promoted to SUPER_ADMIN
-    if (role === "SUPER_ADMIN") {
-      return NextResponse.json(
-        { error: "Cannot assign SUPER_ADMIN role. Exactly one Super Admin exists." },
-        { status: 403 }
-      );
-    }
-
-    const dataToUpdate: any = {};
-    if (role) {
-      const allowedRoles = ["PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT"];
-      if (!allowedRoles.includes(role)) {
-        return NextResponse.json({ error: "Invalid staff role specified" }, { status: 400 });
+    // ACTION: SUSPEND
+    if (action === "SUSPEND") {
+      const permAuth = await requireStaffPermission("staff.suspend");
+      if (!permAuth.authorized && !isSuperAdmin(auth.user.role)) {
+        return NextResponse.json({ error: "Unauthorized to suspend staff members." }, { status: 403 });
       }
-      dataToUpdate.role = role;
+
+      const updated = await prisma.$transaction(async (tx) => {
+        const u = await tx.user.update({
+          where: { id: userId },
+          data: {
+            staffStatus: "SUSPENDED",
+            staffSuspensionReason: reason || "Suspended by administrator",
+            sessionVersion: { increment: 1 },
+          },
+        });
+
+        // Revoke active sessions
+        await tx.userSession.updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: new Date(), revokeReason: "STAFF_SUSPENDED" },
+        });
+
+        // Audit Log
+        await tx.auditLog.create({
+          data: {
+            userId: targetUser.id,
+            adminId: auth.user.id,
+            action: "STAFF_SUSPENDED",
+            metadata: JSON.stringify({
+              details: `Suspended staff access for ${targetUser.email} (${targetUser.role}). Reason: ${reason || "None"}`,
+              reason: reason || "None",
+            }),
+          },
+        });
+
+        return u;
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Staff member ${targetUser.name || targetUser.email} has been suspended.`,
+        user: updated,
+      });
     }
 
-    if (status) {
-      const allowedStatuses = ["ACTIVE", "SUSPENDED"];
-      if (!allowedStatuses.includes(status)) {
-        return NextResponse.json({ error: "Invalid status specified" }, { status: 400 });
+    // ACTION: RESTORE
+    if (action === "RESTORE") {
+      const permAuth = await requireStaffPermission("staff.restore");
+      if (!permAuth.authorized && !isSuperAdmin(auth.user.role)) {
+        return NextResponse.json({ error: "Unauthorized to restore staff members." }, { status: 403 });
       }
-      dataToUpdate.status = status;
+
+      const updated = await prisma.$transaction(async (tx) => {
+        const u = await tx.user.update({
+          where: { id: userId },
+          data: {
+            staffStatus: "ACTIVE",
+            staffSuspensionReason: null,
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            userId: targetUser.id,
+            adminId: auth.user.id,
+            action: "STAFF_RESTORED",
+            metadata: JSON.stringify({
+              details: `Restored staff access for ${targetUser.email} (${targetUser.role}). Reason: ${reason || "None"}`,
+              reason: reason || "None",
+            }),
+          },
+        });
+
+        return u;
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Staff member ${targetUser.name || targetUser.email} has been restored to active status.`,
+        user: updated,
+      });
     }
 
-    // If demoting or changing role/status, invalidate their existing sessions
-    dataToUpdate.sessionVersion = { increment: 1 };
+    // ACTION: CHANGE_ROLE
+    if (action === "CHANGE_ROLE" && roleCode) {
+      if (roleCode === "SUPER_ADMIN") {
+        return NextResponse.json({ error: "Cannot assign SUPER_ADMIN role. Only one Owner exists." }, { status: 403 });
+      }
 
-    const updated = await prisma.user.update({
+      const targetRole = await prisma.staffRole.findUnique({
+        where: { code: roleCode },
+        include: { branch: true },
+      });
+
+      if (!targetRole) {
+        return NextResponse.json({ error: `Role '${roleCode}' not found.` }, { status: 400 });
+      }
+
+      if (targetRole.isArchived) {
+        return NextResponse.json({ error: `Role '${targetRole.name}' is archived and cannot be newly assigned.` }, { status: 400 });
+      }
+
+      // Ensure target role belongs to user's branch
+      if (targetUser.staffBranchId && targetRole.branchId !== targetUser.staffBranchId) {
+        return NextResponse.json({
+          error: "Selected role belongs to a different branch. Please perform a Branch Transfer instead.",
+        }, { status: 400 });
+      }
+
+      // Check active assigned support tickets
+      const { reassignTicketsToStaffId, reassignTicketsToTeamId, unassignTickets } = body;
+      const targetRolePerms = DEFAULT_ROLE_PERMISSIONS[roleCode] || [];
+      const hasSupportInNewRole = targetRolePerms.includes("support.ticket.reply") || targetRolePerms.includes("support.reply");
+
+      const activeTicketsCount = await prisma.supportConversation.count({
+        where: {
+          assignedToStaffId: userId,
+          status: { in: ["OPEN", "WAITING_FOR_SUPPORT", "IN_PROGRESS"] },
+        },
+      });
+
+      if (!hasSupportInNewRole && activeTicketsCount > 0 && !reassignTicketsToStaffId && !reassignTicketsToTeamId && !unassignTickets) {
+        return NextResponse.json(
+          {
+            error: `Target staff member has ${activeTicketsCount} active open ticket(s) assigned. Changing to '${targetRole.name}' will remove support authority. Please choose to transfer or unassign these tickets.`,
+            activeTicketsCount,
+            requiresTicketReassignment: true,
+          },
+          { status: 400 }
+        );
+      }
+
+      const updated = await prisma.$transaction(async (tx) => {
+        if (reassignTicketsToStaffId) {
+          await tx.supportConversation.updateMany({
+            where: { assignedToStaffId: userId, status: { in: ["OPEN", "WAITING_FOR_SUPPORT", "IN_PROGRESS"] } },
+            data: { assignedToStaffId: reassignTicketsToStaffId },
+          });
+        } else if (reassignTicketsToTeamId) {
+          await tx.supportConversation.updateMany({
+            where: { assignedToStaffId: userId, status: { in: ["OPEN", "WAITING_FOR_SUPPORT", "IN_PROGRESS"] } },
+            data: { assignedToStaffId: null, teamId: reassignTicketsToTeamId },
+          });
+        } else if (unassignTickets) {
+          await tx.supportConversation.updateMany({
+            where: { assignedToStaffId: userId, status: { in: ["OPEN", "WAITING_FOR_SUPPORT", "IN_PROGRESS"] } },
+            data: { assignedToStaffId: null },
+          });
+        }
+
+        const u = await tx.user.update({
+          where: { id: userId },
+          data: {
+            role: roleCode,
+            staffRoleId: targetRole.id,
+            sessionVersion: { increment: 1 },
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            userId: targetUser.id,
+            adminId: auth.user.id,
+            action: "STAFF_ROLE_CHANGED",
+            metadata: JSON.stringify({
+              details: `Changed role for ${targetUser.email} from ${targetUser.role} to ${roleCode}. Reason: ${reason || "Role reassignment"}`,
+              previousRole: targetUser.role,
+              newRole: roleCode,
+              reassignedTicketsCount: activeTicketsCount,
+              reason: reason || "Role reassignment",
+            }),
+          },
+        });
+
+        return u;
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Role updated to ${targetRole.name}.`,
+        user: updated,
+      });
+    }
+
+    // ACTION: TOGGLE_BREAK_GLASS_ELIGIBILITY
+    if (action === "TOGGLE_BREAK_GLASS_ELIGIBILITY") {
+      if (!isSuperAdmin(auth.user.role)) {
+        return NextResponse.json({ error: "Only the Platform Owner can manage emergency break-glass eligibility." }, { status: 403 });
+      }
+      const { eligible } = body;
+      const updated = await prisma.user.update({
+        where: { id: userId },
+        data: { isBreakGlassEligible: Boolean(eligible) },
+      });
+      await prisma.auditLog.create({
+        data: {
+          action: "BREAK_GLASS_ELIGIBILITY_CHANGED",
+          userId: auth.user.id,
+          metadata: JSON.stringify({
+            targetUserId: userId,
+            targetEmail: targetUser.email,
+            isBreakGlassEligible: Boolean(eligible),
+          }),
+        },
+      });
+      return NextResponse.json({
+        success: true,
+        message: `Break-glass eligibility ${Boolean(eligible) ? "granted to" : "revoked from"} ${targetUser.name || targetUser.email}.`,
+        user: updated,
+      });
+    }
+
+    // ACTION: CHANGE_TEAMS
+    if (action === "CHANGE_TEAMS") {
+      // TEAM CHANGE HARD RULE: Does NOT grant or change security permissions!
+      const teamUpdates = await prisma.$transaction(async (tx) => {
+        // Clear old memberships
+        await tx.staffTeamMembership.deleteMany({ where: { userId } });
+
+        // Add primary team
+        if (primaryTeamCode) {
+          const primaryTeam = await tx.staffTeam.findUnique({ where: { code: primaryTeamCode } });
+          if (primaryTeam) {
+            await tx.staffTeamMembership.create({
+              data: { userId, teamId: primaryTeam.id, isPrimary: true },
+            });
+          }
+        }
+
+        // Add secondary teams
+        if (Array.isArray(secondaryTeamCodes)) {
+          for (const sCode of secondaryTeamCodes) {
+            if (sCode !== primaryTeamCode) {
+              const secTeam = await tx.staffTeam.findUnique({ where: { code: sCode } });
+              if (secTeam) {
+                await tx.staffTeamMembership.create({
+                  data: { userId, teamId: secTeam.id, isPrimary: false },
+                });
+              }
+            }
+          }
+        }
+
+        await tx.auditLog.create({
+          data: {
+            userId: targetUser.id,
+            adminId: auth.user.id,
+            action: "STAFF_TEAM_CHANGED",
+            metadata: JSON.stringify({
+              details: `Updated operational team routing for ${targetUser.email}. Primary: ${primaryTeamCode}. Secondary: ${(secondaryTeamCodes || []).join(", ")}. Note: Team membership conveys zero security permissions.`,
+            }),
+          },
+        });
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: "Operational team assignments updated successfully.",
+      });
+    }
+
+    // ACTION: TRANSFER_BRANCH
+    if (action === "TRANSFER_BRANCH" && branchCode && roleCode) {
+      if (!isSuperAdmin(auth.user.role)) {
+        return NextResponse.json({ error: "Branch transfers require Platform Owner authority." }, { status: 403 });
+      }
+
+      const newBranch = await prisma.staffBranch.findUnique({ where: { code: branchCode } });
+      const newRole = await prisma.staffRole.findUnique({ where: { code: roleCode } });
+
+      if (!newBranch || !newRole) {
+        return NextResponse.json({ error: "Target branch or role not found." }, { status: 400 });
+      }
+
+      if (newRole.isArchived) {
+        return NextResponse.json({ error: `Target role '${newRole.name}' is archived and cannot be assigned.` }, { status: 400 });
+      }
+
+      if (newRole.branchId !== newBranch.id) {
+        return NextResponse.json({ error: `Role '${roleCode}' does not belong to branch '${branchCode}'.` }, { status: 400 });
+      }
+
+      await prisma.$transaction(async (tx) => {
+        // 1. Update User Branch and Role
+        await tx.user.update({
+          where: { id: userId },
+          data: {
+            role: roleCode,
+            staffBranchId: newBranch.id,
+            staffRoleId: newRole.id,
+            sessionVersion: { increment: 1 },
+          },
+        });
+
+        // 2. Remove old team memberships
+        await tx.staffTeamMembership.deleteMany({ where: { userId } });
+
+        // 3. Set new primary team if provided
+        if (primaryTeamCode) {
+          const pTeam = await tx.staffTeam.findUnique({ where: { code: primaryTeamCode } });
+          if (pTeam && pTeam.branchId === newBranch.id) {
+            await tx.staffTeamMembership.create({
+              data: { userId, teamId: pTeam.id, isPrimary: true },
+            });
+          }
+        }
+
+        // 4. Revoke active temporary grants (cannot leak old branch access!)
+        await tx.temporaryPermissionGrant.updateMany({
+          where: { userId, status: "ACTIVE" },
+          data: {
+            status: "REVOKED",
+            revokedAt: new Date(),
+            revokedById: auth.user.id,
+          },
+        });
+
+        // 4b. Revoke active peer delegations (both granted and received, to prevent branch privilege leak)
+        await tx.staffDelegation.updateMany({
+          where: {
+            OR: [{ delegatorId: userId }, { delegateId: userId }],
+            status: "ACTIVE",
+          },
+          data: {
+            status: "REVOKED",
+            revokedAt: new Date(),
+          },
+        });
+
+        // 5. Invalidate sessions
+        await tx.userSession.updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: new Date(), revokeReason: "BRANCH_TRANSFER" },
+        });
+
+        // 6. Audit event
+        await tx.auditLog.create({
+          data: {
+            userId: targetUser.id,
+            adminId: auth.user.id,
+            action: "STAFF_BRANCH_CHANGED",
+            metadata: JSON.stringify({
+              details: `Transferred ${targetUser.email} from ${targetUser.staffBranch?.name || "Unassigned"} to ${newBranch.name} branch. New Role: ${newRole.name}. Cleared previous overrides and temporary grants.`,
+            }),
+          },
+        });
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Successfully transferred ${targetUser.name || targetUser.email} to ${newBranch.name} branch.`,
+      });
+    }
+
+    return NextResponse.json({ error: "Unknown action specified." }, { status: 400 });
+  } catch (err: any) {
+    console.error("[Update Staff Error]:", err);
+    return NextResponse.json({ error: err.message || "Failed to update staff member" }, { status: 500 });
+  }
+}
+
+/**
+ * DELETE /api/admin/staff
+ * Implements "Remove From Staff" (Bug #2 Fix):
+ * Safely removes staff privileges, reverts role to STUDENT, evicts sessions,
+ * while strictly PRESERVING user account, student purchases, and audit history.
+ */
+export async function DELETE(req: Request) {
+  try {
+    const auth = await requireStaffPermission("staff.remove");
+    if (!auth.authorized && !isSuperAdmin(auth.user.role)) {
+      return NextResponse.json({ error: "Unauthorized to remove staff members." }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const userId = searchParams.get("userId");
+    const reassignTicketStaffId = searchParams.get("reassignToStaffId");
+    const reason = searchParams.get("reason") || "Removed from platform staff team";
+
+    if (!userId) {
+      return NextResponse.json({ error: "User ID is required" }, { status: 400 });
+    }
+
+    const canManage = await assertCanManageStaff(auth.user.id, userId);
+    if (!canManage.authorized) {
+      return NextResponse.json({ error: canManage.error || "Permission denied" }, { status: 403 });
+    }
+
+    const targetUser = await prisma.user.findUnique({
       where: { id: userId },
-      data: dataToUpdate,
+      include: {
+        staffRole: true,
+        staffBranch: true,
+        _count: { select: { assignedSupportTickets: true } },
+      },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        action: "STAFF_UPDATED",
-        userId: auth.user.id,
-        metadata: JSON.stringify({
-          targetUserId: userId,
-          targetEmail: targetUser.email,
-          changes: dataToUpdate,
-          updatedBy: auth.user.email,
-        }),
+    if (!targetUser) {
+      return NextResponse.json({ error: "Staff member not found" }, { status: 404 });
+    }
+
+    // Owner protection
+    if (targetUser.role === "SUPER_ADMIN" || targetUser.role === "ADMIN") {
+      return NextResponse.json({ error: "The Platform Owner cannot be removed from staff." }, { status: 403 });
+    }
+
+    const openTicketsCount = await prisma.supportConversation.count({
+      where: {
+        assignedToStaffId: userId,
+        status: { in: ["OPEN", "WAITING_FOR_USER", "WAITING_FOR_SUPPORT"] },
       },
+    });
+
+    await prisma.$transaction(async (tx) => {
+      // 1. Reassign or unassign open tickets
+      if (openTicketsCount > 0) {
+        if (reassignTicketStaffId) {
+          await tx.supportConversation.updateMany({
+            where: {
+              assignedToStaffId: userId,
+              status: { in: ["OPEN", "WAITING_FOR_USER", "WAITING_FOR_SUPPORT"] },
+            },
+            data: { assignedToStaffId: reassignTicketStaffId },
+          });
+        } else {
+          await tx.supportConversation.updateMany({
+            where: {
+              assignedToStaffId: userId,
+              status: { in: ["OPEN", "WAITING_FOR_USER", "WAITING_FOR_SUPPORT"] },
+            },
+            data: { assignedToStaffId: null },
+          });
+        }
+      }
+
+      // 2. Clear staff privileges: reset role to STUDENT, staffStatus to REMOVED
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          role: "STUDENT",
+          staffStatus: "REMOVED",
+          staffRemovalReason: reason,
+          staffBranchId: null,
+          staffRoleId: null,
+          sessionVersion: { increment: 1 },
+        },
+      });
+
+      // 3. Clear team memberships
+      await tx.staffTeamMembership.deleteMany({ where: { userId } });
+
+      // 4. Revoke active temporary grants and delegations
+      await tx.temporaryPermissionGrant.updateMany({
+        where: { userId, status: "ACTIVE" },
+        data: {
+          status: "REVOKED",
+          revokedAt: new Date(),
+          revokedById: auth.user.id,
+        },
+      });
+
+      await tx.staffDelegation.updateMany({
+        where: {
+          OR: [{ delegatorId: userId }, { delegateId: userId }],
+          status: "ACTIVE",
+        },
+        data: {
+          status: "REVOKED",
+          revokedAt: new Date(),
+        },
+      });
+
+      // 5. Invalidate privileged sessions immediately
+      await tx.userSession.updateMany({
+        where: { userId, revokedAt: null },
+        data: {
+          revokedAt: new Date(),
+          revokeReason: "STAFF_REMOVED",
+        },
+      });
+
+      // 6. Record audit log
+      await tx.auditLog.create({
+        data: {
+          userId: targetUser.id,
+          adminId: auth.user.id,
+          action: "STAFF_REMOVED",
+          metadata: JSON.stringify({
+            details: `Removed ${targetUser.email} from staff. Reverted to STUDENT. Open tickets handled (${openTicketsCount}). Reason: ${reason}. Historical learner account and financial records preserved.`,
+          }),
+        },
+      });
     });
 
     return NextResponse.json({
       success: true,
-      message: "Staff member updated successfully",
-      staff: {
-        id: updated.id,
-        role: updated.role,
-        status: updated.status,
-      },
+      message: `Staff member ${targetUser.name || targetUser.email} removed from platform staff. Learner account and audit history preserved.`,
+      ticketsHandled: openTicketsCount,
     });
   } catch (err: any) {
-    console.error("[Update Staff Error]:", err);
-    return NextResponse.json({ error: "Failed to update staff member" }, { status: 500 });
+    console.error("[Remove Staff Error]:", err);
+    return NextResponse.json({ error: err.message || "Failed to remove staff member" }, { status: 500 });
   }
 }

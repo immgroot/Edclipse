@@ -13,15 +13,15 @@ export default async function AdminLayout({
   const session = await getSession();
 
   return (
-    <div className="min-h-screen bg-[#09090b] flex flex-col md:flex-row text-zinc-100">
+    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#09090b] flex flex-col md:flex-row text-zinc-100 select-none md:select-auto">
       {/* Admin Command Palette (Ctrl+K / Cmd+K) */}
       <CommandPalette />
 
-      {/* Admin Sidebar Navigation */}
+      {/* Admin Sidebar Navigation - Fixed 100dvh Viewport Shell (Bug #3 Fix) */}
       <AdminNav user={session} />
 
-      {/* Main Admin Content Area */}
-      <main className="flex-1 overflow-y-auto max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+      {/* Main Admin Workspace - Full Available Width & Independent Viewport Scroll (Bug #3 & #4 Fix) */}
+      <main className="flex-1 h-full md:h-[100dvh] overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6 flex flex-col min-w-0 bg-[#09090b]">
         {children}
       </main>
     </div>
