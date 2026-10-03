@@ -5,8 +5,10 @@ import {
   PERMISSION_MAP,
   DEFAULT_ROLE_PERMISSIONS,
   BRANCH_CEILINGS,
+  OWNER_ONLY_PERMISSIONS,
   PermissionDefinition,
 } from "./registry";
+import { FRIENDLY_PERMISSION_CATEGORIES } from "./friendly-sections";
 import { isPlatformStaffRole, isSuperAdmin } from "@/lib/types";
 
 export interface PermissionEvaluationDetail {
@@ -542,14 +544,78 @@ export async function inspectPermission(
  */
 export async function simulateRoleChange(
   roleCode: string,
-  updatedDefaults: Record<string, boolean>
+  updatedDefaults?: Record<string, boolean>
 ) {
+  // If Super Admin (Owner), full unbounded authority is always possessed
+  if (roleCode === "SUPER_ADMIN") {
+    const allPermissions = PERMISSION_REGISTRY.map((p) => p.id);
+    const visibleModules = ADMIN_NAVIGATION_MODULES.map((m) => m.label);
+    const groupedPermissions = FRIENDLY_PERMISSION_CATEGORIES.map((cat) => ({
+      categoryId: cat.id,
+      categoryName: cat.name,
+      shortName: cat.shortName,
+      description: cat.description,
+      iconName: cat.iconName,
+      effectivePermissions: cat.permissionIds,
+      restrictedPermissions: [],
+      count: cat.permissionIds.length,
+      totalCategoryPossible: cat.permissionIds.length,
+    }));
+    return {
+      role: "SUPER_ADMIN",
+      roleName: "Owner / Super Administrator",
+      branch: "PLATFORM",
+      branchName: "Platform Governance",
+      purpose: "Full unbounded administrative authority across the entire platform.",
+      affectedStaffCount: 1,
+      totalStaffCount: 1,
+      effectivePermissions: allPermissions,
+      restrictedPermissions: [],
+      visibleModules,
+      hiddenModules: [],
+      groupedPermissions,
+      diff: {
+        gaining: [],
+        losing: [],
+        unchangedOverrides: [],
+      },
+      summary: "Owner / Super Administrator possesses complete unbounded permissions.",
+    };
+  }
+
+  // 1. Fetch role and its branch from DB
+  const [dbRole, dbRolePerms] = await Promise.all([
+    prisma.staffRole.findUnique({
+      where: { code: roleCode },
+      include: { branch: true },
+    }),
+    prisma.rolePermission.findMany({
+      where: { role: roleCode },
+      select: { permission: true, enabled: true },
+    }),
+  ]);
+
+  const branchCode = dbRole?.branch?.code || (
+    roleCode.startsWith("PLATFORM") ? "PLATFORM" :
+    roleCode.startsWith("BILLING") || roleCode.startsWith("FINANCE") ? "BILLING" :
+    roleCode.startsWith("SUPPORT") ? "SUPPORT" : "PLATFORM"
+  );
+  const branchName = dbRole?.branch?.name || (
+    branchCode === "SUPPORT" ? "Customer Support" :
+    branchCode === "BILLING" ? "Billing & Finance" :
+    branchCode === "PLATFORM" ? "Platform Operations" : `${branchCode} Branch`
+  );
+  const roleName = dbRole?.name || roleCode.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const roleDescription = dbRole?.description || "Operational staff role.";
+
+  // 2. Fetch active staff members with this role (excluding students)
   const staffMembers = await prisma.user.findMany({
     where: {
       OR: [
         { role: roleCode },
         { staffRole: { code: roleCode } },
       ],
+      role: { not: "STUDENT" },
       staffStatus: "ACTIVE",
     },
     select: {
@@ -561,45 +627,118 @@ export async function simulateRoleChange(
   });
 
   const totalStaffCount = staffMembers.length;
+  const affectedStaffCount = totalStaffCount;
+
+  // 3. Resolve Branch Ceiling
+  let ceilingList = BRANCH_CEILINGS[branchCode] || [];
+  if (dbRole?.branch?.ceilingJson) {
+    try {
+      ceilingList = JSON.parse(dbRole.branch.ceilingJson);
+    } catch (e) {}
+  }
+  const ceilingSet = new Set(ceilingList);
+
+  // 4. Resolve Role Defaults
+  let rawDefaults: string[] = [];
+  if (updatedDefaults && Object.keys(updatedDefaults).length > 0) {
+    rawDefaults = Object.entries(updatedDefaults).filter(([_, enabled]) => Boolean(enabled)).map(([p]) => p);
+  } else if (dbRolePerms && dbRolePerms.length > 0) {
+    rawDefaults = dbRolePerms.filter((p) => p.enabled).map((p) => p.permission);
+  } else {
+    rawDefaults = DEFAULT_ROLE_PERMISSIONS[roleCode] || (
+      roleCode === "SUPPORT_SPECIALIST" ? DEFAULT_ROLE_PERMISSIONS["SUPPORT_AGENT"] :
+      roleCode === "FINANCE_CONTROLLER" ? DEFAULT_ROLE_PERMISSIONS["BILLING_ADMIN"] : []
+    );
+  }
+
+  // 5. Effective permissions: role defaults INTERSECT branch ceiling (excluding owner-only)
+  const effectivePermissions = rawDefaults.filter(
+    (p) => ceilingSet.has(p) && !OWNER_ONLY_PERMISSIONS.includes(p)
+  );
+
+  // Restricted permissions: in role defaults but blocked by branch ceiling
+  const restrictedPermissions = rawDefaults.filter((p) => !ceilingSet.has(p));
+
+  // 6. Navigation Modules Impact
+  const effectivePermSet = new Set(effectivePermissions);
+  const visibleModules = ADMIN_NAVIGATION_MODULES
+    .filter((m) => effectivePermSet.has(m.requiredPermission))
+    .map((m) => m.label);
+  const hiddenModules = ADMIN_NAVIGATION_MODULES
+    .filter((m) => !effectivePermSet.has(m.requiredPermission))
+    .map((m) => m.label);
+
+  // 7. Group permissions into the 8 friendly categories
+  const groupedPermissions = FRIENDLY_PERMISSION_CATEGORIES
+    .filter((cat) => cat.id !== "owner_only")
+    .map((cat) => {
+      const permsInCat = cat.permissionIds.filter((p) => effectivePermSet.has(p));
+      const restrictedInCat = cat.permissionIds.filter((p) => restrictedPermissions.includes(p));
+      return {
+        categoryId: cat.id,
+        categoryName: cat.name,
+        shortName: cat.shortName,
+        description: cat.description,
+        iconName: cat.iconName,
+        effectivePermissions: permsInCat,
+        restrictedPermissions: restrictedInCat,
+        count: permsInCat.length,
+        totalCategoryPossible: cat.permissionIds.length,
+      };
+    })
+    .filter((cat) => cat.count > 0 || cat.restrictedPermissions.length > 0);
+
+  // 8. Staff impact diffs (gaining / losing)
   const gainingList: { permission: string; count: number }[] = [];
   const losingList: { permission: string; count: number }[] = [];
   const unchangedOverrides: { permission: string; count: number }[] = [];
 
-  for (const [permKey, newSetting] of Object.entries(updatedDefaults)) {
-    let gaining = 0;
-    let losing = 0;
-    let overridden = 0;
+  if (updatedDefaults && Object.keys(updatedDefaults).length > 0) {
+    for (const [permKey, newSetting] of Object.entries(updatedDefaults)) {
+      let gaining = 0;
+      let losing = 0;
+      let overridden = 0;
 
-    for (const staff of staffMembers) {
-      const explicitOverride = staff.staffOverrides.find((o) => o.permission === permKey);
-      if (explicitOverride && explicitOverride.effect !== "DEFAULT") {
-        overridden++;
-        continue;
+      for (const staff of staffMembers) {
+        const explicitOverride = staff.staffOverrides.find((o) => o.permission === permKey);
+        if (explicitOverride && explicitOverride.effect !== "DEFAULT") {
+          overridden++;
+          continue;
+        }
+
+        if (newSetting) {
+          gaining++;
+        } else {
+          losing++;
+        }
       }
 
-      if (newSetting) {
-        gaining++;
-      } else {
-        losing++;
-      }
+      if (gaining > 0) gainingList.push({ permission: permKey, count: gaining });
+      if (losing > 0) losingList.push({ permission: permKey, count: losing });
+      if (overridden > 0) unchangedOverrides.push({ permission: permKey, count: overridden });
     }
-
-    if (gaining > 0) gainingList.push({ permission: permKey, count: gaining });
-    if (losing > 0) losingList.push({ permission: permKey, count: losing });
-    if (overridden > 0) unchangedOverrides.push({ permission: permKey, count: overridden });
   }
 
-  // Navigation impact simulation
   const prevDefaultPerms = new Set(DEFAULT_ROLE_PERMISSIONS[roleCode] || []);
   const prevModules = ADMIN_NAVIGATION_MODULES.filter((m) => prevDefaultPerms.has(m.requiredPermission)).map((m) => m.label);
-  const nextModules = ADMIN_NAVIGATION_MODULES.filter((m) => updatedDefaults[m.requiredPermission]).map((m) => m.label);
+  const nextModules = ADMIN_NAVIGATION_MODULES.filter((m) => effectivePermSet.has(m.requiredPermission)).map((m) => m.label);
 
   const modulesGained = nextModules.filter((m) => !prevModules.includes(m));
   const modulesLost = prevModules.filter((m) => !nextModules.includes(m));
 
   return {
     roleCode,
+    roleName,
+    purpose: roleDescription,
+    branch: branchCode,
+    branchName,
     totalStaffCount,
+    affectedStaffCount,
+    effectivePermissions,
+    restrictedPermissions,
+    visibleModules,
+    hiddenModules,
+    groupedPermissions,
     gainingList,
     losingList,
     unchangedOverrides,

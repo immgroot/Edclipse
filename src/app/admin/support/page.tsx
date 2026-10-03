@@ -43,6 +43,7 @@ import {
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SlaPolicyModal } from "@/components/admin/SlaPolicyModal";
 import { TeamArchiveModal } from "@/components/admin/TeamArchiveModal";
+import { formatMoney } from "@/lib/payments/regional";
 
 interface Ticket {
   id: string;
@@ -1761,7 +1762,11 @@ export default function AdminSupportPage() {
                       <span className="font-semibold text-emerald-400 text-xs">
                         {activeSelected?.walletBalanceFormatted ||
                           (activeSelected?.user?.walletBalance !== null && activeSelected?.user?.walletBalance !== undefined
-                            ? `$${Number(activeSelected.user.walletBalance).toFixed(2)} ${activeSelected.user.walletCurrency || "USD"}`
+                            ? formatMoney({
+                                amountMinor: Math.round(Number(activeSelected.user.walletBalance) * 100),
+                                currency: activeSelected.user.walletCurrency || "USD",
+                                context: "detailed",
+                              })
                             : "—")}
                       </span>
                     </div>
@@ -2438,7 +2443,13 @@ export default function AdminSupportPage() {
                     <div>
                       <span className="text-[10px] text-zinc-500 block">Wallet Balance</span>
                       <span className="font-semibold text-emerald-400">
-                        {activeSelected?.walletBalanceFormatted || `$${(student360Data.walletBalanceMinor / 100).toFixed(2)} ${student360Data.walletCurrency || "USD"}`}
+                        {student360Data.walletBalanceMinor !== undefined && student360Data.walletBalanceMinor !== null
+                          ? formatMoney({
+                              amountMinor: student360Data.walletBalanceMinor,
+                              currency: student360Data.walletCurrency || "USD",
+                              context: "detailed",
+                            })
+                          : activeSelected?.walletBalanceFormatted || "—"}
                       </span>
                     </div>
                     <div>

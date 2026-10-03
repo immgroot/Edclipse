@@ -76,6 +76,7 @@ export default function WalletPage() {
   const [walletBalanceMinor, setWalletBalanceMinor] = useState(0);
   const [walletBalanceFormatted, setWalletBalanceFormatted] = useState("");
   const [hasActiveMembership, setHasActiveMembership] = useState(false);
+  const [activePlanName, setActivePlanName] = useState<string | null>(null);
   const [daysRemaining, setDaysRemaining] = useState(0);
   const [transactions, setTransactions] = useState<WalletTransactionItem[]>([]);
   const [pendingTopup, setPendingTopup] = useState<PendingTopup | null>(null);
@@ -194,6 +195,7 @@ export default function WalletPage() {
           }
         }
         setHasActiveMembership(Boolean(wData.hasActiveMembership));
+        setActivePlanName(wData.planName || null);
         setDaysRemaining(wData.daysRemaining || 0);
         setTransactions(wData.transactions || []);
         setPendingTopup(wData.pendingTopup || null);
@@ -473,11 +475,15 @@ export default function WalletPage() {
                 <Zap className="w-4 h-4 text-violet-400" />
               </div>
               <h3 className="text-lg font-bold text-zinc-100">
-                {hasActiveMembership ? "Active Membership" : "No Active Membership"}
+                {hasActiveMembership
+                  ? activePlanName
+                    ? `Active Plan: ${activePlanName}`
+                    : "Active Membership"
+                  : "No Active Membership"}
               </h3>
               <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
                 {hasActiveMembership
-                  ? `${daysRemaining} days remaining on your platform access plan.`
+                  ? `${daysRemaining === Infinity ? "Unlimited" : daysRemaining} days remaining on your platform access plan.`
                   : "Use your wallet funds to unlock courses or platform subscriptions."}
               </p>
             </div>
@@ -705,19 +711,31 @@ export default function WalletPage() {
                           {req.amountFormatted}
                         </td>
                         <td className="py-3 px-3 whitespace-nowrap">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold font-mono ${
-                              req.status === "VERIFIED"
-                                ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                                : req.status === "AWAITING_PAYMENT" || req.status === "UNDER_REVIEW"
-                                ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
-                                : req.status === "REJECTED"
-                                ? "bg-rose-500/10 text-rose-400 border border-rose-500/30"
-                                : "bg-zinc-800 text-zinc-400 border border-zinc-700"
-                            }`}
-                          >
-                            {req.status}
-                          </span>
+                          {(() => {
+                            let label = req.status;
+                            let color = "bg-zinc-800 text-zinc-400 border-zinc-700";
+                            if (req.status === "VERIFIED" || req.status === "APPROVED") {
+                              label = "Verified";
+                              color = "bg-emerald-500/10 text-emerald-400 border-emerald-500/30";
+                            } else if (req.status === "AWAITING_PAYMENT") {
+                              label = "Pending";
+                              color = "bg-amber-500/10 text-amber-400 border-amber-500/30";
+                            } else if (req.status === "SUBMITTED" || req.status === "UNDER_REVIEW") {
+                              label = "Under Review";
+                              color = "bg-cyan-500/10 text-cyan-400 border-cyan-500/30";
+                            } else if (req.status === "REJECTED") {
+                              label = "Rejected";
+                              color = "bg-rose-500/10 text-rose-400 border-rose-500/30";
+                            } else if (req.status === "CANCELLED") {
+                              label = "Cancelled";
+                              color = "bg-zinc-800/80 text-zinc-400 border-zinc-700/60";
+                            }
+                            return (
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold font-mono border ${color}`}>
+                                {label}
+                              </span>
+                            );
+                          })()}
                         </td>
                         <td className="py-3 px-3 text-right whitespace-nowrap">
                           {req.rejectionReason || req.notes ? (

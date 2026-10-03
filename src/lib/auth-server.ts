@@ -1044,6 +1044,11 @@ export async function getUserSubscriptionAndAllowance(userId: string) {
         where: { status: "ACTIVE" },
         orderBy: { createdAt: "desc" },
         take: 1,
+        include: {
+          tier: {
+            select: { id: true, name: true, slug: true, isUnlimited: true },
+          },
+        },
       },
     },
   });

@@ -51,6 +51,9 @@ interface SessionUser {
   };
   activeSubscription?: {
     id: string;
+    tierId?: string | null;
+    tierName?: string | null;
+    tierSlug?: string | null;
     offerName: string;
     durationDays: number;
     totalAllowance: number;
@@ -262,6 +265,41 @@ export default function SubscribePage() {
   const remainingAllowance = user?.freeCourseAllowance?.remaining ?? 0;
   const totalAllowance = user?.freeCourseAllowance?.total ?? 0;
 
+  // Authoritative Single Current Plan Resolver
+  const isTierCurrentPlan = (candidate: string | { id: string; name: string; slug?: string; isUnlimited?: boolean }): boolean => {
+    if (!user?.membership?.isActive) return false;
+    const cId = typeof candidate === "string" ? candidate : candidate.id;
+    const tierObj = tiers.find((t) => t.id === cId) || (typeof candidate !== "string" ? candidate : null);
+    if (!tierObj) return false;
+
+    // 1. Direct match on tierId from active subscription
+    if (user.activeSubscription?.tierId && user.activeSubscription.tierId === tierObj.id) {
+      return true;
+    }
+
+    // 2. Direct match on tier name, offer name, or slug
+    const activeName = (user.activeSubscription?.tierName || user.activeSubscription?.offerName || "").toLowerCase().trim();
+    const activeSlug = (user.activeSubscription?.tierSlug || "").toLowerCase().trim();
+    const candName = tierObj.name.toLowerCase().trim();
+    const candSlug = (tierObj.slug || "").toLowerCase().trim();
+
+    if (activeName && (activeName === candName || activeName.includes(candName) || candName.includes(activeName))) {
+      return true;
+    }
+    if (activeSlug && candSlug && activeSlug === candSlug) {
+      return true;
+    }
+
+    // 3. Unlimited lifetime fallback
+    if (user.membership?.isUnlimited) {
+      return Boolean(tierObj.isUnlimited);
+    }
+
+    return false;
+  };
+
+  const activeCurrentTier = hasActiveMembership ? tiers.find((t) => isTierCurrentPlan(t)) || null : null;
+
   if (!isFeatureEnabled("feature.subscriptions", true)) {
     return (
       <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
@@ -467,145 +505,189 @@ export default function SubscribePage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
               {tiers.map((tier) => {
-                const isFeatured = tier.isFeatured;
-                const canAfford = walletBalanceMinor >= tier.priceMinor;
-                const isSubmitting = isPurchasingTier === tier.id;
-                const isCurrentActive = hasActiveMembership && user?.membership?.type === (tier.isUnlimited ? "UNLIMITED" : "NORMAL");
+                    const isCurrentActive = isTierCurrentPlan(tier);
+                    const isLowerTier = Boolean(activeCurrentTier && tier.priceMinor < activeCurrentTier.priceMinor);
+                    const isHigherTier = Boolean(activeCurrentTier && tier.priceMinor > activeCurrentTier.priceMinor);
+                    const isFeatured = tier.isFeatured && !isCurrentActive;
+                    const canAfford = walletBalanceMinor >= tier.priceMinor;
+                    const isSubmitting = isPurchasingTier === tier.id;
 
-                return (
-                  <div
-                    key={tier.id}
-                    className={`relative flex flex-col justify-between p-7 rounded-2xl transition-all shadow-xl group ${
-                      isFeatured
-                        ? "bg-gradient-to-b from-violet-950/40 to-zinc-900/90 border-2 border-violet-500/80 shadow-violet-950/30 scale-[1.02]"
-                        : "bg-zinc-900/80 border border-zinc-800 hover:border-zinc-700"
-                    }`}
-                  >
-                    {/* Badge */}
-                    {tier.badgeText && (
-                      <div className="absolute -top-3.5 right-6">
-                        <span
-                          className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-md ${
-                            isFeatured
-                              ? "bg-violet-600 text-white shadow-violet-600/30 border border-violet-400"
-                              : "bg-zinc-800 text-zinc-300 border border-zinc-700"
-                          }`}
-                        >
-                          {tier.badgeText}
-                        </span>
-                      </div>
-                    )}
+                    return (
+                      <div
+                        key={tier.id}
+                        className={`relative flex flex-col justify-between p-7 rounded-2xl transition-all shadow-xl group ${
+                          isCurrentActive
+                            ? "bg-gradient-to-b from-emerald-950/40 via-zinc-900/90 to-zinc-900/90 border-2 border-emerald-500/80 shadow-emerald-950/40 scale-[1.02]"
+                            : isFeatured
+                            ? "bg-gradient-to-b from-violet-950/40 to-zinc-900/90 border-2 border-violet-500/80 shadow-violet-950/30 scale-[1.02]"
+                            : "bg-zinc-900/80 border border-zinc-800 hover:border-zinc-700"
+                        }`}
+                      >
+                        {/* Badge */}
+                        {isCurrentActive ? (
+                          <div className="absolute -top-3.5 right-6">
+                            <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-md bg-emerald-600 text-white shadow-emerald-600/30 border border-emerald-400 flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3 text-white" />
+                              <span>CURRENT PLAN</span>
+                            </span>
+                          </div>
+                        ) : tier.badgeText ? (
+                          <div className="absolute -top-3.5 right-6">
+                            <span
+                              className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-md ${
+                                isFeatured
+                                  ? "bg-violet-600 text-white shadow-violet-600/30 border border-violet-400"
+                                  : "bg-zinc-800 text-zinc-300 border border-zinc-700"
+                              }`}
+                            >
+                              {tier.badgeText}
+                            </span>
+                          </div>
+                        ) : null}
 
-                    <div className="space-y-5">
-                      <div>
-                        {(() => {
-                          const presentation = getTierPresentation({
-                            name: tier.name,
-                            slug: tier.slug,
-                            badgeText: tier.badgeText,
-                          });
-                          return (
-                            <h3 className="text-xl font-bold text-white group-hover:text-violet-300 transition-colors flex items-center gap-2">
-                              <span>{presentation.icon}</span>
-                              <span>{presentation.cleanName}</span>
-                            </h3>
-                          );
-                        })()}
-                        <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed min-h-[36px]">
-                          {tier.description || "Comprehensive access to technical curriculum tracks."}
-                        </p>
-                      </div>
+                        <div className="space-y-5">
+                          <div>
+                            {(() => {
+                              const presentation = getTierPresentation({
+                                name: tier.name,
+                                slug: tier.slug,
+                                badgeText: tier.badgeText,
+                              });
+                              return (
+                                <h3 className="text-xl font-bold text-white group-hover:text-violet-300 transition-colors flex items-center gap-2">
+                                  <span>{presentation.icon}</span>
+                                  <span>{presentation.cleanName}</span>
+                                </h3>
+                              );
+                            })()}
+                            <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed min-h-[36px]">
+                              {tier.description || "Comprehensive access to technical curriculum tracks."}
+                            </p>
+                          </div>
 
-                      {/* Pricing Display */}
-                      <div className="pt-2 pb-1">
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-4xl font-black font-mono text-white">
-                            {tier.formattedPrice || formatMoney({ amountMinor: tier.priceMinor, currency: tier.currency })}
-                          </span>
-                          <span className="text-xs text-zinc-400 font-medium font-mono">
-                            / {tier.durationDays} Days
-                          </span>
+                          {/* Pricing Display */}
+                          <div className="pt-2 pb-1">
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-4xl font-black font-mono text-white">
+                                {tier.formattedPrice || formatMoney({ amountMinor: tier.priceMinor, currency: tier.currency })}
+                              </span>
+                              <span className="text-xs text-zinc-400 font-medium font-mono">
+                                / {tier.durationDays} Days
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-zinc-500 mt-1">One-time payment • No auto-renewal</p>
+                          </div>
+
+                          {/* Benefits Checklist */}
+                          <div className="space-y-3 pt-4 border-t border-zinc-800/80 text-xs">
+                            <div className="flex items-center gap-2.5 font-semibold text-zinc-100">
+                              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                              <span>
+                                {tier.isUnlimited ? "Unlimited course access" : `${tier.courseAllowance} course selections included`}
+                              </span>
+                            </div>
+
+                            {tier.benefits && tier.benefits.length > 0
+                              ? tier.benefits.map((b, idx) => (
+                                  <div key={idx} className="flex items-start gap-2.5 text-zinc-300">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                                    <span>{b}</span>
+                                  </div>
+                                ))
+                              : (
+                                <>
+                                  <div className="flex items-center gap-2.5 text-zinc-300">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                                    <span>1080p Full HD Bunny Stream CDN video</span>
+                                  </div>
+                                  <div className="flex items-center gap-2.5 text-zinc-300">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                                    <span>Private bookmarks & lecture notes</span>
+                                  </div>
+                                  <div className="flex items-center gap-2.5 text-zinc-300">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                                    <span>All downloadable code & materials</span>
+                                  </div>
+                                </>
+                              )}
+                          </div>
                         </div>
-                        <p className="text-[11px] text-zinc-500 mt-1">One-time payment • No auto-renewal</p>
-                      </div>
 
-                      {/* Benefits Checklist */}
-                      <div className="space-y-3 pt-4 border-t border-zinc-800/80 text-xs">
-                        <div className="flex items-center gap-2.5 font-semibold text-zinc-100">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <span>
-                            {tier.isUnlimited ? "Unlimited course access" : `${tier.courseAllowance} course selections included`}
-                          </span>
-                        </div>
-
-                        {tier.benefits && tier.benefits.length > 0
-                          ? tier.benefits.map((b, idx) => (
-                              <div key={idx} className="flex items-start gap-2.5 text-zinc-300">
-                                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                                <span>{b}</span>
-                              </div>
-                            ))
-                          : (
-                            <>
-                              <div className="flex items-center gap-2.5 text-zinc-300">
-                                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                                <span>1080p Full HD Bunny Stream CDN video</span>
-                              </div>
-                              <div className="flex items-center gap-2.5 text-zinc-300">
-                                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                                <span>Private bookmarks & lecture notes</span>
-                              </div>
-                              <div className="flex items-center gap-2.5 text-zinc-300">
-                                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                                <span>All downloadable code & materials</span>
-                              </div>
-                            </>
-                          )}
-                      </div>
-                    </div>
-
-                    {/* Action Button */}
-                    <div className="pt-6 mt-6 border-t border-zinc-800">
-                      {isCurrentActive ? (
-                        <div className="w-full py-3 px-4 rounded-xl text-xs font-bold text-center bg-violet-950/40 text-violet-300 border border-violet-800/40">
-                          Current Active Plan
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleSubscribeWithWallet(tier)}
-                          disabled={isSubmitting || hasActiveMembership}
-                          className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer ${
-                            hasActiveMembership
-                              ? "bg-zinc-800 text-zinc-500 cursor-not-allowed"
-                              : canAfford
-                              ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40"
-                              : "bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-950/40"
-                          }`}
-                        >
-                          {isSubmitting ? (
-                            <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        {/* Action Button */}
+                        <div className="pt-6 mt-6 border-t border-zinc-800">
+                          {isCurrentActive ? (
+                            <div className="w-full py-3 px-4 rounded-xl text-xs font-bold text-center bg-emerald-950/40 text-emerald-300 border border-emerald-800/40 flex items-center justify-center gap-2 shadow-sm">
+                              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                              <span>Current Plan</span>
+                            </div>
                           ) : hasActiveMembership ? (
-                            <span>Active Plan Running</span>
-                          ) : canAfford ? (
-                            <>
-                              <Wallet className="w-3.5 h-3.5" />
-                              <span>Quick Purchase with Balance ({tier.formattedPrice || formatMoney({ amountMinor: tier.priceMinor, currency: tier.currency })})</span>
-                            </>
+                            isLowerTier ? (
+                              <div className="space-y-1.5 text-center">
+                                <button
+                                  type="button"
+                                  disabled
+                                  className="w-full py-3 px-4 rounded-xl text-xs font-bold text-center bg-zinc-800/70 text-zinc-500 border border-zinc-700/50 cursor-not-allowed"
+                                >
+                                  Downgrade (Active Plan Running)
+                                </button>
+                                <p className="text-[10px] text-zinc-500 leading-tight">
+                                  Included with your {activeCurrentTier?.name || "current active"} plan.
+                                </p>
+                              </div>
+                            ) : isHigherTier ? (
+                              <div className="space-y-1.5 text-center">
+                                <button
+                                  type="button"
+                                  disabled
+                                  className="w-full py-3 px-4 rounded-xl text-xs font-bold text-center bg-violet-950/30 text-violet-300 border border-violet-800/50 cursor-not-allowed"
+                                >
+                                  Upgrade to {tier.name}
+                                </button>
+                                <p className="text-[10px] text-zinc-500 leading-tight">
+                                  Available upon renewal or via Support Desk.
+                                </p>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled
+                                className="w-full py-3 px-4 rounded-xl text-xs font-bold text-center bg-zinc-800 text-zinc-500 cursor-not-allowed"
+                              >
+                                Active Plan Running
+                              </button>
+                            )
                           ) : (
-                            <>
-                              <CreditCard className="w-3.5 h-3.5" />
-                              <span>Top Up Wallet ({formatMoney({ amountMinor: Math.max(0, tier.priceMinor - walletBalanceMinor), currency: tier.currency })} needed)</span>
-                            </>
+                            <button
+                              type="button"
+                              onClick={() => handleSubscribeWithWallet(tier)}
+                              disabled={isSubmitting}
+                              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer ${
+                                canAfford
+                                  ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40"
+                                  : "bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-950/40"
+                              }`}
+                            >
+                              {isSubmitting ? (
+                                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                              ) : canAfford ? (
+                                <>
+                                  <Wallet className="w-3.5 h-3.5" />
+                                  <span>Quick Purchase with Balance ({tier.formattedPrice || formatMoney({ amountMinor: tier.priceMinor, currency: tier.currency })})</span>
+                                </>
+                              ) : (
+                                <>
+                                  <CreditCard className="w-3.5 h-3.5" />
+                                  <span>Top Up Wallet ({formatMoney({ amountMinor: Math.max(0, tier.priceMinor - walletBalanceMinor), currency: tier.currency })} needed)</span>
+                                </>
+                              )}
+                            </button>
                           )}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
         </div>
 
         {/* Dynamic Feature Comparison Matrix */}
@@ -619,7 +701,7 @@ export default function SubscribePage() {
             </div>
             {user?.membership?.isActive && (
               <span className="self-start sm:self-auto text-xs font-mono px-3 py-1 rounded-full bg-violet-950/60 text-violet-300 border border-violet-700/40">
-                Current: {user.activeSubscription?.offerName || user.membership.type}
+                Current: {activeCurrentTier?.name || user.activeSubscription?.tierName || user.activeSubscription?.offerName || user.membership.type}
               </span>
             )}
           </div>
@@ -635,7 +717,7 @@ export default function SubscribePage() {
                   ]).map((col) => {
                     const isUserCurrent = Boolean(
                       (col.isFreeTier && !user?.membership?.isActive) ||
-                      (user?.activeSubscription && (col.id === user.activeSubscription.id || col.name === user.activeSubscription.offerName))
+                      (!col.isFreeTier && isTierCurrentPlan(col.id))
                     );
 
                     return (
@@ -681,7 +763,7 @@ export default function SubscribePage() {
                         : row.tierValues[col.id] || "Included";
                       const isUserCurrent = Boolean(
                         (col.isFreeTier && !user?.membership?.isActive) ||
-                        (user?.activeSubscription && (col.id === user.activeSubscription.id || col.name === user.activeSubscription.offerName))
+                        (!col.isFreeTier && isTierCurrentPlan(col.id))
                       );
 
                       return (

@@ -6,7 +6,7 @@ import {
   getEffectivePermissions,
   hasPlatformPermission,
 } from "@/lib/permissions/service";
-import { DEFAULT_ROLE_PERMISSIONS } from "@/lib/permissions/registry";
+import { DEFAULT_ROLE_PERMISSIONS, BRANCH_CEILINGS } from "@/lib/permissions/registry";
 import { isSuperAdmin, isPlatformStaffRole } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -91,6 +91,27 @@ export async function GET(req: Request) {
         createdAt: s.createdAt,
       }));
 
+      // Compute canonical effective permissions & branch ceiling for Staff 360
+      const eff = await getEffectivePermissions(targetUser.id, { includeDetails: true });
+      const branchCode = targetUser.staffBranch?.code || (
+        targetUser.role.startsWith("PLATFORM") ? "PLATFORM" :
+        targetUser.role.startsWith("BILLING") || targetUser.role.startsWith("FINANCE") ? "BILLING" :
+        targetUser.role.startsWith("SUPPORT") ? "SUPPORT" : "PLATFORM"
+      );
+      let branchCeiling = BRANCH_CEILINGS[branchCode] || [];
+      if (targetUser.staffBranch?.ceilingJson) {
+        try {
+          branchCeiling = JSON.parse(targetUser.staffBranch.ceilingJson);
+        } catch {}
+      }
+
+      const openTicketsCount = await prisma.supportConversation.count({
+        where: {
+          assignedToStaffId: targetUser.id,
+          status: { in: ["OPEN", "WAITING_FOR_USER", "WAITING_FOR_SUPPORT"] },
+        },
+      });
+
       return NextResponse.json({
         success: true,
         staff360: {
@@ -110,6 +131,10 @@ export async function GET(req: Request) {
             isPrimary: m.isPrimary,
           })),
           overrides: targetUser.staffOverrides,
+          effectivePermissions: Object.keys(eff.permissions).filter((k) => eff.permissions[k]),
+          permissionDetails: eff.details,
+          branchCeiling,
+          openAssignedTicketsCount: openTicketsCount,
           temporaryGrants: targetUser.temporaryPermissions,
           delegationsSent: targetUser.delegationsSent,
           delegationsReceived: targetUser.delegationsReceived,
@@ -140,24 +165,52 @@ export async function GET(req: Request) {
     const searchQuery = searchParams.get("search")?.toLowerCase().trim();
 
     const whereClause: any = {
-      role: {
-        in: ["SUPER_ADMIN", "ADMIN", "PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT", "PLATFORM_MANAGER", "CONTENT_MANAGER", "PLATFORM_MODERATOR", "BILLING_MANAGER", "PAYMENTS_SPECIALIST", "BILLING_SUPPORT", "SUPPORT_ADMIN", "SUPPORT_MANAGER", "SENIOR_SUPPORT_AGENT"],
-      },
+      role: { not: "STUDENT" },
+      OR: [
+        { staffRoleId: { not: null } },
+        { staffBranchId: { not: null } },
+        {
+          role: {
+            in: [
+              "SUPER_ADMIN",
+              "ADMIN",
+              "PLATFORM_ADMIN",
+              "BILLING_ADMIN",
+              "SUPPORT_AGENT",
+              "PLATFORM_MANAGER",
+              "CONTENT_MANAGER",
+              "PLATFORM_MODERATOR",
+              "BILLING_MANAGER",
+              "PAYMENTS_SPECIALIST",
+              "BILLING_SUPPORT",
+              "SUPPORT_ADMIN",
+              "SUPPORT_MANAGER",
+              "SENIOR_SUPPORT_AGENT",
+            ],
+          },
+        },
+      ],
     };
 
     if (statusFilter && statusFilter !== "ALL") {
       whereClause.staffStatus = statusFilter;
+    } else {
+      whereClause.staffStatus = { not: "REMOVED" };
     }
 
     if (branchFilter && branchFilter !== "ALL") {
       whereClause.staffBranch = { code: branchFilter };
     }
 
+    const conditions: any[] = [];
+
     if (roleFilter && roleFilter !== "ALL") {
-      whereClause.OR = [
-        { role: roleFilter },
-        { staffRole: { code: roleFilter } },
-      ];
+      conditions.push({
+        OR: [
+          { role: roleFilter },
+          { staffRole: { code: roleFilter } },
+        ],
+      });
     }
 
     if (teamFilter && teamFilter !== "ALL") {
@@ -167,14 +220,16 @@ export async function GET(req: Request) {
     }
 
     if (searchQuery) {
-      whereClause.AND = [
-        {
-          OR: [
-            { name: { contains: searchQuery, mode: "insensitive" } },
-            { email: { contains: searchQuery, mode: "insensitive" } },
-          ],
-        },
-      ];
+      conditions.push({
+        OR: [
+          { name: { contains: searchQuery, mode: "insensitive" } },
+          { email: { contains: searchQuery, mode: "insensitive" } },
+        ],
+      });
+    }
+
+    if (conditions.length > 0) {
+      whereClause.AND = conditions;
     }
 
     const staffMembers = await prisma.user.findMany({
@@ -477,7 +532,7 @@ export async function PATCH(req: Request) {
           where: { id: userId },
           data: {
             role: roleCode,
-            staffRoleId: targetRole.id,
+            staffRole: { connect: { id: targetRole.id } },
             sessionVersion: { increment: 1 },
           },
         });
@@ -611,8 +666,8 @@ export async function PATCH(req: Request) {
           where: { id: userId },
           data: {
             role: roleCode,
-            staffBranchId: newBranch.id,
-            staffRoleId: newRole.id,
+            staffBranch: { connect: { id: newBranch.id } },
+            staffRole: { connect: { id: newRole.id } },
             sessionVersion: { increment: 1 },
           },
         });
@@ -736,6 +791,14 @@ export async function DELETE(req: Request) {
       },
     });
 
+    if (searchParams.get("checkTicketsOnly") === "true") {
+      return NextResponse.json({
+        success: true,
+        openTicketsCount,
+        requiresReassignment: openTicketsCount > 0,
+      });
+    }
+
     await prisma.$transaction(async (tx) => {
       // 1. Reassign or unassign open tickets
       if (openTicketsCount > 0) {
@@ -758,23 +821,26 @@ export async function DELETE(req: Request) {
         }
       }
 
-      // 2. Clear staff privileges: reset role to STUDENT, staffStatus to REMOVED
+      // 2. Clear staff privileges: reset role to STUDENT, staffStatus to REMOVED, revoke break-glass eligibility
       await tx.user.update({
         where: { id: userId },
         data: {
           role: "STUDENT",
           staffStatus: "REMOVED",
           staffRemovalReason: reason,
-          staffBranchId: null,
-          staffRoleId: null,
+          isBreakGlassEligible: false,
+          staffBranch: { disconnect: true },
+          staffRole: { disconnect: true },
           sessionVersion: { increment: 1 },
         },
       });
 
-      // 3. Clear team memberships
+      // 3. Clear team memberships, team leadership, and individual overrides
       await tx.staffTeamMembership.deleteMany({ where: { userId } });
+      await tx.staffTeam.updateMany({ where: { teamLeadId: userId }, data: { teamLeadId: null } });
+      await tx.staffPermissionOverride.deleteMany({ where: { userId } });
 
-      // 4. Revoke active temporary grants and delegations
+      // 4. Revoke active temporary grants and peer delegations (both directions)
       await tx.temporaryPermissionGrant.updateMany({
         where: { userId, status: "ACTIVE" },
         data: {
@@ -795,7 +861,35 @@ export async function DELETE(req: Request) {
         },
       });
 
-      // 5. Invalidate privileged sessions immediately
+      // 5. Terminate active emergency break-glass sessions
+      await tx.breakGlassSession.updateMany({
+        where: { userId, endedAt: null },
+        data: { endedAt: new Date() },
+      });
+
+      // 6. Cancel pending permission requests and deny pending sensitive actions
+      await tx.permissionRequest.updateMany({
+        where: { userId, status: "PENDING" },
+        data: {
+          status: "CANCELLED",
+          decisionReason: "Staff privileges revoked",
+          reviewedAt: new Date(),
+        },
+      });
+
+      await tx.sensitiveActionApproval.updateMany({
+        where: { requesterId: userId, status: "PENDING" },
+        data: {
+          status: "DENIED",
+          decisionReason: "Staff privileges revoked",
+          updatedAt: new Date(),
+        },
+      });
+
+      // 7. Clear staff availability status
+      await tx.staffAvailability.deleteMany({ where: { userId } });
+
+      // 8. Invalidate all active user sessions immediately
       await tx.userSession.updateMany({
         where: { userId, revokedAt: null },
         data: {
@@ -809,9 +903,9 @@ export async function DELETE(req: Request) {
         data: {
           userId: targetUser.id,
           adminId: auth.user.id,
-          action: "STAFF_REMOVED",
+          action: "STAFF_REMOVED_SAFELY",
           metadata: JSON.stringify({
-            details: `Removed ${targetUser.email} from staff. Reverted to STUDENT. Open tickets handled (${openTicketsCount}). Reason: ${reason}. Historical learner account and financial records preserved.`,
+            details: `Safely removed ${targetUser.email} from staff. Reverted to STUDENT. Open tickets handled (${openTicketsCount}). Reason: ${reason}. Historical learner account and financial records preserved.`,
           }),
         },
       });

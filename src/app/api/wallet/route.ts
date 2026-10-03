@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireActiveUser, checkMembershipActive } from "@/lib/auth-server";
+import { requireActiveUser, checkMembershipActive, getUserSubscriptionAndAllowance } from "@/lib/auth-server";
 import { getUserWalletBalance, getUserWalletTransactions, getOrCreateActiveWalletEra } from "@/lib/wallet";
 import { formatMoney } from "@/lib/payments/regional";
 
@@ -21,18 +21,13 @@ export async function GET() {
   // Authoritative active era resolution (self-healing)
   const activeEra = await getOrCreateActiveWalletEra(user.id, prisma);
 
+  // Authoritatively fetch all top-up payment requests for the user.
+  // Top-up requests represent user payment requests across history and should not be filtered out
+  // by era boundaries so that pending and historical requests remain truthfully visible.
   const topupWhere: any = {
     userId: user.id,
     purpose: "WALLET_TOP_UP",
   };
-
-  if (activeEra) {
-    if (activeEra.eraNumber > 1) {
-      topupWhere.walletEraId = activeEra.id;
-    } else {
-      topupWhere.OR = [{ walletEraId: activeEra.id }, { walletEraId: null, currency: user.walletCurrency }];
-    }
-  }
 
   const [balance, transactions, topups, eras, siteSetting] = await Promise.all([
     getUserWalletBalance(user.id),
@@ -75,7 +70,9 @@ export async function GET() {
     ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"].includes(t.status)
   ) || null;
 
-  const membership = checkMembershipActive(user);
+  const subData = await getUserSubscriptionAndAllowance(user.id);
+  const membership = subData?.membership || checkMembershipActive(user);
+  const planName = subData?.activeSubscription?.tier?.name || (membership.isUnlimited ? "Lifetime Unlimited" : null);
 
   return NextResponse.json({
     currency: balance.currency,
@@ -84,6 +81,7 @@ export async function GET() {
     hasActiveMembership: membership.isActive,
     isUnlimited: membership.isUnlimited,
     daysRemaining: membership.daysRemaining,
+    planName,
     currentEra: activeEra || null,
     eras,
     transactions,

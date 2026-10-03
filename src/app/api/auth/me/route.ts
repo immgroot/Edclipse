@@ -89,6 +89,9 @@ export async function GET() {
         activeSubscription: activeSubscription
           ? {
               id: activeSubscription.id,
+              tierId: (activeSubscription as any).tierId || (activeSubscription as any).tier?.id || null,
+              tierName: (activeSubscription as any).tierNameSnapshot || (activeSubscription as any).tier?.name || activeSubscription.offerNameSnapshot,
+              tierSlug: (activeSubscription as any).tier?.slug || null,
               offerName: activeSubscription.offerNameSnapshot,
               durationDays: activeSubscription.durationDaysSnapshot,
               totalAllowance: activeSubscription.totalAllowanceSnapshot,

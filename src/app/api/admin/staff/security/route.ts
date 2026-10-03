@@ -16,10 +16,35 @@ export async function GET(req: Request) {
 
     const now = new Date();
 
-    // Fetch staff users with security signals
+    // Fetch staff users with security signals (strictly exclude normal students and non-staff accounts)
     const staffMembers = await prisma.user.findMany({
       where: {
         staffStatus: "ACTIVE",
+        role: { not: "STUDENT" },
+        OR: [
+          { staffRoleId: { not: null } },
+          { staffBranchId: { not: null } },
+          {
+            role: {
+              in: [
+                "SUPER_ADMIN",
+                "ADMIN",
+                "PLATFORM_ADMIN",
+                "BILLING_ADMIN",
+                "SUPPORT_AGENT",
+                "PLATFORM_MANAGER",
+                "CONTENT_MANAGER",
+                "PLATFORM_MODERATOR",
+                "BILLING_MANAGER",
+                "PAYMENTS_SPECIALIST",
+                "BILLING_SUPPORT",
+                "SUPPORT_ADMIN",
+                "SUPPORT_MANAGER",
+                "SENIOR_SUPPORT_AGENT",
+              ],
+            },
+          },
+        ],
         ...(userId ? { id: userId } : {}),
       },
       select: {

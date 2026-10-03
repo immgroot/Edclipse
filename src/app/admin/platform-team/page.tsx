@@ -39,6 +39,8 @@ import { Staff360Drawer } from "@/components/admin/Staff360Drawer";
 import { CustomRoleBuilderModal } from "@/components/admin/CustomRoleBuilderModal";
 import { ApprovalCenter } from "@/components/admin/ApprovalCenter";
 import { BreakGlassBanner } from "@/components/admin/BreakGlassBanner";
+import { BranchCeilingModal } from "@/components/admin/BranchCeilingModal";
+import { FRIENDLY_PERMISSION_CATEGORIES } from "@/lib/permissions/friendly-sections";
 
 // -----------------------------------------------------------------------------
 // TYPES & DATA STRUCTURES
@@ -161,6 +163,7 @@ interface Invitation {
   acceptedAt: string | null;
   revokedAt?: string | null;
   createdAt: string;
+  isFormerStaff?: boolean;
   inviter?: {
     name: string | null;
     email: string | null;
@@ -229,8 +232,11 @@ const ROLE_LABELS: Record<string, string> = {
 
 export default function PlatformTeamPage() {
   const [activeTab, setActiveTab] = useState<
-    "directory" | "branches" | "matrix" | "teams" | "pending-invites" | "invite-history" | "requests" | "security"
+    "directory" | "branches" | "matrix" | "teams" | "simulator" | "pending-invites" | "invite-history" | "requests" | "security"
   >("directory");
+
+  const [matrixCollapsedCats, setMatrixCollapsedCats] = useState<Record<string, boolean>>({});
+  const [isUpdatingRoleDefault, setIsUpdatingRoleDefault] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -657,6 +663,71 @@ export default function PlatformTeamPage() {
     }
   };
 
+  // Handle Toggle Role Default in Matrix
+  const handleToggleRoleDefault = async (roleCode: string, permissionKey: string, currentlyEnabled: boolean) => {
+    if (!isSuperAdmin) return;
+
+    // Check branch ceiling
+    const roleObj = rolesList.find((r) => r.code === roleCode);
+    const branchCode = roleObj?.branch?.code || (
+      roleCode.startsWith("PLATFORM") ? "PLATFORM" :
+      roleCode.startsWith("BILLING") || roleCode.startsWith("FINANCE") ? "BILLING" :
+      roleCode.startsWith("SUPPORT") ? "SUPPORT" : "PLATFORM"
+    );
+    const ceiling = branchCeilings[branchCode] || [];
+    if (!currentlyEnabled && !ceiling.includes(permissionKey)) {
+      setError(`Cannot enable '${permissionKey}': blocked by ${branchCode} branch limit. Increase the branch ceiling first.`);
+      return;
+    }
+
+    const keyId = `${roleCode}:${permissionKey}`;
+    setIsUpdatingRoleDefault(keyId);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/staff/permissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "ROLE_DEFAULT",
+          role: roleCode,
+          permissionKey,
+          enabled: !currentlyEnabled,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update role default");
+      setSuccessMsg(`Default for '${roleCode}' updated successfully.`);
+      setRoleDefaults((prev) => ({
+        ...prev,
+        [roleCode]: {
+          ...(prev[roleCode] || {}),
+          [permissionKey]: !currentlyEnabled,
+        },
+      }));
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsUpdatingRoleDefault(null);
+    }
+  };
+
+  // Handle Archive Historical Invitation
+  const handleArchiveInvite = async (invitationId: string) => {
+    try {
+      const res = await fetch("/api/admin/staff/invite", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invitationId, action: "ARCHIVE" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to archive invitation");
+      setSuccessMsg(data.message || "Invitation archived from history.");
+      fetchAllData();
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
   // Handle Team Member Add
   const handleAddTeamMember = async () => {
     if (!addTeamMemberModal || !selectedAddUserId) return;
@@ -868,37 +939,43 @@ export default function PlatformTeamPage() {
       )}
 
       {/* ---------------------------------------------------------------------- */}
-      {/* NAVIGATION TABS (8 TABS) */}
+      {/* NAVIGATION TABS (9 USER-FRIENDLY TABS) */}
       {/* ---------------------------------------------------------------------- */}
-      <div className="flex items-center space-x-1 border-b border-zinc-800 overflow-x-auto pb-1 text-xs font-medium scrollbar-thin">
+      <div className="flex items-center space-x-1.5 border-b border-zinc-800 overflow-x-auto pb-1 text-xs font-medium scrollbar-thin">
         {[
           { id: "directory", label: "Staff Directory", icon: Users, count: staff.length },
-          { id: "branches", label: "Branches & Ceilings", icon: Building, count: branches.length },
-          { id: "matrix", label: "Roles & Permissions Matrix", icon: Sliders },
-          { id: "teams", label: "Operational Teams", icon: UserCheck, count: teams.length },
-          { id: "pending-invites", label: "Pending Invitations", icon: Mail, count: pendingInvitations.length },
-          { id: "invite-history", label: "Invitation History", icon: Clock, count: historyInvitations.length },
-          { id: "requests", label: "Access Requests & 4-Eyes", icon: KeyRound, count: accessRequests.filter((r) => r.status === "PENDING").length },
-          { id: "security", label: "Staff Security & Sessions", icon: ShieldAlert },
+          { id: "branches", label: "Branches & Limits", icon: Building, count: branches.length },
+          { id: "matrix", label: "Roles & Access", icon: Sliders },
+          { id: "teams", label: "Teams & Routing", icon: UserCheck, count: teams.length },
+          { id: "simulator", label: "Who Can Do What", icon: Activity },
+          { id: "pending-invites", label: "Pending Invites", icon: Mail, count: pendingInvitations.length },
+          { id: "invite-history", label: "Invite History", icon: Clock, count: historyInvitations.length },
+          { id: "requests", label: "Approvals & Requests", icon: KeyRound, count: accessRequests.filter((r) => r.status === "PENDING").length },
+          { id: "security", label: "Security & Sessions", icon: ShieldAlert },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`flex items-center space-x-2 px-3.5 py-2.5 rounded-lg whitespace-nowrap transition ${
+              onClick={() => {
+                setActiveTab(tab.id as any);
+                if (tab.id === "simulator" && !simResult) {
+                  handleRunSimulation("SUPPORT_AGENT");
+                }
+              }}
+              className={`flex items-center space-x-2 px-3.5 py-2.5 rounded-xl whitespace-nowrap transition cursor-pointer ${
                 isActive
-                  ? "bg-purple-600/10 text-purple-300 border border-purple-500/30 font-semibold"
+                  ? "bg-violet-600/15 text-violet-300 border border-violet-500/40 font-semibold shadow-xs"
                   : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent"
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? "text-purple-400" : "text-zinc-500"}`} />
+              <Icon className={`w-4 h-4 ${isActive ? "text-violet-400" : "text-zinc-500"}`} />
               <span>{tab.label}</span>
               {typeof tab.count === "number" && (
                 <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-                    isActive ? "bg-purple-500/30 text-purple-200" : "bg-zinc-800 text-zinc-400"
+                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                    isActive ? "bg-violet-500/30 text-violet-200" : "bg-zinc-800 text-zinc-400"
                   }`}
                 >
                   {tab.count}
@@ -1272,77 +1349,215 @@ export default function PlatformTeamPage() {
       )}
 
       {/* ---------------------------------------------------------------------- */}
-      {/* TAB 3: ROLES & PERMISSIONS MATRIX */}
+      {/* TAB 3: ROLES & ACCESS MATRIX */}
       {/* ---------------------------------------------------------------------- */}
       {activeTab === "matrix" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-zinc-900/60 p-4 rounded-2xl border border-zinc-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-zinc-900/60 p-4 rounded-2xl border border-zinc-800">
             <div>
-              <h3 className="text-sm font-bold text-white">Hierarchical Roles & Permissions Matrix</h3>
-              <p className="text-xs text-zinc-400">
-                12 operational roles with default permission baselines and branch boundary locks
+              <div className="flex items-center gap-2">
+                <Sliders className="w-5 h-5 text-violet-400" />
+                <h3 className="text-sm font-bold text-white">Roles & Access Matrix</h3>
+              </div>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Standard baseline permissions for operational roles across the 3 branches.
+                {isSuperAdmin ? " Click any indicator to toggle role defaults." : " Viewing baseline permissions."}
               </p>
             </div>
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
+                type="button"
+                onClick={() => {
+                  const allCollapsed = Object.keys(matrixCollapsedCats).length > 0;
+                  if (allCollapsed) {
+                    setMatrixCollapsedCats({});
+                  } else {
+                    const all: Record<string, boolean> = {};
+                    FRIENDLY_PERMISSION_CATEGORIES.forEach((c) => (all[c.id] = true));
+                    setMatrixCollapsedCats(all);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-xs font-semibold transition cursor-pointer border border-zinc-700"
+              >
+                {Object.keys(matrixCollapsedCats).length > 0 ? "Expand All" : "Collapse All"}
+              </button>
+              <button
+                type="button"
                 onClick={() => setCustomRoleModalOpen(true)}
-                className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold flex items-center gap-2 transition shadow-xs"
+                className="px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
               >
                 <Sliders className="w-3.5 h-3.5" />
                 <span>Create Custom Role</span>
               </button>
               <button
+                type="button"
                 onClick={() => {
-                  setSimModalOpen(true);
-                  handleRunSimulation("SUPPORT_AGENT");
+                  setActiveTab("simulator");
+                  if (!simResult) handleRunSimulation("SUPPORT_AGENT");
                 }}
-                className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-xs font-semibold flex items-center gap-2 transition"
+                className="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
               >
-                <Activity className="w-3.5 h-3.5 text-purple-400" />
-                <span>Simulate Role Changes</span>
+                <Activity className="w-3.5 h-3.5 text-violet-400" />
+                <span>Who Can Do What</span>
               </button>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 overflow-hidden">
+          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 overflow-hidden shadow-xl">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-zinc-300 border-collapse">
                 <thead className="bg-zinc-900 text-zinc-400 border-b border-zinc-800 uppercase text-[10px]">
                   <tr>
-                    <th className="py-3 px-4 sticky left-0 bg-zinc-900 z-10 min-w-[220px]">Permission</th>
-                    {Object.keys(roleDefaults).map((rCode) => (
-                      <th key={rCode} className="py-3 px-3 text-center min-w-[120px] font-mono font-medium">
-                        {rCode.replace(/_/g, " ")}
-                      </th>
-                    ))}
+                    <th className="py-3.5 px-4 sticky left-0 bg-zinc-900 z-20 min-w-[280px]">Capability & Description</th>
+                    {Object.keys(roleDefaults).map((rCode) => {
+                      const roleObj = rolesList.find((r) => r.code === rCode);
+                      const branchCode = roleObj?.branch?.code || (
+                        rCode.startsWith("PLATFORM") ? "PLATFORM" :
+                        rCode.startsWith("BILLING") || rCode.startsWith("FINANCE") ? "BILLING" :
+                        rCode.startsWith("SUPPORT") ? "SUPPORT" : "PLATFORM"
+                      );
+                      const memberCount = staff.filter((s) => s.role === rCode || s.staffRole?.code === rCode).length;
+
+                      return (
+                        <th key={rCode} className="py-3 px-3 text-center min-w-[130px] font-sans">
+                          <div className="font-bold text-white text-xs leading-tight">{ROLE_LABELS[rCode] || rCode.replace(/_/g, " ")}</div>
+                          <div className="flex items-center justify-center gap-1.5 mt-1">
+                            <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">
+                              {branchCode}
+                            </span>
+                            <span className="text-[9px] font-mono text-zinc-500">
+                              {memberCount} staff
+                            </span>
+                          </div>
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-800/60 font-mono text-[11px]">
-                  {allPermissions.map((perm) => (
-                    <tr key={perm.key} className="hover:bg-zinc-800/20 transition">
-                      <td className="py-2.5 px-4 sticky left-0 bg-zinc-950/95 z-10 border-r border-zinc-800">
-                        <div className="font-semibold text-zinc-200">{perm.label}</div>
-                        <div className="text-[10px] text-zinc-500">{perm.key}</div>
-                      </td>
+                <tbody className="divide-y divide-zinc-800/60 text-[11px]">
+                  {FRIENDLY_PERMISSION_CATEGORIES.filter((c) => c.id !== "owner_only").map((cat) => {
+                    const isCollapsed = Boolean(matrixCollapsedCats[cat.id]);
+                    const permsInCat = allPermissions.filter((p) => cat.permissionIds.includes(p.key));
+                    if (permsInCat.length === 0) return null;
 
-                      {Object.keys(roleDefaults).map((rCode) => {
-                        const isGranted = Boolean(roleDefaults[rCode]?.[perm.key]);
-                        return (
-                          <td key={rCode} className="py-2.5 px-3 text-center">
-                            {isGranted ? (
-                              <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                <Check className="w-3.5 h-3.5" />
+                    return (
+                      <React.Fragment key={cat.id}>
+                        {/* Sticky Category Header Row */}
+                        <tr className="bg-zinc-950/90 border-y border-zinc-800/80 sticky top-0 z-10">
+                          <td
+                            colSpan={1 + Object.keys(roleDefaults).length}
+                            className="py-2.5 px-4"
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setMatrixCollapsedCats((prev) => ({
+                                  ...prev,
+                                  [cat.id]: !prev[cat.id],
+                                }))
+                              }
+                              className="flex items-center gap-2 text-left cursor-pointer group w-full"
+                            >
+                              <div className="p-1 rounded bg-zinc-800 text-violet-400">
+                                {isCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                              </div>
+                              <span className="font-bold text-white text-xs group-hover:text-violet-300 transition-colors">
+                                {cat.name}
                               </span>
-                            ) : (
-                              <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-zinc-900/60 text-zinc-600">
-                                <X className="w-3.5 h-3.5" />
+                              <span className="text-zinc-500 text-[11px] font-normal hidden sm:inline">
+                                &mdash; {cat.description}
                               </span>
-                            )}
+                              <span className="ml-auto text-[10px] font-mono text-zinc-400 bg-zinc-900 px-2 py-0.5 rounded border border-zinc-800">
+                                {permsInCat.length} permissions
+                              </span>
+                            </button>
                           </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
+                        </tr>
+
+                        {/* Permission Rows */}
+                        {!isCollapsed &&
+                          permsInCat.map((perm) => (
+                            <tr key={perm.key} className="hover:bg-zinc-800/20 transition">
+                              <td className="py-2.5 px-4 sticky left-0 bg-zinc-950/95 z-10 border-r border-zinc-800">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-semibold text-zinc-100">{perm.label}</span>
+                                  {perm.riskLevel === "HIGH_RISK" && (
+                                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-rose-950 text-rose-300 border border-rose-800/60 font-mono uppercase">
+                                      High Risk
+                                    </span>
+                                  )}
+                                  {perm.riskLevel === "SENSITIVE" && (
+                                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-800/60 font-mono uppercase">
+                                      Sensitive
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[10px] text-zinc-400 mt-0.5 leading-snug">{perm.description}</div>
+                                <div className="text-[9px] text-zinc-500 font-mono mt-0.5">{perm.key}</div>
+                              </td>
+
+                              {Object.keys(roleDefaults).map((rCode) => {
+                                const roleObj = rolesList.find((r) => r.code === rCode);
+                                const branchCode = roleObj?.branch?.code || (
+                                  rCode.startsWith("PLATFORM") ? "PLATFORM" :
+                                  rCode.startsWith("BILLING") || rCode.startsWith("FINANCE") ? "BILLING" :
+                                  rCode.startsWith("SUPPORT") ? "SUPPORT" : "PLATFORM"
+                                );
+                                const ceiling = branchCeilings[branchCode] || [];
+                                const isAllowedByCeiling = ceiling.includes(perm.key);
+                                const isGranted = Boolean(roleDefaults[rCode]?.[perm.key]);
+                                const isUpdating = isUpdatingRoleDefault === `${rCode}:${perm.key}`;
+
+                                if (!isAllowedByCeiling) {
+                                  return (
+                                    <td key={rCode} className="py-2.5 px-3 text-center">
+                                      <span
+                                        className="inline-flex items-center justify-center p-1 rounded-md text-zinc-600 bg-zinc-900/40 border border-zinc-800/50 cursor-not-allowed"
+                                        title={`Blocked by Branch Limit: ${branchCode} ceiling does not permit this permission.`}
+                                      >
+                                        <Lock className="w-3.5 h-3.5 text-zinc-600" />
+                                      </span>
+                                    </td>
+                                  );
+                                }
+
+                                return (
+                                  <td key={rCode} className="py-2.5 px-3 text-center">
+                                    {isUpdating ? (
+                                      <span className="inline-flex items-center justify-center w-6 h-6">
+                                        <span className="w-3.5 h-3.5 border-2 border-violet-400/30 border-t-violet-400 rounded-full animate-spin" />
+                                      </span>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        disabled={!isSuperAdmin}
+                                        onClick={() => handleToggleRoleDefault(rCode, perm.key, isGranted)}
+                                        className={`inline-flex items-center justify-center w-6 h-6 rounded-lg transition ${
+                                          isGranted
+                                            ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25"
+                                            : "bg-zinc-900/80 text-zinc-600 border border-zinc-800 hover:text-zinc-400 hover:border-zinc-700"
+                                        } ${isSuperAdmin ? "cursor-pointer" : "cursor-default"}`}
+                                        title={
+                                          isGranted
+                                            ? isSuperAdmin
+                                              ? "Included by default for this role. Click to turn off."
+                                              : "Included by default for this role."
+                                            : isSuperAdmin
+                                            ? "Not included by default. Click to turn on."
+                                            : "Not included by default."
+                                        }
+                                      >
+                                        {isGranted ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
+                                      </button>
+                                    )}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                      </React.Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1355,15 +1570,23 @@ export default function PlatformTeamPage() {
       {/* ---------------------------------------------------------------------- */}
       {activeTab === "teams" && (
         <div className="space-y-6">
-          {/* HARD RULE BANNER */}
-          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-start space-x-3">
-            <ShieldAlert className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
-            <div>
-              <span className="font-bold">HARD ARCHITECTURAL RULE:</span> Team membership NEVER grants security
-              permissions. Operational teams exist solely for work distribution, ticket routing, and escalation
-              assignment. Security authorization is derived strictly from Branch Ceilings, Roles, and Individual
-              Overrides.
+          {/* Plain-English Teams Guidance Banner */}
+          <div className="p-4 rounded-2xl bg-violet-950/20 border border-violet-800/40 text-xs space-y-2 text-zinc-300">
+            <div className="flex items-center gap-2 text-violet-300 font-bold">
+              <Users className="w-4 h-4 text-violet-400" />
+              <span>Understanding Teams & Work Routing</span>
             </div>
+            <ul className="list-disc list-inside space-y-1 text-zinc-400 text-[11px] leading-relaxed">
+              <li>
+                <strong className="text-zinc-200">Work Routing:</strong> Teams are for organizing staff members and routing incoming student tickets and operational workloads.
+              </li>
+              <li>
+                <strong className="text-zinc-200">Zero Security Permissions:</strong> Team membership NEVER grants security permissions or administrative capabilities.
+              </li>
+              <li>
+                <strong className="text-zinc-200">Security Derivation:</strong> Staff members receive their permissions strictly from their Branch Limits, Role Defaults, and Individual Overrides.
+              </li>
+            </ul>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -1445,8 +1668,164 @@ export default function PlatformTeamPage() {
       )}
 
       {/* ---------------------------------------------------------------------- */}
-      {/* TAB 5: PENDING INVITATIONS (BUG #1 FIX) */}
+      {/* TAB: WHO CAN DO WHAT (SIMULATOR) */}
       {/* ---------------------------------------------------------------------- */}
+      {activeTab === "simulator" && (
+        <div className="space-y-6">
+          <div className="bg-zinc-900/60 p-5 rounded-2xl border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <Activity className="w-5 h-5 text-violet-400" />
+                <h3 className="text-base font-bold text-white">Who Can Do What (Role Preview)</h3>
+              </div>
+              <p className="text-xs text-zinc-400 mt-1">
+                Preview the exact effective permissions, branch limits, and accessible navigation modules for any role.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <label className="text-xs font-semibold text-zinc-300">Select Role:</label>
+              <select
+                value={simRole}
+                onChange={(e) => {
+                  setSimRole(e.target.value);
+                  handleRunSimulation(e.target.value);
+                }}
+                className="px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-violet-500 font-medium"
+              >
+                {Object.keys(roleDefaults).map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS[r] || r.replace(/_/g, " ")} ({r})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Simulation Content */}
+          {isSimulating ? (
+            <div className="py-20 flex flex-col items-center justify-center text-zinc-500 space-y-3 bg-zinc-900/40 rounded-2xl border border-zinc-800">
+              <RefreshCw className="w-6 h-6 animate-spin text-violet-400" />
+              <p className="text-xs">Calculating effective permissions and branch limits...</p>
+            </div>
+          ) : simResult ? (
+            <div className="space-y-6">
+              {/* Top Summary Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-1">
+                  <span className="text-[11px] text-zinc-500 font-medium">Administrative Branch</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-base font-bold text-white">{simResult.branchName || simResult.branch}</span>
+                    <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
+                      {simResult.branch}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-1">
+                  <span className="text-[11px] text-zinc-500 font-medium">Role Authority</span>
+                  <div className="text-base font-bold text-white">{simResult.roleName}</div>
+                  <p className="text-[11px] text-zinc-400 leading-snug">{simResult.purpose}</p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-1">
+                  <span className="text-[11px] text-zinc-500 font-medium">Active Staff Members</span>
+                  <div className="text-2xl font-black font-mono text-violet-400">{simResult.affectedStaffCount}</div>
+                  <span className="text-[11px] text-zinc-500">currently hold this role</span>
+                </div>
+              </div>
+
+              {/* Blocked by Branch Limit Warning */}
+              {simResult.restrictedPermissions?.length > 0 && (
+                <div className="p-4 rounded-2xl bg-amber-950/30 border border-amber-800/40 text-xs space-y-2">
+                  <div className="flex items-center gap-2 text-amber-300 font-bold">
+                    <AlertTriangle className="w-4 h-4 text-amber-400" />
+                    <span>Blocked by Branch Limit ({simResult.restrictedPermissions.length})</span>
+                  </div>
+                  <p className="text-zinc-300 text-[11px] leading-relaxed">
+                    These permissions are part of the role baseline but cannot be granted because they exceed the {simResult.branchName} ceiling:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {simResult.restrictedPermissions.map((p: string) => (
+                      <span key={p} className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-900 text-amber-200 border border-amber-800/50">
+                        {p}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Grouped Effective Permissions by the 8 Categories */}
+              <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-5">
+                <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+                  <h4 className="text-sm font-bold text-white">
+                    Effective Permissions ({simResult.effectivePermissions?.length || 0})
+                  </h4>
+                  <span className="text-xs text-zinc-400">
+                    Grouped by Category
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {simResult.groupedPermissions?.map((grp: any) => (
+                    <div key={grp.categoryId} className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-white">{grp.categoryName}</span>
+                        <span className="text-[10px] font-mono px-2 py-0.2 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800/40 font-semibold">
+                          {grp.count} granted
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-zinc-400 leading-snug">{grp.description}</p>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {grp.effectivePermissions.map((p: string) => (
+                          <span key={p} className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-950/40 text-emerald-300 border border-emerald-800/30">
+                            {p}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Accessible vs Inaccessible Navigation Modules */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-5 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-3">
+                  <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Visible Admin Modules ({simResult.visibleModules?.length || 0})</span>
+                  </h4>
+                  <div className="flex flex-wrap gap-1.5">
+                    {simResult.visibleModules?.map((m: string) => (
+                      <span key={m} className="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-950/40 text-emerald-300 border border-emerald-800/30">
+                        {m}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-3">
+                  <h4 className="text-xs font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
+                    <Lock className="w-4 h-4 text-zinc-500" />
+                    <span>Inaccessible Modules ({simResult.hiddenModules?.length || 0})</span>
+                  </h4>
+                  <div className="flex flex-wrap gap-1.5">
+                    {simResult.hiddenModules?.map((m: string) => (
+                      <span key={m} className="px-2.5 py-1 rounded-lg text-xs font-medium bg-zinc-950 text-zinc-500 border border-zinc-800">
+                        {m}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="py-20 text-center text-zinc-500 text-xs bg-zinc-900/40 rounded-2xl border border-zinc-800">
+              Select a role above to inspect its effective permissions.
+            </div>
+          )}
+        </div>
+      )}
       {activeTab === "pending-invites" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between bg-zinc-900/60 p-4 rounded-2xl border border-zinc-800">
@@ -1539,12 +1918,13 @@ export default function PlatformTeamPage() {
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4">Resolution Date</th>
                     <th className="py-3 px-4">Invited Date</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-800/60">
                   {historyInvitations.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-12 text-center text-zinc-500">
+                      <td colSpan={6} className="py-12 text-center text-zinc-500">
                         No historical staff invitations recorded yet.
                       </td>
                     </tr>
@@ -1554,7 +1934,16 @@ export default function PlatformTeamPage() {
                       const isRevoked = inv.status === "REVOKED";
                       return (
                         <tr key={inv.id} className="hover:bg-zinc-800/20 transition">
-                          <td className="py-3 px-4 font-mono text-white">{inv.email}</td>
+                          <td className="py-3 px-4 font-mono text-white">
+                            <div className="flex items-center gap-2">
+                              <span>{inv.email}</span>
+                              {inv.isFormerStaff && (
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-sans font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                                  Former Staff
+                                </span>
+                              )}
+                            </div>
+                          </td>
                           <td className="py-3 px-4 text-zinc-400">
                             {inv.branchCode || "SUPPORT"} &middot; {ROLE_LABELS[inv.role] || inv.role}
                           </td>
@@ -1562,13 +1951,21 @@ export default function PlatformTeamPage() {
                             <span
                               className={`px-2 py-0.5 rounded text-[10px] font-mono ${
                                 isAccepted
-                                  ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                                  ? inv.isFormerStaff
+                                    ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                                    : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                                   : isRevoked
                                   ? "bg-red-500/10 text-red-400 border border-red-500/20"
                                   : "bg-zinc-800 text-zinc-400 border border-zinc-700"
                               }`}
                             >
-                              {isAccepted ? "ACCEPTED" : isRevoked ? "REVOKED" : "EXPIRED"}
+                              {isAccepted
+                                ? inv.isFormerStaff
+                                  ? "ACCEPTED (FORMER STAFF)"
+                                  : "ACCEPTED"
+                                : isRevoked
+                                ? "REVOKED"
+                                : "EXPIRED"}
                             </span>
                           </td>
                           <td className="py-3 px-4 font-mono text-zinc-400">
@@ -1580,6 +1977,17 @@ export default function PlatformTeamPage() {
                           </td>
                           <td className="py-3 px-4 font-mono text-zinc-500">
                             {new Date(inv.createdAt).toLocaleDateString()}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            {isSuperAdmin && (
+                              <button
+                                onClick={() => handleArchiveInvite(inv.id)}
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition"
+                                title="Archive this historical invitation from the view"
+                              >
+                                Archive
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -2554,6 +2962,29 @@ export default function PlatformTeamPage() {
         ownerOnlyPermissions={ownerOnlyPermissions}
         onSuccess={fetchAllData}
       />
+
+      {/* ---------------------------------------------------------------------- */}
+      {/* BRANCH CEILING MODAL */}
+      {/* ---------------------------------------------------------------------- */}
+      {editCeilingBranch && (
+        <BranchCeilingModal
+          branch={{
+            id: editCeilingBranch.id,
+            code: editCeilingBranch.code,
+            name: editCeilingBranch.name,
+            description: editCeilingBranch.description || undefined,
+            ceiling: editCeilingBranch.ceiling || [],
+            activeStaffCount: editCeilingBranch.activeStaffCount,
+          }}
+          isOwner={isSuperAdmin}
+          onClose={() => setEditCeilingBranch(null)}
+          onUpdated={() => {
+            setEditCeilingBranch(null);
+            setSuccessMsg("Branch boundary ceiling updated successfully.");
+            fetchAllData();
+          }}
+        />
+      )}
     </div>
   );
 }

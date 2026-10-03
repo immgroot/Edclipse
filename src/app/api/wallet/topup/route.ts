@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireActiveUser, createAuditLog } from "@/lib/auth-server";
 import { generateOrderNumber } from "@/lib/order-utils";
 import { formatMoney } from "@/lib/payments/regional";
+import { getOrCreateActiveWalletEra } from "@/lib/wallet";
 import { requireFeature } from "@/lib/features/service";
 
 export const dynamic = "force-dynamic";
@@ -152,6 +153,9 @@ export async function POST(req: Request) {
       // Generate human-readable public Order ID
       const orderNumber = generateOrderNumber("EDC-TOP");
 
+      // Resolve active era for the user to attach truthful financial era tracking
+      const activeEra = await getOrCreateActiveWalletEra(user.id, tx);
+
       // 4. Create Payment record (AWAITING_PAYMENT, does NOT credit wallet)
       return await tx.payment.create({
         data: {
@@ -160,6 +164,7 @@ export async function POST(req: Request) {
           amountMinor,
           currency: effectiveCurrency,
           pricingRegion: effectiveRegion,
+          walletEraId: activeEra?.id || null,
           purpose: "WALLET_TOP_UP",
           status: "AWAITING_PAYMENT",
           paymentMethod: "EXTERNAL",

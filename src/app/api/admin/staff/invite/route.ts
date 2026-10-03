@@ -48,12 +48,14 @@ export async function GET(req: Request) {
     });
 
     // 2. Fetch invitation history
+    const showArchived = searchParams.get("showArchived") === "true";
     const historyWhere: any = {
       OR: [
         { acceptedAt: { not: null } },
-        { status: { in: ["ACCEPTED", "REVOKED", "CANCELLED"] } },
+        { status: { in: ["ACCEPTED", "REVOKED", "CANCELLED", "ARCHIVED"] } },
         { expiresAt: { lte: now } },
       ],
+      ...(showArchived ? {} : { status: { not: "ARCHIVED" } }),
     };
 
     if (statusFilter && statusFilter !== "ALL") {
@@ -63,6 +65,9 @@ export async function GET(req: Request) {
         historyWhere.OR = [{ status: "EXPIRED" }, { AND: [{ expiresAt: { lte: now } }, { acceptedAt: null }] }];
       } else if (statusFilter === "REVOKED") {
         historyWhere.status = "REVOKED";
+        delete historyWhere.OR;
+      } else if (statusFilter === "ARCHIVED") {
+        historyWhere.status = "ARCHIVED";
         delete historyWhere.OR;
       }
     }
@@ -80,13 +85,38 @@ export async function GET(req: Request) {
       },
     });
 
+    // Enrich history with former staff detection (Part 13)
+    const inviteeEmails = Array.from(new Set(historyInvitations.map((i) => i.email)));
+    const existingUsers = await prisma.user.findMany({
+      where: { email: { in: inviteeEmails } },
+      select: { email: true, staffStatus: true, role: true },
+    });
+    const userStatusMap = new Map(
+      existingUsers
+        .filter((u): u is typeof u & { email: string } => Boolean(u.email))
+        .map((u) => [u.email.toLowerCase(), u])
+    );
+
+    const enrichedHistory = historyInvitations.map((inv) => {
+      const u = userStatusMap.get(inv.email.toLowerCase());
+      const isFormerStaff = Boolean(
+        inv.status === "ACCEPTED" &&
+        u &&
+        (u.staffStatus === "REMOVED" || u.role === "STUDENT")
+      );
+      return {
+        ...inv,
+        isFormerStaff,
+      };
+    });
+
     return NextResponse.json({
       success: true,
       pendingCount: pendingInvitations.length,
       pendingInvitations,
-      historyInvitations,
+      historyInvitations: enrichedHistory,
       // Backward compatibility for existing callers
-      invitations: view === "PENDING" ? pendingInvitations : view === "HISTORY" ? historyInvitations : pendingInvitations,
+      invitations: view === "PENDING" ? pendingInvitations : view === "HISTORY" ? enrichedHistory : pendingInvitations,
     });
   } catch (err: any) {
     console.error("[Get Invitations Error]:", err);
@@ -277,5 +307,62 @@ export async function DELETE(req: Request) {
   } catch (err: any) {
     console.error("[Revoke Invitation Error]:", err);
     return NextResponse.json({ error: "Failed to revoke invitation" }, { status: 500 });
+  }
+}
+
+/**
+ * PATCH /api/admin/staff/invite
+ * Archives historical invitations to keep the history clean.
+ */
+export async function PATCH(req: Request) {
+  try {
+    const auth = await requireStaffPermission("staff.invite");
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const { invitationId, action } = body;
+
+    if (!invitationId) {
+      return NextResponse.json({ error: "invitationId is required" }, { status: 400 });
+    }
+
+    if (action === "ARCHIVE") {
+      const invite = await prisma.platformInvitation.findUnique({
+        where: { id: invitationId },
+      });
+
+      if (!invite) {
+        return NextResponse.json({ error: "Invitation not found" }, { status: 404 });
+      }
+
+      await prisma.platformInvitation.update({
+        where: { id: invitationId },
+        data: { status: "ARCHIVED" },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          action: "STAFF_INVITE_ARCHIVED",
+          adminId: auth.user.id,
+          metadata: JSON.stringify({
+            invitationId,
+            email: invite.email,
+            role: invite.role,
+          }),
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Invitation for ${invite.email} archived successfully.`,
+      });
+    }
+
+    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+  } catch (err: any) {
+    console.error("[Archive Invitation Error]:", err);
+    return NextResponse.json({ error: "Failed to archive invitation" }, { status: 500 });
   }
 }
