@@ -1,21 +1,14 @@
-import { isPlatformStaffRole, isSuperAdmin } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
 import { validateSiteSettings } from "@/lib/site-settings";
-import { hasPlatformPermission } from "@/lib/permissions/service";
+import { requireStaffPermission } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const canView = isSuperAdmin(session.role) || (await hasPlatformPermission(session.userId, "settings.view"));
-  if (!canView) {
-    return NextResponse.json({ error: "Forbidden: insufficient permissions." }, { status: 403 });
+  const auth = await requireStaffPermission("settings.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -65,14 +58,9 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const canManage = isSuperAdmin(session.role) || (await hasPlatformPermission(session.userId, "settings.manage"));
-  if (!canManage) {
-    return NextResponse.json({ error: "Forbidden: insufficient permissions to manage settings." }, { status: 403 });
+  const auth = await requireStaffPermission("settings.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {

@@ -1,13 +1,12 @@
-import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
+import { requireStaffPermission } from "@/lib/permissions/service";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("courses.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -81,9 +80,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("courses.create");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {

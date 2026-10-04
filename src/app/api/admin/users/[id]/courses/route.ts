@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { createAuditLog } from "@/lib/auth-server";
 import { syncUserMembership } from "@/lib/subscription-resolver";
+import { requireStaffPermission, requireStaffAnyPermission } from "@/lib/permissions/service";
 
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["student.view", "users.view"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;
@@ -37,9 +38,9 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("subscriptions.grant");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id: userId } = await params;
@@ -99,8 +100,8 @@ export async function POST(
       isUnlimited: effectiveIsUnlimited,
       status: "ACTIVE",
       consumesFreeSlot: Boolean(consumesFreeSlot),
-      grantedByAdminId: admin.id,
-      notes: notes || `Admin grant by ${admin.name || "Administrator"}`,
+      grantedByAdminId: auth.user.id,
+      notes: notes || `Admin grant by ${auth.user.name || "Administrator"}`,
     },
     update: {
       enrollmentType: grantType,
@@ -109,8 +110,8 @@ export async function POST(
       isUnlimited: effectiveIsUnlimited,
       status: "ACTIVE",
       consumesFreeSlot: Boolean(consumesFreeSlot),
-      grantedByAdminId: admin.id,
-      notes: notes || `Admin grant updated by ${admin.name || "Administrator"}`,
+      grantedByAdminId: auth.user.id,
+      notes: notes || `Admin grant updated by ${auth.user.name || "Administrator"}`,
     },
     include: {
       course: true,
@@ -120,7 +121,7 @@ export async function POST(
   await createAuditLog({
     action: "ADMIN_GRANT_COURSE",
     userId,
-    adminId: admin.id,
+    adminId: auth.user.id,
     courseId,
     metadata: {
       grantType,
@@ -138,9 +139,9 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("subscriptions.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id: userId } = await params;
@@ -191,7 +192,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
   }
 
-  const revocationNote = `Revoked by ${admin.name || "Administrator"}: ${reason || "Administrative revocation"}${
+  const revocationNote = `Revoked by ${auth.user.name || "Administrator"}: ${reason || "Administrative revocation"}${
     restoreAllowance ? " (Allowance credit restored)" : ""
   }`;
 
@@ -241,7 +242,7 @@ export async function DELETE(
   await createAuditLog({
     action: "ADMIN_REVOKE_COURSE",
     userId,
-    adminId: admin.id,
+    adminId: auth.user.id,
     courseId: existing.courseId,
     metadata: {
       enrollmentId: existing.id,
@@ -265,9 +266,9 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("subscriptions.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id: userId } = await params;
@@ -348,7 +349,7 @@ export async function PATCH(
         willConsumeCredit = true;
       }
 
-      const restoredNote = `Restored by ${admin.name || "Administrator"} on ${new Date().toISOString()}`;
+      const restoredNote = `Restored by ${auth.user.name || "Administrator"} on ${new Date().toISOString()}`;
       return await tx.enrollment.update({
         where: { id: fresh.id },
         data: {
@@ -365,7 +366,7 @@ export async function PATCH(
     await createAuditLog({
       action: "ADMIN_RESTORE_COURSE",
       userId,
-      adminId: admin.id,
+      adminId: auth.user.id,
       courseId: updated.courseId,
       metadata: {
         enrollmentId: updated.id,

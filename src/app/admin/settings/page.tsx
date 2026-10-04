@@ -18,11 +18,14 @@ import {
   Clock,
 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 type SettingsTab = "branding" | "support" | "community" | "footer" | "contact" | "video" | "trial" | "security";
 
 export default function AdminSettingsPage() {
   const { success, error } = useToast();
+  const { hasPermission } = useAdminPermissions();
+  const canManage = hasPermission("settings.manage");
 
   const [activeTab, setActiveTab] = useState<SettingsTab>("branding");
 
@@ -149,6 +152,10 @@ export default function AdminSettingsPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManage) {
+      error("You lack permission to update platform settings (settings.manage required).");
+      return;
+    }
     try {
       setIsSaving(true);
       const res = await fetch("/api/admin/settings", {
@@ -276,14 +283,16 @@ export default function AdminSettingsPage() {
           </p>
         </div>
 
-        <button
-          onClick={handleSave}
-          disabled={isSaving}
-          className="w-full sm:w-auto px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
-        >
-          <Save className="w-4 h-4" />
-          <span>{isSaving ? "Saving..." : "Save All Changes"}</span>
-        </button>
+        {canManage && (
+          <button
+            onClick={handleSave}
+            disabled={isSaving}
+            className="w-full sm:w-auto px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
+          >
+            <Save className="w-4 h-4" />
+            <span>{isSaving ? "Saving..." : "Save All Changes"}</span>
+          </button>
+        )}
       </div>
 
       {/* Tabs Navigation */}

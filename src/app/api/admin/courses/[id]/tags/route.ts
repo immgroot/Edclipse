@@ -1,8 +1,6 @@
-import { isPlatformStaffRole, isSuperAdmin } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
-import { hasPlatformPermission } from "@/lib/permissions/service";
+import { requireStaffPermission, requireStaffAnyPermission } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
@@ -10,9 +8,9 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("courses.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id: courseId } = await params;
@@ -50,14 +48,9 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const canManage = isSuperAdmin(session.role) || (await hasPlatformPermission(session.userId, "courses.manage"));
-  if (!canManage) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const auth = await requireStaffAnyPermission(["courses.manage", "courses.edit"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id: courseId } = await params;
@@ -122,14 +115,9 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const canManage = isSuperAdmin(session.role) || (await hasPlatformPermission(session.userId, "courses.manage"));
-  if (!canManage) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const auth = await requireStaffAnyPermission(["courses.manage", "courses.edit"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id: courseId } = await params;
@@ -148,9 +136,9 @@ export async function DELETE(
       },
     });
 
-    return NextResponse.json({ success: true, message: "Tag unassigned from course." });
+    return NextResponse.json({ success: true, message: "Tag removed from course." });
   } catch (error) {
-    console.error("Remove course tag error:", error);
+    console.error("Delete course tag error:", error);
     return NextResponse.json({ error: "Failed to remove tag" }, { status: 500 });
   }
 }

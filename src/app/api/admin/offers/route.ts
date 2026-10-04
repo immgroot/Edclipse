@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { createAuditLog } from "@/lib/auth-server";
+import { requireStaffPermission } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("subscriptions.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -28,9 +29,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("subscriptions.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -85,7 +86,7 @@ export async function POST(req: Request) {
 
     await createAuditLog({
       action: "OFFER_CREATED",
-      adminId: admin.id,
+      adminId: auth.user.id,
       metadata: {
         offerId: offer.id,
         name: offer.name,

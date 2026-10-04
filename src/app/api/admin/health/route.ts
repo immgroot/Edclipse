@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
-import { isPlatformStaffRole } from "@/lib/types";
 import { prisma } from "@/lib/db";
+import { requireStaffAnyPermission, requireStaffPermission } from "@/lib/permissions/service";
 import { createAuditLog } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["settings.view", "audit.view"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const startTime = Date.now();
@@ -214,9 +213,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("settings.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -265,7 +264,7 @@ export async function POST(req: Request) {
 
       await createAuditLog({
         action: "HEALTH_REMEDIATION_WALLET_CURRENCIES",
-        userId: session.userId,
+        userId: auth.user.id,
         metadata: JSON.stringify({
           fixedCount: updatedCount,
           flaggedCount: flaggedNonZero.length,
@@ -314,7 +313,7 @@ export async function POST(req: Request) {
 
       await createAuditLog({
         action: "HEALTH_REMEDIATION_UNPUBLISH_EMPTY_COURSES",
-        userId: session.userId,
+        userId: auth.user.id,
         metadata: JSON.stringify({ unpublishedIds: emptyCourseIds }),
       });
 
@@ -334,7 +333,7 @@ export async function POST(req: Request) {
 
       await createAuditLog({
         action: "HEALTH_REMEDIATION_CLEAR_STALE_SESSIONS",
-        userId: session.userId,
+        userId: auth.user.id,
         metadata: JSON.stringify({ deletedCount: result.count }),
       });
 

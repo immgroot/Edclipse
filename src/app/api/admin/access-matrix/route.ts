@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { createAuditLog } from "@/lib/auth-server";
+import { requireStaffPermission } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
@@ -9,9 +10,9 @@ export const dynamic = "force-dynamic";
  * Returns all courses, membership tiers, and the join CourseAccessRule matrix.
  */
 export async function GET() {
-  const { user, error } = await requireAdmin();
-  if (error || !user) {
-    return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("courses.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -79,9 +80,9 @@ export async function GET() {
  * Bulk updates CourseAccessRule entries atomically.
  */
 export async function POST(req: Request) {
-  const { user, error } = await requireAdmin();
-  if (error || !user) {
-    return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("courses.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -168,7 +169,7 @@ export async function POST(req: Request) {
 
       await createAuditLog({
         action: "ADMIN_ACCESS_MATRIX_UPDATED",
-        adminId: user.id,
+        adminId: auth.user.id,
         metadata: {
           updatedRulesCount: updates.length,
         },

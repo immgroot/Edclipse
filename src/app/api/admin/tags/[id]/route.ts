@@ -1,8 +1,6 @@
-import { isPlatformStaffRole, isSuperAdmin } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
-import { hasPlatformPermission } from "@/lib/permissions/service";
+import { requireStaffPermission } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
@@ -10,14 +8,9 @@ export async function PUT(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const canManage = isSuperAdmin(session.role) || (await hasPlatformPermission(session.userId, "courses.manage"));
-  if (!canManage) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const auth = await requireStaffPermission("courses.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;
@@ -58,9 +51,25 @@ export async function PUT(
         slug,
         color: color !== undefined ? color : existing.color,
       },
+      include: {
+        _count: {
+          select: { courses: true },
+        },
+      },
     });
 
-    return NextResponse.json({ success: true, tag: updated });
+    return NextResponse.json({
+      success: true,
+      tag: {
+        id: updated.id,
+        name: updated.name,
+        slug: updated.slug,
+        color: updated.color,
+        courseCount: updated._count.courses,
+        createdAt: updated.createdAt.toISOString(),
+        updatedAt: updated.updatedAt.toISOString(),
+      },
+    });
   } catch (error) {
     console.error("Admin tag update error:", error);
     return NextResponse.json({ error: "Failed to update tag" }, { status: 500 });
@@ -71,14 +80,9 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const canManage = isSuperAdmin(session.role) || (await hasPlatformPermission(session.userId, "courses.manage"));
-  if (!canManage) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const auth = await requireStaffPermission("courses.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { createAuditLog } from "@/lib/auth-server";
+import { requireStaffPermission } from "@/lib/permissions/service";
 import { creditUserWallet } from "@/lib/wallet";
 import { formatMoney } from "@/lib/payments/regional";
 
@@ -16,9 +17,9 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("payments.verify");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;
@@ -72,7 +73,7 @@ export async function POST(
           data: {
             status: "VERIFIED",
             verifiedAt: now,
-            verifiedByAdminId: admin.id,
+            verifiedByAdminId: auth.user.id,
             externalReference: externalReference !== undefined ? String(externalReference).trim() : payment.externalReference,
             notes: notes ? `${payment.notes ? payment.notes + " | " : ""}${String(notes).trim()}` : payment.notes,
           },
@@ -87,7 +88,7 @@ export async function POST(
           source: "MANUAL_PAYMENT",
           description: `Manual Wallet Top-Up verified (${payment.orderNumber || payment.id})`,
           paymentId: payment.id,
-          adminId: admin.id,
+          adminId: auth.user.id,
           tx,
         });
 
@@ -108,7 +109,7 @@ export async function POST(
           data: {
             action: "WALLET_TOPUP_VERIFIED",
             userId: student.id,
-            adminId: admin.id,
+            adminId: auth.user.id,
             metadata: JSON.stringify({
               paymentId: payment.id,
               orderNumber: payment.orderNumber,
@@ -165,7 +166,7 @@ export async function POST(
           data: {
             status: "VERIFIED",
             verifiedAt: now,
-            verifiedByAdminId: admin.id,
+            verifiedByAdminId: auth.user.id,
             durationDaysSnapshot: payment.durationDaysSnapshot ?? durationDays,
             externalReference: externalReference !== undefined ? String(externalReference).trim() : payment.externalReference,
             notes: notes ? `${payment.notes ? payment.notes + " | " : ""}${String(notes).trim()}` : payment.notes,
@@ -223,7 +224,7 @@ export async function POST(
           data: {
             action: "COURSE_PURCHASE_VERIFIED",
             userId: student.id,
-            adminId: admin.id,
+            adminId: auth.user.id,
             metadata: JSON.stringify({
               paymentId: payment.id,
               orderNumber: payment.orderNumber,
@@ -280,7 +281,7 @@ export async function POST(
         data: {
           status: "VERIFIED",
           verifiedAt: now,
-          verifiedByAdminId: admin.id,
+          verifiedByAdminId: auth.user.id,
           externalReference: externalReference !== undefined ? String(externalReference).trim() : payment.externalReference,
           notes: notes ? `${payment.notes ? payment.notes + " | " : ""}${String(notes).trim()}` : payment.notes,
         },
@@ -410,7 +411,7 @@ export async function POST(
         data: {
           action: "PAYMENT_VERIFIED",
           userId: student.id,
-          adminId: admin.id,
+          adminId: auth.user.id,
           metadata: JSON.stringify({
             paymentId: payment.id,
             orderNumber: payment.orderNumber,

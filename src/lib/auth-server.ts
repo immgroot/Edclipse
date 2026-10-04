@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { prisma } from "./db";
-import { SessionUser, UserRole, AccountStatus } from "./types";
+import { SessionUser, UserRole, AccountStatus, isSuperAdmin } from "./types";
 import { resolveItemPriceForRegion } from "./payments/regional";
 import { resolveCourseAccess } from "./course-access-resolver";
 
@@ -225,7 +225,7 @@ export async function requireSuperAdmin(): Promise<{
     return { user: null, error: error || "UNAUTHENTICATED" };
   }
 
-  if (user.role !== "SUPER_ADMIN" && user.role !== "FOUNDER" && user.role !== "ADMIN") {
+  if (!isSuperAdmin(user.role)) {
     return { user: null, error: "FORBIDDEN_SUPER_ADMIN_REQUIRED" };
   }
 

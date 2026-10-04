@@ -1,6 +1,4 @@
-import { isPlatformStaffRole } from "@/lib/types";
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth-server";
 import {
   isBunnyConfigured,
   getBunnyPublicConfig,
@@ -8,6 +6,7 @@ import {
   generateBunnyUploadAuth,
   getBunnyVideoStatus,
 } from "@/lib/bunny";
+import { requireStaffPermission, requireStaffAnyPermission } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +15,9 @@ export const dynamic = "force-dynamic";
  * Checks configuration status or polls video processing status.
  */
 export async function GET(req: NextRequest) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["content.view", "courses.lecture.manage", "courses.view"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { searchParams } = new URL(req.url);
@@ -50,9 +49,9 @@ export async function GET(req: NextRequest) {
  * Creates a video entry in Bunny Stream and returns presigned direct upload credentials.
  */
 export async function POST(req: NextRequest) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("courses.lecture.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   if (!isBunnyConfigured()) {

@@ -1,15 +1,14 @@
-import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { requireStaffAnyPermission, requireStaffPermission } from "@/lib/permissions/service";
 import { createAuditLog } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["settings.view", "payments.view"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -36,9 +35,9 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("settings.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -69,7 +68,7 @@ export async function PUT(req: Request) {
 
     await createAuditLog({
       action: "ADMIN_UPDATE_LOYALTY_SETTINGS",
-      userId: session.userId,
+      userId: auth.user.id,
       metadata: {
         referralProgramEnabled: updated.referralProgramEnabled,
         pointsPerQualifiedReferral: updated.pointsPerQualifiedReferral,

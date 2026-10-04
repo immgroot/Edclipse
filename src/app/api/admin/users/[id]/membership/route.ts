@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog, getUserSubscriptionAndAllowance } from "@/lib/auth-server";
+import { createAuditLog, getUserSubscriptionAndAllowance } from "@/lib/auth-server";
+import { requireStaffAnyPermission } from "@/lib/permissions/service";
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["student.membership.edit", "subscriptions.manage"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;
@@ -82,7 +83,7 @@ export async function POST(
               baseAllowanceSnapshot: tier.courseAllowance,
               totalAllowanceSnapshot: tier.isUnlimited ? 999 : tier.courseAllowance,
               source: "ADMIN_OVERRIDE",
-              notes: `Tier ${tier.name} assigned by admin ${admin.email}`,
+              notes: `Tier ${tier.name} assigned by admin ${auth.user.email}`,
             },
           });
           break;
@@ -131,7 +132,7 @@ export async function POST(
                 baseAllowanceSnapshot: targetUser.freeCourseAllowance || 3,
                 totalAllowanceSnapshot: targetUser.freeCourseAllowance || 3,
                 source: "ADMIN_OVERRIDE",
-                notes: `Extended by ${addDays} days by admin ${admin.email}`,
+                notes: `Extended by ${addDays} days by admin ${auth.user.email}`,
               },
             });
           }
@@ -178,7 +179,7 @@ export async function POST(
                 baseAllowanceSnapshot: targetUser.freeCourseAllowance || 3,
                 totalAllowanceSnapshot: targetUser.freeCourseAllowance || 3,
                 source: "ADMIN_OVERRIDE",
-                notes: `Expiry set to ${parsedDate.toISOString()} by admin ${admin.email}`,
+                notes: `Expiry set to ${parsedDate.toISOString()} by admin ${auth.user.email}`,
               },
             });
           }
@@ -227,7 +228,7 @@ export async function POST(
                 baseAllowanceSnapshot: 999,
                 totalAllowanceSnapshot: 999,
                 source: "ADMIN_OVERRIDE",
-                notes: `Lifetime Unlimited granted by admin ${admin.email}`,
+                notes: `Lifetime Unlimited granted by admin ${auth.user.email}`,
               },
             });
           }
@@ -260,7 +261,7 @@ export async function POST(
               baseAllowanceSnapshot: 999,
               totalAllowanceSnapshot: 999,
               source: "ADMIN_OVERRIDE",
-              notes: `Lifetime Unlimited granted by admin ${admin.email}`,
+              notes: `Lifetime Unlimited granted by admin ${auth.user.email}`,
             },
           });
           break;
@@ -312,7 +313,7 @@ export async function POST(
               baseAllowanceSnapshot: targetUser.freeCourseAllowance || 3,
               totalAllowanceSnapshot: targetUser.freeCourseAllowance || 3,
               source: "ADMIN_OVERRIDE",
-              notes: `Renewed for ${renewDays} days by admin ${admin.email}`,
+              notes: `Renewed for ${renewDays} days by admin ${auth.user.email}`,
             },
           });
           break;
@@ -328,7 +329,7 @@ export async function POST(
     await createAuditLog({
       action: `MEMBERSHIP_${action}`,
       userId: id,
-      adminId: admin.id,
+      adminId: auth.user.id,
       metadata: {
         action,
         days,

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission, hasPlatformPermission, assertCanManageStaff } from "@/lib/permissions/service";
+import { requireStaffPermission, hasPlatformPermission, assertCanManageStaff, isTruePlatformOwner } from "@/lib/permissions/service";
 import { requireAuthenticatedUser } from "@/lib/auth-server";
 import { OWNER_ONLY_PERMISSIONS, BRANCH_CEILINGS } from "@/lib/permissions/registry";
 
@@ -127,7 +127,7 @@ export async function POST(req: Request) {
 
     // Security Invariant 1: Delegator must outrank delegate in hierarchy
     const hierarchyCheck = await assertCanManageStaff(user.id, delegateId);
-    if (!hierarchyCheck.authorized && user.role !== "SUPER_ADMIN") {
+    if (!hierarchyCheck.authorized && !isTruePlatformOwner(user)) {
       return NextResponse.json(
         { error: hierarchyCheck.error || "Cannot delegate authority to a peer or superior staff member." },
         { status: 403 }
@@ -144,7 +144,7 @@ export async function POST(req: Request) {
       }
 
       const delegatorHasPerm = await hasPlatformPermission(user.id, perm);
-      if (!delegatorHasPerm && user.role !== "SUPER_ADMIN") {
+      if (!delegatorHasPerm && !isTruePlatformOwner(user)) {
         return NextResponse.json(
           { error: `Security Violation: You do not possess the permission '${perm}' and cannot delegate it.` },
           { status: 403 }
@@ -259,8 +259,8 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Delegation not found" }, { status: 404 });
     }
 
-    // Authorization: only the delegator or Super Admin can revoke
-    if (delegation.delegatorId !== user.id && user.role !== "SUPER_ADMIN") {
+    // Authorization: only the delegator or Platform Owner can revoke
+    if (delegation.delegatorId !== user.id && !isTruePlatformOwner(user)) {
       return NextResponse.json({ error: "You can only revoke delegations you created." }, { status: 403 });
     }
 

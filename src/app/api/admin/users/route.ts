@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, hashPassword, createAuditLog } from "@/lib/auth-server";
+import { hashPassword, createAuditLog } from "@/lib/auth-server";
+import { requireStaffPermission, requireStaffAnyPermission } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["users.view", "student.view"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { searchParams } = new URL(req.url);
@@ -171,13 +172,24 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("users.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
     const body = await req.json();
+    if (
+      (body.role !== undefined && body.role !== "STUDENT") ||
+      body.staffRoleId !== undefined ||
+      body.staffBranchId !== undefined ||
+      body.staffStatus !== undefined
+    ) {
+      return NextResponse.json(
+        { error: "Staff roles and attributes must be managed exclusively via Staff & Permissions (/admin/platform-team). Only standard STUDENT accounts can be provisioned here." },
+        { status: 400 }
+      );
+    }
     const {
       name,
       email,
@@ -248,7 +260,7 @@ export async function POST(req: Request) {
     await createAuditLog({
       action: "ADMIN_CREATE_USER",
       userId: newUser.id,
-      adminId: admin.id,
+      adminId: auth.user.id,
       metadata: {
         name: newUser.name,
         email: newUser.email,

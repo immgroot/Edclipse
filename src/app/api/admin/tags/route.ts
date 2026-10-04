@@ -1,15 +1,13 @@
-import { isPlatformStaffRole, isSuperAdmin } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
-import { hasPlatformPermission } from "@/lib/permissions/service";
+import { requireStaffPermission } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("courses.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -40,14 +38,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const canManage = isSuperAdmin(session.role) || (await hasPlatformPermission(session.userId, "courses.manage"));
-  if (!canManage) {
-    return NextResponse.json({ error: "Forbidden: insufficient permissions." }, { status: 403 });
+  const auth = await requireStaffPermission("courses.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -62,25 +55,26 @@ export async function POST(req: Request) {
       );
     }
 
-    // Normalized lowercase slug for uniqueness
     const slug = name
       .toLowerCase()
       .trim()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
 
-    const existing = await prisma.tag.findUnique({
-      where: { slug },
+    const existing = await prisma.tag.findFirst({
+      where: {
+        OR: [{ name }, { slug }],
+      },
     });
 
     if (existing) {
       return NextResponse.json(
-        { error: `Tag "${existing.name}" already exists.` },
+        { error: `A tag with name "${name}" or slug "${slug}" already exists.` },
         { status: 409 }
       );
     }
 
-    const newTag = await prisma.tag.create({
+    const tag = await prisma.tag.create({
       data: {
         name,
         slug,
@@ -88,7 +82,18 @@ export async function POST(req: Request) {
       },
     });
 
-    return NextResponse.json({ success: true, tag: newTag }, { status: 201 });
+    return NextResponse.json({
+      success: true,
+      tag: {
+        id: tag.id,
+        name: tag.name,
+        slug: tag.slug,
+        color: tag.color,
+        courseCount: 0,
+        createdAt: tag.createdAt.toISOString(),
+        updatedAt: tag.updatedAt.toISOString(),
+      },
+    });
   } catch (error) {
     console.error("Admin tag create error:", error);
     return NextResponse.json({ error: "Failed to create tag" }, { status: 500 });

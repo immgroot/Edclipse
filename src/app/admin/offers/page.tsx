@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { Modal } from "@/components/ui/Modal";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface OfferItem {
   id: string;
@@ -47,6 +48,7 @@ interface OfferItem {
 }
 
 export default function AdminOffersPage() {
+  const { can } = useAdminPermissions();
   const { success, error } = useToast();
   const [offers, setOffers] = useState<OfferItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -249,13 +251,15 @@ export default function AdminOffersPage() {
           </p>
         </div>
 
-        <button
-          onClick={openCreateModal}
-          className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Create New Offer</span>
-        </button>
+        {can("subscriptions.manage") && (
+          <button
+            onClick={openCreateModal}
+            className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Create New Offer</span>
+          </button>
+        )}
       </div>
 
       {/* KPI Stats Grid */}
@@ -438,37 +442,39 @@ export default function AdminOffersPage() {
                       </td>
 
                       <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => handleToggleStatus(item)}
-                            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
-                            title={item.status === "ACTIVE" ? "Pause Offer" : "Activate Offer"}
-                          >
-                            {item.status === "ACTIVE" ? (
-                              <Pause className="w-3.5 h-3.5 text-amber-400" />
-                            ) : (
-                              <Play className="w-3.5 h-3.5 text-emerald-400" />
-                            )}
-                          </button>
-
-                          <button
-                            onClick={() => openEditModal(item)}
-                            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
-                            title="Edit Offer Details"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-
-                          {item.status !== "ARCHIVED" && (
+                        {can("subscriptions.manage") && (
+                          <div className="flex items-center justify-end gap-1.5">
                             <button
-                              onClick={() => handleArchive(item)}
-                              className="p-1.5 rounded-lg bg-zinc-800 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-300 transition-colors"
-                              title="Archive Offer"
+                              onClick={() => handleToggleStatus(item)}
+                              className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
+                              title={item.status === "ACTIVE" ? "Pause Offer" : "Activate Offer"}
                             >
-                              <Archive className="w-3.5 h-3.5" />
+                              {item.status === "ACTIVE" ? (
+                                <Pause className="w-3.5 h-3.5 text-amber-400" />
+                              ) : (
+                                <Play className="w-3.5 h-3.5 text-emerald-400" />
+                              )}
                             </button>
-                          )}
-                        </div>
+
+                            <button
+                              onClick={() => openEditModal(item)}
+                              className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
+                              title="Edit Offer Details"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+
+                            {item.status !== "ARCHIVED" && (
+                              <button
+                                onClick={() => handleArchive(item)}
+                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-300 transition-colors"
+                                title="Archive Offer"
+                              >
+                                <Archive className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );

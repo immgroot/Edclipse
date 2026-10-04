@@ -111,7 +111,13 @@ export async function middleware(req: NextRequest) {
     if (!isStaffRole(session.role)) {
       return NextResponse.redirect(new URL("/", req.url));
     }
-    return NextResponse.next();
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set("x-admin-pathname", pathname);
+    return NextResponse.next({
+      request: {
+        headers: requestHeaders,
+      },
+    });
   }
 
   // 4. Protected Student Routes & APIs

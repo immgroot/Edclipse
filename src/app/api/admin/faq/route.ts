@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { createAuditLog } from "@/lib/auth-server";
+import { requireStaffPermission } from "@/lib/permissions/service";
 import { DEFAULT_FAQS } from "@/lib/faq-defaults";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("faq.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -27,7 +28,7 @@ export async function GET(req: Request) {
           category: faq.category,
           status: "PUBLISHED",
           displayOrder: faq.displayOrder,
-          createdByAdminId: admin.id,
+          createdByAdminId: auth.user.id,
         })),
       });
     }
@@ -59,9 +60,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("faq.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -82,13 +83,13 @@ export async function POST(req: Request) {
         category,
         status,
         displayOrder: Number(displayOrder) || 0,
-        createdByAdminId: admin.id,
+        createdByAdminId: auth.user.id,
       },
     });
 
     await createAuditLog({
       action: "FAQ_CREATED",
-      adminId: admin.id,
+      adminId: auth.user.id,
       metadata: JSON.stringify({ faqId: faq.id, question: faq.question, category: faq.category }),
     });
 

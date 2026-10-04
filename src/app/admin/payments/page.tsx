@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/lib/payments/regional";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface PaymentRecord {
   id: string;
@@ -98,6 +99,7 @@ interface OfferOption {
 }
 
 export default function AdminPaymentsPage() {
+  const { can } = useAdminPermissions();
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [usersList, setUsersList] = useState<UserOption[]>([]);
   const [coursesList, setCoursesList] = useState<CourseOption[]>([]);
@@ -622,16 +624,18 @@ export default function AdminPaymentsPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            setIsRecordModalOpen(true);
-            setSubmitError("");
-          }}
-          className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>+ Record Payment</span>
-        </button>
+        {can("payments.verify") && (
+          <button
+            onClick={() => {
+              setIsRecordModalOpen(true);
+              setSubmitError("");
+            }}
+            className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" />
+            <span>+ Record Payment</span>
+          </button>
+        )}
       </div>
 
       {/* Action Notice */}
@@ -1061,44 +1065,50 @@ export default function AdminPaymentsPage() {
                             <>
                               {(p.status === "AWAITING_PAYMENT" || p.status === "UNDER_REVIEW") && (
                                 <>
-                                  <button
-                                    onClick={() => handleVerifyPayment(p.id)}
-                                    disabled={Boolean(isVerifyingPayment)}
-                                    title="Verify Payment & Activate"
-                                    className="p-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 hover:text-emerald-200 border border-emerald-700/50 transition-colors cursor-pointer"
-                                  >
-                                    {isVerifyingPayment === p.id ? (
-                                      <span className="w-3.5 h-3.5 border-2 border-emerald-300/40 border-t-emerald-300 rounded-full animate-spin" />
-                                    ) : (
-                                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                                    )}
-                                  </button>
+                                  {can("payments.verify") && (
+                                    <button
+                                      onClick={() => handleVerifyPayment(p.id)}
+                                      disabled={Boolean(isVerifyingPayment)}
+                                      title="Verify Payment & Activate"
+                                      className="p-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 hover:text-emerald-200 border border-emerald-700/50 transition-colors cursor-pointer"
+                                    >
+                                      {isVerifyingPayment === p.id ? (
+                                        <span className="w-3.5 h-3.5 border-2 border-emerald-300/40 border-t-emerald-300 rounded-full animate-spin" />
+                                      ) : (
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                                      )}
+                                    </button>
+                                  )}
 
-                                  <button
-                                    onClick={() => {
-                                      setRejectPaymentModal(p);
-                                      setRejectReason("");
-                                      setRejectError("");
-                                    }}
-                                    disabled={Boolean(isVerifyingPayment)}
-                                    title="Reject Payment Request"
-                                    className="p-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 hover:text-rose-200 border border-rose-800/40 transition-colors cursor-pointer"
-                                  >
-                                    <X className="w-3.5 h-3.5 text-rose-400" />
-                                  </button>
+                                  {can("payments.reject") && (
+                                    <button
+                                      onClick={() => {
+                                        setRejectPaymentModal(p);
+                                        setRejectReason("");
+                                        setRejectError("");
+                                      }}
+                                      disabled={Boolean(isVerifyingPayment)}
+                                      title="Reject Payment Request"
+                                      className="p-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 hover:text-rose-200 border border-rose-800/40 transition-colors cursor-pointer"
+                                    >
+                                      <X className="w-3.5 h-3.5 text-rose-400" />
+                                    </button>
+                                  )}
                                 </>
                               )}
 
-                              <button
-                                onClick={() => openEditModal(p)}
-                                disabled={isVoided}
-                                title={isVoided ? "Cannot edit voided payment" : "Edit Safe Fields"}
-                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
+                              {can("payments.verify") && (
+                                <button
+                                  onClick={() => openEditModal(p)}
+                                  disabled={isVoided}
+                                  title={isVoided ? "Cannot edit voided payment" : "Edit Safe Fields"}
+                                  className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
 
-                              {!isVoided && (
+                              {!isVoided && can("payments.void") && (
                                 <button
                                   onClick={() => openVoidModal(p)}
                                   title="Void Payment"
@@ -1109,22 +1119,24 @@ export default function AdminPaymentsPage() {
                               )}
 
                               {/* Move to Bin */}
-                              <button
-                                onClick={() => {
-                                  setBinPaymentModal(p);
-                                  setBinReason("");
-                                  setBinError("");
-                                }}
-                                title="Move to Bin"
-                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-amber-300 transition-colors cursor-pointer"
-                              >
-                                <Archive className="w-3.5 h-3.5" />
-                              </button>
+                              {can("payments.void") && (
+                                <button
+                                  onClick={() => {
+                                    setBinPaymentModal(p);
+                                    setBinReason("");
+                                    setBinError("");
+                                  }}
+                                  title="Move to Bin"
+                                  className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-amber-300 transition-colors cursor-pointer"
+                                >
+                                  <Archive className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </>
                           )}
 
                           {/* Canceled and Voided Panels: Move to Bin */}
-                          {(activePanel === "canceled" || activePanel === "voided") && (
+                          {(activePanel === "canceled" || activePanel === "voided") && can("payments.void") && (
                             <button
                               onClick={() => {
                                 setBinPaymentModal(p);
@@ -1141,27 +1153,31 @@ export default function AdminPaymentsPage() {
                           {/* Bin Panel: Restore & Permanent Delete */}
                           {activePanel === "bin" && (
                             <>
-                              <button
-                                onClick={() => {
-                                  setRestorePaymentModal(p);
-                                  setRestoreError("");
-                                }}
-                                title={`Restore to ${p.previousStatus || "SUBMITTED"}`}
-                                className="p-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 hover:text-emerald-200 border border-emerald-700/50 transition-colors cursor-pointer"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                              </button>
+                              {(can("payments.void") || can("payments.verify")) && (
+                                <button
+                                  onClick={() => {
+                                    setRestorePaymentModal(p);
+                                    setRestoreError("");
+                                  }}
+                                  title={`Restore to ${p.previousStatus || "SUBMITTED"}`}
+                                  className="p-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 hover:text-emerald-200 border border-emerald-700/50 transition-colors cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                </button>
+                              )}
 
-                              <button
-                                onClick={() => {
-                                  setPermanentDeleteModal(p);
-                                  setPermanentDeleteError("");
-                                }}
-                                title="Permanently Delete (Protected records will be blocked)"
-                                className="p-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 hover:text-rose-200 border border-rose-800/40 transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              {can("payments.void") && (
+                                <button
+                                  onClick={() => {
+                                    setPermanentDeleteModal(p);
+                                    setPermanentDeleteError("");
+                                  }}
+                                  title="Permanently Delete (Protected records will be blocked)"
+                                  className="p-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 hover:text-rose-200 border border-rose-800/40 transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </>
                           )}
                         </div>
@@ -1605,33 +1621,37 @@ export default function AdminPaymentsPage() {
             <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
               {(viewPayment.status === "AWAITING_PAYMENT" || viewPayment.status === "UNDER_REVIEW") ? (
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleVerifyPayment(viewPayment.id)}
-                    disabled={Boolean(isVerifyingPayment)}
-                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    {isVerifyingPayment === viewPayment.id ? (
-                      <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="w-4 h-4" />
-                    )}
-                    <span>Verify &amp; Activate</span>
-                  </button>
+                  {can("payments.verify") && (
+                    <button
+                      type="button"
+                      onClick={() => handleVerifyPayment(viewPayment.id)}
+                      disabled={Boolean(isVerifyingPayment)}
+                      className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      {isVerifyingPayment === viewPayment.id ? (
+                        <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4" />
+                      )}
+                      <span>Verify &amp; Activate</span>
+                    </button>
+                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRejectPaymentModal(viewPayment);
-                      setRejectReason("");
-                      setRejectError("");
-                    }}
-                    disabled={Boolean(isVerifyingPayment)}
-                    className="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    <X className="w-4 h-4" />
-                    <span>Reject</span>
-                  </button>
+                  {can("payments.reject") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRejectPaymentModal(viewPayment);
+                        setRejectReason("");
+                        setRejectError("");
+                      }}
+                      disabled={Boolean(isVerifyingPayment)}
+                      className="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <X className="w-4 h-4" />
+                      <span>Reject</span>
+                    </button>
+                  )}
                 </div>
               ) : <div />}
 

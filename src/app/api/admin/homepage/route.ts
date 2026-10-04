@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
 import { isPlatformStaffRole } from "@/lib/types";
 import { prisma } from "@/lib/db";
 import { createAuditLog } from "@/lib/auth-server";
+import { requireStaffPermission } from "@/lib/permissions/service";
 import {
   getAuthoritativeHomepageConfig,
   saveAuthoritativeHomepageConfig,
@@ -27,9 +27,9 @@ export const dynamic = "force-dynamic";
  * Fetches draft config, published config, version history, templates, active tiers, published courses, and diagnostics.
  */
 export async function GET() {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("homepage.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -94,9 +94,9 @@ export async function GET() {
  * Handles draft saving, live publishing, version restores, template management, and health validation.
  */
 export async function POST(req: Request) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("homepage.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -116,7 +116,7 @@ export async function POST(req: Request) {
 
       await createAuditLog({
         action: "HOMEPAGE_DRAFT_SAVED",
-        userId: session.userId,
+        userId: auth.user.id,
         metadata: JSON.stringify({
           sectionsCount: body.config.sections.length,
           timestamp: new Date().toISOString(),
@@ -151,7 +151,7 @@ export async function POST(req: Request) {
       }
 
       const result = await publishDraftToLiveBuilder(
-        session.email || session.name || session.userId,
+        auth.user.email || auth.user.name || auth.user.id,
         body.changeNote || "Published from Visual Storefront Builder"
       );
 
@@ -164,7 +164,7 @@ export async function POST(req: Request) {
 
       await createAuditLog({
         action: "HOMEPAGE_PUBLISHED",
-        userId: session.userId,
+        userId: auth.user.id,
         metadata: JSON.stringify({
           version: result.version,
           changeNote: body.changeNote || null,
@@ -199,7 +199,7 @@ export async function POST(req: Request) {
 
       await createAuditLog({
         action: "HOMEPAGE_VERSION_RESTORED",
-        userId: session.userId,
+        userId: auth.user.id,
         metadata: JSON.stringify({ versionNumber }),
       });
 
@@ -299,7 +299,7 @@ export async function POST(req: Request) {
 
     await createAuditLog({
       action: "HOMEPAGE_CONFIG_UPDATED",
-      userId: session.userId,
+      userId: auth.user.id,
       metadata: JSON.stringify({
         slidesCount: updatedConfig.heroSlides.length,
         showHero: updatedConfig.showHero,

@@ -1,7 +1,6 @@
-import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { requireStaffAnyPermission, requireStaffPermission } from "@/lib/permissions/service";
 import { createAuditLog } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
@@ -10,9 +9,9 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["payments.view", "orders.view", "settings.view"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;
@@ -42,9 +41,9 @@ export async function PUT(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("settings.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;
@@ -91,7 +90,7 @@ export async function PUT(
 
     await createAuditLog({
       action: "ADMIN_UPDATE_REWARD",
-      userId: session.userId,
+      userId: auth.user.id,
       metadata: {
         rewardId: updated.id,
         name: updated.name,
@@ -111,9 +110,9 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("settings.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;
@@ -132,7 +131,7 @@ export async function DELETE(
 
     await createAuditLog({
       action: "ADMIN_ARCHIVE_REWARD",
-      userId: session.userId,
+      userId: auth.user.id,
       metadata: {
         rewardId: archived.id,
         name: archived.name,

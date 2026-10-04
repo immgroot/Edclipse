@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
-import { isPlatformStaffRole } from "@/lib/types";
 import { createAuditLog } from "@/lib/auth-server";
+import { requireStaffPermission } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
@@ -11,9 +10,9 @@ export const dynamic = "force-dynamic";
  * Lists all learning tracks with their assigned courses.
  */
 export async function GET() {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("tracks.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -51,9 +50,9 @@ export async function GET() {
  * Creates a new learning track with optional ordered course associations.
  */
 export async function POST(req: Request) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("tracks.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -119,7 +118,7 @@ export async function POST(req: Request) {
 
     await createAuditLog({
       action: "LEARNING_TRACK_CREATED",
-      userId: session.userId,
+      userId: auth.user.id,
       metadata: JSON.stringify({
         trackId: createdTrack?.id,
         slug: cleanSlug,

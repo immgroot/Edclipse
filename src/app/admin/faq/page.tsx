@@ -25,6 +25,7 @@ import {
   FolderOpen,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface FAQItem {
   id: string;
@@ -96,6 +97,7 @@ const CATEGORIES: CategoryConfig[] = [
 ];
 
 export default function AdminFAQPage() {
+  const { can } = useAdminPermissions();
   const [faqs, setFaqs] = useState<FAQItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [actionNotice, setActionNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -340,16 +342,18 @@ export default function AdminFAQPage() {
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-amber-500" : ""}`} />
           </button>
 
-          <button
-            onClick={() => {
-              setIsCreateModalOpen(true);
-              setNewDisplayOrder(faqs.length + 1);
-            }}
-            className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>+ Create FAQ</span>
-          </button>
+          {can("faq.manage") && (
+            <button
+              onClick={() => {
+                setIsCreateModalOpen(true);
+                setNewDisplayOrder(faqs.length + 1);
+              }}
+              className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>+ Create FAQ</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -602,49 +606,79 @@ export default function AdminFAQPage() {
 
                       <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
                         {/* Status Toggle Button */}
-                        <button
-                          onClick={() => handleToggleStatus(faq)}
-                          title="Click to toggle status"
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold transition-colors cursor-pointer ${
-                            faq.status === "PUBLISHED"
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30 hover:opacity-80"
-                              : faq.status === "DRAFT"
-                              ? "bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/30 hover:opacity-80"
-                              : "bg-zinc-100 text-zinc-500 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700"
-                          }`}
-                        >
-                          {faq.status === "PUBLISHED" ? (
-                            <>
-                              <CheckCircle2 className="w-3 h-3" />
-                              <span>PUBLISHED</span>
-                            </>
-                          ) : faq.status === "DRAFT" ? (
-                            <>
-                              <EyeOff className="w-3 h-3" />
-                              <span>DRAFT</span>
-                            </>
-                          ) : (
-                            <span>ARCHIVED</span>
-                          )}
-                        </button>
+                        {can("faq.manage") ? (
+                          <button
+                            onClick={() => handleToggleStatus(faq)}
+                            title="Click to toggle status"
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold transition-colors cursor-pointer ${
+                              faq.status === "PUBLISHED"
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30 hover:opacity-80"
+                                : faq.status === "DRAFT"
+                                ? "bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/30 hover:opacity-80"
+                                : "bg-zinc-100 text-zinc-500 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700"
+                            }`}
+                          >
+                            {faq.status === "PUBLISHED" ? (
+                              <>
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>PUBLISHED</span>
+                              </>
+                            ) : faq.status === "DRAFT" ? (
+                              <>
+                                <EyeOff className="w-3 h-3" />
+                                <span>DRAFT</span>
+                              </>
+                            ) : (
+                              <span>ARCHIVED</span>
+                            )}
+                          </button>
+                        ) : (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold ${
+                              faq.status === "PUBLISHED"
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30"
+                                : faq.status === "DRAFT"
+                                ? "bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/30"
+                                : "bg-zinc-100 text-zinc-500 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700"
+                            }`}
+                          >
+                            {faq.status === "PUBLISHED" ? (
+                              <>
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>PUBLISHED</span>
+                              </>
+                            ) : faq.status === "DRAFT" ? (
+                              <>
+                                <EyeOff className="w-3 h-3" />
+                                <span>DRAFT</span>
+                              </>
+                            ) : (
+                              <span>ARCHIVED</span>
+                            )}
+                          </span>
+                        )}
 
                         {/* Edit Button */}
-                        <button
-                          onClick={() => handleOpenEdit(faq)}
-                          className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
-                          title="Edit FAQ"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
+                        {can("faq.manage") && (
+                          <button
+                            onClick={() => handleOpenEdit(faq)}
+                            className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+                            title="Edit FAQ"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
 
                         {/* Delete Button */}
-                        <button
-                          onClick={() => setDeletingFAQ(faq)}
-                          className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-400 transition-colors cursor-pointer"
-                          title="Delete FAQ"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {can("faq.manage") && (
+                          <button
+                            onClick={() => setDeletingFAQ(faq)}
+                            className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-400 transition-colors cursor-pointer"
+                            title="Delete FAQ"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}

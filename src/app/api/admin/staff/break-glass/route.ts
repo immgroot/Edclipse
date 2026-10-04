@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAuthenticatedUser } from "@/lib/auth-server";
 import { OWNER_ONLY_PERMISSIONS, BRANCH_CEILINGS } from "@/lib/permissions/registry";
+import { isTruePlatformOwner, getAuthoritativePlatformOwner } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export async function GET(req: Request) {
     });
 
     let activePlatformSessions: any[] = [];
-    if (user.role === "SUPER_ADMIN") {
+    if (isTruePlatformOwner(user)) {
       activePlatformSessions = await prisma.breakGlassSession.findMany({
         where: {
           startsAt: { lte: now },
@@ -46,7 +47,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       success: true,
       hasActiveBreakGlass: Boolean(userSession),
-      isEligible: user.isBreakGlassEligible || user.role === "SUPER_ADMIN",
+      isEligible: user.isBreakGlassEligible || isTruePlatformOwner(user),
       currentSession: userSession
         ? {
             id: userSession.id,
@@ -85,7 +86,7 @@ export async function POST(req: Request) {
     }
 
     // Security Invariant 1: Staff member must be explicitly marked as break-glass eligible or Super Admin
-    if (!user.isBreakGlassEligible && user.role !== "SUPER_ADMIN") {
+    if (!user.isBreakGlassEligible && !isTruePlatformOwner(user)) {
       return NextResponse.json(
         { error: "Access Denied: You are not authorized for Emergency Break-Glass access." },
         { status: 403 }
@@ -123,7 +124,7 @@ export async function POST(req: Request) {
           { status: 403 }
         );
       }
-      if (!branchCeiling.includes(perm) && user.role !== "SUPER_ADMIN") {
+      if (!branchCeiling.includes(perm) && !isTruePlatformOwner(user)) {
         return NextResponse.json(
           { error: `Security Violation: Requested permission '${perm}' exceeds your branch ceiling (${branchCode}).` },
           { status: 403 }
@@ -180,14 +181,11 @@ export async function POST(req: Request) {
 
     // Notify Super Admin / Owner immediately
     try {
-      const owners = await prisma.user.findMany({
-        where: { role: "SUPER_ADMIN" },
-        select: { id: true },
-      });
-      for (const o of owners) {
+      const canonicalOwner = await getAuthoritativePlatformOwner();
+      if (canonicalOwner) {
         await prisma.notification.create({
           data: {
-            userId: o.id,
+            userId: canonicalOwner.id,
             title: "URGENT: Emergency Break-Glass Activated",
             message: `${user.name || user.email} initiated emergency break-glass elevation (${hours}h): "${reason.slice(0, 80)}"`,
             link: "/admin/platform-team?tab=security",
@@ -244,7 +242,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "No active emergency session found." }, { status: 404 });
     }
 
-    if (session.userId !== user.id && user.role !== "SUPER_ADMIN") {
+    if (session.userId !== user.id && !isTruePlatformOwner(user)) {
       return NextResponse.json({ error: "You can only terminate your own emergency session." }, { status: 403 });
     }
 

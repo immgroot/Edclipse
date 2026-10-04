@@ -1,18 +1,18 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import {
-  requireAdmin,
   createAuditLog,
   getUserCourseEntitlementStatus,
   getUserSubscriptionAndAllowance,
 } from "@/lib/auth-server";
+import { requireStaffPermission } from "@/lib/permissions/service";
 import { creditUserWallet } from "@/lib/wallet";
 import { formatMoney } from "@/lib/payments/regional";
 
 export async function GET(req: Request) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("payments.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { searchParams } = new URL(req.url);
@@ -93,9 +93,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("payments.verify");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -162,7 +162,7 @@ export async function POST(req: Request) {
           externalReference: cleanRef,
           notes: cleanNotes || "Direct wallet credit via verified payment",
           verifiedAt: now,
-          verifiedByAdminId: admin.id,
+          verifiedByAdminId: auth.user.id,
         },
       });
 
@@ -176,13 +176,13 @@ export async function POST(req: Request) {
         paymentId: payment.id,
         referenceId: cleanRef || payment.id,
         description: cleanNotes || `Payment credit ($${(cleanAmount / 100).toFixed(2)}) via ${paymentMethod}`,
-        createdByAdminId: admin.id,
+        createdByAdminId: auth.user.id,
       });
 
       await createAuditLog({
         action: "ADMIN_PAYMENT_WALLET_CREDIT",
         userId,
-        adminId: admin.id,
+        adminId: auth.user.id,
         metadata: {
           paymentId: payment.id,
           amountMinor: cleanAmount,
@@ -253,7 +253,7 @@ export async function POST(req: Request) {
           externalReference: cleanRef,
           notes: cleanNotes || `Paid access verified for ${course.title}`,
           verifiedAt: now,
-          verifiedByAdminId: admin.id,
+          verifiedByAdminId: auth.user.id,
         },
       });
 
@@ -275,8 +275,8 @@ export async function POST(req: Request) {
           status: "ACTIVE",
           consumesFreeSlot: false, // Never touches free course allowance!
           paymentId: payment.id,
-          grantedByAdminId: admin.id,
-          notes: cleanNotes || `Paid access verified by ${admin.name || "Admin"}`,
+          grantedByAdminId: auth.user.id,
+          notes: cleanNotes || `Paid access verified by ${auth.user.name || "Admin"}`,
         },
         update: {
           enrollmentType: "PAID",
@@ -286,15 +286,15 @@ export async function POST(req: Request) {
           status: "ACTIVE",
           consumesFreeSlot: false, // Preserves previous progress, resets to active paid
           paymentId: payment.id,
-          grantedByAdminId: admin.id,
-          notes: cleanNotes || `Paid access re-verified by ${admin.name || "Admin"}`,
+          grantedByAdminId: auth.user.id,
+          notes: cleanNotes || `Paid access re-verified by ${auth.user.name || "Admin"}`,
         },
       });
 
       await createAuditLog({
         action: "ADMIN_PAYMENT_COURSE_PURCHASE",
         userId,
-        adminId: admin.id,
+        adminId: auth.user.id,
         courseId,
         metadata: {
           paymentId: payment.id,
@@ -358,7 +358,7 @@ export async function POST(req: Request) {
           externalReference: cleanRef,
           notes: cleanNotes || `Subscription purchase verified (${offerName})`,
           verifiedAt: now,
-          verifiedByAdminId: admin.id,
+          verifiedByAdminId: auth.user.id,
         },
       });
 
@@ -379,7 +379,7 @@ export async function POST(req: Request) {
           priceSnapshot: cleanAmount,
           currencySnapshot: currency.toUpperCase(),
           source: "PURCHASE",
-          notes: cleanNotes || `Membership verified by ${admin.name || "Admin"}`,
+          notes: cleanNotes || `Membership verified by ${auth.user.name || "Admin"}`,
         },
       });
 
@@ -397,7 +397,7 @@ export async function POST(req: Request) {
       await createAuditLog({
         action: "ADMIN_PAYMENT_SUBSCRIPTION_PURCHASE",
         userId,
-        adminId: admin.id,
+        adminId: auth.user.id,
         metadata: {
           paymentId: payment.id,
           subscriptionPeriodId: subscriptionPeriod.id,
@@ -430,14 +430,14 @@ export async function POST(req: Request) {
         externalReference: cleanRef,
         notes: cleanNotes || "General manual financial ledger record",
         verifiedAt: now,
-        verifiedByAdminId: admin.id,
+        verifiedByAdminId: auth.user.id,
       },
     });
 
     await createAuditLog({
       action: "ADMIN_PAYMENT_MANUAL_RECORDED",
       userId,
-      adminId: admin.id,
+      adminId: auth.user.id,
       courseId: courseId || null,
       metadata: {
         paymentId: payment.id,

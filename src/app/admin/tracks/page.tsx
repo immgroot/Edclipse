@@ -27,6 +27,7 @@ import {
   Save,
 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface TrackCourseItem {
   id: string;
@@ -63,6 +64,7 @@ interface CourseOption {
 }
 
 export default function AdminTracksPage() {
+  const { can } = useAdminPermissions();
   const { success, error } = useToast();
   const [tracks, setTracks] = useState<LearningTrack[]>([]);
   const [allCourses, setAllCourses] = useState<CourseOption[]>([]);
@@ -285,13 +287,15 @@ export default function AdminTracksPage() {
           </p>
         </div>
 
-        <button
-          onClick={openCreateModal}
-          className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-violet-600 hover:bg-violet-500 transition-colors flex items-center gap-1.5 cursor-pointer shadow-lg shadow-violet-600/25 shrink-0"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Create New Track</span>
-        </button>
+        {can("tracks.manage") && (
+          <button
+            onClick={openCreateModal}
+            className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-violet-600 hover:bg-violet-500 transition-colors flex items-center gap-1.5 cursor-pointer shadow-lg shadow-violet-600/25 shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Create New Track</span>
+          </button>
+        )}
       </div>
 
       {isLoading ? (
@@ -309,12 +313,14 @@ export default function AdminTracksPage() {
               Learning tracks group courses into sequential, high-impact career curriculums for students.
             </p>
           </div>
-          <button
-            onClick={openCreateModal}
-            className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-violet-600 hover:bg-violet-500 transition-colors"
-          >
-            Create Your First Track
-          </button>
+          {can("tracks.manage") && (
+            <button
+              onClick={openCreateModal}
+              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-violet-600 hover:bg-violet-500 transition-colors"
+            >
+              Create Your First Track
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -401,22 +407,24 @@ export default function AdminTracksPage() {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-2 self-end md:self-center shrink-0">
-                <button
-                  onClick={() => openEditModal(track)}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Edit2 className="w-3.5 h-3.5 text-zinc-400" />
-                  <span>Edit Track</span>
-                </button>
-                <button
-                  onClick={() => handleDeleteTrack(track.id, track.title)}
-                  className="p-2 rounded-xl text-zinc-500 hover:text-rose-400 hover:bg-zinc-900 transition-colors cursor-pointer"
-                  title="Delete track"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
+              {can("tracks.manage") && (
+                <div className="flex items-center gap-2 self-end md:self-center shrink-0">
+                  <button
+                    onClick={() => openEditModal(track)}
+                    className="px-3 py-1.5 rounded-xl text-xs font-semibold text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Edit2 className="w-3.5 h-3.5 text-zinc-400" />
+                    <span>Edit Track</span>
+                  </button>
+                  <button
+                    onClick={() => handleDeleteTrack(track.id, track.title)}
+                    className="p-2 rounded-xl text-zinc-500 hover:text-rose-400 hover:bg-zinc-900 transition-colors cursor-pointer"
+                    title="Delete track"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

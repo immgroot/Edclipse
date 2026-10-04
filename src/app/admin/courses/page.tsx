@@ -31,8 +31,10 @@ import {
   Video,
   Check,
   RefreshCw,
+  Lock,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { formatDuration } from "@/lib/utils";
@@ -69,6 +71,7 @@ interface CourseItem {
 export default function AdminCoursesPage() {
   const searchParams = useSearchParams();
   const { success, error } = useToast();
+  const { hasPermission } = useAdminPermissions();
 
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -396,13 +399,15 @@ export default function AdminCoursesPage() {
             <span>Access Matrix</span>
           </Link>
 
-          <button
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/20 transition-all active:scale-95"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>New Course</span>
-          </button>
+          {hasPermission("courses.create") && (
+            <button
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/20 transition-all active:scale-95"
+            >
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>New Course</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -418,12 +423,14 @@ export default function AdminCoursesPage() {
           <p className="text-xs text-zinc-500 max-w-sm mx-auto">
             Click &quot;New Course&quot; above to create your first learning course.
           </p>
-          <button
-            onClick={openCreateModal}
-            className="px-4 py-2 text-xs font-semibold text-zinc-950 bg-amber-500 hover:bg-amber-400 rounded-lg"
-          >
-            Create your first course
-          </button>
+          {hasPermission("courses.create") && (
+            <button
+              onClick={openCreateModal}
+              className="px-4 py-2 text-xs font-semibold text-zinc-950 bg-amber-500 hover:bg-amber-400 rounded-lg"
+            >
+              Create your first course
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
@@ -494,22 +501,29 @@ export default function AdminCoursesPage() {
 
               {/* Action Buttons */}
               <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
-                <button
-                  onClick={() => handleTogglePublish(course)}
-                  className={`px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 border ${
-                    course.status === "PUBLISHED"
-                      ? "text-emerald-400 bg-emerald-950/40 border-emerald-800/40 hover:bg-emerald-950/70"
-                      : "text-amber-400 bg-amber-950/40 border-amber-800/40 hover:bg-amber-950/70"
-                  }`}
-                  title={course.status === "PUBLISHED" ? "Click to set as Draft (hide from students)" : "Click to Publish (make visible to students)"}
-                >
-                  {course.status === "PUBLISHED" ? (
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                  ) : (
-                    <Clock className="w-3.5 h-3.5" />
-                  )}
-                  <span>{course.status === "PUBLISHED" ? "Published" : "Draft"}</span>
-                </button>
+                {hasPermission("courses.publish") ? (
+                  <button
+                    onClick={() => handleTogglePublish(course)}
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 border ${
+                      course.status === "PUBLISHED"
+                        ? "text-emerald-400 bg-emerald-950/40 border-emerald-800/40 hover:bg-emerald-950/70"
+                        : "text-amber-400 bg-amber-950/40 border-amber-800/40 hover:bg-amber-950/70"
+                    }`}
+                    title={course.status === "PUBLISHED" ? "Click to set as Draft (hide from students)" : "Click to Publish (make visible to students)"}
+                  >
+                    {course.status === "PUBLISHED" ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <Clock className="w-3.5 h-3.5" />
+                    )}
+                    <span>{course.status === "PUBLISHED" ? "Published" : "Draft"}</span>
+                  </button>
+                ) : (
+                  <div className="px-2.5 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1.5 border border-zinc-800 text-zinc-500 bg-zinc-900/50">
+                    <Lock className="w-3.5 h-3.5 text-zinc-600" />
+                    <span>{course.status === "PUBLISHED" ? "Published" : "Draft"}</span>
+                  </div>
+                )}
 
                 <Link
                   href={`/admin/content?courseId=${course.id}`}
@@ -528,33 +542,39 @@ export default function AdminCoursesPage() {
                   <Eye className="w-4 h-4" />
                 </Link>
 
-                <button
-                  onClick={() => openEditModal(course)}
-                  className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors"
-                  title="Edit Settings"
-                >
-                  <Edit className="w-4 h-4" />
-                </button>
+                {(hasPermission("courses.edit") || hasPermission("courses.manage")) && (
+                  <button
+                    onClick={() => openEditModal(course)}
+                    className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors"
+                    title="Edit Settings"
+                  >
+                    <Edit className="w-4 h-4" />
+                  </button>
+                )}
 
-                <button
-                  onClick={() => handleToggleArchive(course)}
-                  className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors"
-                  title={course.status === "ARCHIVED" ? "Restore" : "Archive"}
-                >
-                  {course.status === "ARCHIVED" ? (
-                    <RotateCcw className="w-4 h-4 text-emerald-400" />
-                  ) : (
-                    <Archive className="w-4 h-4" />
-                  )}
-                </button>
+                {hasPermission("courses.manage") && (
+                  <button
+                    onClick={() => handleToggleArchive(course)}
+                    className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors"
+                    title={course.status === "ARCHIVED" ? "Restore" : "Archive"}
+                  >
+                    {course.status === "ARCHIVED" ? (
+                      <RotateCcw className="w-4 h-4 text-emerald-400" />
+                    ) : (
+                      <Archive className="w-4 h-4" />
+                    )}
+                  </button>
+                )}
 
-                <button
-                  onClick={() => setDeleteTarget(course)}
-                  className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded-lg transition-colors"
-                  title="Delete Course"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                {hasPermission("courses.manage") && (
+                  <button
+                    onClick={() => setDeleteTarget(course)}
+                    className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded-lg transition-colors"
+                    title="Delete Course"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             </div>
           ))}

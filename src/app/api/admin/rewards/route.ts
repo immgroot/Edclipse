@@ -1,15 +1,14 @@
-import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { requireStaffAnyPermission, requireStaffPermission } from "@/lib/permissions/service";
 import { createAuditLog } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["payments.view", "orders.view", "settings.view"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -30,9 +29,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("settings.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -80,7 +79,7 @@ export async function POST(req: Request) {
 
     await createAuditLog({
       action: "ADMIN_CREATE_REWARD",
-      userId: session.userId,
+      userId: auth.user.id,
       metadata: {
         rewardId: reward.id,
         name: reward.name,

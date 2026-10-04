@@ -279,6 +279,17 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
     visibilityPolicy: "HIDE",
     description: "Platform branding, video security, and global defaults",
   },
+  {
+    id: "nav-claim-owner",
+    label: "Platform Owner Claim",
+    href: "/admin/claim-owner",
+    workspace: "PLATFORM",
+    section: "Support Operations",
+    iconName: "ShieldCheck",
+    requiredAnyPermissions: ["security.master_bypass", "security.manage"],
+    visibilityPolicy: "HIDE",
+    description: "Authoritative platform ownership claiming wizard",
+  },
 ];
 
 /**
@@ -412,8 +423,11 @@ export function checkDirectUrlAccess(
   );
 
   if (!matched) {
-    // If not in registry (e.g. unknown sub-path), allow if user has general admin access or fail-closed
-    return { authorized: true };
+    // FAIL-CLOSED: Unregistered or unknown administrative routes must be denied
+    return {
+      authorized: false,
+      reason: "Access Denied: Unregistered or unknown administrative route.",
+    };
   }
 
   const authorized = isNavItemAuthorized(matched, effective);

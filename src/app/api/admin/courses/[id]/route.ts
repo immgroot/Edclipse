@@ -1,16 +1,15 @@
-import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
+import { requireStaffPermission, requireStaffAnyPermission, hasPlatformPermission } from "@/lib/permissions/service";
 
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("courses.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;
@@ -51,14 +50,19 @@ export async function PUT(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["courses.edit", "courses.manage"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;
 
   try {
+    const existing = await prisma.course.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "Course not found" }, { status: 404 });
+    }
+
     const body = await req.json();
     const {
       title,
@@ -68,28 +72,41 @@ export async function PUT(
       tags,
       thumbnailUrl,
       status,
-      sortOrder,
       priceMinor,
       pricePKRMinor,
       priceINRMinor,
       accessDurationDays,
     } = body;
 
-    const existing = await prisma.course.findUnique({ where: { id } });
-    if (!existing) {
-      return NextResponse.json({ error: "Course not found" }, { status: 404 });
-    }
-
     let finalSlug = existing.slug;
-    if (slug && slug.trim() && slug.trim() !== existing.slug) {
-      const candidateSlug = slugify(slug.trim());
-      const slugConflict = await prisma.course.findUnique({
-        where: { slug: candidateSlug },
+    if (slug && slug !== existing.slug) {
+      finalSlug = slugify(slug);
+      // Check collision
+      const collision = await prisma.course.findFirst({
+        where: { slug: finalSlug, NOT: { id } },
       });
-      if (slugConflict && slugConflict.id !== id) {
+      if (collision) {
         return NextResponse.json({ error: "Slug already in use" }, { status: 400 });
       }
-      finalSlug = candidateSlug;
+    } else if (title && title !== existing.title && !slug) {
+      // Auto-update slug if title changed and slug not explicitly provided
+      const autoSlug = slugify(title);
+      const collision = await prisma.course.findFirst({
+        where: { slug: autoSlug, NOT: { id } },
+      });
+      if (!collision) {
+        finalSlug = autoSlug;
+      }
+    }
+
+    if (status !== undefined && status !== existing.status) {
+      const canPublish = await hasPlatformPermission(auth.user.id, "courses.publish");
+      if (!canPublish) {
+        return NextResponse.json(
+          { error: "Access denied. You lack required permission: courses.publish." },
+          { status: 403 }
+        );
+      }
     }
 
     const updated = await prisma.course.update({
@@ -97,21 +114,20 @@ export async function PUT(
       data: {
         title: title !== undefined ? title.trim() : existing.title,
         slug: finalSlug,
-        description: description !== undefined ? description?.trim() || null : existing.description,
-        category: category !== undefined ? category?.trim() || null : existing.category,
-        tags: tags !== undefined ? tags?.trim() || null : existing.tags,
-        thumbnailUrl: thumbnailUrl !== undefined ? thumbnailUrl?.trim() || null : existing.thumbnailUrl,
-        status: status || existing.status,
-        sortOrder: typeof sortOrder === "number" ? sortOrder : existing.sortOrder,
-        priceMinor: typeof priceMinor === "number" ? Math.max(0, priceMinor) : existing.priceMinor,
+        description: description !== undefined ? (description?.trim() || null) : existing.description,
+        category: category !== undefined ? (category?.trim() || null) : existing.category,
+        tags: tags !== undefined ? (tags?.trim() || null) : existing.tags,
+        thumbnailUrl: thumbnailUrl !== undefined ? (thumbnailUrl?.trim() || null) : existing.thumbnailUrl,
+        status: status !== undefined ? status : existing.status,
+        priceMinor: priceMinor !== undefined ? (Number(priceMinor) || 0) : existing.priceMinor,
         pricePKRMinor:
-          pricePKRMinor === null
+          pricePKRMinor === 0 || pricePKRMinor === null
             ? null
             : typeof pricePKRMinor === "number" && pricePKRMinor > 0
             ? Math.round(pricePKRMinor)
             : existing.pricePKRMinor,
         priceINRMinor:
-          priceINRMinor === null
+          priceINRMinor === 0 || priceINRMinor === null
             ? null
             : typeof priceINRMinor === "number" && priceINRMinor > 0
             ? Math.round(priceINRMinor)
@@ -136,9 +152,9 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("courses.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;

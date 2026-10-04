@@ -43,6 +43,7 @@ import {
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SlaPolicyModal } from "@/components/admin/SlaPolicyModal";
 import { TeamArchiveModal } from "@/components/admin/TeamArchiveModal";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 import { formatMoney } from "@/lib/payments/regional";
 
 interface Ticket {
@@ -193,6 +194,7 @@ interface StaffUser {
 }
 
 export default function AdminSupportPage() {
+  const { hasPermission } = useAdminPermissions();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [staffMembers, setStaffMembers] = useState<StaffUser[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -1374,14 +1376,20 @@ export default function AdminSupportPage() {
                       <strong>Regional Pricing Request:</strong> Verify regional credentials on user profile.
                     </span>
                   </div>
-                  <a
-                    href={`/admin/users/${selectedTicket.user?.id}?tab=region-pricing`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white font-medium text-xs rounded-lg transition-colors shrink-0"
-                  >
-                    Manage Region ↗
-                  </a>
+                  {hasPermission("student.region.manage") ? (
+                    <a
+                      href={`/admin/users/${selectedTicket.user?.id}?tab=region-pricing`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white font-medium text-xs rounded-lg transition-colors shrink-0"
+                    >
+                      Manage Region ↗
+                    </a>
+                  ) : (
+                    <span className="px-2 py-0.5 bg-zinc-800 text-zinc-400 font-mono text-[10px] rounded border border-zinc-700 shrink-0">
+                      Region Edit Restricted
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -1776,15 +1784,19 @@ export default function AdminSupportPage() {
                 {/* Manage Region Deep Link Button */}
                 <div className="pt-2 border-t border-zinc-800/60 flex items-center justify-between">
                   <span className="text-[10px] text-zinc-500 font-mono">Authoritative Region</span>
-                  <a
-                    href={`/admin/users/${selectedTicket.user?.id}?tab=region-pricing`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-lg text-xs font-semibold transition-colors"
-                  >
-                    <Globe className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Manage Region ↗</span>
-                  </a>
+                  {hasPermission("student.region.manage") ? (
+                    <a
+                      href={`/admin/users/${selectedTicket.user?.id}?tab=region-pricing`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-lg text-xs font-semibold transition-colors"
+                    >
+                      <Globe className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Manage Region ↗</span>
+                    </a>
+                  ) : (
+                    <span className="text-[10px] text-zinc-500 italic">Locked</span>
+                  )}
                 </div>
               </div>
 
@@ -2422,14 +2434,18 @@ export default function AdminSupportPage() {
                       <Globe className="w-4 h-4 text-cyan-400" />
                       <span>Regional Wallet & Financial State</span>
                     </div>
-                    <a
-                      href={`/admin/users/${student360Data.id}?tab=region-pricing`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[10px] text-amber-400 hover:text-amber-300 font-semibold"
-                    >
-                      Manage Region ↗
-                    </a>
+                    {hasPermission("student.region.manage") ? (
+                      <a
+                        href={`/admin/users/${student360Data.id}?tab=region-pricing`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[10px] text-amber-400 hover:text-amber-300 font-semibold"
+                      >
+                        Manage Region ↗
+                      </a>
+                    ) : (
+                      <span className="text-[10px] text-zinc-600">Locked</span>
+                    )}
                   </div>
                   <div className="grid grid-cols-2 gap-3 pt-1">
                     <div>

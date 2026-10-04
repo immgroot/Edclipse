@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { createAuditLog } from "@/lib/auth-server";
+import { requireStaffPermission } from "@/lib/permissions/service";
 import {
   getUserWalletBalance,
   getUserWalletTransactions,
@@ -12,9 +13,9 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("wallet.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id: userId } = await params;
@@ -46,9 +47,9 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("wallet.adjust");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id: userId } = await params;
@@ -105,7 +106,7 @@ export async function POST(
         source: "ADMIN_ADJUSTMENT",
         description: cleanReason,
         referenceId: cleanRef,
-        createdByAdminId: admin.id,
+        createdByAdminId: auth.user.id,
       });
     } else {
       // DEBIT
@@ -119,7 +120,7 @@ export async function POST(
           source: "ADMIN_ADJUSTMENT",
           description: cleanReason,
           referenceId: cleanRef,
-          createdByAdminId: admin.id,
+          createdByAdminId: auth.user.id,
         });
       } catch (debitErr: any) {
         return NextResponse.json(
@@ -134,7 +135,7 @@ export async function POST(
     await createAuditLog({
       action: "ADMIN_WALLET_ADJUSTMENT",
       userId,
-      adminId: admin.id,
+      adminId: auth.user.id,
       metadata: {
         action,
         amountMinor: cleanAmount,

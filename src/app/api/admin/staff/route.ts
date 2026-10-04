@@ -81,7 +81,7 @@ export async function GET(req: Request) {
 
       // Field-Level Privacy Redaction:
       // Only Super Admin or authorized manager can see IP addresses
-      const canViewSensitiveSecurity = isSuperAdmin(auth.user.role) || (await hasPlatformPermission(auth.user.id, "security.view"));
+      const canViewSensitiveSecurity = isTruePlatformOwner(auth.user) || (await hasPlatformPermission(auth.user.id, "security.view"));
 
       const sanitizedSessions = targetUser.sessions.map((s) => ({
         id: s.id,
@@ -388,7 +388,7 @@ export async function PATCH(req: Request) {
     // ACTION: SUSPEND
     if (action === "SUSPEND") {
       const permAuth = await requireStaffPermission("staff.suspend");
-      if (!permAuth.authorized && !isSuperAdmin(auth.user.role)) {
+      if (!permAuth.authorized) {
         return NextResponse.json({ error: "Unauthorized to suspend staff members." }, { status: 403 });
       }
 
@@ -434,7 +434,7 @@ export async function PATCH(req: Request) {
     // ACTION: RESTORE
     if (action === "RESTORE") {
       const permAuth = await requireStaffPermission("staff.restore");
-      if (!permAuth.authorized && !isSuperAdmin(auth.user.role)) {
+      if (!permAuth.authorized) {
         return NextResponse.json({ error: "Unauthorized to restore staff members." }, { status: 403 });
       }
 
@@ -572,7 +572,7 @@ export async function PATCH(req: Request) {
 
     // ACTION: TOGGLE_BREAK_GLASS_ELIGIBILITY
     if (action === "TOGGLE_BREAK_GLASS_ELIGIBILITY") {
-      if (!isSuperAdmin(auth.user.role)) {
+      if (!isTruePlatformOwner(auth.user)) {
         return NextResponse.json({ error: "Only the Platform Owner can manage emergency break-glass eligibility." }, { status: 403 });
       }
       const { eligible } = body;
@@ -649,7 +649,7 @@ export async function PATCH(req: Request) {
 
     // ACTION: TRANSFER_BRANCH
     if (action === "TRANSFER_BRANCH" && branchCode && roleCode) {
-      if (!isSuperAdmin(auth.user.role)) {
+      if (!isTruePlatformOwner(auth.user)) {
         return NextResponse.json({ error: "Branch transfers require Platform Owner authority." }, { status: 403 });
       }
 
@@ -756,7 +756,7 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const auth = await requireStaffPermission("staff.remove");
-    if (!auth.authorized && !isSuperAdmin(auth.user.role)) {
+    if (!auth.authorized) {
       return NextResponse.json({ error: "Unauthorized to remove staff members." }, { status: 403 });
     }
 

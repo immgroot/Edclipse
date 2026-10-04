@@ -99,7 +99,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
   const [availability, setAvailability] = useState<string>("AVAILABLE");
   const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false);
 
-  const isSuperAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
+  const isSuperAdmin = Boolean(effectivePermissions?.isSuperAdmin ?? (user?.role === "SUPER_ADMIN" || user?.role === "FOUNDER"));
 
   useEffect(() => {
     // Load preview role from session storage if set
@@ -150,7 +150,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
 
   // Effective role and permissions for preview or active session
   const activeRole = previewRole || effectivePermissions?.role || user?.role || null;
-  const isSuper = !previewRole && (effectivePermissions?.isSuperAdmin ?? (user?.role === "SUPER_ADMIN" || user?.role === "FOUNDER" || user?.role === "ADMIN"));
+  const isSuper = !previewRole && (effectivePermissions?.isSuperAdmin ?? (user?.role === "SUPER_ADMIN" || user?.role === "FOUNDER"));
 
   // Build effective permissions object
   let permissionsMap: Record<string, boolean> = { ...(effectivePermissions?.permissions || {}) };

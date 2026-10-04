@@ -3,12 +3,20 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { formatMoney } from "@/lib/payments/regional";
+import { getEffectivePermissions } from "@/lib/permissions/service";
 
 export async function GET() {
   const session = await getSession();
   if (!session || !isPlatformStaffRole(session.role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const effective = await getEffectivePermissions(session.userId);
+  const canViewFinancials = Boolean(
+    effective.isSuperAdmin ||
+    effective.permissions["payments.view"] ||
+    effective.permissions["orders.view"]
+  );
 
   try {
     const startOfMonth = new Date();
@@ -143,7 +151,7 @@ export async function GET() {
       revenueByCurrency[cur].count += 1;
     }
 
-    const monthlyRevenue = {
+    const monthlyRevenue = canViewFinancials ? {
       PKR: {
         amountMinor: revenueByCurrency.PKR.amountMinor,
         formatted: formatMoney({ amountMinor: revenueByCurrency.PKR.amountMinor, currency: "PKR" }),
@@ -159,7 +167,7 @@ export async function GET() {
         formatted: formatMoney({ amountMinor: revenueByCurrency.USD.amountMinor, currency: "USD" }),
         count: revenueByCurrency.USD.count,
       },
-    };
+    } : null;
 
     const operationalQueue = {
       pendingPayments: pendingPaymentsCount,

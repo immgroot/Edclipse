@@ -39,7 +39,7 @@ export function isPlatformStaffRole(role?: string | null): boolean {
 }
 
 export function isSuperAdmin(role?: string | null): boolean {
-  return role === "SUPER_ADMIN" || role === "FOUNDER" || role === "ADMIN";
+  return role === "SUPER_ADMIN" || role === "FOUNDER";
 }
 
 export interface SessionUser {

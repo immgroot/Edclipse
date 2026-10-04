@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth-server";
+import { requireStaffAnyPermission } from "@/lib/permissions/service";
 import { prisma } from "@/lib/db";
 import { resolveCourseAccess } from "@/lib/course-access-resolver";
 import { resolveItemPriceForRegion, normalizePricingRegion } from "@/lib/payments/regional";
@@ -7,9 +7,9 @@ import { resolveItemPriceForRegion, normalizePricingRegion } from "@/lib/payment
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  const { user, error } = await requireAdmin();
-  if (error || !user) {
-    return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["courses.view", "support.ticket.view", "analytics.view", "users.view"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {

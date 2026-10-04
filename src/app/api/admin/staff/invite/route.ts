@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffPermission, isTruePlatformOwner } from "@/lib/permissions/service";
 import { generateInvitationToken } from "@/lib/permissions/invitations";
 import { getInvitationUrl } from "@/lib/app-url";
 import { sendStaffInvitationEmail } from "@/lib/email";
-import { isSuperAdmin } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -154,7 +153,7 @@ export async function POST(req: Request) {
 
     // Branch and role validation
     const targetBranch = branchCode || "SUPPORT";
-    if (!isSuperAdmin(auth.user.role)) {
+    if (!isTruePlatformOwner(auth.user)) {
       const inviterUser = await prisma.user.findUnique({
         where: { id: auth.user.id },
         include: { staffBranch: true },

@@ -26,11 +26,13 @@ import {
   AlertCircle,
   Check,
   RefreshCw,
+  Lock,
 } from "lucide-react";
 import { DragDropList, DragHandle } from "@/components/admin/DragDropList";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 import { VideoProvider } from "@/lib/types";
 import { formatDuration, formatTime, parseTimeToSeconds } from "@/lib/utils";
 import { uploadToBunnyTus } from "@/lib/bunny-tus-client";
@@ -78,6 +80,7 @@ interface CourseOption {
 export default function AdminContentPage() {
   const searchParams = useSearchParams();
   const { success, error } = useToast();
+  const { hasPermission } = useAdminPermissions();
 
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
@@ -758,13 +761,15 @@ export default function AdminContentPage() {
             ))}
           </select>
 
-          <button
-            onClick={handleOpenAddSection}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/20 transition-all shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Section</span>
-          </button>
+          {hasPermission("courses.structure.manage") && (
+            <button
+              onClick={handleOpenAddSection}
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/20 transition-all shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Section</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -782,13 +787,15 @@ export default function AdminContentPage() {
           <p className="text-xs text-zinc-500 max-w-sm mx-auto">
             Click &quot;Add Section&quot; to begin building your curriculum.
           </p>
-          <button
-            onClick={handleOpenAddSection}
-            className="px-4 py-2 text-xs font-semibold text-zinc-950 bg-amber-500 hover:bg-amber-400 rounded-lg inline-flex items-center gap-1.5"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create First Section</span>
-          </button>
+          {hasPermission("courses.structure.manage") && (
+            <button
+              onClick={handleOpenAddSection}
+              className="px-4 py-2 text-xs font-semibold text-zinc-950 bg-amber-500 hover:bg-amber-400 rounded-lg inline-flex items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create First Section</span>
+            </button>
+          )}
         </div>
       ) : (
         /* Drag-and-drop Sortable Sections List */
@@ -850,29 +857,35 @@ export default function AdminContentPage() {
 
                   {/* Section Actions */}
                   <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => handleOpenAddLecture(section.id)}
-                      className="px-2.5 py-1 text-xs font-medium text-amber-300 bg-amber-950/40 border border-amber-600/30 hover:bg-amber-950/70 rounded-lg transition-colors flex items-center gap-1"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Add Lecture</span>
-                    </button>
+                    {hasPermission("courses.lecture.manage") && (
+                      <button
+                        onClick={() => handleOpenAddLecture(section.id)}
+                        className="px-2.5 py-1 text-xs font-medium text-amber-300 bg-amber-950/40 border border-amber-600/30 hover:bg-amber-950/70 rounded-lg transition-colors flex items-center gap-1"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Add Lecture</span>
+                      </button>
+                    )}
 
-                    <button
-                      onClick={() => handleOpenEditSection(section)}
-                      className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors"
-                      title="Edit Section Title"
-                    >
-                      <Edit className="w-4 h-4" />
-                    </button>
+                    {hasPermission("courses.structure.manage") && (
+                      <button
+                        onClick={() => handleOpenEditSection(section)}
+                        className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors"
+                        title="Edit Section Title"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                    )}
 
-                    <button
-                      onClick={() => setDeleteSectionTarget(section)}
-                      className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded-lg transition-colors"
-                      title="Delete Section"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {hasPermission("courses.structure.manage") && (
+                      <button
+                        onClick={() => setDeleteSectionTarget(section)}
+                        className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded-lg transition-colors"
+                        title="Delete Section"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -978,40 +991,48 @@ export default function AdminContentPage() {
                                 )}
                               </button>
 
-                              <button
-                                onClick={() => handleOpenEditLecture(lecture)}
-                                className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors"
-                                title="Edit Lecture"
-                              >
-                                <Edit className="w-3.5 h-3.5" />
-                              </button>
+                              {hasPermission("courses.lecture.manage") && (
+                                <button
+                                  onClick={() => handleOpenEditLecture(lecture)}
+                                  className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors"
+                                  title="Edit Lecture"
+                                >
+                                  <Edit className="w-3.5 h-3.5" />
+                                </button>
+                              )}
 
-                              <button
-                                onClick={() => {
-                                  setMoveLectureTarget(lecture);
-                                  setDestinationSectionId(section.id);
-                                }}
-                                className="p-1.5 text-zinc-400 hover:text-amber-300 hover:bg-zinc-800 rounded transition-colors"
-                                title="Move to another section"
-                              >
-                                <MoveRight className="w-3.5 h-3.5" />
-                              </button>
+                              {hasPermission("courses.structure.manage") && (
+                                <button
+                                  onClick={() => {
+                                    setMoveLectureTarget(lecture);
+                                    setDestinationSectionId(section.id);
+                                  }}
+                                  className="p-1.5 text-zinc-400 hover:text-amber-300 hover:bg-zinc-800 rounded transition-colors"
+                                  title="Move to another section"
+                                >
+                                  <MoveRight className="w-3.5 h-3.5" />
+                                </button>
+                              )}
 
-                              <button
-                                onClick={() => handleDuplicateLecture(lecture)}
-                                className="p-1.5 text-zinc-400 hover:text-violet-300 hover:bg-zinc-800 rounded transition-colors"
-                                title="Duplicate Lecture"
-                              >
-                                <Copy className="w-3.5 h-3.5" />
-                              </button>
+                              {hasPermission("courses.lecture.manage") && (
+                                <button
+                                  onClick={() => handleDuplicateLecture(lecture)}
+                                  className="p-1.5 text-zinc-400 hover:text-violet-300 hover:bg-zinc-800 rounded transition-colors"
+                                  title="Duplicate Lecture"
+                                >
+                                  <Copy className="w-3.5 h-3.5" />
+                                </button>
+                              )}
 
-                              <button
-                                onClick={() => setDeleteLectureTarget(lecture)}
-                                className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded transition-colors"
-                                title="Delete Lecture"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              {hasPermission("courses.lecture.manage") && (
+                                <button
+                                  onClick={() => setDeleteLectureTarget(lecture)}
+                                  className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded transition-colors"
+                                  title="Delete Lecture"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
                           </div>
                         )}

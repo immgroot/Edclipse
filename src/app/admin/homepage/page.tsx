@@ -26,6 +26,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 import {
   HomepageConfig,
   HeroSlide,
@@ -38,6 +39,8 @@ import {
 
 export default function AdminHomepageEditorPage() {
   const { success, error } = useToast();
+  const { hasPermission } = useAdminPermissions();
+  const canManage = hasPermission("homepage.manage");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [config, setConfig] = useState<HomepageConfig>(DEFAULT_HOMEPAGE_CONFIG);
@@ -95,6 +98,10 @@ export default function AdminHomepageEditorPage() {
   }, []);
 
   const handleSave = async () => {
+    if (!canManage) {
+      error("You lack permission to modify homepage configuration (homepage.manage required).");
+      return;
+    }
     setIsSaving(true);
     try {
       const res = await fetch("/api/admin/homepage", {
@@ -315,23 +322,25 @@ export default function AdminHomepageEditorPage() {
             <span>Live Preview</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </Link>
-          <button
-            onClick={handleSave}
-            disabled={isSaving}
-            className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-violet-600 hover:bg-violet-500 disabled:opacity-50 transition-colors flex items-center gap-1.5 cursor-pointer shadow-lg shadow-violet-600/25"
-          >
-            {isSaving ? (
-              <>
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>Saving...</span>
-              </>
-            ) : (
-              <>
-                <Save className="w-3.5 h-3.5" />
-                <span>Save Changes</span>
-              </>
-            )}
-          </button>
+          {canManage && (
+            <button
+              onClick={handleSave}
+              disabled={isSaving}
+              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-violet-600 hover:bg-violet-500 disabled:opacity-50 transition-colors flex items-center gap-1.5 cursor-pointer shadow-lg shadow-violet-600/25"
+            >
+              {isSaving ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-3.5 h-3.5" />
+                  <span>Save Changes</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
 
@@ -355,14 +364,16 @@ export default function AdminHomepageEditorPage() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setAddModuleModalOpen(true)}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-800/50 transition-colors flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Module</span>
-              </button>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => setAddModuleModalOpen(true)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-800/50 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Module</span>
+                </button>
+              )}
             </div>
 
             <div className="space-y-3 pt-1">

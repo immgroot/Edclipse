@@ -19,6 +19,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface AdminUserItem {
   id: string;
@@ -58,6 +59,7 @@ interface AdminUserItem {
 }
 
 export default function AdminUsersPage() {
+  const { can } = useAdminPermissions();
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -68,7 +70,6 @@ export default function AdminUsersPage() {
   const [newUserName, setNewUserName] = useState("");
   const [newUserEmail, setNewUserEmail] = useState("");
   const [newUserPassword, setNewUserPassword] = useState("");
-  const [newUserRole, setNewUserRole] = useState("STUDENT");
   const [newUserStatus, setNewUserStatus] = useState("ACTIVE");
   const [newUserMembershipDays, setNewUserMembershipDays] = useState(45);
   const [newUserAllowance, setNewUserAllowance] = useState(5);
@@ -149,7 +150,7 @@ export default function AdminUsersPage() {
           name: newUserName.trim(),
           email: newUserEmail.trim(),
           password: newUserPassword,
-          role: newUserRole,
+          role: "STUDENT",
           status: newUserStatus,
           membershipDays: Number(newUserMembershipDays) || 45,
           freeCourseAllowance: Number(newUserAllowance) || 5,
@@ -218,13 +219,15 @@ export default function AdminUsersPage() {
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-amber-400" : ""}`} />
           </button>
 
-          <button
-            onClick={() => setIsCreateModalOpen(true)}
-            className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>+ Add User</span>
-          </button>
+          {can("users.manage") && (
+            <button
+              onClick={() => setIsCreateModalOpen(true)}
+              className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>+ Add User</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -503,24 +506,28 @@ export default function AdminUsersPage() {
                         <div className="flex items-center justify-end gap-1.5">
                           {isPending && (
                             <>
-                              <button
-                                onClick={() => handleQuickStatusChange(u.id, "ACTIVE")}
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors cursor-pointer"
-                                title="Approve account & activate standard membership"
-                              >
-                                Approve
-                              </button>
-                              <button
-                                onClick={() => handleQuickStatusChange(u.id, "REJECTED")}
-                                className="px-2 py-1 bg-zinc-800 hover:bg-rose-900/60 text-zinc-400 hover:text-rose-300 rounded-lg text-xs transition-colors cursor-pointer"
-                                title="Reject account request"
-                              >
-                                Reject
-                              </button>
+                              {(can("users.approve") || can("users.manage")) && (
+                                <button
+                                  onClick={() => handleQuickStatusChange(u.id, "ACTIVE")}
+                                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+                                  title="Approve account & activate standard membership"
+                                >
+                                  Approve
+                                </button>
+                              )}
+                              {(can("users.reject") || can("users.manage")) && (
+                                <button
+                                  onClick={() => handleQuickStatusChange(u.id, "REJECTED")}
+                                  className="px-2 py-1 bg-zinc-800 hover:bg-rose-900/60 text-zinc-400 hover:text-rose-300 rounded-lg text-xs transition-colors cursor-pointer"
+                                  title="Reject account request"
+                                >
+                                  Reject
+                                </button>
+                              )}
                             </>
                           )}
 
-                          {isActive && (
+                          {isActive && (can("users.suspend") || can("users.manage")) && (
                             <button
                               onClick={() => handleQuickStatusChange(u.id, "SUSPENDED")}
                               className="px-2 py-1 text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 rounded-lg text-xs transition-colors cursor-pointer"
@@ -530,7 +537,7 @@ export default function AdminUsersPage() {
                             </button>
                           )}
 
-                          {isSuspended && (
+                          {isSuspended && (can("users.reactivate") || can("users.manage")) && (
                             <button
                               onClick={() => handleQuickStatusChange(u.id, "ACTIVE")}
                               className="px-2.5 py-1 bg-zinc-800 hover:bg-emerald-900/60 text-emerald-400 rounded-lg text-xs font-medium transition-colors cursor-pointer"
@@ -610,16 +617,11 @@ export default function AdminUsersPage() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-zinc-400 font-medium mb-1">
-                Role
+                Account Type
               </label>
-              <select
-                value={newUserRole}
-                onChange={(e) => setNewUserRole(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-zinc-100 transition-colors"
-              >
-                <option value="STUDENT">Student</option>
-                <option value="ADMIN">Administrator</option>
-              </select>
+              <div className="w-full bg-zinc-950/80 border border-zinc-800 rounded-xl px-3 py-2 text-zinc-300 font-medium">
+                Student (Learner)
+              </div>
             </div>
 
             <div>

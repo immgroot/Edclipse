@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { createAuditLog } from "@/lib/auth-server";
+import { requireStaffPermission } from "@/lib/permissions/service";
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("payments.void");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;
@@ -56,7 +57,7 @@ export async function POST(
           status: "VOIDED",
           voidReason: cleanReason,
           voidedAt: now,
-          voidedByAdminId: admin.id,
+          voidedByAdminId: auth.user.id,
         },
       });
 
@@ -78,7 +79,7 @@ export async function POST(
             referenceId: payment.id,
             paymentId: payment.id,
             description: `Void Reversal: Payment #${payment.id.slice(-6)} voided (${cleanReason})`,
-            createdByAdminId: admin.id,
+            createdByAdminId: auth.user.id,
           },
         });
 
@@ -140,7 +141,7 @@ export async function POST(
     await createAuditLog({
       action: "ADMIN_PAYMENT_VOIDED",
       userId: payment.userId,
-      adminId: admin.id,
+      adminId: auth.user.id,
       courseId: payment.courseId,
       metadata: {
         paymentId: payment.id,

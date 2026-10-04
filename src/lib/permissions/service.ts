@@ -1046,6 +1046,47 @@ export async function requireStaffPermission(permission: string) {
 }
 
 /**
+ * Server-side guard requiring at least one of the specified platform permissions.
+ */
+export async function requireStaffAnyPermission(permissions: string[]) {
+  const { user, error } = await requireAuthenticatedUser();
+  if (!user || error) {
+    return {
+      authorized: false as const,
+      error: "Unauthorized. Please sign in.",
+      status: 401,
+      user: null as any,
+    };
+  }
+
+  if (user.status !== "ACTIVE") {
+    return {
+      authorized: false as const,
+      error: "Account is inactive or pending administrator approval.",
+      status: 403,
+      user,
+    };
+  }
+
+  const effective = await getEffectivePermissions(user.id);
+  const hasAny = permissions.some((perm) => {
+    const canonical = PERMISSION_ALIASES[perm] || perm;
+    return Boolean(effective.permissions[canonical] ?? effective.permissions[perm]);
+  });
+
+  if (!hasAny) {
+    return {
+      authorized: false as const,
+      error: `Access denied. You lack the required permissions (${permissions.join(", ")}).`,
+      status: 403,
+      user,
+    };
+  }
+
+  return { authorized: true as const, user };
+}
+
+/**
  * Server-side guard requiring Super Admin authority.
  */
 export async function requireSuperAdmin() {

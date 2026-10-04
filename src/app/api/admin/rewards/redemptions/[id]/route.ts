@@ -1,7 +1,6 @@
-import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { requireStaffPermission } from "@/lib/permissions/service";
 import { createAuditLog } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
@@ -10,9 +9,9 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("subscriptions.manage");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;
@@ -38,14 +37,14 @@ export async function POST(
         data: {
           status: "FULFILLED",
           fulfilledAt: now,
-          fulfilledByAdminId: session.userId,
+          fulfilledByAdminId: auth.user.id,
           adminNotes: adminNotes ? String(adminNotes).trim() : redemption.adminNotes,
         },
       });
 
       await createAuditLog({
         action: "ADMIN_FULFILL_REDEMPTION",
-        userId: session.userId,
+        userId: auth.user.id,
         metadata: {
           redemptionId: updated.id,
           studentId: redemption.userId,
@@ -106,7 +105,7 @@ export async function POST(
 
       await createAuditLog({
         action: "ADMIN_CANCEL_AND_REFUND_REDEMPTION",
-        userId: session.userId,
+        userId: auth.user.id,
         metadata: {
           redemptionId: result.id,
           studentId: redemption.userId,

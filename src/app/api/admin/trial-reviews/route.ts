@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { createAuditLog } from "@/lib/auth-server";
+import { requireStaffAnyPermission } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
@@ -9,9 +10,9 @@ export const dynamic = "force-dynamic";
  * Fetches users pending security verification for trial access.
  */
 export async function GET() {
-  const { user, error } = await requireAdmin();
-  if (error || !user) {
-    return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["users.view", "student.view"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -79,9 +80,9 @@ export async function GET() {
  * Resolves a trial review decision: APPROVE, BLOCK, or RESET.
  */
 export async function POST(req: Request) {
-  const { user, error } = await requireAdmin();
-  if (error || !user) {
-    return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["users.manage", "users.approve"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -114,7 +115,7 @@ export async function POST(req: Request) {
 
       await createAuditLog({
         action: "TRIAL_REVIEW_APPROVED",
-        adminId: user.id,
+        adminId: auth.user.id,
         userId,
         metadata: { reason: reason || "Manual admin approval" },
       });
@@ -135,7 +136,7 @@ export async function POST(req: Request) {
 
       await createAuditLog({
         action: "TRIAL_REVIEW_BLOCKED",
-        adminId: user.id,
+        adminId: auth.user.id,
         userId,
         metadata: { reason: reason || "Confirmed duplicate / abusive trial account" },
       });
@@ -162,7 +163,7 @@ export async function POST(req: Request) {
 
       await createAuditLog({
         action: "TRIAL_RESET",
-        adminId: user.id,
+        adminId: auth.user.id,
         userId,
         metadata: { reason: reason || "Admin reset user trial quota" },
       });

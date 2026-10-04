@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { createAuditLog } from "@/lib/auth-server";
+import { requireStaffPermission } from "@/lib/permissions/service";
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffPermission("payments.void");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;
@@ -38,7 +39,7 @@ export async function POST(
       data: {
         isBinned: true,
         binnedAt: new Date(),
-        binnedByAdminId: admin.id,
+        binnedByAdminId: auth.user.id,
         binReason: cleanReason,
         previousStatus: payment.status,
       },
@@ -47,7 +48,7 @@ export async function POST(
     await createAuditLog({
       action: "ADMIN_PAYMENT_BINNED",
       userId: payment.userId,
-      adminId: admin.id,
+      adminId: auth.user.id,
       metadata: {
         paymentId: payment.id,
         orderNumber: payment.orderNumber,

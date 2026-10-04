@@ -33,12 +33,14 @@ import {
   Tablet,
   UserCheck,
   RotateCcw,
+  Lock,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatCountryName } from "@/lib/geoip-format";
 import { formatMoney } from "@/lib/payments/regional";
 import { formatTrialDuration } from "@/lib/site-settings";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface EnrollmentItem {
   id: string;
@@ -215,6 +217,7 @@ export default function AdminUserDetailPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const userId = params?.id as string;
+  const { hasPermission } = useAdminPermissions();
 
   const [activeTab, setActiveTab] = useState<UserAdminTab>("OVERVIEW");
 
@@ -1925,10 +1928,22 @@ export default function AdminUserDetailPage() {
             </div>
 
             {/* 5-Step Guided Region Change Wizard */}
-            <RegionChangeWizard
-              user={user}
-              onRegionUpdated={loadUserData}
-            />
+            {!hasPermission("student.region.manage") ? (
+              <div className="p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3 text-xs text-zinc-400">
+                <Lock className="w-5 h-5 text-amber-500 shrink-0" />
+                <div>
+                  <p className="font-semibold text-zinc-300">Region Modification Restricted</p>
+                  <p className="text-[11px] text-zinc-500">
+                    Modifying student pricing regions requires the <code className="text-violet-400 font-mono">student.region.manage</code> permission (Head Administrator or above).
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <RegionChangeWizard
+                user={user}
+                onRegionUpdated={loadUserData}
+              />
+            )}
 
             {/* Historical Regional Wallet Eras */}
             <div className="pt-6 border-t border-zinc-100 dark:border-zinc-800 space-y-4">
@@ -2183,42 +2198,19 @@ export default function AdminUserDetailPage() {
       {/* TAB 7: ADMIN ACTIONS */}
       {activeTab === "ADMIN_ACTIONS" && (
         <div className="space-y-6">
-          {/* Role Management Card */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
+          {/* Staff Roster Guidance Card */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-3">
             <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-              <UserCheck className="w-4 h-4 text-violet-500" />
-              <span>Platform Role Management</span>
+              <Shield className="w-4 h-4 text-violet-500" />
+              <span>Platform Access & Staff Roles</span>
             </h3>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
-              Assign or revoke administrative privileges. Platform Administrators receive universal content and control access.
+              Staff roles, branches, and granular permission overrides are governed authoritatively in the{" "}
+              <Link href="/admin/platform-team" className="text-violet-500 hover:text-violet-400 font-semibold underline underline-offset-2">
+                Staff &amp; Permissions
+              </Link>{" "}
+              control center. Learner accounts cannot be elevated to staff directly from student administration.
             </p>
-            {user.role === "SUPER_ADMIN" ? (
-              <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
-                <Shield className="w-4 h-4 text-amber-400 shrink-0" />
-                <span className="font-semibold">
-                  Sole Platform Owner (SUPER_ADMIN) — Immutable system role. This account cannot be demoted or deleted.
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-3 pt-1">
-                <select
-                  value={selectedRole}
-                  onChange={(e) => setSelectedRole(e.target.value)}
-                  className="max-w-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-semibold"
-                >
-                  <option value="STUDENT">STUDENT — Standard Student</option>
-                  <option value="ADMIN">ADMIN — Course & Content Manager</option>
-                  <option value="PLATFORM_ADMIN">PLATFORM_ADMIN — Executive Root Access</option>
-                </select>
-                <button
-                  onClick={() => handleRoleChange(selectedRole)}
-                  disabled={isUpdatingRole || selectedRole === user.role}
-                  className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-40"
-                >
-                  {isUpdatingRole ? "Saving..." : "Update Role"}
-                </button>
-              </div>
-            )}
           </div>
 
           {/* Danger Zone: Permanent Account Deletion */}
@@ -2247,6 +2239,11 @@ export default function AdminUserDetailPage() {
                 <div className="flex items-center gap-2 px-4 py-2.5 bg-zinc-800/80 text-zinc-400 text-xs font-semibold rounded-xl border border-zinc-700">
                   <Shield className="w-4 h-4 text-amber-400 shrink-0" />
                   <span>Platform Owner Protected — Cannot be deleted</span>
+                </div>
+              ) : !hasPermission("users.delete") ? (
+                <div className="flex items-center gap-2 px-4 py-2.5 bg-zinc-800/80 text-zinc-400 text-xs font-semibold rounded-xl border border-zinc-700">
+                  <Lock className="w-4 h-4 text-zinc-500 shrink-0" />
+                  <span>Requires Founder authority (users.delete)</span>
                 </div>
               ) : (
                 <button

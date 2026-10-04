@@ -20,6 +20,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface MembershipTier {
   id: string;
@@ -42,6 +43,7 @@ interface MembershipTier {
 }
 
 export default function AdminMembershipTiersPage() {
+  const { can } = useAdminPermissions();
   const [tiers, setTiers] = useState<MembershipTier[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -318,13 +320,15 @@ export default function AdminMembershipTiersPage() {
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-violet-400" : ""}`} />
           </button>
 
-          <button
-            onClick={handleOpenCreate}
-            className="px-4 py-2.5 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-violet-950/40 transition-all flex items-center gap-2 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>+ Add Plan Tier</span>
-          </button>
+          {can("subscriptions.manage") && (
+            <button
+              onClick={handleOpenCreate}
+              className="px-4 py-2.5 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-violet-950/40 transition-all flex items-center gap-2 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>+ Add Plan Tier</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -410,24 +414,26 @@ export default function AdminMembershipTiersPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 pt-4 border-t border-zinc-800">
-                <button
-                  type="button"
-                  onClick={() => handleOpenEdit(tier)}
-                  className="flex-1 py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Edit2 className="w-3.5 h-3.5 text-zinc-400" />
-                  <span>Edit Plan</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(tier)}
-                  className="p-2 rounded-lg bg-zinc-800 hover:bg-rose-950/40 text-zinc-400 hover:text-rose-400 border border-zinc-700 transition-colors cursor-pointer"
-                  title="Archive / Delete"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              {can("subscriptions.manage") && (
+                <div className="flex items-center gap-2 pt-4 border-t border-zinc-800">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEdit(tier)}
+                    className="flex-1 py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Edit2 className="w-3.5 h-3.5 text-zinc-400" />
+                    <span>Edit Plan</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(tier)}
+                    className="p-2 rounded-lg bg-zinc-800 hover:bg-rose-950/40 text-zinc-400 hover:text-rose-400 border border-zinc-700 transition-colors cursor-pointer"
+                    title="Archive / Delete"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -447,38 +453,40 @@ export default function AdminMembershipTiersPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                const newRow = {
-                  id: `custom_${Date.now()}`,
-                  featureName: "New Feature",
-                  freeTierValue: "—",
-                  tierValues: {},
-                };
-                setCustomComparisonRows([...customComparisonRows, newRow]);
-              }}
-              className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5 text-violet-400" />
-              <span>Add Feature Row</span>
-            </button>
+          {(can("subscriptions.manage") || can("settings.manage")) && (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  const newRow = {
+                    id: `custom_${Date.now()}`,
+                    featureName: "New Feature",
+                    freeTierValue: "—",
+                    tierValues: {},
+                  };
+                  setCustomComparisonRows([...customComparisonRows, newRow]);
+                }}
+                className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5 text-violet-400" />
+                <span>Add Feature Row</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={handleSaveComparison}
-              disabled={isSavingComparison}
-              className="px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer"
-            >
-              {isSavingComparison ? (
-                <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              ) : (
-                <Check className="w-3.5 h-3.5" />
-              )}
-              <span>Save Comparison Table</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={handleSaveComparison}
+                disabled={isSavingComparison}
+                className="px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer"
+              >
+                {isSavingComparison ? (
+                  <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <Check className="w-3.5 h-3.5" />
+                )}
+                <span>Save Comparison Table</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {comparisonNotice && (

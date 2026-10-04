@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { createAuditLog } from "@/lib/auth-server";
+import { requireStaffAnyPermission } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["wallet.adjust", "users.manage"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -44,15 +45,15 @@ export async function POST(req: Request) {
         pointsDelta: actualDelta,
         type: "ADMIN_ADJUSTMENT",
         source: "ADMIN_PANEL",
-        adminActorId: admin.id,
-        description: reason?.trim() || `Manual adjustment by ${admin.name || "Administrator"}`,
+        adminActorId: auth.user.id,
+        description: reason?.trim() || `Manual adjustment by ${auth.user.name || "Administrator"}`,
       },
     });
 
     await createAuditLog({
       action: "ADMIN_ADJUST_LOYALTY_POINTS",
       userId: targetUser.id,
-      adminId: admin.id,
+      adminId: auth.user.id,
       metadata: {
         pointsDelta: actualDelta,
         previousPoints: currentPoints,

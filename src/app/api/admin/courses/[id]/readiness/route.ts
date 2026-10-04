@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth-server";
+import { requireStaffPermission } from "@/lib/permissions/service";
 import { validateCourseReadiness } from "@/lib/admin/readiness-validator";
 
 export const dynamic = "force-dynamic";
@@ -8,9 +8,9 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user, error } = await requireAdmin();
-  if (error || !user) {
-    return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffPermission("courses.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireAdmin, createAuditLog } from "@/lib/auth-server";
+import { createAuditLog } from "@/lib/auth-server";
+import { requireStaffAnyPermission } from "@/lib/permissions/service";
 import { prisma } from "@/lib/db";
 import {
   getCustomComparisonRows,
@@ -11,9 +12,9 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { user, error } = await requireAdmin();
-  if (error || !user) {
-    return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["settings.view", "homepage.view", "courses.view"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -41,9 +42,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const { user, error } = await requireAdmin();
-  if (error || !user) {
-    return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["settings.manage", "homepage.manage"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
@@ -65,7 +66,7 @@ export async function POST(req: Request) {
       tierValues: typeof r.tierValues === "object" && r.tierValues ? r.tierValues : {},
     }));
 
-    const saved = await persistCustomComparisonRows(validatedRows, user.id);
+    const saved = await persistCustomComparisonRows(validatedRows, auth.user.id);
     if (!saved) {
       return NextResponse.json(
         { error: "Failed to persist comparison rows" },
@@ -75,7 +76,7 @@ export async function POST(req: Request) {
 
     await createAuditLog({
       action: "ADMIN_UPDATE_MEMBERSHIP_COMPARISON",
-      userId: user.id,
+      userId: auth.user.id,
       metadata: {
         rowCount: validatedRows.length,
         featureNames: validatedRows.map((r) => r.featureName),

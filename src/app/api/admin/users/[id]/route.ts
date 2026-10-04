@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import {
-  requireAdmin,
   createAuditLog,
   hashPassword,
   checkMembershipActive,
@@ -16,7 +15,12 @@ import {
 import { getLoginUrl } from "@/lib/app-url";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 import { formatMoney } from "@/lib/payments/regional";
-import { hasPlatformPermission, isTruePlatformOwner } from "@/lib/permissions/service";
+import {
+  hasPlatformPermission,
+  isTruePlatformOwner,
+  requireStaffPermission,
+  requireStaffAnyPermission,
+} from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +28,11 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffAnyPermission(["users.view", "student.view"]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+  const admin = auth.user;
 
   const { id } = await params;
 
@@ -233,13 +238,35 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user: admin, error } = await requireAdmin();
-  if (error || !admin) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  const auth = await requireStaffAnyPermission([
+    "users.manage",
+    "users.approve",
+    "users.reject",
+    "users.suspend",
+    "users.reactivate",
+    "student.region.manage",
+  ]);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+  const admin = auth.user;
 
   const { id } = await params;
   const body = await req.json();
+
+  // Reject staff role and privilege escalation modifications: Staff roles and attributes are managed exclusively via Staff & Permissions
+  if (
+    body.role !== undefined ||
+    body.staffRoleId !== undefined ||
+    body.staffBranchId !== undefined ||
+    body.staffStatus !== undefined
+  ) {
+    return NextResponse.json(
+      { error: "Staff roles and attributes must be managed exclusively via Staff & Permissions (/admin/platform-team)." },
+      { status: 400 }
+    );
+  }
+
   const {
     status,
     reason,
@@ -269,6 +296,41 @@ export async function PATCH(
         { status: 403 }
       );
     }
+
+    if (status === "ACTIVE" && (user.status === "PENDING" || user.status === "UNVERIFIED")) {
+      const canApprove = await hasPlatformPermission(admin.id, "users.approve");
+      if (!canApprove) {
+        return NextResponse.json(
+          { error: "Access denied. You lack required permission: users.approve." },
+          { status: 403 }
+        );
+      }
+    } else if (status === "ACTIVE" && (user.status === "SUSPENDED" || user.status === "REJECTED")) {
+      const canReactivate = await hasPlatformPermission(admin.id, "users.reactivate");
+      if (!canReactivate) {
+        return NextResponse.json(
+          { error: "Access denied. You lack required permission: users.reactivate." },
+          { status: 403 }
+        );
+      }
+    } else if (status === "SUSPENDED") {
+      const canSuspend = await hasPlatformPermission(admin.id, "users.suspend");
+      if (!canSuspend) {
+        return NextResponse.json(
+          { error: "Access denied. You lack required permission: users.suspend." },
+          { status: 403 }
+        );
+      }
+    } else if (status === "REJECTED") {
+      const canReject = await hasPlatformPermission(admin.id, "users.reject");
+      if (!canReject) {
+        return NextResponse.json(
+          { error: "Access denied. You lack required permission: users.reject." },
+          { status: 403 }
+        );
+      }
+    }
+
     updateData.status = status;
     actionsTaken.push(`STATUS_${status}`);
 
@@ -400,33 +462,14 @@ export async function PATCH(
     actionsTaken.push("SESSION_REVOKED");
   }
 
-  // Role update
-  if (body.role) {
-    if ((body.role === "SUPER_ADMIN" || body.role === "FOUNDER") && user.role !== body.role) {
+  // Password Reset Permission Check
+  if (resetPassword) {
+    const canReset = await hasPlatformPermission(admin.id, "users.reset_password");
+    if (!canReset) {
       return NextResponse.json(
-        { error: "Platform invariant: Exactly one Platform Owner is permitted. No user may be promoted to Owner." },
+        { error: "Access denied. You lack required permission: users.reset_password." },
         { status: 403 }
       );
-    }
-    if ((isTruePlatformOwner(user) || user.role === "SUPER_ADMIN" || user.role === "FOUNDER") && body.role !== user.role) {
-      return NextResponse.json(
-        { error: "Platform invariant: The platform owner cannot be demoted." },
-        { status: 403 }
-      );
-    }
-
-    if (["STUDENT", "ADMIN", "PLATFORM_ADMIN"].includes(body.role)) {
-      updateData.role = body.role;
-      actionsTaken.push(`ROLE_${body.role}`);
-
-      await prisma.accountAction.create({
-        data: {
-          userId: id,
-          action: "ROLE_CHANGED",
-          reason: `Role changed to ${body.role}`,
-          performedByAdminId: admin.id,
-        },
-      });
     }
   }
 
@@ -588,6 +631,14 @@ export async function PATCH(
 
   // 6. Pricing Region Update (strictly PK, IN, or GLOBAL)
   if (pricingRegion !== undefined) {
+    const canManageRegion = await hasPlatformPermission(admin.id, "student.region.manage");
+    if (!canManageRegion) {
+      return NextResponse.json(
+        { error: "Access denied. You lack required permission: student.region.manage." },
+        { status: 403 }
+      );
+    }
+
     const normalized = ["PK", "IN", "GLOBAL"].includes(String(pricingRegion).toUpperCase())
       ? String(pricingRegion).toUpperCase()
       : "GLOBAL";
@@ -861,14 +912,15 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // 1. Authenticate admin
-    const { user: admin, error } = await requireAdmin();
-    if (error || !admin) {
+    // 1. Authenticate admin with users.delete capability
+    const auth = await requireStaffPermission("users.delete");
+    if (!auth.authorized) {
       return NextResponse.json(
-        { error: "Unauthorized access. Administrator privileges required." },
-        { status: 401 }
+        { error: auth.error },
+        { status: auth.status }
       );
     }
+    const admin = auth.user;
 
     // 2. Rate limit
     const ip = getClientIp(req);
