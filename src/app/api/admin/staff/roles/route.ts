@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireStaffPermission, assertCanManageStaff } from "@/lib/permissions/service";
-import { OWNER_ONLY_PERMISSIONS, BRANCH_CEILINGS, DEFAULT_ROLE_PERMISSIONS } from "@/lib/permissions/registry";
+import {
+  OWNER_ONLY_PERMISSIONS,
+  BRANCH_CEILINGS,
+  DEFAULT_ROLE_PERMISSIONS,
+  DEFAULT_ROLE_PERMISSIONS_3_0,
+  STAFF_ROLES_3_0,
+} from "@/lib/permissions/registry";
 import { isSuperAdmin } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +54,7 @@ export async function GET(req: Request) {
       if (dbPerms.length > 0) {
         defaultsMap[r.code] = dbPerms;
       } else {
-        defaultsMap[r.code] = DEFAULT_ROLE_PERMISSIONS[r.code] || [];
+        defaultsMap[r.code] = (DEFAULT_ROLE_PERMISSIONS_3_0 as any)[r.code] || DEFAULT_ROLE_PERMISSIONS[r.code] || [];
       }
     }
 
@@ -252,9 +258,9 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Role not found." }, { status: 404 });
     }
 
-    // Security Invariant 5: System roles and Super Admin cannot be archived or have structural hierarchy broken
-    if (role.code === "SUPER_ADMIN") {
-      return NextResponse.json({ error: "Super Admin role cannot be modified or archived." }, { status: 403 });
+    // Security Invariant 5: System roles and Super Admin / Founder cannot be archived or have structural hierarchy broken
+    if (role.code === "SUPER_ADMIN" || role.code === "FOUNDER") {
+      return NextResponse.json({ error: "Platform Founder/Owner role is protected and cannot be modified or archived." }, { status: 403 });
     }
 
     // Action: ARCHIVE
@@ -347,17 +353,23 @@ export async function PATCH(req: Request) {
 
       // Update default permissions if passed
       if (Array.isArray(defaultPermissions)) {
-        let branchCeiling: string[] = [];
-        try {
-          branchCeiling = JSON.parse(role.branch.ceilingJson);
-        } catch {
-          branchCeiling = BRANCH_CEILINGS[role.branch.code] || [];
-        }
-        const ceilingSet = new Set(branchCeiling);
+        const isCanonical = (STAFF_ROLES_3_0 as readonly string[]).includes(role.code);
+        let validPerms: string[] = [];
 
-        const validPerms = defaultPermissions.filter(
-          (p) => !OWNER_ONLY_PERMISSIONS.includes(p) && ceilingSet.has(p)
-        );
+        if (isCanonical) {
+          validPerms = defaultPermissions.filter((p) => !OWNER_ONLY_PERMISSIONS.includes(p));
+        } else {
+          let branchCeiling: string[] = [];
+          try {
+            branchCeiling = JSON.parse(role.branch.ceilingJson);
+          } catch {
+            branchCeiling = BRANCH_CEILINGS[role.branch.code] || [];
+          }
+          const ceilingSet = new Set(branchCeiling);
+          validPerms = defaultPermissions.filter(
+            (p) => !OWNER_ONLY_PERMISSIONS.includes(p) && ceilingSet.has(p)
+          );
+        }
 
         await tx.rolePermission.deleteMany({ where: { role: roleCode } });
         if (validPerms.length > 0) {

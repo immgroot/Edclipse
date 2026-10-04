@@ -7,8 +7,12 @@ export async function GET() {
   try {
     const superAdmin = await prisma.user.findFirst({
       where: {
-        role: "SUPER_ADMIN",
         superAdminClaimedAt: { not: null },
+        OR: [
+          { role: "SUPER_ADMIN" },
+          { role: "FOUNDER" },
+          { staffRole: { code: "FOUNDER" } },
+        ],
       },
       select: {
         id: true,
@@ -27,7 +31,7 @@ export async function GET() {
 
     const pendingAdmin = await prisma.user.findFirst({
       where: {
-        role: { in: ["ADMIN", "SUPER_ADMIN"] },
+        role: { in: ["ADMIN", "SUPER_ADMIN", "FOUNDER"] },
       },
       select: {
         id: true,

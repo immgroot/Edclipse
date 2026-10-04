@@ -5,6 +5,7 @@ import {
   assertCanManageStaff,
   getEffectivePermissions,
   hasPlatformPermission,
+  isTruePlatformOwner,
 } from "@/lib/permissions/service";
 import { DEFAULT_ROLE_PERMISSIONS, BRANCH_CEILINGS } from "@/lib/permissions/registry";
 import { isSuperAdmin, isPlatformStaffRole } from "@/lib/types";
@@ -172,6 +173,13 @@ export async function GET(req: Request) {
         {
           role: {
             in: [
+              "FOUNDER",
+              "CO_FOUNDER",
+              "HEAD_ADMINISTRATOR",
+              "ADMINISTRATOR",
+              "HEAD_MODERATOR",
+              "MODERATOR",
+              "SUPPORT",
               "SUPER_ADMIN",
               "ADMIN",
               "PLATFORM_ADMIN",
@@ -325,7 +333,7 @@ export async function GET(req: Request) {
       success: true,
       staff: staffMembers,
       currentUserId: auth.user.id,
-      isSuperAdmin: isSuperAdmin(auth.user.role),
+      isSuperAdmin: isTruePlatformOwner(auth.user) || isSuperAdmin(auth.user.role),
     });
   } catch (err: any) {
     console.error("[Get Staff Error]:", err);
@@ -463,8 +471,8 @@ export async function PATCH(req: Request) {
 
     // ACTION: CHANGE_ROLE
     if (action === "CHANGE_ROLE" && roleCode) {
-      if (roleCode === "SUPER_ADMIN") {
-        return NextResponse.json({ error: "Cannot assign SUPER_ADMIN role. Only one Owner exists." }, { status: 403 });
+      if (roleCode === "SUPER_ADMIN" || roleCode === "FOUNDER" || roleCode === "ADMIN") {
+        return NextResponse.json({ error: "Cannot assign Founder role. Only one Founder exists." }, { status: 403 });
       }
 
       const targetRole = await prisma.staffRole.findUnique({
@@ -779,9 +787,9 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Staff member not found" }, { status: 404 });
     }
 
-    // Owner protection
-    if (targetUser.role === "SUPER_ADMIN" || targetUser.role === "ADMIN") {
-      return NextResponse.json({ error: "The Platform Owner cannot be removed from staff." }, { status: 403 });
+    // Owner protection: only the unique single Platform Owner / Founder is immutable
+    if (isTruePlatformOwner(targetUser)) {
+      return NextResponse.json({ error: "The Platform Owner / Founder cannot be removed from staff." }, { status: 403 });
     }
 
     const openTicketsCount = await prisma.supportConversation.count({

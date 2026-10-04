@@ -13,6 +13,8 @@ import {
   PERMISSION_CATEGORIES,
   OWNER_ONLY_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS,
+  DEFAULT_ROLE_PERMISSIONS_3_0,
+  STAFF_ROLES_3_0,
   BRANCH_CEILINGS,
 } from "@/lib/permissions/registry";
 
@@ -304,46 +306,58 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Target staff user not found" }, { status: 404 });
       }
 
-      if (targetUser.role === "SUPER_ADMIN") {
+      if (targetUser.role === "SUPER_ADMIN" || targetUser.role === "ADMIN" || targetUser.staffRole?.code === "FOUNDER") {
         return NextResponse.json(
-          { error: "Super Admin already possesses absolute platform authority and cannot have individual overrides." },
+          { error: "Platform Founder/Owner already possesses complete protected authority and cannot have individual overrides." },
           { status: 400 }
         );
       }
 
-      // STRICT BRANCH CEILING CHECK FOR ALLOW OVERRIDES:
-      // An individual override can NEVER grant a permission outside the user's branch ceiling!
-      if (effect === "ALLOW") {
-        let branchCode = targetUser.staffBranch?.code;
-        if (!branchCode) {
-          const r = targetUser.staffRole?.code || targetUser.role;
-          if (r.startsWith("PLATFORM")) branchCode = "PLATFORM";
-          else if (r.startsWith("BILLING") || r === "PAYMENTS_SPECIALIST") branchCode = "BILLING";
-          else if (r.startsWith("SUPPORT") || r === "SENIOR_SUPPORT_AGENT") branchCode = "SUPPORT";
-          else branchCode = "PLATFORM";
-        }
+      if (OWNER_ONLY_PERMISSIONS.includes(permissionKey)) {
+        return NextResponse.json(
+          { error: "Protected Founder-only permissions cannot be granted to staff members." },
+          { status: 403 }
+        );
+      }
 
-        let ceilingAllowed = false;
-        if (targetUser.staffBranch?.ceilingJson) {
-          try {
-            const parsed = JSON.parse(targetUser.staffBranch.ceilingJson);
-            if (Array.isArray(parsed)) {
-              ceilingAllowed = parsed.includes(permissionKey);
+      // STRICT CEILING CHECK FOR ALLOW OVERRIDES:
+      // For canonical 3.0 roles, all 66 non-owner permissions are eligible.
+      // For legacy non-canonical roles, enforce legacy branch ceiling as defense-in-depth.
+      if (effect === "ALLOW") {
+        const isCanonical = targetUser.staffRole?.code && (STAFF_ROLES_3_0 as readonly string[]).includes(targetUser.staffRole.code);
+
+        if (!isCanonical) {
+          let branchCode = targetUser.staffBranch?.code;
+          if (!branchCode) {
+            const r = targetUser.staffRole?.code || targetUser.role;
+            if (r.startsWith("PLATFORM")) branchCode = "PLATFORM";
+            else if (r.startsWith("BILLING") || r === "PAYMENTS_SPECIALIST") branchCode = "BILLING";
+            else if (r.startsWith("SUPPORT") || r === "SENIOR_SUPPORT_AGENT") branchCode = "SUPPORT";
+            else branchCode = "PLATFORM";
+          }
+
+          let ceilingAllowed = false;
+          if (targetUser.staffBranch?.ceilingJson) {
+            try {
+              const parsed = JSON.parse(targetUser.staffBranch.ceilingJson);
+              if (Array.isArray(parsed)) {
+                ceilingAllowed = parsed.includes(permissionKey);
+              }
+            } catch {
+              ceilingAllowed = (BRANCH_CEILINGS[branchCode] || []).includes(permissionKey);
             }
-          } catch {
+          } else {
             ceilingAllowed = (BRANCH_CEILINGS[branchCode] || []).includes(permissionKey);
           }
-        } else {
-          ceilingAllowed = (BRANCH_CEILINGS[branchCode] || []).includes(permissionKey);
-        }
 
-        if (!ceilingAllowed) {
-          return NextResponse.json(
-            {
-              error: `Permission "${permissionKey}" cannot be granted because it exceeds the ${branchCode} branch ceiling.`,
-            },
-            { status: 400 }
-          );
+          if (!ceilingAllowed) {
+            return NextResponse.json(
+              {
+                error: `Permission "${permissionKey}" cannot be granted because it exceeds the ${branchCode} branch ceiling.`,
+              },
+              { status: 400 }
+            );
+          }
         }
       }
 

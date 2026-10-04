@@ -13,7 +13,6 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Check settings.view permission
   const canView = isSuperAdmin(session.role) || (await hasPlatformPermission(session.userId, "settings.view"));
   if (!canView) {
     return NextResponse.json({ error: "Forbidden: insufficient permissions." }, { status: 403 });
@@ -71,7 +70,6 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Check settings.manage permission
   const canManage = isSuperAdmin(session.role) || (await hasPlatformPermission(session.userId, "settings.manage"));
   if (!canManage) {
     return NextResponse.json({ error: "Forbidden: insufficient permissions to manage settings." }, { status: 403 });

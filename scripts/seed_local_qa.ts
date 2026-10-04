@@ -36,6 +36,7 @@ async function seedLocalQA() {
       mustChangePassword: false,
       emailVerifiedAt: new Date(),
       mfaEnabled: false,
+      superAdminClaimedAt: new Date(),
     },
     create: {
       email: "admin@edclipse.local",
@@ -46,6 +47,7 @@ async function seedLocalQA() {
       mustChangePassword: false,
       emailVerifiedAt: new Date(),
       mfaEnabled: false,
+      superAdminClaimedAt: new Date(),
       pricingRegion: "GLOBAL",
       walletCurrency: "USD",
     },

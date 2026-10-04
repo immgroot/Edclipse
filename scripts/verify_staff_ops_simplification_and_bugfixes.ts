@@ -67,7 +67,7 @@ async function runAllVerifications() {
 
   // Create or get Super Admin (Owner)
   let owner = await prisma.user.findFirst({
-    where: { role: "SUPER_ADMIN" },
+    where: { OR: [{ role: "FOUNDER" }, { role: "SUPER_ADMIN" }] },
   });
   if (!owner) {
     owner = await prisma.user.create({

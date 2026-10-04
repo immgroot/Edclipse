@@ -3,48 +3,19 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { isPlatformStaffRole } from "@/lib/types";
 import { getEffectivePermissions } from "@/lib/permissions/service";
+import { ADMIN_NAV_REGISTRY, isNavItemAuthorized } from "@/lib/permissions/navigation";
 
 export const dynamic = "force-dynamic";
-
-interface NavItem {
-  id: string;
-  title: string;
-  category: string;
-  href: string;
-  requiredPermission?: string;
-}
-
-const ALL_ADMIN_NAV: NavItem[] = [
-  { id: "nav-dash", title: "Dashboard Overview", category: "Navigation", href: "/admin" },
-  { id: "nav-progress", title: "Student Progress & Analytics", category: "Navigation", href: "/admin/progress", requiredPermission: "users.view" },
-  { id: "nav-support", title: "Support Desk & Inquiries", category: "Navigation", href: "/admin/support", requiredPermission: "support.view" },
-  { id: "nav-users", title: "Users & Access Directory", category: "Navigation", href: "/admin/users", requiredPermission: "users.view" },
-  { id: "nav-team", title: "Staff & Permissions (RBAC)", category: "Navigation", href: "/admin/platform-team", requiredPermission: "staff.view" },
-  { id: "nav-audit", title: "Audit Log & Compliance", category: "Navigation", href: "/admin/audit", requiredPermission: "users.view" },
-  { id: "nav-courses", title: "Course Curriculum Builder", category: "Navigation", href: "/admin/courses", requiredPermission: "courses.view" },
-  { id: "nav-content", title: "Curriculum Content Library", category: "Navigation", href: "/admin/content", requiredPermission: "courses.view" },
-  { id: "nav-tracks", title: "Specialized Learning Tracks", category: "Navigation", href: "/admin/tracks", requiredPermission: "courses.view" },
-  { id: "nav-homepage", title: "Homepage Layout Editor", category: "Navigation", href: "/admin/homepage", requiredPermission: "courses.manage" },
-  { id: "nav-faq", title: "Help Center & FAQ Editor", category: "Navigation", href: "/admin/faq", requiredPermission: "courses.manage" },
-  { id: "nav-tiers", title: "Membership Tiers & Pricing", category: "Navigation", href: "/admin/membership-tiers", requiredPermission: "settings.manage" },
-  { id: "nav-matrix", title: "Course Access Matrix", category: "Navigation", href: "/admin/access-matrix", requiredPermission: "settings.manage" },
-  { id: "nav-payments", title: "Orders & Financial Payments", category: "Navigation", href: "/admin/payments", requiredPermission: "payments.view" },
-  { id: "nav-offers", title: "Offers & Promotional Codes", category: "Navigation", href: "/admin/offers", requiredPermission: "payments.view" },
-  { id: "nav-rewards", title: "Loyalty & Rewards Program", category: "Navigation", href: "/admin/rewards", requiredPermission: "payments.view" },
-  { id: "nav-trial", title: "Trial Security & Verification Queue", category: "Navigation", href: "/admin/trial-reviews", requiredPermission: "users.view" },
-  { id: "nav-features", title: "System Feature Toggles", category: "Navigation", href: "/admin/features", requiredPermission: "settings.manage" },
-  { id: "nav-health", title: "Platform System Health Center", category: "Navigation", href: "/admin/health", requiredPermission: "settings.manage" },
-  { id: "nav-settings", title: "Platform Settings & Config", category: "Navigation", href: "/admin/settings", requiredPermission: "settings.manage" },
-];
 
 export async function GET(req: NextRequest) {
   try {
     const session = await getSession();
-    if (!session || !session.userId || !isPlatformStaffRole(session.role)) {
+    const userId = session?.userId;
+    if (!session || !userId || !isPlatformStaffRole(session.role)) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
     }
 
-    const effective = await getEffectivePermissions(session.userId);
+    const effective = await getEffectivePermissions(userId);
     const hasPerm = (p?: string) => {
       if (!p) return true;
       if (effective.isSuperAdmin) return true;
@@ -54,18 +25,31 @@ export async function GET(req: NextRequest) {
     const q = (req.nextUrl.searchParams.get("q") || "").trim();
     const cleanQ = q.replace(/^#+/, "").trim();
 
-    // 1. Navigation items (Permission-filtered)
-    const permittedNav = ALL_ADMIN_NAV.filter((item) => hasPerm(item.requiredPermission));
+    // 1. Navigation items (Unified with ADMIN_NAV_REGISTRY, omitting HIDDEN)
+    const permittedNav = ADMIN_NAV_REGISTRY.filter((item) => isNavItemAuthorized(item, effective));
     const matchedNav = q
-      ? permittedNav.filter((item) =>
-          item.title.toLowerCase().includes(q.toLowerCase()) ||
-          item.href.toLowerCase().includes(q.toLowerCase())
-        )
-      : permittedNav.slice(0, 8);
+      ? permittedNav
+          .filter((item) =>
+            item.label.toLowerCase().includes(q.toLowerCase()) ||
+            item.href.toLowerCase().includes(q.toLowerCase()) ||
+            (item.description && item.description.toLowerCase().includes(q.toLowerCase()))
+          )
+          .map((item) => ({
+            id: item.id,
+            title: item.label,
+            category: item.section,
+            href: item.href,
+          }))
+      : permittedNav.slice(0, 8).map((item) => ({
+          id: item.id,
+          title: item.label,
+          category: item.section,
+          href: item.href,
+        }));
 
     // 2. Tickets (if permitted)
     let tickets: any[] = [];
-    if (hasPerm("support.view") && cleanQ) {
+    if ((hasPerm("support.ticket.view") || hasPerm("support.view")) && cleanQ) {
       const dbTickets = await prisma.supportConversation.findMany({
         where: {
           OR: [
@@ -95,7 +79,7 @@ export async function GET(req: NextRequest) {
 
     // 3. Students (if permitted)
     let students: any[] = [];
-    if (hasPerm("users.view") && q && q.length >= 2) {
+    if ((hasPerm("users.view") || hasPerm("student.view")) && q && q.length >= 2) {
       const dbStudents = await prisma.user.findMany({
         where: {
           role: "STUDENT",

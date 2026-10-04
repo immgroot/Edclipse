@@ -19,8 +19,12 @@ export async function POST(req: Request) {
     // 1. Check if Super Admin has already been claimed
     const existingSuperAdmin = await prisma.user.findFirst({
       where: {
-        role: "SUPER_ADMIN",
         superAdminClaimedAt: { not: null },
+        OR: [
+          { role: "SUPER_ADMIN" },
+          { role: "FOUNDER" },
+          { staffRole: { code: "FOUNDER" } },
+        ],
       },
     });
 
@@ -33,7 +37,7 @@ export async function POST(req: Request) {
 
     const adminUser = await prisma.user.findFirst({
       where: {
-        role: { in: ["ADMIN", "SUPER_ADMIN"] },
+        role: { in: ["ADMIN", "SUPER_ADMIN", "FOUNDER"] },
       },
       orderBy: { createdAt: "asc" },
     });

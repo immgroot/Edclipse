@@ -25,6 +25,7 @@ import {
   UserX,
   AlertCircle,
   Info,
+  Search,
 } from "lucide-react";
 import { PERMISSION_REGISTRY, OWNER_ONLY_PERMISSIONS } from "@/lib/permissions/registry";
 import { FRIENDLY_PERMISSION_CATEGORIES } from "@/lib/permissions/friendly-sections";
@@ -50,8 +51,9 @@ export function Staff360Drawer({
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<any | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "profile" | "permissions" | "teams" | "temporary" | "sessions" | "activity"
-  >("profile");
+    "overview" | "access" | "security" | "activity" | "danger"
+  >("overview");
+  const [permSearch, setPermSearch] = useState("");
 
   const [extendingGrantId, setExtendingGrantId] = useState<string | null>(null);
   const [togglingEligibility, setTogglingEligibility] = useState(false);
@@ -354,30 +356,24 @@ export function Staff360Drawer({
           </div>
         )}
 
-        {/* Navigation Tabs (6 Easy-To-Read Sections) */}
+        {/* Navigation Tabs (5 Clean Sections) */}
         <div className="flex items-center space-x-1 border-b border-zinc-800 px-6 pt-2 overflow-x-auto text-xs scrollbar-none">
           {[
-            { id: "profile", label: "Profile & Branch", icon: User },
+            { id: "overview", label: "Overview", icon: User },
             {
-              id: "permissions",
-              label: "Roles & Permissions",
+              id: "access",
+              label: "Access & Permissions",
               icon: Shield,
               count: data?.overrides?.length > 0 ? `${data.overrides.length} Overrides` : undefined,
             },
-            { id: "teams", label: "Operational Teams", icon: Users, count: data?.teams?.length },
             {
-              id: "temporary",
-              label: "Temporary Access & Coverage",
-              icon: Clock,
-              count: data?.temporaryGrants?.length,
-            },
-            {
-              id: "sessions",
-              label: "Active Sessions & Security",
+              id: "security",
+              label: "Security & Sessions",
               icon: Laptop,
               count: data?.activeSessionsCount,
             },
-            { id: "activity", label: "Activity Timeline", icon: Calendar },
+            { id: "activity", label: "Activity", icon: Calendar },
+            { id: "danger", label: "Danger Zone", icon: AlertTriangle },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -387,11 +383,13 @@ export function Staff360Drawer({
                 onClick={() => setActiveTab(tab.id as any)}
                 className={`flex items-center space-x-1.5 px-3 py-2.5 border-b-2 font-medium whitespace-nowrap transition cursor-pointer ${
                   isActive
-                    ? "border-violet-500 text-violet-300 font-semibold"
+                    ? tab.id === "danger"
+                      ? "border-rose-500 text-rose-300 font-semibold"
+                      : "border-violet-500 text-violet-300 font-semibold"
                     : "border-transparent text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? "text-violet-400" : "text-zinc-500"}`} />
+                <Icon className={`w-3.5 h-3.5 ${isActive ? (tab.id === "danger" ? "text-rose-400" : "text-violet-400") : "text-zinc-500"}`} />
                 <span>{tab.label}</span>
                 {tab.count !== undefined && (
                   <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-violet-950 text-violet-300 border border-violet-800/40 font-mono">
@@ -414,17 +412,17 @@ export function Staff360Drawer({
 
           {!loading && data && (
             <>
-              {/* SECTION 1: PROFILE & BRANCH */}
-              {activeTab === "profile" && (
+              {/* SECTION 1: PROFILE & OVERVIEW */}
+              {activeTab === "overview" && (
                 <div className="space-y-4 text-xs">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="p-3.5 bg-zinc-900/60 rounded-xl border border-zinc-800">
                       <span className="text-zinc-500 block mb-1">Administrative Branch</span>
                       <span className="font-semibold text-white text-sm">
-                        {data.staffBranch?.name || "None Assigned"}
+                        {data.staffBranch?.name || "Platform Operations"}
                       </span>
                       <div className="text-[10px] text-zinc-400 font-mono mt-0.5">
-                        Branch Code: {data.staffBranch?.code || "N/A"}
+                        Branch Code: {data.staffBranch?.code || "PLATFORM"}
                       </div>
                     </div>
                     <div className="p-3.5 bg-zinc-900/60 rounded-xl border border-zinc-800">
@@ -437,37 +435,6 @@ export function Staff360Drawer({
                       </div>
                     </div>
                   </div>
-
-                  {/* Emergency Access Eligibility */}
-                  {isSuperAdmin && data.role !== "SUPER_ADMIN" && (
-                    <div className="p-4 bg-rose-950/20 rounded-xl border border-rose-900/30 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <span className="font-semibold text-rose-300 flex items-center gap-1.5">
-                            <Flame className="w-4 h-4 text-rose-400" /> Emergency Break-Glass Access
-                          </span>
-                          <p className="text-[11px] text-zinc-400 mt-0.5">
-                            Allows short-lived emergency override access with mandatory audit justification.
-                          </p>
-                        </div>
-                        <button
-                          onClick={handleToggleBreakGlassEligibility}
-                          disabled={togglingEligibility}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                            data.isBreakGlassEligible
-                              ? "bg-rose-900/40 text-rose-200 border border-rose-700/50 hover:bg-rose-900/60"
-                              : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
-                          }`}
-                        >
-                          {togglingEligibility
-                            ? "Updating..."
-                            : data.isBreakGlassEligible
-                            ? "Revoke Eligibility"
-                            : "Grant Eligibility"}
-                        </button>
-                      </div>
-                    </div>
-                  )}
 
                   {/* Account Metadata */}
                   <div className="p-4 bg-zinc-900/40 rounded-xl border border-zinc-800 text-[11px] text-zinc-400 grid grid-cols-2 gap-3 font-mono">
@@ -494,7 +461,7 @@ export function Staff360Drawer({
               )}
 
               {/* SECTION 2: ROLES & PERMISSIONS */}
-              {activeTab === "permissions" && (
+              {activeTab === "access" && (
                 <div className="space-y-4 text-xs">
                   {/* Pipeline Header */}
                   <div className="p-3.5 bg-violet-950/20 border border-violet-900/30 rounded-xl flex items-center justify-between text-xs">
@@ -503,7 +470,7 @@ export function Staff360Drawer({
                         What this person can do ({effectiveSet.size} permissions granted)
                       </span>
                       <span className="text-[11px] text-zinc-400">
-                        Based on {data.staffRole?.name || data.role} defaults within {data.staffBranch?.name || "Branch"} limit.
+                        Based on {data.staffRole?.name || data.role} defaults with personal overrides.
                       </span>
                     </div>
                     {data.overrides?.length > 0 && isSuperAdmin && (
@@ -517,6 +484,18 @@ export function Staff360Drawer({
                     )}
                   </div>
 
+                  {/* Search Bar */}
+                  <div className="relative w-full">
+                    <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={permSearch}
+                      onChange={(e) => setPermSearch(e.target.value)}
+                      placeholder="Search permissions by name, description, or key..."
+                      className="w-full pl-9 pr-4 py-2 bg-zinc-900/90 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                    />
+                  </div>
+
                   {/* Overrides Table grouped by friendly categories */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
@@ -524,19 +503,31 @@ export function Staff360Drawer({
                         Personal Permission Overrides
                       </h4>
                       <span className="text-[10px] text-zinc-400">
-                        3-state: Default / Allow / Deny
+                        3-state: Role Default / Allow / Deny
                       </span>
                     </div>
 
                     <div className="divide-y divide-zinc-800/60 border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
                       {FRIENDLY_PERMISSION_CATEGORIES.filter((c) => c.id !== "owner_only").map((cat) => {
+                        const filteredIds = cat.permissionIds.filter((pId) => {
+                          if (!permSearch.trim()) return true;
+                          const p = PERMISSION_REGISTRY.find((perm) => perm.id === pId);
+                          if (!p) return false;
+                          const q = permSearch.toLowerCase().trim();
+                          return (
+                            p.label.toLowerCase().includes(q) ||
+                            p.description.toLowerCase().includes(q) ||
+                            p.id.toLowerCase().includes(q)
+                          );
+                        });
+                        if (filteredIds.length === 0) return null;
                         return (
                           <div key={cat.id} className="p-3 space-y-2">
                             <span className="text-[11px] font-bold text-zinc-300 uppercase font-mono tracking-wider block">
                               {cat.name}
                             </span>
                             <div className="space-y-1.5">
-                              {cat.permissionIds.map((pId) => {
+                              {filteredIds.map((pId) => {
                                 const perm = PERMISSION_REGISTRY.find((p) => p.id === pId);
                                 if (!perm) return null;
 
@@ -637,57 +628,85 @@ export function Staff360Drawer({
                 </div>
               )}
 
-              {/* SECTION 3: OPERATIONAL TEAMS */}
-              {activeTab === "teams" && (
-                <div className="space-y-4 text-xs">
-                  <div className="p-3.5 bg-zinc-900/60 rounded-xl border border-zinc-800 flex items-start gap-2.5">
-                    <Info className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
-                    <p className="text-[11px] text-zinc-400 leading-relaxed">
-                      Operational teams are used to route support tickets and distribute operational tasks.{" "}
-                      <strong className="text-zinc-200">
-                        Team membership never grants additional security permissions.
-                      </strong>
-                    </p>
-                  </div>
+              {/* SECTION 3: SECURITY & SESSIONS */}
+              {activeTab === "security" && (
+                <div className="space-y-5 text-xs">
+                  {/* Logged-In Devices & Sessions */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="font-bold text-white text-xs">Logged-In Devices & Sessions</h4>
+                        <p className="text-[11px] text-zinc-400 mt-0.5">
+                          Active staff browser sessions across desktop and mobile devices.
+                        </p>
+                      </div>
+                      <span className="text-xs font-mono text-zinc-400">
+                        {data.sessions?.length || 0} active
+                      </span>
+                    </div>
 
-                  <div className="space-y-2">
-                    {data.teams && data.teams.length > 0 ? (
-                      data.teams.map((tm: any) => (
-                        <div
-                          key={tm.id}
-                          className="flex items-center justify-between p-3 rounded-xl bg-zinc-900/60 border border-zinc-800"
-                        >
-                          <div>
-                            <div className="font-semibold text-white text-xs">{tm.name}</div>
-                            <div className="text-[10px] text-zinc-400 font-mono mt-0.5">{tm.code}</div>
+                    {data.sessions && data.sessions.length > 0 ? (
+                      <div className="space-y-2">
+                        {data.sessions.map((s: any) => (
+                          <div
+                            key={s.id}
+                            className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 flex items-center justify-between gap-3"
+                          >
+                            <div>
+                              <div className="font-semibold text-zinc-200">
+                                {s.browserFamily || "Browser"} on {s.osFamily || "Desktop"}
+                              </div>
+                              <div className="text-[10px] font-mono text-zinc-400 mt-0.5">
+                                IP: {s.ipAddress}
+                              </div>
+                            </div>
+                            <div className="text-right text-[10px] text-zinc-500 font-mono">
+                              Last active: {new Date(s.lastSeenAt).toLocaleString()}
+                            </div>
                           </div>
-                          {tm.isPrimary ? (
-                            <span className="px-2.5 py-1 rounded-full bg-violet-950 text-violet-300 border border-violet-800/40 text-[10px] font-mono font-bold">
-                              PRIMARY TEAM
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-zinc-500 font-mono">Secondary Member</span>
-                          )}
-                        </div>
-                      ))
+                        ))}
+                      </div>
                     ) : (
-                      <div className="p-8 text-center text-zinc-500 italic bg-zinc-900/30 rounded-xl border border-zinc-800">
-                        No team assignments. Operational tickets will not be auto-routed to this staff member.
+                      <div className="p-6 text-center text-zinc-500 italic bg-zinc-900/30 rounded-xl border border-zinc-800">
+                        No active sessions found.
                       </div>
                     )}
                   </div>
-                </div>
-              )}
 
-              {/* SECTION 4: TEMPORARY ACCESS & COVERAGE */}
-              {activeTab === "temporary" && (
-                <div className="space-y-4 text-xs">
-                  <div className="p-3.5 bg-amber-950/20 border border-amber-900/30 text-amber-300/90 rounded-xl text-[11px] leading-relaxed">
-                    Temporary authorizations automatically expire. Supervisors can extend active grants by up to 24 hours (capped at 72h max).
-                  </div>
+                  {/* Emergency Access Eligibility */}
+                  {isSuperAdmin && data.role !== "SUPER_ADMIN" && data.role !== "FOUNDER" && (
+                    <div className="p-4 bg-rose-950/20 rounded-xl border border-rose-900/30 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className="font-semibold text-rose-300 flex items-center gap-1.5">
+                            <Flame className="w-4 h-4 text-rose-400" /> Emergency Break-Glass Access
+                          </span>
+                          <p className="text-[11px] text-zinc-400 mt-0.5">
+                            Allows short-lived emergency override access with mandatory audit justification.
+                          </p>
+                        </div>
+                        <button
+                          onClick={handleToggleBreakGlassEligibility}
+                          disabled={togglingEligibility}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                            data.isBreakGlassEligible
+                              ? "bg-rose-900/40 text-rose-200 border border-rose-700/50 hover:bg-rose-900/60"
+                              : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                          }`}
+                        >
+                          {togglingEligibility
+                            ? "Updating..."
+                            : data.isBreakGlassEligible
+                            ? "Revoke Eligibility"
+                            : "Grant Eligibility"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
-                  <div>
-                    <h4 className="font-bold text-white text-xs mb-2">Active Temporary Grants</h4>
+                  {/* Active Temporary Grants */}
+                  <div className="space-y-2">
+                    <h4 className="font-bold text-white text-xs">Active Temporary Grants</h4>
                     {data.temporaryGrants && data.temporaryGrants.length > 0 ? (
                       <div className="space-y-2">
                         {data.temporaryGrants.map((tg: any) => {
@@ -719,82 +738,15 @@ export function Staff360Drawer({
                         })}
                       </div>
                     ) : (
-                      <div className="p-6 text-center text-zinc-500 italic bg-zinc-900/30 rounded-xl border border-zinc-800">
+                      <div className="p-4 text-center text-zinc-500 italic bg-zinc-900/30 rounded-xl border border-zinc-800">
                         No active temporary permission grants.
                       </div>
                     )}
                   </div>
-
-                  <div>
-                    <h4 className="font-bold text-white text-xs mb-2">Temporary Coverage Delegations</h4>
-                    {data.delegationsSent && data.delegationsSent.length > 0 ? (
-                      <div className="space-y-2">
-                        {data.delegationsSent.map((d: any) => (
-                          <div key={d.id} className="p-3 bg-zinc-900/60 rounded-xl border border-zinc-800">
-                            <div className="flex items-center justify-between">
-                              <span className="font-semibold text-white">
-                                Covered by: {d.delegate?.name || d.delegate?.email}
-                              </span>
-                              <span className="text-[10px] font-mono text-zinc-400">
-                                Until: {new Date(d.expiresAt).toLocaleString()}
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-zinc-400 mt-1">{d.reason}</div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-zinc-500 italic text-[11px]">No active coverage delegations.</p>
-                    )}
-                  </div>
                 </div>
               )}
 
-              {/* SECTION 5: ACTIVE SESSIONS & SECURITY */}
-              {activeTab === "sessions" && (
-                <div className="space-y-4 text-xs">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="font-bold text-white text-xs">Logged-In Devices & Sessions</h4>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">
-                        Active staff browser sessions across desktop and mobile devices.
-                      </p>
-                    </div>
-                    <span className="text-xs font-mono text-zinc-400">
-                      {data.sessions?.length || 0} active
-                    </span>
-                  </div>
-
-                  {data.sessions && data.sessions.length > 0 ? (
-                    <div className="space-y-2">
-                      {data.sessions.map((s: any) => (
-                        <div
-                          key={s.id}
-                          className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 flex items-center justify-between gap-3"
-                        >
-                          <div>
-                            <div className="font-semibold text-zinc-200">
-                              {s.browserFamily || "Browser"} on {s.osFamily || "Desktop"}
-                            </div>
-                            <div className="text-[10px] font-mono text-zinc-400 mt-0.5">
-                              IP: {s.ipAddress}
-                            </div>
-                          </div>
-                          <div className="text-right text-[10px] text-zinc-500 font-mono">
-                            Last active: {new Date(s.lastSeenAt).toLocaleString()}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="p-6 text-center text-zinc-500 italic bg-zinc-900/30 rounded-xl border border-zinc-800">
-                      No active sessions found.
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* SECTION 6: ACTIVITY TIMELINE */}
+              {/* SECTION 4: ACTIVITY TIMELINE */}
               {activeTab === "activity" && (
                 <div className="space-y-3 text-xs">
                   <p className="text-zinc-400 text-[11px]">
@@ -827,6 +779,113 @@ export function Staff360Drawer({
                       No recent activity recorded.
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* SECTION 5: DANGER ZONE */}
+              {activeTab === "danger" && (
+                <div className="space-y-5 text-xs">
+                  {/* Suspend / Restore Access Card */}
+                  <div className="p-4 bg-zinc-900/60 rounded-xl border border-zinc-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="font-bold text-white text-xs">Account Operational Status</h4>
+                        <p className="text-[11px] text-zinc-400 mt-0.5">
+                          {data.staffStatus === "SUSPENDED"
+                            ? "Staff member is currently suspended from administrative operations."
+                            : "Staff member has active operational access."}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold ${
+                          data.staffStatus === "SUSPENDED"
+                            ? "bg-amber-950 text-amber-300 border border-amber-800/40"
+                            : "bg-emerald-950 text-emerald-300 border border-emerald-800/40"
+                        }`}
+                      >
+                        {data.staffStatus}
+                      </span>
+                    </div>
+
+                    {isSuperAdmin && data.role !== "FOUNDER" && data.role !== "SUPER_ADMIN" && (
+                      <button
+                        type="button"
+                        onClick={handleToggleSuspend}
+                        disabled={isSuspending}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                          data.staffStatus === "SUSPENDED"
+                            ? "bg-emerald-950 text-emerald-300 border border-emerald-800 hover:bg-emerald-900/50"
+                            : "bg-amber-950 text-amber-300 border border-amber-800 hover:bg-amber-900/50"
+                        }`}
+                      >
+                        {data.staffStatus === "SUSPENDED" ? (
+                          <>
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Restore Operational Access</span>
+                          </>
+                        ) : (
+                          <>
+                            <Ban className="w-3.5 h-3.5" />
+                            <span>Suspend Operational Access</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Safe Staff Removal Protocol Card */}
+                  <div className="p-4 bg-rose-950/20 rounded-xl border border-rose-900/40 space-y-3">
+                    <div>
+                      <h4 className="font-bold text-rose-300 text-xs flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 text-rose-400" /> Safe Staff Removal Protocol
+                      </h4>
+                      <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">
+                        Safely offboards this person from staff operations while preserving their personal student account, enrolled courses, learning progress, certificates, and wallet balance.
+                      </p>
+                    </div>
+
+                    <div className="p-3 bg-zinc-950/60 rounded-lg border border-zinc-800/80 space-y-1.5 text-[11px] text-zinc-400">
+                      <div className="text-zinc-300 font-semibold text-[10px] uppercase tracking-wider">
+                        Protected Invariants:
+                      </div>
+                      <div className="flex items-center gap-2 text-emerald-400">
+                        <Check className="w-3.5 h-3.5 shrink-0" />
+                        <span>Student account remains active</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-emerald-400">
+                        <Check className="w-3.5 h-3.5 shrink-0" />
+                        <span>Enrolled courses and lecture completion preserved</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-emerald-400">
+                        <Check className="w-3.5 h-3.5 shrink-0" />
+                        <span>Wallet balance and financial ledgers preserved</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-rose-400">
+                        <Ban className="w-3.5 h-3.5 shrink-0" />
+                        <span>All staff roles, overrides, and permissions revoked</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-rose-400">
+                        <Ban className="w-3.5 h-3.5 shrink-0" />
+                        <span>All active staff sessions immediately invalidated</span>
+                      </div>
+                    </div>
+
+                    {isSuperAdmin &&
+                      (data.role === "FOUNDER" || data.role === "SUPER_ADMIN" ? (
+                        <div className="p-2.5 bg-zinc-900/60 rounded-lg border border-zinc-800 text-[11px] text-zinc-500 italic">
+                          Founder & Owner role is protected and cannot be removed.
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setIsRemoveModalOpen(true)}
+                          className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white transition-all flex items-center gap-1.5 shadow-lg shadow-rose-950/40 cursor-pointer"
+                        >
+                          <UserX className="w-4 h-4" />
+                          <span>Remove from Staff Team</span>
+                        </button>
+                      ))}
+                  </div>
                 </div>
               )}
             </>

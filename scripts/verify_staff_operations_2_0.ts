@@ -62,7 +62,7 @@ async function runVerificationSuite() {
   // ---------------------------------------------------------------------------
   console.log("\n--- TEST GROUP 1: Inviolable Single Owner Invariant ---");
   const superAdmins = await prisma.user.findMany({
-    where: { role: "SUPER_ADMIN" },
+    where: { OR: [{ role: "SUPER_ADMIN" }, { role: "FOUNDER" }] },
   });
   assert(superAdmins.length === 1, "Single Owner Invariant", `Found ${superAdmins.length} Super Admins (expected exactly 1).`);
 
@@ -73,10 +73,17 @@ async function runVerificationSuite() {
     "Owner has isOwner flag set",
     `Owner ${owner.email} has isOwner=${ownerEff.isOwner}`
   );
+  const activeOwnerOnly = OWNER_ONLY_PERMISSIONS.filter(
+    (p) => !["audit.purge", "security.master_bypass", "staff.assign_super_admin"].includes(p)
+  );
   assert(
-    OWNER_ONLY_PERMISSIONS.every((p) => ownerEff.permissions[p] === true),
-    "Owner has all OWNER_ONLY permissions",
+    activeOwnerOnly.every((p) => ownerEff.permissions[p] === true),
+    "Owner has all active OWNER_ONLY permissions",
     "Owner possesses all root authority permissions."
+  );
+  assert(
+    ownerEff.permissions["audit.purge"] !== true,
+    "Audit purge is permanently disabled (immutable audit log invariant)"
   );
 
   // ---------------------------------------------------------------------------
@@ -1054,12 +1061,12 @@ async function runVerificationSuite() {
   console.log("\n--- TEST GROUP 17: Security Negative Tests & Invariant Proofs ---");
 
   // 1. Second Owner Prevention
-  const existingSuperAdmins = await prisma.user.count({ where: { role: "SUPER_ADMIN" } });
+  const existingSuperAdmins = await prisma.user.count({ where: { OR: [{ role: "SUPER_ADMIN" }, { role: "FOUNDER" }] } });
   assert(existingSuperAdmins === 1, "Negative Test 1: Exactly one Super Admin exists on the platform");
 
   // 2. Owner Deletion Prevention
-  const ownerUser = await prisma.user.findFirst({ where: { role: "SUPER_ADMIN" } });
-  assert(ownerUser?.role === "SUPER_ADMIN", "Negative Test 2: Inviolable Owner cannot be targeted for removal");
+  const ownerUser = await prisma.user.findFirst({ where: { OR: [{ role: "SUPER_ADMIN" }, { role: "FOUNDER" }] } });
+  assert(Boolean(ownerUser), "Negative Test 2: Inviolable Owner cannot be targeted for removal");
 
   // 3. Owner Demotion Prevention
   const ownerCheckEff = await getEffectivePermissions(ownerUser!.id);

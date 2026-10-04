@@ -144,10 +144,10 @@ export async function POST(req: Request) {
 
     const normalizedEmail = email.toLowerCase().trim();
 
-    // Critical Requirement: SUPER_ADMIN cannot be invited
-    if (role === "SUPER_ADMIN") {
+    // Critical Requirement: SUPER_ADMIN, FOUNDER, or ADMIN cannot be invited
+    if (role === "SUPER_ADMIN" || role === "FOUNDER" || role === "ADMIN") {
       return NextResponse.json(
-        { error: "Cannot invite a Super Admin. Only one Owner exists." },
+        { error: "Cannot invite a Founder / Super Admin. Only one Owner exists." },
         { status: 400 }
       );
     }

@@ -16,7 +16,7 @@ import {
 import { getLoginUrl } from "@/lib/app-url";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 import { formatMoney } from "@/lib/payments/regional";
-import { hasPlatformPermission } from "@/lib/permissions/service";
+import { hasPlatformPermission, isTruePlatformOwner } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
@@ -263,6 +263,12 @@ export async function PATCH(
 
   // 1. Status Update (APPROVE, REJECT, SUSPEND, REACTIVATE)
   if (status && ["PENDING", "ACTIVE", "SUSPENDED", "REJECTED"].includes(status)) {
+    if ((status === "SUSPENDED" || status === "REJECTED") && (isTruePlatformOwner(user) || user.role === "SUPER_ADMIN" || user.role === "FOUNDER")) {
+      return NextResponse.json(
+        { error: "Platform invariant: The platform owner cannot be suspended or rejected." },
+        { status: 403 }
+      );
+    }
     updateData.status = status;
     actionsTaken.push(`STATUS_${status}`);
 
@@ -396,15 +402,15 @@ export async function PATCH(
 
   // Role update
   if (body.role) {
-    if (body.role === "SUPER_ADMIN" && user.role !== "SUPER_ADMIN") {
+    if ((body.role === "SUPER_ADMIN" || body.role === "FOUNDER") && user.role !== body.role) {
       return NextResponse.json(
-        { error: "Platform invariant: Exactly one SUPER_ADMIN is permitted. No user may be promoted to SUPER_ADMIN." },
+        { error: "Platform invariant: Exactly one Platform Owner is permitted. No user may be promoted to Owner." },
         { status: 403 }
       );
     }
-    if (user.role === "SUPER_ADMIN" && body.role !== "SUPER_ADMIN") {
+    if ((isTruePlatformOwner(user) || user.role === "SUPER_ADMIN" || user.role === "FOUNDER") && body.role !== user.role) {
       return NextResponse.json(
-        { error: "Platform invariant: The platform owner (SUPER_ADMIN) cannot be demoted." },
+        { error: "Platform invariant: The platform owner cannot be demoted." },
         { status: 403 }
       );
     }
@@ -887,17 +893,24 @@ export async function DELETE(
     // 4. Check user exists
     const targetUser = await prisma.user.findUnique({
       where: { id },
-      select: { id: true, email: true, name: true, role: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        superAdminClaimedAt: true,
+        staffRole: { select: { code: true } },
+      },
     });
 
     if (!targetUser) {
       return NextResponse.json({ error: "User not found." }, { status: 404 });
     }
 
-    // Protection: SUPER_ADMIN can never be deleted
-    if (targetUser.role === "SUPER_ADMIN") {
+    // Protection: Platform Owner / FOUNDER / SUPER_ADMIN can never be deleted
+    if (isTruePlatformOwner(targetUser) || targetUser.role === "SUPER_ADMIN" || targetUser.role === "FOUNDER") {
       return NextResponse.json(
-        { error: "Platform invariant: The platform owner (SUPER_ADMIN) cannot be deleted." },
+        { error: "Platform invariant: The platform owner cannot be deleted." },
         { status: 403 }
       );
     }

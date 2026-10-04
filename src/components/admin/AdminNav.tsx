@@ -32,15 +32,58 @@ import {
   AlertTriangle,
   UserCheck,
   ChevronDown,
+  Lock,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
+import {
+  AdminWorkspace,
+  getAuthorizedNavigation,
+  EvaluatedNavSection,
+  EvaluatedNavItem,
+} from "@/lib/permissions/navigation";
+import {
+  ROLE_METADATA_3_0,
+  DEFAULT_ROLE_PERMISSIONS_3_0,
+} from "@/lib/permissions/registry";
+
+const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  LayoutDashboard,
+  BarChart3,
+  BookOpen,
+  FolderTree,
+  Compass,
+  Eye,
+  HelpCircle,
+  CreditCard,
+  Layers,
+  Sliders,
+  Sparkles,
+  Gift,
+  Users,
+  ShieldAlert,
+  LifeBuoy,
+  History,
+  Activity,
+  Settings,
+};
 
 interface AdminNavProps {
   user: SessionUser | null;
+  effectivePermissions?: {
+    userId?: string;
+    isSuperAdmin: boolean;
+    isPlatformStaff: boolean;
+    permissions: Record<string, boolean>;
+    role: string | null;
+    branch?: string | null;
+    team?: string | null;
+    details?: Record<string, any>;
+    authorizedWorkspaces?: AdminWorkspace[];
+  } | null;
 }
 
-export function AdminNav({ user }: AdminNavProps) {
+export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -105,68 +148,39 @@ export function AdminNav({ user }: AdminNavProps) {
     }
   };
 
-  // Nav sections with branch tagging for Console Switcher
-  const navSections = [
-    {
-      title: "Overview",
-      branch: "ALL",
-      items: [
-        { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-        { href: "/admin/progress", label: "Student Progress", icon: BarChart3, branch: "PLATFORM" },
-      ],
-    },
-    {
-      title: "Learning Content",
-      branch: "PLATFORM",
-      items: [
-        { href: "/admin/courses", label: "Courses", icon: BookOpen, branch: "PLATFORM" },
-        { href: "/admin/content", label: "Curriculum Content", icon: FolderTree, branch: "PLATFORM" },
-        { href: "/admin/tracks", label: "Specialized Tracks", icon: Compass, branch: "PLATFORM" },
-        { href: "/admin/homepage", label: "Homepage Editor", icon: Eye, branch: "PLATFORM" },
-        { href: "/admin/faq", label: "FAQ / Help Center", icon: HelpCircle, branch: "PLATFORM" },
-      ],
-    },
-    {
-      title: "Commerce & Billing",
-      branch: "BILLING",
-      items: [
-        { href: "/admin/payments", label: "Orders & Payments", icon: CreditCard, branch: "BILLING" },
-        { href: "/admin/membership-tiers", label: "Membership Tiers", icon: Layers, branch: "BILLING" },
-        { href: "/admin/access-matrix", label: "Access Matrix", icon: Sliders, branch: "BILLING" },
-        { href: "/admin/offers", label: "Offers & Promos", icon: Sparkles, branch: "BILLING" },
-        { href: "/admin/rewards", label: "Rewards & Loyalty", icon: Gift, branch: "BILLING" },
-      ],
-    },
-    {
-      title: "Users & RBAC",
-      branch: "PLATFORM",
-      items: [
-        { href: "/admin/users", label: "Users & Accounts", icon: Users, branch: "PLATFORM" },
-        { href: "/admin/platform-team", label: "Staff & Permissions", icon: ShieldAlert, branch: "PLATFORM" },
-        { href: "/admin/trial-reviews", label: "Trial Security Queue", icon: ShieldAlert, branch: "PLATFORM" },
-        { href: "/admin/features", label: "Feature Controls", icon: Sliders, branch: "PLATFORM" },
-      ],
-    },
-    {
-      title: "Support Operations 2.0",
-      branch: "SUPPORT",
-      items: [
-        { href: "/admin/support", label: "Support Desk", icon: LifeBuoy, branch: "SUPPORT" },
-        { href: "/admin/audit", label: "Audit Log & History", icon: History, branch: "PLATFORM" },
-        { href: "/admin/health", label: "Platform Health Center", icon: Activity, branch: "PLATFORM" },
-        { href: "/admin/settings", label: "Platform Settings", icon: Settings, branch: "PLATFORM" },
-      ],
-    },
-  ];
+  // Effective role and permissions for preview or active session
+  const activeRole = previewRole || effectivePermissions?.role || user?.role || null;
+  const isSuper = !previewRole && (effectivePermissions?.isSuperAdmin ?? (user?.role === "SUPER_ADMIN" || user?.role === "FOUNDER" || user?.role === "ADMIN"));
 
-  // Filter sections by workspace if Owner selected a branch filter
-  const filteredSections = navSections
-    .map((sec) => {
-      if (workspace === "ALL") return sec;
-      const filteredItems = sec.items.filter((item) => item.branch === "ALL" || item.branch === workspace);
-      return { ...sec, items: filteredItems };
-    })
-    .filter((sec) => sec.items.length > 0);
+  // Build effective permissions object
+  let permissionsMap: Record<string, boolean> = { ...(effectivePermissions?.permissions || {}) };
+
+  // If previewing a role, populate default role permissions for the previewed role
+  if (previewRole && (DEFAULT_ROLE_PERMISSIONS_3_0 as any)[previewRole]) {
+    permissionsMap = {};
+    for (const perm of (DEFAULT_ROLE_PERMISSIONS_3_0 as any)[previewRole]) {
+      permissionsMap[perm] = true;
+    }
+  }
+
+  const effectiveObj = {
+    userId: effectivePermissions?.userId || user?.userId || "",
+    role: activeRole,
+    branch: effectivePermissions?.branch || null,
+    team: effectivePermissions?.team || null,
+    isSuperAdmin: isSuper || activeRole === "FOUNDER",
+    isPlatformStaff: effectivePermissions?.isPlatformStaff ?? true,
+    staffStatus: "ACTIVE",
+    permissions: permissionsMap,
+    details: effectivePermissions?.details || {},
+    evaluatedAt: new Date().toISOString(),
+  };
+
+  // Authorized workspaces
+  const authorizedWorkspaces = effectivePermissions?.authorizedWorkspaces || (isSuperAdmin ? ["ALL", "PLATFORM", "BILLING", "SUPPORT"] : ["ALL"]);
+
+  // Dynamically evaluated navigation sections (excludes HIDDEN items)
+  const navSections = getAuthorizedNavigation(effectiveObj as any, workspace as AdminWorkspace);
 
   return (
     <>
@@ -217,53 +231,61 @@ export function AdminNav({ user }: AdminNavProps) {
             )}
           </div>
 
-          {/* Owner Console Workspace Switcher */}
-          {isSuperAdmin && (
+          {/* Console Workspace Switcher (filtered by user authorization) */}
+          {authorizedWorkspaces.length > 1 && (
             <div className="flex items-center gap-1 p-1 bg-zinc-900/90 rounded-lg border border-zinc-800/90 text-[11px] font-semibold">
-              <button
-                type="button"
-                onClick={() => setWorkspace("ALL")}
-                className={`flex-1 py-1 rounded text-center transition-colors cursor-pointer ${
-                  workspace === "ALL"
-                    ? "bg-violet-600 text-white shadow-xs"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                Unified
-              </button>
-              <button
-                type="button"
-                onClick={() => setWorkspace("PLATFORM")}
-                className={`flex-1 py-1 rounded text-center transition-colors cursor-pointer ${
-                  workspace === "PLATFORM"
-                    ? "bg-violet-600 text-white shadow-xs"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                Platform
-              </button>
-              <button
-                type="button"
-                onClick={() => setWorkspace("BILLING")}
-                className={`flex-1 py-1 rounded text-center transition-colors cursor-pointer ${
-                  workspace === "BILLING"
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                Billing
-              </button>
-              <button
-                type="button"
-                onClick={() => setWorkspace("SUPPORT")}
-                className={`flex-1 py-1 rounded text-center transition-colors cursor-pointer ${
-                  workspace === "SUPPORT"
-                    ? "bg-cyan-600 text-white shadow-xs"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                Support
-              </button>
+              {authorizedWorkspaces.includes("ALL") && (
+                <button
+                  type="button"
+                  onClick={() => setWorkspace("ALL")}
+                  className={`flex-1 py-1 rounded text-center transition-colors cursor-pointer ${
+                    workspace === "ALL"
+                      ? "bg-violet-600 text-white shadow-xs"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  Unified
+                </button>
+              )}
+              {authorizedWorkspaces.includes("PLATFORM") && (
+                <button
+                  type="button"
+                  onClick={() => setWorkspace("PLATFORM")}
+                  className={`flex-1 py-1 rounded text-center transition-colors cursor-pointer ${
+                    workspace === "PLATFORM"
+                      ? "bg-violet-600 text-white shadow-xs"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  Platform
+                </button>
+              )}
+              {authorizedWorkspaces.includes("BILLING") && (
+                <button
+                  type="button"
+                  onClick={() => setWorkspace("BILLING")}
+                  className={`flex-1 py-1 rounded text-center transition-colors cursor-pointer ${
+                    workspace === "BILLING"
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  Billing
+                </button>
+              )}
+              {authorizedWorkspaces.includes("SUPPORT") && (
+                <button
+                  type="button"
+                  onClick={() => setWorkspace("SUPPORT")}
+                  className={`flex-1 py-1 rounded text-center transition-colors cursor-pointer ${
+                    workspace === "SUPPORT"
+                      ? "bg-cyan-600 text-white shadow-xs"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  Support
+                </button>
+              )}
             </div>
           )}
 
@@ -303,21 +325,37 @@ export function AdminNav({ user }: AdminNavProps) {
         {/* Scrollable Navigation List (Internal Viewport Scroll) */}
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
           <nav className="space-y-4">
-            {filteredSections.map((section) => (
+            {navSections.map((section) => (
               <div key={section.title} className="space-y-1">
                 <div className="px-2 pt-1 pb-1 text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500 flex items-center justify-between">
                   <span>{section.title}</span>
-                  {section.branch !== "ALL" && (
+                  {section.workspace !== "ALL" && (
                     <span className="text-[9px] px-1 py-0.2 rounded bg-zinc-900 text-zinc-400 border border-zinc-800">
-                      {section.branch}
+                      {section.workspace}
                     </span>
                   )}
                 </div>
                 {section.items.map((item) => {
-                  const Icon = item.icon;
+                  const Icon = ICON_MAP[item.iconName] || LayoutDashboard;
                   const isActive = item.exact
                     ? pathname === item.href
                     : pathname.startsWith(item.href);
+
+                  if (item.status === "LOCKED") {
+                    return (
+                      <div
+                        key={item.href}
+                        title={item.lockReason || "Locked: You do not have permission to access this module."}
+                        className="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-500 bg-zinc-900/30 border border-zinc-800/40 opacity-60 cursor-not-allowed select-none"
+                      >
+                        <div className="flex items-center gap-2.5 truncate">
+                          <Icon className="w-4 h-4 shrink-0 text-zinc-600" />
+                          <span className="truncate">{item.label}</span>
+                        </div>
+                        <Lock className="w-3.5 h-3.5 text-zinc-500 shrink-0 ml-1" />
+                      </div>
+                    );
+                  }
 
                   return (
                     <Link
@@ -380,8 +418,8 @@ export function AdminNav({ user }: AdminNavProps) {
               <div className="font-semibold text-zinc-200 text-xs truncate">
                 {user?.name || user?.email || "Platform Staff"}
               </div>
-              <div className="text-[10px] text-zinc-500 truncate">
-                {user?.role || "STAFF"}
+              <div className="text-[10px] text-zinc-400 truncate" title={(ROLE_METADATA_3_0 as any)[activeRole || ""]?.name || activeRole || "Staff Member"}>
+                {(ROLE_METADATA_3_0 as any)[activeRole || ""]?.name || activeRole || "Staff Member"}
               </div>
             </div>
             {isSuperAdmin && (

@@ -1,15 +1,45 @@
-export type PlatformStaffRole = "SUPER_ADMIN" | "PLATFORM_ADMIN" | "BILLING_ADMIN" | "SUPPORT_AGENT";
+export type CanonicalStaffRole =
+  | "SUPPORT"
+  | "MODERATOR"
+  | "HEAD_MODERATOR"
+  | "ADMINISTRATOR"
+  | "HEAD_ADMINISTRATOR"
+  | "CO_FOUNDER"
+  | "FOUNDER";
+
+export type PlatformStaffRole =
+  | "SUPER_ADMIN"
+  | "PLATFORM_ADMIN"
+  | "BILLING_ADMIN"
+  | "SUPPORT_AGENT"
+  | CanonicalStaffRole;
+
 export type UserRole = "STUDENT" | "ADMIN" | PlatformStaffRole;
 export type AccountStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "REJECTED";
 export type MembershipType = "NORMAL" | "UNLIMITED";
 
+const STAFF_ROLE_SET = new Set([
+  "ADMIN",
+  "SUPER_ADMIN",
+  "PLATFORM_ADMIN",
+  "BILLING_ADMIN",
+  "SUPPORT_AGENT",
+  "SUPPORT",
+  "MODERATOR",
+  "HEAD_MODERATOR",
+  "ADMINISTRATOR",
+  "HEAD_ADMINISTRATOR",
+  "CO_FOUNDER",
+  "FOUNDER",
+]);
+
 export function isPlatformStaffRole(role?: string | null): boolean {
   if (!role) return false;
-  return role === "ADMIN" || role === "SUPER_ADMIN" || role === "PLATFORM_ADMIN" || role === "BILLING_ADMIN" || role === "SUPPORT_AGENT";
+  return STAFF_ROLE_SET.has(role);
 }
 
 export function isSuperAdmin(role?: string | null): boolean {
-  return role === "SUPER_ADMIN";
+  return role === "SUPER_ADMIN" || role === "FOUNDER" || role === "ADMIN";
 }
 
 export interface SessionUser {

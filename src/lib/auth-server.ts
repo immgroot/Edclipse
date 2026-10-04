@@ -225,7 +225,7 @@ export async function requireSuperAdmin(): Promise<{
     return { user: null, error: error || "UNAUTHENTICATED" };
   }
 
-  if (user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") {
+  if (user.role !== "SUPER_ADMIN" && user.role !== "FOUNDER" && user.role !== "ADMIN") {
     return { user: null, error: "FORBIDDEN_SUPER_ADMIN_REQUIRED" };
   }
 

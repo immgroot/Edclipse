@@ -13,14 +13,24 @@ interface SessionPayload {
   sessionVersion?: number;
 }
 
+const STAFF_ROLES = new Set([
+  "ADMIN",
+  "SUPER_ADMIN",
+  "PLATFORM_ADMIN",
+  "BILLING_ADMIN",
+  "SUPPORT_AGENT",
+  "SUPPORT",
+  "MODERATOR",
+  "HEAD_MODERATOR",
+  "ADMINISTRATOR",
+  "HEAD_ADMINISTRATOR",
+  "CO_FOUNDER",
+  "FOUNDER",
+]);
+
 function isStaffRole(role?: string): boolean {
-  return (
-    role === "ADMIN" ||
-    role === "SUPER_ADMIN" ||
-    role === "PLATFORM_ADMIN" ||
-    role === "BILLING_ADMIN" ||
-    role === "SUPPORT_AGENT"
-  );
+  if (!role) return false;
+  return STAFF_ROLES.has(role);
 }
 
 async function getSessionFromRequest(req: NextRequest): Promise<SessionPayload | null> {

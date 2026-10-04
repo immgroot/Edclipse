@@ -4,12 +4,75 @@ import {
   PERMISSION_REGISTRY,
   PERMISSION_MAP,
   DEFAULT_ROLE_PERMISSIONS,
+  DEFAULT_ROLE_PERMISSIONS_3_0,
+  STAFF_ROLES_3_0,
+  ROLE_METADATA_3_0,
   BRANCH_CEILINGS,
   OWNER_ONLY_PERMISSIONS,
+  DISABLED_INVARIANT_PERMISSIONS,
   PermissionDefinition,
 } from "./registry";
 import { FRIENDLY_PERMISSION_CATEGORIES } from "./friendly-sections";
 import { isPlatformStaffRole, isSuperAdmin } from "@/lib/types";
+
+/**
+ * Authoritative check for the unique single Platform Owner / Founder.
+ * Distinguishes true single Owner/Founder from legacy administrative accounts.
+ *
+ * Invariant: Exactly ONE True Platform Owner.
+ * Ownership is derived SOLELY from durable database security state:
+ * 1. user.superAdminClaimedAt !== null (ownership was claimed and recorded in DB)
+ * 2. Role must be FOUNDER or SUPER_ADMIN (or staffRole.code === "FOUNDER")
+ *
+ * CRITICAL SECURITY INVARIANTS:
+ * - NO email address checks (email can change via owner.change_email workflow).
+ * - NO display name or username checks.
+ * - NO client claims or UI state.
+ * - Role alone (FOUNDER / SUPER_ADMIN) is NOT enough if superAdminClaimedAt is null (prevents forged roles).
+ */
+export function isTruePlatformOwner(user: {
+  id?: string;
+  role?: string | null;
+  staffRole?: { code?: string | null } | null;
+  superAdminClaimedAt?: Date | string | null;
+  email?: string | null;
+} | null | undefined): boolean {
+  if (!user) return false;
+
+  // 1. Authoritative durable ownership marker: superAdminClaimedAt MUST be present
+  if (!user.superAdminClaimedAt) return false;
+
+  // 2. Role must match Founder or Super Admin
+  const hasOwnerRole =
+    user.role === "FOUNDER" ||
+    user.role === "SUPER_ADMIN" ||
+    user.staffRole?.code === "FOUNDER";
+
+  return Boolean(hasOwnerRole);
+}
+
+/**
+ * Authoritative database resolver for the single True Platform Owner.
+ * Resolves the canonical Owner record from Postgres using durable security markers.
+ */
+export async function getAuthoritativePlatformOwner(client?: any) {
+  const db = client ?? prisma;
+  return await db.user.findFirst({
+    where: {
+      superAdminClaimedAt: { not: null },
+      OR: [
+        { role: "FOUNDER" },
+        { role: "SUPER_ADMIN" },
+        { staffRole: { code: "FOUNDER" } },
+      ],
+    },
+    orderBy: [{ superAdminClaimedAt: "asc" }, { createdAt: "asc" }],
+    include: {
+      staffRole: true,
+      staffBranch: true,
+    },
+  });
+}
 
 export interface PermissionEvaluationDetail {
   permission: string;
@@ -57,8 +120,8 @@ export const PERMISSION_ALIASES: Record<string, string> = {
 };
 
 /**
- * Asserts that no second Super Admin exists in the database.
- * Throws an error if another user is already SUPER_ADMIN.
+ * Asserts that no second Super Admin / Platform Owner exists in the database.
+ * Throws an error if another user is already Platform Owner.
  */
 export async function assertNoSuperAdminConflict(
   clientOrTarget?: any,
@@ -75,7 +138,12 @@ export async function assertNoSuperAdminConflict(
 
   const existingSuperAdmin = await db.user.findFirst({
     where: {
-      role: "SUPER_ADMIN",
+      superAdminClaimedAt: { not: null },
+      OR: [
+        { role: "SUPER_ADMIN" },
+        { role: "FOUNDER" },
+        { staffRole: { code: "FOUNDER" } },
+      ],
       ...(targetId ? { id: { not: targetId } } : {}),
     },
     select: { id: true, email: true, name: true },
@@ -83,7 +151,7 @@ export async function assertNoSuperAdminConflict(
 
   if (existingSuperAdmin) {
     throw new Error(
-      `Exactly one SUPER_ADMIN is permitted on Edclipse. Super Admin already exists (${existingSuperAdmin.email || existingSuperAdmin.id}).`
+      `Exactly one Platform Owner / Founder is permitted on Edclipse. Owner already exists (${existingSuperAdmin.email || existingSuperAdmin.id}).`
     );
   }
 }
@@ -125,45 +193,51 @@ export async function getEffectivePermissions(
     where: { id: userId },
     select: {
       id: true,
+      name: true,
+      email: true,
       role: true,
       status: true,
       staffStatus: true,
+      superAdminClaimedAt: true,
       staffBranchId: true,
       staffBranch: { select: { code: true, ceilingJson: true } },
       staffRoleId: true,
-      staffRole: { select: { code: true, hierarchyLevel: true } },
+      staffRole: { select: { code: true, name: true, hierarchyLevel: true } },
     },
   });
 
   const now = new Date();
   const effectiveRole = options.previewRole || user?.staffRole?.code || user?.role || "STUDENT";
-  const userIsSuperAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
+  const userIsSuperAdmin = isTruePlatformOwner(user);
 
   // Check if this is an Owner previewing another role
   const isPreview = Boolean(userIsSuperAdmin && options.previewRole);
 
-  // If not previewing and user is Super Admin / Owner: All True
+  // If not previewing and user is Super Admin / Owner: All True (except disabled invariants)
   if (userIsSuperAdmin && !isPreview) {
     const allTrue: Record<string, boolean> = {};
     const detailsMap: Record<string, PermissionEvaluationDetail> = {};
 
     for (const p of PERMISSION_REGISTRY) {
-      allTrue[p.id] = true;
+      const isDisabledInvariant = (DISABLED_INVARIANT_PERMISSIONS as readonly string[]).includes(p.id);
+      allTrue[p.id] = !isDisabledInvariant;
       if (options.includeDetails) {
         detailsMap[p.id] = {
           permission: p.id,
           label: p.label,
           category: p.category,
           riskLevel: p.riskLevel,
-          branchCeilingAllowed: true,
-          isLockedByCeiling: false,
-          roleDefaultAllowed: true,
+          branchCeilingAllowed: !isDisabledInvariant,
+          isLockedByCeiling: isDisabledInvariant,
+          roleDefaultAllowed: !isDisabledInvariant,
           individualOverride: "DEFAULT",
           temporaryActive: false,
-          dependenciesSatisfied: true,
+          dependenciesSatisfied: !isDisabledInvariant,
           missingDependencies: [],
-          effective: true,
-          reason: "Platform Owner holds all permissions unconditionally.",
+          effective: !isDisabledInvariant,
+          reason: isDisabledInvariant
+            ? `Permanently disabled invariant: ${p.label}.`
+            : "Platform Owner holds all operational permissions unconditionally.",
         };
       }
     }
@@ -176,7 +250,7 @@ export async function getEffectivePermissions(
       isSuperAdmin: true,
       isOwner: true,
       userId,
-      role: user.role,
+      role: user?.role || "FOUNDER",
       branchCode: "OWNER",
       staffStatus: "ACTIVE",
       permissions: allTrue,
@@ -226,10 +300,14 @@ export async function getEffectivePermissions(
     };
   }
 
-  // 1. Determine Branch & Ceiling
+  // 1. Determine Role Metadata & Ceiling
+  const isCanonicalRole = (STAFF_ROLES_3_0 as readonly string[]).includes(effectiveRole);
+  const roleMeta = (ROLE_METADATA_3_0 as any)[effectiveRole];
+  const roleName = roleMeta?.name || user?.staffRole?.name || effectiveRole.replace(/_/g, " ");
+  const staffName = user?.name || user?.email?.split("@")[0] || "this person";
+
   let branchCode = options.previewBranch || user?.staffBranch?.code;
   if (!branchCode) {
-    // Derive standard branch from role
     if (effectiveRole.startsWith("PLATFORM")) branchCode = "PLATFORM";
     else if (effectiveRole.startsWith("BILLING") || effectiveRole === "PAYMENTS_SPECIALIST") branchCode = "BILLING";
     else if (effectiveRole.startsWith("SUPPORT") || effectiveRole === "SENIOR_SUPPORT_AGENT") branchCode = "SUPPORT";
@@ -237,7 +315,10 @@ export async function getEffectivePermissions(
   }
 
   let branchCeilingSet = new Set<string>();
-  if (user?.staffBranch?.ceilingJson) {
+  if (isCanonicalRole) {
+    // Canonical 3.0 Roles: All 66 non-owner permissions are eligible within role defaults & personal overrides
+    branchCeilingSet = new Set(PERMISSION_REGISTRY.filter((p) => !p.isOwnerOnly).map((p) => p.id));
+  } else if (user?.staffBranch?.ceilingJson) {
     try {
       const parsed = JSON.parse(user.staffBranch.ceilingJson);
       if (Array.isArray(parsed)) {
@@ -258,7 +339,11 @@ export async function getEffectivePermissions(
   for (const rd of dbRoleDefaults) {
     roleDefaultMap.set(rd.permission, rd.enabled);
   }
-  const hardcodedDefaults = new Set(DEFAULT_ROLE_PERMISSIONS[effectiveRole] || []);
+  const hardcodedDefaults = new Set(
+    (DEFAULT_ROLE_PERMISSIONS_3_0 as any)[effectiveRole] ||
+    DEFAULT_ROLE_PERMISSIONS[effectiveRole] ||
+    []
+  );
 
   // 3. Fetch Individual Overrides (ignored in preview mode)
   const overrideMap = new Map<string, "ALLOW" | "DENY">();
@@ -356,9 +441,10 @@ export async function getEffectivePermissions(
   const preliminaryDetails: Record<string, PermissionEvaluationDetail> = {};
 
   for (const p of PERMISSION_REGISTRY) {
-    // Owner-only permissions can NEVER be granted to lower roles or branches
+    // Owner-only permissions can NEVER be granted to lower roles or non-owners
     if (p.isOwnerOnly) {
       rawCandidate[p.id] = false;
+      const isDisabledInvariant = (DISABLED_INVARIANT_PERMISSIONS as readonly string[]).includes(p.id);
       preliminaryDetails[p.id] = {
         permission: p.id,
         label: p.label,
@@ -372,7 +458,9 @@ export async function getEffectivePermissions(
         dependenciesSatisfied: false,
         missingDependencies: [],
         effective: false,
-        reason: "Owner-only capability. Restricted strictly to Platform Owner.",
+        reason: isDisabledInvariant
+          ? `Permanently disabled invariant: ${p.label}.`
+          : "Protected Founder-only permission.",
       };
       continue;
     }
@@ -399,29 +487,28 @@ export async function getEffectivePermissions(
     let evalReason = "";
 
     if (!ceilingAllowed) {
-      // Hard Ceiling Denies: Override, temporary grant, delegation, or break-glass cannot exceed ceiling!
       candidateAllowed = false;
-      evalReason = `Restricted by ${branchCode} branch ceiling. Cannot be granted to this branch.`;
+      evalReason = `Protected boundary: Not available for role ${roleName}.`;
     } else if (override === "DENY") {
       candidateAllowed = false;
-      evalReason = "Denied by explicit individual staff override.";
+      evalReason = `Blocked only for ${staffName}.`;
     } else if (hasBreakGlass) {
       candidateAllowed = true;
-      evalReason = `Granted under ACTIVE EMERGENCY BREAK-GLASS ACCESS until ${breakGlass?.expiresAt.toLocaleTimeString()}. Reason: ${breakGlass?.reason}`;
+      evalReason = `Allowed under ACTIVE EMERGENCY ACCESS until ${breakGlass?.expiresAt.toLocaleTimeString()}. Reason: ${breakGlass?.reason}`;
     } else if (hasTempGrant) {
       candidateAllowed = true;
-      evalReason = `Granted via active temporary authorization until ${tempGrant?.expiresAt.toLocaleTimeString()}. Reason: ${tempGrant?.reason}`;
+      evalReason = `Allowed via temporary authorization until ${tempGrant?.expiresAt.toLocaleTimeString()}. Reason: ${tempGrant?.reason}`;
     } else if (hasDelegation) {
       candidateAllowed = true;
-      evalReason = `Granted via active peer delegation from ${delegation?.delegatorName} until ${delegation?.expiresAt.toLocaleTimeString()}. Reason: ${delegation?.reason}`;
+      evalReason = `Allowed via peer delegation from ${delegation?.delegatorName} until ${delegation?.expiresAt.toLocaleTimeString()}. Reason: ${delegation?.reason}`;
     } else if (override === "ALLOW") {
       candidateAllowed = true;
-      evalReason = "Granted by explicit individual staff override within branch ceiling.";
+      evalReason = `Allowed only for ${staffName}.`;
     } else {
       candidateAllowed = roleAllowed;
       evalReason = roleAllowed
-        ? `Allowed by default for role ${effectiveRole}.`
-        : `Denied by default for role ${effectiveRole}.`;
+        ? `Allowed by ${roleName} role.`
+        : `Not included in ${roleName} role.`;
     }
 
     rawCandidate[p.id] = candidateAllowed;
@@ -466,7 +553,8 @@ export async function getEffectivePermissions(
         preliminaryDetails[p.id].dependenciesSatisfied = false;
         preliminaryDetails[p.id].missingDependencies = missing;
         preliminaryDetails[p.id].effective = false;
-        preliminaryDetails[p.id].reason = `Prerequisite permission(s) missing: ${missing.join(", ")}.`;
+        const missingLabels = missing.map((d) => PERMISSION_MAP.get(d)?.label || d).join(", ");
+        preliminaryDetails[p.id].reason = `Unavailable because required permission (${missingLabels}) is missing.`;
         continue;
       }
     }
@@ -980,7 +1068,7 @@ export async function requireSuperAdmin() {
     };
   }
 
-  if (user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") {
+  if (!isTruePlatformOwner(user)) {
     return {
       authorized: false as const,
       error: "Access denied. Platform Owner authority required.",
@@ -1027,27 +1115,27 @@ export async function assertCanManageStaff(
     return { authorized: false, error: "User record not found." };
   }
 
-  // Owner can manage everyone except self-removal through normal workflows
-  if (actor.role === "SUPER_ADMIN" || actor.role === "ADMIN") {
-    if (target.id === actor.id && target.role === "SUPER_ADMIN") {
-      return { authorized: false, error: "The Platform Owner cannot be demoted or removed." };
-    }
+  // Target is the True Platform Owner / Founder: nobody can demote, suspend, or remove Owner
+  if (isTruePlatformOwner(target)) {
+    return { authorized: false, error: "The Platform Owner cannot be demoted, suspended, or removed." };
+  }
+
+  // True Platform Owner can manage everyone else
+  if (isTruePlatformOwner(actor)) {
     return { authorized: true };
   }
 
-  // Target is Owner: subordinate can NEVER touch Owner
-  if (target.role === "SUPER_ADMIN" || target.role === "ADMIN") {
-    return { authorized: false, error: "Subordinate staff cannot modify the Platform Owner." };
-  }
-
-  // Actor must belong to same branch
-  if (!actor.staffBranchId || actor.staffBranchId !== target.staffBranchId) {
-    return { authorized: false, error: "Cross-branch staff management requires Platform Owner authority." };
+  // Actor must belong to same branch unless actor is Co-Founder
+  const actorIsCoFounder = actor.role === "CO_FOUNDER" || actor.staffRole?.code === "CO_FOUNDER";
+  if (!actorIsCoFounder && (!actor.staffBranchId || actor.staffBranchId !== target.staffBranchId)) {
+    return { authorized: false, error: "Cross-branch staff management requires Platform Owner or Co-Founder authority." };
   }
 
   // Hierarchy level check: lower number = higher authority
-  const actorLevel = actor.staffRole?.hierarchyLevel ?? 100;
-  const targetLevel = target.staffRole?.hierarchyLevel ?? 100;
+  // Hierarchy levels: FOUNDER=1, CO_FOUNDER=10, HEAD_ADMINISTRATOR=20, ADMINISTRATOR=30, HEAD_MODERATOR=40, MODERATOR=50, SUPPORT=60
+  // For legacy non-canonical roles: default ADMIN to 30, fallback to 100
+  const actorLevel = actor.staffRole?.hierarchyLevel ?? (actor.role === "ADMIN" ? 30 : 100);
+  const targetLevel = target.staffRole?.hierarchyLevel ?? (target.role === "ADMIN" ? 30 : 100);
 
   if (actorLevel >= targetLevel) {
     return { authorized: false, error: "Cannot modify a staff member with equal or higher authority level." };
