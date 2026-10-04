@@ -108,52 +108,40 @@ const SAVED_VIEWS = [
 
 const ESCALATION_CATEGORIES = [
   {
-    id: "REGION_PRICING",
-    label: "Region Change / Currency Mismatch",
-    description: "Requires capability to verify residency and safely change regional currency without FX loss.",
-    requiredCapability: "account.region.change",
+    id: "REGION_CURRENCY",
+    label: "Region / Currency",
+    description: "Regional pricing discrepancies, student country updates, or currency mismatches.",
+    requiredCapability: "student.region.manage",
   },
   {
-    id: "WALLET_ADJUST",
-    label: "Wallet Top-Up / Balance Correction",
-    description: "Requires ledger adjustment and wallet balance mutation capability.",
-    requiredCapability: "wallet.adjust",
-  },
-  {
-    id: "OFFLINE_PAYMENT",
-    label: "Offline Payment Verification / Invoices",
-    description: "Requires permission to audit bank receipts and approve offline transactions.",
+    id: "PAYMENT_INVOICE",
+    label: "Payment / Invoice",
+    description: "Bank transfer verification, receipt auditing, or order payment reconciliations.",
     requiredCapability: "payments.verify",
   },
   {
-    id: "SUBSCRIPTION_GRANT",
-    label: "Subscription / Tier Grant",
-    description: "Requires authority to grant, extend, or modify membership tiers.",
-    requiredCapability: "subscriptions.manage",
+    id: "MEMBERSHIP_SUBSCRIPTION",
+    label: "Membership / Subscription",
+    description: "Membership access passes, entitlement discrepancies, or subscriber tier adjustments.",
+    requiredCapability: "membership.tiers.manage",
   },
   {
-    id: "SECURITY_SUSPENSION",
-    label: "Account Suspension / Security Lock",
-    description: "Requires elevated authority to suspend, lock, or release student accounts.",
+    id: "ACCOUNT_SECURITY",
+    label: "Account / Security",
+    description: "Account lockouts, suspension appeals, suspicious logins, or security anomalies.",
     requiredCapability: "users.suspend",
   },
   {
-    id: "SESSION_EVICTION",
-    label: "Device / Session Eviction",
-    description: "Requires security capability to inspect and terminate compromised sessions.",
-    requiredCapability: "security.manage",
+    id: "COURSE_VIDEO",
+    label: "Course / Video",
+    description: "Curriculum access issues, DRM video streaming errors, or lecture asset problems.",
+    requiredCapability: "courses.structure.manage",
   },
   {
-    id: "VIDEO_CDN",
-    label: "Video Delivery / Bunny CDN",
-    description: "Requires permission to manage video stream tokens and DRM CDN delivery.",
-    requiredCapability: "courses.manage",
-  },
-  {
-    id: "CURRICULUM_CONTENT",
-    label: "Curriculum / Course Content",
-    description: "Requires curriculum capability to modify lectures, tracks, or syllabus materials.",
-    requiredCapability: "courses.manage",
+    id: "OTHER_SENIOR",
+    label: "Other / Senior Support",
+    description: "Complex inquiries, multi-issue cases, or general escalation to senior operations lead.",
+    requiredCapability: "support.ticket.assign",
   },
 ];
 
@@ -244,23 +232,19 @@ export default function AdminSupportPage() {
   const [slaModalOpen, setSlaModalOpen] = useState(false);
   const [teamToArchive, setTeamToArchive] = useState<any | null>(null);
 
-  const [handoverModalOpen, setHandoverModalOpen] = useState(false);
-  const [handoverStaffId, setHandoverStaffId] = useState("");
-  const [handoverSummary, setHandoverSummary] = useState("");
-  const [handovering, setHandovering] = useState(false);
-
   const [takeOverConfirmOpen, setTakeOverConfirmOpen] = useState(false);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [transferStaffId, setTransferStaffId] = useState("");
   const [transferHandoffNote, setTransferHandoffNote] = useState("");
   const [transferring, setTransferring] = useState(false);
 
+  // Simplified Escalation State (Part 3 RC Correction)
   const [escalateModalOpen, setEscalateModalOpen] = useState(false);
-  const [escalateStaffId, setEscalateStaffId] = useState("");
+  const [escalateCategory, setEscalateCategory] = useState("REGION_CURRENCY");
   const [escalateReason, setEscalateReason] = useState("");
-  const [escalateCategory, setEscalateCategory] = useState("REGION_PRICING");
-  const [escalateRequiredCapability, setEscalateRequiredCapability] = useState("account.region.change");
   const [escalatePriority, setEscalatePriority] = useState("NORMAL");
+  const [escalateStaffId, setEscalateStaffId] = useState("");
+  const [showAdvancedRouting, setShowAdvancedRouting] = useState(false);
   const [escalating, setEscalateing] = useState(false);
 
   // Mobile column switch
@@ -548,8 +532,8 @@ export default function AdminSupportPage() {
     }
   };
 
-  const handleExecuteEscalate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleExecuteEscalate = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!selectedTicketId || !escalateReason.trim()) return;
     setEscalateing(true);
     try {
@@ -559,57 +543,26 @@ export default function AdminSupportPage() {
         body: JSON.stringify({
           ticketId: selectedTicketId,
           action: "ESCALATE",
-          escalateToStaffId: escalateStaffId || undefined,
-          escalationReason: escalateReason,
-          escalationCategory: escalateCategory || undefined,
-          requiredCapability: escalateRequiredCapability || undefined,
+          escalationCategory: escalateCategory,
+          escalationReason: escalateReason.trim(),
           priority: escalatePriority,
+          escalateToStaffId: escalateStaffId || undefined,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to escalate ticket");
       setEscalateModalOpen(false);
-      setEscalateStaffId("");
       setEscalateReason("");
-      setEscalateCategory("");
-      setEscalateRequiredCapability("");
-      setSuccessMsg("Ticket escalated to specialist with internal handoff note.");
+      setEscalateStaffId("");
+      setEscalatePriority("NORMAL");
+      setShowAdvancedRouting(false);
+      setSuccessMsg("Ticket successfully escalated to specialist.");
       fetchTickets();
       fetchThread(selectedTicketId);
     } catch (err: any) {
       setError(err.message);
     } finally {
       setEscalateing(false);
-    }
-  };
-
-  const handleExecuteHandover = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedTicketId || !handoverSummary.trim()) return;
-    setHandovering(true);
-    try {
-      const res = await fetch("/api/admin/support", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ticketId: selectedTicketId,
-          action: "HANDOVER",
-          handoverSummary: handoverSummary.trim(),
-          handoverTargetStaffId: handoverStaffId || undefined,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to handover ticket");
-      setHandoverModalOpen(false);
-      setHandoverStaffId("");
-      setHandoverSummary("");
-      setSuccessMsg("Shift handover recorded and ticket handed over.");
-      fetchTickets();
-      fetchThread(selectedTicketId);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setHandovering(false);
     }
   };
 
@@ -673,10 +626,10 @@ export default function AdminSupportPage() {
     if (!selectedTicket) return;
     const defaultCat = ESCALATION_CATEGORIES[0];
     setEscalateCategory(defaultCat.id);
-    setEscalateRequiredCapability(defaultCat.requiredCapability);
     setEscalatePriority(selectedTicket.priority || "NORMAL");
     setEscalateReason("");
     setEscalateStaffId("");
+    setShowAdvancedRouting(false);
     setEscalateModalOpen(true);
   };
 
@@ -1355,13 +1308,15 @@ export default function AdminSupportPage() {
                 </div>
               </div>
 
-              {/* Handover Notice Strip */}
+              {/* Legacy Handover Notice Strip */}
               {activeSelected?.handoverSummary && (
-                <div className="px-4 py-2 bg-cyan-950/40 border-b border-cyan-800/50 flex items-center justify-between gap-3 text-xs text-cyan-200 shrink-0">
+                <div className="px-4 py-2 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-3 text-xs text-zinc-300 shrink-0">
                   <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>
-                      <strong>Shift Handover Note:</strong> {activeSelected.handoverSummary}
+                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-mono text-[10px] border border-zinc-700 font-semibold">
+                      Legacy Handover Note
+                    </span>
+                    <span className="text-zinc-300">
+                      {activeSelected.handoverSummary}
                     </span>
                   </div>
                 </div>
@@ -1737,9 +1692,23 @@ export default function AdminSupportPage() {
                   </div>
 
                   <div className="bg-zinc-950/80 p-2 rounded-xl">
-                    <span className="text-[10px] text-zinc-500 block">Pricing Region</span>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-zinc-500 block">Pricing Region</span>
+                      {hasPermission("student.region.manage") && activeSelected?.user?.id && (
+                        <a
+                          href={`/admin/users/${activeSelected.user.id}?tab=region-pricing`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[9px] text-amber-400 hover:text-amber-300 font-semibold"
+                        >
+                          Manage ↗
+                        </a>
+                      )}
+                    </div>
                     <span className="font-semibold text-cyan-300 text-xs uppercase">
-                      {activeSelected?.pricingRegionFormatted || activeSelected?.user?.pricingRegion || "—"}
+                      {hasPermission("student.region.view")
+                        ? activeSelected?.pricingRegionFormatted || activeSelected?.user?.pricingRegion || "—"
+                        : "Hidden"}
                     </span>
                   </div>
 
@@ -1896,30 +1865,24 @@ export default function AdminSupportPage() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <button
-                      onClick={() => setHandoverModalOpen(true)}
-                      className="py-2 bg-zinc-900 hover:bg-zinc-800 text-cyan-300 border border-zinc-800 rounded-xl text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <Clock className="w-3 h-3 text-cyan-400" />
-                      <span>Handover</span>
-                    </button>
-
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       onClick={() => setTransferModalOpen(true)}
-                      className="py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 rounded-xl text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                      className="py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <ArrowRight className="w-3 h-3 text-purple-400" />
+                      <ArrowRight className="w-3.5 h-3.5 text-purple-400" />
                       <span>Transfer</span>
                     </button>
 
-                    <button
-                      onClick={() => setEscalateModalOpen(true)}
-                      className="py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 rounded-xl text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <ShieldAlert className="w-3 h-3 text-red-400" />
-                      <span>Escalate</span>
-                    </button>
+                    {hasPermission("support.ticket.escalate") && (
+                      <button
+                        onClick={openEscalateModal}
+                        className="py-2 bg-zinc-900 hover:bg-zinc-800 text-rose-300 border border-zinc-800 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
+                        <span>Escalate</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -2141,228 +2104,167 @@ export default function AdminSupportPage() {
         </div>
       )}
 
-      {/* MODAL: ESCALATE TICKET */}
+      {/* SIMPLIFIED ESCALATION WORKFLOW (Part 3 RC Correction) */}
       {escalateModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-xl bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            {/* Modal Header */}
             <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-purple-400" />
-                Escalate Support Ticket
-              </h2>
-              <button onClick={() => setEscalateModalOpen(false)} className="text-zinc-500 hover:text-white cursor-pointer">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-rose-500/10 text-rose-400">
+                  <ShieldAlert className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-white">
+                    Escalate Ticket #{selectedTicketId ? selectedTicketId.slice(-6).toUpperCase() : ""}
+                  </h2>
+                  <p className="text-[11px] text-zinc-400">
+                    Route this ticket to the appropriate specialist operations desk.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEscalateModalOpen(false)}
+                className="text-zinc-500 hover:text-white cursor-pointer"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-purple-950/30 border border-purple-800/40 text-xs text-purple-300 leading-relaxed">
-              Escalation transfers this ticket to a specialist handler. Routing is determined strictly by authoritative effective permissions.
+            {/* (A) What does this ticket need help with? */}
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-zinc-200">
+                (A) What does this ticket need help with? *
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {ESCALATION_CATEGORIES.map((cat) => {
+                  const isSelected = escalateCategory === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setEscalateCategory(cat.id)}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                        isSelected
+                          ? "bg-purple-950/60 border-purple-500 text-white shadow-md shadow-purple-950/30 ring-1 ring-purple-500/40"
+                          : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700"
+                      }`}
+                    >
+                      <div className="font-semibold text-xs text-zinc-100 flex items-center justify-between">
+                        <span>{cat.label}</span>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-purple-400" />}
+                      </div>
+                      <div className="text-[10px] text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
+                        {cat.description}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <form onSubmit={handleExecuteEscalate} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
-                  What does this ticket need help with? *
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {ESCALATION_CATEGORIES.map((cat) => {
-                    const isSelected = escalateCategory === cat.id;
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => {
-                          setEscalateCategory(cat.id);
-                          setEscalateRequiredCapability(cat.requiredCapability);
-                          setEscalateStaffId("");
-                        }}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                          isSelected
-                            ? "bg-purple-950/60 border-purple-500 text-white shadow-xs"
-                            : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700"
-                        }`}
-                      >
-                        <div className="font-semibold text-xs text-zinc-200">{cat.label}</div>
-                        <div className="text-[10px] text-zinc-500 mt-0.5 line-clamp-2">{cat.description}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+            {/* (B) Why are you escalating? */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-zinc-200">
+                (B) Why are you escalating? *
+              </label>
+              <textarea
+                required
+                rows={3}
+                value={escalateReason}
+                onChange={(e) => setEscalateReason(e.target.value)}
+                placeholder="Short note explaining why this ticket requires specialist handling and what specific outcome is needed..."
+                className="w-full p-3 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 resize-none placeholder-zinc-600 leading-relaxed"
+              />
+            </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-zinc-200">
-                    Eligible Specialist Handler
-                  </label>
-                  <span className="text-[10px] text-purple-300 font-mono">
-                    Capability: {escalateRequiredCapability}
-                  </span>
-                </div>
-                <select
-                  value={escalateStaffId}
-                  onChange={(e) => setEscalateStaffId(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+            {/* OPTIONAL: ADVANCED ROUTING (Only for Staff with Management Capabilities) */}
+            {(hasPermission("support.ticket.assign") || hasPermission("staff.view")) && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvancedRouting(!showAdvancedRouting)}
+                  className="text-[11px] text-zinc-400 hover:text-zinc-200 flex items-center gap-1.5 font-medium cursor-pointer"
                 >
-                  <option value="">Unassigned Specialist Pool</option>
-                  {staffMembers
-                    .filter(
-                      (sm) =>
-                        sm.role === "SUPER_ADMIN" ||
-                        sm.permissions?.includes(escalateRequiredCapability)
-                    )
-                    .map((sm) => (
-                      <option key={sm.id} value={sm.id}>
-                        {sm.name || sm.email} ({sm.role.replace(/_/g, " ")}) — {sm.activeTicketsCount || 0} active
-                      </option>
-                    ))}
-                </select>
-                {!staffMembers.some(
-                  (sm) =>
-                    sm.role === "SUPER_ADMIN" ||
-                    sm.permissions?.includes(escalateRequiredCapability)
-                ) && (
-                  <span className="text-[10px] text-amber-400 block mt-1">
-                    No standard staff member holds this capability. The ticket will route to the Super Admin pool.
-                  </span>
+                  <ChevronRight
+                    className={`w-3.5 h-3.5 transition-transform ${
+                      showAdvancedRouting ? "rotate-90" : ""
+                    }`}
+                  />
+                  <span>Advanced routing options (Optional)</span>
+                </button>
+
+                {showAdvancedRouting && (
+                  <div className="mt-2.5 p-3.5 bg-zinc-950/80 border border-zinc-800/80 rounded-xl space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                          Priority Adjustment
+                        </label>
+                        <select
+                          value={escalatePriority}
+                          onChange={(e) => setEscalatePriority(e.target.value)}
+                          className="w-full px-2.5 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-white text-xs focus:outline-none focus:border-purple-500"
+                        >
+                          <option value="NORMAL">Normal Priority</option>
+                          <option value="HIGH">High Priority</option>
+                          <option value="URGENT">Urgent / Outage</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                          Target Specialist Assignee
+                        </label>
+                        <select
+                          value={escalateStaffId}
+                          onChange={(e) => setEscalateStaffId(e.target.value)}
+                          className="w-full px-2.5 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-white text-xs focus:outline-none focus:border-purple-500"
+                        >
+                          <option value="">Unassigned Specialist Pool</option>
+                          {staffMembers
+                            .filter((sm) => {
+                              const currentCat = ESCALATION_CATEGORIES.find((c) => c.id === escalateCategory);
+                              return (
+                                sm.role === "SUPER_ADMIN" ||
+                                sm.role === "FOUNDER" ||
+                                (currentCat && sm.permissions?.includes(currentCat.requiredCapability))
+                              );
+                            })
+                            .map((sm) => (
+                              <option key={sm.id} value={sm.id}>
+                                {sm.name || sm.email} ({sm.role.replace(/_/g, " ")})
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
+            )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
-                    Ticket Priority
-                  </label>
-                  <select
-                    value={escalatePriority}
-                    onChange={(e) => setEscalatePriority(e.target.value)}
-                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
-                  >
-                    <option value="LOW">Low</option>
-                    <option value="NORMAL">Normal</option>
-                    <option value="HIGH">High</option>
-                    <option value="URGENT">Urgent (Time-Sensitive)</option>
-                  </select>
-                </div>
+            {/* (C) Action Buttons */}
+            <div className="flex items-center justify-between pt-3 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setEscalateModalOpen(false)}
+                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
 
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
-                    Required Capability
-                  </label>
-                  <input
-                    type="text"
-                    disabled
-                    value={escalateRequiredCapability}
-                    className="w-full px-3 py-2 bg-zinc-950/70 border border-zinc-800/80 rounded-xl text-zinc-400 text-xs font-mono"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
-                  Escalation Reason & Handoff Note *
-                </label>
-                <textarea
-                  required
-                  rows={3}
-                  value={escalateReason}
-                  onChange={(e) => setEscalateReason(e.target.value)}
-                  placeholder="Explain why this ticket requires specialist intervention and what specific action is needed..."
-                  className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 resize-none placeholder-zinc-600"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEscalateModalOpen(false)}
-                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={escalating || !escalateReason.trim()}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-lg shadow-purple-900/30 flex items-center gap-1.5 cursor-pointer"
-                >
-                  {escalating && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Escalate to Specialist</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: SHIFT HANDOVER */}
-      {handoverModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <Clock className="w-5 h-5 text-cyan-400" />
-                Shift Handover / Ticket Transfer
-              </h2>
-              <button onClick={() => setHandoverModalOpen(false)} className="text-zinc-500 hover:text-white cursor-pointer">
-                <X className="w-5 h-5" />
+              <button
+                type="button"
+                disabled={escalating || !escalateReason.trim()}
+                onClick={() => handleExecuteEscalate()}
+                className="px-5 py-2.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-lg shadow-purple-900/40 flex items-center gap-2 cursor-pointer"
+              >
+                {escalating && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                <span>Escalate Ticket</span>
               </button>
             </div>
-
-            <div className="p-3 rounded-xl bg-cyan-950/30 border border-cyan-800/40 text-xs text-cyan-300 leading-relaxed">
-              Record concise context for incoming staff before shift end. A private internal note will be posted automatically.
-            </div>
-
-            <form onSubmit={handleExecuteHandover} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
-                  Handover Context & Summary *
-                </label>
-                <textarea
-                  required
-                  rows={4}
-                  value={handoverSummary}
-                  onChange={(e) => setHandoverSummary(e.target.value)}
-                  placeholder="Summary of student issue, actions already taken, pending blockers, and immediate next steps for the next agent..."
-                  className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-cyan-500 resize-none placeholder-zinc-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
-                  Target Next Staff Assignee (Optional)
-                </label>
-                <select
-                  value={handoverStaffId}
-                  onChange={(e) => setHandoverStaffId(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-cyan-500"
-                >
-                  <option value="">Keep current / Route to queue pool</option>
-                  {staffMembers.map((sm) => (
-                    <option key={sm.id} value={sm.id}>
-                      {sm.name || sm.email} ({sm.role.replace(/_/g, " ")}) — {sm.activeTicketsCount || 0} active
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setHandoverModalOpen(false)}
-                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={handovering || !handoverSummary.trim()}
-                  className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-lg shadow-cyan-900/30 flex items-center gap-1.5 cursor-pointer"
-                >
-                  {handovering && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Record Handover</span>
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}
@@ -2450,7 +2352,11 @@ export default function AdminSupportPage() {
                   <div className="grid grid-cols-2 gap-3 pt-1">
                     <div>
                       <span className="text-[10px] text-zinc-500 block">Configured Region</span>
-                      <span className="font-semibold text-cyan-300 uppercase">{student360Data.pricingRegion || "US"}</span>
+                      <span className="font-semibold text-cyan-300 uppercase">
+                        {hasPermission("student.region.view")
+                          ? student360Data.pricingRegion || "US"
+                          : "Hidden"}
+                      </span>
                     </div>
                     <div>
                       <span className="text-[10px] text-zinc-500 block">Wallet Currency</span>

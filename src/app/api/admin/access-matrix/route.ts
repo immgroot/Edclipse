@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * Returns all courses, membership tiers, and the join CourseAccessRule matrix.
  */
 export async function GET() {
-  const auth = await requireStaffPermission("courses.view");
+  const auth = await requireStaffPermission("membership.access_matrix.view");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -80,7 +80,7 @@ export async function GET() {
  * Bulk updates CourseAccessRule entries atomically.
  */
 export async function POST(req: Request) {
-  const auth = await requireStaffPermission("courses.manage");
+  const auth = await requireStaffPermission("membership.access_matrix.manage");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

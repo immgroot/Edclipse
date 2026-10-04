@@ -98,19 +98,29 @@ export async function GET(
   delete (targetUser as any).mfaRecoveryCodes;
 
   // Field-level permission gating for security/session metadata
-  const canManageSecurity =
-    admin.role === "SUPER_ADMIN" ||
-    (await hasPlatformPermission(admin.id, "security.manage"));
+  const canViewSessions = await hasPlatformPermission(admin.id, "users.sessions.view");
 
-  const sanitizedSessions = targetUser.sessions.map((s) => ({
-    id: s.id,
-    browserFamily: s.browserFamily,
-    osFamily: s.osFamily,
-    lastSeenAt: s.lastSeenAt,
-    createdAt: s.createdAt,
-    revokedAt: s.revokedAt,
-    ipAddress: canManageSecurity ? s.ipAddress : null,
-  }));
+  const canManageSecurity = await hasPlatformPermission(admin.id, "users.sessions.revoke");
+
+  const sanitizedSessions = canViewSessions
+    ? targetUser.sessions.map((s) => ({
+        id: s.id,
+        browserFamily: s.browserFamily,
+        osFamily: s.osFamily,
+        lastSeenAt: s.lastSeenAt,
+        createdAt: s.createdAt,
+        revokedAt: s.revokedAt,
+        ipAddress: canManageSecurity ? s.ipAddress : null,
+      }))
+    : [];
+
+  const canViewRegion =
+    (await hasPlatformPermission(admin.id, "student.region.view")) ||
+    (await hasPlatformPermission(admin.id, "student.region.manage"));
+
+  if (!canViewRegion) {
+    targetUser.pricingRegion = undefined as any;
+  }
 
   // Get authoritative computed entitlements with progress
   const [entitlements, subData] = await Promise.all([
@@ -244,6 +254,8 @@ export async function PATCH(
     "users.reject",
     "users.suspend",
     "users.reactivate",
+    "users.sessions.revoke",
+    "users.reset_password",
     "student.region.manage",
   ]);
   if (!auth.authorized) {
@@ -434,7 +446,18 @@ export async function PATCH(
     }
   }
 
-  // 2. Force Logout (invalidates active session by incrementing sessionVersion)
+  // 2. Session Revocation / Force Logout
+  if (forceLogout || body.revokeSessionId) {
+    const canRevokeSessions = await hasPlatformPermission(admin.id, "users.sessions.revoke");
+    if (!canRevokeSessions) {
+      return NextResponse.json(
+        { error: "Access denied. You lack required permission: users.sessions.revoke." },
+        { status: 403 }
+      );
+    }
+  }
+
+  // Force Logout (invalidates active session by incrementing sessionVersion)
   if (forceLogout) {
     updateData.sessionVersion = { increment: 1 };
     await prisma.userSession.updateMany({

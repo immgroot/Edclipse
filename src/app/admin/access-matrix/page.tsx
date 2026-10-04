@@ -22,6 +22,7 @@ import {
 import { useToast } from "@/components/ui/Toast";
 import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/lib/payments/regional";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface CourseRow {
   id: string;
@@ -57,6 +58,9 @@ interface RuleData {
 
 export default function AccessMatrixPage() {
   const { success, error } = useToast();
+  const { can } = useAdminPermissions();
+  const canManage = can("membership.access_matrix.manage");
+  const canView = can("membership.access_matrix.view") || canManage;
 
   const [courses, setCourses] = useState<CourseRow[]>([]);
   const [tiers, setTiers] = useState<TierCol[]>([]);
@@ -167,6 +171,7 @@ export default function AccessMatrixPage() {
     field: keyof RuleData,
     value: any
   ) => {
+    if (!canManage) return;
     const key = buildRuleKey(courseId, tierId);
     setRules((prev) => {
       const current = prev[key] || {
@@ -194,6 +199,7 @@ export default function AccessMatrixPage() {
     tierName: string,
     preset: "ALL_INCLUDED" | "ALL_ALLOWANCE" | "CLEAR_ALL"
   ) => {
+    if (!canManage) return;
     setBulkModal({
       isOpen: true,
       tierId,
@@ -203,7 +209,7 @@ export default function AccessMatrixPage() {
   };
 
   const handleConfirmBulk = () => {
-    if (!bulkModal) return;
+    if (!canManage || !bulkModal) return;
     const { tierId, preset, tierName } = bulkModal;
     setRules((prev) => {
       const next = { ...prev };
@@ -239,7 +245,7 @@ export default function AccessMatrixPage() {
   }, [rules, initialRules]);
 
   const handleSave = async () => {
-    if (!isDirty || isSaving) return;
+    if (!canManage || !isDirty || isSaving) return;
 
     try {
       setIsSaving(true);
@@ -276,6 +282,20 @@ export default function AccessMatrixPage() {
     });
   }, [courses, statusFilter, searchQuery]);
 
+  if (!isLoading && !canView) {
+    return (
+      <div className="p-8 max-w-lg mx-auto text-center space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mx-auto text-rose-400">
+          <AlertCircle className="w-6 h-6" />
+        </div>
+        <h2 className="text-xl font-bold text-white">Access Denied</h2>
+        <p className="text-sm text-zinc-400">
+          You do not have permission to view or manage the Course Access Matrix (<code className="text-rose-300">membership.access_matrix.view</code> required).
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 max-w-[1700px] mx-auto p-4 sm:p-6 lg:p-8">
       {/* Header Bar */}
@@ -302,6 +322,12 @@ export default function AccessMatrixPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          {!canManage && (
+            <span className="px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-400 text-xs font-mono border border-zinc-700">
+              Read-Only
+            </span>
+          )}
+
           <button
             onClick={loadData}
             disabled={isLoading || isSaving}
@@ -311,22 +337,24 @@ export default function AccessMatrixPage() {
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
           </button>
 
-          <button
-            onClick={handleSave}
-            disabled={!isDirty || isSaving}
-            className={`px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-lg transition-all cursor-pointer ${
-              isDirty
-                ? "bg-violet-600 hover:bg-violet-500 text-white shadow-violet-600/30 active:scale-95"
-                : "bg-zinc-800 text-zinc-500 cursor-not-allowed border border-zinc-700/50"
-            }`}
-          >
-            {isSaving ? (
-              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-            ) : (
-              <Save className="w-4 h-4" />
-            )}
-            <span>{isDirty ? "Save Changes" : "Up to Date"}</span>
-          </button>
+          {canManage && (
+            <button
+              onClick={handleSave}
+              disabled={!isDirty || isSaving}
+              className={`px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-lg transition-all cursor-pointer ${
+                isDirty
+                  ? "bg-violet-600 hover:bg-violet-500 text-white shadow-violet-600/30 active:scale-95"
+                  : "bg-zinc-800 text-zinc-500 cursor-not-allowed border border-zinc-700/50"
+              }`}
+            >
+              {isSaving ? (
+                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
+              <span>{isDirty ? "Save Changes" : "Up to Date"}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -450,7 +478,7 @@ export default function AccessMatrixPage() {
                       </div>
                       <div className="text-[10px] font-normal text-zinc-400 flex items-center justify-between">
                         <span>{t.courseAllowance} monthly credits</span>
-                        {t.accessMode === "SELECTED_COURSE_RULES" && (
+                        {canManage && t.accessMode === "SELECTED_COURSE_RULES" && (
                           <div className="flex items-center gap-1 text-[9px] text-violet-400">
                             <button
                               onClick={() => openBulkModal(t.id, t.name, "ALL_INCLUDED")}
@@ -563,14 +591,15 @@ export default function AccessMatrixPage() {
                         ) : (
                           <div className="space-y-2 bg-zinc-900/60 p-2 rounded-lg border border-zinc-800/80">
                             {/* Toggle 1: Direct Included */}
-                            <label className="flex items-center gap-2 cursor-pointer select-none">
+                            <label className={`flex items-center gap-2 select-none ${canManage ? "cursor-pointer" : "cursor-not-allowed"}`}>
                               <input
                                 type="checkbox"
+                                disabled={!canManage}
                                 checked={rule.isIncluded}
                                 onChange={(e) =>
                                   updateRuleField(c.id, t.id, "isIncluded", e.target.checked)
                                 }
-                                className="w-3.5 h-3.5 rounded bg-zinc-950 border-zinc-700 text-violet-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                                className="w-3.5 h-3.5 rounded bg-zinc-950 border-zinc-700 text-violet-600 focus:ring-0 focus:ring-offset-0 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                               />
                               <span
                                 className={`text-[11px] ${
@@ -583,14 +612,15 @@ export default function AccessMatrixPage() {
 
                             {/* Toggle 2: Allowance Eligible (Fail-Closed) */}
                             <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-800/60">
-                              <label className="flex items-center gap-2 cursor-pointer select-none">
+                              <label className={`flex items-center gap-2 select-none ${canManage ? "cursor-pointer" : "cursor-not-allowed"}`}>
                                 <input
                                   type="checkbox"
+                                  disabled={!canManage}
                                   checked={rule.isAllowanceEligible}
                                   onChange={(e) =>
                                     updateRuleField(c.id, t.id, "isAllowanceEligible", e.target.checked)
                                   }
-                                  className="w-3.5 h-3.5 rounded bg-zinc-950 border-zinc-700 text-violet-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                                  className="w-3.5 h-3.5 rounded bg-zinc-950 border-zinc-700 text-violet-600 focus:ring-0 focus:ring-offset-0 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                                 />
                                 <span
                                   className={`text-[11px] ${
@@ -608,6 +638,7 @@ export default function AccessMatrixPage() {
                                   <span className="text-zinc-500 font-mono">Cost:</span>
                                   <input
                                     type="number"
+                                    disabled={!canManage}
                                     min={1}
                                     max={10}
                                     value={rule.allowanceCost}
@@ -619,7 +650,7 @@ export default function AccessMatrixPage() {
                                         Math.max(1, parseInt(e.target.value) || 1)
                                       )
                                     }
-                                    className="w-12 bg-zinc-950 border border-zinc-700 rounded px-1.5 py-0.5 text-center font-mono text-xs text-zinc-100"
+                                    className="w-12 bg-zinc-950 border border-zinc-700 rounded px-1.5 py-0.5 text-center font-mono text-xs text-zinc-100 disabled:opacity-50 disabled:cursor-not-allowed"
                                   />
                                 </div>
                               )}

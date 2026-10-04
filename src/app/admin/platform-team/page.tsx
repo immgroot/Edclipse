@@ -33,6 +33,8 @@ import {
   DEFAULT_ROLE_PERMISSIONS_3_0,
   PERMISSION_REGISTRY,
   StaffRoleCode3,
+  getAllPrerequisites,
+  getDependentPermissions,
 } from "@/lib/permissions/registry";
 
 // -----------------------------------------------------------------------------
@@ -44,6 +46,7 @@ interface StaffMember {
   name: string | null;
   email: string | null;
   role: string;
+  isPlatformOwner?: boolean;
   status: string;
   staffStatus: string;
   staffRemovalReason?: string | null;
@@ -126,6 +129,7 @@ export default function PlatformTeamPage() {
 
   // Auth Context
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [canEditPermissions, setCanEditPermissions] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   // Data Collections
@@ -182,6 +186,7 @@ export default function PlatformTeamPage() {
       if (staffRes.ok) {
         setStaff(staffData.staff || []);
         setIsSuperAdmin(Boolean(staffData.isSuperAdmin));
+        setCanEditPermissions(Boolean(staffData.canEditPermissions));
         setCurrentUserId(staffData.currentUserId || null);
       }
       if (rolesRes.ok) {
@@ -297,20 +302,56 @@ export default function PlatformTeamPage() {
   const handleToggleRolePermission = (permId: string) => {
     if (selectedRoleCode === "FOUNDER") return; // Founder permissions are immutable
 
-    setEditedRolePermissions((prev) => {
-      const next = new Set(prev);
-      if (next.has(permId)) {
-        next.delete(permId);
-      } else {
-        next.add(permId);
-        // Automatically satisfy prerequisite dependencies if any
-        const permDef = PERMISSION_REGISTRY.find((p) => p.id === permId);
-        if (permDef?.dependencies) {
-          permDef.dependencies.forEach((dep) => next.add(dep));
-        }
+    const permDef = PERMISSION_REGISTRY.find((p) => p.id === permId);
+    if (!permDef) return;
+
+    setError(null);
+
+    if (editedRolePermissions.has(permId)) {
+      // Check if any currently enabled permission depends on permId
+      const activeDependents = getDependentPermissions(permId).filter((depId) =>
+        editedRolePermissions.has(depId)
+      );
+
+      if (activeDependents.length > 0) {
+        const depLabels = activeDependents
+          .map((id) => PERMISSION_REGISTRY.find((p) => p.id === id)?.label || id)
+          .join(", ");
+        setError(
+          `Cannot disable "${permDef.label}" because active capabilities (${depLabels}) depend on it. Disable those dependent capabilities first.`
+        );
+        return;
       }
-      return next;
-    });
+
+      setEditedRolePermissions((prev) => {
+        const next = new Set(prev);
+        next.delete(permId);
+        return next;
+      });
+      setSuccessMsg(`Disabled capability: ${permDef.label}.`);
+    } else {
+      // Enabling: resolve all recursive prerequisites
+      const prereqs = getAllPrerequisites(permId);
+      const missingPrereqs = prereqs.filter((p) => !editedRolePermissions.has(p));
+
+      setEditedRolePermissions((prev) => {
+        const next = new Set(prev);
+        next.add(permId);
+        missingPrereqs.forEach((p) => next.add(p));
+        return next;
+      });
+
+      if (missingPrereqs.length > 0) {
+        const missingLabels = missingPrereqs
+          .map((p) => PERMISSION_REGISTRY.find((def) => def.id === p)?.label || p)
+          .join(", ");
+        setSuccessMsg(
+          `Enabled "${permDef.label}" and automatically activated required prerequisites: ${missingLabels}.`
+        );
+      } else {
+        setSuccessMsg(`Enabled capability: ${permDef.label}.`);
+      }
+    }
   };
 
   const handleResetRoleToDefaults = () => {
@@ -1278,6 +1319,7 @@ export default function PlatformTeamPage() {
         onClose={() => setStaff360TargetId(null)}
         currentUserId={currentUserId}
         isSuperAdmin={isSuperAdmin}
+        canEditPermissions={canEditPermissions}
         onRefreshParent={fetchAllData}
       />
     </div>

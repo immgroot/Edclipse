@@ -92,17 +92,6 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
     description: "Lecture video sources, Bunny Stream IDs, and attachments",
   },
   {
-    id: "nav-tracks",
-    label: "Specialized Tracks",
-    href: "/admin/tracks",
-    workspace: "PLATFORM",
-    section: "Learning Content",
-    iconName: "Compass",
-    requiredAnyPermissions: ["tracks.view", "courses.view"],
-    visibilityPolicy: "LOCK",
-    description: "Curated learning paths and structured tracks",
-  },
-  {
     id: "nav-homepage",
     label: "Homepage Editor",
     href: "/admin/homepage",
@@ -146,8 +135,8 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
     workspace: "BILLING",
     section: "Commerce & Billing",
     iconName: "Layers",
-    requiredAnyPermissions: ["student.membership.view", "subscriptions.view", "settings.view"],
-    visibilityPolicy: "LOCK",
+    requiredAnyPermissions: ["membership.tiers.view"],
+    visibilityPolicy: "HIDE",
     description: "Subscription packages and tier allowances",
   },
   {
@@ -157,8 +146,8 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
     workspace: "BILLING",
     section: "Commerce & Billing",
     iconName: "Sliders",
-    requiredAnyPermissions: ["subscriptions.view", "courses.manage", "settings.view"],
-    visibilityPolicy: "LOCK",
+    requiredAnyPermissions: ["membership.access_matrix.view"],
+    visibilityPolicy: "HIDE",
     description: "Course tier entitlements and access rules",
   },
   {
@@ -244,7 +233,7 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
     iconName: "LifeBuoy",
     requiredAnyPermissions: ["support.ticket.view"],
     visibilityPolicy: "HIDE",
-    description: "Student inquiries, conversation queues, and handovers",
+    description: "Student inquiries, conversation queues, and resolution workflows",
   },
   {
     id: "nav-audit",

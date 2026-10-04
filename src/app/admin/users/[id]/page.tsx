@@ -313,10 +313,6 @@ export default function AdminUserDetailPage() {
   const [regionSupportTicketRef, setRegionSupportTicketRef] = useState("");
   const [isUpdatingRegion, setIsUpdatingRegion] = useState(false);
 
-  // Role state
-  const [selectedRole, setSelectedRole] = useState("STUDENT");
-  const [isUpdatingRole, setIsUpdatingRole] = useState(false);
-
   // Adjust loyalty points state
   const [isAdjustPointsModalOpen, setIsAdjustPointsModalOpen] = useState(false);
   const [adjustPointsDelta, setAdjustPointsDelta] = useState(50);
@@ -354,7 +350,6 @@ export default function AdminUserDetailPage() {
       setUser(data.user);
       setAllowanceInput(data.user.freeCourseAllowance || 0);
       setSelectedPricingRegion(data.user.pricingRegion || "GLOBAL");
-      setSelectedRole(data.user.role || "STUDENT");
 
       // Fetch all courses for the dropdown
       const coursesRes = await fetch("/api/courses", { cache: "no-store" });
@@ -495,6 +490,10 @@ export default function AdminUserDetailPage() {
   };
 
   const executeForceLogout = async () => {
+    if (!hasPermission("users.sessions.revoke")) {
+      showNotification("error", "Access denied. Requires users.sessions.revoke permission.");
+      return;
+    }
     setIsForcingLogout(true);
     try {
       const res = await fetch(`/api/admin/users/${userId}`, {
@@ -527,6 +526,10 @@ export default function AdminUserDetailPage() {
 
   const executeRevokeSession = async () => {
     if (!sessionToRevoke) return;
+    if (!hasPermission("users.sessions.revoke")) {
+      showNotification("error", "Access denied. Requires users.sessions.revoke permission.");
+      return;
+    }
     setIsRevokingSession(true);
     try {
       const res = await fetch(`/api/admin/users/${userId}`, {
@@ -545,37 +548,6 @@ export default function AdminUserDetailPage() {
       showNotification("error", "Network error revoking session.");
     } finally {
       setIsRevokingSession(false);
-    }
-  };
-
-  // Role Change Confirmation
-  const [pendingRoleChange, setPendingRoleChange] = useState<string | null>(null);
-
-  const handleRoleChange = (newRole: string) => {
-    setPendingRoleChange(newRole);
-  };
-
-  const executeRoleChange = async () => {
-    if (!pendingRoleChange) return;
-    setIsUpdatingRole(true);
-    try {
-      const res = await fetch(`/api/admin/users/${userId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: pendingRoleChange }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showNotification("error", data.error || "Failed to update role.");
-        return;
-      }
-      setPendingRoleChange(null);
-      showNotification("success", `User role updated to ${pendingRoleChange}.`);
-      loadUserData();
-    } catch {
-      showNotification("error", "Network error updating role.");
-    } finally {
-      setIsUpdatingRole(false);
     }
   };
 
@@ -1305,7 +1277,9 @@ export default function AdminUserDetailPage() {
 
               <div>
                 <span className="text-zinc-400 block mb-0.5">Assigned Pricing Region</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">{user.pricingRegion || "GLOBAL"}</span>
+                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                  {hasPermission("student.region.view") ? (user.pricingRegion || "GLOBAL") : "Hidden"}
+                </span>
               </div>
 
               <div>
@@ -1915,10 +1889,12 @@ export default function AdminUserDetailPage() {
               <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1">
                 <span className="text-zinc-400 text-[11px] block">Authoritative Pricing Region</span>
                 <p className="text-base font-bold text-violet-600 dark:text-violet-400 font-mono">
-                  {user.pricingRegion || "GLOBAL"}
+                  {hasPermission("student.region.view") ? (user.pricingRegion || "GLOBAL") : "Hidden"}
                 </p>
                 <span className="text-[10px] text-zinc-400 block pt-1">
-                  {user.pricingRegion === "PK"
+                  {!hasPermission("student.region.view")
+                    ? "Requires student.region.view permission"
+                    : user.pricingRegion === "PK"
                     ? "Pakistan (PKR, Rs) Storefront"
                     : user.pricingRegion === "IN"
                     ? "India (INR, ₹) Storefront"
@@ -2036,23 +2012,29 @@ export default function AdminUserDetailPage() {
               <div>
                 <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
                   <Shield className="w-4 h-4 text-violet-500" />
-                  <span>Active Devices &amp; Authentication Sessions ({user.sessions?.length || 0})</span>
+                  <span>Active Devices &amp; Authentication Sessions ({hasPermission("users.sessions.view") ? (user.sessions?.length || 0) : "Restricted"})</span>
                 </h3>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                   Live session records with approximate geographical location and device categorization.
                 </p>
               </div>
 
-              <button
-                onClick={handleForceLogout}
-                className="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Terminate All Sessions</span>
-              </button>
+              {hasPermission("users.sessions.revoke") && (
+                <button
+                  onClick={handleForceLogout}
+                  className="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Terminate All Sessions</span>
+                </button>
+              )}
             </div>
 
-            {(!user.sessions || user.sessions.length === 0) ? (
+            {!hasPermission("users.sessions.view") ? (
+              <div className="py-8 text-center text-xs text-zinc-400">
+                You do not have permission to inspect active device sessions. (Requires <code className="text-violet-400">users.sessions.view</code>)
+              </div>
+            ) : (!user.sessions || user.sessions.length === 0) ? (
               <div className="py-8 text-center text-xs text-zinc-400">
                 No active device sessions registered for this account.
               </div>
@@ -2096,7 +2078,7 @@ export default function AdminUserDetailPage() {
                             </span>
                           </td>
                           <td className="py-3 px-3 text-right">
-                            {!isRevoked && (
+                            {!isRevoked && hasPermission("users.sessions.revoke") && (
                               <button
                                 onClick={() => handleRevokeSession(sess.id)}
                                 className="px-2.5 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-400 text-[10px] font-semibold transition-colors cursor-pointer"
@@ -3050,18 +3032,6 @@ export default function AdminUserDetailPage() {
         confirmLabel="Revoke Session"
         isDestructive={true}
         isLoading={isRevokingSession}
-      />
-
-      {/* Role Change Confirmation Dialog */}
-      <ConfirmDialog
-        isOpen={Boolean(pendingRoleChange)}
-        onClose={() => setPendingRoleChange(null)}
-        onConfirm={executeRoleChange}
-        title="Update User Role"
-        description={`Are you sure you want to change this user's role to ${pendingRoleChange}? This alters their authorization level and permissions across the entire platform.`}
-        confirmLabel="Update Role"
-        isDestructive={pendingRoleChange === "SUSPENDED" || pendingRoleChange === "REJECTED"}
-        isLoading={isUpdatingRole}
       />
     </div>
   );

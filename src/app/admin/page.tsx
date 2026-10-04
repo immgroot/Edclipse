@@ -24,6 +24,7 @@ import {
   Sliders,
 } from "lucide-react";
 import { formatDuration, formatTime } from "@/lib/utils";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface OperationalQueue {
   pendingPayments: number;
@@ -68,6 +69,7 @@ function formatWaitTime(minutes: number | null): string {
 }
 
 export default function AdminDashboardPage() {
+  const { can } = useAdminPermissions();
   const [stats, setStats] = useState<StatsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -135,20 +137,24 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Link
-            href="/admin/access-matrix"
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition-colors flex items-center gap-1.5"
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Access Matrix</span>
-          </Link>
-          <Link
-            href="/admin/courses?action=new"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-violet-600/25 transition-all active:scale-95"
-          >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>Create Course</span>
-          </Link>
+          {can("membership.access_matrix.view") && (
+            <Link
+              href="/admin/access-matrix"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition-colors flex items-center gap-1.5"
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              <span>Access Matrix</span>
+            </Link>
+          )}
+          {can("courses.create") && (
+            <Link
+              href="/admin/courses?action=new"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-violet-600/25 transition-all active:scale-95"
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Create Course</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -462,13 +468,15 @@ export default function AdminDashboardPage() {
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden flex flex-col">
           <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-zinc-200">Recent Curricula</h2>
-            <Link
-              href="/admin/courses"
-              className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1 font-semibold"
-            >
-              <span>Manage all</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            {can("courses.view") && (
+              <Link
+                href="/admin/courses"
+                className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1 font-semibold"
+              >
+                <span>Manage all</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
           </div>
 
           <div className="divide-y divide-zinc-850 p-2 flex-1">
@@ -493,12 +501,14 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
 
-                  <Link
-                    href={`/admin/content?courseId=${c.id}`}
-                    className="px-2.5 py-1 text-xs font-semibold text-violet-300 bg-violet-950/40 border border-violet-600/30 rounded-lg hover:bg-violet-900/60 transition-colors shrink-0"
-                  >
-                    Edit Content
-                  </Link>
+                  {can("courses.curriculum.manage") && (
+                    <Link
+                      href={`/admin/content?courseId=${c.id}`}
+                      className="px-2.5 py-1 text-xs font-semibold text-violet-300 bg-violet-950/40 border border-violet-600/30 rounded-lg hover:bg-violet-900/60 transition-colors shrink-0"
+                    >
+                      Edit Content
+                    </Link>
+                  )}
                 </div>
               ))
             )}
@@ -514,13 +524,15 @@ export default function AdminDashboardPage() {
                 Real-Time Learning Pulse
               </h2>
             </div>
-            <Link
-              href="/admin/progress"
-              className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1 font-semibold"
-            >
-              <span>Full Activity</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            {can("analytics.view") && (
+              <Link
+                href="/admin/progress"
+                className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1 font-semibold"
+              >
+                <span>Full Activity</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
           </div>
 
           <div className="divide-y divide-zinc-850 p-2 flex-1">

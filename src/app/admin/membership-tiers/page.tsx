@@ -44,6 +44,9 @@ interface MembershipTier {
 
 export default function AdminMembershipTiersPage() {
   const { can } = useAdminPermissions();
+  const canManage = can("membership.tiers.manage");
+  const canView = can("membership.tiers.view") || canManage;
+  const canViewAccessMatrix = can("membership.access_matrix.view");
   const [tiers, setTiers] = useState<MembershipTier[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -287,6 +290,20 @@ export default function AdminMembershipTiersPage() {
     }
   };
 
+  if (!isLoading && !canView) {
+    return (
+      <div className="p-8 max-w-lg mx-auto text-center space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mx-auto text-rose-400">
+          <AlertCircle className="w-6 h-6" />
+        </div>
+        <h2 className="text-xl font-bold text-white">Access Denied</h2>
+        <p className="text-sm text-zinc-400">
+          You do not have permission to view or manage membership tiers (<code className="text-rose-300">membership.tiers.view</code> required).
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8 animate-fade-in">
       {/* Header */}
@@ -303,13 +320,21 @@ export default function AdminMembershipTiersPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <Link
-            href="/admin/access-matrix"
-            className="px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-violet-400 border border-violet-500/30 text-xs font-semibold transition-colors flex items-center gap-2"
-          >
-            <Layers className="w-4 h-4 text-violet-400" />
-            <span>Access Matrix</span>
-          </Link>
+          {!canManage && (
+            <span className="px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-400 text-xs font-mono border border-zinc-700">
+              Read-Only
+            </span>
+          )}
+
+          {canViewAccessMatrix && (
+            <Link
+              href="/admin/access-matrix"
+              className="px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-violet-400 border border-violet-500/30 text-xs font-semibold transition-colors flex items-center gap-2"
+            >
+              <Layers className="w-4 h-4 text-violet-400" />
+              <span>Access Matrix</span>
+            </Link>
+          )}
 
           <button
             type="button"
@@ -320,7 +345,7 @@ export default function AdminMembershipTiersPage() {
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-violet-400" : ""}`} />
           </button>
 
-          {can("subscriptions.manage") && (
+          {canManage && (
             <button
               onClick={handleOpenCreate}
               className="px-4 py-2.5 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-violet-950/40 transition-all flex items-center gap-2 cursor-pointer"
@@ -414,7 +439,7 @@ export default function AdminMembershipTiersPage() {
                 </div>
               </div>
 
-              {can("subscriptions.manage") && (
+              {canManage && (
                 <div className="flex items-center gap-2 pt-4 border-t border-zinc-800">
                   <button
                     type="button"
@@ -453,7 +478,7 @@ export default function AdminMembershipTiersPage() {
             </p>
           </div>
 
-          {(can("subscriptions.manage") || can("settings.manage")) && (
+          {canManage && (
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -507,7 +532,7 @@ export default function AdminMembershipTiersPage() {
                     {t.name}
                   </th>
                 ))}
-                <th className="py-2.5 px-3 w-16 text-right">Actions</th>
+                {canManage && <th className="py-2.5 px-3 w-16 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/60 font-sans">
@@ -516,31 +541,34 @@ export default function AdminMembershipTiersPage() {
                   <td className="py-2 px-3">
                     <input
                       type="text"
+                      disabled={!canManage}
                       value={row.featureName}
                       onChange={(e) => {
                         const updated = [...customComparisonRows];
                         updated[idx].featureName = e.target.value;
                         setCustomComparisonRows(updated);
                       }}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-xs text-white focus:border-violet-500 font-medium"
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-xs text-white focus:border-violet-500 font-medium disabled:opacity-75 disabled:cursor-not-allowed"
                     />
                   </td>
                   <td className="py-2 px-3">
                     <input
                       type="text"
+                      disabled={!canManage}
                       value={row.freeTierValue}
                       onChange={(e) => {
                         const updated = [...customComparisonRows];
                         updated[idx].freeTierValue = e.target.value;
                         setCustomComparisonRows(updated);
                       }}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-xs text-zinc-300 focus:border-violet-500"
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-xs text-zinc-300 focus:border-violet-500 disabled:opacity-75 disabled:cursor-not-allowed"
                     />
                   </td>
                   {tiers.map((t) => (
                     <td key={t.id} className="py-2 px-3">
                       <input
                         type="text"
+                        disabled={!canManage}
                         value={
                           row.tierValues?.[t.id] ??
                           row.tierValues?.[t.slug] ??
@@ -553,23 +581,25 @@ export default function AdminMembershipTiersPage() {
                           updated[idx].tierValues[t.id] = e.target.value;
                           setCustomComparisonRows(updated);
                         }}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-xs text-zinc-300 focus:border-violet-500"
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-xs text-zinc-300 focus:border-violet-500 disabled:opacity-75 disabled:cursor-not-allowed"
                       />
                     </td>
                   ))}
-                  <td className="py-2 px-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const updated = customComparisonRows.filter((_, i) => i !== idx);
-                        setCustomComparisonRows(updated);
-                      }}
-                      className="p-1.5 rounded-lg bg-zinc-800 hover:bg-rose-950/40 text-zinc-400 hover:text-rose-400 border border-zinc-700 transition-colors"
-                      title="Delete row"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </td>
+                  {canManage && (
+                    <td className="py-2 px-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = customComparisonRows.filter((_, i) => i !== idx);
+                          setCustomComparisonRows(updated);
+                        }}
+                        className="p-1.5 rounded-lg bg-zinc-800 hover:bg-rose-950/40 text-zinc-400 hover:text-rose-400 border border-zinc-700 transition-colors"
+                        title="Delete row"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

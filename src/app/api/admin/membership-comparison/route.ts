@@ -12,7 +12,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const auth = await requireStaffAnyPermission(["settings.view", "homepage.view", "courses.view"]);
+  const auth = await requireStaffAnyPermission(["membership.tiers.view", "membership.tiers.manage"]);
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -42,7 +42,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireStaffAnyPermission(["settings.manage", "homepage.manage"]);
+  const auth = await requireStaffAnyPermission(["membership.tiers.manage"]);
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

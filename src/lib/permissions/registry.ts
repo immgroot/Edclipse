@@ -107,18 +107,6 @@ export const PERMISSION_REGISTRY: PermissionDefinition[] = [
     isDelegatable: true,
   },
   {
-    id: "support.ticket.handover",
-    module: "Support Desk",
-    category: "Support",
-    type: "ACTIONS",
-    sensitivity: "NORMAL",
-    label: "Hand Over Support Tickets",
-    description: "Transfer operational ticket context and summary to another staff member or team.",
-    riskLevel: "STANDARD",
-    dependencies: ["support.ticket.view"],
-    isDelegatable: true,
-  },
-  {
     id: "support.view_payment_context",
     module: "Support Desk",
     category: "Support",
@@ -204,6 +192,18 @@ export const PERMISSION_REGISTRY: PermissionDefinition[] = [
     isDelegatable: true,
   },
   {
+    id: "student.region.view",
+    module: "Users & Accounts",
+    category: "Students",
+    type: "VIEW",
+    sensitivity: "NORMAL",
+    label: "View Student Pricing Region",
+    description: "See the student's authoritative pricing region and country. Does not allow changes.",
+    riskLevel: "STANDARD",
+    dependencies: ["student.basic_view"],
+    isDelegatable: true,
+  },
+  {
     id: "student.region.manage",
     module: "Users & Accounts",
     category: "Students",
@@ -212,7 +212,7 @@ export const PERMISSION_REGISTRY: PermissionDefinition[] = [
     label: "Manage Student Pricing Region",
     description: "Update student home country and regional pricing tier.",
     riskLevel: "SENSITIVE",
-    dependencies: ["student.basic_view"],
+    dependencies: ["student.region.view"],
     isDelegatable: true,
   },
   {
@@ -274,6 +274,30 @@ export const PERMISSION_REGISTRY: PermissionDefinition[] = [
     riskLevel: "HIGH_RISK",
     dependencies: ["users.view"],
     isDelegatable: false,
+  },
+  {
+    id: "users.sessions.view",
+    module: "Users & Accounts",
+    category: "Users",
+    type: "VIEW",
+    sensitivity: "NORMAL",
+    label: "View User Sessions",
+    description: "Inspect active learner login sessions, client devices, and IP records.",
+    riskLevel: "STANDARD",
+    dependencies: ["users.view"],
+    isDelegatable: true,
+  },
+  {
+    id: "users.sessions.revoke",
+    module: "Users & Accounts",
+    category: "Users",
+    type: "ACTIONS",
+    sensitivity: "SENSITIVE",
+    label: "Revoke User Sessions",
+    description: "Terminate remote student login sessions and enforce session logout.",
+    riskLevel: "SENSITIVE",
+    dependencies: ["users.sessions.view"],
+    isDelegatable: true,
   },
 
   // =========================================================================
@@ -395,29 +419,6 @@ export const PERMISSION_REGISTRY: PermissionDefinition[] = [
     description: "Upload videos, configure Bunny Stream IDs, and update attachments.",
     riskLevel: "SENSITIVE",
     dependencies: ["content.view"],
-    isDelegatable: true,
-  },
-  {
-    id: "tracks.view",
-    module: "Courses & Curriculum",
-    category: "Courses",
-    type: "VIEW",
-    sensitivity: "NORMAL",
-    label: "View Specialized Tracks",
-    description: "Browse curated learning tracks and sequenced syllabi.",
-    riskLevel: "STANDARD",
-    isDelegatable: true,
-  },
-  {
-    id: "tracks.manage",
-    module: "Courses & Curriculum",
-    category: "Courses",
-    type: "MANAGE",
-    sensitivity: "SENSITIVE",
-    label: "Manage Specialized Tracks",
-    description: "Create and update structured learning paths and course sequences.",
-    riskLevel: "SENSITIVE",
-    dependencies: ["tracks.view"],
     isDelegatable: true,
   },
 
@@ -632,6 +633,52 @@ export const PERMISSION_REGISTRY: PermissionDefinition[] = [
     description: "Manually grant free memberships or complimentary courses to learners.",
     riskLevel: "SENSITIVE",
     dependencies: ["subscriptions.view"],
+    isDelegatable: true,
+  },
+  {
+    id: "membership.tiers.view",
+    module: "Memberships & Commerce",
+    category: "Memberships",
+    type: "VIEW",
+    sensitivity: "NORMAL",
+    label: "View Membership Tiers",
+    description: "Inspect membership plan configuration and comparison charts. Does not allow edits.",
+    riskLevel: "STANDARD",
+    isDelegatable: true,
+  },
+  {
+    id: "membership.tiers.manage",
+    module: "Memberships & Commerce",
+    category: "Memberships",
+    type: "MANAGE",
+    sensitivity: "SENSITIVE",
+    label: "Manage Membership Tiers",
+    description: "Create, modify, or archive membership tiers and pricing configurations.",
+    riskLevel: "SENSITIVE",
+    dependencies: ["membership.tiers.view"],
+    isDelegatable: true,
+  },
+  {
+    id: "membership.access_matrix.view",
+    module: "Memberships & Commerce",
+    category: "Memberships",
+    type: "VIEW",
+    sensitivity: "NORMAL",
+    label: "View Access Matrix",
+    description: "Inspect the course-to-tier entitlement access matrix. Does not allow edits.",
+    riskLevel: "STANDARD",
+    isDelegatable: true,
+  },
+  {
+    id: "membership.access_matrix.manage",
+    module: "Memberships & Commerce",
+    category: "Memberships",
+    type: "MANAGE",
+    sensitivity: "SENSITIVE",
+    label: "Manage Access Matrix",
+    description: "Configure and update course-tier entitlement mappings and access rules.",
+    riskLevel: "SENSITIVE",
+    dependencies: ["membership.access_matrix.view"],
     isDelegatable: true,
   },
 
@@ -976,6 +1023,45 @@ export const DISABLED_INVARIANT_PERMISSIONS = [
   "staff.assign_super_admin",
 ] as const;
 
+/**
+ * Recursively resolves all required prerequisite permission IDs for a given permission ID.
+ */
+export function getAllPrerequisites(permissionId: string): string[] {
+  const result: string[] = [];
+  const visited = new Set<string>();
+
+  function dfs(currId: string) {
+    if (visited.has(currId)) return;
+    visited.add(currId);
+    const def = PERMISSION_REGISTRY.find((p) => p.id === currId);
+    if (def?.dependencies) {
+      for (const dep of def.dependencies) {
+        if (!result.includes(dep)) {
+          result.push(dep);
+        }
+        dfs(dep);
+      }
+    }
+  }
+
+  dfs(permissionId);
+  return result;
+}
+
+/**
+ * Finds all registered permissions that depend directly or indirectly on a given permission ID.
+ */
+export function getDependentPermissions(permissionId: string): string[] {
+  const dependents: string[] = [];
+  for (const p of PERMISSION_REGISTRY) {
+    const prereqs = getAllPrerequisites(p.id);
+    if (prereqs.includes(permissionId)) {
+      dependents.push(p.id);
+    }
+  }
+  return dependents;
+}
+
 // -----------------------------------------------------------------------------
 // CANONICAL 7 STAFF ROLES (Edclipse Staff & Permissions 3.0)
 // -----------------------------------------------------------------------------
@@ -1077,7 +1163,6 @@ export const DEFAULT_ROLE_PERMISSIONS_3_0: Record<StaffRoleCode3, string[]> = {
     "support.ticket.view",
     "support.ticket.reply",
     "student.basic_view",
-    "courses.view",
   ],
 
   MODERATOR: [
@@ -1090,7 +1175,6 @@ export const DEFAULT_ROLE_PERMISSIONS_3_0: Record<StaffRoleCode3, string[]> = {
     "support.ticket.reply",
     "support.ticket.resolve",
     "courses.view",
-    "tracks.view",
     "faq.view",
     "homepage.view",
   ],
@@ -1106,17 +1190,16 @@ export const DEFAULT_ROLE_PERMISSIONS_3_0: Record<StaffRoleCode3, string[]> = {
     "support.ticket.reply",
     "support.ticket.resolve",
     "courses.view",
-    "tracks.view",
     "faq.view",
     "homepage.view",
     // Escalation & supervisory additions
     "users.suspend",
     "users.reactivate",
     "student.membership.view",
+    "users.sessions.view",
     "support.ticket.assign",
     "support.ticket.internal_note",
     "support.ticket.escalate",
-    "support.ticket.handover",
     "support.view_payment_context",
     "faq.manage",
     "audit.view",
@@ -1127,7 +1210,10 @@ export const DEFAULT_ROLE_PERMISSIONS_3_0: Record<StaffRoleCode3, string[]> = {
     "users.view",
     "student.view",
     "student.basic_view",
+    "student.region.view",
     "student.membership.view",
+    "users.sessions.view",
+    "users.sessions.revoke",
     "users.approve",
     "users.reject",
     "users.suspend",
@@ -1138,7 +1224,6 @@ export const DEFAULT_ROLE_PERMISSIONS_3_0: Record<StaffRoleCode3, string[]> = {
     "support.ticket.internal_note",
     "support.ticket.resolve",
     "support.ticket.escalate",
-    "support.ticket.handover",
     "support.view_payment_context",
     // Curriculum & Content
     "courses.view",
@@ -1150,13 +1235,13 @@ export const DEFAULT_ROLE_PERMISSIONS_3_0: Record<StaffRoleCode3, string[]> = {
     "courses.publish",
     "content.view",
     "content.manage",
-    "tracks.view",
-    "tracks.manage",
     "homepage.view",
     "homepage.manage",
     "faq.view",
     "faq.manage",
-    // Orders & Subscriptions
+    // Memberships, Orders & Subscriptions
+    "membership.tiers.view",
+    "membership.access_matrix.view",
     "orders.view",
     "orders.manage",
     "subscriptions.view",
@@ -1176,9 +1261,12 @@ export const DEFAULT_ROLE_PERMISSIONS_3_0: Record<StaffRoleCode3, string[]> = {
     "users.view",
     "student.view",
     "student.basic_view",
+    "student.region.view",
     "student.membership.view",
     "student.membership.edit",
     "student.region.manage",
+    "users.sessions.view",
+    "users.sessions.revoke",
     "users.approve",
     "users.reject",
     "users.suspend",
@@ -1189,7 +1277,6 @@ export const DEFAULT_ROLE_PERMISSIONS_3_0: Record<StaffRoleCode3, string[]> = {
     "support.ticket.internal_note",
     "support.ticket.resolve",
     "support.ticket.escalate",
-    "support.ticket.handover",
     "support.view_payment_context",
     "courses.view",
     "courses.create",
@@ -1200,12 +1287,14 @@ export const DEFAULT_ROLE_PERMISSIONS_3_0: Record<StaffRoleCode3, string[]> = {
     "courses.publish",
     "content.view",
     "content.manage",
-    "tracks.view",
-    "tracks.manage",
     "homepage.view",
     "homepage.manage",
     "faq.view",
     "faq.manage",
+    "membership.tiers.view",
+    "membership.tiers.manage",
+    "membership.access_matrix.view",
+    "membership.access_matrix.manage",
     "orders.view",
     "orders.manage",
     "subscriptions.view",
@@ -1239,16 +1328,18 @@ export const DEFAULT_ROLE_PERMISSIONS_3_0: Record<StaffRoleCode3, string[]> = {
     "support.ticket.internal_note",
     "support.ticket.resolve",
     "support.ticket.escalate",
-    "support.ticket.handover",
     "support.view_payment_context",
     // Users & Accounts
     "users.view",
     "student.view",
     "student.basic_view",
     "student.sensitive_view",
+    "student.region.view",
     "student.membership.view",
     "student.membership.edit",
     "student.region.manage",
+    "users.sessions.view",
+    "users.sessions.revoke",
     "users.approve",
     "users.reject",
     "users.suspend",
@@ -1263,22 +1354,25 @@ export const DEFAULT_ROLE_PERMISSIONS_3_0: Record<StaffRoleCode3, string[]> = {
     "courses.publish",
     "content.view",
     "content.manage",
-    "tracks.view",
-    "tracks.manage",
     // Homepage & Content
     "homepage.view",
     "homepage.manage",
     "faq.view",
     "faq.manage",
-    // Orders & Financial Visibility (reject allowed, but verify/void/refund/wallet adjust require explicit grant)
-    "payments.view",
-    "payments.reject",
-    "wallet.view",
+    // Memberships, Orders & Subscriptions
+    "membership.tiers.view",
+    "membership.tiers.manage",
+    "membership.access_matrix.view",
+    "membership.access_matrix.manage",
     "orders.view",
     "orders.manage",
     "subscriptions.view",
     "subscriptions.manage",
     "subscriptions.grant",
+    // Orders & Financial Visibility (reject allowed, but verify/void/refund/wallet adjust require explicit grant)
+    "payments.view",
+    "payments.reject",
+    "wallet.view",
     // Staff & Operations (excluding staff.remove, staff.permission.edit, staff.role.manage, staff.branch.manage)
     "staff.view",
     "staff.invite",
@@ -1310,11 +1404,11 @@ export const BRANCH_CEILINGS: Record<string, string[]> = {
   PLATFORM: [
     "courses.view", "courses.create", "courses.edit", "courses.manage", "courses.structure.manage", "courses.lecture.manage", "courses.publish", "courses.delete",
     "content.view", "content.manage",
-    "tracks.view", "tracks.manage",
     "homepage.view", "homepage.manage",
     "faq.view", "faq.manage",
-    "users.view", "users.approve", "users.reject", "users.suspend", "users.reactivate", "users.delete",
-    "student.view", "student.basic_view", "student.membership.view", "student.region.manage",
+    "membership.tiers.view", "membership.tiers.manage", "membership.access_matrix.view", "membership.access_matrix.manage",
+    "users.view", "users.sessions.view", "users.sessions.revoke", "users.approve", "users.reject", "users.suspend", "users.reactivate", "users.delete",
+    "student.view", "student.basic_view", "student.region.view", "student.membership.view", "student.region.manage",
     "subscriptions.view", "subscriptions.grant",
     "support.ticket.view", "support.ticket.reply",
     "staff.view", "staff.invite", "staff.permission.edit", "staff.role.manage", "staff.team.manage",
@@ -1328,7 +1422,8 @@ export const BRANCH_CEILINGS: Record<string, string[]> = {
     "wallet.view", "wallet.verify_topup", "wallet.adjust",
     "orders.view", "orders.manage",
     "subscriptions.view", "subscriptions.manage",
-    "users.view", "student.view", "student.basic_view", "student.membership.view", "student.membership.edit", "student.region.manage",
+    "membership.tiers.view", "membership.tiers.manage", "membership.access_matrix.view", "membership.access_matrix.manage",
+    "users.view", "student.view", "student.basic_view", "student.region.view", "student.membership.view", "student.membership.edit", "student.region.manage",
     "support.ticket.view", "support.ticket.reply", "support.view_payment_context",
     "staff.view", "staff.invite", "staff.permission.edit", "staff.team.manage",
     "audit.view",
@@ -1336,8 +1431,8 @@ export const BRANCH_CEILINGS: Record<string, string[]> = {
   ],
   SUPPORT: [
     "support.ticket.view", "support.ticket.reply", "support.ticket.assign", "support.ticket.internal_note",
-    "support.ticket.resolve", "support.ticket.escalate", "support.ticket.handover", "support.view_payment_context",
-    "student.view", "student.basic_view", "student.membership.view",
+    "support.ticket.resolve", "support.ticket.escalate", "support.view_payment_context",
+    "student.view", "student.basic_view", "student.region.view", "student.membership.view",
     "orders.view", "courses.view", "subscriptions.view",
     "staff.view", "staff.invite", "staff.team.manage",
     "approvals.view",
@@ -1350,7 +1445,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
   // Legacy mappings for backwards compatibility
   PLATFORM_ADMIN: DEFAULT_ROLE_PERMISSIONS_3_0.ADMINISTRATOR,
   PLATFORM_MANAGER: DEFAULT_ROLE_PERMISSIONS_3_0.HEAD_MODERATOR,
-  CONTENT_MANAGER: ["courses.view", "courses.edit", "content.view", "content.manage", "tracks.view", "faq.view"],
+  CONTENT_MANAGER: ["courses.view", "courses.edit", "content.view", "content.manage", "faq.view"],
   PLATFORM_MODERATOR: DEFAULT_ROLE_PERMISSIONS_3_0.MODERATOR,
 
   BILLING_ADMIN: DEFAULT_ROLE_PERMISSIONS_3_0.HEAD_ADMINISTRATOR,

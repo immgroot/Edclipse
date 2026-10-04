@@ -391,13 +391,15 @@ export default function AdminCoursesPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Link
-            href="/admin/access-matrix"
-            className="inline-flex items-center gap-2 px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-violet-400 border border-violet-500/30 font-semibold text-xs rounded-xl shadow-md transition-all active:scale-95"
-          >
-            <Layers className="w-4 h-4 text-violet-400" />
-            <span>Access Matrix</span>
-          </Link>
+          {hasPermission("membership.access_matrix.view") && (
+            <Link
+              href="/admin/access-matrix"
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-violet-400 border border-violet-500/30 font-semibold text-xs rounded-xl shadow-md transition-all active:scale-95"
+            >
+              <Layers className="w-4 h-4 text-violet-400" />
+              <span>Access Matrix</span>
+            </Link>
+          )}
 
           {hasPermission("courses.create") && (
             <button
@@ -1147,14 +1149,16 @@ export default function AdminCoursesPage() {
                       Membership Tier Access &amp; Allowance Rules
                     </h4>
                   </div>
-                  <Link
-                    href="/admin/access-matrix"
-                    target="_blank"
-                    className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1 font-semibold"
-                  >
-                    <span>Configure in Access Matrix</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </Link>
+                  {hasPermission("membership.access_matrix.view") && (
+                    <Link
+                      href="/admin/access-matrix"
+                      target="_blank"
+                      className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1 font-semibold"
+                    >
+                      <span>Configure in Access Matrix</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">

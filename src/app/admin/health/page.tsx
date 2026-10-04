@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { Modal } from "@/components/ui/Modal";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface HealthData {
   success: boolean;
@@ -72,6 +73,7 @@ interface HealthData {
 
 export default function PlatformHealthPage() {
   const { success, error } = useToast();
+  const { can } = useAdminPermissions();
   const [data, setData] = useState<HealthData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRemediating, setIsRemediating] = useState<string | null>(null);
@@ -524,13 +526,15 @@ export default function PlatformHealthPage() {
                   </p>
                 </div>
 
-                <Link
-                  href="/admin/access-matrix"
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-violet-300 bg-violet-950/60 hover:bg-violet-900/60 border border-violet-800/50 transition-colors flex items-center gap-1.5 shrink-0"
-                >
-                  <span>Open Access Matrix</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
+                {can("membership.access_matrix.view") && (
+                  <Link
+                    href="/admin/access-matrix"
+                    className="px-3.5 py-2 rounded-xl text-xs font-semibold text-violet-300 bg-violet-950/60 hover:bg-violet-900/60 border border-violet-800/50 transition-colors flex items-center gap-1.5 shrink-0"
+                  >
+                    <span>Open Access Matrix</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
               </div>
             </div>
           </div>

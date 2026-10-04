@@ -9,7 +9,6 @@ export async function seedBranchesRolesTeams() {
   const platformCeiling = [
     "courses.view", "courses.create", "courses.edit", "courses.manage", "courses.publish", "courses.delete",
     "content.view", "content.manage",
-    "tracks.view", "tracks.manage",
     "homepage.view", "homepage.manage",
     "faq.view", "faq.manage",
     "users.view", "users.approve", "users.reject", "users.suspend", "users.reactivate",
@@ -34,7 +33,7 @@ export async function seedBranchesRolesTeams() {
 
   const supportCeiling = [
     "support.ticket.view", "support.ticket.reply", "support.ticket.assign",
-    "support.ticket.internal_note", "support.ticket.resolve", "support.ticket.escalate", "support.ticket.handover",
+    "support.ticket.internal_note", "support.ticket.resolve", "support.ticket.escalate",
     "support.view_payment_context",
     "student.view", "student.basic_view", "student.membership.view",
     "orders.view", "courses.view", "subscriptions.view",

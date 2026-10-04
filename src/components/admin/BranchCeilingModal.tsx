@@ -43,8 +43,10 @@ const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   users: <Users className="w-4 h-4 text-emerald-400" />,
   finance: <CreditCard className="w-4 h-4 text-amber-400" />,
   orders: <Layers className="w-4 h-4 text-purple-400" />,
+  memberships: <CreditCard className="w-4 h-4 text-amber-400" />,
   staff: <ShieldCheck className="w-4 h-4 text-rose-400" />,
   security: <Lock className="w-4 h-4 text-cyan-400" />,
+  staff_security: <ShieldCheck className="w-4 h-4 text-rose-400" />,
   approvals: <CheckCircle2 className="w-4 h-4 text-emerald-400" />,
   owner_only: <Key className="w-4 h-4 text-amber-500" />,
 };

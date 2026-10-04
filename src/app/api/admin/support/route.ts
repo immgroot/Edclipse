@@ -173,7 +173,8 @@ export async function GET(req: Request) {
     const canReply = await hasPlatformPermission(auth.user.id, "support.ticket.reply");
     const canInternalNote = await hasPlatformPermission(auth.user.id, "support.ticket.internal_note");
     const canEscalate = await hasPlatformPermission(auth.user.id, "support.ticket.escalate");
-    const canHandover = await hasPlatformPermission(auth.user.id, "support.ticket.handover");
+    // Handover retired in 3.2
+    const canHandover = false;
 
     const now = new Date();
 
@@ -335,65 +336,12 @@ export async function PATCH(req: Request) {
       }
     }
 
-    // Action: HANDOVER (Support Operations 2.0 Shift Handover)
+    // Action: HANDOVER (Shift Handover retired in Staff & Permissions 3.2)
     if (action === "HANDOVER") {
-      const canHandover = await hasPlatformPermission(auth.user.id, "support.ticket.handover");
-      if (!canHandover) {
-        return NextResponse.json({ error: "Missing support.ticket.handover permission." }, { status: 403 });
-      }
-
-      if (!handoverSummary || !handoverSummary.trim()) {
-        return NextResponse.json({ error: "Handover summary is required." }, { status: 400 });
-      }
-
-      await prisma.$transaction(async (tx) => {
-        await tx.supportConversation.update({
-          where: { id: ticketId },
-          data: {
-            handoverSummary: handoverSummary.trim(),
-            lastHandoverAt: new Date(),
-            lastHandoverByStaffId: auth.user.id,
-            assignedToStaffId: handoverTargetStaffId || currentTicket.assignedToStaffId,
-            updatedAt: new Date(),
-          },
-        });
-
-        await tx.supportMessage.create({
-          data: {
-            conversationId: ticketId,
-            senderId: auth.user.id,
-            senderType: "STAFF",
-            isInternalNote: true,
-            body: `[SHIFT HANDOVER SUMMARY]\n${handoverSummary.trim()}${
-              handoverTargetStaffId ? `\nHanded over to staff ID: ${handoverTargetStaffId}` : ""
-            }`,
-          },
-        });
-      });
-
-      if (handoverTargetStaffId) {
-        const ticketRef = (currentTicket as any).ticketNumber || ticketId.slice(-6).toUpperCase();
-        try {
-          await prisma.notification.create({
-            data: {
-              userId: handoverTargetStaffId,
-              title: `Ticket #${ticketRef} handed over to you`,
-              message: `Handover from ${auth.user.name || auth.user.email}: "${handoverSummary.slice(0, 80)}"`,
-              link: `/admin/support?id=${ticketId}`,
-              type: "SYSTEM",
-            },
-          });
-        } catch (notifErr) {
-          console.error("[Notification Error] Handover notification failed:", notifErr);
-        }
-      }
-
-      const updated = await prisma.supportConversation.findUnique({
-        where: { id: ticketId },
-        include: { assignedStaff: { select: { id: true, name: true, email: true, role: true } } },
-      });
-
-      return NextResponse.json({ success: true, ticket: updated });
+      return NextResponse.json(
+        { error: "Shift handover functionality has been retired in Staff & Permissions 3.2. Please use Escalation or Transfer instead." },
+        { status: 410 }
+      );
     }
 
     // Action: TRANSFER
@@ -462,7 +410,34 @@ export async function PATCH(req: Request) {
         return NextResponse.json({ error: "Escalation reason is required." }, { status: 400 });
       }
 
-      const requiredCapability = body.requiredCapability || null;
+      const ESCALATION_CATEGORY_MAP: Record<
+        string,
+        { capability: string; branch: string; label: string }
+      > = {
+        REGION_CURRENCY: { capability: "student.region.manage", branch: "BILLING", label: "Region / Currency" },
+        REGION_PRICING: { capability: "student.region.manage", branch: "BILLING", label: "Region / Currency" },
+        PAYMENT_INVOICE: { capability: "payments.verify", branch: "BILLING", label: "Payment / Invoice" },
+        OFFLINE_PAYMENT: { capability: "payments.verify", branch: "BILLING", label: "Payment / Invoice" },
+        WALLET_ADJUST: { capability: "wallet.adjust", branch: "BILLING", label: "Wallet / Balance" },
+        MEMBERSHIP_SUBSCRIPTION: { capability: "membership.tiers.manage", branch: "PLATFORM", label: "Membership / Subscription" },
+        MEMBERSHIP_ENTITLEMENT: { capability: "membership.tiers.manage", branch: "PLATFORM", label: "Membership / Subscription" },
+        ACCOUNT_SECURITY: { capability: "users.suspend", branch: "PLATFORM", label: "Account / Security" },
+        SECURITY_RESTRICTION: { capability: "users.suspend", branch: "PLATFORM", label: "Account / Security" },
+        SESSION_DEVICE: { capability: "users.sessions.revoke", branch: "PLATFORM", label: "Account / Security" },
+        COURSE_VIDEO: { capability: "courses.structure.manage", branch: "PLATFORM", label: "Course / Video" },
+        VIDEO_COURSE: { capability: "courses.structure.manage", branch: "PLATFORM", label: "Course / Video" },
+        OTHER_SENIOR: { capability: "support.ticket.assign", branch: "SUPPORT", label: "Other / Senior Support" },
+        SOMETHING_ELSE: { capability: "support.ticket.assign", branch: "SUPPORT", label: "Other / Senior Support" },
+      };
+
+      const categoryConfig = escalationCategory && ESCALATION_CATEGORY_MAP[escalationCategory]
+        ? ESCALATION_CATEGORY_MAP[escalationCategory]
+        : body.requiredCapability
+        ? { capability: body.requiredCapability, branch: "PLATFORM", label: escalationCategory || "Specialist Handling" }
+        : ESCALATION_CATEGORY_MAP.OTHER_SENIOR;
+
+      const requiredCapability = categoryConfig.capability;
+      const targetBranch = categoryConfig.branch;
 
       if (escalateToStaffId && requiredCapability) {
         const hasCapability = await hasPlatformPermission(escalateToStaffId, requiredCapability);
@@ -498,7 +473,7 @@ export async function PATCH(req: Request) {
             senderId: auth.user.id,
             senderType: "STAFF",
             isInternalNote: true,
-            body: `[TICKET ESCALATED]\nRequired Capability: ${requiredCapability || "Specialist Handling"}\nReason: ${escalationReason.trim()}${
+            body: `[TICKET ESCALATED - ${categoryConfig.label}]\nRouting Branch: ${targetBranch}\nRequired Capability: ${requiredCapability}\nReason: ${escalationReason.trim()}${
               escalateToStaffId ? `\nTarget Specialist ID: ${escalateToStaffId}` : ""
             }`,
           },

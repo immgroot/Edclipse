@@ -116,7 +116,6 @@ export const PERMISSION_ALIASES: Record<string, string> = {
   "support.escalate": "support.ticket.escalate",
   "support.assign": "support.ticket.assign",
   "support.internal_note": "support.ticket.internal_note",
-  "support.handover": "support.ticket.handover",
 };
 
 /**
@@ -839,12 +838,11 @@ export const ADMIN_NAVIGATION_MODULES = [
   { label: "Student Progress", href: "/admin/progress", requiredPermission: "student.view" },
   { label: "Courses Management", href: "/admin/courses", requiredPermission: "courses.view" },
   { label: "Curriculum Content", href: "/admin/content", requiredPermission: "content.view" },
-  { label: "Specialized Tracks", href: "/admin/tracks", requiredPermission: "tracks.view" },
   { label: "Homepage Editor", href: "/admin/homepage", requiredPermission: "homepage.view" },
   { label: "FAQ / Help Center", href: "/admin/faq", requiredPermission: "faq.view" },
   { label: "Orders & Payments", href: "/admin/payments", requiredPermission: "payments.view" },
-  { label: "Membership Tiers", href: "/admin/membership-tiers", requiredPermission: "student.membership.view" },
-  { label: "Access Matrix", href: "/admin/access-matrix", requiredPermission: "payments.view" },
+  { label: "Membership Tiers", href: "/admin/membership-tiers", requiredPermission: "membership.tiers.view" },
+  { label: "Access Matrix", href: "/admin/access-matrix", requiredPermission: "membership.access_matrix.view" },
   { label: "Offers & Promos", href: "/admin/offers", requiredPermission: "payments.view" },
   { label: "Rewards & Loyalty", href: "/admin/rewards", requiredPermission: "payments.view" },
   { label: "Users & Accounts", href: "/admin/users", requiredPermission: "users.view" },

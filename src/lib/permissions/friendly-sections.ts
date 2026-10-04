@@ -10,6 +10,7 @@ export interface FriendlyPermissionCategory {
 }
 
 export const FRIENDLY_PERMISSION_CATEGORIES: FriendlyPermissionCategory[] = [
+  // 1. SUPPORT DESK
   {
     id: "support",
     name: "Customer Support & Tickets",
@@ -23,15 +24,16 @@ export const FRIENDLY_PERMISSION_CATEGORIES: FriendlyPermissionCategory[] = [
       "support.ticket.internal_note",
       "support.ticket.resolve",
       "support.ticket.escalate",
-      "support.ticket.handover",
       "support.view_payment_context",
     ],
   },
+
+  // 2. COURSES & CONTENT
   {
     id: "courses",
-    name: "Course Content & Catalog",
-    shortName: "Content",
-    description: "Create, edit, publish courses, learning tracks, homepage sections, and platform FAQs.",
+    name: "Courses & Content Catalog",
+    shortName: "Courses",
+    description: "Create, edit, publish courses, video lectures, homepage sections, and platform FAQs.",
     iconName: "BookOpen",
     permissionIds: [
       "courses.view",
@@ -44,28 +46,31 @@ export const FRIENDLY_PERMISSION_CATEGORIES: FriendlyPermissionCategory[] = [
       "courses.delete",
       "content.view",
       "content.manage",
-      "tracks.view",
-      "tracks.manage",
       "homepage.view",
       "homepage.manage",
       "faq.view",
       "faq.manage",
     ],
   },
+
+  // 3. USERS & ACCOUNTS
   {
     id: "users",
-    name: "Student & User Management",
-    shortName: "Students",
-    description: "Inspect student profiles, suspend or reactivate accounts, and manage learner memberships.",
+    name: "Users & Accounts Management",
+    shortName: "Users & Accounts",
+    description: "Inspect student profiles, pricing regions, active sessions, approvals, and learner account statuses.",
     iconName: "Users",
     permissionIds: [
       "student.view",
       "student.basic_view",
       "student.sensitive_view",
+      "student.region.view",
+      "student.region.manage",
       "student.membership.view",
       "student.membership.edit",
-      "student.region.manage",
       "users.view",
+      "users.sessions.view",
+      "users.sessions.revoke",
       "users.approve",
       "users.reject",
       "users.suspend",
@@ -73,13 +78,24 @@ export const FRIENDLY_PERMISSION_CATEGORIES: FriendlyPermissionCategory[] = [
       "users.delete",
     ],
   },
+
+  // 4. MEMBERSHIPS & COMMERCE
   {
-    id: "finance",
-    name: "Payments, Refunds & Wallet",
-    shortName: "Payments & Wallet",
-    description: "Verify bank transfer deposit slips, process refunds, and adjust wallet balances.",
+    id: "memberships",
+    name: "Memberships & Commerce",
+    shortName: "Commerce",
+    description: "Manage membership tiers, course access matrix, customer orders, subscriptions, payments, and student wallets.",
     iconName: "CreditCard",
     permissionIds: [
+      "membership.tiers.view",
+      "membership.tiers.manage",
+      "membership.access_matrix.view",
+      "membership.access_matrix.manage",
+      "orders.view",
+      "orders.manage",
+      "subscriptions.view",
+      "subscriptions.manage",
+      "subscriptions.grant",
       "payments.view",
       "payments.verify",
       "payments.reject",
@@ -90,25 +106,13 @@ export const FRIENDLY_PERMISSION_CATEGORIES: FriendlyPermissionCategory[] = [
       "wallet.adjust",
     ],
   },
+
+  // 5. STAFF & SECURITY
   {
-    id: "orders",
-    name: "Orders & Subscriptions",
-    shortName: "Orders & Subscriptions",
-    description: "Inspect customer orders, configure subscription tiers, and manually grant curriculum access.",
-    iconName: "Layers",
-    permissionIds: [
-      "orders.view",
-      "orders.manage",
-      "subscriptions.view",
-      "subscriptions.manage",
-      "subscriptions.grant",
-    ],
-  },
-  {
-    id: "staff",
-    name: "Staff & Team Administration",
-    shortName: "Staff & Teams",
-    description: "Invite staff, configure operational routing teams, manage branches, and adjust role assignments.",
+    id: "staff_security",
+    name: "Staff & Security Administration",
+    shortName: "Staff & Security",
+    description: "Manage staff roster, invites, roles, personal overrides, team routing, audit logs, feature flags, and emergency security.",
     iconName: "ShieldCheck",
     permissionIds: [
       "staff.view",
@@ -121,18 +125,11 @@ export const FRIENDLY_PERMISSION_CATEGORIES: FriendlyPermissionCategory[] = [
       "staff.role.manage",
       "staff.team.manage",
       "staff.branch.manage",
-    ],
-  },
-  {
-    id: "security",
-    name: "Security, Auditing & Features",
-    shortName: "Security & Audit",
-    description: "View immutable audit records, terminate remote staff sessions, toggle feature flags, and trigger emergency break-glass.",
-    iconName: "Lock",
-    permissionIds: [
       "features.view",
       "features.manage",
       "features.killswitch",
+      "approvals.view",
+      "approvals.decide",
       "security.view",
       "security.manage",
       "security.break_glass",
@@ -141,17 +138,8 @@ export const FRIENDLY_PERMISSION_CATEGORIES: FriendlyPermissionCategory[] = [
       "settings.manage",
     ],
   },
-  {
-    id: "approvals",
-    name: "Approvals & Sensitive Actions",
-    shortName: "Approvals",
-    description: "Review pending 4-eyes approval requests for financial actions and temporary elevated permissions.",
-    iconName: "CheckCircle2",
-    permissionIds: [
-      "approvals.view",
-      "approvals.decide",
-    ],
-  },
+
+  // 6. OWNER ONLY
   {
     id: "owner_only",
     name: "Platform Owner Prerogatives",

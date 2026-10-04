@@ -120,6 +120,7 @@ export async function GET(req: Request) {
           name: targetUser.name,
           email: targetUser.email,
           role: targetUser.role,
+          isPlatformOwner: isTruePlatformOwner(targetUser),
           staffRole: targetUser.staffRole,
           staffBranch: targetUser.staffBranch,
           staffStatus: targetUser.staffStatus,
@@ -329,11 +330,17 @@ export async function GET(req: Request) {
       orderBy: [{ superAdminClaimedAt: "desc" }, { createdAt: "asc" }],
     });
 
+    const mappedStaffMembers = staffMembers.map((m) => ({
+      ...m,
+      isPlatformOwner: isTruePlatformOwner(m),
+    }));
+
     return NextResponse.json({
       success: true,
-      staff: staffMembers,
+      staff: mappedStaffMembers,
       currentUserId: auth.user.id,
       isSuperAdmin: isTruePlatformOwner(auth.user) || isSuperAdmin(auth.user.role),
+      canEditPermissions: isTruePlatformOwner(auth.user) || (await hasPlatformPermission(auth.user.id, "staff.permission.edit")),
     });
   } catch (err: any) {
     console.error("[Get Staff Error]:", err);
