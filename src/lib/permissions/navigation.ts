@@ -63,7 +63,7 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
     workspace: "PLATFORM",
     section: "Overview",
     iconName: "BarChart3",
-    requiredAnyPermissions: ["student.view", "users.view", "analytics.view"],
+    requiredAnyPermissions: ["student.view", "users.view"],
     visibilityPolicy: "LOCK",
     description: "Student completion rates and video watch analytics",
   },

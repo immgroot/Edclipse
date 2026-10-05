@@ -183,6 +183,7 @@ export async function GET(req: Request) {
     const canManageWallet = await hasPlatformPermission(auth.user.id, "wallet.adjust");
     const canAssign = await hasPlatformPermission(auth.user.id, "support.ticket.assign");
     const canResolve = await hasPlatformPermission(auth.user.id, "support.ticket.resolve");
+    const canReopen = await hasPlatformPermission(auth.user.id, "support.ticket.reopen");
     const canReply = await hasPlatformPermission(auth.user.id, "support.ticket.reply");
     const canInternalNote = await hasPlatformPermission(auth.user.id, "support.ticket.internal_note");
     const canEscalate = await hasPlatformPermission(auth.user.id, "support.ticket.escalate");
@@ -309,6 +310,7 @@ export async function GET(req: Request) {
       permissions: {
         canAssign,
         canResolve,
+        canReopen,
         canReply,
         canInternalNote,
         canEscalate,
@@ -549,17 +551,42 @@ export async function PATCH(req: Request) {
     const dataToUpdate: any = {};
 
     if (status) {
-      const canResolve = await hasPlatformPermission(auth.user.id, "support.ticket.resolve");
-      if (!canResolve) {
-        return NextResponse.json(
-          { error: "You lack the support.ticket.resolve permission to change ticket status." },
-          { status: 403 }
-        );
+      const normalizedStatus = typeof status === "string" ? status.trim().toUpperCase() : status;
+      const validStatuses = ["OPEN", "WAITING_FOR_USER", "WAITING_FOR_SUPPORT", "RESOLVED", "CLOSED"];
+      if (!validStatuses.includes(normalizedStatus)) {
+        return NextResponse.json({ error: `Invalid ticket status: '${status}'. Must be one of ${validStatuses.join(", ")}.` }, { status: 400 });
       }
-      dataToUpdate.status = status;
-      if (status === "RESOLVED" || status === "CLOSED") {
+
+      const isReopen =
+        (currentTicket.status === "RESOLVED" || currentTicket.status === "CLOSED") &&
+        normalizedStatus !== "RESOLVED" &&
+        normalizedStatus !== "CLOSED";
+
+      if (isReopen) {
+        const canReopen = await hasPlatformPermission(auth.user.id, "support.ticket.reopen");
+        if (!canReopen) {
+          return NextResponse.json(
+            { error: "You lack the support.ticket.reopen permission to reopen a resolved ticket." },
+            { status: 403 }
+          );
+        }
+      } else {
+        const canResolve = await hasPlatformPermission(auth.user.id, "support.ticket.resolve");
+        if (!canResolve) {
+          return NextResponse.json(
+            { error: "You lack the support.ticket.resolve permission to change ticket status." },
+            { status: 403 }
+          );
+        }
+      }
+
+      dataToUpdate.status = normalizedStatus;
+      if (normalizedStatus === "RESOLVED" || normalizedStatus === "CLOSED") {
         dataToUpdate.resolvedAt = new Date();
         dataToUpdate.resolvedByStaffId = auth.user.id;
+      } else if (isReopen) {
+        dataToUpdate.resolvedAt = null;
+        dataToUpdate.resolvedByStaffId = null;
       }
     }
 

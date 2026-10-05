@@ -24,6 +24,7 @@ import {
   Laptop,
 } from "lucide-react";
 import { Staff360Drawer } from "@/components/admin/Staff360Drawer";
+import { ConsoleAccessDesigner } from "@/components/admin/ConsoleAccessDesigner";
 import { ApprovalCenter } from "@/components/admin/ApprovalCenter";
 import { BreakGlassBanner } from "@/components/admin/BreakGlassBanner";
 import { FRIENDLY_PERMISSION_CATEGORIES } from "@/lib/permissions/friendly-sections";
@@ -35,6 +36,7 @@ import {
   StaffRoleCode3,
   getAllPrerequisites,
   getDependentPermissions,
+  BRANCH_CEILINGS,
 } from "@/lib/permissions/registry";
 
 // -----------------------------------------------------------------------------
@@ -142,6 +144,9 @@ export default function PlatformTeamPage() {
 
   // Selected Staff for Staff 360 Drawer
   const [staff360TargetId, setStaff360TargetId] = useState<string | null>(null);
+
+  // Selected Staff for Full-Page Console Access Designer
+  const [designerStaffId, setDesignerStaffId] = useState<string | null>(null);
 
   // Staff Filters
   const [searchQuery, setSearchQuery] = useState("");
@@ -385,6 +390,64 @@ export default function PlatformTeamPage() {
     }
   };
 
+  const designerStaffMember = useMemo(() => {
+    if (!designerStaffId) return null;
+    return staff.find((s) => s.id === designerStaffId) || null;
+  }, [staff, designerStaffId]);
+
+  const handleSaveStaffDesignerOverrides = async (
+    overrides: Array<{ permissionKey: string; effect: "ALLOW" | "DENY" | "DEFAULT"; reason?: string }>
+  ) => {
+    if (!designerStaffMember) return;
+    try {
+      const res = await fetch("/api/admin/staff/permissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "BATCH_USER_OVERRIDES",
+          userId: designerStaffMember.id,
+          overrides: overrides.map((o) => ({
+            permission: o.permissionKey,
+            effect: o.effect,
+            reason: o.reason || "Updated via Console Access Designer",
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update personal overrides");
+      setSuccessMsg(`Personal permissions for ${designerStaffMember.name || designerStaffMember.email} saved successfully.`);
+      await fetchAllData();
+    } catch (err: any) {
+      setError(err.message);
+      throw err;
+    }
+  };
+
+  const handleSaveRoleDesignerPermissions = async (newPermissions: string[]) => {
+    if (!selectedRoleCode || selectedRoleCode === "FOUNDER") return;
+    setIsSavingRole(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/staff/roles", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          roleCode: selectedRoleCode,
+          defaultPermissions: newPermissions,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save role permissions");
+      setSuccessMsg(`Capabilities for ${ROLE_METADATA_3_0[selectedRoleCode].name} updated successfully.`);
+      await fetchAllData();
+    } catch (err: any) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setIsSavingRole(false);
+    }
+  };
+
   // ---------------------------------------------------------------------------
   // FILTERED COLLECTIONS
   // ---------------------------------------------------------------------------
@@ -491,7 +554,66 @@ export default function PlatformTeamPage() {
         </div>
       )}
 
-      {/* Navigation Tabs (3 Primary + Optional Founder Tab) */}
+      {/* FULL-PAGE CONSOLE ACCESS DESIGNER FOR INDIVIDUAL STAFF */}
+      {designerStaffId && designerStaffMember ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between bg-zinc-900/60 p-3 px-4 rounded-xl border border-zinc-800">
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setDesignerStaffId(null)}
+                className="text-violet-400 hover:text-violet-300 transition cursor-pointer flex items-center gap-1 font-semibold"
+              >
+                ← Back to Staff Members
+              </button>
+              <span className="text-zinc-600">/</span>
+              <span className="text-white font-medium">{designerStaffMember.name || designerStaffMember.email}</span>
+              <span className="text-zinc-600">/</span>
+              <span className="text-zinc-400">Personal Access Designer</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
+                {ROLE_METADATA_3_0[(designerStaffMember.staffRole?.code || designerStaffMember.role) as StaffRoleCode3]?.name || designerStaffMember.role}
+              </span>
+              {designerStaffMember.staffBranch && (
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-violet-950/60 text-violet-300 border border-violet-800/40">
+                  {designerStaffMember.staffBranch.name} Branch
+                </span>
+              )}
+            </div>
+          </div>
+
+          <ConsoleAccessDesigner
+            mode="staff"
+            staffMember={designerStaffMember}
+            roleDefaults={
+              rolesList.find((r) => r.code === (designerStaffMember.staffRole?.code || designerStaffMember.role))
+                ?.defaultPermissions ||
+              DEFAULT_ROLE_PERMISSIONS_3_0[(designerStaffMember.staffRole?.code || designerStaffMember.role) as StaffRoleCode3] ||
+              []
+            }
+            initialOverrides={designerStaffMember.staffOverrides?.map((p) => ({
+              permission: p.permission,
+              effect: p.effect as "ALLOW" | "DENY",
+              reason: p.reason,
+            })) || []}
+            temporaryGrants={designerStaffMember.temporaryPermissions?.map((t) => ({
+              permission: t.permission,
+              expiresAt: t.expiresAt,
+              reason: t.reason,
+            })) || []}
+            branchCeiling={
+              designerStaffMember.staffBranch?.code
+                ? BRANCH_CEILINGS[designerStaffMember.staffBranch.code]
+                : undefined
+            }
+            onSaveStaff={handleSaveStaffDesignerOverrides}
+            onBack={() => setDesignerStaffId(null)}
+          />
+        </div>
+      ) : (
+        <>
+          {/* Navigation Tabs (3 Primary + Optional Founder Tab) */}
       <div className="w-full max-w-full min-w-0 border-b border-zinc-800 overflow-x-auto pb-1 text-xs font-medium scrollbar-thin">
         <div className="flex items-center gap-1.5 min-w-max">
           <button
@@ -738,16 +860,28 @@ export default function PlatformTeamPage() {
                         </td>
 
                         <td className="py-3.5 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setStaff360TargetId(member.id);
-                            }}
-                            className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-xs font-medium transition cursor-pointer"
-                          >
-                            Manage Access
-                          </button>
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDesignerStaffId(member.id);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-violet-600/20 hover:bg-violet-600/30 text-violet-300 border border-violet-500/30 text-xs font-semibold transition cursor-pointer"
+                            >
+                              Manage Access
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setStaff360TargetId(member.id);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-xs font-medium transition cursor-pointer"
+                            >
+                              360 View
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -835,173 +969,39 @@ export default function PlatformTeamPage() {
               </div>
             </div>
           ) : (
-            /* Dedicated One-Role-At-A-Time Editor */
-            <div className="space-y-5">
-              {/* Back to all roles button & Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-zinc-900/60 rounded-2xl border border-zinc-800">
-                <div className="space-y-1">
+            /* Dedicated Console Access Designer in Role Defaults Mode */
+            <div className="space-y-4">
+              <div className="flex items-center justify-between bg-zinc-900/60 p-3 px-4 rounded-xl border border-zinc-800">
+                <div className="flex items-center gap-2 text-xs">
                   <button
                     type="button"
                     onClick={() => setSelectedRoleCode(null)}
-                    className="text-xs text-violet-400 hover:text-violet-300 font-semibold flex items-center gap-1 cursor-pointer mb-1"
+                    className="text-violet-400 hover:text-violet-300 transition cursor-pointer flex items-center gap-1 font-semibold"
                   >
-                    ← Back to all 7 roles
+                    ← Back to All 7 Roles
                   </button>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-bold text-white">
-                      {ROLE_METADATA_3_0[selectedRoleCode].name} Capabilities
-                    </h3>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 font-bold">
-                      Tier {Math.round(ROLE_METADATA_3_0[selectedRoleCode].hierarchyLevel / 10)}
-                    </span>
-                  </div>
-                  <p className="text-xs text-zinc-400">
-                    {ROLE_METADATA_3_0[selectedRoleCode].description}
-                  </p>
+                  <span className="text-zinc-600">/</span>
+                  <span className="text-white font-medium">{ROLE_METADATA_3_0[selectedRoleCode]?.name}</span>
+                  <span className="text-zinc-600">/</span>
+                  <span className="text-zinc-400">Role Defaults Designer</span>
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  {selectedRoleCode !== "FOUNDER" && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleResetRoleToDefaults}
-                        className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Reset to Defaults</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleSaveRolePermissions}
-                        disabled={isSavingRole}
-                        className="px-4 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition shadow-lg shadow-violet-600/20 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                      >
-                        {isSavingRole ? (
-                          <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        ) : (
-                          <Check className="w-3.5 h-3.5" />
-                        )}
-                        <span>Save Capabilities</span>
-                      </button>
-                    </>
-                  )}
-                </div>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 font-bold">
+                  Tier {Math.round(ROLE_METADATA_3_0[selectedRoleCode].hierarchyLevel / 10)}
+                </span>
               </div>
 
-              {/* Founder Protected Banner */}
-              {selectedRoleCode === "FOUNDER" && (
-                <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-start gap-3 text-xs text-amber-300">
-                  <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-bold text-white block">Protected Founder Role</span>
-                    <p className="text-amber-200/90 mt-0.5 leading-relaxed">
-                      This role represents the root platform founder and inherently possesses all 71 platform
-                      permissions. Founder permissions are absolute, immutable, and protected from degradation.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Permission Search Filter */}
-              <div className="relative w-full max-w-md">
-                <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={rolePermSearch}
-                  onChange={(e) => setRolePermSearch(e.target.value)}
-                  placeholder="Search capabilities by name, description, or code..."
-                  className="w-full pl-9 pr-4 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
-                />
-              </div>
-
-              {/* Categorized Permissions Accordions */}
-              <div className="space-y-4">
-                {FRIENDLY_PERMISSION_CATEGORIES.filter((c) => c.id !== "owner_only").map((cat) => {
-                  const filteredIds = cat.permissionIds.filter((pId) => {
-                    if (!rolePermSearch.trim()) return true;
-                    const perm = PERMISSION_REGISTRY.find((p) => p.id === pId);
-                    if (!perm) return false;
-                    const q = rolePermSearch.toLowerCase().trim();
-                    return (
-                      perm.label.toLowerCase().includes(q) ||
-                      perm.description.toLowerCase().includes(q) ||
-                      perm.id.toLowerCase().includes(q)
-                    );
-                  });
-
-                  if (filteredIds.length === 0) return null;
-
-                  return (
-                    <div
-                      key={cat.id}
-                      className="border border-zinc-800 rounded-2xl bg-zinc-900/40 p-4 space-y-3"
-                    >
-                      <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2">
-                        <div>
-                          <h4 className="font-bold text-white text-xs uppercase tracking-wider">
-                            {cat.name}
-                          </h4>
-                          <p className="text-[11px] text-zinc-400 mt-0.5">{cat.description}</p>
-                        </div>
-                        <span className="text-[10px] font-mono text-zinc-500">
-                          {filteredIds.length} capabilities
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
-                        {filteredIds.map((pId) => {
-                          const perm = PERMISSION_REGISTRY.find((p) => p.id === pId);
-                          if (!perm) return null;
-
-                          const isFounder = selectedRoleCode === "FOUNDER";
-                          const isEnabled = isFounder || editedRolePermissions.has(pId);
-
-                          return (
-                            <div
-                              key={pId}
-                              onClick={() => !isFounder && handleToggleRolePermission(pId)}
-                              className={`p-3 rounded-xl border transition flex items-start justify-between gap-3 ${
-                                isEnabled
-                                  ? "bg-violet-950/20 border-violet-800/50"
-                                  : "bg-zinc-950/40 border-zinc-800/60 opacity-60"
-                              } ${!isFounder ? "cursor-pointer hover:border-violet-600/60" : ""}`}
-                            >
-                              <div className="space-y-1 min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <span className="font-semibold text-white text-xs">{perm.label}</span>
-                                  {perm.sensitivity === "CRITICAL" ? (
-                                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-rose-950 text-rose-300 border border-rose-800/40 font-mono font-bold">
-                                      CRITICAL
-                                    </span>
-                                  ) : perm.sensitivity === "SENSITIVE" ? (
-                                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-800/40 font-mono">
-                                      SENSITIVE
-                                    </span>
-                                  ) : null}
-                                </div>
-                                <p className="text-[11px] text-zinc-400 leading-snug">{perm.description}</p>
-                                <span className="text-[10px] text-zinc-500 font-mono block">{perm.id}</span>
-                              </div>
-
-                              <div className="shrink-0 mt-0.5">
-                                <input
-                                  type="checkbox"
-                                  checked={isEnabled}
-                                  disabled={isFounder}
-                                  onChange={() => !isFounder && handleToggleRolePermission(pId)}
-                                  className="w-4 h-4 rounded bg-zinc-800 border-zinc-700 text-violet-600 focus:ring-0 cursor-pointer"
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <ConsoleAccessDesigner
+                mode="role"
+                roleCode={selectedRoleCode}
+                roleName={ROLE_METADATA_3_0[selectedRoleCode]?.name}
+                initialRolePermissions={
+                  rolesList.find((r) => r.code === selectedRoleCode)?.defaultPermissions ||
+                  DEFAULT_ROLE_PERMISSIONS_3_0[selectedRoleCode] ||
+                  []
+                }
+                onSaveRole={handleSaveRoleDesignerPermissions}
+                onBack={() => setSelectedRoleCode(null)}
+              />
             </div>
           )}
         </div>
@@ -1220,6 +1220,8 @@ export default function PlatformTeamPage() {
           )}
         </div>
       )}
+        </>
+      )}
 
       {/* ---------------------------------------------------------------------- */}
       {/* INVITE STAFF MODAL (Canonical 6 Invitable Roles Only) */}
@@ -1321,6 +1323,10 @@ export default function PlatformTeamPage() {
         isSuperAdmin={isSuperAdmin}
         canEditPermissions={canEditPermissions}
         onRefreshParent={fetchAllData}
+        onOpenDesigner={(id) => {
+          setStaff360TargetId(null);
+          setDesignerStaffId(id);
+        }}
       />
     </div>
   );

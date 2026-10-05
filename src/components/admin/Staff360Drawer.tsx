@@ -115,6 +115,7 @@ interface Staff360DrawerProps {
   isSuperAdmin?: boolean;
   canEditPermissions?: boolean;
   onRefreshParent?: () => void;
+  onOpenDesigner?: (staffId: string) => void;
 }
 
 export function Staff360Drawer({
@@ -125,6 +126,7 @@ export function Staff360Drawer({
   isSuperAdmin = false,
   canEditPermissions = false,
   onRefreshParent,
+  onOpenDesigner,
 }: Staff360DrawerProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -923,6 +925,20 @@ export function Staff360Drawer({
                 {/* TAB 2: ACCESS & PERMISSION OVERRIDES */}
                 {activeTab === "access" && (
                   <div className="space-y-4 text-xs">
+                    {onOpenDesigner && !isTargetOwner && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenDesigner(data.id);
+                        }}
+                        className="w-full py-2.5 px-4 rounded-xl bg-violet-600/20 hover:bg-violet-600/30 text-violet-300 border border-violet-500/40 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
+                      >
+                        <Sliders className="w-4 h-4 text-violet-400" />
+                        <span>Open Full-Page Console Access Designer</span>
+                      </button>
+                    )}
+
                     {/* Dynamic Metrics Summary Header */}
                     <div className="p-4 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-3">
                       <div className="flex items-center justify-between">

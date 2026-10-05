@@ -23,6 +23,7 @@ export const FRIENDLY_PERMISSION_CATEGORIES: FriendlyPermissionCategory[] = [
       "support.ticket.assign",
       "support.ticket.internal_note",
       "support.ticket.resolve",
+      "support.ticket.reopen",
       "support.ticket.escalate",
       "support.view_payment_context",
     ],

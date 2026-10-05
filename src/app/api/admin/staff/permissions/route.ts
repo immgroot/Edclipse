@@ -12,11 +12,13 @@ import {
   PERMISSION_REGISTRY,
   PERMISSION_CATEGORIES,
   OWNER_ONLY_PERMISSIONS,
+  DISABLED_INVARIANT_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS_3_0,
   STAFF_ROLES_3_0,
   BRANCH_CEILINGS,
 } from "@/lib/permissions/registry";
+import { isSuperAdmin } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -222,6 +224,183 @@ export async function POST(req: Request) {
       return NextResponse.json({
         success: true,
         message: "All individual permission overrides have been reset to role defaults.",
+        effectivePermissions: updatedEffective,
+        details: eff.details,
+      });
+    }
+
+    // C2. Batch Individual Overrides Update (Staff & Permissions 3.4 Console Access Designer)
+    if (type === "BATCH_USER_OVERRIDES") {
+      const auth = await requireStaffPermission("staff.permission.edit");
+      if (!auth.authorized) {
+        return NextResponse.json({ error: auth.error }, { status: auth.status });
+      }
+
+      if (!userId || !Array.isArray(body.overrides)) {
+        return NextResponse.json({ error: "userId and overrides array are required." }, { status: 400 });
+      }
+
+      if (body.overrides.length === 0) {
+        return NextResponse.json({ error: "Overrides array cannot be empty." }, { status: 400 });
+      }
+
+      if (body.overrides.length > 100) {
+        return NextResponse.json({ error: "Batch overrides size exceeds maximum limit of 100." }, { status: 400 });
+      }
+
+      const manageCheck = await assertCanManageStaff(auth.user.id, userId);
+      if (!manageCheck.authorized) {
+        return NextResponse.json({ error: manageCheck.error || "Cannot modify target staff member." }, { status: 403 });
+      }
+
+      const targetUser = await prisma.user.findUnique({
+        where: { id: userId },
+        include: { staffBranch: true, staffRole: true },
+      });
+
+      if (!targetUser) {
+        return NextResponse.json({ error: "Target staff user not found." }, { status: 404 });
+      }
+
+      if (
+        targetUser.role === "SUPER_ADMIN" ||
+        targetUser.role === "FOUNDER" ||
+        targetUser.staffRole?.code === "FOUNDER" ||
+        targetUser.superAdminClaimedAt !== null
+      ) {
+        return NextResponse.json(
+          { error: "Platform Founder/Owner already possesses complete protected authority and cannot have individual overrides." },
+          { status: 403 }
+        );
+      }
+
+      const validKeys = new Set(PERMISSION_REGISTRY.map((p) => p.id));
+      const disabledInvariants = new Set(DISABLED_INVARIANT_PERMISSIONS as readonly string[]);
+      const ownerOnly = new Set(OWNER_ONLY_PERMISSIONS);
+
+      // Deduplicate overrides, keeping the last instruction per permissionKey
+      const deduplicatedMap = new Map<string, { permissionKey: string; effect: "ALLOW" | "DENY" | "DEFAULT"; reason?: string }>();
+      for (const item of body.overrides) {
+        if (!item || typeof item.permissionKey !== "string") {
+          return NextResponse.json({ error: "Each override item must specify a valid permissionKey string." }, { status: 400 });
+        }
+        if (item.effect !== "ALLOW" && item.effect !== "DENY" && item.effect !== "DEFAULT") {
+          return NextResponse.json(
+            { error: `Invalid effect '${item.effect}' for '${item.permissionKey}'. Must be ALLOW, DENY, or DEFAULT.` },
+            { status: 400 }
+          );
+        }
+        if (!validKeys.has(item.permissionKey)) {
+          return NextResponse.json({ error: `Unknown permission: '${item.permissionKey}'.` }, { status: 400 });
+        }
+        if (ownerOnly.has(item.permissionKey) || disabledInvariants.has(item.permissionKey)) {
+          return NextResponse.json(
+            { error: `Protected Founder-only or invariant capability '${item.permissionKey}' cannot be granted or overridden.` },
+            { status: 403 }
+          );
+        }
+        deduplicatedMap.set(item.permissionKey, item);
+      }
+
+      const overridesList = Array.from(deduplicatedMap.values());
+
+      // Actor privilege escalation check: Actor cannot grant permissions they do not possess unless Founder
+      const actorIsOwner = isSuperAdmin(auth.user) || auth.user.role === "FOUNDER" || auth.user.superAdminClaimedAt !== null;
+      if (!actorIsOwner) {
+        const actorEff = await getEffectivePermissions(auth.user.id);
+        for (const item of overridesList) {
+          if (item.effect === "ALLOW" && !actorEff.permissions[item.permissionKey]) {
+            return NextResponse.json(
+              { error: `Privilege escalation prevented: You cannot grant permission '${item.permissionKey}' because you do not hold it yourself.` },
+              { status: 403 }
+            );
+          }
+        }
+      }
+
+      // Branch ceiling check on target user for ALLOW
+      let branchCode = targetUser.staffBranch?.code;
+      if (!branchCode) {
+        const r = targetUser.staffRole?.code || targetUser.role;
+        if (r.startsWith("PLATFORM")) branchCode = "PLATFORM";
+        else if (r.startsWith("BILLING") || r === "PAYMENTS_SPECIALIST") branchCode = "BILLING";
+        else if (r.startsWith("SUPPORT") || r === "SENIOR_SUPPORT_AGENT") branchCode = "SUPPORT";
+        else branchCode = "PLATFORM";
+      }
+
+      let targetCeiling: Set<string>;
+      if (targetUser.staffBranch?.ceilingJson) {
+        try {
+          const parsed = JSON.parse(targetUser.staffBranch.ceilingJson);
+          targetCeiling = new Set(Array.isArray(parsed) ? parsed : BRANCH_CEILINGS[branchCode] || []);
+        } catch {
+          targetCeiling = new Set(BRANCH_CEILINGS[branchCode] || []);
+        }
+      } else {
+        targetCeiling = new Set(BRANCH_CEILINGS[branchCode] || []);
+      }
+
+      for (const item of overridesList) {
+        if (item.effect === "ALLOW" && !targetCeiling.has(item.permissionKey)) {
+          return NextResponse.json(
+            { error: `Permission '${item.permissionKey}' exceeds target user's branch ceiling (${targetUser.staffBranch?.name || branchCode}).` },
+            { status: 403 }
+          );
+        }
+      }
+
+      await prisma.$transaction(async (tx) => {
+        for (const item of overridesList) {
+          if (item.effect === "DEFAULT") {
+            await tx.staffPermissionOverride.deleteMany({
+              where: {
+                userId,
+                permission: item.permissionKey,
+              },
+            });
+          } else if (item.effect === "ALLOW" || item.effect === "DENY") {
+            await tx.staffPermissionOverride.upsert({
+              where: {
+                userId_permission: {
+                  userId,
+                  permission: item.permissionKey,
+                },
+              },
+              update: {
+                effect: item.effect,
+                reason: typeof item.reason === "string" ? item.reason.trim() : undefined,
+              },
+              create: {
+                userId,
+                permission: item.permissionKey,
+                effect: item.effect,
+                reason: typeof item.reason === "string" ? item.reason.trim() : null,
+                createdByAdminId: auth.user.id,
+              },
+            });
+          }
+        }
+
+        await tx.auditLog.create({
+          data: {
+            action: "STAFF_OVERRIDES_BATCH_UPDATED",
+            userId: auth.user.id,
+            metadata: JSON.stringify({
+              targetUserId: userId,
+              targetEmail: targetUser.email,
+              overridesCount: overridesList.length,
+              modifiedKeys: overridesList.map((o) => `${o.permissionKey}:${o.effect}`),
+            }),
+          },
+        });
+      });
+
+      const eff = await getEffectivePermissions(userId, { includeDetails: true });
+      const updatedEffective = Object.keys(eff.permissions).filter((k) => eff.permissions[k]);
+
+      return NextResponse.json({
+        success: true,
+        message: `Successfully applied ${overridesList.length} permission override(s).`,
         effectivePermissions: updatedEffective,
         details: eff.details,
       });
