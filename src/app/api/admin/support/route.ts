@@ -17,11 +17,15 @@ export async function GET(req: Request) {
     const status = searchParams.get("status");
     const priority = searchParams.get("priority");
     const assignedTo = searchParams.get("assignedTo");
+    const category = searchParams.get("category");
+    const slaStatus = searchParams.get("slaStatus");
     const teamId = searchParams.get("teamId");
 
     const where: any = {};
-    if (status === "RESOLVED_CLOSED") {
+    if (status === "RESOLVED_CLOSED" || status === "RESOLVED") {
       where.status = { in: ["RESOLVED", "CLOSED"] };
+    } else if (status === "ACTIVE") {
+      where.status = { notIn: ["RESOLVED", "CLOSED"] };
     } else if (status && status !== "ALL") {
       where.status = status;
     }
@@ -32,6 +36,14 @@ export async function GET(req: Request) {
       where.priority = priority;
     }
 
+    if (category && category !== "ALL") {
+      where.category = category;
+    }
+
+    if (slaStatus && slaStatus !== "ALL") {
+      where.slaStatus = slaStatus;
+    }
+
     if (assignedTo === "ME") where.assignedToStaffId = auth.user.id;
     else if (assignedTo === "UNASSIGNED") where.assignedToStaffId = null;
     else if (assignedTo && assignedTo !== "ALL") where.assignedToStaffId = assignedTo;
@@ -39,6 +51,7 @@ export async function GET(req: Request) {
     if (teamId && teamId !== "ALL") {
       where.teamId = teamId;
     }
+
 
     if (q) {
       const cleanRef = q.trim().replace(/^#/, "");
@@ -175,12 +188,39 @@ export async function GET(req: Request) {
     const canEscalate = await hasPlatformPermission(auth.user.id, "support.ticket.escalate");
     // Handover retired in 3.2
     const canHandover = false;
-
     const now = new Date();
+
+    const [activeCount, resolvedCount, assignedToMeCount, urgentHighCount] = await Promise.all([
+      prisma.supportConversation.count({
+        where: { status: { notIn: ["RESOLVED", "CLOSED"] } },
+      }),
+      prisma.supportConversation.count({
+        where: { status: { in: ["RESOLVED", "CLOSED"] } },
+      }),
+      prisma.supportConversation.count({
+        where: {
+          assignedToStaffId: auth.user.id,
+          status: { notIn: ["RESOLVED", "CLOSED"] },
+        },
+      }),
+      prisma.supportConversation.count({
+        where: {
+          priority: { in: ["URGENT", "HIGH"] },
+          status: { notIn: ["RESOLVED", "CLOSED"] },
+        },
+      }),
+    ]);
 
     return NextResponse.json({
       success: true,
+      queueCounts: {
+        ACTIVE: activeCount,
+        RESOLVED: resolvedCount,
+        ME: assignedToMeCount,
+        URGENT_HIGH: urgentHighCount,
+      },
       tickets: tickets.map((t) => {
+
         const activeSub = t.user.subscriptionPeriods?.[0];
         const tierName = activeSub?.tier?.name || activeSub?.tierNameSnapshot || (t.user.membershipType !== "NONE" ? t.user.membershipType : null);
         const ref = `#${t.id.slice(-6).toUpperCase()}`;

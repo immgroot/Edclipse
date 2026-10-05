@@ -33,6 +33,7 @@ import {
   UserCheck,
   ChevronDown,
   Lock,
+  ShieldCheck,
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
@@ -62,11 +63,13 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Gift,
   Users,
   ShieldAlert,
+  ShieldCheck,
   LifeBuoy,
   History,
   Activity,
   Settings,
 };
+
 
 interface AdminNavProps {
   user: SessionUser | null;

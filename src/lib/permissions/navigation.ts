@@ -22,8 +22,10 @@ export interface AdminNavItem {
   workspace: AdminWorkspace;
   section: string;
   iconName: string;
+  founderOnly?: boolean;
   requiredAnyPermissions?: string[];
   requiredAllPermissions?: string[];
+
   visibilityPolicy: VisibilityPolicy;
   description?: string;
 }
@@ -61,13 +63,13 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
     workspace: "PLATFORM",
     section: "Overview",
     iconName: "BarChart3",
-    requiredAnyPermissions: ["student.view", "users.view"],
+    requiredAnyPermissions: ["student.view", "users.view", "analytics.view"],
     visibilityPolicy: "LOCK",
     description: "Student completion rates and video watch analytics",
   },
 
   // ---------------------------------------------------------------------------
-  // SECTION 2: LEARNING CONTENT (Platform Workspace)
+  // SECTION 2: LEARNING CONTENT
   // ---------------------------------------------------------------------------
   {
     id: "nav-courses",
@@ -115,7 +117,7 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
   },
 
   // ---------------------------------------------------------------------------
-  // SECTION 3: COMMERCE & BILLING (Billing Workspace)
+  // SECTION 3: COMMERCE & BILLING
   // ---------------------------------------------------------------------------
   {
     id: "nav-payments",
@@ -158,7 +160,7 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
     section: "Commerce & Billing",
     iconName: "Sparkles",
     requiredAnyPermissions: ["payments.view", "orders.view", "settings.view"],
-    visibilityPolicy: "LOCK",
+    visibilityPolicy: "HIDE",
     description: "Promotional discount codes and regional sales",
   },
   {
@@ -169,19 +171,19 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
     section: "Commerce & Billing",
     iconName: "Gift",
     requiredAnyPermissions: ["payments.view", "orders.view", "settings.view"],
-    visibilityPolicy: "LOCK",
+    visibilityPolicy: "HIDE",
     description: "Student loyalty points and referral rewards",
   },
 
   // ---------------------------------------------------------------------------
-  // SECTION 4: USERS & RBAC (Platform Workspace)
+  // SECTION 4: USERS & STAFF
   // ---------------------------------------------------------------------------
   {
     id: "nav-users",
     label: "Users & Accounts",
     href: "/admin/users",
     workspace: "PLATFORM",
-    section: "Users & RBAC",
+    section: "Users & Staff",
     iconName: "Users",
     requiredAnyPermissions: ["users.view", "student.view"],
     visibilityPolicy: "HIDE",
@@ -192,66 +194,74 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
     label: "Staff & Permissions",
     href: "/admin/platform-team",
     workspace: "PLATFORM",
-    section: "Users & RBAC",
+    section: "Users & Staff",
     iconName: "ShieldAlert",
     requiredAnyPermissions: ["staff.view"],
     visibilityPolicy: "HIDE",
     description: "Staff roster, 7 canonical roles, and personal access overrides",
   },
-  {
-    id: "nav-trials",
-    label: "Trial Security Queue",
-    href: "/admin/trial-reviews",
-    workspace: "PLATFORM",
-    section: "Users & RBAC",
-    iconName: "ShieldAlert",
-    requiredAnyPermissions: ["users.approve", "users.view"],
-    visibilityPolicy: "LOCK",
-    description: "Multi-device signals and free trial abuse detection",
-  },
-  {
-    id: "nav-features",
-    label: "Feature Controls",
-    href: "/admin/features",
-    workspace: "PLATFORM",
-    section: "Users & RBAC",
-    iconName: "Sliders",
-    requiredAnyPermissions: ["features.view"],
-    visibilityPolicy: "HIDE",
-    description: "Feature flags, beta previews, and emergency kill switches",
-  },
 
   // ---------------------------------------------------------------------------
-  // SECTION 5: SUPPORT OPERATIONS (Support Workspace)
+  // SECTION 5: SUPPORT
   // ---------------------------------------------------------------------------
   {
     id: "nav-support",
     label: "Support Desk",
     href: "/admin/support",
     workspace: "SUPPORT",
-    section: "Support Operations",
+    section: "Support",
     iconName: "LifeBuoy",
     requiredAnyPermissions: ["support.ticket.view"],
     visibilityPolicy: "HIDE",
     description: "Student inquiries, conversation queues, and resolution workflows",
   },
+
+  // ---------------------------------------------------------------------------
+  // SECTION 6: AUDIT & SECURITY
+  // ---------------------------------------------------------------------------
   {
     id: "nav-audit",
-    label: "Audit Log & History",
+    label: "Central Audit Log",
     href: "/admin/audit",
     workspace: "PLATFORM",
-    section: "Support Operations",
+    section: "Audit & Security",
     iconName: "History",
     requiredAnyPermissions: ["audit.view"],
     visibilityPolicy: "HIDE",
     description: "Immutable compliance records and administrative audit log",
   },
   {
+    id: "nav-trials",
+    label: "Trial Security Queue",
+    href: "/admin/trial-reviews",
+    workspace: "PLATFORM",
+    section: "Audit & Security",
+    iconName: "ShieldAlert",
+    requiredAnyPermissions: ["users.approve", "users.view", "security.manage"],
+    visibilityPolicy: "LOCK",
+    description: "Multi-device signals and free trial abuse detection",
+  },
+  {
+    id: "nav-advanced-security",
+    label: "Advanced Security",
+    href: "/admin/claim-owner",
+    workspace: "PLATFORM",
+    section: "Audit & Security",
+    iconName: "ShieldCheck",
+    founderOnly: true,
+    visibilityPolicy: "HIDE",
+    description: "Founder-only platform security, master invariants, and emergency break-glass",
+  },
+
+  // ---------------------------------------------------------------------------
+  // SECTION 7: SYSTEM
+  // ---------------------------------------------------------------------------
+  {
     id: "nav-health",
     label: "Platform Health Center",
     href: "/admin/health",
     workspace: "PLATFORM",
-    section: "Support Operations",
+    section: "System",
     iconName: "Activity",
     requiredAnyPermissions: ["settings.view", "audit.view"],
     visibilityPolicy: "HIDE",
@@ -262,22 +272,22 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
     label: "Platform Settings",
     href: "/admin/settings",
     workspace: "PLATFORM",
-    section: "Support Operations",
+    section: "System",
     iconName: "Settings",
     requiredAnyPermissions: ["settings.view"],
     visibilityPolicy: "HIDE",
     description: "Platform branding, video security, and global defaults",
   },
   {
-    id: "nav-claim-owner",
-    label: "Platform Owner Claim",
-    href: "/admin/claim-owner",
+    id: "nav-features",
+    label: "Feature Controls",
+    href: "/admin/features",
     workspace: "PLATFORM",
-    section: "Support Operations",
-    iconName: "ShieldCheck",
-    requiredAnyPermissions: ["security.master_bypass", "security.manage"],
+    section: "System",
+    iconName: "Sliders",
+    requiredAnyPermissions: ["features.view"],
     visibilityPolicy: "HIDE",
-    description: "Authoritative platform ownership claiming wizard",
+    description: "Feature flags, beta previews, and emergency kill switches",
   },
 ];
 
@@ -288,6 +298,10 @@ export function isNavItemAuthorized(
   item: AdminNavItem,
   effective: EffectivePermissions
 ): boolean {
+  if (item.founderOnly) {
+    return Boolean(effective.isSuperAdmin || effective.isOwner);
+  }
+
   if (effective.isSuperAdmin) return true;
 
   if (item.requiredAllPermissions && item.requiredAllPermissions.length > 0) {
@@ -302,6 +316,7 @@ export function isNavItemAuthorized(
 
   return true;
 }
+
 
 /**
  * Evaluates the navigation state for a specific item: AVAILABLE, LOCKED, or HIDDEN.

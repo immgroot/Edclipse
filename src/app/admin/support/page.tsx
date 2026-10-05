@@ -95,16 +95,15 @@ interface Ticket {
   };
 }
 
-const SAVED_VIEWS = [
-  { id: "ALL", label: "All Tickets" },
-  { id: "UNASSIGNED", label: "Unassigned" },
+export type PrimarySupportView = "ACTIVE" | "RESOLVED" | "ME" | "URGENT_HIGH";
+
+const PRIMARY_SUPPORT_VIEWS: { id: PrimarySupportView; label: string }[] = [
+  { id: "ACTIVE", label: "Active" },
+  { id: "RESOLVED", label: "Resolved" },
   { id: "ME", label: "Assigned to Me" },
   { id: "URGENT_HIGH", label: "Urgent & High" },
-  { id: "WAITING_FOR_SUPPORT", label: "Waiting on Staff" },
-  { id: "WAITING_FOR_USER", label: "Waiting on Student" },
-  { id: "RESOLVED_CLOSED", label: "Resolved / Closed" },
-  { id: "ESCALATED", label: "Escalated" },
 ];
+
 
 const ESCALATION_CATEGORIES = [
   {
@@ -198,10 +197,18 @@ export default function AdminSupportPage() {
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [primaryView, setPrimaryView] = useState<PrimarySupportView>("ACTIVE");
+  const [statusFilter, setStatusFilter] = useState("ACTIVE");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
   const [assignedFilter, setAssignedFilter] = useState("ALL");
-  const [savedView, setSavedView] = useState("ALL");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [slaFilter, setSlaFilter] = useState("ALL");
+  const [queueCounts, setQueueCounts] = useState<{
+    ACTIVE: number;
+    RESOLVED: number;
+    ME: number;
+    URGENT_HIGH: number;
+  }>({ ACTIVE: 0, RESOLVED: 0, ME: 0, URGENT_HIGH: 0 });
 
   // Selected ticket for conversation
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
@@ -261,6 +268,12 @@ export default function AdminSupportPage() {
         priority: priorityFilter,
         assignedTo: assignedFilter,
       });
+      if (categoryFilter !== "ALL") {
+        params.set("category", categoryFilter);
+      }
+      if (slaFilter !== "ALL") {
+        params.set("slaStatus", slaFilter);
+      }
       if (searchQuery.trim()) {
         params.set("q", searchQuery.trim());
       }
@@ -275,12 +288,16 @@ export default function AdminSupportPage() {
       if (data.permissions) {
         setPermissions(data.permissions);
       }
+      if (data.queueCounts) {
+        setQueueCounts(data.queueCounts);
+      }
     } catch (err: any) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
   };
+
 
   const fetchThread = async (id: string, isSilent = false) => {
     if (!isSilent) setLoadingThread(true);
@@ -313,7 +330,8 @@ export default function AdminSupportPage() {
 
   useEffect(() => {
     fetchTickets();
-  }, [statusFilter, priorityFilter, assignedFilter]);
+  }, [statusFilter, priorityFilter, assignedFilter, categoryFilter, slaFilter]);
+
 
   // Debounced search
   useEffect(() => {
@@ -368,7 +386,8 @@ export default function AdminSupportPage() {
       window.removeEventListener("visibilitychange", handleFocus);
       window.removeEventListener("online", handleFocus);
     };
-  }, [selectedTicketId, statusFilter, priorityFilter, assignedFilter, searchQuery]);
+  }, [selectedTicketId, statusFilter, priorityFilter, assignedFilter, categoryFilter, slaFilter, searchQuery]);
+
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -633,39 +652,23 @@ export default function AdminSupportPage() {
     setEscalateModalOpen(true);
   };
 
-  const handleSelectSavedView = (viewId: string) => {
-    setSavedView(viewId);
-    if (viewId === "ALL") {
-      setStatusFilter("ALL");
+  const handleSelectPrimaryView = (view: PrimarySupportView) => {
+    setPrimaryView(view);
+    if (view === "ACTIVE") {
+      setStatusFilter("ACTIVE");
       setPriorityFilter("ALL");
       setAssignedFilter("ALL");
-    } else if (viewId === "UNASSIGNED") {
-      setStatusFilter("ALL");
+    } else if (view === "RESOLVED") {
+      setStatusFilter("RESOLVED");
       setPriorityFilter("ALL");
-      setAssignedFilter("UNASSIGNED");
-    } else if (viewId === "ME") {
-      setStatusFilter("ALL");
+      setAssignedFilter("ALL");
+    } else if (view === "ME") {
+      setStatusFilter("ACTIVE");
       setPriorityFilter("ALL");
       setAssignedFilter("ME");
-    } else if (viewId === "URGENT_HIGH") {
-      setStatusFilter("ALL");
+    } else if (view === "URGENT_HIGH") {
+      setStatusFilter("ACTIVE");
       setPriorityFilter("URGENT_HIGH");
-      setAssignedFilter("ALL");
-    } else if (viewId === "WAITING_FOR_SUPPORT") {
-      setStatusFilter("WAITING_FOR_SUPPORT");
-      setPriorityFilter("ALL");
-      setAssignedFilter("ALL");
-    } else if (viewId === "WAITING_FOR_USER") {
-      setStatusFilter("WAITING_FOR_USER");
-      setPriorityFilter("ALL");
-      setAssignedFilter("ALL");
-    } else if (viewId === "RESOLVED_CLOSED") {
-      setStatusFilter("RESOLVED_CLOSED");
-      setPriorityFilter("ALL");
-      setAssignedFilter("ALL");
-    } else if (viewId === "ESCALATED") {
-      setStatusFilter("ALL");
-      setPriorityFilter("ALL");
       setAssignedFilter("ALL");
     }
   };
@@ -686,17 +689,8 @@ export default function AdminSupportPage() {
     }
   };
 
-  const displayedTickets = tickets.filter((t) => {
-    if (savedView === "ESCALATED") {
-      return (
-        t.priority === "URGENT" ||
-        t.lastMessage?.isInternalNote ||
-        t.category === "ACCOUNT_REGION" ||
-        t.category === "WALLET"
-      );
-    }
-    return true;
-  });
+  const displayedTickets = tickets;
+
 
   const activeSelected = tickets.find((t) => t.id === selectedTicketId) || selectedTicket;
 
@@ -813,31 +807,40 @@ export default function AdminSupportPage() {
               )}
             </div>
 
-            {/* 8 Saved Views Filter Bar */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] no-scrollbar">
-              {SAVED_VIEWS.map((v) => (
-                <button
-                  key={v.id}
-                  onClick={() => handleSelectSavedView(v.id)}
-                  className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-colors ${
-                    savedView === v.id
-                      ? "bg-purple-600 text-white font-semibold shadow-xs"
-                      : "bg-zinc-900 text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  {v.label}
-                </button>
-              ))}
+            {/* 4 Primary Views with Badge Counts */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 bg-zinc-900/80 rounded-xl border border-zinc-800 text-[11px]">
+              {PRIMARY_SUPPORT_VIEWS.map((v) => {
+                const count = queueCounts[v.id] ?? 0;
+                const isActive = primaryView === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => handleSelectPrimaryView(v.id)}
+                    className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+                      isActive
+                        ? "bg-purple-600 text-white shadow-xs font-semibold"
+                        : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
+                    }`}
+                  >
+                    <span>{v.label}</span>
+                    <span
+                      className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                        isActive ? "bg-purple-800 text-purple-100" : "bg-zinc-800 text-zinc-400"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Dropdown Filters */}
-            <div className="grid grid-cols-2 gap-2 text-xs">
+            {/* Secondary Filter Controls */}
+            <div className="grid grid-cols-2 gap-1.5 text-xs">
               <select
                 value={assignedFilter}
-                onChange={(e) => {
-                  setAssignedFilter(e.target.value);
-                  setSavedView("CUSTOM");
-                }}
+                onChange={(e) => setAssignedFilter(e.target.value)}
                 className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-300 text-[11px] focus:outline-none focus:border-purple-500"
               >
                 <option value="ALL">All Assignees</option>
@@ -852,10 +855,7 @@ export default function AdminSupportPage() {
 
               <select
                 value={priorityFilter}
-                onChange={(e) => {
-                  setPriorityFilter(e.target.value);
-                  setSavedView("CUSTOM");
-                }}
+                onChange={(e) => setPriorityFilter(e.target.value)}
                 className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-300 text-[11px] focus:outline-none focus:border-purple-500"
               >
                 <option value="ALL">All Priorities</option>
@@ -864,7 +864,34 @@ export default function AdminSupportPage() {
                 <option value="NORMAL">Normal</option>
                 <option value="LOW">Low</option>
               </select>
+
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-300 text-[11px] focus:outline-none focus:border-purple-500"
+              >
+                <option value="ALL">All Categories</option>
+                <option value="ACCOUNT">Account</option>
+                <option value="COURSE_VIDEO">Video & Course</option>
+                <option value="PAYMENT">Payment</option>
+                <option value="WALLET">Wallet</option>
+                <option value="SUBSCRIPTION">Membership</option>
+                <option value="TECHNICAL">Technical</option>
+                <option value="OTHER">Other</option>
+              </select>
+
+              <select
+                value={slaFilter}
+                onChange={(e) => setSlaFilter(e.target.value)}
+                className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-300 text-[11px] focus:outline-none focus:border-purple-500"
+              >
+                <option value="ALL">All SLA Status</option>
+                <option value="BREACHED">Breached</option>
+                <option value="APPROACHING_BREACH">Approaching Breach</option>
+                <option value="ON_TRACK">Healthy / On Track</option>
+              </select>
             </div>
+
           </div>
 
           {/* Ticket List Cards */}
@@ -1073,7 +1100,7 @@ export default function AdminSupportPage() {
                     if (nextUnassigned) {
                       setSelectedTicketId(nextUnassigned.id);
                     } else {
-                      handleSelectSavedView("UNASSIGNED");
+                      setAssignedFilter("UNASSIGNED");
                     }
                   }}
                   className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-purple-900/30 transition-colors cursor-pointer"
@@ -1082,19 +1109,20 @@ export default function AdminSupportPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleSelectSavedView("ME")}
+                  onClick={() => handleSelectPrimaryView("ME")}
                   className="px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-xl text-xs font-medium transition-colors cursor-pointer"
                 >
-                  My Inquiries ({tickets.filter((t) => t.assignedTo?.id === currentUserId).length})
+                  My Inquiries ({queueCounts.ME ?? tickets.filter((t) => t.assignedTo?.id === currentUserId).length})
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleSelectSavedView("URGENT_HIGH")}
+                  onClick={() => handleSelectPrimaryView("URGENT_HIGH")}
                   className="px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-xl text-xs font-medium transition-colors cursor-pointer"
                 >
-                  Urgent & High SLA
+                  Urgent & High SLA ({queueCounts.URGENT_HIGH ?? 0})
                 </button>
               </div>
+
             </div>
 
             {/* Dual Grid: Teams & Active Roster */}
@@ -1795,35 +1823,6 @@ export default function AdminSupportPage() {
                 <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block">
                   Assignment & Operational Routing
                 </span>
-
-                {/* Operational Team Routing */}
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400 block font-medium">Support Team</label>
-                  <select
-                    value={activeSelected?.team?.id || ""}
-                    onChange={async (e) => {
-                      const newTeamId = e.target.value;
-                      await fetch("/api/admin/support", {
-                        method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          ticketId: selectedTicket.id,
-                          teamId: newTeamId,
-                        }),
-                      });
-                      fetchTickets();
-                      fetchThread(selectedTicket.id);
-                    }}
-                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-purple-500"
-                  >
-                    <option value="">No Team Assigned</option>
-                    {teams.map((tm: any) => (
-                      <option key={tm.id} value={tm.id}>
-                        {tm.name} ({tm.code})
-                      </option>
-                    ))}
-                  </select>
-                </div>
 
                 <div className="space-y-1">
                   <label className="text-[11px] text-zinc-400 block font-medium">Assigned Staff Specialist</label>

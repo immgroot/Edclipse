@@ -476,23 +476,92 @@ export async function PATCH(req: Request) {
       });
     }
 
-    // ACTION: CHANGE_ROLE
-    if (action === "CHANGE_ROLE" && roleCode) {
-      if (roleCode === "SUPER_ADMIN" || roleCode === "FOUNDER" || roleCode === "ADMIN") {
-        return NextResponse.json({ error: "Cannot assign Founder role. Only one Founder exists." }, { status: 403 });
+    // ACTIONS: ROLE MANAGEMENT (CHANGE_ROLE, PROMOTE_STAFF, DEMOTE_STAFF)
+    if (action === "CHANGE_ROLE" || action === "PROMOTE_STAFF" || action === "DEMOTE_STAFF") {
+      // 1. Server authorization: Must have staff.role.manage permission
+      const permAuth = await requireStaffPermission("staff.role.manage");
+      if (!permAuth.authorized) {
+        return NextResponse.json({ error: "Unauthorized: 'staff.role.manage' permission required to change staff roles." }, { status: 403 });
+      }
+
+      // 2. Prevent self-promotion / self-modification
+      if (auth.user.id === userId) {
+        return NextResponse.json({ error: "Self-modification of staff roles is strictly prohibited." }, { status: 403 });
+      }
+
+      // 3. Platform Owner cannot be modified
+      if (isTruePlatformOwner(targetUser)) {
+        return NextResponse.json({ error: "The Platform Owner / Founder cannot be modified through ordinary staff controls." }, { status: 403 });
+      }
+
+      const CANONICAL_ORDINARY_HIERARCHY = [
+        "SUPPORT",
+        "MODERATOR",
+        "HEAD_MODERATOR",
+        "ADMINISTRATOR",
+        "HEAD_ADMINISTRATOR",
+        "CO_FOUNDER",
+      ];
+
+      const currentRoleCode = targetUser.staffRole?.code || targetUser.role;
+      const currentIndex = CANONICAL_ORDINARY_HIERARCHY.indexOf(currentRoleCode);
+
+      let computedTargetRoleCode = roleCode;
+
+      if (action === "PROMOTE_STAFF") {
+        if (currentIndex === -1 || currentIndex >= CANONICAL_ORDINARY_HIERARCHY.length - 1) {
+          return NextResponse.json({ error: `Cannot promote staff member beyond ${currentRoleCode}.` }, { status: 400 });
+        }
+        computedTargetRoleCode = CANONICAL_ORDINARY_HIERARCHY[currentIndex + 1];
+      } else if (action === "DEMOTE_STAFF") {
+        if (currentIndex <= 0) {
+          return NextResponse.json({ error: `Cannot demote staff member below ${currentRoleCode}.` }, { status: 400 });
+        }
+        computedTargetRoleCode = CANONICAL_ORDINARY_HIERARCHY[currentIndex - 1];
+      } else if (action === "CHANGE_ROLE") {
+        if (!computedTargetRoleCode) {
+          return NextResponse.json({ error: "Target roleCode is required." }, { status: 400 });
+        }
+        // If not True Platform Owner, require adjacent transition
+        if (!isTruePlatformOwner(auth.user)) {
+          const targetIndex = CANONICAL_ORDINARY_HIERARCHY.indexOf(computedTargetRoleCode);
+          if (Math.abs(targetIndex - currentIndex) > 1) {
+            return NextResponse.json({
+              error: "Non-adjacent role jumps require Platform Owner authority. Please promote or demote step-by-step.",
+            }, { status: 403 });
+          }
+        }
+      }
+
+      if (
+        computedTargetRoleCode === "SUPER_ADMIN" ||
+        computedTargetRoleCode === "FOUNDER" ||
+        computedTargetRoleCode === "ADMIN"
+      ) {
+        return NextResponse.json({ error: "Cannot assign Founder role. Exactly one Founder is permitted." }, { status: 403 });
       }
 
       const targetRole = await prisma.staffRole.findUnique({
-        where: { code: roleCode },
+        where: { code: computedTargetRoleCode },
         include: { branch: true },
       });
 
       if (!targetRole) {
-        return NextResponse.json({ error: `Role '${roleCode}' not found.` }, { status: 400 });
+        return NextResponse.json({ error: `Role '${computedTargetRoleCode}' not found.` }, { status: 400 });
       }
 
       if (targetRole.isArchived) {
-        return NextResponse.json({ error: `Role '${targetRole.name}' is archived and cannot be newly assigned.` }, { status: 400 });
+        return NextResponse.json({ error: `Role '${targetRole.name}' is archived and cannot be assigned.` }, { status: 400 });
+      }
+
+      // Hierarchy authorization check: Actor cannot assign a role with hierarchyLevel <= actor's level
+      if (!isTruePlatformOwner(auth.user)) {
+        const actorLevel = auth.user.staffRole?.hierarchyLevel ?? (auth.user.role === "CO_FOUNDER" ? 10 : 100);
+        if (targetRole.hierarchyLevel <= actorLevel) {
+          return NextResponse.json({
+            error: `Cannot promote a staff member to or above your own authority level (${auth.user.staffRole?.name || auth.user.role}).`,
+          }, { status: 403 });
+        }
       }
 
       // Ensure target role belongs to user's branch
@@ -504,7 +573,7 @@ export async function PATCH(req: Request) {
 
       // Check active assigned support tickets
       const { reassignTicketsToStaffId, reassignTicketsToTeamId, unassignTickets } = body;
-      const targetRolePerms = DEFAULT_ROLE_PERMISSIONS[roleCode] || [];
+      const targetRolePerms = DEFAULT_ROLE_PERMISSIONS[computedTargetRoleCode] || [];
       const hasSupportInNewRole = targetRolePerms.includes("support.ticket.reply") || targetRolePerms.includes("support.reply");
 
       const activeTicketsCount = await prisma.supportConversation.count({
@@ -524,6 +593,18 @@ export async function PATCH(req: Request) {
           { status: 400 }
         );
       }
+
+      // Compute gained and lost default permissions for audit
+      const oldRolePerms = DEFAULT_ROLE_PERMISSIONS[currentRoleCode] || [];
+      const gainedCount = targetRolePerms.filter((p) => !oldRolePerms.includes(p)).length;
+      const lostCount = oldRolePerms.filter((p) => !targetRolePerms.includes(p)).length;
+
+      const auditAction =
+        action === "PROMOTE_STAFF"
+          ? "STAFF_ROLE_PROMOTED"
+          : action === "DEMOTE_STAFF"
+          ? "STAFF_ROLE_DEMOTED"
+          : "STAFF_ROLE_CHANGED";
 
       const updated = await prisma.$transaction(async (tx) => {
         if (reassignTicketsToStaffId) {
@@ -546,7 +627,7 @@ export async function PATCH(req: Request) {
         const u = await tx.user.update({
           where: { id: userId },
           data: {
-            role: roleCode,
+            role: computedTargetRoleCode,
             staffRole: { connect: { id: targetRole.id } },
             sessionVersion: { increment: 1 },
           },
@@ -556,13 +637,15 @@ export async function PATCH(req: Request) {
           data: {
             userId: targetUser.id,
             adminId: auth.user.id,
-            action: "STAFF_ROLE_CHANGED",
+            action: auditAction,
             metadata: JSON.stringify({
-              details: `Changed role for ${targetUser.email} from ${targetUser.role} to ${roleCode}. Reason: ${reason || "Role reassignment"}`,
-              previousRole: targetUser.role,
-              newRole: roleCode,
+              details: `${action === "PROMOTE_STAFF" ? "Promoted" : action === "DEMOTE_STAFF" ? "Demoted" : "Changed role for"} ${targetUser.email} from ${currentRoleCode} to ${computedTargetRoleCode}. Reason: ${reason || "Role update"}`,
+              previousRole: currentRoleCode,
+              newRole: computedTargetRoleCode,
+              gainedCount,
+              lostCount,
               reassignedTicketsCount: activeTicketsCount,
-              reason: reason || "Role reassignment",
+              reason: reason || "Role update",
             }),
           },
         });
@@ -572,8 +655,9 @@ export async function PATCH(req: Request) {
 
       return NextResponse.json({
         success: true,
-        message: `Role updated to ${targetRole.name}.`,
+        message: `Role successfully updated to ${targetRole.name}.`,
         user: updated,
+        action: auditAction,
       });
     }
 

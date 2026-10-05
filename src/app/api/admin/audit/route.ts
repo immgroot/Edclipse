@@ -3,48 +3,16 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { isPlatformStaffRole } from "@/lib/types";
 import { getEffectivePermissions } from "@/lib/permissions/service";
+import {
+  AuditCategory,
+  formatAuditEvent,
+  getAuditCategoryForAction,
+  getActionsForCategory,
+  CATEGORY_PREFIX_MAP,
+  redactAuditMetadata,
+} from "@/lib/audit/formatter";
 
 export const dynamic = "force-dynamic";
-
-const SENSITIVE_KEY_REGEX = /token|secret|password|hash|key|authorization/i;
-
-function redactSensitiveData(obj: any): any {
-  if (obj === null || obj === undefined) return obj;
-  if (typeof obj === "string") return obj;
-  if (Array.isArray(obj)) return obj.map(redactSensitiveData);
-  if (typeof obj === "object") {
-    const redacted: Record<string, any> = {};
-    for (const [k, v] of Object.entries(obj)) {
-      if (SENSITIVE_KEY_REGEX.test(k)) {
-        redacted[k] = "[REDACTED]";
-      } else {
-        redacted[k] = redactSensitiveData(v);
-      }
-    }
-    return redacted;
-  }
-  return obj;
-}
-
-const HUMAN_ACTION_LABELS: Record<string, string> = {
-  REGION_CHANGED: "Region Changed",
-  USER_APPROVED: "User Approved",
-  USER_SUSPENDED: "User Suspended",
-  USER_REACTIVATED: "User Reactivated",
-  USER_REJECTED: "User Rejected",
-  PERMISSION_CHANGED: "Staff Permission Override",
-  ROLE_PERMISSION_CHANGED: "Role Default Permission Updated",
-  STAFF_INVITED: "Staff Member Invited",
-  STAFF_REMOVED: "Staff Member Removed",
-  PAYMENT_VERIFIED: "Payment Verified",
-  PAYMENT_REJECTED: "Payment Rejected",
-  PAYMENT_VOIDED: "Payment Voided",
-  WALLET_ADJUSTED: "Wallet Balance Adjusted",
-  OWNER_CLAIMED: "Platform Owner Claimed",
-  MEMBERSHIP_EXTENDED: "Membership Extended",
-  COURSE_GRANTED: "Course Direct Access Granted",
-  FORCE_LOGOUT: "Active Sessions Revoked",
-};
 
 export async function GET(req: NextRequest) {
   try {
@@ -71,30 +39,74 @@ export async function GET(req: NextRequest) {
     const url = req.nextUrl;
     const page = Math.max(1, parseInt(url.searchParams.get("page") || "1", 10));
     const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get("limit") || "20", 10)));
+    const categoryParam = (url.searchParams.get("category") || "ALL").toUpperCase() as AuditCategory;
     const actionFilter = url.searchParams.get("action") || undefined;
     const actorIdFilter = url.searchParams.get("actorId") || undefined;
+    const startDate = url.searchParams.get("startDate") || undefined;
+    const endDate = url.searchParams.get("endDate") || undefined;
     const search = (url.searchParams.get("search") || "").trim();
 
-    const where: any = {};
+    const andConditions: any[] = [];
 
+    // Category filter
+    if (categoryParam && categoryParam !== "ALL") {
+      const explicitActions = getActionsForCategory(categoryParam);
+      const prefixes = CATEGORY_PREFIX_MAP[categoryParam] || [];
+      const categoryConditions: any[] = [];
+
+      if (explicitActions.length > 0) {
+        categoryConditions.push({ action: { in: explicitActions } });
+      }
+      for (const prefix of prefixes) {
+        categoryConditions.push({ action: { startsWith: prefix } });
+      }
+
+      if (categoryConditions.length > 0) {
+        andConditions.push({ OR: categoryConditions });
+      }
+    }
+
+    // Specific Action filter
     if (actionFilter && actionFilter !== "ALL") {
-      where.action = actionFilter;
+      andConditions.push({ action: actionFilter });
     }
 
+    // Actor filter
     if (actorIdFilter) {
-      where.adminId = actorIdFilter;
+      andConditions.push({ adminId: actorIdFilter });
     }
 
+    // Date range filter
+    if (startDate || endDate) {
+      const dateFilter: any = {};
+      if (startDate) {
+        dateFilter.gte = new Date(startDate);
+      }
+      if (endDate) {
+        const end = new Date(endDate);
+        if (!endDate.includes("T")) {
+          end.setHours(23, 59, 59, 999);
+        }
+        dateFilter.lte = end;
+      }
+      andConditions.push({ createdAt: dateFilter });
+    }
+
+    // Search filter
     if (search) {
-      where.OR = [
-        { action: { contains: search, mode: "insensitive" } },
-        { metadata: { contains: search, mode: "insensitive" } },
-        { user: { name: { contains: search, mode: "insensitive" } } },
-        { user: { email: { contains: search, mode: "insensitive" } } },
-      ];
+      andConditions.push({
+        OR: [
+          { action: { contains: search, mode: "insensitive" } },
+          { metadata: { contains: search, mode: "insensitive" } },
+          { user: { name: { contains: search, mode: "insensitive" } } },
+          { user: { email: { contains: search, mode: "insensitive" } } },
+        ],
+      });
     }
 
-    const [total, auditLogs] = await Promise.all([
+    const where = andConditions.length > 0 ? { AND: andConditions } : {};
+
+    const [total, auditLogs, actionCounts, staffActors] = await Promise.all([
       prisma.auditLog.count({ where }),
       prisma.auditLog.findMany({
         where,
@@ -113,9 +125,39 @@ export async function GET(req: NextRequest) {
           },
         },
       }),
+      prisma.auditLog.groupBy({
+        by: ["action"],
+        _count: { action: true },
+      }),
+      prisma.user.findMany({
+        where: {
+          role: { in: ["SUPPORT", "MODERATOR", "HEAD_MODERATOR", "ADMINISTRATOR", "HEAD_ADMINISTRATOR", "CO_FOUNDER", "FOUNDER"] },
+        },
+        select: { id: true, name: true, email: true, role: true },
+        orderBy: { name: "asc" },
+      }),
     ]);
 
-    // Fetch actor users in batch
+    // Build category counts
+    const categoryCounts: Record<string, number> = {
+      ALL: 0,
+      STAFF: 0,
+      USERS: 0,
+      BILLING: 0,
+      MEMBERSHIP: 0,
+      COURSES: 0,
+      SECURITY: 0,
+      SUPPORT: 0,
+      SYSTEM: 0,
+    };
+
+    for (const group of actionCounts) {
+      categoryCounts.ALL += group._count.action;
+      const cat = getAuditCategoryForAction(group.action);
+      categoryCounts[cat] = (categoryCounts[cat] || 0) + group._count.action;
+    }
+
+    // Fetch actor users in batch for logs
     const actorIds = Array.from(
       new Set(auditLogs.map((l) => l.adminId).filter((id): id is string => Boolean(id)))
     );
@@ -130,27 +172,32 @@ export async function GET(req: NextRequest) {
     const actorMap = new Map(actors.map((a) => [a.id, a]));
 
     const items = auditLogs.map((log) => {
-      let parsedMetadata: any = null;
-      if (log.metadata) {
-        try {
-          parsedMetadata = redactSensitiveData(JSON.parse(log.metadata));
-        } catch {
-          parsedMetadata = { raw: log.metadata };
-        }
-      }
-
+      const parsedMetadata = log.metadata ? redactAuditMetadata(log.metadata) : null;
       const actor = log.adminId ? actorMap.get(log.adminId) : null;
-      const humanLabel =
-        HUMAN_ACTION_LABELS[log.action] ||
-        log.action
-          .toLowerCase()
-          .replace(/_/g, " ")
-          .replace(/\b\w/g, (c) => c.toUpperCase());
+
+      const formatted = formatAuditEvent({
+        id: log.id,
+        action: log.action,
+        createdAt: log.createdAt,
+        metadata: parsedMetadata,
+        adminId: log.adminId,
+        userId: log.userId,
+        actor: actor
+          ? {
+              id: actor.id,
+              name: actor.name || "Administrator",
+              email: actor.email,
+              role: actor.role,
+            }
+          : log.adminId
+          ? { id: log.adminId, name: "System / Admin", email: null, role: "SYSTEM" }
+          : null,
+        user: log.user,
+      });
 
       return {
-        id: log.id,
-        rawAction: log.action,
-        humanAction: humanLabel,
+        ...formatted,
+        humanAction: formatted.title,
         createdAt: log.createdAt.toISOString(),
         actor: actor
           ? {
@@ -177,6 +224,8 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       items,
+      categoryCounts,
+      actors: staffActors,
       pagination: {
         page,
         limit,

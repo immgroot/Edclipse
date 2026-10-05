@@ -28,6 +28,11 @@ import {
   Search,
   Eye,
   EyeOff,
+  ArrowUp,
+  ArrowDown,
+  ChevronDown,
+  ChevronUp,
+  ShieldCheck,
 } from "lucide-react";
 import {
   PERMISSION_REGISTRY,
@@ -39,6 +44,11 @@ import {
 } from "@/lib/permissions/registry";
 import { FRIENDLY_PERMISSION_CATEGORIES } from "@/lib/permissions/friendly-sections";
 import { ADMIN_NAV_REGISTRY } from "@/lib/permissions/navigation";
+import {
+  formatAuditEvent,
+  AuditCategory,
+  AUDIT_CATEGORIES,
+} from "@/lib/audit/formatter";
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -120,9 +130,21 @@ export function Staff360Drawer({
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<any | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "overview" | "access" | "preview" | "security" | "activity" | "danger"
+    "overview" | "access" | "preview" | "security" | "activity"
   >("overview");
   const [permSearch, setPermSearch] = useState("");
+  const [activityCategory, setActivityCategory] = useState<AuditCategory>("ALL");
+  const [expandedTechnicalIds, setExpandedTechnicalIds] = useState<Set<string>>(new Set());
+
+  // Role Promotion & Demotion Modal State
+  const [roleChangeModal, setRoleChangeModal] = useState<{
+    targetRole: StaffRoleCode3;
+    type: "PROMOTE" | "DEMOTE";
+    gainedPerms: string[];
+    lostPerms: string[];
+    ceilingWarnings: string[];
+  } | null>(null);
+  const [isChangingRole, setIsChangingRole] = useState(false);
 
   const [extendingGrantId, setExtendingGrantId] = useState<string | null>(null);
   const [togglingEligibility, setTogglingEligibility] = useState(false);
@@ -225,6 +247,101 @@ export function Staff360Drawer({
       effectiveNet: effectiveSet.size,
     };
   }, [data?.overrides, roleDefaultPerms, effectiveSet]);
+
+  const activeTempGrants = useMemo(() => {
+    if (!data?.temporaryGrants || !Array.isArray(data.temporaryGrants)) return [];
+    const now = new Date();
+    return data.temporaryGrants.filter(
+      (g: any) => g.status === "ACTIVE" && new Date(g.expiresAt) > now
+    );
+  }, [data?.temporaryGrants]);
+
+  const CANONICAL_ORDINARY_HIERARCHY: StaffRoleCode3[] = [
+    "SUPPORT",
+    "MODERATOR",
+    "HEAD_MODERATOR",
+    "ADMINISTRATOR",
+    "HEAD_ADMINISTRATOR",
+    "CO_FOUNDER",
+  ];
+
+  const currentHierarchyIndex = useMemo(() => {
+    return CANONICAL_ORDINARY_HIERARCHY.indexOf(targetRoleCode);
+  }, [targetRoleCode]);
+
+  const canPromote = useMemo(() => {
+    if (isTargetOwner || !canManage) return false;
+    return currentHierarchyIndex >= 0 && currentHierarchyIndex < CANONICAL_ORDINARY_HIERARCHY.length - 1;
+  }, [isTargetOwner, canManage, currentHierarchyIndex]);
+
+  const canDemote = useMemo(() => {
+    if (isTargetOwner || !canManage) return false;
+    return currentHierarchyIndex > 0;
+  }, [isTargetOwner, canManage, currentHierarchyIndex]);
+
+  const nextPromoteRole = useMemo(() => {
+    if (!canPromote) return null;
+    return CANONICAL_ORDINARY_HIERARCHY[currentHierarchyIndex + 1];
+  }, [canPromote, currentHierarchyIndex]);
+
+  const nextDemoteRole = useMemo(() => {
+    if (!canDemote) return null;
+    return CANONICAL_ORDINARY_HIERARCHY[currentHierarchyIndex - 1];
+  }, [canDemote, currentHierarchyIndex]);
+
+  const openRoleChangePreview = (targetNextRole: StaffRoleCode3, type: "PROMOTE" | "DEMOTE") => {
+    const nextPerms = DEFAULT_ROLE_PERMISSIONS_3_0[targetNextRole] || [];
+    const currentPermsArr = Array.from(roleDefaultPerms);
+    const gainedPerms = nextPerms.filter((p) => !roleDefaultPerms.has(p));
+    const lostPerms = currentPermsArr.filter((p) => !nextPerms.includes(p));
+    const ceilingWarnings = gainedPerms.filter((p) => ceilingSet.size > 0 && !ceilingSet.has(p));
+
+    setRoleChangeModal({
+      targetRole: targetNextRole,
+      type,
+      gainedPerms,
+      lostPerms,
+      ceilingWarnings,
+    });
+  };
+
+  const handleExecuteRoleChange = async () => {
+    if (!roleChangeModal || !data) return;
+    setIsChangingRole(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/staff", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: roleChangeModal.type === "PROMOTE" ? "PROMOTE_STAFF" : "DEMOTE_STAFF",
+          userId: data.id,
+          roleCode: roleChangeModal.targetRole,
+        }),
+      });
+      const resJson = await res.json();
+      if (!res.ok) {
+        throw new Error(resJson.error || "Failed to update staff role");
+      }
+      setActionSuccess(resJson.message || `Successfully updated role to ${roleChangeModal.targetRole}.`);
+      setRoleChangeModal(null);
+      if (staffId) fetchStaff360(staffId);
+      if (onRefreshParent) onRefreshParent();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsChangingRole(false);
+    }
+  };
+
+  const toggleTechnicalDetails = (id: string) => {
+    setExpandedTechnicalIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   if (!isOpen) return null;
 
@@ -502,8 +619,8 @@ export function Staff360Drawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/60 backdrop-blur-sm animate-fade-in flex justify-end">
-      <div className="relative w-full max-w-2xl bg-zinc-950 border-l border-zinc-800 shadow-2xl flex flex-col h-full overflow-hidden">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm animate-fade-in flex items-center justify-center p-2 sm:p-4 lg:p-6">
+      <div className="relative w-full max-w-5xl xl:max-w-6xl max-h-[92vh] h-full sm:h-[90vh] bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-6 py-5 border-b border-zinc-800 bg-zinc-900/40 flex items-start justify-between">
           <div className="flex items-center gap-3.5">
@@ -576,7 +693,7 @@ export function Staff360Drawer({
           </div>
         )}
 
-        {/* Navigation Tabs (Overview, Access, Preview, Security, Activity, Danger) */}
+        {/* Navigation Tabs (Overview, Access, Preview, Security, Activity) */}
         <div className="flex items-center space-x-1 border-b border-zinc-800 px-6 pt-2 overflow-x-auto text-xs scrollbar-none">
           {[
             { id: "overview", label: "Overview", icon: User },
@@ -598,7 +715,6 @@ export function Staff360Drawer({
               count: data?.activeSessionsCount,
             },
             { id: "activity", label: "Activity", icon: Calendar },
-            { id: "danger", label: "Danger Zone", icon: AlertTriangle },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -607,15 +723,13 @@ export function Staff360Drawer({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center space-x-1.5 px-3 py-2.5 border-b-2 font-medium whitespace-nowrap transition cursor-pointer ${
+                className={`flex items-center space-x-1.5 px-3.5 py-2.5 border-b-2 font-medium whitespace-nowrap transition cursor-pointer ${
                   isActive
-                    ? tab.id === "danger"
-                      ? "border-rose-500 text-rose-300 font-semibold"
-                      : "border-violet-500 text-violet-300 font-semibold"
+                    ? "border-violet-500 text-violet-300 font-semibold"
                     : "border-transparent text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? (tab.id === "danger" ? "text-rose-400" : "text-violet-400") : "text-zinc-500"}`} />
+                <Icon className={`w-3.5 h-3.5 ${isActive ? "text-violet-400" : "text-zinc-500"}`} />
                 <span>{tab.label}</span>
                 {tab.count !== undefined && (
                   <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-violet-950 text-violet-300 border border-violet-800/40 font-mono">
@@ -693,6 +807,113 @@ export function Staff360Drawer({
                           <p className="text-[11px] text-amber-200/80 mt-0.5">
                             This staff profile belongs to the sole platform Owner. All capabilities are granted implicitly by platform security invariants.
                           </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {!isTargetOwner && (
+                      <div className="p-4 bg-zinc-900/60 rounded-xl border border-zinc-800 space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] font-mono uppercase text-zinc-400 font-bold block">
+                              Staff Role Progression & Hierarchy
+                            </span>
+                            <span className="text-sm font-bold text-white mt-0.5 block">
+                              Current Role: {data.staffRole?.name || targetRoleCode} (Tier {data.staffRole?.hierarchyLevel ?? "—"})
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {canPromote && nextPromoteRole && (
+                              <button
+                                type="button"
+                                onClick={() => openRoleChangePreview(nextPromoteRole, "PROMOTE")}
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-800/60 flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                                <span>Promote to {nextPromoteRole.replace(/_/g, " ")}</span>
+                              </button>
+                            )}
+                            {canDemote && nextDemoteRole && (
+                              <button
+                                type="button"
+                                onClick={() => openRoleChangePreview(nextDemoteRole, "DEMOTE")}
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-950/80 hover:bg-amber-900 text-amber-300 border border-amber-800/60 flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                                <span>Demote to {nextDemoteRole.replace(/_/g, " ")}</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-mono overflow-x-auto pt-1">
+                          <span className="text-zinc-500 font-sans text-[10px]">Hierarchy:</span>
+                          {CANONICAL_ORDINARY_HIERARCHY.map((r, idx) => (
+                            <React.Fragment key={r}>
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] ${
+                                  r === targetRoleCode
+                                    ? "bg-violet-950 text-violet-300 border border-violet-800/50 font-bold"
+                                    : "text-zinc-500"
+                                }`}
+                              >
+                                {r.replace(/_/g, " ")}
+                              </span>
+                              {idx < CANONICAL_ORDINARY_HIERARCHY.length - 1 && (
+                                <span className="text-zinc-700">→</span>
+                              )}
+                            </React.Fragment>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {!isTargetOwner && (
+                      <div className="p-4 bg-zinc-900/40 rounded-xl border border-zinc-800/80 space-y-3">
+                        <span className="text-[10px] font-mono uppercase text-zinc-400 font-bold block">
+                          Account Lifecycle Controls
+                        </span>
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                          <div className="space-y-0.5">
+                            <span className="font-semibold text-zinc-200 block text-xs">
+                              {data.staffStatus === "SUSPENDED" ? "Restore Privileges" : "Suspend Privileges"}
+                            </span>
+                            <p className="text-[11px] text-zinc-400">
+                              {data.staffStatus === "SUSPENDED"
+                                ? "Restore operational access to administrative consoles."
+                                : "Temporarily disables administrative console access."}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleToggleSuspend}
+                            disabled={isSuspending}
+                            className={`px-3 py-1.5 rounded-xl font-semibold transition cursor-pointer shrink-0 text-xs ${
+                              data.staffStatus === "SUSPENDED"
+                                ? "bg-emerald-950 text-emerald-300 border border-emerald-800 hover:bg-emerald-900"
+                                : "bg-amber-950 text-amber-300 border border-amber-800 hover:bg-amber-900"
+                            }`}
+                          >
+                            {data.staffStatus === "SUSPENDED" ? "Restore Access" : "Suspend Access"}
+                          </button>
+                        </div>
+
+                        <div className="pt-3 border-t border-zinc-800/60 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                          <div className="space-y-0.5">
+                            <span className="font-semibold text-rose-300 block text-xs">
+                              Offboard & Revert to Learner
+                            </span>
+                            <p className="text-[11px] text-zinc-400">
+                              Safely revokes all staff roles, teams, and personal overrides, reverting the account to a standard student.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setIsRemoveModalOpen(true)}
+                            className="px-3 py-1.5 rounded-xl font-bold bg-rose-600 hover:bg-rose-500 text-white transition cursor-pointer text-xs shrink-0 shadow-lg shadow-rose-950/40"
+                          >
+                            Remove from Staff
+                          </button>
                         </div>
                       </div>
                     )}
@@ -1107,80 +1328,171 @@ export function Staff360Drawer({
 
                 {/* TAB 5: ACTIVITY TIMELINE */}
                 {activeTab === "activity" && (
-                  <div className="space-y-3 text-xs">
-                    <h4 className="font-bold text-white text-xs">Administrative Audit Timeline</h4>
-                    {data.timeline && data.timeline.length > 0 ? (
-                      <div className="divide-y divide-zinc-800/60 border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
-                        {data.timeline.map((item: any) => (
-                          <div key={item.id} className="p-3 flex items-start justify-between gap-3">
-                            <div>
-                              <span className="font-semibold text-zinc-200 block">{item.action}</span>
-                              {item.metadata && (
-                                <pre className="text-[10px] text-zinc-400 font-mono mt-1 overflow-x-auto max-w-sm">
-                                  {typeof item.metadata === "string" ? item.metadata : JSON.stringify(item.metadata, null, 2)}
-                                </pre>
-                              )}
-                            </div>
-                            <span className="text-[10px] text-zinc-500 font-mono shrink-0">
-                              {item.timestamp ? new Date(item.timestamp).toLocaleString() : ""}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="p-6 rounded-xl bg-zinc-900/30 border border-zinc-800 text-center text-zinc-500 italic">
-                        No recent audit log activity found for this staff account.
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* TAB 6: DANGER ZONE */}
-                {activeTab === "danger" && (
                   <div className="space-y-4 text-xs">
-                    {isTargetOwner ? (
-                      <div className="p-4 rounded-xl bg-amber-950/30 border border-amber-800/40 text-amber-300 space-y-1">
-                        <span className="font-bold block">Immutable Platform Owner</span>
-                        <p className="text-[11px] text-amber-200/80">
-                          The sole platform owner account cannot be suspended, removed, or offboarded through the console.
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                      <div>
+                        <h4 className="font-bold text-white text-xs">Administrative Audit Timeline</h4>
+                        <p className="text-[11px] text-zinc-400 mt-0.5">
+                          Chronological audit record of actions performed by or affecting this staff account.
                         </p>
                       </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <div className="p-4 rounded-xl bg-rose-950/20 border border-rose-900/40 space-y-2">
-                          <span className="font-bold text-rose-300 block">Suspend Staff Privileges</span>
-                          <p className="text-[11px] text-zinc-400">
-                            Temporarily disables access to privileged administrative consoles without modifying student records.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={handleToggleSuspend}
-                            disabled={isSuspending}
-                            className={`px-3 py-1.5 rounded-xl font-semibold transition cursor-pointer ${
-                              data.staffStatus === "SUSPENDED"
-                                ? "bg-emerald-950 text-emerald-300 border border-emerald-800 hover:bg-emerald-900"
-                                : "bg-amber-950 text-amber-300 border border-amber-800 hover:bg-amber-900"
-                            }`}
-                          >
-                            {data.staffStatus === "SUSPENDED" ? "Restore Access" : "Suspend Access"}
-                          </button>
-                        </div>
+                      <span className="text-[11px] font-mono text-zinc-500">
+                        {data.timeline?.length || 0} event(s) recorded
+                      </span>
+                    </div>
 
-                        <div className="p-4 rounded-xl bg-rose-950/30 border border-rose-800/50 space-y-2">
-                          <span className="font-bold text-rose-300 block">Offboard & Revert to Learner</span>
-                          <p className="text-[11px] text-zinc-400">
-                            Safely removes all staff roles, teams, and personal overrides, reverting the account to a standard student.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => setIsRemoveModalOpen(true)}
-                            className="px-3 py-1.5 rounded-xl font-bold bg-rose-600 hover:bg-rose-500 text-white transition cursor-pointer shadow-lg shadow-rose-950/40"
-                          >
-                            Remove from Staff
-                          </button>
+                    {/* Category Filter Pills */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-[11px]">
+                      {[
+                        { id: "ALL", label: "All Activity" },
+                        { id: "STAFF", label: "Staff & Access" },
+                        { id: "BILLING", label: "Billing & Wallet" },
+                        { id: "MEMBERSHIP", label: "Memberships" },
+                        { id: "COURSES", label: "Courses" },
+                        { id: "SECURITY", label: "Security" },
+                        { id: "SUPPORT", label: "Support" },
+                      ].map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setActivityCategory(cat.id as AuditCategory)}
+                          className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer whitespace-nowrap ${
+                            activityCategory === cat.id
+                              ? "bg-violet-600 text-white font-semibold shadow-xs"
+                              : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800/80"
+                          }`}
+                        >
+                          {cat.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Timeline Event Cards */}
+                    {(() => {
+                      const formattedList = (data.timeline || []).map((item: any) => formatAuditEvent(item));
+                      const filteredList =
+                        activityCategory === "ALL"
+                          ? formattedList
+                          : formattedList.filter((e: any) => e.category === activityCategory);
+
+                      if (filteredList.length === 0) {
+                        return (
+                          <div className="p-8 rounded-xl bg-zinc-900/30 border border-zinc-800 text-center text-zinc-500 italic">
+                            No audit log activity found for the selected category.
+                          </div>
+                        );
+                      }
+
+                      const getToneBadge = (tone: string) => {
+                        switch (tone) {
+                          case "emerald":
+                            return "bg-emerald-950/60 text-emerald-300 border-emerald-800/50";
+                          case "rose":
+                            return "bg-rose-950/60 text-rose-300 border-rose-800/50";
+                          case "amber":
+                            return "bg-amber-950/60 text-amber-300 border-amber-800/50";
+                          case "violet":
+                            return "bg-violet-950/60 text-violet-300 border-violet-800/50";
+                          case "blue":
+                            return "bg-sky-950/60 text-sky-300 border-sky-800/50";
+                          default:
+                            return "bg-zinc-900 text-zinc-400 border-zinc-800";
+                        }
+                      };
+
+                      return (
+                        <div className="space-y-2.5">
+                          {filteredList.map((evt: any) => {
+                            const isExpanded = expandedTechnicalIds.has(evt.id);
+                            return (
+                              <div
+                                key={evt.id}
+                                className="p-3.5 bg-zinc-900/50 border border-zinc-800/80 rounded-xl space-y-2 hover:border-zinc-700/80 transition-colors"
+                              >
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-bold text-zinc-100 text-xs">{evt.title}</span>
+                                    <span
+                                      className={`px-2 py-0.5 rounded text-[10px] font-mono border ${getToneBadge(
+                                        evt.badgeTone
+                                      )}`}
+                                    >
+                                      {evt.category}
+                                    </span>
+                                  </div>
+                                  <span className="text-[11px] text-zinc-500 font-mono shrink-0">
+                                    {evt.formattedDate}
+                                  </span>
+                                </div>
+
+                                <p className="text-xs text-zinc-300 leading-relaxed">{evt.description}</p>
+
+                                {evt.reason && (
+                                  <div className="text-[11px] text-zinc-400 bg-zinc-950/60 border border-zinc-800/80 px-2.5 py-1.5 rounded-lg">
+                                    <span className="font-semibold text-zinc-300">Reason:</span> {evt.reason}
+                                  </div>
+                                )}
+
+                                <div className="flex items-center justify-between pt-1 border-t border-zinc-800/60 text-[11px] text-zinc-500">
+                                  <span>
+                                    Performed by:{" "}
+                                    <span className="text-zinc-300 font-medium">{evt.actorLabel}</span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleTechnicalDetails(evt.id)}
+                                    className="text-[10px] text-violet-400 hover:text-violet-300 flex items-center gap-1 cursor-pointer font-medium"
+                                  >
+                                    <span>
+                                      {isExpanded ? "Hide technical details" : "View technical details"}
+                                    </span>
+                                    {isExpanded ? (
+                                      <ChevronUp className="w-3 h-3" />
+                                    ) : (
+                                      <ChevronDown className="w-3 h-3" />
+                                    )}
+                                  </button>
+                                </div>
+
+                                {isExpanded && (
+                                  <div className="p-2.5 bg-zinc-950 border border-zinc-800/90 rounded-lg text-[10px] font-mono space-y-1 text-zinc-400 animate-fade-in">
+                                    <div>
+                                      <span className="text-zinc-500">Raw Action:</span>{" "}
+                                      <span className="text-zinc-300">{evt.technicalDetails.rawAction}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-zinc-500">Audit ID:</span> {evt.technicalDetails.auditId}
+                                    </div>
+                                    <div>
+                                      <span className="text-zinc-500">Timestamp:</span>{" "}
+                                      {evt.technicalDetails.timestamp}
+                                    </div>
+                                    {evt.technicalDetails.actorId && (
+                                      <div>
+                                        <span className="text-zinc-500">Actor ID:</span>{" "}
+                                        {evt.technicalDetails.actorId}
+                                      </div>
+                                    )}
+                                    {evt.technicalDetails.userId && (
+                                      <div>
+                                        <span className="text-zinc-500">Target User ID:</span>{" "}
+                                        {evt.technicalDetails.userId}
+                                      </div>
+                                    )}
+                                    <div className="pt-1 border-t border-zinc-900">
+                                      <span className="text-zinc-500 block mb-0.5">Payload Metadata:</span>
+                                      <pre className="text-[10px] text-zinc-400 overflow-x-auto max-h-36 bg-zinc-900/60 p-2 rounded">
+                                        {JSON.stringify(evt.technicalDetails.parsedMetadata, null, 2)}
+                                      </pre>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
                 )}
               </>
@@ -1300,6 +1612,166 @@ export function Staff360Drawer({
                   className="px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white shadow-md shadow-amber-900/30 flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Enable Required Permissions</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL: ROLE CHANGE CONFIRMATION PREVIEW */}
+        {roleChangeModal && (
+          <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4">
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                    roleChangeModal.type === "PROMOTE"
+                      ? "bg-emerald-950/60 text-emerald-400 border-emerald-800/50"
+                      : "bg-amber-950/60 text-amber-400 border-amber-800/50"
+                  }`}
+                >
+                  {roleChangeModal.type === "PROMOTE" ? (
+                    <ArrowUp className="w-5 h-5" />
+                  ) : (
+                    <ArrowDown className="w-5 h-5" />
+                  )}
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">
+                    Confirm Role {roleChangeModal.type === "PROMOTE" ? "Promotion" : "Demotion"}
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Modifying operational role for {data?.name || data?.email}
+                  </p>
+                </div>
+              </div>
+
+              {/* Transition Banner */}
+              <div className="p-3 bg-zinc-900/80 rounded-xl border border-zinc-800 flex items-center justify-center gap-3 text-sm font-semibold">
+                <span className="text-zinc-400">{targetRoleCode.replace(/_/g, " ")}</span>
+                <span className="text-zinc-600">→</span>
+                <span className="text-violet-300 font-bold">
+                  {roleChangeModal.targetRole.replace(/_/g, " ")}
+                </span>
+              </div>
+
+              {/* Baseline Permission Changes */}
+              <div className="space-y-2 text-xs">
+                <span className="text-[10px] font-mono uppercase text-zinc-500 font-bold block">
+                  Role Baseline Impact
+                </span>
+                <div className="grid grid-cols-2 gap-2 text-center font-mono">
+                  <div className="p-2.5 bg-emerald-950/20 border border-emerald-800/40 rounded-xl">
+                    <span className="text-[10px] text-emerald-400 block">Inherited Permissions</span>
+                    <span className="text-sm font-bold text-emerald-300">
+                      +{roleChangeModal.gainedPerms.length}
+                    </span>
+                  </div>
+                  <div className="p-2.5 bg-rose-950/20 border border-rose-800/40 rounded-xl">
+                    <span className="text-[10px] text-rose-400 block">Inherited Permissions</span>
+                    <span className="text-sm font-bold text-rose-300">
+                      -{roleChangeModal.lostPerms.length}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Overrides Preservation Confirmation */}
+                <div className="p-3 bg-zinc-900/60 border border-zinc-800 rounded-xl space-y-1.5 text-[11px]">
+                  <span className="font-semibold text-zinc-300 block">Preservation Invariants:</span>
+                  <div className="flex items-center justify-between text-zinc-400">
+                    <span>Personal ALLOW Overrides:</span>
+                    <span className="text-emerald-400 font-mono font-semibold">
+                      Preserved ({dynamicCounts.personalAllows})
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-zinc-400">
+                    <span>Personal DENY Overrides:</span>
+                    <span className="text-rose-400 font-mono font-semibold">
+                      Preserved ({dynamicCounts.personalDenies})
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-zinc-400">
+                    <span>Temporary Permissions:</span>
+                    <span className="text-cyan-400 font-mono font-semibold">
+                      Preserved ({activeTempGrants.length} active)
+                    </span>
+                  </div>
+                  {activeTempGrants.length > 0 && (
+                    <div className="mt-1 pt-1.5 border-t border-zinc-800/80 space-y-1">
+                      <span className="text-[10px] text-zinc-500 uppercase font-mono block">Active Temporary Grants:</span>
+                      {activeTempGrants.map((tg: any) => {
+                        const permDef = PERMISSION_REGISTRY.find((p) => p.id === tg.permission);
+                        const expDate = new Date(tg.expiresAt).toLocaleString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        });
+                        return (
+                          <div key={tg.id} className="flex items-center justify-between text-[10px] px-2 py-1 rounded bg-zinc-950/80 border border-zinc-800/60">
+                            <span className="text-zinc-200 font-medium">{permDef?.label || tg.permission}</span>
+                            <span className="text-cyan-300/80 font-mono">Expires {expDate}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between text-zinc-400 pt-1 border-t border-zinc-800/60">
+                    <span>Administrative Branch:</span>
+                    <span className="text-zinc-300 font-mono font-semibold">
+                      {data.staffBranch?.name || "Platform Operations"} (Unchanged)
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-zinc-400">
+                    <span>Branch Ceiling Status:</span>
+                    <span className={`font-mono font-semibold ${roleChangeModal.ceilingWarnings.length > 0 ? "text-amber-400" : "text-emerald-400"}`}>
+                      {roleChangeModal.ceilingWarnings.length > 0
+                        ? `${roleChangeModal.ceilingWarnings.length} restricted by ceiling`
+                        : "Fully compliant"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Ceiling Warnings */}
+                {roleChangeModal.ceilingWarnings.length > 0 && (
+                  <div className="p-3 bg-amber-950/30 border border-amber-800/50 rounded-xl text-[11px] text-amber-300 space-y-1">
+                    <span className="font-bold flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>Branch Ceiling Notice</span>
+                    </span>
+                    <p className="text-amber-200/80">
+                      {roleChangeModal.ceilingWarnings.length} gained permission(s) fall outside this branch's ceiling and will remain constrained.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setRoleChangeModal(null)}
+                  disabled={isChangingRole}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white hover:bg-zinc-800 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExecuteRoleChange}
+                  disabled={isChangingRole}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold text-white transition flex items-center gap-1.5 cursor-pointer shadow-lg ${
+                    roleChangeModal.type === "PROMOTE"
+                      ? "bg-emerald-600 hover:bg-emerald-500 shadow-emerald-950/40"
+                      : "bg-amber-600 hover:bg-amber-500 shadow-amber-950/40"
+                  }`}
+                >
+                  {isChangingRole ? (
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <span>
+                      Confirm {roleChangeModal.type === "PROMOTE" ? "Promotion" : "Demotion"}
+                    </span>
+                  )}
                 </button>
               </div>
             </div>
