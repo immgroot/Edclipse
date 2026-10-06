@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40, requireStaffAnyCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const auth = await requireStaffPermission("courses.view");
+  const auth = await requireStaffAnyCapability40(["content.courses.view", "content.courses.manage_tags"]);
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -38,7 +38,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireStaffPermission("courses.manage");
+  const auth = await requireStaffCapability40("content.courses.manage_tags");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

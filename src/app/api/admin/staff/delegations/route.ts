@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission, hasPlatformPermission, assertCanManageStaff, isTruePlatformOwner } from "@/lib/permissions/service";
+import { hasPlatformPermission, assertCanManageStaff, isTruePlatformOwner } from "@/lib/permissions/service";
+import { requireStaffCapability40, hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { requireAuthenticatedUser } from "@/lib/auth-server";
 import { OWNER_ONLY_PERMISSIONS, BRANCH_CEILINGS } from "@/lib/permissions/registry";
 
@@ -21,10 +22,11 @@ export async function GET(req: Request) {
     const status = searchParams.get("status"); // ACTIVE | EXPIRED | REVOKED
     const mineOnly = searchParams.get("mine") === "true";
 
+    const canViewAll = await hasStaffCapability40(user.id, "staff.security.delegations.manage");
     const now = new Date();
     const where: any = {};
 
-    if (mineOnly) {
+    if (mineOnly || !canViewAll) {
       where.OR = [{ delegatorId: user.id }, { delegateId: user.id }];
     }
 
@@ -97,10 +99,11 @@ export async function GET(req: Request) {
  */
 export async function POST(req: Request) {
   try {
-    const { user, error } = await requireAuthenticatedUser();
-    if (!user || error) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireStaffCapability40("staff.security.delegations.manage");
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    const user = auth.user;
 
     const body = await req.json().catch(() => ({}));
     const { delegateId, scope, reason, durationHours } = body;
@@ -259,8 +262,9 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Delegation not found" }, { status: 404 });
     }
 
-    // Authorization: only the delegator or Platform Owner can revoke
-    if (delegation.delegatorId !== user.id && !isTruePlatformOwner(user)) {
+    const canManageAll = await hasStaffCapability40(user.id, "staff.security.delegations.manage");
+    // Authorization: only the delegator, Platform Owner, or delegation manager can revoke
+    if (delegation.delegatorId !== user.id && !canManageAll && !isTruePlatformOwner(user)) {
       return NextResponse.json({ error: "You can only revoke delegations you created." }, { status: 403 });
     }
 

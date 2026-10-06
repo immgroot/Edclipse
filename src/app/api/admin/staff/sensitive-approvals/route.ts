@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission, hasPlatformPermission } from "@/lib/permissions/service";
+import { hasPlatformPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40, hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { requireAuthenticatedUser } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
@@ -20,9 +21,10 @@ export async function GET(req: Request) {
     const status = searchParams.get("status"); // PENDING | APPROVED | DENIED | EXECUTED
     const mineOnly = searchParams.get("mine") === "true";
 
+    const canReviewAll = await hasStaffCapability40(user.id, "staff.security.sensitive_approvals.review");
     const where: any = {};
     if (status) where.status = status;
-    if (mineOnly) where.requesterId = user.id;
+    if (mineOnly || !canReviewAll) where.requesterId = user.id;
 
     const approvals = await prisma.sensitiveActionApproval.findMany({
       where,
@@ -116,29 +118,29 @@ export async function POST(req: Request) {
 
     // Check baseline domain authority
     if (actionType === "WALLET_ADJUSTMENT") {
-      const hasPerm = await hasPlatformPermission(user.id, "wallet.adjust");
-      if (!hasPerm && user.role !== "SUPER_ADMIN") {
-        return NextResponse.json({ error: "You lack the base wallet.adjust authority to request this action." }, { status: 403 });
+      const hasCap = await hasStaffCapability40(user.id, "users.detail.wallet.adjust_balance");
+      if (!hasCap && user.role !== "SUPER_ADMIN") {
+        return NextResponse.json({ error: "You lack the base wallet adjust authority to request this action." }, { status: 403 });
       }
     } else if (actionType === "PAYMENT_REFUND") {
-      const hasPerm = await hasPlatformPermission(user.id, "payments.refund");
-      if (!hasPerm && user.role !== "SUPER_ADMIN") {
-        return NextResponse.json({ error: "You lack the base payments.refund authority to request this action." }, { status: 403 });
+      const hasCap = await hasStaffCapability40(user.id, "commerce.refunds.issue");
+      if (!hasCap && user.role !== "SUPER_ADMIN") {
+        return NextResponse.json({ error: "You lack the base payment refund authority to request this action." }, { status: 403 });
       }
     } else if (actionType === "HIGH_RISK_GRANT") {
-      const hasPerm = await hasPlatformPermission(user.id, "staff.permission.edit");
-      if (!hasPerm && user.role !== "SUPER_ADMIN") {
-        return NextResponse.json({ error: "You lack the base staff.permission.edit authority to request this action." }, { status: 403 });
+      const hasCap = await hasStaffCapability40(user.id, "staff.designer.overrides.edit");
+      if (!hasCap && user.role !== "SUPER_ADMIN") {
+        return NextResponse.json({ error: "You lack the base staff permission edit authority to request this action." }, { status: 403 });
       }
     } else if (actionType === "ROLE_ELEVATION") {
-      const hasPerm = await hasPlatformPermission(user.id, "staff.role.manage");
-      if (!hasPerm && user.role !== "SUPER_ADMIN") {
-        return NextResponse.json({ error: "You lack the base staff.role.manage authority to request this action." }, { status: 403 });
+      const hasCap = await hasStaffCapability40(user.id, "staff.roles.change_role");
+      if (!hasCap && user.role !== "SUPER_ADMIN") {
+        return NextResponse.json({ error: "You lack the base staff role manage authority to request this action." }, { status: 403 });
       }
     } else if (actionType === "FEATURE_CONTROL") {
-      const hasPerm = await hasPlatformPermission(user.id, "features.edit");
-      if (!hasPerm && user.role !== "SUPER_ADMIN") {
-        return NextResponse.json({ error: "You lack the base features.edit authority to request this action." }, { status: 403 });
+      const hasCap = await hasStaffCapability40(user.id, "system.features.toggle");
+      if (!hasCap && user.role !== "SUPER_ADMIN") {
+        return NextResponse.json({ error: "You lack the base feature edit authority to request this action." }, { status: 403 });
       }
     }
 
@@ -213,7 +215,7 @@ export async function POST(req: Request) {
  */
 export async function PATCH(req: Request) {
   try {
-    const auth = await requireStaffPermission("approvals.decide");
+    const auth = await requireStaffCapability40("staff.security.sensitive_approvals.review");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }

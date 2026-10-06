@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { formatDuration, formatTime } from "@/lib/utils";
 import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
+import { LockedControl, LockedDataBadge } from "@/components/admin/LockedControl";
 
 interface OperationalQueue {
   pendingPayments: number | null;
@@ -360,7 +361,11 @@ export default function AdminDashboardPage() {
               </div>
               <div>
                 <div className="text-2xl font-bold font-mono text-zinc-100">
-                  {revenue.PKR.formatted}
+                  <LockedDataBadge
+                    capability="console.dashboard.kpi.financial_data"
+                    value={revenue.PKR.formatted}
+                    maskedPlaceholder="Restricted"
+                  />
                 </div>
                 <span className="text-[11px] text-zinc-500 font-mono mt-0.5 block">
                   {revenue.PKR.count} verified settlement{revenue.PKR.count === 1 ? "" : "s"}
@@ -380,7 +385,11 @@ export default function AdminDashboardPage() {
               </div>
               <div>
                 <div className="text-2xl font-bold font-mono text-zinc-100">
-                  {revenue.INR.formatted}
+                  <LockedDataBadge
+                    capability="console.dashboard.kpi.financial_data"
+                    value={revenue.INR.formatted}
+                    maskedPlaceholder="Restricted"
+                  />
                 </div>
                 <span className="text-[11px] text-zinc-500 font-mono mt-0.5 block">
                   {revenue.INR.count} verified settlement{revenue.INR.count === 1 ? "" : "s"}
@@ -400,7 +409,11 @@ export default function AdminDashboardPage() {
               </div>
               <div>
                 <div className="text-2xl font-bold font-mono text-zinc-100">
-                  {revenue.USD.formatted}
+                  <LockedDataBadge
+                    capability="console.dashboard.kpi.financial_data"
+                    value={revenue.USD.formatted}
+                    maskedPlaceholder="Restricted"
+                  />
                 </div>
                 <span className="text-[11px] text-zinc-500 font-mono mt-0.5 block">
                   {revenue.USD.count} verified settlement{revenue.USD.count === 1 ? "" : "s"}

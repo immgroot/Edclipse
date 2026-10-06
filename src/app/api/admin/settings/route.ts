@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { validateSiteSettings } from "@/lib/site-settings";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const auth = await requireStaffPermission("settings.view");
+  const auth = await requireStaffCapability40("system.settings.general.view");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -58,13 +58,14 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
-  const auth = await requireStaffPermission("settings.manage");
-  if (!auth.authorized) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
-
   try {
     const body = await req.json();
+    const editingVideoSecurity = body.videoWatermarkEnabled !== undefined;
+    const requiredCap = editingVideoSecurity ? "system.settings.video_security.edit" : "system.settings.general.edit";
+    const auth = await requireStaffCapability40(requiredCap);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
     const validation = validateSiteSettings(body);
     if (!validation.isValid) {
       return NextResponse.json(

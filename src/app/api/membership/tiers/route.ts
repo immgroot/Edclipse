@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth-server";
 import { isPlatformStaffRole } from "@/lib/types";
 import { resolveItemPriceForRegion } from "@/lib/payments/regional";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +63,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const auth = await requireStaffPermission("membership.tiers.manage");
+    const auth = await requireStaffCapability40("commerce.tiers.create");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }

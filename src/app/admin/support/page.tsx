@@ -44,6 +44,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SlaPolicyModal } from "@/components/admin/SlaPolicyModal";
 import { TeamArchiveModal } from "@/components/admin/TeamArchiveModal";
 import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
+import { LockedControl, LockedButton } from "@/components/admin/LockedControl";
 import { formatMoney } from "@/lib/payments/regional";
 
 interface Ticket {
@@ -229,7 +230,7 @@ export default function AdminSupportPage() {
   // Student 360 & Timeline State
   const [student360Open, setStudent360Open] = useState(false);
   const [student360Loading, setStudent360Loading] = useState(false);
-  const [student360Data, setStudent360Data] = useState<any | null>(null);
+  const [studentContextData, setStudentContextData] = useState<any | null>(null);
   const [showTimeline, setShowTimeline] = useState(false);
 
   // Modals & Panels
@@ -673,17 +674,20 @@ export default function AdminSupportPage() {
     }
   };
 
-  const openStudent360 = async (userId: string) => {
+  const openStudentContext = async (ticketId: string) => {
     setStudent360Open(true);
     setStudent360Loading(true);
     try {
-      const res = await fetch(`/api/admin/users/${userId}`);
+      const res = await fetch(`/api/admin/support/student-context?ticketId=${encodeURIComponent(ticketId)}`);
       const data = await res.json();
-      if (res.ok && data.user) {
-        setStudent360Data(data.user);
+      if (res.ok && data.student) {
+        setStudentContextData(data);
+      } else {
+        setStudentContextData(null);
       }
     } catch (err) {
-      console.error("Failed to load Student 360 profile:", err);
+      console.error("Failed to load Student Support context:", err);
+      setStudentContextData(null);
     } finally {
       setStudent360Loading(false);
     }
@@ -1618,7 +1622,8 @@ export default function AdminSupportPage() {
                     }`}
                   />
 
-                  <button
+                  <LockedButton
+                    capability={replyMode === "INTERNAL" ? "support.ticket.internal_notes.post" : "support.ticket.reply"}
                     type="submit"
                     disabled={sendingReply || (!replyText.trim() && pendingAttachments.length === 0)}
                     className={`px-4 py-2.5 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-lg flex items-center gap-1.5 transition-colors shrink-0 ${
@@ -1635,7 +1640,7 @@ export default function AdminSupportPage() {
                       <Send className="w-3.5 h-3.5" />
                     )}
                     <span>{replyMode === "INTERNAL" ? "Post Note" : "Send Reply"}</span>
-                  </button>
+                  </LockedButton>
                 </form>
               </div>
                 </>
@@ -1672,23 +1677,26 @@ export default function AdminSupportPage() {
                     Student Details
                   </span>
                   <div className="flex items-center gap-2">
-                    <button
+                    <LockedButton
+                      capability="support.context.student.open"
                       type="button"
-                      onClick={() => openStudent360(selectedTicket.user?.id)}
+                      onClick={() => openStudentContext(selectedTicket.id)}
                       className="text-[11px] text-violet-400 hover:text-violet-300 flex items-center gap-1 font-semibold cursor-pointer"
                     >
                       <Sparkles className="w-3 h-3 text-violet-400" />
-                      <span>Student 360°</span>
-                    </button>
-                    <a
-                      href={`/admin/users/${selectedTicket.user?.id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] text-zinc-400 hover:text-zinc-200 flex items-center gap-1 font-medium"
-                    >
-                      <span>Profile</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
+                      <span>Student Context</span>
+                    </LockedButton>
+                    <LockedControl capability="users.detail.enter">
+                      <a
+                        href={`/admin/users/${selectedTicket.user?.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] text-zinc-400 hover:text-zinc-200 flex items-center gap-1 font-medium"
+                      >
+                        <span>Profile</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </LockedControl>
                   </div>
                 </div>
 
@@ -2280,8 +2288,11 @@ export default function AdminSupportPage() {
           >
             <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-violet-400" />
-                <h2 className="text-base font-bold text-white">Student 360° Profile</h2>
+                <LifeBuoy className="w-5 h-5 text-violet-400" />
+                <div>
+                  <h2 className="text-base font-bold text-white">Student Context</h2>
+                  <p className="text-[10px] text-zinc-400">Context-isolated ticket student view</p>
+                </div>
               </div>
               <button
                 onClick={() => setStudent360Open(false)}
@@ -2294,15 +2305,15 @@ export default function AdminSupportPage() {
             {student360Loading ? (
               <div className="py-20 text-center text-zinc-500 text-xs flex items-center justify-center gap-2">
                 <RefreshCw className="w-4 h-4 animate-spin text-purple-400" />
-                <span>Loading complete 360° student data...</span>
+                <span>Loading ticket student context...</span>
               </div>
-            ) : !student360Data ? (
+            ) : !studentContextData || !studentContextData.student ? (
               <div className="py-20 text-center text-zinc-500 text-xs">
-                Unable to load student profile.
+                Unable to load student context for this ticket.
               </div>
             ) : (
               <div className="space-y-6 text-xs">
-                {/* 1. Account Section */}
+                {/* 1. Account & Identity Section */}
                 <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
                   <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
                     <User className="w-4 h-4 text-purple-400" />
@@ -2311,134 +2322,147 @@ export default function AdminSupportPage() {
                   <div className="grid grid-cols-2 gap-3 pt-1">
                     <div>
                       <span className="text-[10px] text-zinc-500 block">Name</span>
-                      <span className="font-semibold text-zinc-200">{student360Data.name || "—"}</span>
+                      <span className="font-semibold text-zinc-200">
+                        {studentContextData.capabilities?.identity
+                          ? studentContextData.student.name || "—"
+                          : "Restricted by policy"}
+                      </span>
                     </div>
                     <div>
                       <span className="text-[10px] text-zinc-500 block">Email</span>
-                      <span className="font-mono text-zinc-300">{student360Data.email}</span>
+                      <span className="font-mono text-zinc-300">
+                        {studentContextData.capabilities?.identity
+                          ? studentContextData.student.email || "—"
+                          : "Restricted by policy"}
+                      </span>
                     </div>
                     <div>
                       <span className="text-[10px] text-zinc-500 block">Account Status</span>
-                      <span className="font-semibold text-emerald-400">{student360Data.status}</span>
+                      <span className="font-semibold text-emerald-400">
+                        {studentContextData.capabilities?.accountStatus
+                          ? studentContextData.student.status || "—"
+                          : "Restricted by policy"}
+                      </span>
                     </div>
                     <div>
                       <span className="text-[10px] text-zinc-500 block">Registered</span>
-                      <span className="text-zinc-400">{new Date(student360Data.createdAt).toLocaleDateString()}</span>
+                      <span className="text-zinc-400">
+                        {studentContextData.capabilities?.identity && studentContextData.student.createdAt
+                          ? new Date(studentContextData.student.createdAt).toLocaleDateString()
+                          : "—"}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                {/* 2. Commerce & Regional Wallet */}
+                {/* 2. Regional Context */}
                 <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
-                      <Globe className="w-4 h-4 text-cyan-400" />
-                      <span>Regional Wallet & Financial State</span>
-                    </div>
-                    {hasPermission("student.region.manage") ? (
-                      <a
-                        href={`/admin/users/${student360Data.id}?tab=region-pricing`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[10px] text-amber-400 hover:text-amber-300 font-semibold"
-                      >
-                        Manage Region ↗
-                      </a>
-                    ) : (
-                      <span className="text-[10px] text-zinc-600">Locked</span>
-                    )}
+                  <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-cyan-400" />
+                    <span>Regional Context</span>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 pt-1">
-                    <div>
-                      <span className="text-[10px] text-zinc-500 block">Configured Region</span>
-                      <span className="font-semibold text-cyan-300 uppercase">
-                        {hasPermission("student.region.view")
-                          ? student360Data.pricingRegion || "US"
-                          : "Hidden"}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-zinc-500 block">Wallet Currency</span>
-                      <span className="font-semibold text-zinc-200">{student360Data.walletCurrency || "USD"}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-zinc-500 block">Wallet Balance</span>
-                      <span className="font-semibold text-emerald-400">
-                        {student360Data.walletBalanceMinor !== undefined && student360Data.walletBalanceMinor !== null
-                          ? formatMoney({
-                              amountMinor: student360Data.walletBalanceMinor,
-                              currency: student360Data.walletCurrency || "USD",
-                              context: "detailed",
-                            })
-                          : activeSelected?.walletBalanceFormatted || "—"}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-zinc-500 block">Wallet Eras Recorded</span>
-                      <span className="text-zinc-300">{student360Data.walletEras?.length || 1} era(s)</span>
-                    </div>
+                  <div className="pt-1">
+                    <span className="text-[10px] text-zinc-500 block">Configured Pricing Region</span>
+                    <span className="font-semibold text-cyan-300 uppercase">
+                      {studentContextData.capabilities?.region
+                        ? studentContextData.student.pricingRegion || "Default (US)"
+                        : "Restricted by policy"}
+                    </span>
                   </div>
                 </div>
 
-                {/* 3. Learning & Courses */}
+                {/* 3. Membership Summary */}
+                <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
+                  <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-amber-400" />
+                    <span>Membership Summary</span>
+                  </div>
+                  {!studentContextData.capabilities?.membership ? (
+                    <div className="text-zinc-500 text-xs py-1">Restricted by policy.</div>
+                  ) : !studentContextData.student.membership ? (
+                    <div className="text-zinc-500 text-xs py-1">No active membership tier (Free Tier).</div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-3 pt-1">
+                      <div>
+                        <span className="text-[10px] text-zinc-500 block">Tier</span>
+                        <span className="font-semibold text-zinc-200">
+                          {studentContextData.student.membership.tierName || "Free Tier"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-zinc-500 block">Status</span>
+                        <span className="font-semibold text-emerald-400">
+                          {studentContextData.student.membership.status}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-zinc-500 block">Offer Title</span>
+                        <span className="text-zinc-300">
+                          {studentContextData.student.membership.offerTitle || "Standard"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-zinc-500 block">Expires</span>
+                        <span className="text-zinc-300">
+                          {studentContextData.student.membership.isUnlimited
+                            ? "Lifetime (Unlimited)"
+                            : studentContextData.student.membership.expiresAt
+                            ? new Date(studentContextData.student.membership.expiresAt).toLocaleDateString()
+                            : "—"}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Learning & Courses Summary */}
                 <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
                   <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-emerald-400" />
-                    <span>Learning & Enrolled Courses ({student360Data.enrollments?.length || 0})</span>
+                    <span>
+                      Learning & Enrollments (
+                      {studentContextData.student.enrollments?.length || 0})
+                    </span>
                   </div>
-                  {student360Data.enrollments?.length === 0 ? (
+                  {!studentContextData.capabilities?.enrollments ? (
+                    <div className="text-zinc-500 text-xs py-1">Restricted by policy.</div>
+                  ) : studentContextData.student.enrollments?.length === 0 ? (
                     <div className="text-zinc-500 text-xs py-2">No active enrollments.</div>
                   ) : (
                     <div className="divide-y divide-zinc-800/60 max-h-48 overflow-y-auto">
-                      {student360Data.enrollments?.map((en: any) => (
+                      {studentContextData.student.enrollments.map((en: any) => (
                         <div key={en.id} className="py-2 flex items-center justify-between gap-2">
-                          <span className="font-medium text-zinc-200 truncate">{en.course?.title || "Course"}</span>
-                          <span className="font-mono text-zinc-400 shrink-0 text-[11px]">{en.progressPercentage || 0}%</span>
+                          <span className="font-medium text-zinc-200 truncate">{en.courseTitle || "Course"}</span>
+                          <span className="font-mono text-zinc-400 shrink-0 text-[11px]">{en.completedLectures || 0} lectures</span>
                         </div>
                       ))}
                     </div>
                   )}
                 </div>
 
-                {/* 4. Active Sessions & Security */}
+                {/* 5. Purchase & Order Summary */}
                 <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
                   <div className="font-bold text-zinc-200 text-xs flex items-center gap-2">
-                    <Laptop className="w-4 h-4 text-purple-400" />
-                    <span>Active Sessions & Security Context</span>
+                    <Clock className="w-4 h-4 text-sky-400" />
+                    <span>
+                      Recent Purchases & Orders (
+                      {studentContextData.student.purchaseSummary?.length || 0})
+                    </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 pb-2 border-b border-zinc-800/60">
-                    <div>
-                      <span className="text-[10px] text-zinc-500 block">Two-Factor Authentication (2FA)</span>
-                      <span className={`font-semibold ${student360Data.mfaEnabled ? "text-emerald-400" : "text-zinc-400"}`}>
-                        {student360Data.mfaEnabled ? "Enabled (MFA Active)" : "Disabled (Password Only)"}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-zinc-500 block">Last Login / Activity</span>
-                      <span className="text-zinc-300">
-                        {student360Data.lastLoginAt ? new Date(student360Data.lastLoginAt).toLocaleString() : "Recently active"}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-[11px] font-semibold text-zinc-400">
-                    Active Devices ({student360Data.sessions?.length || 0})
-                  </div>
-                  {student360Data.sessions?.length === 0 ? (
-                    <div className="text-zinc-500 text-xs py-2">No active sessions.</div>
+                  {!studentContextData.capabilities?.purchaseSummary ? (
+                    <div className="text-zinc-500 text-xs py-1">Restricted by policy.</div>
+                  ) : studentContextData.student.purchaseSummary?.length === 0 ? (
+                    <div className="text-zinc-500 text-xs py-2">No purchases recorded.</div>
                   ) : (
-                    <div className="space-y-2">
-                      {student360Data.sessions?.map((sess: any) => (
-                        <div key={sess.id} className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800/80 flex items-center justify-between">
-                          <div className="min-w-0">
-                            <div className="font-semibold text-zinc-300 truncate">
-                              {sess.browserFamily || "Browser"} on {sess.osFamily || "OS"}
-                            </div>
-                            <div className="text-[10px] text-zinc-500 font-mono">
-                              {sess.ipAddress ? `IP: ${sess.ipAddress} • ` : ""}Last seen: {new Date(sess.lastSeenAt).toLocaleString()}
-                            </div>
+                    <div className="divide-y divide-zinc-800/60 max-h-48 overflow-y-auto">
+                      {studentContextData.student.purchaseSummary.map((p: any) => (
+                        <div key={p.id} className="py-2 flex items-center justify-between gap-2">
+                          <div>
+                            <span className="font-medium text-zinc-200 block">{p.amountFormatted}</span>
+                            <span className="text-[10px] text-zinc-500">{new Date(p.createdAt).toLocaleDateString()}</span>
                           </div>
                           <span className="text-[10px] text-emerald-400 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30">
-                            Active
+                            {p.status}
                           </span>
                         </div>
                       ))}

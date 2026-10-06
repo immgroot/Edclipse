@@ -1,23 +1,26 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffAnyPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const auth = await requireStaffAnyPermission(["student.view", "courses.view", "analytics.view"]);
-  if (!auth.authorized) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
-
   try {
     const { searchParams } = new URL(req.url);
+    const detailStudentId = searchParams.get("detailStudentId")?.trim();
+    const detailCourseId = searchParams.get("detailCourseId")?.trim();
+
+    const requiredCap = (detailStudentId && detailCourseId)
+      ? "learning.progress.student_detail.view"
+      : "learning.progress.cohorts.view";
+    const auth = await requireStaffCapability40(requiredCap);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
     const limit = Math.min(100, Math.max(5, parseInt(searchParams.get("limit") || "25", 10)));
     const search = searchParams.get("search")?.trim() || "";
     const courseId = searchParams.get("courseId")?.trim() || "";
-    const detailStudentId = searchParams.get("detailStudentId")?.trim();
-    const detailCourseId = searchParams.get("detailCourseId")?.trim();
 
     // 1. Detailed Lecture-by-Lecture Breakdown for Drill-down Modal
     if (detailStudentId && detailCourseId) {

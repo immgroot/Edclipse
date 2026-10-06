@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission, assertCanManageStaff } from "@/lib/permissions/service";
+import { assertCanManageStaff } from "@/lib/permissions/service";
+import { requireStaffCapability40, requireStaffAnyCapability40 } from "@/lib/permissions/service-4-0";
 import { OWNER_ONLY_PERMISSIONS, BRANCH_CEILINGS } from "@/lib/permissions/registry";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.view");
+    const auth = await requireStaffAnyCapability40(["staff.designer.view", "staff.requests.view"]);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -66,7 +67,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.permission.edit");
+    const auth = await requireStaffCapability40("staff.designer.overrides.edit");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -200,7 +201,7 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.permission.edit");
+    const auth = await requireStaffCapability40("staff.designer.overrides.clear");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -281,7 +282,7 @@ export async function DELETE(req: Request) {
  */
 export async function PATCH(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.permission.edit");
+    const auth = await requireStaffCapability40("staff.designer.overrides.edit");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }

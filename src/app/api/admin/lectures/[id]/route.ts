@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export async function PUT(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffPermission("courses.lecture.manage");
+  const auth = await requireStaffCapability40("content.curriculum.lectures.edit");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -58,7 +58,7 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffPermission("courses.lecture.manage");
+  const auth = await requireStaffCapability40("content.curriculum.lectures.delete");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

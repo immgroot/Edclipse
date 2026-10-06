@@ -12,19 +12,21 @@ import {
   X,
   Loader2,
   CornerDownLeft,
+  Lock,
 } from "lucide-react";
 
 interface SearchResults {
-  navigation: Array<{ id: string; title: string; category: string; href: string }>;
-  tickets: Array<{ id: string; ref: string; title: string; student: string; status: string; priority: string; href: string }>;
-  students: Array<{ id: string; title: string; subtitle: string; region: string; status: string; href: string }>;
-  courses: Array<{ id: string; title: string; subtitle: string; href: string }>;
+  navigation: Array<{ id: string; title: string; category: string; href: string; isLocked?: boolean; lockReason?: string }>;
+  tickets: Array<{ id: string; ref: string; title: string; student: string; status: string; priority: string; href: string; isLocked?: boolean; lockReason?: string }>;
+  students: Array<{ id: string; title: string; subtitle: string; region: string; status: string; href: string; isLocked?: boolean; lockReason?: string }>;
+  courses: Array<{ id: string; title: string; subtitle: string; href: string; isLocked?: boolean; lockReason?: string }>;
 }
 
 export function CommandPalette() {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
+  const [lockedFeedback, setLockedFeedback] = useState<string | null>(null);
   const [results, setResults] = useState<SearchResults>({
     navigation: [],
     tickets: [],
@@ -112,9 +114,18 @@ export function CommandPalette() {
     return () => clearTimeout(timer);
   }, [query, isOpen, fetchResults]);
 
-  const navigateTo = (href: string) => {
+  const navigateTo = (item: string | { href: string; isLocked?: boolean; lockReason?: string }) => {
+    if (typeof item === "string") {
+      setIsOpen(false);
+      router.push(item);
+      return;
+    }
+    if (item.isLocked) {
+      setLockedFeedback(item.lockReason || "Access to this module is locked by your staff permissions policy.");
+      return;
+    }
     setIsOpen(false);
-    router.push(href);
+    router.push(item.href);
   };
 
   const handleInputKeyDown = (e: React.KeyboardEvent) => {
@@ -128,7 +139,7 @@ export function CommandPalette() {
       e.preventDefault();
       const current = flatItems[selectedIndex];
       if (current) {
-        navigateTo(current.href);
+        navigateTo(current);
       }
     }
   };
@@ -156,7 +167,10 @@ export function CommandPalette() {
             ref={inputRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (lockedFeedback) setLockedFeedback(null);
+            }}
             onKeyDown={handleInputKeyDown}
             placeholder="Search tickets (#XT8R7H), students, courses, or jump to..."
             className="flex-1 bg-transparent text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none"
@@ -166,7 +180,10 @@ export function CommandPalette() {
           ) : query ? (
             <button
               type="button"
-              onClick={() => setQuery("")}
+              onClick={() => {
+                setQuery("");
+                if (lockedFeedback) setLockedFeedback(null);
+              }}
               className="p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
             >
               <X className="w-4 h-4" />
@@ -177,6 +194,24 @@ export function CommandPalette() {
             </kbd>
           )}
         </div>
+
+        {/* Locked Feedback Notice */}
+        {lockedFeedback && (
+          <div className="mx-3 my-2 p-2.5 rounded-xl bg-amber-950/40 border border-amber-800/60 flex items-center justify-between text-xs text-amber-300 animate-in fade-in">
+            <div className="flex items-center gap-2">
+              <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>{lockedFeedback}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLockedFeedback(null)}
+              className="p-1 text-amber-400 hover:text-amber-200 transition-colors"
+              aria-label="Dismiss notice"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Results Container */}
         <div className="overflow-y-auto p-2 space-y-4">
@@ -200,16 +235,33 @@ export function CommandPalette() {
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => navigateTo(item.href)}
+                      aria-disabled={item.isLocked ? "true" : undefined}
+                      title={item.isLocked ? (item.lockReason || "Locked") : undefined}
+                      onClick={() => navigateTo(item)}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs transition-colors cursor-pointer ${
-                        isSelected
-                          ? "bg-violet-600/20 text-violet-200 border border-violet-500/30"
-                          : "text-zinc-300 hover:bg-zinc-900 border border-transparent"
+                        item.isLocked
+                          ? isSelected
+                            ? "bg-amber-950/30 text-amber-300 border border-amber-800/40 opacity-80"
+                            : "text-zinc-400 hover:bg-zinc-900/60 border border-transparent opacity-75"
+                          : isSelected
+                            ? "bg-violet-600/20 text-violet-200 border border-violet-500/30"
+                            : "text-zinc-300 hover:bg-zinc-900 border border-transparent"
                       }`}
                     >
-                      <div className="flex items-center gap-2.5">
-                        <Compass className="w-4 h-4 text-zinc-400 shrink-0" />
-                        <span className="font-medium">{item.title}</span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {item.isLocked ? (
+                          <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+                        ) : (
+                          <Compass className="w-4 h-4 text-zinc-400 shrink-0" />
+                        )}
+                        <span className={`truncate ${item.isLocked ? "text-zinc-400 font-normal" : "font-medium"}`}>
+                          {item.title}
+                        </span>
+                        {item.isLocked && (
+                          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-950/70 text-amber-400 border border-amber-800/40 shrink-0">
+                            LOCKED
+                          </span>
+                        )}
                       </div>
                       <ArrowRight className="w-3.5 h-3.5 text-zinc-600 shrink-0" />
                     </button>

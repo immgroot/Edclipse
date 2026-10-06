@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser } from "@/lib/auth-server";
 import { isPlatformStaffRole } from "@/lib/types";
-import { hasPlatformPermission } from "@/lib/permissions/service";
+import { hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 import {
   MAX_ATTACHMENT_SIZE_BYTES,
   validateImageMagicBytes,
@@ -41,7 +41,7 @@ export async function POST(
     let isAuthorizedStaff = false;
 
     if (!isAuthor && isPlatformStaffRole(user.role)) {
-      isAuthorizedStaff = await hasPlatformPermission(user.id, "support.reply");
+      isAuthorizedStaff = await hasStaffCapability40(user.id, "support.ticket.reply");
     }
 
     if (!isAuthor && !isAuthorizedStaff) {

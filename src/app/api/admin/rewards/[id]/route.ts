@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffAnyPermission, requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { createAuditLog } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffAnyPermission(["payments.view", "orders.view", "settings.view"]);
+  const auth = await requireStaffCapability40("commerce.loyalty.view");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -41,7 +41,7 @@ export async function PUT(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffPermission("settings.manage");
+  const auth = await requireStaffCapability40("commerce.loyalty.catalog.edit");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -110,7 +110,7 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffPermission("settings.manage");
+  const auth = await requireStaffCapability40("commerce.loyalty.catalog.delete");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

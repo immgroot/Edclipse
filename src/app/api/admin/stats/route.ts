@@ -1,62 +1,35 @@
-import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
 import { formatMoney } from "@/lib/payments/regional";
-import { getEffectivePermissions } from "@/lib/permissions/service";
+import { requireStaffCapability40, hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session || !isPlatformStaffRole(session.role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireStaffCapability40("console.dashboard.kpi.view");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const effective = await getEffectivePermissions(session.userId);
+  const userId = auth.user.id;
 
-  const canViewFinancials = Boolean(
-    effective.isSuperAdmin ||
-    effective.permissions["payments.view"] ||
-    effective.permissions["orders.view"]
-  );
-
-  const canViewPayments = Boolean(
-    effective.isSuperAdmin ||
-    effective.permissions["payments.verify"] ||
-    effective.permissions["payments.view"]
-  );
-
-  const canViewUsers = Boolean(
-    effective.isSuperAdmin ||
-    effective.permissions["student.approve"] ||
-    effective.permissions["users.view"]
-  );
-
-  const canViewSupport = Boolean(
-    effective.isSuperAdmin ||
-    effective.permissions["support.ticket.view"]
-  );
-
-  const canViewTrials = Boolean(
-    effective.isSuperAdmin ||
-    effective.permissions["security.manage"] ||
-    effective.permissions["trials.manage"] ||
-    effective.permissions["users.view"]
-  );
-
-  const canViewCourses = Boolean(
-    effective.isSuperAdmin ||
-    effective.permissions["courses.view"] ||
-    effective.permissions["courses.structure.manage"]
-  );
-
-  const canViewActivity = Boolean(
-    effective.isSuperAdmin ||
-    effective.permissions["analytics.view"] ||
-    effective.permissions["users.view"] ||
-    effective.permissions["courses.view"]
-  );
+  const [
+    canViewFinancials,
+    canViewPayments,
+    canViewUsers,
+    canViewSupport,
+    canViewTrials,
+    canViewCourses,
+    canViewActivity,
+  ] = await Promise.all([
+    hasStaffCapability40(userId, "console.dashboard.kpi.financial_data"),
+    hasStaffCapability40(userId, "commerce.payments.view"),
+    hasStaffCapability40(userId, "users.directory.view"),
+    hasStaffCapability40(userId, "support.desk.queue.view"),
+    hasStaffCapability40(userId, "security.trials.view"),
+    hasStaffCapability40(userId, "content.courses.view"),
+    hasStaffCapability40(userId, "console.dashboard.recent_activity.view"),
+  ]);
 
   try {
     const startOfMonth = new Date();

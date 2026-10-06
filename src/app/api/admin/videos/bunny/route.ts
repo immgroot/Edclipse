@@ -6,7 +6,7 @@ import {
   generateBunnyUploadAuth,
   getBunnyVideoStatus,
 } from "@/lib/bunny";
-import { requireStaffPermission, requireStaffAnyPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40, requireStaffAnyCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
  * Checks configuration status or polls video processing status.
  */
 export async function GET(req: NextRequest) {
-  const auth = await requireStaffAnyPermission(["content.view", "courses.lecture.manage", "courses.view"]);
+  const auth = await requireStaffAnyCapability40(["content.curriculum.view", "content.courses.view"]);
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
  * Creates a video entry in Bunny Stream and returns presigned direct upload credentials.
  */
 export async function POST(req: NextRequest) {
-  const auth = await requireStaffPermission("courses.lecture.manage");
+  const auth = await requireStaffCapability40("content.curriculum.video.sync_bunny");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

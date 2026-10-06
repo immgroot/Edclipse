@@ -5,8 +5,15 @@ import { getSession } from "@/lib/auth";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { CommandPalette } from "@/components/admin/CommandPalette";
 import { getEffectivePermissions } from "@/lib/permissions/service";
-import { getAuthorizedWorkspaces, AdminWorkspace, checkDirectUrlAccess } from "@/lib/permissions/navigation";
+import {
+  AdminWorkspace,
+  checkDirectUrlAccess40,
+  getAuthorizedWorkspaces40,
+} from "@/lib/permissions/navigation";
 import { AdminPermissionsProvider } from "@/components/admin/AdminPermissionsContext";
+import { loadUserContext40 } from "@/lib/permissions/service-4-0";
+import { evaluateAllEffectiveCapabilities40, EffectiveCapabilitiesResult40 } from "@/lib/permissions/effective-4-0";
+import { LockedPageShell } from "@/components/admin/LockedControl";
 
 export const dynamic = "force-dynamic";
 
@@ -17,62 +24,109 @@ export default async function AdminLayout({
 }) {
   const session = await getSession();
 
-  let effectivePermissions: {
+  let effectiveContext: {
     userId: string;
+    role: string | null;
+    branch: string | null;
     isSuperAdmin: boolean;
+    isOwner: boolean;
     isPlatformStaff: boolean;
     permissions: Record<string, boolean>;
-    role: string | null;
-    branch?: string | null;
-    team?: string | null;
-    details?: Record<string, any>;
+    capabilities: Record<string, boolean>;
+    presentations: Record<string, any>;
+    explanations?: Record<string, any>;
     authorizedWorkspaces: AdminWorkspace[];
+  } | null = null;
+
+  let directUrlLockedItem: {
+    label: string;
+    section: string;
+    requiredCapability?: string;
   } | null = null;
 
   if (session?.userId) {
     try {
-      const ep = await getEffectivePermissions(session.userId);
-      effectivePermissions = {
-        userId: ep.userId,
-        isSuperAdmin: ep.isSuperAdmin,
+      // 1. Authoritative 4.0 Effective Capabilities Resolution
+      const userCtx40 = await loadUserContext40(session.userId);
+      if (userCtx40) {
+        const ep40 = evaluateAllEffectiveCapabilities40(userCtx40, { includeExplanations: true });
+
+        // 2. 3.4 Backward Compatibility Resolution
+        const ep34 = await getEffectivePermissions(session.userId);
+
+        const authorizedWorkspaces = getAuthorizedWorkspaces40({
+          isOwner: ep40.isOwner,
+          capabilities: ep40.capabilities,
+        });
+
+      effectiveContext = {
+        userId: ep40.userId,
+        role: ep40.role,
+        branch: ep40.branchCode,
+        isSuperAdmin: ep40.isOwner || session.role === "SUPER_ADMIN" || session.role === "FOUNDER",
+        isOwner: ep40.isOwner,
         isPlatformStaff: true,
-        permissions: ep.permissions,
-        role: ep.role,
-        branch: ep.branchCode,
-        team: null,
-        details: ep.details,
-        authorizedWorkspaces: getAuthorizedWorkspaces(ep),
+        permissions: ep34.permissions || {},
+        capabilities: ep40.capabilities,
+        presentations: ep40.presentations,
+        explanations: ep40.explanations,
+        authorizedWorkspaces,
       };
 
-      // Server-Side Fail-Closed Direct-URL Navigation Guard
+      // 3. Server-Side Direct-URL Access Check
       const headersList = await headers();
       const currentPath = headersList.get("x-admin-pathname");
+
       if (currentPath && currentPath !== "/admin" && currentPath !== "/admin/") {
-        const check = checkDirectUrlAccess(currentPath, ep);
+        const check = checkDirectUrlAccess40(currentPath, {
+          isOwner: ep40.isOwner,
+          capabilities: ep40.capabilities,
+        });
+
         if (!check.authorized) {
-          redirect("/admin");
+          if (check.status === "HIDDEN") {
+            // Concealment policy: Redirect completely to dashboard
+            redirect("/admin");
+          } else if (check.status === "LOCKED" && check.matchedItem) {
+            // Visible-but-locked policy: Do not redirect to dashboard, render locked page shell
+            // Protected page children are NOT rendered, preventing unauthorized data fetching
+            directUrlLockedItem = {
+              label: check.matchedItem.label,
+              section: check.matchedItem.section,
+              requiredCapability: check.matchedItem.requiredCapability,
+            };
+          }
         }
+      }
       }
     } catch (e: any) {
       if (e?.digest?.startsWith("NEXT_REDIRECT")) {
         throw e;
       }
-      console.error("[AdminLayout] Failed to load effective permissions:", e);
+      console.error("[AdminLayout] Failed to load effective capabilities:", e);
     }
   }
 
   return (
-    <AdminPermissionsProvider value={effectivePermissions}>
+    <AdminPermissionsProvider value={effectiveContext}>
       <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#09090b] flex flex-col md:flex-row text-zinc-100 select-none md:select-auto">
         {/* Admin Command Palette (Ctrl+K / Cmd+K) */}
         <CommandPalette />
 
-        {/* Admin Sidebar Navigation - Fixed 100dvh Viewport Shell (Bug #3 Fix) */}
-        <AdminNav user={session} effectivePermissions={effectivePermissions} />
+        {/* Admin Sidebar Navigation */}
+        <AdminNav user={session} effectivePermissions={effectiveContext as any} />
 
-        {/* Main Admin Workspace - Full Available Width & Independent Viewport Scroll (Bug #3 & #4 Fix) */}
+        {/* Main Admin Workspace */}
         <main className="flex-1 h-full md:h-[100dvh] overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6 flex flex-col min-w-0 bg-[#09090b]">
-          {children}
+          {directUrlLockedItem ? (
+            <LockedPageShell
+              title={directUrlLockedItem.label}
+              section={directUrlLockedItem.section}
+              requiredCapability={directUrlLockedItem.requiredCapability}
+            />
+          ) : (
+            children
+          )}
         </main>
       </div>
     </AdminPermissionsProvider>

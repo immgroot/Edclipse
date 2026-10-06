@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission, hasPlatformPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40, requireStaffAnyCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request) {
   try {
-    const auth = await requireStaffPermission("support.ticket.view");
+    const auth = await requireStaffAnyCapability40(["support.desk.queue.view", "support.ticket.view"]);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -44,7 +44,7 @@ export async function GET(req: Request) {
  */
 export async function PUT(req: Request) {
   try {
-    const auth = await requireStaffPermission("support.ticket.assign");
+    const auth = await requireStaffCapability40("support.ticket.escalate");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -123,7 +123,7 @@ export async function PUT(req: Request) {
  */
 export async function POST(req: Request) {
   try {
-    const auth = await requireStaffPermission("support.ticket.view");
+    const auth = await requireStaffAnyCapability40(["support.ticket.escalate", "support.desk.queue.view"]);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }

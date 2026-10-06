@@ -1,13 +1,18 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission, hasPlatformPermission, getEffectivePermissions } from "@/lib/permissions/service";
+import {
+  requireStaffCapability40,
+  requireStaffAnyCapability40,
+  hasStaffCapability40,
+} from "@/lib/permissions/service-4-0";
 import { formatMoney } from "@/lib/payments/regional";
+import { getEffectivePermissions } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
-    const auth = await requireStaffPermission("support.ticket.view");
+    const auth = await requireStaffAnyCapability40(["support.desk.queue.view", "support.ticket.view"]);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -176,17 +181,17 @@ export async function GET(req: Request) {
     );
 
     const canViewFinancialContext =
-      (await hasPlatformPermission(auth.user.id, "support.view_payment_context")) ||
-      (await hasPlatformPermission(auth.user.id, "wallet.view")) ||
-      (await hasPlatformPermission(auth.user.id, "payments.view"));
+      (await hasStaffCapability40(auth.user.id, "support.context.student.purchase_summary_view")) ||
+      (await hasStaffCapability40(auth.user.id, "users.detail.wallet.view")) ||
+      (await hasStaffCapability40(auth.user.id, "commerce.payments.view"));
 
-    const canManageWallet = await hasPlatformPermission(auth.user.id, "wallet.adjust");
-    const canAssign = await hasPlatformPermission(auth.user.id, "support.ticket.assign");
-    const canResolve = await hasPlatformPermission(auth.user.id, "support.ticket.resolve");
-    const canReopen = await hasPlatformPermission(auth.user.id, "support.ticket.reopen");
-    const canReply = await hasPlatformPermission(auth.user.id, "support.ticket.reply");
-    const canInternalNote = await hasPlatformPermission(auth.user.id, "support.ticket.internal_note");
-    const canEscalate = await hasPlatformPermission(auth.user.id, "support.ticket.escalate");
+    const canManageWallet = await hasStaffCapability40(auth.user.id, "users.detail.wallet.adjust_balance");
+    const canAssign = await hasStaffCapability40(auth.user.id, "support.ticket.assign_agent");
+    const canResolve = await hasStaffCapability40(auth.user.id, "support.ticket.status.change");
+    const canReopen = await hasStaffCapability40(auth.user.id, "support.ticket.reopen");
+    const canReply = await hasStaffCapability40(auth.user.id, "support.ticket.reply");
+    const canInternalNote = await hasStaffCapability40(auth.user.id, "support.ticket.internal_notes.post");
+    const canEscalate = await hasStaffCapability40(auth.user.id, "support.ticket.escalate");
     // Handover retired in 3.2
     const canHandover = false;
     const now = new Date();
@@ -327,7 +332,14 @@ export async function GET(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const auth = await requireStaffPermission("support.ticket.view");
+    const auth = await requireStaffAnyCapability40([
+      "support.ticket.assign_agent",
+      "support.ticket.assign_team",
+      "support.ticket.priority.change",
+      "support.ticket.status.change",
+      "support.ticket.reopen",
+      "support.ticket.escalate",
+    ]);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -388,9 +400,9 @@ export async function PATCH(req: Request) {
 
     // Action: TRANSFER
     if (action === "TRANSFER") {
-      const canAssign = await hasPlatformPermission(auth.user.id, "support.ticket.assign");
+      const canAssign = await hasStaffCapability40(auth.user.id, "support.ticket.assign_agent");
       if (!canAssign) {
-        return NextResponse.json({ error: "Missing support.ticket.assign permission." }, { status: 403 });
+        return NextResponse.json({ error: "Missing support.ticket.assign_agent capability." }, { status: 403 });
       }
       if (!transferToStaffId) {
         return NextResponse.json({ error: "Target staff member is required for transfer." }, { status: 400 });
@@ -443,9 +455,9 @@ export async function PATCH(req: Request) {
 
     // Action: ESCALATE
     if (action === "ESCALATE") {
-      const canEscalate = await hasPlatformPermission(auth.user.id, "support.ticket.escalate");
+      const canEscalate = await hasStaffCapability40(auth.user.id, "support.ticket.escalate");
       if (!canEscalate) {
-        return NextResponse.json({ error: "Missing support.ticket.escalate permission." }, { status: 403 });
+        return NextResponse.json({ error: "Missing support.ticket.escalate capability." }, { status: 403 });
       }
 
       if (!escalationReason || !escalationReason.trim()) {
@@ -482,7 +494,7 @@ export async function PATCH(req: Request) {
       const targetBranch = categoryConfig.branch;
 
       if (escalateToStaffId && requiredCapability) {
-        const hasCapability = await hasPlatformPermission(escalateToStaffId, requiredCapability);
+        const hasCapability = await hasStaffCapability40(escalateToStaffId, requiredCapability);
         if (!hasCapability) {
           return NextResponse.json(
             { error: `Selected specialist does not have the required effective capability (${requiredCapability}).` },
@@ -563,18 +575,18 @@ export async function PATCH(req: Request) {
         normalizedStatus !== "CLOSED";
 
       if (isReopen) {
-        const canReopen = await hasPlatformPermission(auth.user.id, "support.ticket.reopen");
+        const canReopen = await hasStaffCapability40(auth.user.id, "support.ticket.reopen");
         if (!canReopen) {
           return NextResponse.json(
-            { error: "You lack the support.ticket.reopen permission to reopen a resolved ticket." },
+            { error: "You lack the support.ticket.reopen capability to reopen a resolved ticket." },
             { status: 403 }
           );
         }
       } else {
-        const canResolve = await hasPlatformPermission(auth.user.id, "support.ticket.resolve");
+        const canResolve = await hasStaffCapability40(auth.user.id, "support.ticket.status.change");
         if (!canResolve) {
           return NextResponse.json(
-            { error: "You lack the support.ticket.resolve permission to change ticket status." },
+            { error: "You lack the support.ticket.status.change capability to change ticket status." },
             { status: 403 }
           );
         }
@@ -591,18 +603,32 @@ export async function PATCH(req: Request) {
     }
 
     if (priority) {
+      const canPriority = await hasStaffCapability40(auth.user.id, "support.ticket.priority.change");
+      if (!canPriority) {
+        return NextResponse.json(
+          { error: "You lack the support.ticket.priority.change capability to change ticket priority." },
+          { status: 403 }
+        );
+      }
       dataToUpdate.priority = priority;
     }
 
     if (teamId !== undefined) {
+      const canTeam = await hasStaffCapability40(auth.user.id, "support.ticket.assign_team");
+      if (!canTeam) {
+        return NextResponse.json(
+          { error: "You lack the support.ticket.assign_team capability to assign tickets to teams." },
+          { status: 403 }
+        );
+      }
       dataToUpdate.teamId = teamId === "" ? null : teamId;
     }
 
     if (assignedToId !== undefined) {
-      const canAssign = await hasPlatformPermission(auth.user.id, "support.ticket.assign");
+      const canAssign = await hasStaffCapability40(auth.user.id, "support.ticket.assign_agent");
       if (!canAssign) {
         return NextResponse.json(
-          { error: "You lack the support.ticket.assign permission to assign tickets." },
+          { error: "You lack the support.ticket.assign_agent capability to assign tickets." },
           { status: 403 }
         );
       }

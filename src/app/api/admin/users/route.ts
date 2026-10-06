@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { hashPassword, createAuditLog } from "@/lib/auth-server";
-import { requireStaffPermission, requireStaffAnyPermission } from "@/lib/permissions/service";
+import { checkUserCapability40, requireStaffCapability40, maskEmail } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const auth = await requireStaffAnyPermission(["users.view", "student.view"]);
+  const auth = await requireStaffCapability40("users.directory.view");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+
+  const canViewPii = (await checkUserCapability40(auth.user.id, "users.directory.data.pii")).allowed;
 
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status"); // PENDING, ACTIVE, SUSPENDED, REJECTED
@@ -132,7 +134,7 @@ export async function GET(req: Request) {
 
       return {
         id: u.id,
-        email: u.email,
+        email: canViewPii ? u.email : maskEmail(u.email),
         name: u.name,
         role: u.role,
         status: u.status,
@@ -172,7 +174,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireStaffPermission("users.manage");
+  const auth = await requireStaffCapability40("users.directory.approve");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

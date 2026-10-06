@@ -1,20 +1,43 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createAuditLog, getUserSubscriptionAndAllowance } from "@/lib/auth-server";
-import { requireStaffAnyPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffAnyPermission(["student.membership.edit", "subscriptions.manage"]);
+  const body = await req.json().catch(() => ({}));
+  const { action, days = 30, customDate, tierId } = body;
+
+  const ACTION_CAPABILITY_MAP: Record<string, string> = {
+    ASSIGN: "users.detail.membership.assign",
+    ASSIGN_TIER: "users.detail.membership.assign",
+    EXTEND: "users.detail.membership.extend",
+    RENEW: "users.detail.membership.extend",
+    SET_DATE: "users.detail.membership.set_expiry",
+    SET_EXPIRY: "users.detail.membership.set_expiry",
+    TOGGLE_UNLIMITED: "users.detail.membership.grant_lifetime",
+    MAKE_UNLIMITED: "users.detail.membership.grant_lifetime",
+    GRANT_LIFETIME: "users.detail.membership.grant_lifetime",
+    EXPIRE: "users.detail.membership.expire_now",
+    EXPIRE_NOW: "users.detail.membership.expire_now",
+    REMOVE_UNLIMITED: "users.detail.membership.revoke",
+    REVOKE_LIFETIME: "users.detail.membership.revoke",
+    REVOKE: "users.detail.membership.revoke",
+  };
+
+  const requiredCap = ACTION_CAPABILITY_MAP[action];
+  if (!requiredCap) {
+    return NextResponse.json({ error: `Invalid or unrecognized membership action: '${action}'` }, { status: 400 });
+  }
+
+  const auth = await requireStaffCapability40(requiredCap);
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const { id } = await params;
-  const body = await req.json();
-  const { action, days = 30, customDate, tierId } = body;
 
   const targetUser = await prisma.user.findUnique({
     where: { id },

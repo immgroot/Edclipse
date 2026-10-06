@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { slugify } from "@/lib/utils";
-import { requireStaffPermission, requireStaffAnyPermission, hasPlatformPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40, requireStaffAnyCapability40, hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffPermission("courses.view");
+  const auth = await requireStaffCapability40("content.courses.view");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -50,7 +50,12 @@ export async function PUT(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffAnyPermission(["courses.edit", "courses.manage"]);
+  const auth = await requireStaffAnyCapability40([
+    "content.courses.edit_metadata",
+    "content.courses.edit_pricing",
+    "content.courses.publish",
+    "content.courses.archive",
+  ]);
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -100,10 +105,47 @@ export async function PUT(
     }
 
     if (status !== undefined && status !== existing.status) {
-      const canPublish = await hasPlatformPermission(auth.user.id, "courses.publish");
-      if (!canPublish) {
+      if (status === "PUBLISHED") {
+        const canPublish = await hasStaffCapability40(auth.user.id, "content.courses.publish");
+        if (!canPublish) {
+          return NextResponse.json(
+            { error: "Access denied. You lack required capability: content.courses.publish." },
+            { status: 403 }
+          );
+        }
+      } else if (status === "ARCHIVED") {
+        const canArchive = await hasStaffCapability40(auth.user.id, "content.courses.archive");
+        if (!canArchive) {
+          return NextResponse.json(
+            { error: "Access denied. You lack required capability: content.courses.archive." },
+            { status: 403 }
+          );
+        }
+      }
+    }
+    if (priceMinor !== undefined || pricePKRMinor !== undefined || priceINRMinor !== undefined) {
+      const canPricing = await hasStaffCapability40(auth.user.id, "content.courses.edit_pricing");
+      if (!canPricing) {
         return NextResponse.json(
-          { error: "Access denied. You lack required permission: courses.publish." },
+          { error: "Access denied. You lack required capability: content.courses.edit_pricing." },
+          { status: 403 }
+        );
+      }
+    }
+
+    if (
+      title !== undefined ||
+      slug !== undefined ||
+      description !== undefined ||
+      category !== undefined ||
+      tags !== undefined ||
+      thumbnailUrl !== undefined ||
+      accessDurationDays !== undefined
+    ) {
+      const canMeta = await hasStaffCapability40(auth.user.id, "content.courses.edit_metadata");
+      if (!canMeta) {
+        return NextResponse.json(
+          { error: "Access denied. You lack required capability: content.courses.edit_metadata." },
           { status: 403 }
         );
       }
@@ -152,7 +194,7 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffPermission("courses.manage");
+  const auth = await requireStaffCapability40("content.courses.delete");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

@@ -1,16 +1,47 @@
 "use client";
 
-import React, { createContext, useContext, useMemo } from "react";
+import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
+import { PresentationPolicy } from "@/lib/permissions/capability-registry-4-0";
+import { CapabilityExplanation } from "@/lib/permissions/effective-4-0";
+import { LEGACY_PERMISSION_MAPPINGS_4_0 } from "@/lib/permissions/legacy-mapping-4-0";
 
 export interface AdminPermissionsContextValue {
   userId: string;
   role: string | null;
+  branch: string | null;
   isSuperAdmin: boolean;
+  isOwner: boolean;
   permissions: Record<string, boolean>;
+  capabilities: Record<string, boolean>;
+  presentations: Record<string, PresentationPolicy>;
+  explanations?: Record<string, CapabilityExplanation>;
+
+  // 4.0 Capability Methods
+  hasCapability: (capabilityId: string) => boolean;
+  can: (capabilityOrPermissionId: string) => boolean;
+  getPresentation: (capabilityId: string) => PresentationPolicy;
+  explain: (capabilityId: string) => CapabilityExplanation | undefined;
+
+  // 3.4 Legacy Compatibility Methods
   hasPermission: (permissionId: string) => boolean;
-  can: (permissionId: string) => boolean;
   hasAnyPermission: (...permissionIds: string[]) => boolean;
   hasAllPermissions: (...permissionIds: string[]) => boolean;
+
+  // Console Preview / Simulation Mode
+  startPreview: (params: {
+    role: string;
+    name?: string | null;
+    capabilities?: Record<string, boolean>;
+    presentations?: Record<string, PresentationPolicy>;
+  }) => void;
+  endPreview: () => void;
+  previewState: {
+    isPreview: boolean;
+    previewRole: string | null;
+    previewStaffName: string | null;
+    setPreview: (role: string | null, staffName?: string | null) => void;
+    exitPreview: () => void;
+  };
 }
 
 const AdminPermissionsContext = createContext<AdminPermissionsContextValue | null>(null);
@@ -22,41 +53,141 @@ export function AdminPermissionsProvider({
   value: {
     userId: string;
     role: string | null;
+    branch?: string | null;
     isSuperAdmin: boolean;
-    permissions: Record<string, boolean>;
+    isOwner?: boolean;
+    permissions?: Record<string, boolean>;
+    capabilities?: Record<string, boolean>;
+    presentations?: Record<string, PresentationPolicy>;
+    explanations?: Record<string, CapabilityExplanation>;
   } | null;
   children: React.ReactNode;
 }) {
+  const [previewRole, setPreviewRole] = useState<string | null>(null);
+  const [previewStaffName, setPreviewStaffName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const storedRole = sessionStorage.getItem("edclipse_preview_role");
+      const storedName = sessionStorage.getItem("edclipse_preview_name");
+      if (storedRole) {
+        setPreviewRole(storedRole);
+        setPreviewStaffName(storedName || null);
+      }
+    }
+  }, []);
+
+  const setPreview = (role: string | null, staffName?: string | null) => {
+    if (typeof window !== "undefined") {
+      if (role) {
+        sessionStorage.setItem("edclipse_preview_role", role);
+        if (staffName) sessionStorage.setItem("edclipse_preview_name", staffName);
+        else sessionStorage.removeItem("edclipse_preview_name");
+        setPreviewRole(role);
+        setPreviewStaffName(staffName || null);
+      } else {
+        sessionStorage.removeItem("edclipse_preview_role");
+        sessionStorage.removeItem("edclipse_preview_name");
+        setPreviewRole(null);
+        setPreviewStaffName(null);
+      }
+    }
+  };
+
+  const exitPreview = () => setPreview(null, null);
+
   const contextValue = useMemo<AdminPermissionsContextValue>(() => {
-    const isSuperAdmin = Boolean(value?.isSuperAdmin);
+    const isOwner = Boolean(value?.isOwner || value?.role === "FOUNDER" || (value?.isSuperAdmin && !previewRole));
+    const isSuperAdmin = Boolean(value?.isSuperAdmin && !previewRole);
     const perms = value?.permissions || {};
+    const caps = value?.capabilities || {};
+    const pres = value?.presentations || {};
+    const expls = value?.explanations;
+
+    const hasCapability = (id: string): boolean => {
+      if (isOwner && !previewRole) return true;
+      if (caps[id] !== undefined) return Boolean(caps[id]);
+      // Fallback check in legacy permissions
+      return Boolean(perms[id]);
+    };
+
+    const getPresentation = (id: string): PresentationPolicy => {
+      if (isOwner && !previewRole) return "AVAILABLE";
+      if (pres[id]) return pres[id];
+      if (hasCapability(id)) return "AVAILABLE";
+      return "LOCKED";
+    };
+
+    const explain = (id: string): CapabilityExplanation | undefined => {
+      return expls?.[id];
+    };
+
+    const can = (id: string): boolean => {
+      // 1. Direct 4.0 capability check
+      if (caps[id] !== undefined) return Boolean(caps[id]);
+      // 2. Direct 3.4 permission check
+      if (perms[id] !== undefined) return Boolean(perms[id]);
+      // 3. Translation from 3.4 legacy name to 4.0 capability
+      const mapped = LEGACY_PERMISSION_MAPPINGS_4_0[id];
+      if (mapped && mapped.targetCapabilities && mapped.targetCapabilities.length > 0) {
+        return mapped.targetCapabilities.some((capId) => hasCapability(capId));
+      }
+      return false;
+    };
 
     const hasPermission = (id: string): boolean => {
-      if (isSuperAdmin) return true;
-      return Boolean(perms[id]);
+      return can(id);
     };
 
     const hasAnyPermission = (...ids: string[]): boolean => {
       if (isSuperAdmin) return true;
-      return ids.some((id) => Boolean(perms[id]));
+      return ids.some((id) => can(id));
     };
 
     const hasAllPermissions = (...ids: string[]): boolean => {
       if (isSuperAdmin) return true;
-      return ids.every((id) => Boolean(perms[id]));
+      return ids.every((id) => can(id));
     };
+
+    const startPreview = (params: {
+      role: string;
+      name?: string | null;
+      capabilities?: Record<string, boolean>;
+      presentations?: Record<string, PresentationPolicy>;
+    }) => {
+      setPreview(params.role, params.name || null);
+    };
+
+    const endPreview = () => exitPreview();
 
     return {
       userId: value?.userId || "",
-      role: value?.role || null,
+      role: previewRole || value?.role || null,
+      branch: value?.branch || null,
       isSuperAdmin,
+      isOwner,
       permissions: perms,
+      capabilities: caps,
+      presentations: pres,
+      explanations: expls,
+      hasCapability,
+      can,
+      getPresentation,
+      explain,
       hasPermission,
-      can: hasPermission,
       hasAnyPermission,
       hasAllPermissions,
+      startPreview,
+      endPreview,
+      previewState: {
+        isPreview: Boolean(previewRole),
+        previewRole,
+        previewStaffName,
+        setPreview,
+        exitPreview,
+      },
     };
-  }, [value]);
+  }, [value, previewRole, previewStaffName]);
 
   return (
     <AdminPermissionsContext.Provider value={contextValue}>
@@ -72,12 +203,28 @@ export function useAdminPermissions(): AdminPermissionsContextValue {
     return {
       userId: "",
       role: null,
+      branch: null,
       isSuperAdmin: false,
+      isOwner: false,
       permissions: {},
-      hasPermission: () => false,
+      capabilities: {},
+      presentations: {},
+      hasCapability: () => false,
       can: () => false,
+      getPresentation: () => "LOCKED",
+      explain: () => undefined,
+      hasPermission: () => false,
       hasAnyPermission: () => false,
       hasAllPermissions: () => false,
+      startPreview: () => {},
+      endPreview: () => {},
+      previewState: {
+        isPreview: false,
+        previewRole: null,
+        previewStaffName: null,
+        setPreview: () => {},
+        exitPreview: () => {},
+      },
     };
   }
   return ctx;

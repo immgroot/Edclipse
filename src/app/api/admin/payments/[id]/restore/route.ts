@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createAuditLog } from "@/lib/auth-server";
-import { requireStaffAnyPermission } from "@/lib/permissions/service";
+import { requireStaffAnyCapability40 } from "@/lib/permissions/service-4-0";
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffAnyPermission(["payments.void", "payments.verify"]);
+  const auth = await requireStaffAnyCapability40(["commerce.payments.verify", "commerce.payments.void"]);
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

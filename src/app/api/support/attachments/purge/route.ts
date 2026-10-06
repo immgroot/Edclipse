@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireActiveUser } from "@/lib/auth-server";
 import { isPlatformStaffRole } from "@/lib/types";
-import { hasPlatformPermission } from "@/lib/permissions/service";
+import { hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { executeExpiredAttachmentsPurge } from "@/lib/support-attachments";
 
 export const dynamic = "force-dynamic";
@@ -20,14 +20,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (!isPlatformStaffRole(user.role)) {
-      const canResolve = await hasPlatformPermission(user.id, "support.resolve");
-      if (!canResolve) {
-        return NextResponse.json(
-          { error: "Forbidden: Platform staff or support.resolve permission required." },
-          { status: 403 }
-        );
-      }
+    const canPurge =
+      (await hasStaffCapability40(user.id, "support.ticket.status.change")) ||
+      (await hasStaffCapability40(user.id, "support.ticket.escalate"));
+    if (!canPurge) {
+      return NextResponse.json(
+        { error: "Forbidden: Missing capability to execute support attachment purge." },
+        { status: 403 }
+      );
     }
 
     const result = await executeExpiredAttachmentsPurge();

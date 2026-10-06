@@ -5,12 +5,12 @@ import {
   getUserCourseEntitlementStatus,
   getUserSubscriptionAndAllowance,
 } from "@/lib/auth-server";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { creditUserWallet } from "@/lib/wallet";
 import { formatMoney } from "@/lib/payments/regional";
 
 export async function GET(req: Request) {
-  const auth = await requireStaffPermission("payments.view");
+  const auth = await requireStaffCapability40("commerce.payments.view");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -93,7 +93,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireStaffPermission("payments.verify");
+  const auth = await requireStaffCapability40("commerce.payments.verify");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

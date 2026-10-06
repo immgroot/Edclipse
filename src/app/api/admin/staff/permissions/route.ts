@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import {
   requireSuperAdmin,
-  requireStaffPermission,
   getEffectivePermissions,
   inspectPermission,
   simulateRoleChange,
   assertCanManageStaff,
 } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 import {
   PERMISSION_REGISTRY,
   PERMISSION_CATEGORIES,
@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.view");
+    const auth = await requireStaffCapability40("staff.designer.view");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -144,7 +144,7 @@ export async function POST(req: Request) {
 
     // A. Permission Inspection Endpoint
     if (type === "INSPECT_PERMISSION") {
-      const auth = await requireStaffPermission("staff.view");
+      const auth = await requireStaffCapability40("staff.designer.trace_access");
       if (!auth.authorized) {
         return NextResponse.json({ error: auth.error }, { status: auth.status });
       }
@@ -159,7 +159,7 @@ export async function POST(req: Request) {
 
     // B. Role Change Simulator Endpoint
     if (type === "SIMULATE_ROLE_CHANGE") {
-      const auth = await requireStaffPermission("staff.role.manage");
+      const auth = await requireStaffCapability40("staff.designer.preview_simulate");
       if (!auth.authorized) {
         return NextResponse.json({ error: auth.error }, { status: auth.status });
       }
@@ -174,7 +174,7 @@ export async function POST(req: Request) {
 
     // C. Reset All Individual Overrides
     if (type === "RESET_ALL_OVERRIDES") {
-      const auth = await requireStaffPermission("staff.permission.edit");
+      const auth = await requireStaffCapability40("staff.designer.overrides.clear");
       if (!auth.authorized) {
         return NextResponse.json({ error: auth.error }, { status: auth.status });
       }
@@ -231,7 +231,7 @@ export async function POST(req: Request) {
 
     // C2. Batch Individual Overrides Update (Staff & Permissions 3.4 Console Access Designer)
     if (type === "BATCH_USER_OVERRIDES") {
-      const auth = await requireStaffPermission("staff.permission.edit");
+      const auth = await requireStaffCapability40("staff.designer.overrides.edit");
       if (!auth.authorized) {
         return NextResponse.json({ error: auth.error }, { status: auth.status });
       }
@@ -305,7 +305,7 @@ export async function POST(req: Request) {
       const overridesList = Array.from(deduplicatedMap.values());
 
       // Actor privilege escalation check: Actor cannot grant permissions they do not possess unless Founder
-      const actorIsOwner = isSuperAdmin(auth.user) || auth.user.role === "FOUNDER" || auth.user.superAdminClaimedAt !== null;
+      const actorIsOwner = isSuperAdmin(auth.user.role);
       if (!actorIsOwner) {
         const actorEff = await getEffectivePermissions(auth.user.id);
         for (const item of overridesList) {
@@ -416,7 +416,7 @@ export async function POST(req: Request) {
 
     // D. Update Role Default
     if (type === "ROLE_DEFAULT") {
-      const auth = await requireStaffPermission("staff.role.manage");
+      const auth = await requireStaffCapability40("staff.roles.ceilings.edit");
       if (!auth.authorized) {
         return NextResponse.json({ error: auth.error }, { status: auth.status });
       }
@@ -462,7 +462,8 @@ export async function POST(req: Request) {
 
     // E. Update Individual Staff Override
     if (type === "USER_OVERRIDE") {
-      const auth = await requireStaffPermission("staff.permission.edit");
+      const requiredCap = effect === "DEFAULT" ? "staff.designer.overrides.clear" : "staff.designer.overrides.edit";
+      const auth = await requireStaffCapability40(requiredCap);
       if (!auth.authorized) {
         return NextResponse.json({ error: auth.error }, { status: auth.status });
       }

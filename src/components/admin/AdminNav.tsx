@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -26,12 +26,6 @@ import {
   Compass,
   Search,
   History,
-  Building2,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  UserCheck,
-  ChevronDown,
   Lock,
   ShieldCheck,
 } from "lucide-react";
@@ -39,14 +33,14 @@ import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
 import {
   AdminWorkspace,
-  getAuthorizedNavigation,
+  getAuthorizedNavigation40,
+  getAuthorizedWorkspaces40,
   EvaluatedNavSection,
   EvaluatedNavItem,
 } from "@/lib/permissions/navigation";
-import {
-  ROLE_METADATA_3_0,
-  DEFAULT_ROLE_PERMISSIONS_3_0,
-} from "@/lib/permissions/registry";
+import { ROLE_DEFAULT_CAPABILITIES_4_0 } from "@/lib/permissions/capability-registry-4-0";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
+import { SimulationBanner } from "./LockedControl";
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   LayoutDashboard,
@@ -70,20 +64,9 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Settings,
 };
 
-
 interface AdminNavProps {
   user: SessionUser | null;
-  effectivePermissions?: {
-    userId?: string;
-    isSuperAdmin: boolean;
-    isPlatformStaff: boolean;
-    permissions: Record<string, boolean>;
-    role: string | null;
-    branch?: string | null;
-    team?: string | null;
-    details?: Record<string, any>;
-    authorizedWorkspaces?: AdminWorkspace[];
-  } | null;
+  effectivePermissions?: any;
 }
 
 export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
@@ -92,37 +75,19 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // Owner Console Workspace Filter: "ALL" | "PLATFORM" | "BILLING" | "SUPPORT"
-  const [workspace, setWorkspace] = useState<string>("ALL");
+  // Admin Workspace Filter: "ALL" | "PLATFORM" | "BILLING" | "SUPPORT"
+  const [workspace, setWorkspace] = useState<AdminWorkspace>("ALL");
 
-  // Preview as Role state (stored in sessionStorage for safety)
-  const [previewRole, setPreviewRole] = useState<string | null>(null);
-
-  // Staff availability status: "AVAILABLE" | "BUSY" | "AWAY" | "OFFLINE"
+  // Staff availability status
   const [availability, setAvailability] = useState<string>("AVAILABLE");
   const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false);
 
-  const isSuperAdmin = Boolean(effectivePermissions?.isSuperAdmin ?? (user?.role === "SUPER_ADMIN" || user?.role === "FOUNDER"));
-
-  useEffect(() => {
-    // Load preview role from session storage if set
-    if (typeof window !== "undefined") {
-      const stored = sessionStorage.getItem("edclipse_preview_role");
-      if (stored) setPreviewRole(stored);
-    }
-  }, []);
-
-  const handleSetPreviewRole = (role: string | null) => {
-    if (typeof window !== "undefined") {
-      if (role) {
-        sessionStorage.setItem("edclipse_preview_role", role);
-        setPreviewRole(role);
-      } else {
-        sessionStorage.removeItem("edclipse_preview_role");
-        setPreviewRole(null);
-      }
-    }
-  };
+  const {
+    capabilities: activeCapabilities,
+    presentations: activePresentations,
+    isOwner,
+    previewState,
+  } = useAdminPermissions();
 
   const handleUpdateAvailability = async (newStatus: string) => {
     try {
@@ -151,42 +116,50 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
     }
   };
 
-  // Effective role and permissions for preview or active session
-  const activeRole = previewRole || effectivePermissions?.role || user?.role || null;
-  const isSuper = !previewRole && (effectivePermissions?.isSuperAdmin ?? (user?.role === "SUPER_ADMIN" || user?.role === "FOUNDER"));
+  // Determine capabilities to evaluate (Simulation vs Active Session)
+  let effectiveCapabilities: Record<string, boolean> = activeCapabilities || {};
+  let effectiveIsOwner = isOwner;
 
-  // Build effective permissions object
-  let permissionsMap: Record<string, boolean> = { ...(effectivePermissions?.permissions || {}) };
-
-  // If previewing a role, populate default role permissions for the previewed role
-  if (previewRole && (DEFAULT_ROLE_PERMISSIONS_3_0 as any)[previewRole]) {
-    permissionsMap = {};
-    for (const perm of (DEFAULT_ROLE_PERMISSIONS_3_0 as any)[previewRole]) {
-      permissionsMap[perm] = true;
+  if (previewState.isPreview && previewState.previewRole) {
+    effectiveIsOwner = previewState.previewRole === "FOUNDER";
+    const roleDefaults = ROLE_DEFAULT_CAPABILITIES_4_0[previewState.previewRole] || [];
+    effectiveCapabilities = {};
+    for (const cap of roleDefaults) {
+      effectiveCapabilities[cap] = true;
     }
   }
 
-  const effectiveObj = {
-    userId: effectivePermissions?.userId || user?.userId || "",
-    role: activeRole,
-    branch: effectivePermissions?.branch || null,
-    team: effectivePermissions?.team || null,
-    isSuperAdmin: isSuper || activeRole === "FOUNDER",
-    isPlatformStaff: effectivePermissions?.isPlatformStaff ?? true,
-    staffStatus: "ACTIVE",
-    permissions: permissionsMap,
-    details: effectivePermissions?.details || {},
-    evaluatedAt: new Date().toISOString(),
-  };
-
-  // Authorized workspaces
-  const authorizedWorkspaces = effectivePermissions?.authorizedWorkspaces || (isSuperAdmin ? ["ALL", "PLATFORM", "BILLING", "SUPPORT"] : ["ALL"]);
+  // Authorized Workspaces under 4.0
+  const authorizedWorkspaces = getAuthorizedWorkspaces40({
+    isOwner: effectiveIsOwner,
+    capabilities: effectiveCapabilities,
+  });
 
   // Dynamically evaluated navigation sections (excludes HIDDEN items)
-  const navSections = getAuthorizedNavigation(effectiveObj as any, workspace as AdminWorkspace);
+  const navSections = getAuthorizedNavigation40(
+    {
+      isOwner: effectiveIsOwner,
+      capabilities: effectiveCapabilities,
+      presentations: activePresentations,
+    },
+    workspace
+  );
+
+  const activeRoleName = previewState.isPreview
+    ? `Simulating: ${previewState.previewStaffName || previewState.previewRole}`
+    : user?.role?.replace(/_/g, " ") || "Platform Staff";
 
   return (
     <>
+      {/* Simulation Banner when Previewing */}
+      {previewState.isPreview && (
+        <SimulationBanner
+          targetRole={previewState.previewRole}
+          targetStaffName={previewState.previewStaffName}
+          onExit={previewState.exitPreview}
+        />
+      )}
+
       {/* Mobile Top Header */}
       <div className="md:hidden flex items-center justify-between p-3.5 bg-zinc-950 border-b border-zinc-800 text-zinc-100 z-40">
         <Link href="/admin" className="flex items-center gap-2">
@@ -210,7 +183,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
         </div>
       </div>
 
-      {/* Sidebar: Fixed 100dvh Viewport Shell (Bug #3 Resolution) */}
+      {/* Sidebar: Fixed 100dvh Viewport Shell */}
       <aside
         className={`w-64 md:w-72 bg-zinc-950 border-r border-zinc-800/80 md:sticky md:top-0 md:h-screen md:max-h-screen flex flex-col justify-between h-full md:h-[100dvh] md:max-h-[100dvh] shrink-0 select-none z-30 transition-all ${
           mobileOpen
@@ -234,7 +207,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
             )}
           </div>
 
-          {/* Console Workspace Switcher (filtered by user authorization) */}
+          {/* Console Workspace Switcher */}
           {authorizedWorkspaces.length > 1 && (
             <div className="flex items-center gap-1 p-1 bg-zinc-900/90 rounded-lg border border-zinc-800/90 text-[11px] font-semibold">
               {authorizedWorkspaces.includes("ALL") && (
@@ -292,23 +265,6 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
             </div>
           )}
 
-          {/* Preview as Role Banner (Safe UI Preview) */}
-          {previewRole && (
-            <div className="p-2 bg-amber-500/10 border border-amber-500/30 rounded-lg flex items-center justify-between text-xs text-amber-300">
-              <div className="flex items-center gap-1.5 font-medium truncate">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="truncate">Preview: {previewRole}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleSetPreviewRole(null)}
-                className="text-[10px] uppercase font-bold text-amber-400 hover:underline shrink-0 ml-1 cursor-pointer"
-              >
-                Exit
-              </button>
-            </div>
-          )}
-
           {/* Quick Search Trigger (⌘K) */}
           <button
             type="button"
@@ -325,7 +281,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
           </button>
         </div>
 
-        {/* Scrollable Navigation List (Internal Viewport Scroll) */}
+        {/* Scrollable Navigation List */}
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
           <nav className="space-y-4">
             {navSections.map((section) => (
@@ -344,12 +300,15 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
                     ? pathname === item.href
                     : pathname.startsWith(item.href);
 
+                  // LOCKED NAVIGATION ITEM (Visible, Dimmed, Lock Icon, Tooltip, Non-navigable)
                   if (item.status === "LOCKED") {
                     return (
                       <div
                         key={item.href}
                         title={item.lockReason || "Locked: You do not have permission to access this module."}
-                        className="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-500 bg-zinc-900/30 border border-zinc-800/40 opacity-60 cursor-not-allowed select-none"
+                        className="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-500 bg-zinc-900/30 border border-zinc-800/40 opacity-60 cursor-not-allowed select-none group"
+                        aria-disabled="true"
+                        aria-label={`${item.label} — locked`}
                       >
                         <div className="flex items-center gap-2.5 truncate">
                           <Icon className="w-4 h-4 shrink-0 text-zinc-600" />
@@ -360,6 +319,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
                     );
                   }
 
+                  // AVAILABLE NAVIGATION ITEM (Normal click)
                   return (
                     <Link
                       key={item.href}
@@ -381,7 +341,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
           </nav>
         </div>
 
-        {/* Anchored Bottom Actions (Never Scrolls Away - Bug #3 Fix) */}
+        {/* Anchored Bottom Actions */}
         <div className="p-3 border-t border-zinc-800/80 space-y-2 bg-zinc-950 shrink-0">
           {/* Staff Availability Quick Status Indicator */}
           <div className="flex items-center justify-between px-2 py-1.5 bg-zinc-900/70 border border-zinc-800/80 rounded-lg text-xs">
@@ -421,14 +381,14 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
               <div className="font-semibold text-zinc-200 text-xs truncate">
                 {user?.name || user?.email || "Platform Staff"}
               </div>
-              <div className="text-[10px] text-zinc-400 truncate" title={(ROLE_METADATA_3_0 as any)[activeRole || ""]?.name || activeRole || "Staff Member"}>
-                {(ROLE_METADATA_3_0 as any)[activeRole || ""]?.name || activeRole || "Staff Member"}
+              <div className="text-[10px] text-zinc-400 truncate">
+                {activeRoleName}
               </div>
             </div>
-            {isSuperAdmin && (
+            {isOwner && (
               <Link
                 href="/admin/claim-owner"
-                title="Super Admin Security Settings"
+                title="Founder Security Settings"
                 className="p-1 text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 rounded-md transition-colors"
               >
                 <ShieldAlert className="w-4 h-4" />

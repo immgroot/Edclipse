@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createAuditLog } from "@/lib/auth-server";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * Returns all courses, membership tiers, and the join CourseAccessRule matrix.
  */
 export async function GET() {
-  const auth = await requireStaffPermission("membership.access_matrix.view");
+  const auth = await requireStaffCapability40("commerce.matrix.view");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -80,7 +80,7 @@ export async function GET() {
  * Bulk updates CourseAccessRule entries atomically.
  */
 export async function POST(req: Request) {
-  const auth = await requireStaffPermission("membership.access_matrix.manage");
+  const auth = await requireStaffCapability40("commerce.matrix.toggle_access");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

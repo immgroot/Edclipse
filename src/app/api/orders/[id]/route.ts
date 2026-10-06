@@ -2,6 +2,7 @@ import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser } from "@/lib/auth-server";
+import { hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -54,12 +55,21 @@ export async function GET(
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
-    // IDOR Protection: Student can only view their own order; Admins can view any order
-    if (payment.userId !== user.id && !isPlatformStaffRole(user.role)) {
-      return NextResponse.json(
-        { error: "Forbidden: You do not have permission to view this order." },
-        { status: 403 }
-      );
+    // IDOR Protection: Student can only view their own order; Admins can view if they hold capability
+    if (payment.userId !== user.id) {
+      if (!isPlatformStaffRole(user.role)) {
+        return NextResponse.json(
+          { error: "Forbidden: You do not have permission to view this order." },
+          { status: 403 }
+        );
+      }
+      const hasCap = await hasStaffCapability40(user.id, "commerce.payments.detail.view");
+      if (!hasCap) {
+        return NextResponse.json(
+          { error: "Forbidden: Missing required capability commerce.payments.detail.view" },
+          { status: 403 }
+        );
+      }
     }
 
     const isReceipt = ["PAID", "VERIFIED", "MANUALLY_VERIFIED", "COMPLETED"].includes(payment.status);

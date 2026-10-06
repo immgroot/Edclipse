@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import {
-  requireStaffPermission,
   assertCanManageStaff,
   getEffectivePermissions,
-  hasPlatformPermission,
   isTruePlatformOwner,
 } from "@/lib/permissions/service";
+import {
+  requireStaffCapability40,
+  requireStaffAnyCapability40,
+  hasStaffCapability40,
+} from "@/lib/permissions/service-4-0";
 import { DEFAULT_ROLE_PERMISSIONS, BRANCH_CEILINGS } from "@/lib/permissions/registry";
 import { isSuperAdmin, isPlatformStaffRole } from "@/lib/types";
 
@@ -18,7 +21,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.view");
+    const auth = await requireStaffCapability40("staff.roster.view");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -81,7 +84,7 @@ export async function GET(req: Request) {
 
       // Field-Level Privacy Redaction:
       // Only Super Admin or authorized manager can see IP addresses
-      const canViewSensitiveSecurity = isTruePlatformOwner(auth.user) || (await hasPlatformPermission(auth.user.id, "security.view"));
+      const canViewSensitiveSecurity = isTruePlatformOwner(auth.user) || (await hasStaffCapability40(auth.user.id, "staff.security.view")) || (await hasStaffCapability40(auth.user.id, "audit.logs.ip_view"));
 
       const sanitizedSessions = targetUser.sessions.map((s) => ({
         id: s.id,
@@ -340,7 +343,7 @@ export async function GET(req: Request) {
       staff: mappedStaffMembers,
       currentUserId: auth.user.id,
       isSuperAdmin: isTruePlatformOwner(auth.user) || isSuperAdmin(auth.user.role),
-      canEditPermissions: isTruePlatformOwner(auth.user) || (await hasPlatformPermission(auth.user.id, "staff.permission.edit")),
+      canEditPermissions: isTruePlatformOwner(auth.user) || (await hasStaffCapability40(auth.user.id, "staff.designer.overrides.edit")),
     });
   } catch (err: any) {
     console.error("[Get Staff Error]:", err);
@@ -354,7 +357,14 @@ export async function GET(req: Request) {
  */
 export async function PATCH(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.view");
+    const auth = await requireStaffAnyCapability40([
+      "staff.roster.suspend",
+      "staff.roster.restore",
+      "staff.roles.change_role",
+      "staff.teams.members.manage",
+      "staff.branch.manage",
+      "staff.security.co_founder.assign",
+    ]);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -394,7 +404,7 @@ export async function PATCH(req: Request) {
 
     // ACTION: SUSPEND
     if (action === "SUSPEND") {
-      const permAuth = await requireStaffPermission("staff.suspend");
+      const permAuth = await requireStaffCapability40("staff.roster.suspend");
       if (!permAuth.authorized) {
         return NextResponse.json({ error: "Unauthorized to suspend staff members." }, { status: 403 });
       }
@@ -440,7 +450,7 @@ export async function PATCH(req: Request) {
 
     // ACTION: RESTORE
     if (action === "RESTORE") {
-      const permAuth = await requireStaffPermission("staff.restore");
+      const permAuth = await requireStaffCapability40("staff.roster.restore");
       if (!permAuth.authorized) {
         return NextResponse.json({ error: "Unauthorized to restore staff members." }, { status: 403 });
       }
@@ -478,10 +488,10 @@ export async function PATCH(req: Request) {
 
     // ACTIONS: ROLE MANAGEMENT (CHANGE_ROLE, PROMOTE_STAFF, DEMOTE_STAFF)
     if (action === "CHANGE_ROLE" || action === "PROMOTE_STAFF" || action === "DEMOTE_STAFF") {
-      // 1. Server authorization: Must have staff.role.manage permission
-      const permAuth = await requireStaffPermission("staff.role.manage");
+      // 1. Server authorization: Must have staff.roles.change_role capability
+      const permAuth = await requireStaffCapability40("staff.roles.change_role");
       if (!permAuth.authorized) {
-        return NextResponse.json({ error: "Unauthorized: 'staff.role.manage' permission required to change staff roles." }, { status: 403 });
+        return NextResponse.json({ error: "Unauthorized: 'staff.roles.change_role' capability required to change staff roles." }, { status: 403 });
       }
 
       // 2. Prevent self-promotion / self-modification
@@ -556,10 +566,14 @@ export async function PATCH(req: Request) {
 
       // Hierarchy authorization check: Actor cannot assign a role with hierarchyLevel <= actor's level
       if (!isTruePlatformOwner(auth.user)) {
-        const actorLevel = auth.user.staffRole?.hierarchyLevel ?? (auth.user.role === "CO_FOUNDER" ? 10 : 100);
+        const actorStaffUser = await prisma.user.findUnique({
+          where: { id: auth.user.id },
+          include: { staffRole: true },
+        });
+        const actorLevel = actorStaffUser?.staffRole?.hierarchyLevel ?? (auth.user.role === "CO_FOUNDER" ? 10 : 100);
         if (targetRole.hierarchyLevel <= actorLevel) {
           return NextResponse.json({
-            error: `Cannot promote a staff member to or above your own authority level (${auth.user.staffRole?.name || auth.user.role}).`,
+            error: `Cannot promote a staff member to or above your own authority level (${actorStaffUser?.staffRole?.name || auth.user.role}).`,
           }, { status: 403 });
         }
       }
@@ -691,6 +705,10 @@ export async function PATCH(req: Request) {
 
     // ACTION: CHANGE_TEAMS
     if (action === "CHANGE_TEAMS") {
+      const canManageTeamMembers = await hasStaffCapability40(auth.user.id, "staff.teams.members.manage");
+      if (!canManageTeamMembers) {
+        return NextResponse.json({ error: "Unauthorized: 'staff.teams.members.manage' capability required." }, { status: 403 });
+      }
       // TEAM CHANGE HARD RULE: Does NOT grant or change security permissions!
       const teamUpdates = await prisma.$transaction(async (tx) => {
         // Clear old memberships
@@ -740,6 +758,10 @@ export async function PATCH(req: Request) {
 
     // ACTION: TRANSFER_BRANCH
     if (action === "TRANSFER_BRANCH" && branchCode && roleCode) {
+      const canManageBranch = await hasStaffCapability40(auth.user.id, "staff.branch.manage");
+      if (!canManageBranch) {
+        return NextResponse.json({ error: "Unauthorized: 'staff.branch.manage' capability required." }, { status: 403 });
+      }
       if (!isTruePlatformOwner(auth.user)) {
         return NextResponse.json({ error: "Branch transfers require Platform Owner authority." }, { status: 403 });
       }
@@ -846,7 +868,7 @@ export async function PATCH(req: Request) {
  */
 export async function DELETE(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.remove");
+    const auth = await requireStaffCapability40("staff.roster.remove");
     if (!auth.authorized) {
       return NextResponse.json({ error: "Unauthorized to remove staff members." }, { status: 403 });
     }

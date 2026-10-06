@@ -1,8 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { isPlatformStaffRole } from "@/lib/types";
-import { getEffectivePermissions } from "@/lib/permissions/service";
 import {
   AuditCategory,
   formatAuditEvent,
@@ -10,30 +7,17 @@ import {
   getActionsForCategory,
   CATEGORY_PREFIX_MAP,
   redactAuditMetadata,
+  redactTechnicalMetadata,
 } from "@/lib/audit/formatter";
+import { requireStaffCapability40, checkUserCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await getSession();
-    if (!session || !session.userId || !isPlatformStaffRole(session.role)) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
-    }
-
-    const effective = await getEffectivePermissions(session.userId);
-    // Audit viewer requires isSuperAdmin OR canonical audit.view OR security.manage OR settings.manage
-    const canViewAudit =
-      effective.isSuperAdmin ||
-      effective.permissions["audit.view"] ||
-      effective.permissions["security.manage"] ||
-      effective.permissions["settings.manage"];
-
-    if (!canViewAudit) {
-      return NextResponse.json(
-        { error: "Insufficient capability to inspect platform audit logs" },
-        { status: 403 }
-      );
+    const auth = await requireStaffCapability40("audit.logs.view");
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
     const url = req.nextUrl;
@@ -170,9 +154,13 @@ export async function GET(req: NextRequest) {
       : [];
 
     const actorMap = new Map(actors.map((a) => [a.id, a]));
+    const canViewTechnical = (await checkUserCapability40(auth.user.id, "security.audit.data.technical")).allowed;
 
     const items = auditLogs.map((log) => {
-      const parsedMetadata = log.metadata ? redactAuditMetadata(log.metadata) : null;
+      let parsedMetadata = log.metadata ? redactAuditMetadata(log.metadata) : null;
+      if (parsedMetadata && !canViewTechnical) {
+        parsedMetadata = redactTechnicalMetadata(parsedMetadata);
+      }
       const actor = log.adminId ? actorMap.get(log.adminId) : null;
 
       const formatted = formatAuditEvent({

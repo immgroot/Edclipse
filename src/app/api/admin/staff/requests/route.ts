@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40, hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { requireAuthenticatedUser } from "@/lib/auth-server";
 import { OWNER_ONLY_PERMISSIONS, BRANCH_CEILINGS } from "@/lib/permissions/registry";
 
@@ -17,9 +17,12 @@ export async function GET(req: Request) {
     const status = searchParams.get("status"); // PENDING | APPROVED | DENIED
     const mineOnly = searchParams.get("mine") === "true";
 
+    const canViewAll = await hasStaffCapability40(user.id, "staff.requests.view");
     const where: any = {};
     if (status) where.status = status;
-    if (mineOnly) where.userId = user.id;
+    if (mineOnly || !canViewAll) {
+      where.userId = user.id;
+    }
 
     const requests = await prisma.permissionRequest.findMany({
       where,
@@ -74,10 +77,11 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const { user, error } = await requireAuthenticatedUser();
-    if (!user || error) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireStaffCapability40("staff.requests.submit");
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    const user = auth.user;
 
     const body = await req.json().catch(() => ({}));
     const { requestedPermission, durationHours, justification, ticketRef } = body;
@@ -207,16 +211,17 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const auth = await requireStaffPermission("approvals.decide");
-    if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error }, { status: auth.status });
-    }
-
     const body = await req.json().catch(() => ({}));
     const { requestId, action, reviewNote } = body; // action: "APPROVE" | "REJECT"
 
     if (!requestId || !action || !["APPROVE", "REJECT"].includes(action)) {
       return NextResponse.json({ error: "requestId and valid action (APPROVE/REJECT) are required" }, { status: 400 });
+    }
+
+    const requiredCap = action === "APPROVE" ? "staff.requests.approve" : "staff.requests.reject";
+    const auth = await requireStaffCapability40(requiredCap);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
     const request = await prisma.permissionRequest.findUnique({
@@ -384,7 +389,8 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Request not found" }, { status: 404 });
     }
 
-    if (request.userId !== user.id && user.role !== "SUPER_ADMIN") {
+    const canRejectOthers = await hasStaffCapability40(user.id, "staff.requests.reject");
+    if (request.userId !== user.id && user.role !== "SUPER_ADMIN" && !canRejectOthers) {
       return NextResponse.json({ error: "You can only cancel your own pending requests." }, { status: 403 });
     }
 

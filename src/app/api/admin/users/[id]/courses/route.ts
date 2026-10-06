@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createAuditLog } from "@/lib/auth-server";
 import { syncUserMembership } from "@/lib/subscription-resolver";
-import { requireStaffPermission, requireStaffAnyPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffAnyPermission(["student.view", "users.view"]);
+  const auth = await requireStaffCapability40("users.detail.courses.view");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -38,7 +38,7 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffPermission("subscriptions.grant");
+  const auth = await requireStaffCapability40("users.detail.courses.grant_manual");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -139,7 +139,7 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffPermission("subscriptions.manage");
+  const auth = await requireStaffCapability40("users.detail.courses.revoke_manual");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -266,7 +266,7 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffPermission("subscriptions.manage");
+  const auth = await requireStaffCapability40("users.detail.courses.grant_manual");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

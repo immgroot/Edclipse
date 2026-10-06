@@ -1,0 +1,812 @@
+[
+  {
+    "file": "src/app/api/admin/access-matrix/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"membership.access_matrix.view\")",
+      "requireStaffPermission(\"membership.access_matrix.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/attachments/[id]/route.ts",
+    "methods": [
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.lecture.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/audit/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "auth": [
+      "getSession()"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/command-palette/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "auth": [
+      "getSession()"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/courses/reorder/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.structure.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/courses/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.view\")",
+      "requireStaffPermission(\"courses.create\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/courses/[id]/readiness/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.view\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/courses/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PUT",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.view\")",
+      "requireStaffAnyPermission([\"courses.edit\", \"courses.manage\"])",
+      "hasPlatformPermission(auth.user.id, \"courses.publish\")",
+      "requireStaffPermission(\"courses.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/courses/[id]/simulate/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.view\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/courses/[id]/tags/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.view\")",
+      "requireStaffAnyPermission([\"courses.manage\", \"courses.edit\"])"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/diagnostics/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"courses.view\", \"support.ticket.view\", \"analytics.view\", \"users.view\"])"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/faq/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"faq.view\")",
+      "requireStaffPermission(\"faq.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/faq/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PATCH",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"faq.view\")",
+      "requireStaffPermission(\"faq.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/features/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"features.view\")",
+      "requireStaffPermission(\"features.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/health/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"settings.view\", \"audit.view\"])",
+      "requireStaffPermission(\"settings.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/homepage/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"homepage.view\")",
+      "requireStaffPermission(\"homepage.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/lectures/reorder/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.lecture.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/lectures/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.lecture.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/lectures/[id]/attachments/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.view\")",
+      "requireStaffPermission(\"courses.lecture.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/lectures/[id]/route.ts",
+    "methods": [
+      "PUT",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.lecture.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/loyalty/adjust/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"wallet.adjust\", \"users.manage\"])"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/loyalty/settings/route.ts",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"settings.view\", \"payments.view\"])",
+      "requireStaffPermission(\"settings.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/membership-comparison/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"membership.tiers.view\", \"membership.tiers.manage\"])",
+      "requireStaffAnyPermission([\"membership.tiers.manage\"])"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/mfa/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": []
+  },
+  {
+    "file": "src/app/api/admin/offers/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"subscriptions.view\")",
+      "requireStaffPermission(\"subscriptions.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/offers/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PUT",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"subscriptions.view\")",
+      "requireStaffPermission(\"subscriptions.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/owner-claim/complete/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": []
+  },
+  {
+    "file": "src/app/api/admin/owner-claim/mfa-init/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": []
+  },
+  {
+    "file": "src/app/api/admin/owner-claim/start/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": []
+  },
+  {
+    "file": "src/app/api/admin/owner-claim/status/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "auth": []
+  },
+  {
+    "file": "src/app/api/admin/payments/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"payments.view\")",
+      "requireStaffPermission(\"payments.verify\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/payments/[id]/bin/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"payments.void\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/payments/[id]/reject/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"payments.reject\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/payments/[id]/restore/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"payments.void\", \"payments.verify\"])"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/payments/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PUT",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"payments.view\")",
+      "requireStaffPermission(\"payments.verify\")",
+      "requireStaffPermission(\"payments.void\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/payments/[id]/verify/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"payments.verify\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/payments/[id]/void/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"payments.void\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/progress/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"student.view\", \"courses.view\", \"analytics.view\"])"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/refunds/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"payments.view\")",
+      "requireStaffPermission(\"payments.refund\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/rewards/redemptions/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"payments.view\", \"orders.view\", \"subscriptions.view\"])"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/rewards/redemptions/[id]/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"subscriptions.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/rewards/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"payments.view\", \"orders.view\", \"settings.view\"])",
+      "requireStaffPermission(\"settings.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/rewards/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PUT",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"payments.view\", \"orders.view\", \"settings.view\"])",
+      "requireStaffPermission(\"settings.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/sections/reorder/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.structure.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/sections/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.structure.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/sections/[id]/route.ts",
+    "methods": [
+      "PUT",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.structure.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/settings/route.ts",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "auth": [
+      "requireStaffPermission(\"settings.view\")",
+      "requireStaffPermission(\"settings.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/branches/route.ts",
+    "methods": [
+      "GET",
+      "PATCH"
+    ],
+    "auth": [
+      "requireStaffPermission(\"staff.view\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/break-glass/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "DELETE"
+    ],
+    "auth": []
+  },
+  {
+    "file": "src/app/api/admin/staff/delegations/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "DELETE"
+    ],
+    "auth": [
+      "hasPlatformPermission(user.id, perm)"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/invite/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"staff.view\")",
+      "requireStaffPermission(\"staff.invite\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/permissions/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"staff.view\")",
+      "requireStaffPermission(\"staff.role.manage\")",
+      "requireStaffPermission(\"staff.permission.edit\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/requests/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"approvals.decide\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/roles/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH"
+    ],
+    "auth": [
+      "requireStaffPermission(\"staff.view\")",
+      "requireStaffPermission(\"staff.role.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/route.ts",
+    "methods": [
+      "GET",
+      "PATCH",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"staff.view\")",
+      "hasPlatformPermission(auth.user.id, \"security.view\")",
+      "hasPlatformPermission(auth.user.id, \"staff.permission.edit\")",
+      "requireStaffPermission(\"staff.suspend\")",
+      "requireStaffPermission(\"staff.restore\")",
+      "requireStaffPermission(\"staff.role.manage\")",
+      "requireStaffPermission(\"staff.remove\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/security/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"security.view\")",
+      "requireStaffPermission(\"security.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/sensitive-approvals/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH"
+    ],
+    "auth": [
+      "hasPlatformPermission(user.id, \"wallet.adjust\")",
+      "hasPlatformPermission(user.id, \"payments.refund\")",
+      "hasPlatformPermission(user.id, \"staff.permission.edit\")",
+      "hasPlatformPermission(user.id, \"staff.role.manage\")",
+      "hasPlatformPermission(user.id, \"features.edit\")",
+      "requireStaffPermission(\"approvals.decide\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/teams/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"staff.view\")",
+      "requireStaffPermission(\"staff.team.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/temporary/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"staff.view\")",
+      "requireStaffPermission(\"staff.permission.edit\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/stats/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "auth": [
+      "getSession()"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/support/availability/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": []
+  },
+  {
+    "file": "src/app/api/admin/support/route.ts",
+    "methods": [
+      "GET",
+      "PATCH"
+    ],
+    "auth": [
+      "requireStaffPermission(\"support.ticket.view\")",
+      "hasPlatformPermission(auth.user.id, \"support.view_payment_context\")",
+      "hasPlatformPermission(auth.user.id, \"wallet.view\")",
+      "hasPlatformPermission(auth.user.id, \"payments.view\")",
+      "hasPlatformPermission(auth.user.id, \"wallet.adjust\")",
+      "hasPlatformPermission(auth.user.id, \"support.ticket.assign\")",
+      "hasPlatformPermission(auth.user.id, \"support.ticket.resolve\")",
+      "hasPlatformPermission(auth.user.id, \"support.ticket.reopen\")",
+      "hasPlatformPermission(auth.user.id, \"support.ticket.reply\")",
+      "hasPlatformPermission(auth.user.id, \"support.ticket.internal_note\")",
+      "hasPlatformPermission(auth.user.id, \"support.ticket.escalate\")",
+      "hasPlatformPermission(escalateToStaffId, requiredCapability)"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/support/saved-views/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "DELETE"
+    ],
+    "auth": []
+  },
+  {
+    "file": "src/app/api/admin/support/sla-policy/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "PUT"
+    ],
+    "auth": [
+      "requireStaffPermission(\"support.ticket.view\")",
+      "requireStaffPermission(\"support.ticket.assign\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/support/student-context/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "auth": [
+      "getSession()",
+      "requireStaffPermission(\"support.ticket.view\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/tags/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.view\")",
+      "requireStaffPermission(\"courses.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/tags/[id]/route.ts",
+    "methods": [
+      "PUT",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffPermission(\"courses.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/tracks/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": []
+  },
+  {
+    "file": "src/app/api/admin/tracks/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PUT",
+      "DELETE"
+    ],
+    "auth": []
+  },
+  {
+    "file": "src/app/api/admin/trial-reviews/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"users.view\", \"student.view\"])",
+      "requireStaffAnyPermission([\"users.manage\", \"users.approve\"])"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/users/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"users.view\", \"student.view\"])",
+      "requireStaffPermission(\"users.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/users/[id]/courses/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"student.view\", \"users.view\"])",
+      "requireStaffPermission(\"subscriptions.grant\")",
+      "requireStaffPermission(\"subscriptions.manage\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/users/[id]/membership/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"student.membership.edit\", \"subscriptions.manage\"])"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/users/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PATCH",
+      "DELETE"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"users.view\", \"student.view\"])",
+      "hasPlatformPermission(admin.id, \"users.sessions.view\")",
+      "hasPlatformPermission(admin.id, \"users.sessions.revoke\")",
+      "hasPlatformPermission(admin.id, \"student.region.view\")",
+      "hasPlatformPermission(admin.id, \"student.region.manage\")",
+      "requireStaffAnyPermission([\n    \"users.manage\",\n    \"users.approve\",\n    \"users.reject\",\n    \"users.suspend\",\n    \"users.reactivate\",\n    \"users.sessions.revoke\",\n    \"users.reset_password\",\n    \"student.region.manage\",\n  ])",
+      "hasPlatformPermission(admin.id, \"users.approve\")",
+      "hasPlatformPermission(admin.id, \"users.reactivate\")",
+      "hasPlatformPermission(admin.id, \"users.suspend\")",
+      "hasPlatformPermission(admin.id, \"users.reject\")",
+      "hasPlatformPermission(admin.id, \"users.reset_password\")",
+      "requireStaffPermission(\"users.delete\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/users/[id]/wallet/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffPermission(\"wallet.view\")",
+      "requireStaffPermission(\"wallet.adjust\")"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/videos/bunny/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "auth": [
+      "requireStaffAnyPermission([\"content.view\", \"courses.lecture.manage\", \"courses.view\"])",
+      "requireStaffPermission(\"courses.lecture.manage\")"
+    ]
+  }
+]

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission, assertCanManageStaff } from "@/lib/permissions/service";
+import { assertCanManageStaff } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 import {
   OWNER_ONLY_PERMISSIONS,
   BRANCH_CEILINGS,
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.view");
+    const auth = await requireStaffCapability40("staff.roles.view");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -91,7 +92,7 @@ export async function GET(req: Request) {
  */
 export async function POST(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.role.manage");
+    const auth = await requireStaffCapability40("staff.roles.ceilings.edit");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -234,7 +235,7 @@ export async function POST(req: Request) {
  */
 export async function PATCH(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.role.manage");
+    const auth = await requireStaffCapability40("staff.roles.ceilings.edit");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }

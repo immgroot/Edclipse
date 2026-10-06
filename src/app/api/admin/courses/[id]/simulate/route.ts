@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { simulateCourseAccess } from "@/lib/admin/readiness-validator";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffPermission("courses.view");
+  const auth = await requireStaffCapability40("content.courses.view");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

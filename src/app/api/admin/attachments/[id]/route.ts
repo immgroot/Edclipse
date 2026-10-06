@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { getSafeAttachmentPath } from "@/lib/storage";
 import { promises as fsPromises } from "fs";
 
@@ -10,7 +10,7 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffPermission("courses.lecture.manage");
+  const auth = await requireStaffCapability40("content.curriculum.attachments.delete");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

@@ -256,6 +256,33 @@ export function redactAuditMetadata(meta: any): any {
   return meta;
 }
 
+const TECHNICAL_METADATA_REGEX = /^(ip|ipAddress|clientIp|remoteIp|userAgent|headers|browserFamily|osFamily|fingerprint|traceId|host|referer)$/i;
+
+export function redactTechnicalMetadata(meta: any): any {
+  if (meta === null || meta === undefined) return meta;
+  if (typeof meta === "string") {
+    try {
+      const parsed = JSON.parse(meta);
+      return redactTechnicalMetadata(parsed);
+    } catch {
+      return meta;
+    }
+  }
+  if (Array.isArray(meta)) return meta.map(redactTechnicalMetadata);
+  if (typeof meta === "object") {
+    const copy: Record<string, any> = {};
+    for (const [k, v] of Object.entries(meta)) {
+      if (TECHNICAL_METADATA_REGEX.test(k)) {
+        copy[k] = "[TECHNICAL_METADATA_RESTRICTED]";
+      } else {
+        copy[k] = redactTechnicalMetadata(v);
+      }
+    }
+    return copy;
+  }
+  return meta;
+}
+
 export interface RawAuditEvent {
   id: string;
   action: string;

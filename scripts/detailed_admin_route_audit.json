@@ -1,0 +1,917 @@
+[
+  {
+    "file": "src/app/api/admin/access-matrix/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "membership.access_matrix.view",
+      "membership.access_matrix.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/attachments/[id]/route.ts",
+    "methods": [
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.lecture.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/audit/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/command-palette/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/courses/reorder/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.structure.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/courses/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.view",
+      "courses.create"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/courses/[id]/readiness/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.view"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/courses/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PUT",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.view",
+      "courses.publish",
+      "courses.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/courses/[id]/simulate/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.view"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/courses/[id]/tags/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.view"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/diagnostics/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/faq/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "faq.view",
+      "faq.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/faq/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PATCH",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "faq.view",
+      "faq.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/features/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "features.view",
+      "features.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/health/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "settings.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/homepage/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "homepage.view",
+      "homepage.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/lectures/reorder/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.lecture.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/lectures/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.lecture.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/lectures/[id]/attachments/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.view",
+      "courses.lecture.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/lectures/[id]/route.ts",
+    "methods": [
+      "PUT",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.lecture.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/loyalty/adjust/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/loyalty/settings/route.ts",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "settings.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/membership-comparison/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/mfa/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/offers/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "subscriptions.view",
+      "subscriptions.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/offers/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PUT",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "subscriptions.view",
+      "subscriptions.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/owner-claim/complete/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/owner-claim/mfa-init/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/owner-claim/start/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/owner-claim/status/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/payments/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "payments.view",
+      "payments.verify"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/payments/[id]/bin/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "payments.void"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/payments/[id]/reject/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "payments.reject"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/payments/[id]/restore/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/payments/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PUT",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "payments.view",
+      "payments.verify",
+      "payments.void"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/payments/[id]/verify/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "payments.verify"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/payments/[id]/void/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "payments.void"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/progress/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/refunds/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "payments.view",
+      "payments.refund"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/rewards/redemptions/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/rewards/redemptions/[id]/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "subscriptions.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/rewards/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "settings.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/rewards/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PUT",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "settings.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/sections/reorder/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.structure.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/sections/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.structure.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/sections/[id]/route.ts",
+    "methods": [
+      "PUT",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.structure.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/settings/route.ts",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "settings.view",
+      "settings.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/branches/route.ts",
+    "methods": [
+      "GET",
+      "PATCH"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "staff.view"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/break-glass/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/staff/delegations/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/staff/invite/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "DELETE",
+      "PATCH"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "staff.view",
+      "staff.invite"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/permissions/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "staff.view",
+      "staff.role.manage",
+      "staff.permission.edit"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/requests/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "approvals.decide"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/roles/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "staff.view",
+      "staff.role.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/route.ts",
+    "methods": [
+      "GET",
+      "PATCH",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "staff.view",
+      "security.view",
+      "staff.permission.edit",
+      "staff.suspend",
+      "staff.restore",
+      "staff.role.manage",
+      "staff.remove"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/security/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "security.view",
+      "security.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/sensitive-approvals/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "wallet.adjust",
+      "payments.refund",
+      "staff.permission.edit",
+      "staff.role.manage",
+      "features.edit",
+      "approvals.decide"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/teams/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "staff.view",
+      "staff.team.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/staff/temporary/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "DELETE",
+      "PATCH"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "staff.view",
+      "staff.permission.edit"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/stats/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/support/availability/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/support/route.ts",
+    "methods": [
+      "GET",
+      "PATCH"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "support.ticket.view",
+      "support.view_payment_context",
+      "wallet.view",
+      "payments.view",
+      "wallet.adjust",
+      "support.ticket.assign",
+      "support.ticket.resolve",
+      "support.ticket.reopen",
+      "support.ticket.reply",
+      "support.ticket.internal_note",
+      "support.ticket.escalate"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/support/saved-views/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/support/sla-policy/route.ts",
+    "methods": [
+      "GET",
+      "PUT",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "support.ticket.view",
+      "support.ticket.assign"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/support/student-context/route.ts",
+    "methods": [
+      "GET"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "support.ticket.view"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/tags/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.view",
+      "courses.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/tags/[id]/route.ts",
+    "methods": [
+      "PUT",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/tracks/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/tracks/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PUT",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/trial-reviews/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/users/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "users.directory.data.pii",
+      "users.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/users/[id]/courses/route.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "DELETE",
+      "PATCH"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "subscriptions.grant",
+      "subscriptions.manage"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/users/[id]/membership/route.ts",
+    "methods": [
+      "POST"
+    ],
+    "has40": false,
+    "has34": false,
+    "permsChecked": []
+  },
+  {
+    "file": "src/app/api/admin/users/[id]/route.ts",
+    "methods": [
+      "GET",
+      "PATCH",
+      "DELETE"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "users.delete"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/users/[id]/wallet/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "wallet.view",
+      "wallet.adjust"
+    ]
+  },
+  {
+    "file": "src/app/api/admin/videos/bunny/route.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "has40": false,
+    "has34": true,
+    "permsChecked": [
+      "courses.lecture.manage"
+    ]
+  }
+]

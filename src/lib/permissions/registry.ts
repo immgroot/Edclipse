@@ -1532,3 +1532,11 @@ export function searchPermissions(query: string): PermissionDefinition[] {
       p.module.toLowerCase().includes(q)
   );
 }
+
+// ============================================================================
+// STAFF & PERMISSIONS 4.0 CAPABILITY FOUNDATION EXPORTS
+// ============================================================================
+export * from "./capability-registry-4-0";
+export * from "./legacy-mapping-4-0";
+export * from "./effective-4-0";
+export * from "./shadow-evaluator-4-0";

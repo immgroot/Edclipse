@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission, requireSuperAdmin } from "@/lib/permissions/service";
+import { requireSuperAdmin } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { BRANCH_CEILINGS, OWNER_ONLY_PERMISSIONS } from "@/lib/permissions/registry";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.view");
+    const auth = await requireStaffCapability40("staff.roles.ceilings.view");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }

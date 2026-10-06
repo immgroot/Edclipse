@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission, isTruePlatformOwner } from "@/lib/permissions/service";
+import { isTruePlatformOwner } from "@/lib/permissions/service";
+import { requireStaffCapability40, requireStaffAnyCapability40 } from "@/lib/permissions/service-4-0";
 import { generateInvitationToken } from "@/lib/permissions/invitations";
 import { getInvitationUrl } from "@/lib/app-url";
 import { sendStaffInvitationEmail } from "@/lib/email";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.view");
+    const auth = await requireStaffAnyCapability40(["staff.roster.view", "staff.roster.invite"]);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -129,7 +130,7 @@ export async function GET(req: Request) {
  */
 export async function POST(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.invite");
+    const auth = await requireStaffCapability40("staff.roster.invite");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -254,7 +255,7 @@ export async function POST(req: Request) {
  */
 export async function DELETE(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.invite");
+    const auth = await requireStaffCapability40("staff.roster.invite");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -315,7 +316,7 @@ export async function DELETE(req: Request) {
  */
 export async function PATCH(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.invite");
+    const auth = await requireStaffCapability40("staff.roster.invite");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }

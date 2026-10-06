@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createAuditLog } from "@/lib/auth-server";
-import { requireStaffAnyPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40, hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -10,12 +10,13 @@ export const dynamic = "force-dynamic";
  * Fetches users pending security verification for trial access.
  */
 export async function GET() {
-  const auth = await requireStaffAnyPermission(["users.view", "student.view"]);
+  const auth = await requireStaffCapability40("security.trials.view");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
+    const canViewSignals = await hasStaffCapability40(auth.user.id, "security.trials.signals.view");
     const reviewUsers = await prisma.user.findMany({
       where: {
         OR: [
@@ -67,7 +68,13 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
-      users: reviewUsers,
+      users: canViewSignals
+        ? reviewUsers
+        : reviewUsers.map((u) => ({
+            ...u,
+            sessions: [],
+            trustedDevices: [],
+          })),
     });
   } catch (err: any) {
     console.error("GET /api/admin/trial-reviews error:", err);
@@ -80,16 +87,17 @@ export async function GET() {
  * Resolves a trial review decision: APPROVE, BLOCK, or RESET.
  */
 export async function POST(req: Request) {
-  const auth = await requireStaffAnyPermission(["users.manage", "users.approve"]);
-  if (!auth.authorized) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
-
   try {
     const { userId, action, reason } = await req.json();
 
     if (!userId || !action) {
       return NextResponse.json({ error: "userId and action are required." }, { status: 400 });
+    }
+
+    const requiredCap = action === "APPROVE" ? "security.trials.approve" : "security.trials.suspend";
+    const auth = await requireStaffCapability40(requiredCap);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
     const targetUser = await prisma.user.findUnique({

@@ -16,11 +16,9 @@ import { getLoginUrl } from "@/lib/app-url";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 import { formatMoney } from "@/lib/payments/regional";
 import {
-  hasPlatformPermission,
   isTruePlatformOwner,
-  requireStaffPermission,
-  requireStaffAnyPermission,
 } from "@/lib/permissions/service";
+import { checkUserCapability40, requireStaffCapability40, requireStaffAnyCapability40, maskEmail } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +26,7 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffAnyPermission(["users.view", "student.view"]);
+  const auth = await requireStaffAnyCapability40(["users.detail.overview.view", "users.detail.enter", "users.directory.view"]);
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -97,12 +95,44 @@ export async function GET(
   delete (targetUser as any).mfaPendingSecret;
   delete (targetUser as any).mfaRecoveryCodes;
 
-  // Field-level permission gating for security/session metadata
-  const canViewSessions = await hasPlatformPermission(admin.id, "users.sessions.view");
+  // 4.0 Capability-Aware Server-Side Sensitive Data Redaction
+  const [
+    canViewWallet,
+    canViewFinancial,
+    canViewSecurity,
+    canViewLoyalty,
+    canViewPii,
+    canViewCourses,
+    canViewMembership,
+    canViewRegionCap,
+  ] = await Promise.all([
+    checkUserCapability40(admin.id, "users.detail.wallet.view"),
+    checkUserCapability40(admin.id, "users.detail.financial.view"),
+    checkUserCapability40(admin.id, "users.detail.security.view"),
+    checkUserCapability40(admin.id, "users.detail.loyalty.view"),
+    checkUserCapability40(admin.id, "users.directory.data.pii"),
+    checkUserCapability40(admin.id, "users.detail.courses.view"),
+    checkUserCapability40(admin.id, "users.detail.membership.view"),
+    checkUserCapability40(admin.id, "users.detail.region.view"),
+  ]);
 
-  const canManageSecurity = await hasPlatformPermission(admin.id, "users.sessions.revoke");
+  if (!canViewPii.allowed) {
+    targetUser.email = maskEmail(targetUser.email) as any;
+  }
 
-  const sanitizedSessions = canViewSessions
+  const sanitizedWalletTransactions = canViewWallet.allowed ? targetUser.walletTransactions : [];
+  const sanitizedWalletEras = canViewWallet.allowed ? targetUser.walletEras : [];
+  const sanitizedWalletBalanceMinor = canViewWallet.allowed ? targetUser.walletBalanceMinor : null;
+  const sanitizedWalletCurrency = canViewWallet.allowed ? targetUser.walletCurrency : null;
+
+  const sanitizedPayments = canViewFinancial.allowed ? targetUser.payments : [];
+  const sanitizedLoyaltyTransactions = canViewLoyalty.allowed ? targetUser.loyaltyTransactions : [];
+
+  // Field-level capability gating for security/session metadata
+  const canViewSessions = (await checkUserCapability40(admin.id, "users.detail.security.view")).allowed;
+  const canManageSecurity = (await checkUserCapability40(admin.id, "users.detail.security.sessions_revoke")).allowed;
+
+  const sanitizedSessions = canViewSecurity.allowed && canViewSessions
     ? targetUser.sessions.map((s) => ({
         id: s.id,
         browserFamily: s.browserFamily,
@@ -114,9 +144,7 @@ export async function GET(
       }))
     : [];
 
-  const canViewRegion =
-    (await hasPlatformPermission(admin.id, "student.region.view")) ||
-    (await hasPlatformPermission(admin.id, "student.region.manage"));
+  const canViewRegion = canViewRegionCap.allowed;
 
   if (!canViewRegion) {
     targetUser.pricingRegion = undefined as any;
@@ -222,15 +250,20 @@ export async function GET(
   return NextResponse.json({
     user: {
       ...targetUser,
+      walletBalanceMinor: sanitizedWalletBalanceMinor,
+      walletCurrency: sanitizedWalletCurrency,
+      walletTransactions: sanitizedWalletTransactions,
+      walletEras: sanitizedWalletEras,
+      payments: sanitizedPayments,
+      loyaltyTransactions: sanitizedLoyaltyTransactions,
       sessions: sanitizedSessions,
       accessTier,
       hasActiveMembership,
       trial: trialData,
       planName,
-      enrollments: enrichedEnrollments,
-      subscriptionPeriods: targetUser.subscriptionPeriods,
-      loyaltyTransactions: targetUser.loyaltyTransactions,
-      activeSubscription: subData?.activeSubscription || null,
+      enrollments: canViewCourses.allowed ? enrichedEnrollments : [],
+      subscriptionPeriods: canViewMembership.allowed ? targetUser.subscriptionPeriods : [],
+      activeSubscription: canViewMembership.allowed ? (subData?.activeSubscription || null) : null,
       freeCourseAllowance: totalAllowance,
       freeCoursesUsed: freeUsed,
       freeCoursesRemaining: freeRemaining,
@@ -248,15 +281,16 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffAnyPermission([
-    "users.manage",
-    "users.approve",
-    "users.reject",
-    "users.suspend",
-    "users.reactivate",
-    "users.sessions.revoke",
-    "users.reset_password",
-    "student.region.manage",
+  const auth = await requireStaffAnyCapability40([
+    "users.detail.overview.edit_bio",
+    "users.directory.approve",
+    "users.directory.suspend",
+    "users.directory.reactivate",
+    "users.detail.security.sessions_revoke",
+    "users.detail.security.password_reset",
+    "users.detail.region.manage",
+    "users.detail.courses.grant_manual",
+    "security.trials.approve",
   ]);
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -310,34 +344,34 @@ export async function PATCH(
     }
 
     if (status === "ACTIVE" && (user.status === "PENDING" || user.status === "UNVERIFIED")) {
-      const canApprove = await hasPlatformPermission(admin.id, "users.approve");
+      const canApprove = (await checkUserCapability40(admin.id, "users.directory.approve")).allowed;
       if (!canApprove) {
         return NextResponse.json(
-          { error: "Access denied. You lack required permission: users.approve." },
+          { error: "Access denied. You lack required capability: users.directory.approve." },
           { status: 403 }
         );
       }
     } else if (status === "ACTIVE" && (user.status === "SUSPENDED" || user.status === "REJECTED")) {
-      const canReactivate = await hasPlatformPermission(admin.id, "users.reactivate");
+      const canReactivate = (await checkUserCapability40(admin.id, "users.directory.reactivate")).allowed;
       if (!canReactivate) {
         return NextResponse.json(
-          { error: "Access denied. You lack required permission: users.reactivate." },
+          { error: "Access denied. You lack required capability: users.directory.reactivate." },
           { status: 403 }
         );
       }
     } else if (status === "SUSPENDED") {
-      const canSuspend = await hasPlatformPermission(admin.id, "users.suspend");
+      const canSuspend = (await checkUserCapability40(admin.id, "users.directory.suspend")).allowed || (await checkUserCapability40(admin.id, "users.detail.security.suspend")).allowed;
       if (!canSuspend) {
         return NextResponse.json(
-          { error: "Access denied. You lack required permission: users.suspend." },
+          { error: "Access denied. You lack required capability: users.directory.suspend." },
           { status: 403 }
         );
       }
     } else if (status === "REJECTED") {
-      const canReject = await hasPlatformPermission(admin.id, "users.reject");
+      const canReject = (await checkUserCapability40(admin.id, "users.directory.suspend")).allowed || (await checkUserCapability40(admin.id, "users.directory.approve")).allowed;
       if (!canReject) {
         return NextResponse.json(
-          { error: "Access denied. You lack required permission: users.reject." },
+          { error: "Access denied. You lack required capability to reject account." },
           { status: 403 }
         );
       }
@@ -448,10 +482,10 @@ export async function PATCH(
 
   // 2. Session Revocation / Force Logout
   if (forceLogout || body.revokeSessionId) {
-    const canRevokeSessions = await hasPlatformPermission(admin.id, "users.sessions.revoke");
+    const canRevokeSessions = (await checkUserCapability40(admin.id, "users.detail.security.sessions_revoke")).allowed;
     if (!canRevokeSessions) {
       return NextResponse.json(
-        { error: "Access denied. You lack required permission: users.sessions.revoke." },
+        { error: "Access denied. You lack required capability: users.detail.security.sessions_revoke." },
         { status: 403 }
       );
     }
@@ -487,10 +521,10 @@ export async function PATCH(
 
   // Password Reset Permission Check
   if (resetPassword) {
-    const canReset = await hasPlatformPermission(admin.id, "users.reset_password");
+    const canReset = (await checkUserCapability40(admin.id, "users.detail.security.password_reset")).allowed;
     if (!canReset) {
       return NextResponse.json(
-        { error: "Access denied. You lack required permission: users.reset_password." },
+        { error: "Access denied. You lack required capability: users.detail.security.password_reset." },
         { status: 403 }
       );
     }
@@ -654,10 +688,10 @@ export async function PATCH(
 
   // 6. Pricing Region Update (strictly PK, IN, or GLOBAL)
   if (pricingRegion !== undefined) {
-    const canManageRegion = await hasPlatformPermission(admin.id, "student.region.manage");
+    const canManageRegion = (await checkUserCapability40(admin.id, "users.detail.region.manage")).allowed;
     if (!canManageRegion) {
       return NextResponse.json(
-        { error: "Access denied. You lack required permission: student.region.manage." },
+        { error: "Access denied. You lack required capability: users.detail.region.manage." },
         { status: 403 }
       );
     }
@@ -935,8 +969,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // 1. Authenticate admin with users.delete capability
-    const auth = await requireStaffPermission("users.delete");
+    // 1. Authenticate admin with users.directory.delete capability
+    const auth = await requireStaffCapability40("users.directory.delete");
     if (!auth.authorized) {
       return NextResponse.json(
         { error: auth.error },

@@ -1,55 +1,69 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { isPlatformStaffRole } from "@/lib/types";
-import { getEffectivePermissions } from "@/lib/permissions/service";
-import { ADMIN_NAV_REGISTRY, isNavItemAuthorized } from "@/lib/permissions/navigation";
+import { requireStaffAnyCapability40, maskEmail } from "@/lib/permissions/service-4-0";
+import { evaluateAllEffectiveCapabilities40 } from "@/lib/permissions/effective-4-0";
+import { ADMIN_NAV_REGISTRY, evaluateNavItem40 } from "@/lib/permissions/navigation";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await getSession();
-    const userId = session?.userId;
-    if (!session || !userId || !isPlatformStaffRole(session.role)) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
+    // 1. Authoritative 4.0 Capability Guard
+    const guard = await requireStaffAnyCapability40([
+      "console.dashboard.enter",
+      "support.desk.enter",
+      "users.directory.enter",
+      "content.courses.enter",
+      "commerce.payments.enter",
+      "staff.roster.enter",
+      "security.audit.enter",
+      "system.health.enter",
+    ]);
+
+    if (!guard.authorized || !guard.context) {
+      return NextResponse.json({ error: guard.error }, { status: guard.status });
     }
 
-    const effective = await getEffectivePermissions(userId);
-    const hasPerm = (p?: string) => {
-      if (!p) return true;
-      if (effective.isSuperAdmin) return true;
-      return Boolean(effective.permissions[p]);
-    };
+    const ep40 = evaluateAllEffectiveCapabilities40(guard.context);
+
+    const canViewTickets = Boolean(ep40.capabilities["support.ticket.view"]);
+    const canViewStudents = Boolean(ep40.capabilities["users.directory.view"]);
+    const canViewCourses = Boolean(ep40.capabilities["content.courses.view"]);
+    const canViewPii = Boolean(ep40.capabilities["users.directory.data.pii"]);
 
     const q = (req.nextUrl.searchParams.get("q") || "").trim();
     const cleanQ = q.replace(/^#+/, "").trim();
 
-    // 1. Navigation items (Unified with ADMIN_NAV_REGISTRY, omitting HIDDEN)
-    const permittedNav = ADMIN_NAV_REGISTRY.filter((item) => isNavItemAuthorized(item, effective));
-    const matchedNav = q
-      ? permittedNav
-          .filter((item) =>
-            item.label.toLowerCase().includes(q.toLowerCase()) ||
-            item.href.toLowerCase().includes(q.toLowerCase()) ||
-            (item.description && item.description.toLowerCase().includes(q.toLowerCase()))
-          )
-          .map((item) => ({
-            id: item.id,
-            title: item.label,
-            category: item.section,
-            href: item.href,
-          }))
-      : permittedNav.slice(0, 8).map((item) => ({
-          id: item.id,
-          title: item.label,
-          category: item.section,
-          href: item.href,
-        }));
+    // 2. Navigation Commands (Unified with ADMIN_NAV_REGISTRY, omitting HIDDEN, marking LOCKED)
+    const evaluatedNav = ADMIN_NAV_REGISTRY.map((item) => {
+      const evaluated = evaluateNavItem40(item, ep40);
+      return {
+        item,
+        status: evaluated.status,
+        lockReason: evaluated.lockReason,
+      };
+    }).filter((res) => res.status !== "HIDDEN");
 
-    // 2. Tickets (if permitted)
+    const matchedNav = (q
+      ? evaluatedNav.filter((res) =>
+          res.item.label.toLowerCase().includes(q.toLowerCase()) ||
+          res.item.href.toLowerCase().includes(q.toLowerCase()) ||
+          (res.item.description && res.item.description.toLowerCase().includes(q.toLowerCase()))
+        )
+      : evaluatedNav.slice(0, 10)
+    ).map((res) => ({
+      id: res.item.id,
+      title: res.item.label,
+      category: res.item.section,
+      href: res.item.href,
+      isLocked: res.status === "LOCKED",
+      lockReason: res.lockReason,
+      capability: res.item.requiredCapability,
+    }));
+
+    // 3. Tickets (if permitted)
     let tickets: any[] = [];
-    if ((hasPerm("support.ticket.view") || hasPerm("support.view")) && cleanQ) {
+    if (canViewTickets && cleanQ) {
       const dbTickets = await prisma.supportConversation.findMany({
         where: {
           OR: [
@@ -70,16 +84,17 @@ export async function GET(req: NextRequest) {
         id: t.id,
         ref: `#${t.id.slice(-6).toUpperCase()}`,
         title: t.subject,
-        student: t.user.name || t.user.email,
+        student: t.user.name || (canViewPii ? t.user.email : maskEmail(t.user.email)),
         status: t.status,
         priority: t.priority,
         href: `/admin/support?id=${t.id}`,
+        isLocked: false,
       }));
     }
 
-    // 3. Students (if permitted)
+    // 4. Students (if permitted)
     let students: any[] = [];
-    if ((hasPerm("users.view") || hasPerm("student.view")) && q && q.length >= 2) {
+    if (canViewStudents && q && q.length >= 2) {
       const dbStudents = await prisma.user.findMany({
         where: {
           role: "STUDENT",
@@ -102,16 +117,17 @@ export async function GET(req: NextRequest) {
       students = dbStudents.map((s) => ({
         id: s.id,
         title: s.name || "Student",
-        subtitle: s.email,
+        subtitle: canViewPii ? s.email : maskEmail(s.email),
         region: s.pricingRegion,
         status: s.status,
         href: `/admin/users/${s.id}`,
+        isLocked: false,
       }));
     }
 
-    // 4. Courses (if permitted)
+    // 5. Courses (if permitted)
     let courses: any[] = [];
-    if (hasPerm("courses.view") && q && q.length >= 2) {
+    if (canViewCourses && q && q.length >= 2) {
       const dbCourses = await prisma.course.findMany({
         where: {
           OR: [
@@ -134,6 +150,7 @@ export async function GET(req: NextRequest) {
         title: c.title,
         subtitle: c.status,
         href: `/admin/courses`,
+        isLocked: false,
       }));
     }
 

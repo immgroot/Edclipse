@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { createAuditLog } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
@@ -9,16 +9,20 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffPermission("subscriptions.manage");
-  if (!auth.authorized) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
-
   const { id } = await params;
 
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { action, adminNotes } = body;
+
+    const requiredCap = action === "FULFILL"
+      ? "commerce.loyalty.redemptions.fulfill"
+      : "commerce.loyalty.redemptions.reject";
+
+    const auth = await requireStaffCapability40(requiredCap);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
 
     const redemption = await prisma.rewardRedemption.findUnique({
       where: { id },

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.view");
+    const auth = await requireStaffCapability40("staff.teams.view");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -84,7 +84,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.team.manage");
+    const auth = await requireStaffCapability40("staff.teams.create");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -157,13 +157,16 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.team.manage");
+    const body = await req.json().catch(() => ({}));
+    const { teamId, action, name, description, leadUserId, targetUserId, isPrimary } = body;
+
+    const requiredCapability = (action === "ADD_MEMBER" || action === "REMOVE_MEMBER")
+      ? "staff.teams.members.manage"
+      : "staff.teams.edit";
+    const auth = await requireStaffCapability40(requiredCapability);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
-
-    const body = await req.json().catch(() => ({}));
-    const { teamId, action, name, description, leadUserId, targetUserId, isPrimary } = body;
 
     if (!teamId) {
       return NextResponse.json({ error: "teamId is required" }, { status: 400 });
@@ -409,7 +412,7 @@ export async function PATCH(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const auth = await requireStaffPermission("staff.team.manage");
+    const auth = await requireStaffCapability40("staff.teams.delete");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAuditLog } from "@/lib/auth-server";
-import { requireStaffAnyPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { prisma } from "@/lib/db";
 import {
   getCustomComparisonRows,
@@ -12,7 +12,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const auth = await requireStaffAnyPermission(["membership.tiers.view", "membership.tiers.manage"]);
+  const auth = await requireStaffCapability40("commerce.tiers.view");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -42,7 +42,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireStaffAnyPermission(["membership.tiers.manage"]);
+  const auth = await requireStaffCapability40("commerce.tiers.benefits.manage");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

@@ -41,6 +41,7 @@ import { formatCountryName } from "@/lib/geoip-format";
 import { formatMoney } from "@/lib/payments/regional";
 import { formatTrialDuration } from "@/lib/site-settings";
 import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
+import { LockedControl, LockedButton, LockedTab } from "@/components/admin/LockedControl";
 
 interface EnrollmentItem {
   id: string;
@@ -1031,58 +1032,64 @@ export default function AdminUserDetailPage() {
         <div className="flex flex-wrap items-center gap-2">
           {user.status === "PENDING" && (
             <>
-              <button
+              <LockedButton
+                capability="users.application.review"
                 onClick={() => handleStatusChange("ACTIVE", "Application approved by administrator")}
                 className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Approve Account</span>
-              </button>
-              <button
+              </LockedButton>
+              <LockedButton
+                capability="users.application.review"
                 onClick={() => setIsRejectModalOpen(true)}
                 className="px-3 py-2 bg-white dark:bg-zinc-900 hover:bg-rose-50 text-zinc-700 dark:text-zinc-300 hover:text-rose-600 dark:hover:text-rose-400 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-medium transition-colors cursor-pointer"
               >
                 Reject Application
-              </button>
+              </LockedButton>
             </>
           )}
 
           {user.status === "REJECTED" && (
-            <button
+            <LockedButton
+              capability="users.application.review"
               onClick={() => handleStatusChange("ACTIVE", "Account re-approved by administrator")}
               className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>Re-Approve Account</span>
-            </button>
+            </LockedButton>
           )}
 
           {user.status === "ACTIVE" && (
-            <button
+            <LockedButton
+              capability="users.account.suspend"
               onClick={() => setIsSuspendModalOpen(true)}
               className="px-3 py-2 bg-white dark:bg-zinc-900 hover:bg-rose-50 text-zinc-700 dark:text-zinc-300 hover:text-rose-600 dark:hover:text-rose-400 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-medium transition-colors cursor-pointer"
             >
               Suspend Account
-            </button>
+            </LockedButton>
           )}
 
           {user.status === "SUSPENDED" && (
-            <button
+            <LockedButton
+              capability="users.account.suspend"
               onClick={() => handleStatusChange("ACTIVE", "Account suspension lifted by administrator")}
               className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
             >
               Reactivate Account
-            </button>
+            </LockedButton>
           )}
 
-          <button
+          <LockedButton
+            capability="users.sessions.revoke"
             onClick={handleForceLogout}
             className="px-3 py-2 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
             title="Invalidate student's active login token immediately"
           >
             <LogOut className="w-3.5 h-3.5 text-amber-500" />
             <span>Force Logout (v{user.sessionVersion})</span>
-          </button>
+          </LockedButton>
         </div>
       </div>
 
@@ -1145,37 +1152,33 @@ export default function AdminUserDetailPage() {
         </div>
       )}
 
-      {/* 7 Clean Structured Tabs Navigation */}
+      {/* 8 Clean Structured Tabs Navigation */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-zinc-200 dark:border-zinc-800">
         {[
-          { key: "OVERVIEW", label: "Overview", icon: User },
-          { key: "ACCESS_MEMBERSHIP", label: "Access & Membership", icon: Layers },
-          { key: "PURCHASES_WALLET", label: "Purchases & Wallet", icon: Wallet },
-          { key: "COURSES_ENTITLEMENTS", label: "Courses & Entitlements", icon: BookOpen },
-          { key: "REGION_PRICING", label: "Region & Pricing", icon: Globe },
-          { key: "SECURITY", label: "Security & Sessions", icon: Shield },
-          { key: "ADMIN_ACTIONS", label: "Admin Actions", icon: ShieldAlert },
-          { key: "DIAGNOSTICS", label: "Diagnostic Tools", icon: Sparkles },
+          { key: "OVERVIEW", label: "Overview", icon: User, capability: "users.detail.overview.view" },
+          { key: "ACCESS_MEMBERSHIP", label: "Access & Membership", icon: Layers, capability: "users.detail.membership.view" },
+          { key: "PURCHASES_WALLET", label: "Purchases & Wallet", icon: Wallet, capability: "users.detail.wallet.view" },
+          { key: "COURSES_ENTITLEMENTS", label: "Courses & Entitlements", icon: BookOpen, capability: "users.detail.courses.view" },
+          { key: "REGION_PRICING", label: "Region & Pricing", icon: Globe, capability: "users.detail.region.view" },
+          { key: "SECURITY", label: "Security & Sessions", icon: Shield, capability: "users.detail.security.view" },
+          { key: "ADMIN_ACTIONS", label: "Admin Actions", icon: ShieldAlert, capability: "users.detail.admin_actions.view" },
+          { key: "DIAGNOSTICS", label: "Diagnostic Tools", icon: Sparkles, capability: "system.diagnostics.view" },
         ].map((tab) => {
-          const Icon = tab.icon;
           const isActive = activeTab === tab.key;
           return (
-            <button
+            <LockedTab
               key={tab.key}
-              onClick={() => {
-                setActiveTab(tab.key as UserAdminTab);
-                const tabSlug = tab.key.toLowerCase().replace(/_/g, "-");
+              value={tab.key}
+              label={tab.label}
+              icon={tab.icon}
+              capability={tab.capability}
+              active={isActive}
+              onSelect={(val) => {
+                setActiveTab(val as UserAdminTab);
+                const tabSlug = val.toLowerCase().replace(/_/g, "-");
                 router.replace(`/admin/users/${userId}?tab=${tabSlug}`, { scroll: false });
               }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                isActive
-                  ? "bg-amber-500 text-zinc-950 shadow-xs"
-                  : "bg-white hover:bg-zinc-100 text-zinc-600 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-800"
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{tab.label}</span>
-            </button>
+            />
           );
         })}
       </div>
@@ -1368,14 +1371,15 @@ export default function AdminUserDetailPage() {
                           </option>
                         ))}
                       </select>
-                      <button
+                      <LockedButton
+                        capability="users.detail.membership.assign"
                         type="button"
                         onClick={() => handleMembershipAction("ASSIGN_TIER", { tierId: selectedTierId })}
                         disabled={isUpdatingMembership || !selectedTierId}
                         className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
                       >
                         Assign Tier
-                      </button>
+                      </LockedButton>
                     </div>
                   </div>
                 )}
@@ -1394,14 +1398,15 @@ export default function AdminUserDetailPage() {
                       onChange={(e) => setExtendDaysInput(Number(e.target.value))}
                       className="w-24 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-mono"
                     />
-                    <button
+                    <LockedButton
+                      capability="users.detail.membership.extend"
                       type="button"
                       onClick={() => handleMembershipAction("EXTEND", { days: extendDaysInput })}
                       disabled={isUpdatingMembership}
                       className="px-4 py-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-zinc-950 font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
                     >
                       + Extend Days
-                    </button>
+                    </LockedButton>
                   </div>
                 </div>
 
@@ -1417,37 +1422,40 @@ export default function AdminUserDetailPage() {
                       onChange={(e) => setCustomExpiryDate(e.target.value)}
                       className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 text-xs font-mono"
                     />
-                    <button
+                    <LockedButton
+                      capability="users.detail.membership.set_expiry"
                       type="button"
                       onClick={() => handleMembershipAction("SET_DATE", { customDate: customExpiryDate })}
                       disabled={isUpdatingMembership || !customExpiryDate}
                       className="px-3.5 py-2 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-white font-semibold text-xs rounded-xl transition-colors cursor-pointer"
                     >
                       Set Date
-                    </button>
+                    </LockedButton>
                   </div>
                 </div>
 
                 {/* 4. Lifetime & Revocation */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-                  <button
+                  <LockedButton
+                    capability="users.detail.membership.grant_lifetime"
                     type="button"
                     onClick={() => handleMembershipAction("TOGGLE_UNLIMITED", { unlimited: !isUnlimited })}
                     disabled={isUpdatingMembership}
                     className="px-3.5 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-semibold text-xs rounded-xl transition-colors cursor-pointer"
                   >
                     {isUnlimited ? "Revoke Unlimited" : "Grant Lifetime Unlimited"}
-                  </button>
+                  </LockedButton>
 
                   {!isFreeTier && (
-                    <button
+                    <LockedButton
+                      capability="users.detail.membership.expire_now"
                       type="button"
                       onClick={() => handleMembershipAction("EXPIRE")}
                       disabled={isUpdatingMembership}
                       className="px-3.5 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 font-semibold text-xs rounded-xl transition-colors cursor-pointer disabled:opacity-50"
                     >
                       Expire Membership Now
-                    </button>
+                    </LockedButton>
                   )}
                 </div>
               </div>

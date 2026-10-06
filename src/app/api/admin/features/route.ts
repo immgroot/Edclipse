@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 import {
   ensureDefaultFeatures,
   setFeatureGlobal,
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const auth = await requireStaffPermission("features.view");
+    const auth = await requireStaffCapability40("system.features.view");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -56,13 +56,20 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const auth = await requireStaffPermission("features.manage");
+    const body = await req.json().catch(() => ({}));
+    const { action, key, enabled, killActive, reason, userId, overrideEnabled } = body;
+
+    const requiredCap =
+      action === "KILL_SWITCH"
+        ? "system.features.kill_switch"
+        : action === "SET_USER_OVERRIDE"
+        ? "system.features.canary_cohorts.manage"
+        : "system.features.toggle";
+
+    const auth = await requireStaffCapability40(requiredCap);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
-
-    const body = await req.json().catch(() => ({}));
-    const { action, key, enabled, killActive, reason, userId, overrideEnabled } = body;
 
     if (!key) {
       return NextResponse.json({ error: "Feature key is required" }, { status: 400 });

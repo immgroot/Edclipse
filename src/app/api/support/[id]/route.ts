@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActiveUser } from "@/lib/auth-server";
 import { isPlatformStaffRole } from "@/lib/types";
-import { hasPlatformPermission } from "@/lib/permissions/service";
+import { hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { syncTicketAttachmentsPurgeSchedule } from "@/lib/support-attachments";
 import {
   sendStudentTicketReplyNotificationEmail,
@@ -76,16 +76,17 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
 
     if (!isAuthor && isPlatformStaffRole(user.role)) {
       isAuthorizedStaff =
-        (await hasPlatformPermission(user.id, "support.view")) ||
-        (await hasPlatformPermission(user.id, "support.resolve"));
+        (await hasStaffCapability40(user.id, "support.ticket.view")) ||
+        (await hasStaffCapability40(user.id, "support.desk.queue.view"));
     }
 
     if (!isAuthor && !isAuthorizedStaff) {
       return NextResponse.json({ error: "Access denied to this ticket" }, { status: 403 });
     }
 
-    // Filter messages: If requester is student (!isAuthorizedStaff), exclude internal notes!
-    const visibleMessages = isAuthorizedStaff
+    // Filter messages: exclude internal notes unless staff possesses support.ticket.internal_notes.view!
+    const canViewInternalNotes = isAuthorizedStaff && (await hasStaffCapability40(user.id, "support.ticket.internal_notes.view"));
+    const visibleMessages = canViewInternalNotes
       ? conversation.messages
       : conversation.messages.filter((m) => !m.isInternalNote);
 
@@ -184,7 +185,7 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
     let isAuthorizedStaff = false;
 
     if (!isAuthor && isPlatformStaffRole(user.role)) {
-      isAuthorizedStaff = await hasPlatformPermission(user.id, "support.reply");
+      isAuthorizedStaff = await hasStaffCapability40(user.id, "support.ticket.reply");
     }
 
     if (!isAuthor && !isAuthorizedStaff) {
@@ -194,11 +195,20 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
     const body = await req.json().catch(() => ({}));
     const { content, attachmentIds, isInternalNote = false, statusUpdate } = body;
 
-    if (isInternalNote && !isAuthorizedStaff) {
-      return NextResponse.json(
-        { error: "Only platform staff may create internal notes" },
-        { status: 403 }
-      );
+    if (isInternalNote) {
+      if (!isAuthorizedStaff) {
+        return NextResponse.json(
+          { error: "Only platform staff may create internal notes" },
+          { status: 403 }
+        );
+      }
+      const canPostInternal = await hasStaffCapability40(user.id, "support.ticket.internal_notes.post");
+      if (!canPostInternal) {
+        return NextResponse.json(
+          { error: "Access denied. Missing capability: support.ticket.internal_notes.post" },
+          { status: 403 }
+        );
+      }
     }
 
     if ((!content || typeof content !== "string" || !content.trim()) && (!Array.isArray(attachmentIds) || attachmentIds.length === 0)) {
@@ -215,7 +225,7 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
 
     if (effectiveIsInternal) {
       // Internal note does NOT change status unless explicitly requested by authorized staff
-      if (statusUpdate && (await hasPlatformPermission(user.id, "support.resolve"))) {
+      if (statusUpdate && (await hasStaffCapability40(user.id, "support.ticket.status.change"))) {
         targetStatus = statusUpdate;
         if (targetStatus === "RESOLVED" || targetStatus === "CLOSED") {
           resolvedAt = new Date();
@@ -223,7 +233,7 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
         }
       }
     } else {
-      if (statusUpdate && isAuthorizedStaff && (await hasPlatformPermission(user.id, "support.resolve"))) {
+      if (statusUpdate && isAuthorizedStaff && (await hasStaffCapability40(user.id, "support.ticket.status.change"))) {
         targetStatus = statusUpdate;
       } else {
         targetStatus = isAuthor

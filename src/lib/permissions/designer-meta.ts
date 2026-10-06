@@ -14,6 +14,11 @@ import {
   getDependentPermissions,
 } from "./registry";
 import { ADMIN_NAV_REGISTRY, AdminNavItem } from "./navigation";
+import {
+  CAPABILITY_REGISTRY_4_0,
+  CAPABILITY_MAP_4_0,
+  PERMANENT_INVARIANTS,
+} from "./capability-registry-4-0";
 
 export interface DesignerActionMeta {
   permissionId: string;
@@ -24,6 +29,9 @@ export interface DesignerActionMeta {
   isOwnerOnly?: boolean;
   contextScope?: string; // Contextual distinction, e.g., "Inside Support Ticket" vs "Global Directory"
   category: string;
+  dangerWarning?: string;
+  route?: string;
+  apiEndpoints?: string[];
 }
 
 export interface DesignerFeatureGroupMeta {
@@ -1650,4 +1658,176 @@ export function explainEffectiveAccess(
     reason: `Active and permitted via ${rawSource}.`,
     isOwnerOnly,
   };
+}
+
+/**
+ * ============================================================================
+ * EDCLIPSE STAFF & PERMISSIONS 4.0 — CANONICAL DESIGNER SECTIONS (DYNAMIC)
+ * ============================================================================
+ */
+export function buildDesignerSections40(): DesignerSectionMeta[] {
+  const canonicalSections: Array<{
+    id: string;
+    title: string;
+    iconName: string;
+    description: string;
+  }> = [
+    {
+      id: "overview",
+      title: "Overview",
+      iconName: "LayoutDashboard",
+      description: "Operational pulse, telemetry, and learner progress analytics",
+    },
+    {
+      id: "learning_content",
+      title: "Learning Content",
+      iconName: "BookOpen",
+      description: "Course curriculum, video streaming, attachments, and student FAQ",
+    },
+    {
+      id: "commerce_billing",
+      title: "Commerce & Billing",
+      iconName: "CreditCard",
+      description: "Payment verification, subscription tiers, access matrix, and loyalty rewards",
+    },
+    {
+      id: "users_staff",
+      title: "Users & Staff",
+      iconName: "Users",
+      description: "Student accounts, User 360, staff hierarchy, delegations, and branch administration",
+    },
+    {
+      id: "support",
+      title: "Support",
+      iconName: "LifeBuoy",
+      description: "Customer support tickets, triage queues, SLA enforcement, and student drawer",
+    },
+    {
+      id: "audit_security",
+      title: "Audit & Security",
+      iconName: "ShieldAlert",
+      description: "Forensic audit logging, session security, and free trial fraud reviews",
+    },
+    {
+      id: "system",
+      title: "System",
+      iconName: "Settings",
+      description: "Platform health status, system configuration, feature flags, and video CDN",
+    },
+  ];
+
+  const sections: DesignerSectionMeta[] = [];
+
+  for (const sDef of canonicalSections) {
+    const secCaps = CAPABILITY_REGISTRY_4_0.filter((c) => c.section === sDef.title);
+    const pagesInSec = Array.from(new Set(secCaps.map((c) => c.page)));
+
+    const pages: DesignerPageMeta[] = [];
+
+    for (const pageTitle of pagesInSec) {
+      const pageCaps = secCaps.filter((c) => c.page === pageTitle);
+      const entryCap = pageCaps.find((c) => c.type === "ENTRY");
+
+      const navItem = ADMIN_NAV_REGISTRY.find(
+        (n) =>
+          n.label === pageTitle ||
+          (entryCap && n.requiredCapability === entryCap.id) ||
+          n.href.includes(pageTitle.toLowerCase().replace(/[^a-z0-9]/g, ""))
+      );
+
+      const pageId = navItem?.id || `nav-${pageTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+      const pageRoute = navItem?.href || (entryCap?.routes?.[0] || "/admin");
+      const iconName = navItem?.iconName || sDef.iconName;
+      const description = navItem?.description || entryCap?.description || `${pageTitle} administrative area`;
+      const visibilityPolicy = navItem?.visibilityPolicy || (entryCap?.presentationPolicy === "HIDDEN" ? "HIDE" : "LOCK");
+
+      const entryAndViews = pageCaps.filter(
+        (c) => c.type === "ENTRY" || (c.type === "VIEW" && (!c.parent || c.parent === entryCap?.id))
+      );
+
+      const featureGroups: DesignerFeatureGroupMeta[] = [];
+
+      if (entryAndViews.length > 0) {
+        featureGroups.push({
+          id: `${pageId}-access`,
+          title: "Page Access & Primary Views",
+          description: "Module entry gates, main overview, and primary navigation.",
+          actions: entryAndViews.map((c) => ({
+            permissionId: c.id,
+            label: c.name,
+            description: c.description,
+            sensitivity: c.sensitivity === "HIGH_RISK" ? "CRITICAL" : c.sensitivity === "SENSITIVE" ? "SENSITIVE" : "NORMAL",
+            dependencies: c.dependencies,
+            isOwnerOnly: c.sensitivity === "OWNER_ONLY" || PERMANENT_INVARIANTS.has(c.id),
+            category: c.type,
+            dangerWarning: c.dangerWarning,
+            route: c.routes?.[0],
+            apiEndpoints: c.apiEndpoints,
+          })),
+        });
+      }
+
+      const remainingCaps = pageCaps.filter((c) => !entryAndViews.includes(c));
+      const parentGroups = new Map<string, typeof remainingCaps>();
+
+      for (const cap of remainingCaps) {
+        let parentKey = cap.parent || "General Controls";
+        const parentCap = CAPABILITY_MAP_4_0.get(parentKey);
+        const groupTitle = parentCap ? parentCap.name : (cap.type === "DATA" ? "Data Visibility & Fields" : "Operational Actions");
+
+        if (!parentGroups.has(groupTitle)) {
+          parentGroups.set(groupTitle, []);
+        }
+        parentGroups.get(groupTitle)!.push(cap);
+      }
+
+      for (const [groupTitle, gCaps] of parentGroups.entries()) {
+        featureGroups.push({
+          id: `${pageId}-${groupTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+          title: groupTitle,
+          actions: gCaps.map((c) => ({
+            permissionId: c.id,
+            label: c.name,
+            description: c.description,
+            sensitivity: c.sensitivity === "HIGH_RISK" ? "CRITICAL" : c.sensitivity === "SENSITIVE" ? "SENSITIVE" : "NORMAL",
+            dependencies: c.dependencies,
+            isOwnerOnly: c.sensitivity === "OWNER_ONLY" || PERMANENT_INVARIANTS.has(c.id),
+            category: c.type,
+            dangerWarning: c.dangerWarning,
+            route: c.routes?.[0],
+            apiEndpoints: c.apiEndpoints,
+          })),
+        });
+      }
+
+      pages.push({
+        id: pageId,
+        title: pageTitle,
+        route: pageRoute,
+        section: sDef.title,
+        iconName,
+        description,
+        pageAccessPermission: entryCap?.id,
+        founderOnly: entryCap?.sensitivity === "OWNER_ONLY",
+        visibilityPolicy: visibilityPolicy as "HIDE" | "LOCK",
+        featureGroups,
+      });
+    }
+
+    sections.push({
+      id: sDef.id,
+      title: sDef.title,
+      iconName: sDef.iconName,
+      description: sDef.description,
+      pages,
+    });
+  }
+
+  return sections;
+}
+
+export const DESIGNER_SECTIONS_4_0: DesignerSectionMeta[] = buildDesignerSections40();
+
+export function getAllDesignerPages40(): DesignerPageMeta[] {
+  return DESIGNER_SECTIONS_4_0.flatMap((sec) => sec.pages);
 }

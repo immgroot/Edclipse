@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { isPlatformStaffRole } from "@/lib/types";
 import { prisma } from "@/lib/db";
 import { createAuditLog } from "@/lib/auth-server";
-import { requireStaffPermission } from "@/lib/permissions/service";
+import {
+  requireStaffCapability40,
+  requireStaffAnyCapability40,
+  hasStaffCapability40,
+} from "@/lib/permissions/service-4-0";
 import {
   getAuthoritativeHomepageConfig,
   saveAuthoritativeHomepageConfig,
@@ -27,7 +31,7 @@ export const dynamic = "force-dynamic";
  * Fetches draft config, published config, version history, templates, active tiers, published courses, and diagnostics.
  */
 export async function GET() {
-  const auth = await requireStaffPermission("homepage.view");
+  const auth = await requireStaffCapability40("content.homepage.view");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -94,7 +98,12 @@ export async function GET() {
  * Handles draft saving, live publishing, version restores, template management, and health validation.
  */
 export async function POST(req: Request) {
-  const auth = await requireStaffPermission("homepage.manage");
+  const auth = await requireStaffAnyCapability40([
+    "content.homepage.view",
+    "content.homepage.hero.edit",
+    "content.homepage.rows.manage",
+    "content.homepage.publish",
+  ]);
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -102,6 +111,31 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const action = body.action;
+
+    if (action === "VALIDATE") {
+      const configToValidate = body.config || (await getAuthoritativeDraftBuilderConfig());
+      const validation = await validateHomepageConfig(configToValidate);
+      return NextResponse.json({ success: true, validation });
+    }
+
+    if (action === "PUBLISH" || action === "RESTORE_VERSION") {
+      const canPublish = await hasStaffCapability40(auth.user.id, "content.homepage.publish");
+      if (!canPublish) {
+        return NextResponse.json(
+          { error: "Access denied. You lack required capability: content.homepage.publish." },
+          { status: 403 }
+        );
+      }
+    } else {
+      const canManageRows = await hasStaffCapability40(auth.user.id, "content.homepage.rows.manage");
+      const canEditHero = await hasStaffCapability40(auth.user.id, "content.homepage.hero.edit");
+      if (!canManageRows && !canEditHero) {
+        return NextResponse.json(
+          { error: "Access denied. You lack required capability: content.homepage.rows.manage or content.homepage.hero.edit." },
+          { status: 403 }
+        );
+      }
+    }
 
     // 1. SAVE DRAFT
     if (action === "SAVE_DRAFT") {

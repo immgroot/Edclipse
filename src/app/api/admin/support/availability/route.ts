@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAuthenticatedUser } from "@/lib/auth-server";
+import { requireStaffAnyCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
-    const { user, error } = await requireAuthenticatedUser();
-    if (!user || error) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireStaffAnyCapability40(["support.desk.queue.view", "support.ticket.view"]);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    const user = auth.user;
 
     const availability = await prisma.staffAvailability.findUnique({
       where: { userId: user.id },
@@ -40,10 +41,11 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const { user, error } = await requireAuthenticatedUser();
-    if (!user || error) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireStaffAnyCapability40(["support.desk.queue.view", "support.ticket.view"]);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    const user = auth.user;
 
     const body = await req.json().catch(() => ({}));
     const { status, statusNote } = body;

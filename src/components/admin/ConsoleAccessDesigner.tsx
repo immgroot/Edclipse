@@ -37,23 +37,28 @@ import {
   Compass,
 } from "lucide-react";
 import {
-  DESIGNER_SECTIONS,
+  DESIGNER_SECTIONS_4_0,
+  getAllDesignerPages40,
   DesignerSectionMeta,
   DesignerPageMeta,
   DesignerFeatureGroupMeta,
   DesignerActionMeta,
-  getAllDesignerPages,
-  explainEffectiveAccess,
-  EffectiveExplanation,
 } from "@/lib/permissions/designer-meta";
 import {
   StaffRoleCode3,
   ROLE_METADATA_3_0,
-  getAllPrerequisites,
-  getDependentPermissions,
   OWNER_ONLY_PERMISSIONS,
 } from "@/lib/permissions/registry";
-import { ADMIN_NAV_REGISTRY, isNavItemAuthorized } from "@/lib/permissions/navigation";
+import { ADMIN_NAV_REGISTRY, evaluateNavItem40 } from "@/lib/permissions/navigation";
+import {
+  evaluateAllEffectiveCapabilities40,
+  getAllPrerequisites40,
+  getDependentCapabilities40,
+  UserContext40,
+  CapabilityExplanation,
+} from "@/lib/permissions/effective-4-0";
+import { useAdminPermissions } from "./AdminPermissionsContext";
+import { CAPABILITY_MAP_4_0, PERMANENT_INVARIANTS } from "@/lib/permissions/capability-registry-4-0";
 
 // Icon mapping helper
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -139,10 +144,20 @@ export function ConsoleAccessDesigner({
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Dependency auto-enable prompt modal
+  const { startPreview } = useAdminPermissions();
+  const [simulationNotice, setSimulationNotice] = useState<string | null>(null);
+
+  // Dependency auto-enable prompt modal (when enabling a capability missing prerequisites)
   const [prereqNotice, setPrereqNotice] = useState<{
     targetPermLabel: string;
     missingLabels: string[];
+    onConfirm: () => void;
+  } | null>(null);
+
+  // Dependency auto-disable prompt modal (when disabling a capability with active dependents)
+  const [depNotice, setDepNotice] = useState<{
+    targetPermLabel: string;
+    affectedLabels: string[];
     onConfirm: () => void;
   } | null>(null);
 
@@ -183,55 +198,38 @@ export function ConsoleAccessDesigner({
     [branchCeiling]
   );
 
+  // User Context for Authoritative 4.0 Effective Access Engine
+  const userCtx: UserContext40 = useMemo(() => {
+    return {
+      userId: staffMember?.id || "designer-preview-user",
+      name: staffMember?.name,
+      email: staffMember?.email,
+      role: staffMember?.staffRole?.code || staffMember?.role || roleCode || "SUPPORT",
+      branchCode: staffMember?.staffBranch?.code || null,
+      isTrueOwner: roleCode === "FOUNDER" || staffMember?.role === "FOUNDER",
+      overrides: Object.fromEntries(draftStaffOverrides.entries()),
+      temporaryGrants: temporaryGrants.map((g) => ({
+        capabilityId: g.permission,
+        expiresAt: g.expiresAt,
+        reason: g.reason,
+      })),
+    };
+  }, [staffMember, roleCode, draftStaffOverrides, temporaryGrants]);
+
+  const effective40Result = useMemo(() => {
+    return evaluateAllEffectiveCapabilities40(userCtx, { includeExplanations: true });
+  }, [userCtx]);
+
   // Computed Effective Permissions in Staff Mode
   const computedStaffEffectiveSet = useMemo(() => {
     if (mode === "role") return draftRolePerms;
 
     const effective = new Set<string>();
-    const now = new Date();
-
-    // 1. Gather all candidates
-    const allCandidatePerms = new Set<string>();
-    roleDefaultsSet.forEach((p) => allCandidatePerms.add(p));
-    draftStaffOverrides.forEach((effect, p) => {
-      if (effect === "ALLOW") allCandidatePerms.add(p);
-    });
-    temporaryGrants.forEach((g) => {
-      if (new Date(g.expiresAt) > now) allCandidatePerms.add(g.permission);
-    });
-
-    // 2. Evaluate each candidate
-    for (const p of allCandidatePerms) {
-      if (OWNER_ONLY_PERMISSIONS.includes(p)) continue;
-      if (draftStaffOverrides.get(p) === "DENY") continue;
-
-      let granted = false;
-      if (draftStaffOverrides.get(p) === "ALLOW") granted = true;
-      else if (temporaryGrants.some((g) => g.permission === p && new Date(g.expiresAt) > now)) granted = true;
-      else if (roleDefaultsSet.has(p)) granted = true;
-
-      if (!granted) continue;
-      if (branchCeilingSet && !branchCeilingSet.has(p)) continue;
-
-      effective.add(p);
+    for (const [capId, isAllowed] of Object.entries(effective40Result.capabilities)) {
+      if (isAllowed) effective.add(capId);
     }
-
-    // 3. Resolve dependencies iteratively
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const p of Array.from(effective)) {
-        const prereqs = getAllPrerequisites(p);
-        const hasAll = prereqs.every((pr) => effective.has(pr));
-        if (!hasAll) {
-          effective.delete(p);
-          changed = true;
-        }
-      }
-    }
-
     return effective;
-  }, [mode, draftRolePerms, draftStaffOverrides, roleDefaultsSet, temporaryGrants, branchCeilingSet]);
+  }, [mode, draftRolePerms, effective40Result]);
 
   // ---------------------------------------------------------------------------
   // DIRTY / UNSAVED STATE COMPUTATION
@@ -284,11 +282,11 @@ export function ConsoleAccessDesigner({
     ? roleDiff.added.length + roleDiff.removed.length
     : staffDiff.length;
 
-  // Selected Page Meta
+  // Selected Page Meta from 4.0 Canonical Hierarchy
+  const allDesignerPages = useMemo(() => getAllDesignerPages40(), []);
   const currentPage = useMemo(() => {
-    const allPages = getAllDesignerPages();
-    return allPages.find((p) => p.id === selectedPageId) || allPages[0];
-  }, [selectedPageId]);
+    return allDesignerPages.find((p) => p.id === selectedPageId) || allDesignerPages[0];
+  }, [allDesignerPages, selectedPageId]);
 
   // ---------------------------------------------------------------------------
   // ACTION HANDLERS: ROLE MODE
@@ -299,33 +297,36 @@ export function ConsoleAccessDesigner({
     setDraftRolePerms((prev) => {
       const next = new Set(prev);
       if (next.has(permissionId)) {
-        // Disabling: check if other permissions depend on it
-        const dependents = getDependentPermissions(permissionId);
+        // Disabling: check if other capabilities depend on it
+        const dependents = getDependentCapabilities40(permissionId);
         const activeDependents = dependents.filter((d) => next.has(d));
         if (activeDependents.length > 0) {
-          // Also disable active dependents to maintain dependency integrity
-          activeDependents.forEach((d) => next.delete(d));
+          const capMap = CAPABILITY_MAP_4_0;
+          setDepNotice({
+            targetPermLabel: capMap.get(permissionId)?.name || permissionId,
+            affectedLabels: activeDependents.map((d) => capMap.get(d)?.name || d),
+            onConfirm: () => {
+              setDraftRolePerms((pSet) => {
+                const updated = new Set(pSet);
+                activeDependents.forEach((d) => updated.delete(d));
+                updated.delete(permissionId);
+                return updated;
+              });
+              setDepNotice(null);
+            },
+          });
+          return prev;
         }
         next.delete(permissionId);
       } else {
         // Enabling: check prerequisites
-        const prereqs = getAllPrerequisites(permissionId);
+        const prereqs = getAllPrerequisites40(permissionId);
         const missing = prereqs.filter((p) => !next.has(p));
         if (missing.length > 0) {
-          // Show notice about enabling prerequisites
-          const missingLabels = missing.map((p) => {
-            const def = getAllDesignerPages()
-              .flatMap((pg) => pg.featureGroups.flatMap((fg) => fg.actions))
-              .find((a) => a.permissionId === p);
-            return def?.label || p;
-          });
-          const targetLabel = getAllDesignerPages()
-            .flatMap((pg) => pg.featureGroups.flatMap((fg) => fg.actions))
-            .find((a) => a.permissionId === permissionId)?.label || permissionId;
-
+          const capMap = CAPABILITY_MAP_4_0;
           setPrereqNotice({
-            targetPermLabel: targetLabel,
-            missingLabels,
+            targetPermLabel: capMap.get(permissionId)?.name || permissionId,
+            missingLabels: missing.map((p) => capMap.get(p)?.name || p),
             onConfirm: () => {
               setDraftRolePerms((pSet) => {
                 const updated = new Set(pSet);
@@ -348,7 +349,12 @@ export function ConsoleAccessDesigner({
   // ACTION HANDLERS: STAFF MODE (Tri-State: DEFAULT | ALLOW | DENY)
   // ---------------------------------------------------------------------------
   const setStaffOverride = (permissionId: string, effect: "ALLOW" | "DENY" | "DEFAULT") => {
-    if (OWNER_ONLY_PERMISSIONS.includes(permissionId)) return;
+    if (PERMANENT_INVARIANTS.has(permissionId) || OWNER_ONLY_PERMISSIONS.includes(permissionId)) return;
+
+    if (effect === "ALLOW" && branchCeilingSet && !branchCeilingSet.has(permissionId)) {
+      setSaveError(`Cannot grant '${CAPABILITY_MAP_4_0.get(permissionId)?.name || permissionId}': Exceeds branch permission ceiling.`);
+      return;
+    }
 
     setDraftStaffOverrides((prev) => {
       const next = new Map(prev);
@@ -450,10 +456,10 @@ export function ConsoleAccessDesigner({
 
   // Filtered Sections for Search
   const searchFilteredSections = useMemo(() => {
-    if (!searchQuery.trim()) return DESIGNER_SECTIONS;
+    if (!searchQuery.trim()) return DESIGNER_SECTIONS_4_0;
     const q = searchQuery.toLowerCase().trim();
 
-    return DESIGNER_SECTIONS.map((sec) => {
+    return DESIGNER_SECTIONS_4_0.map((sec) => {
       const filteredPages = sec.pages.map((pg) => {
         const matchingGroups = pg.featureGroups.map((fg) => {
           const matchingActions = fg.actions.filter(
@@ -482,20 +488,9 @@ export function ConsoleAccessDesigner({
   const currentPageStatus = useMemo(() => {
     const navItem = ADMIN_NAV_REGISTRY.find((n) => n.id === currentPage.id);
     if (!navItem) return "AVAILABLE";
-
-    const simulatedEffective = {
-      isSuperAdmin: roleCode === "FOUNDER" || staffMember?.role === "FOUNDER",
-      isOwner: roleCode === "FOUNDER" || staffMember?.role === "FOUNDER",
-      permissions: Object.fromEntries(
-        Array.from(computedStaffEffectiveSet).map((p) => [p, true])
-      ),
-    };
-
-    if (isNavItemAuthorized(navItem, simulatedEffective as any)) {
-      return "AVAILABLE";
-    }
-    return navItem.visibilityPolicy === "LOCK" ? "LOCKED" : "HIDDEN";
-  }, [currentPage, roleCode, staffMember, computedStaffEffectiveSet]);
+    const evaluated = evaluateNavItem40(navItem, effective40Result);
+    return evaluated.status;
+  }, [currentPage, effective40Result]);
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-80px)] bg-zinc-950 text-zinc-100 animate-in fade-in duration-200">
@@ -860,10 +855,14 @@ export function ConsoleAccessDesigner({
                       const currentOverride = draftStaffOverrides.get(action.permissionId) || "DEFAULT";
                       const effectiveActive = computedStaffEffectiveSet.has(action.permissionId);
 
-                      // Prerequisite status
-                      const prereqs = getAllPrerequisites(action.permissionId);
+                      // Prerequisite status from 4.0 DAG
+                      const prereqs = getAllPrerequisites40(action.permissionId);
                       const missingPrereqs = prereqs.filter((p) => !computedStaffEffectiveSet.has(p));
                       const hasMissingPrereqs = missingPrereqs.length > 0;
+                      const isCeilingRestricted = Boolean(branchCeilingSet && !branchCeilingSet.has(action.permissionId));
+                      const hasActiveTemp = temporaryGrants.some(
+                        (g) => g.permission === action.permissionId && new Date(g.expiresAt) > new Date()
+                      );
 
                       return (
                         <div
@@ -890,6 +889,29 @@ export function ConsoleAccessDesigner({
                                 {action.sensitivity}
                               </span>
 
+                              {/* Personal DENY Precedence Badge */}
+                              {mode === "staff" && currentOverride === "DENY" && (
+                                <span className="text-[9px] font-mono uppercase font-bold px-1.5 py-0.2 rounded bg-rose-950/80 text-rose-300 border border-rose-700/60 shadow-xs">
+                                  Personal DENY (Precedence)
+                                </span>
+                              )}
+
+                              {/* Branch Ceiling Restricted Badge */}
+                              {isCeilingRestricted && (
+                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-950/80 text-amber-300 border border-amber-700/60 flex items-center gap-1 font-semibold">
+                                  <Shield className="w-2.5 h-2.5 text-amber-400" />
+                                  <span>Branch Ceiling Restricted</span>
+                                </span>
+                              )}
+
+                              {/* Temporary Active Grant Badge */}
+                              {hasActiveTemp && (
+                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-sky-950/80 text-sky-300 border border-sky-700/60 flex items-center gap-1 font-semibold">
+                                  <Clock className="w-2.5 h-2.5 text-sky-400" />
+                                  <span>Temporary Elevation</span>
+                                </span>
+                              )}
+
                               {/* Context Scope Tag if applicable */}
                               {action.contextScope && (
                                 <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-indigo-950/60 text-indigo-300 border border-indigo-800/40">
@@ -909,6 +931,14 @@ export function ConsoleAccessDesigner({
                             <p className="text-xs text-zinc-400 leading-relaxed">
                               {action.description}
                             </p>
+
+                            {/* Danger Warning Banner */}
+                            {action.dangerWarning && (
+                              <div className="mt-1 p-2 rounded-xl bg-rose-950/30 border border-rose-900/50 flex items-start gap-1.5 text-[11px] text-rose-300 font-mono">
+                                <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+                                <span>{action.dangerWarning}</span>
+                              </div>
+                            )}
 
                             <div className="flex flex-wrap items-center gap-3 text-[11px] pt-1">
                               {/* Technical Code */}
@@ -930,7 +960,7 @@ export function ConsoleAccessDesigner({
                                 onClick={() => setInspectingPermissionId(action.permissionId)}
                                 className="text-violet-400 hover:text-violet-300 font-medium text-[11px] underline cursor-pointer"
                               >
-                                Explain Access
+                                Explain Access (Trace)
                               </button>
                             </div>
                           </div>
@@ -982,12 +1012,16 @@ export function ConsoleAccessDesigner({
                                   {/* ALLOW Button */}
                                   <button
                                     type="button"
+                                    disabled={isCeilingRestricted}
                                     onClick={() => setStaffOverride(action.permissionId, "ALLOW")}
-                                    className={`px-2.5 py-1 rounded-lg text-xs font-mono transition cursor-pointer ${
-                                      currentOverride === "ALLOW"
-                                        ? "bg-emerald-600 text-white font-bold shadow-sm shadow-emerald-950"
-                                        : "text-zinc-500 hover:text-emerald-400"
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-mono transition ${
+                                      isCeilingRestricted
+                                        ? "opacity-40 cursor-not-allowed text-zinc-600"
+                                        : currentOverride === "ALLOW"
+                                        ? "bg-emerald-600 text-white font-bold shadow-sm shadow-emerald-950 cursor-pointer"
+                                        : "text-zinc-500 hover:text-emerald-400 cursor-pointer"
                                     }`}
+                                    title={isCeilingRestricted ? "Cannot grant: Exceeds branch permission ceiling" : undefined}
                                   >
                                     ALLOW
                                   </button>
@@ -1024,23 +1058,56 @@ export function ConsoleAccessDesigner({
       {/* -------------------------------------------------------------------- */}
       {activeTab === "preview" && (
         <div className="flex-1 p-4 sm:p-6 max-w-5xl mx-auto w-full space-y-6">
-          <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex items-start gap-3">
-            <Compass className="w-5 h-5 text-violet-400 shrink-0 mt-0.5" />
-            <div>
-              <h3 className="text-sm font-bold text-white">Console Navigation Experience Preview</h3>
-              <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
-                This preview renders exactly how the Admin Console sidebar appears to{" "}
-                <span className="font-semibold text-zinc-200">
-                  {mode === "role" ? `all ${roleName || roleCode} staff` : staffMember?.name || staffMember?.email}
-                </span>{" "}
-                under current effective permissions. Hidden pages are omitted; locked pages are disabled.
-              </p>
+          <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <Compass className="w-5 h-5 text-violet-400 shrink-0 mt-0.5" />
+              <div>
+                <h3 className="text-sm font-bold text-white">Console Navigation Experience Preview</h3>
+                <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+                  This preview renders exactly how the Admin Console sidebar appears to{" "}
+                  <span className="font-semibold text-zinc-200">
+                    {mode === "role" ? `all ${roleName || roleCode} staff` : staffMember?.name || staffMember?.email}
+                  </span>{" "}
+                  under current effective 4.0 permissions. Hidden pages are omitted; locked pages are rendered with a lock icon.
+                </p>
+              </div>
+            </div>
+            <div className="shrink-0 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  startPreview({
+                    role: mode === "role" ? roleCode : staffMember?.staffRole?.code || staffMember?.role || "SUPPORT",
+                    name: mode === "role" ? `${roleName || roleCode} Preview` : staffMember?.name || staffMember?.email || "Staff Member",
+                    capabilities: effective40Result.capabilities,
+                    presentations: effective40Result.presentations,
+                  });
+                  setSimulationNotice("Live simulation active in Admin Console. Click 'Exit Preview' on the top banner anytime to return.");
+                }}
+                className="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-violet-600/20 cursor-pointer"
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>Launch Live Simulation</span>
+              </button>
             </div>
           </div>
 
+          {simulationNotice && (
+            <div className="p-3 rounded-xl bg-violet-950/40 border border-violet-800 text-violet-300 text-xs flex items-center justify-between">
+              <span>{simulationNotice}</span>
+              <button
+                type="button"
+                onClick={() => setSimulationNotice(null)}
+                className="text-violet-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
           {/* Render All Navigation Sections in Preview */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {DESIGNER_SECTIONS.map((sec) => (
+            {DESIGNER_SECTIONS_4_0.map((sec) => (
               <div key={sec.id} className="p-4 rounded-2xl bg-zinc-900/40 border border-zinc-800 space-y-3">
                 <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
                   <div className="flex items-center gap-2 font-bold text-xs uppercase tracking-wider text-zinc-200">
@@ -1053,16 +1120,15 @@ export function ConsoleAccessDesigner({
                 <div className="space-y-2">
                   {sec.pages.map((pg) => {
                     const navItem = ADMIN_NAV_REGISTRY.find((n) => n.id === pg.id);
-                    const simulatedEffective = {
-                      isSuperAdmin: roleCode === "FOUNDER" || staffMember?.role === "FOUNDER",
-                      isOwner: roleCode === "FOUNDER" || staffMember?.role === "FOUNDER",
-                      permissions: Object.fromEntries(
-                        Array.from(computedStaffEffectiveSet).map((p) => [p, true])
-                      ),
-                    };
-
-                    const isAuth = navItem ? isNavItemAuthorized(navItem, simulatedEffective as any) : true;
-                    const status = isAuth ? "AVAILABLE" : navItem?.visibilityPolicy === "LOCK" ? "LOCKED" : "HIDDEN";
+                    const evaluated = navItem
+                      ? evaluateNavItem40(navItem, {
+                          isOwner: userCtx.isTrueOwner,
+                          isSuperAdmin: userCtx.isTrueOwner,
+                          capabilities: effective40Result.capabilities,
+                          presentations: effective40Result.presentations,
+                        })
+                      : { status: "AVAILABLE" as const, label: pg.title, visibilityPolicy: "LOCK" as const };
+                    const status = evaluated.status;
 
                     if (status === "HIDDEN") {
                       return (
@@ -1110,7 +1176,7 @@ export function ConsoleAccessDesigner({
                         {/* Capabilities preview */}
                         <div className="pt-2 border-t border-zinc-800/80 space-y-1 text-[11px]">
                           {pg.featureGroups.flatMap((fg) => fg.actions).slice(0, 4).map((a) => {
-                            const isAllowed = computedStaffEffectiveSet.has(a.permissionId);
+                            const isAllowed = Boolean(effective40Result.capabilities[a.permissionId]);
                             return (
                               <div
                                 key={a.permissionId}
@@ -1269,16 +1335,8 @@ export function ConsoleAccessDesigner({
             onClick={(e) => e.stopPropagation()}
           >
             {(() => {
-              const explanation = explainEffectiveAccess(inspectingPermissionId, {
-                roleCode: mode === "role" ? roleCode : staffMember?.staffRole?.code || staffMember?.role || "SUPPORT",
-                roleDefaults: roleDefaultsSet,
-                personalOverride: draftStaffOverrides.get(inspectingPermissionId) || "DEFAULT",
-                temporaryGrants,
-                branchCeiling: branchCeilingSet,
-                branchName: staffMember?.staffBranch?.name,
-                isSuperAdmin: roleCode === "FOUNDER" || staffMember?.role === "FOUNDER",
-                allEffectiveSet: computedStaffEffectiveSet,
-              });
+              const explanation = effective40Result.explanations?.[inspectingPermissionId];
+              if (!explanation) return null;
 
               return (
                 <>
@@ -1286,16 +1344,21 @@ export function ConsoleAccessDesigner({
                     <div className="flex items-center gap-2">
                       <ShieldCheck className="w-5 h-5 text-violet-400" />
                       <div>
-                        <h4 className="text-sm font-bold text-white">{explanation.label}</h4>
-                        <span className="text-[10px] font-mono text-zinc-500">
-                          {explanation.permissionId}
-                        </span>
+                        <h4 className="text-sm font-bold text-white">{explanation.capabilityName}</h4>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <span className="text-[10px] font-mono text-zinc-500">
+                            {explanation.capabilityId}
+                          </span>
+                          <span className="text-[10px] text-zinc-400">
+                            • {explanation.section} → {explanation.page}
+                          </span>
+                        </div>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setInspectingPermissionId(null)}
-                      className="text-zinc-500 hover:text-zinc-300 p-1"
+                      className="text-zinc-500 hover:text-zinc-300 p-1 cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -1306,53 +1369,55 @@ export function ConsoleAccessDesigner({
                       <div className="flex items-center justify-between">
                         <span className="text-zinc-400">Role Default:</span>
                         <span className="font-mono font-semibold">
-                          {explanation.roleDefault ? "ALLOW" : "DENY"}
+                          {explanation.adminTrace.roleDefault}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-zinc-400">Personal Override:</span>
                         <span
                           className={`font-mono font-semibold ${
-                            explanation.personalOverride === "ALLOW"
+                            explanation.adminTrace.individualOverride === "ALLOW"
                               ? "text-emerald-400"
-                              : explanation.personalOverride === "DENY"
+                              : explanation.adminTrace.individualOverride === "DENY"
                               ? "text-rose-400"
                               : "text-zinc-400"
                           }`}
                         >
-                          {explanation.personalOverride}
+                          {explanation.adminTrace.individualOverride}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-zinc-400">Temporary Permission:</span>
+                        <span className="text-zinc-400">Temporary Elevation:</span>
                         <span className="font-mono">
-                          {explanation.temporaryGrant?.active
-                            ? `Active (Expires ${new Date(explanation.temporaryGrant.expiresAt!).toLocaleDateString()})`
-                            : "None"}
+                          {explanation.adminTrace.temporaryActive ? "ACTIVE" : "NONE"}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-zinc-400">Prerequisites Status:</span>
                         <span
                           className={`font-mono font-semibold ${
-                            explanation.allPrerequisitesSatisfied
+                            explanation.adminTrace.dependencies.passed
                               ? "text-emerald-400"
                               : "text-amber-400"
                           }`}
                         >
-                          {explanation.allPrerequisitesSatisfied ? "SATISFIED" : "MISSING"}
+                          {explanation.adminTrace.dependencies.passed
+                            ? "SATISFIED"
+                            : `MISSING (${explanation.adminTrace.dependencies.missing.join(", ")})`}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-zinc-400">Branch Ceiling:</span>
                         <span
                           className={`font-mono font-semibold ${
-                            explanation.branchCeilingPermitted
-                              ? "text-emerald-400"
-                              : "text-rose-400"
+                            explanation.adminTrace.isCeilingRestricted
+                              ? "text-rose-400"
+                              : "text-emerald-400"
                           }`}
                         >
-                          {explanation.branchCeilingPermitted ? "PERMITTED" : "RESTRICTED"}
+                          {explanation.adminTrace.isCeilingRestricted
+                            ? "RESTRICTED (Capped by Branch)"
+                            : explanation.adminTrace.branchCeiling}
                         </span>
                       </div>
                     </div>
@@ -1360,20 +1425,20 @@ export function ConsoleAccessDesigner({
                     {/* Final Effective Access Banner */}
                     <div
                       className={`p-3.5 rounded-xl border flex items-center justify-between ${
-                        explanation.effectiveAccess
+                        explanation.allowed
                           ? "bg-emerald-950/40 border-emerald-800 text-emerald-200"
                           : "bg-zinc-900 border-zinc-800 text-zinc-300"
                       }`}
                     >
                       <div className="space-y-0.5">
                         <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
-                          Final Effective Access
+                          Final Effective Access ({explanation.presentation})
                         </span>
                         <span className="text-base font-bold font-mono">
-                          {explanation.effectiveAccess ? "ALLOWED" : "DENIED"}
+                          {explanation.allowed ? "ALLOWED" : "DENIED"}
                         </span>
                       </div>
-                      {explanation.effectiveAccess ? (
+                      {explanation.allowed ? (
                         <CheckCircle2 className="w-6 h-6 text-emerald-400" />
                       ) : (
                         <Lock className="w-6 h-6 text-zinc-500" />
@@ -1382,11 +1447,16 @@ export function ConsoleAccessDesigner({
 
                     {/* Plain-English Reason */}
                     <div className="p-3 bg-zinc-900/60 border border-zinc-800/80 rounded-xl space-y-1">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">
-                        Reason / Justification
-                      </span>
-                      <p className="text-xs text-zinc-300 leading-relaxed">
-                        {explanation.reason}
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                          Evaluation Code
+                        </span>
+                        <span className="text-[10px] font-mono text-violet-400">
+                          {explanation.reason}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-300 leading-relaxed pt-1">
+                        {explanation.explanation}
                       </p>
                     </div>
                   </div>
@@ -1453,6 +1523,58 @@ export function ConsoleAccessDesigner({
                 className="px-4 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold cursor-pointer"
               >
                 Enable Prerequisites
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* -------------------------------------------------------------------- */}
+      {/* 6B. MODAL: DEPENDENCY AUTO-DISABLE NOTICE */}
+      {/* -------------------------------------------------------------------- */}
+      {depNotice && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl p-5 space-y-4">
+            <div className="flex items-center gap-2.5 text-amber-400">
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              <h4 className="text-sm font-bold text-white">Active Dependent Capabilities</h4>
+            </div>
+
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              Disabling <span className="font-semibold text-white">"{depNotice.targetPermLabel}"</span>{" "}
+              will also disable the following capability(ies) that depend on it:
+            </p>
+
+            <ul className="p-3 bg-zinc-900 rounded-xl text-xs space-y-1 text-zinc-200 list-disc list-inside">
+              {depNotice.affectedLabels.map((lbl, idx) => (
+                <li key={idx} className="font-medium text-amber-300">
+                  {lbl}
+                </li>
+              ))}
+            </ul>
+
+            <p className="text-[11px] text-zinc-400">
+              Would you like to automatically disable this capability and its dependents?
+            </p>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setDepNotice(null)}
+                className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={depNotice.onConfirm}
+                className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
+              >
+                Disable All
               </button>
             </div>
           </div>
