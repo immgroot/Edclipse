@@ -7,7 +7,7 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffCapability40("commerce.payments.detail.view");
+  const auth = await requireStaffCapability40("commerce.payments.view");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -146,7 +146,7 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffCapability40("commerce.payments.archive_purge");
+  const auth = await requireStaffCapability40("commerce.payments.bin");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

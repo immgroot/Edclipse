@@ -42,7 +42,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireStaffCapability40("commerce.tiers.benefits.manage");
+  const auth = await requireStaffCapability40("commerce.tiers.comparison_matrix.edit");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

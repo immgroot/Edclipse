@@ -151,15 +151,6 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
 
   return (
     <>
-      {/* Simulation Banner when Previewing */}
-      {previewState.isPreview && (
-        <SimulationBanner
-          targetRole={previewState.previewRole}
-          targetStaffName={previewState.previewStaffName}
-          onExit={previewState.exitPreview}
-        />
-      )}
-
       {/* Mobile Top Header */}
       <div className="md:hidden flex items-center justify-between p-3.5 bg-zinc-950 border-b border-zinc-800 text-zinc-100 z-40">
         <Link href="/admin" className="flex items-center gap-2">

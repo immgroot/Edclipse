@@ -23,10 +23,12 @@ import {
   Clock,
   Laptop,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { Staff360Drawer } from "@/components/admin/Staff360Drawer";
 import { ConsoleAccessDesigner } from "@/components/admin/ConsoleAccessDesigner";
 import { ApprovalCenter } from "@/components/admin/ApprovalCenter";
 import { BreakGlassBanner } from "@/components/admin/BreakGlassBanner";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 import { FRIENDLY_PERMISSION_CATEGORIES } from "@/lib/permissions/friendly-sections";
 import {
   STAFF_ROLES_3_0,
@@ -38,6 +40,10 @@ import {
   getDependentPermissions,
   BRANCH_CEILINGS,
 } from "@/lib/permissions/registry";
+import {
+  ROLE_DEFAULT_CAPABILITIES_4_0,
+  BRANCH_CEILINGS_4_0,
+} from "@/lib/permissions/capability-registry-4-0";
 
 // -----------------------------------------------------------------------------
 // TYPES & DATA STRUCTURES
@@ -115,6 +121,9 @@ interface RoleApiRecord {
 }
 
 export default function PlatformTeamPage() {
+  const router = useRouter();
+  const { refreshPermissions } = useAdminPermissions();
+
   // Navigation Tabs: 3 Primary + optional Founder-only tab
   const [activeTab, setActiveTab] = useState<"staff" | "roles" | "invitations" | "advanced_security">("staff");
 
@@ -407,6 +416,7 @@ export default function PlatformTeamPage() {
           type: "BATCH_USER_OVERRIDES",
           userId: designerStaffMember.id,
           overrides: overrides.map((o) => ({
+            permissionKey: o.permissionKey,
             permission: o.permissionKey,
             effect: o.effect,
             reason: o.reason || "Updated via Console Access Designer",
@@ -417,6 +427,8 @@ export default function PlatformTeamPage() {
       if (!res.ok) throw new Error(data.error || "Failed to update personal overrides");
       setSuccessMsg(`Personal permissions for ${designerStaffMember.name || designerStaffMember.email} saved successfully.`);
       await fetchAllData();
+      refreshPermissions();
+      router.refresh();
     } catch (err: any) {
       setError(err.message);
       throw err;
@@ -440,6 +452,8 @@ export default function PlatformTeamPage() {
       if (!res.ok) throw new Error(data.error || "Failed to save role permissions");
       setSuccessMsg(`Capabilities for ${ROLE_METADATA_3_0[selectedRoleCode].name} updated successfully.`);
       await fetchAllData();
+      refreshPermissions();
+      router.refresh();
     } catch (err: any) {
       setError(err.message);
       throw err;
@@ -589,6 +603,7 @@ export default function PlatformTeamPage() {
             roleDefaults={
               rolesList.find((r) => r.code === (designerStaffMember.staffRole?.code || designerStaffMember.role))
                 ?.defaultPermissions ||
+              ROLE_DEFAULT_CAPABILITIES_4_0[designerStaffMember.staffRole?.code || designerStaffMember.role] ||
               DEFAULT_ROLE_PERMISSIONS_3_0[(designerStaffMember.staffRole?.code || designerStaffMember.role) as StaffRoleCode3] ||
               []
             }
@@ -604,7 +619,7 @@ export default function PlatformTeamPage() {
             })) || []}
             branchCeiling={
               designerStaffMember.staffBranch?.code
-                ? BRANCH_CEILINGS[designerStaffMember.staffBranch.code]
+                ? BRANCH_CEILINGS_4_0[designerStaffMember.staffBranch.code] || BRANCH_CEILINGS[designerStaffMember.staffBranch.code]
                 : undefined
             }
             onSaveStaff={handleSaveStaffDesignerOverrides}
@@ -996,6 +1011,7 @@ export default function PlatformTeamPage() {
                 roleName={ROLE_METADATA_3_0[selectedRoleCode]?.name}
                 initialRolePermissions={
                   rolesList.find((r) => r.code === selectedRoleCode)?.defaultPermissions ||
+                  ROLE_DEFAULT_CAPABILITIES_4_0[selectedRoleCode] ||
                   DEFAULT_ROLE_PERMISSIONS_3_0[selectedRoleCode] ||
                   []
                 }

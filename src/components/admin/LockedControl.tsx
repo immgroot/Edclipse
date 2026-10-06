@@ -130,7 +130,7 @@ export function LockedButton({
   type = "button",
   ...rest
 }: LockedButtonProps) {
-  const { hasCapability, getPresentation, explain } = useAdminPermissions();
+  const { hasCapability, getPresentation, explain, previewState } = useAdminPermissions();
 
   const isAllowed = capability ? hasCapability(capability) : !disabled;
   const presentation = capability ? getPresentation(capability) : "AVAILABLE";
@@ -173,10 +173,20 @@ export function LockedButton({
     );
   }
 
+  const handleSimulatedClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (previewState.isPreview) {
+      e.preventDefault();
+      e.stopPropagation();
+      alert("Console Simulation Active: Mutation actions are disabled in preview mode.");
+      return;
+    }
+    if (onClick) onClick(e);
+  };
+
   return (
     <button
       type={type}
-      onClick={onClick}
+      onClick={handleSimulatedClick}
       disabled={disabled}
       className={className}
       {...rest}
@@ -448,9 +458,9 @@ export function SimulationBanner({
   onExit: () => void;
 }) {
   return (
-    <div className="sticky top-0 z-50 w-full px-4 py-2 bg-gradient-to-r from-amber-950/95 via-amber-900/90 to-amber-950/95 border-b border-amber-600/40 text-amber-200 text-xs shadow-xl flex items-center justify-between backdrop-blur-md">
+    <div className="shrink-0 w-full px-4 py-1.5 bg-gradient-to-r from-amber-950 via-amber-900 to-amber-950 border-b border-amber-600/50 text-amber-200 text-xs shadow-md flex items-center justify-between z-50">
       <div className="flex items-center gap-2.5 truncate font-medium">
-        <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/30 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
+        <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/30 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300 shrink-0">
           SIMULATION MODE
         </span>
         <span className="truncate text-zinc-200">
@@ -459,8 +469,8 @@ export function SimulationBanner({
             {targetStaffName ? `${targetStaffName} (${targetRole || "Custom"})` : targetRole || "Preset Role"}
           </strong>
         </span>
-        <span className="hidden md:inline text-zinc-400 text-[11px]">
-          — No server mutations are executed as this person.
+        <span className="hidden md:inline text-zinc-400 text-[11px] shrink-0">
+          — Server mutations are blocked while previewing.
         </span>
       </div>
 

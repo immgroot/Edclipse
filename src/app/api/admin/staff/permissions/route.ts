@@ -18,6 +18,13 @@ import {
   STAFF_ROLES_3_0,
   BRANCH_CEILINGS,
 } from "@/lib/permissions/registry";
+import {
+  CAPABILITY_REGISTRY_4_0,
+  BRANCH_CEILINGS_4_0,
+  PERMANENT_INVARIANTS,
+} from "@/lib/permissions/capability-registry-4-0";
+import { loadUserContext40 } from "@/lib/permissions/service-4-0";
+import { evaluateAllEffectiveCapabilities40 } from "@/lib/permissions/effective-4-0";
 import { isSuperAdmin } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -285,32 +292,43 @@ export async function POST(req: Request) {
         );
       }
 
-      const validKeys = new Set(PERMISSION_REGISTRY.map((p) => p.id));
-      const disabledInvariants = new Set(DISABLED_INVARIANT_PERMISSIONS as readonly string[]);
+      const validKeys = new Set([
+        ...CAPABILITY_REGISTRY_4_0.map((c) => c.id),
+        ...PERMISSION_REGISTRY.map((p) => p.id),
+      ]);
+      const disabledInvariants = new Set([
+        ...Array.from(PERMANENT_INVARIANTS),
+        ...(DISABLED_INVARIANT_PERMISSIONS as readonly string[]),
+      ]);
       const ownerOnly = new Set(OWNER_ONLY_PERMISSIONS);
 
       // Deduplicate overrides, keeping the last instruction per permissionKey
       const deduplicatedMap = new Map<string, { permissionKey: string; effect: "ALLOW" | "DENY" | "DEFAULT"; reason?: string }>();
       for (const item of body.overrides) {
-        if (!item || typeof item.permissionKey !== "string") {
+        const permKey = typeof item?.permissionKey === "string" ? item.permissionKey : typeof item?.permission === "string" ? item.permission : "";
+        if (!permKey) {
           return NextResponse.json({ error: "Each override item must specify a valid permissionKey string." }, { status: 400 });
         }
         if (item.effect !== "ALLOW" && item.effect !== "DENY" && item.effect !== "DEFAULT") {
           return NextResponse.json(
-            { error: `Invalid effect '${item.effect}' for '${item.permissionKey}'. Must be ALLOW, DENY, or DEFAULT.` },
+            { error: `Invalid effect '${item.effect}' for '${permKey}'. Must be ALLOW, DENY, or DEFAULT.` },
             { status: 400 }
           );
         }
-        if (!validKeys.has(item.permissionKey)) {
-          return NextResponse.json({ error: `Unknown permission: '${item.permissionKey}'.` }, { status: 400 });
+        if (!validKeys.has(permKey)) {
+          return NextResponse.json({ error: `Unknown permission: '${permKey}'.` }, { status: 400 });
         }
-        if (ownerOnly.has(item.permissionKey) || disabledInvariants.has(item.permissionKey)) {
+        if (ownerOnly.has(permKey) || disabledInvariants.has(permKey)) {
           return NextResponse.json(
-            { error: `Protected Founder-only or invariant capability '${item.permissionKey}' cannot be granted or overridden.` },
+            { error: `Protected Founder-only or invariant capability '${permKey}' cannot be granted or overridden.` },
             { status: 403 }
           );
         }
-        deduplicatedMap.set(item.permissionKey, item);
+        deduplicatedMap.set(permKey, {
+          permissionKey: permKey,
+          effect: item.effect,
+          reason: item.reason,
+        });
       }
 
       const overridesList = Array.from(deduplicatedMap.values());
@@ -318,9 +336,16 @@ export async function POST(req: Request) {
       // Actor privilege escalation check: Actor cannot grant permissions they do not possess unless Founder
       const actorIsOwner = isSuperAdmin(auth.user.role);
       if (!actorIsOwner) {
-        const actorEff = await getEffectivePermissions(auth.user.id);
+        const [actorEff, actorCtx] = await Promise.all([
+          getEffectivePermissions(auth.user.id),
+          loadUserContext40(auth.user.id),
+        ]);
+        const actorEff40 = actorCtx ? evaluateAllEffectiveCapabilities40(actorCtx) : null;
+
         for (const item of overridesList) {
-          if (item.effect === "ALLOW" && !actorEff.permissions[item.permissionKey]) {
+          const has40 = Boolean(actorEff40?.capabilities[item.permissionKey]);
+          const has34 = Boolean(actorEff.permissions[item.permissionKey]);
+          if (item.effect === "ALLOW" && !has40 && !has34) {
             return NextResponse.json(
               { error: `Privilege escalation prevented: You cannot grant permission '${item.permissionKey}' because you do not hold it yourself.` },
               { status: 403 }
@@ -343,12 +368,12 @@ export async function POST(req: Request) {
       if (targetUser.staffBranch?.ceilingJson) {
         try {
           const parsed = JSON.parse(targetUser.staffBranch.ceilingJson);
-          targetCeiling = new Set(Array.isArray(parsed) ? parsed : BRANCH_CEILINGS[branchCode] || []);
+          targetCeiling = new Set(Array.isArray(parsed) ? parsed : BRANCH_CEILINGS_4_0[branchCode] || BRANCH_CEILINGS[branchCode] || []);
         } catch {
-          targetCeiling = new Set(BRANCH_CEILINGS[branchCode] || []);
+          targetCeiling = new Set(BRANCH_CEILINGS_4_0[branchCode] || BRANCH_CEILINGS[branchCode] || []);
         }
       } else {
-        targetCeiling = new Set(BRANCH_CEILINGS[branchCode] || []);
+        targetCeiling = new Set(BRANCH_CEILINGS_4_0[branchCode] || BRANCH_CEILINGS[branchCode] || []);
       }
 
       for (const item of overridesList) {

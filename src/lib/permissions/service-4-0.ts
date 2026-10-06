@@ -16,6 +16,7 @@
 
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { headers } from "next/headers";
 import { isPlatformStaffRole } from "@/lib/types";
 import { isTruePlatformOwner } from "./service";
 import {
@@ -46,7 +47,7 @@ export async function loadUserContext40(
       staffStatus: true,
       superAdminClaimedAt: true,
       staffBranchId: true,
-      staffBranch: { select: { code: true } },
+      staffBranch: { select: { code: true, ceilingJson: true } },
       staffRoleId: true,
       staffRole: { select: { code: true } },
     },
@@ -58,6 +59,40 @@ export async function loadUserContext40(
   const effectiveRole = options.previewRole || user.staffRole?.code || user.role || "STUDENT";
   const branchCode = options.previewBranch || user.staffBranch?.code || null;
   const isTrueOwner = isTruePlatformOwner(user);
+
+  // Load durable DB role permissions for effectiveRole
+  let dbRoleRows: Array<{ permission: string; enabled: boolean }> = [];
+  try {
+    dbRoleRows = await prisma.rolePermission.findMany({
+      where: { role: effectiveRole },
+      select: { permission: true, enabled: true },
+    });
+  } catch {
+    // Database unavailable or during unit mock executions
+  }
+
+  let roleCapabilities: string[] | undefined = undefined;
+  if (dbRoleRows.length > 0) {
+    // If DB records exist for this role, they are authoritative over static code defaults.
+    // Filter enabled permissions and ignore sentinel rows (e.g. "__NONE__").
+    // If all rows are disabled or empty, roleCapabilities is [], NOT undefined.
+    roleCapabilities = dbRoleRows
+      .filter((rp) => rp.enabled && !rp.permission.startsWith("__"))
+      .map((rp) => rp.permission);
+  }
+
+  // Parse branch ceiling capabilities from database if present
+  let branchCeilingCapabilities: string[] | undefined = undefined;
+  if (user.staffBranch?.ceilingJson) {
+    try {
+      const parsed = JSON.parse(user.staffBranch.ceilingJson);
+      if (Array.isArray(parsed)) {
+        branchCeilingCapabilities = parsed;
+      }
+    } catch {
+      // fallback handled by engine
+    }
+  }
 
   // If previewing or not owner, load durable DB overrides
   const overrides: Record<string, "ALLOW" | "DENY" | "DEFAULT"> = {};
@@ -120,6 +155,8 @@ export async function loadUserContext40(
     branchCode,
     superAdminClaimedAt: user.superAdminClaimedAt,
     isTrueOwner,
+    roleCapabilities,
+    branchCeilingCapabilities,
     overrides,
     temporaryGrants,
     teamMemberships,
@@ -135,7 +172,20 @@ export async function checkUserCapability40(
   userId: string,
   capabilityId: string
 ): Promise<CapabilityExplanation> {
-  const ctx = await loadUserContext40(userId);
+  let previewRole: string | null = null;
+  let previewBranch: string | null = null;
+  try {
+    const reqHeaders = await headers();
+    const hdrRole = reqHeaders.get("x-edclipse-preview-role");
+    const hdrBranch = reqHeaders.get("x-edclipse-preview-branch");
+    const session = await getSession();
+    if (session && session.userId === userId && (session.role === "SUPER_ADMIN" || session.role === "FOUNDER") && hdrRole) {
+      previewRole = hdrRole;
+      previewBranch = hdrBranch || null;
+    }
+  } catch {}
+
+  const ctx = await loadUserContext40(userId, { previewRole, previewBranch });
   if (!ctx) {
     return {
       allowed: false,
@@ -189,7 +239,38 @@ export async function requireStaffCapability40(capabilityId: string) {
     };
   }
 
-  const ctx = await loadUserContext40(session.userId);
+  // Simulation mode detection & mutation guard
+  let previewRole: string | null = null;
+  let previewBranch: string | null = null;
+  let isMutationBlocked = false;
+
+  try {
+    const reqHeaders = await headers();
+    const hdrRole = reqHeaders.get("x-edclipse-preview-role");
+    const hdrBranch = reqHeaders.get("x-edclipse-preview-branch");
+    const hdrMutation = reqHeaders.get("x-edclipse-mutation");
+
+    if (hdrRole && (session.role === "SUPER_ADMIN" || session.role === "FOUNDER")) {
+      previewRole = hdrRole;
+      previewBranch = hdrBranch || null;
+      if (hdrMutation === "true") {
+        isMutationBlocked = true;
+      }
+    }
+  } catch {}
+
+  if (isMutationBlocked) {
+    return {
+      authorized: false as const,
+      status: 403,
+      error: "Console Simulation Active: Mutation actions are disabled in preview mode.",
+      user: null,
+      context: null,
+      explanation: null,
+    };
+  }
+
+  const ctx = await loadUserContext40(session.userId, { previewRole, previewBranch });
   if (!ctx) {
     return {
       authorized: false as const,
@@ -263,7 +344,37 @@ export async function requireStaffAnyCapability40(capabilityIds: string[]) {
     };
   }
 
-  const ctx = await loadUserContext40(session.userId);
+  let previewRole: string | null = null;
+  let previewBranch: string | null = null;
+  let isMutationBlocked = false;
+
+  try {
+    const reqHeaders = await headers();
+    const hdrRole = reqHeaders.get("x-edclipse-preview-role");
+    const hdrBranch = reqHeaders.get("x-edclipse-preview-branch");
+    const hdrMutation = reqHeaders.get("x-edclipse-mutation");
+
+    if (hdrRole && (session.role === "SUPER_ADMIN" || session.role === "FOUNDER")) {
+      previewRole = hdrRole;
+      previewBranch = hdrBranch || null;
+      if (hdrMutation === "true") {
+        isMutationBlocked = true;
+      }
+    }
+  } catch {}
+
+  if (isMutationBlocked) {
+    return {
+      authorized: false as const,
+      status: 403,
+      error: "Console Simulation Active: Mutation actions are disabled in preview mode.",
+      user: null,
+      context: null,
+      matchedCapability: null as string | null,
+    };
+  }
+
+  const ctx = await loadUserContext40(session.userId, { previewRole, previewBranch });
   if (!ctx) {
     return {
       authorized: false as const,

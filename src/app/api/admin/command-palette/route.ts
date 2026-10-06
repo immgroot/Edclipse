@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
       "users.directory.enter",
       "content.courses.enter",
       "commerce.payments.enter",
-      "staff.roster.enter",
+      "staff.console.enter",
       "security.audit.enter",
       "system.health.enter",
     ]);

@@ -1,8 +1,13 @@
 "use client";
 
 import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { PresentationPolicy } from "@/lib/permissions/capability-registry-4-0";
-import { CapabilityExplanation } from "@/lib/permissions/effective-4-0";
+import {
+  evaluateAllEffectiveCapabilities40,
+  UserContext40,
+  CapabilityExplanation,
+} from "@/lib/permissions/effective-4-0";
 import { LEGACY_PERMISSION_MAPPINGS_4_0 } from "@/lib/permissions/legacy-mapping-4-0";
 
 export interface AdminPermissionsContextValue {
@@ -21,6 +26,7 @@ export interface AdminPermissionsContextValue {
   can: (capabilityOrPermissionId: string) => boolean;
   getPresentation: (capabilityId: string) => PresentationPolicy;
   explain: (capabilityId: string) => CapabilityExplanation | undefined;
+  refreshPermissions: () => void;
 
   // 3.4 Legacy Compatibility Methods
   hasPermission: (permissionId: string) => boolean;
@@ -96,13 +102,100 @@ export function AdminPermissionsProvider({
 
   const exitPreview = () => setPreview(null, null);
 
+  const router = useRouter();
+  const refreshPermissions = () => {
+    router.refresh();
+  };
+
+  // Centralized client-side simulation guard:
+  // Intercepts window.fetch and HTML form submit events to guarantee
+  // that Simulation Mode CANNOT trigger any real backend mutations
+  // (via forms, buttons, keyboard shortcuts, modal handlers, etc.)
+  // and passes simulation context on read requests for server-side data isolation.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    if (previewRole) {
+      const originalFetch = window.fetch;
+      window.fetch = async function (input: RequestInfo | URL, init?: RequestInit) {
+        let method = "GET";
+        if (init?.method) {
+          method = init.method.toUpperCase();
+        } else if (typeof input === "object" && "method" in input && (input as any).method) {
+          method = String((input as any).method).toUpperCase();
+        }
+
+        const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
+        if (isMutation) {
+          console.warn(`[Preview Guard] Blocked ${method} mutation during simulation:`, input);
+          alert(`Console Simulation Active: Mutation actions (${method}) are safely disabled in preview mode.`);
+          return new Response(
+            JSON.stringify({
+              error: "Console Simulation Active: Mutation actions are disabled in preview mode.",
+              isSimulationBlocked: true,
+            }),
+            {
+              status: 403,
+              headers: { "Content-Type": "application/json" },
+            }
+          );
+        }
+
+        // For GET requests: append preview headers so the backend evaluates data under simulated context
+        const modifiedInit: RequestInit = { ...(init || {}) };
+        const headersObj = new Headers(
+          modifiedInit.headers ||
+            (typeof input === "object" && "headers" in input ? (input as any).headers : undefined)
+        );
+        headersObj.set("x-edclipse-preview-role", previewRole);
+        modifiedInit.headers = headersObj;
+
+        return originalFetch.call(this, input, modifiedInit);
+      };
+
+      const handleSubmit = (e: SubmitEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        alert("Console Simulation Active: Form submissions are disabled in preview mode.");
+      };
+      window.addEventListener("submit", handleSubmit, true);
+
+      return () => {
+        window.fetch = originalFetch;
+        window.removeEventListener("submit", handleSubmit, true);
+      };
+    }
+  }, [previewRole]);
+
   const contextValue = useMemo<AdminPermissionsContextValue>(() => {
-    const isOwner = Boolean(value?.isOwner || value?.role === "FOUNDER" || (value?.isSuperAdmin && !previewRole));
-    const isSuperAdmin = Boolean(value?.isSuperAdmin && !previewRole);
-    const perms = value?.permissions || {};
-    const caps = value?.capabilities || {};
-    const pres = value?.presentations || {};
-    const expls = value?.explanations;
+    let isOwner = Boolean(!previewRole && (value?.isOwner || value?.role === "FOUNDER" || value?.isSuperAdmin));
+    let isSuperAdmin = Boolean(!previewRole && value?.isSuperAdmin);
+    let perms = value?.permissions || {};
+    let caps = value?.capabilities || {};
+    let pres = value?.presentations || {};
+    let expls = value?.explanations;
+
+    // Authoritative simulated evaluation if in preview mode
+    if (previewRole) {
+      isOwner = previewRole === "FOUNDER";
+      isSuperAdmin = false;
+      const simulatedCtx: UserContext40 = {
+        userId: value?.userId || "simulated-user",
+        name: previewStaffName || "Simulated Staff",
+        email: previewStaffName ? `${previewStaffName.toLowerCase().replace(/\s+/g, ".")}@simulated.local` : "simulated@edclipse.local",
+        role: previewRole,
+        previewRole,
+        status: "ACTIVE",
+        staffStatus: "ACTIVE",
+        isTrueOwner: isOwner,
+        overrides: {},
+      };
+      const simulatedEp = evaluateAllEffectiveCapabilities40(simulatedCtx, { includeExplanations: true });
+      caps = simulatedEp.capabilities;
+      pres = simulatedEp.presentations;
+      expls = simulatedEp.explanations;
+      perms = {};
+    }
 
     const hasCapability = (id: string): boolean => {
       if (isOwner && !previewRole) return true;
@@ -174,6 +267,7 @@ export function AdminPermissionsProvider({
       can,
       getPresentation,
       explain,
+      refreshPermissions,
       hasPermission,
       hasAnyPermission,
       hasAllPermissions,
@@ -187,7 +281,7 @@ export function AdminPermissionsProvider({
         exitPreview,
       },
     };
-  }, [value, previewRole, previewStaffName]);
+  }, [value, previewRole, previewStaffName, router]);
 
   return (
     <AdminPermissionsContext.Provider value={contextValue}>
@@ -213,6 +307,7 @@ export function useAdminPermissions(): AdminPermissionsContextValue {
       can: () => false,
       getPresentation: () => "LOCKED",
       explain: () => undefined,
+      refreshPermissions: () => {},
       hasPermission: () => false,
       hasAnyPermission: () => false,
       hasAllPermissions: () => false,

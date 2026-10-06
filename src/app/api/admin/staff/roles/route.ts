@@ -9,6 +9,11 @@ import {
   DEFAULT_ROLE_PERMISSIONS_3_0,
   STAFF_ROLES_3_0,
 } from "@/lib/permissions/registry";
+import {
+  ROLE_DEFAULT_CAPABILITIES_4_0,
+  BRANCH_CEILINGS_4_0,
+  PERMANENT_INVARIANTS,
+} from "@/lib/permissions/capability-registry-4-0";
 import { isSuperAdmin } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -55,7 +60,7 @@ export async function GET(req: Request) {
       if (dbPerms.length > 0) {
         defaultsMap[r.code] = dbPerms;
       } else {
-        defaultsMap[r.code] = (DEFAULT_ROLE_PERMISSIONS_3_0 as any)[r.code] || DEFAULT_ROLE_PERMISSIONS[r.code] || [];
+        defaultsMap[r.code] = ROLE_DEFAULT_CAPABILITIES_4_0[r.code] || (DEFAULT_ROLE_PERMISSIONS_3_0 as any)[r.code] || DEFAULT_ROLE_PERMISSIONS[r.code] || [];
       }
     }
 
@@ -197,6 +202,14 @@ export async function POST(req: Request) {
             enabled: true,
           })),
           skipDuplicates: true,
+        });
+      } else {
+        await tx.rolePermission.create({
+          data: {
+            role: cleanCode,
+            permission: "__NONE__",
+            enabled: false,
+          },
         });
       }
 
@@ -354,21 +367,22 @@ export async function PATCH(req: Request) {
 
       // Update default permissions if passed
       if (Array.isArray(defaultPermissions)) {
-        const isCanonical = (STAFF_ROLES_3_0 as readonly string[]).includes(role.code);
+        const isCanonical = (STAFF_ROLES_3_0 as readonly string[]).includes(role.code) ||
+                            Boolean(ROLE_DEFAULT_CAPABILITIES_4_0[role.code]);
         let validPerms: string[] = [];
 
         if (isCanonical) {
-          validPerms = defaultPermissions.filter((p) => !OWNER_ONLY_PERMISSIONS.includes(p));
+          validPerms = defaultPermissions.filter((p) => !OWNER_ONLY_PERMISSIONS.includes(p) && !PERMANENT_INVARIANTS.has(p));
         } else {
           let branchCeiling: string[] = [];
           try {
             branchCeiling = JSON.parse(role.branch.ceilingJson);
           } catch {
-            branchCeiling = BRANCH_CEILINGS[role.branch.code] || [];
+            branchCeiling = BRANCH_CEILINGS_4_0[role.branch.code] || BRANCH_CEILINGS[role.branch.code] || [];
           }
           const ceilingSet = new Set(branchCeiling);
           validPerms = defaultPermissions.filter(
-            (p) => !OWNER_ONLY_PERMISSIONS.includes(p) && ceilingSet.has(p)
+            (p) => !OWNER_ONLY_PERMISSIONS.includes(p) && !PERMANENT_INVARIANTS.has(p) && ceilingSet.has(p)
           );
         }
 
@@ -381,6 +395,14 @@ export async function PATCH(req: Request) {
               enabled: true,
             })),
             skipDuplicates: true,
+          });
+        } else {
+          await tx.rolePermission.create({
+            data: {
+              role: roleCode,
+              permission: "__NONE__",
+              enabled: false,
+            },
           });
         }
       }

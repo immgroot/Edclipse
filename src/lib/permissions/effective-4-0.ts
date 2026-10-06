@@ -55,6 +55,8 @@ export interface UserContext40 {
   branchCode?: string | null;
   superAdminClaimedAt?: Date | string | null;
   isTrueOwner?: boolean;
+  roleCapabilities?: string[];
+  branchCeilingCapabilities?: string[];
   overrides?: Record<string, "ALLOW" | "DENY" | "DEFAULT">;
   temporaryGrants?: Array<{
     capabilityId: string;
@@ -86,6 +88,15 @@ export interface CapabilityExplanation {
       passed: boolean;
       missing: string[];
     };
+    authenticatedActor?: string;
+    evaluationSubject?: string;
+    evaluatedRole?: string;
+    evaluatedBranch?: string | null;
+    branchCeilingReason?: string;
+    inheritedFromRole?: boolean;
+    overriddenByStaff?: boolean;
+    resolutionSource?: string;
+    precedenceStep?: string;
   };
 }
 
@@ -137,6 +148,14 @@ export function explainCapability40(
         isCeilingRestricted: true,
         temporaryActive: false,
         dependencies: { passed: false, missing: [] },
+        evaluationSubject: ctx.email || ctx.name || ctx.userId,
+        evaluatedRole: ctx.previewRole || ctx.role,
+        evaluatedBranch: ctx.previewBranch || ctx.branchCode,
+        branchCeilingReason: "Permanent invariant cannot be granted to any branch",
+        inheritedFromRole: false,
+        overriddenByStaff: false,
+        resolutionSource: "PERMANENT_INVARIANT",
+        precedenceStep: "STEP_1_PERMANENT_INVARIANT",
       },
     };
   }
@@ -195,6 +214,7 @@ export function explainCapability40(
   const isPreview = Boolean(ctx.previewRole);
   const effectiveRole = ctx.previewRole || ctx.role;
   const effectiveBranch = ctx.previewBranch || ctx.branchCode;
+  const evalSubject = ctx.email || ctx.name || ctx.userId;
 
   // 3. Founder / True Owner Boundary (Unconditional authority over all grantable capabilities)
   if (isOwner && !isPreview) {
@@ -215,6 +235,14 @@ export function explainCapability40(
         isCeilingRestricted: false,
         temporaryActive: false,
         dependencies: { passed: true, missing: [] },
+        evaluationSubject: evalSubject,
+        evaluatedRole: effectiveRole,
+        evaluatedBranch: effectiveBranch,
+        branchCeilingReason: "Founder bypasses branch ceilings",
+        inheritedFromRole: true,
+        overriddenByStaff: false,
+        resolutionSource: "FOUNDER_INVARIANT",
+        precedenceStep: "STEP_3_FOUNDER_AUTHORITY",
       },
     };
   }
@@ -238,19 +266,46 @@ export function explainCapability40(
         isCeilingRestricted: true,
         temporaryActive: false,
         dependencies: { passed: true, missing: [] },
+        evaluationSubject: evalSubject,
+        evaluatedRole: effectiveRole,
+        evaluatedBranch: effectiveBranch,
+        branchCeilingReason: "Owner-only capability denied to Co-Founder",
+        inheritedFromRole: false,
+        overriddenByStaff: false,
+        resolutionSource: "OWNER_ONLY_RESTRICTION",
+        precedenceStep: "STEP_3B_COFOUNDER_RESTRICTION",
       },
     };
   }
 
   // 4. Branch Permission Ceiling Gate
   let ceilingAllowed = true;
-  if (effectiveBranch && BRANCH_CEILINGS_4_0[effectiveBranch]) {
-    const ceilingSet = new Set(BRANCH_CEILINGS_4_0[effectiveBranch]);
-    ceilingAllowed = ceilingSet.has(capabilityId);
+  let ceilingReason = "No branch ceiling applied";
+  const canonicalCeiling = effectiveBranch && BRANCH_CEILINGS_4_0[effectiveBranch]
+    ? new Set(BRANCH_CEILINGS_4_0[effectiveBranch])
+    : null;
+
+  if (ctx.branchCeilingCapabilities && Array.isArray(ctx.branchCeilingCapabilities)) {
+    const dbCeilingSet = new Set(ctx.branchCeilingCapabilities);
+    // Defense-in-depth: DB ceiling can restrict (tighten) canonical ceiling,
+    // but CANNOT expand beyond canonical branch boundaries (unless in EXECUTIVE_MANAGEMENT)
+    const inDb = dbCeilingSet.has(capabilityId);
+    const inCanonical = canonicalCeiling ? canonicalCeiling.has(capabilityId) : true;
+    ceilingAllowed = inDb && inCanonical;
+    ceilingReason = ceilingAllowed ? "Permitted by branch ceiling" : `Restricted by branch ceiling (${effectiveBranch || "Branch"})`;
+  } else if (canonicalCeiling) {
+    ceilingAllowed = canonicalCeiling.has(capabilityId);
+    ceilingReason = ceilingAllowed ? "Permitted by branch ceiling" : `Restricted by branch ceiling (${effectiveBranch})`;
   }
 
   // 5. Personal Overrides
   const override = ctx.overrides?.[capabilityId] || "DEFAULT";
+
+  // Role Default capabilities (checking loaded DB capabilities if present, else fallback)
+  const roleDefaults = ctx.roleCapabilities !== undefined
+    ? new Set(ctx.roleCapabilities)
+    : new Set(ROLE_DEFAULT_CAPABILITIES_4_0[effectiveRole] || []);
+  const roleDefaultAllowed = roleDefaults.has(capabilityId);
 
   // Personal DENY is authoritative!
   if (override === "DENY") {
@@ -265,12 +320,20 @@ export function explainCapability40(
       explanation: "Access revoked by explicit personal restriction.",
       adminTrace: {
         isOwner: false,
-        roleDefault: (ROLE_DEFAULT_CAPABILITIES_4_0[effectiveRole] || []).includes(capabilityId) ? "ALLOW" : "DENY",
+        roleDefault: roleDefaultAllowed ? "ALLOW" : "DENY",
         individualOverride: "DENY",
         branchCeiling: ceilingAllowed ? "ALLOW" : "DENY",
         isCeilingRestricted: !ceilingAllowed,
         temporaryActive: false,
         dependencies: { passed: true, missing: [] },
+        evaluationSubject: evalSubject,
+        evaluatedRole: effectiveRole,
+        evaluatedBranch: effectiveBranch,
+        branchCeilingReason: ceilingReason,
+        inheritedFromRole: roleDefaultAllowed,
+        overriddenByStaff: true,
+        resolutionSource: "PERSONAL_DENY",
+        precedenceStep: "STEP_5_PERSONAL_DENY",
       },
     };
   }
@@ -288,12 +351,20 @@ export function explainCapability40(
       explanation: "This capability is restricted by branch authority boundary.",
       adminTrace: {
         isOwner: false,
-        roleDefault: (ROLE_DEFAULT_CAPABILITIES_4_0[effectiveRole] || []).includes(capabilityId) ? "ALLOW" : "DENY",
+        roleDefault: roleDefaultAllowed ? "ALLOW" : "DENY",
         individualOverride: override,
         branchCeiling: "DENY",
         isCeilingRestricted: true,
         temporaryActive: false,
         dependencies: { passed: true, missing: [] },
+        evaluationSubject: evalSubject,
+        evaluatedRole: effectiveRole,
+        evaluatedBranch: effectiveBranch,
+        branchCeilingReason: ceilingReason,
+        inheritedFromRole: roleDefaultAllowed,
+        overriddenByStaff: override !== "DEFAULT",
+        resolutionSource: "BRANCH_CEILING",
+        precedenceStep: "STEP_4_BRANCH_CEILING",
       },
     };
   }
@@ -310,10 +381,6 @@ export function explainCapability40(
       hasActiveTempGrant = true;
     }
   }
-
-  // 7. Role Default
-  const roleDefaults = new Set(ROLE_DEFAULT_CAPABILITIES_4_0[effectiveRole] || []);
-  const roleDefaultAllowed = roleDefaults.has(capabilityId);
 
   // Candidate evaluation
   let candidateAllowed = false;
@@ -348,6 +415,14 @@ export function explainCapability40(
         isCeilingRestricted: false,
         temporaryActive: false,
         dependencies: { passed: true, missing: [] },
+        evaluationSubject: evalSubject,
+        evaluatedRole: effectiveRole,
+        evaluatedBranch: effectiveBranch,
+        branchCeilingReason: ceilingReason,
+        inheritedFromRole: false,
+        overriddenByStaff: override !== "DEFAULT",
+        resolutionSource: "DEFAULT_DENIED",
+        precedenceStep: "STEP_7_ROLE_DEFAULT_DENIED",
       },
     };
   }
@@ -372,6 +447,14 @@ export function explainCapability40(
         isCeilingRestricted: false,
         temporaryActive: hasActiveTempGrant,
         dependencies: { passed: false, missing: [capabilityId] },
+        evaluationSubject: evalSubject,
+        evaluatedRole: effectiveRole,
+        evaluatedBranch: effectiveBranch,
+        branchCeilingReason: ceilingReason,
+        inheritedFromRole: roleDefaultAllowed,
+        overriddenByStaff: override !== "DEFAULT",
+        resolutionSource: "DEPENDENCY_CYCLE",
+        precedenceStep: "STEP_8_PREREQUISITE_DEPENDENCY",
       },
     };
   }
@@ -408,6 +491,14 @@ export function explainCapability40(
         isCeilingRestricted: false,
         temporaryActive: hasActiveTempGrant,
         dependencies: { passed: false, missing: missingDeps },
+        evaluationSubject: evalSubject,
+        evaluatedRole: effectiveRole,
+        evaluatedBranch: effectiveBranch,
+        branchCeilingReason: ceilingReason,
+        inheritedFromRole: roleDefaultAllowed,
+        overriddenByStaff: override !== "DEFAULT",
+        resolutionSource: "PREREQUISITE_MISSING",
+        precedenceStep: "STEP_8_PREREQUISITE_DEPENDENCY",
       },
     };
   }
@@ -433,6 +524,18 @@ export function explainCapability40(
       isCeilingRestricted: false,
       temporaryActive: hasActiveTempGrant,
       dependencies: { passed: true, missing: [] },
+      evaluationSubject: evalSubject,
+      evaluatedRole: effectiveRole,
+      evaluatedBranch: effectiveBranch,
+      branchCeilingReason: ceilingReason,
+      inheritedFromRole: roleDefaultAllowed,
+      overriddenByStaff: override !== "DEFAULT",
+      resolutionSource: candidateReason,
+      precedenceStep: candidateReason === "PERSONAL_ALLOW"
+        ? "STEP_5_PERSONAL_ALLOW"
+        : candidateReason === "TEMPORARY_ELEVATION"
+        ? "STEP_6_TEMPORARY_ELEVATION"
+        : "STEP_7_ROLE_DEFAULT",
     },
   };
 }

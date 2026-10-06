@@ -207,6 +207,8 @@ export function ConsoleAccessDesigner({
       role: staffMember?.staffRole?.code || staffMember?.role || roleCode || "SUPPORT",
       branchCode: staffMember?.staffBranch?.code || null,
       isTrueOwner: roleCode === "FOUNDER" || staffMember?.role === "FOUNDER",
+      roleCapabilities: mode === "role" ? Array.from(draftRolePerms) : roleDefaults,
+      branchCeilingCapabilities: branchCeiling,
       overrides: Object.fromEntries(draftStaffOverrides.entries()),
       temporaryGrants: temporaryGrants.map((g) => ({
         capabilityId: g.permission,
@@ -214,7 +216,7 @@ export function ConsoleAccessDesigner({
         reason: g.reason,
       })),
     };
-  }, [staffMember, roleCode, draftStaffOverrides, temporaryGrants]);
+  }, [staffMember, roleCode, mode, draftRolePerms, roleDefaults, branchCeiling, draftStaffOverrides, temporaryGrants]);
 
   const effective40Result = useMemo(() => {
     return evaluateAllEffectiveCapabilities40(userCtx, { includeExplanations: true });
@@ -356,6 +358,66 @@ export function ConsoleAccessDesigner({
       return;
     }
 
+    if (effect === "ALLOW") {
+      const prereqs = getAllPrerequisites40(permissionId);
+      const missing = prereqs.filter((p) => {
+        const curOverride = draftStaffOverrides.get(p);
+        if (curOverride === "DENY") return true;
+        if (curOverride === "ALLOW") return false;
+        return !roleDefaultsSet.has(p);
+      });
+
+      if (missing.length > 0) {
+        const capMap = CAPABILITY_MAP_4_0;
+        setPrereqNotice({
+          targetPermLabel: capMap.get(permissionId)?.name || permissionId,
+          missingLabels: missing.map((p) => capMap.get(p)?.name || p),
+          onConfirm: () => {
+            setDraftStaffOverrides((prev) => {
+              const next = new Map(prev);
+              missing.forEach((m) => {
+                if (!branchCeilingSet || branchCeilingSet.has(m)) {
+                  next.set(m, "ALLOW");
+                }
+              });
+              next.set(permissionId, "ALLOW");
+              return next;
+            });
+            setPrereqNotice(null);
+          },
+        });
+        return;
+      }
+    }
+
+    if (effect === "DENY") {
+      const dependents = getDependentCapabilities40(permissionId);
+      const activeDependents = dependents.filter((d) => {
+        const curOverride = draftStaffOverrides.get(d);
+        if (curOverride === "ALLOW") return true;
+        if (curOverride === "DENY") return false;
+        return roleDefaultsSet.has(d);
+      });
+
+      if (activeDependents.length > 0) {
+        const capMap = CAPABILITY_MAP_4_0;
+        setDepNotice({
+          targetPermLabel: capMap.get(permissionId)?.name || permissionId,
+          affectedLabels: activeDependents.map((d) => capMap.get(d)?.name || d),
+          onConfirm: () => {
+            setDraftStaffOverrides((prev) => {
+              const next = new Map(prev);
+              activeDependents.forEach((d) => next.set(d, "DENY"));
+              next.set(permissionId, "DENY");
+              return next;
+            });
+            setDepNotice(null);
+          },
+        });
+        return;
+      }
+    }
+
     setDraftStaffOverrides((prev) => {
       const next = new Map(prev);
       if (effect === "DEFAULT") {
@@ -376,8 +438,20 @@ export function ConsoleAccessDesigner({
       setDraftRolePerms((prev) => {
         const next = new Set(prev);
         if (action === "ALLOW_ALL") {
+          const pageCap = currentPage.pageAccessPermission;
+          if (pageCap && (!branchCeilingSet || branchCeilingSet.has(pageCap))) {
+            next.add(pageCap);
+          }
           pageActions.forEach((a) => {
-            if (!a.isOwnerOnly) next.add(a.permissionId);
+            if (!a.isOwnerOnly && (!branchCeilingSet || branchCeilingSet.has(a.permissionId))) {
+              const prereqs = getAllPrerequisites40(a.permissionId);
+              prereqs.forEach((p) => {
+                if (!branchCeilingSet || branchCeilingSet.has(p)) {
+                  next.add(p);
+                }
+              });
+              next.add(a.permissionId);
+            }
           });
         } else if (action === "DENY_ALL" || action === "RESET_ALL") {
           pageActions.forEach((a) => {
@@ -390,8 +464,20 @@ export function ConsoleAccessDesigner({
       setDraftStaffOverrides((prev) => {
         const next = new Map(prev);
         if (action === "ALLOW_ALL") {
+          const pageCap = currentPage.pageAccessPermission;
+          if (pageCap && (!branchCeilingSet || branchCeilingSet.has(pageCap))) {
+            next.set(pageCap, "ALLOW");
+          }
           pageActions.forEach((a) => {
-            if (!a.isOwnerOnly) next.set(a.permissionId, "ALLOW");
+            if (!a.isOwnerOnly && (!branchCeilingSet || branchCeilingSet.has(a.permissionId))) {
+              const prereqs = getAllPrerequisites40(a.permissionId);
+              prereqs.forEach((p) => {
+                if (!branchCeilingSet || branchCeilingSet.has(p)) {
+                  next.set(p, "ALLOW");
+                }
+              });
+              next.set(a.permissionId, "ALLOW");
+            }
           });
         } else if (action === "DENY_ALL") {
           pageActions.forEach((a) => {
@@ -1420,6 +1506,22 @@ export function ConsoleAccessDesigner({
                             : explanation.adminTrace.branchCeiling}
                         </span>
                       </div>
+                      {explanation.adminTrace.precedenceStep && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-zinc-400">Precedence Step:</span>
+                          <span className="font-mono text-zinc-300">
+                            {explanation.adminTrace.precedenceStep}
+                          </span>
+                        </div>
+                      )}
+                      {explanation.adminTrace.branchCeilingReason && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-zinc-400">Ceiling Policy:</span>
+                          <span className="font-mono text-zinc-300">
+                            {explanation.adminTrace.branchCeilingReason}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Final Effective Access Banner */}

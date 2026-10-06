@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth-server";
 import { isPlatformStaffRole } from "@/lib/types";
-import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
+import { requireStaffCapability40, requireStaffAnyCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,10 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireStaffCapability40("commerce.tiers.edit");
+    const auth = await requireStaffAnyCapability40([
+      "commerce.tiers.edit_metadata",
+      "commerce.tiers.edit_pricing",
+    ]);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -107,7 +110,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireStaffCapability40("commerce.tiers.delete");
+    const auth = await requireStaffCapability40("commerce.tiers.deprecate");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }

@@ -12,8 +12,8 @@ import {
 } from "@/lib/permissions/navigation";
 import { AdminPermissionsProvider } from "@/components/admin/AdminPermissionsContext";
 import { loadUserContext40 } from "@/lib/permissions/service-4-0";
-import { evaluateAllEffectiveCapabilities40, EffectiveCapabilitiesResult40 } from "@/lib/permissions/effective-4-0";
-import { LockedPageShell } from "@/components/admin/LockedControl";
+import { evaluateAllEffectiveCapabilities40 } from "@/lib/permissions/effective-4-0";
+import { AdminSimulationTopBanner, AdminPreviewRouteGuard } from "@/components/admin/AdminConsoleShell";
 
 export const dynamic = "force-dynamic";
 
@@ -109,25 +109,25 @@ export default async function AdminLayout({
 
   return (
     <AdminPermissionsProvider value={effectiveContext}>
-      <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#09090b] flex flex-col md:flex-row text-zinc-100 select-none md:select-auto">
-        {/* Admin Command Palette (Ctrl+K / Cmd+K) */}
-        <CommandPalette />
+      <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#09090b] flex flex-col text-zinc-100 select-none md:select-auto">
+        {/* Pinned Top Simulation Banner (renders only when previewing) */}
+        <AdminSimulationTopBanner />
 
-        {/* Admin Sidebar Navigation */}
-        <AdminNav user={session} effectivePermissions={effectiveContext as any} />
+        {/* Horizontal Container: Sidebar + Workspace */}
+        <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+          {/* Admin Command Palette (Ctrl+K / Cmd+K) */}
+          <CommandPalette />
 
-        {/* Main Admin Workspace */}
-        <main className="flex-1 h-full md:h-[100dvh] overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6 flex flex-col min-w-0 bg-[#09090b]">
-          {directUrlLockedItem ? (
-            <LockedPageShell
-              title={directUrlLockedItem.label}
-              section={directUrlLockedItem.section}
-              requiredCapability={directUrlLockedItem.requiredCapability}
-            />
-          ) : (
-            children
-          )}
-        </main>
+          {/* Admin Sidebar Navigation */}
+          <AdminNav user={session} effectivePermissions={effectiveContext as any} />
+
+          {/* Main Admin Workspace */}
+          <main className="flex-1 h-full overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6 flex flex-col min-w-0 bg-[#09090b]">
+            <AdminPreviewRouteGuard serverLockedItem={directUrlLockedItem}>
+              {children}
+            </AdminPreviewRouteGuard>
+          </main>
+        </div>
       </div>
     </AdminPermissionsProvider>
   );
