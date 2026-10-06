@@ -578,12 +578,9 @@ export async function PATCH(req: Request) {
         }
       }
 
-      // Ensure target role belongs to user's branch
-      if (targetUser.staffBranchId && targetRole.branchId !== targetUser.staffBranchId) {
-        return NextResponse.json({
-          error: "Selected role belongs to a different branch. Please perform a Branch Transfer instead.",
-        }, { status: 400 });
-      }
+      // In Staff 4.0, canonical roles represent global job levels and default capability presets.
+      // Role changes preserve the target user's current staffBranchId unless an explicit branch transfer is performed.
+      // StaffRole.branchId is legacy structural metadata and does NOT constrain user role assignment.
 
       // Check active assigned support tickets
       const { reassignTicketsToStaffId, reassignTicketsToTeamId, unassignTickets } = body;
@@ -757,7 +754,7 @@ export async function PATCH(req: Request) {
     }
 
     // ACTION: TRANSFER_BRANCH
-    if (action === "TRANSFER_BRANCH" && branchCode && roleCode) {
+    if (action === "TRANSFER_BRANCH" && branchCode) {
       const canManageBranch = await hasStaffCapability40(auth.user.id, "staff.branch.manage");
       if (!canManageBranch) {
         return NextResponse.json({ error: "Unauthorized: 'staff.branch.manage' capability required." }, { status: 403 });
@@ -767,30 +764,35 @@ export async function PATCH(req: Request) {
       }
 
       const newBranch = await prisma.staffBranch.findUnique({ where: { code: branchCode } });
-      const newRole = await prisma.staffRole.findUnique({ where: { code: roleCode } });
-
-      if (!newBranch || !newRole) {
-        return NextResponse.json({ error: "Target branch or role not found." }, { status: 400 });
+      if (!newBranch) {
+        return NextResponse.json({ error: `Target branch '${branchCode}' not found.` }, { status: 400 });
       }
 
-      if (newRole.isArchived) {
-        return NextResponse.json({ error: `Target role '${newRole.name}' is archived and cannot be assigned.` }, { status: 400 });
-      }
-
-      if (newRole.branchId !== newBranch.id) {
-        return NextResponse.json({ error: `Role '${roleCode}' does not belong to branch '${branchCode}'.` }, { status: 400 });
+      let newRole = null;
+      if (roleCode) {
+        newRole = await prisma.staffRole.findUnique({ where: { code: roleCode } });
+        if (!newRole) {
+          return NextResponse.json({ error: `Target role '${roleCode}' not found.` }, { status: 400 });
+        }
+        if (newRole.isArchived) {
+          return NextResponse.json({ error: `Target role '${newRole.name}' is archived and cannot be assigned.` }, { status: 400 });
+        }
       }
 
       await prisma.$transaction(async (tx) => {
-        // 1. Update User Branch and Role
+        // 1. Update User Branch (and optionally Role)
+        const updateData: any = {
+          staffBranch: { connect: { id: newBranch.id } },
+          sessionVersion: { increment: 1 },
+        };
+        if (newRole) {
+          updateData.role = newRole.code;
+          updateData.staffRole = { connect: { id: newRole.id } };
+        }
+
         await tx.user.update({
           where: { id: userId },
-          data: {
-            role: roleCode,
-            staffBranch: { connect: { id: newBranch.id } },
-            staffRole: { connect: { id: newRole.id } },
-            sessionVersion: { increment: 1 },
-          },
+          data: updateData,
         });
 
         // 2. Remove old team memberships
@@ -841,7 +843,7 @@ export async function PATCH(req: Request) {
             adminId: auth.user.id,
             action: "STAFF_BRANCH_CHANGED",
             metadata: JSON.stringify({
-              details: `Transferred ${targetUser.email} from ${targetUser.staffBranch?.name || "Unassigned"} to ${newBranch.name} branch. New Role: ${newRole.name}. Cleared previous overrides and temporary grants.`,
+              details: `Transferred ${targetUser.email} from ${targetUser.staffBranch?.name || "Unassigned"} to ${newBranch.name} branch. New Role: ${newRole ? newRole.name : (targetUser.staffRole?.name || targetUser.role)}. Cleared previous overrides and temporary grants.`,
             }),
           },
         });

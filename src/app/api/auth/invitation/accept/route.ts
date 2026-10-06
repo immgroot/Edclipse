@@ -5,6 +5,7 @@ import { hashPassword, setSessionCookie } from "@/lib/auth";
 import { verifyTotpToken } from "@/lib/mfa";
 import { createServerSession } from "@/lib/session";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
+import { isPlatformStaffRole } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -68,11 +69,24 @@ export async function POST(req: Request) {
     let targetBranchId: string | null = null;
     let targetRoleId: string | null = null;
 
-    if (invitation.branchCode) {
+    let effectiveBranchCode = invitation.branchCode;
+    // Deterministic compatibility for pre-4.0 pending invitations with legacy branch codes
+    if (effectiveBranchCode === "PLATFORM") effectiveBranchCode = "ACADEMIC_CURRICULUM";
+    else if (effectiveBranchCode === "BILLING") effectiveBranchCode = "BILLING_OPERATIONS";
+    else if (effectiveBranchCode === "SUPPORT") effectiveBranchCode = "COMMUNITY_SUPPORT";
+
+    if (effectiveBranchCode) {
       const branchRecord = await prisma.staffBranch.findUnique({
-        where: { code: invitation.branchCode },
+        where: { code: effectiveBranchCode },
       });
       if (branchRecord) targetBranchId = branchRecord.id;
+    }
+
+    const isStaff = isPlatformStaffRole(invitation.role as any) || invitation.role !== "STUDENT";
+    if (isStaff && !targetBranchId) {
+      return NextResponse.json({
+        error: "Staff invitation requires an explicit valid branch. Cannot accept invitation without an explicit branch security boundary.",
+      }, { status: 400 });
     }
 
     const roleRecord = await prisma.staffRole.findUnique({
@@ -80,7 +94,7 @@ export async function POST(req: Request) {
     });
     if (roleRecord) {
       targetRoleId = roleRecord.id;
-      if (!targetBranchId) targetBranchId = roleRecord.branchId;
+      // In 4.0, StaffRole.branchId is never used to infer a user's branch security boundary
     }
 
     const result = await prisma.$transaction(async (tx) => {

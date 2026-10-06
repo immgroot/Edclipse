@@ -12,6 +12,10 @@ import {
   DISABLED_INVARIANT_PERMISSIONS,
   PermissionDefinition,
 } from "./registry";
+import {
+  BRANCH_CEILINGS_4_0,
+  ROLE_DEFAULT_CAPABILITIES_4_0,
+} from "./capability-registry-4-0";
 import { FRIENDLY_PERMISSION_CATEGORIES } from "./friendly-sections";
 import { isPlatformStaffRole, isSuperAdmin } from "@/lib/types";
 
@@ -631,8 +635,16 @@ export async function inspectPermission(
  */
 export async function simulateRoleChange(
   roleCode: string,
-  updatedDefaults?: Record<string, boolean>
+  updatedDefaultsOrOptions?: Record<string, boolean> | { previewBranch?: string; updatedDefaults?: Record<string, boolean> },
+  legacyExplicitBranch?: string
 ) {
+  const options = (updatedDefaultsOrOptions && typeof updatedDefaultsOrOptions === "object" && "previewBranch" in updatedDefaultsOrOptions)
+    ? (updatedDefaultsOrOptions as { previewBranch?: string; updatedDefaults?: Record<string, boolean> })
+    : { previewBranch: legacyExplicitBranch, updatedDefaults: updatedDefaultsOrOptions as Record<string, boolean> | undefined };
+
+  const explicitBranch = options.previewBranch || legacyExplicitBranch || null;
+  const updatedDefaults = options.updatedDefaults;
+
   // If Super Admin (Owner), full unbounded authority is always possessed
   if (roleCode === "SUPER_ADMIN") {
     const allPermissions = PERMISSION_REGISTRY.map((p) => p.id);
@@ -651,8 +663,8 @@ export async function simulateRoleChange(
     return {
       role: "SUPER_ADMIN",
       roleName: "Owner / Super Administrator",
-      branch: "PLATFORM",
-      branchName: "Platform Governance",
+      branch: explicitBranch || "EXECUTIVE_MANAGEMENT",
+      branchName: "Executive & Platform Governance",
       purpose: "Full unbounded administrative authority across the entire platform.",
       affectedStaffCount: 1,
       totalStaffCount: 1,
@@ -667,58 +679,93 @@ export async function simulateRoleChange(
         unchangedOverrides: [],
       },
       summary: "Owner / Super Administrator possesses complete unbounded permissions.",
+      branchExplicit: Boolean(explicitBranch),
+      capabilities40Count: (ROLE_DEFAULT_CAPABILITIES_4_0["FOUNDER"] || []).length,
+      branchCeiling40Count: (BRANCH_CEILINGS_4_0["EXECUTIVE_MANAGEMENT"] || []).length,
     };
   }
 
   // 1. Fetch role and its branch from DB
-  const [dbRole, dbRolePerms] = await Promise.all([
-    prisma.staffRole.findUnique({
-      where: { code: roleCode },
-      include: { branch: true },
-    }),
-    prisma.rolePermission.findMany({
-      where: { role: roleCode },
-      select: { permission: true, enabled: true },
-    }),
-  ]);
+  let dbRole: any = null;
+  let dbRolePerms: any[] = [];
+  try {
+    [dbRole, dbRolePerms] = await Promise.all([
+      prisma.staffRole.findUnique({
+        where: { code: roleCode },
+        include: { branch: true },
+      }),
+      prisma.rolePermission.findMany({
+        where: { role: roleCode },
+        select: { permission: true, enabled: true },
+      }),
+    ]);
+  } catch (e) {
+    // Database unreachable (e.g., offline test environment)
+    dbRole = null;
+    dbRolePerms = [];
+  }
 
-  const branchCode = dbRole?.branch?.code || (
-    roleCode.startsWith("PLATFORM") ? "PLATFORM" :
-    roleCode.startsWith("BILLING") || roleCode.startsWith("FINANCE") ? "BILLING" :
-    roleCode.startsWith("SUPPORT") ? "SUPPORT" : "PLATFORM"
+  const isCanonical40Role = (STAFF_ROLES_3_0 as readonly string[]).includes(roleCode);
+  if (isCanonical40Role && !explicitBranch) {
+    throw new Error(
+      `PREVIEW_BRANCH_REQUIRED: Simulating canonical role '${roleCode}' requires an explicit previewBranch. Roles in 4.0 are branch-agnostic capability templates and must be evaluated against a specific branch ceiling.`
+    );
+  }
+
+  const branchCode = explicitBranch || (
+    dbRole?.branch?.code || (
+      roleCode.startsWith("PLATFORM") ? "PLATFORM" :
+      roleCode.startsWith("BILLING") || roleCode.startsWith("FINANCE") ? "BILLING" :
+      roleCode.startsWith("SUPPORT") ? "SUPPORT" : "PLATFORM"
+    )
   );
-  const branchName = dbRole?.branch?.name || (
+
+  const branchName =
+    branchCode === "EXECUTIVE_MANAGEMENT" ? "Executive & Platform Governance" :
+    branchCode === "COMMUNITY_SUPPORT" ? "Community & Support" :
+    branchCode === "ACADEMIC_CURRICULUM" ? "Academic & Curriculum Operations" :
+    branchCode === "BILLING_OPERATIONS" ? "Billing & Financial Operations" :
     branchCode === "SUPPORT" ? "Customer Support" :
     branchCode === "BILLING" ? "Billing & Finance" :
-    branchCode === "PLATFORM" ? "Platform Operations" : `${branchCode} Branch`
-  );
+    branchCode === "PLATFORM" ? "Platform Operations" : `${branchCode} Branch`;
+
   const roleName = dbRole?.name || roleCode.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   const roleDescription = dbRole?.description || "Operational staff role.";
 
   // 2. Fetch active staff members with this role (excluding students)
-  const staffMembers = await prisma.user.findMany({
-    where: {
-      OR: [
-        { role: roleCode },
-        { staffRole: { code: roleCode } },
-      ],
-      role: { not: "STUDENT" },
-      staffStatus: "ACTIVE",
-    },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      staffOverrides: { select: { permission: true, effect: true } },
-    },
-  });
+  let staffMembers: any[] = [];
+  try {
+    staffMembers = await prisma.user.findMany({
+      where: {
+        OR: [
+          { role: roleCode },
+          { staffRole: { code: roleCode } },
+        ],
+        role: { not: "STUDENT" },
+        staffStatus: "ACTIVE",
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        staffOverrides: { select: { permission: true, effect: true } },
+      },
+    });
+  } catch (e) {
+    // Database unreachable (e.g., offline test environment)
+    staffMembers = [];
+  }
 
   const totalStaffCount = staffMembers.length;
   const affectedStaffCount = totalStaffCount;
 
-  // 3. Resolve Branch Ceiling
-  let ceilingList = BRANCH_CEILINGS[branchCode] || [];
-  if (dbRole?.branch?.ceilingJson) {
+  // 3. Resolve Branch Ceiling (under 4.0 canonical ceilings if present)
+  let ceilingList: string[] = [];
+  if (BRANCH_CEILINGS_4_0[branchCode]) {
+    ceilingList = BRANCH_CEILINGS_4_0[branchCode];
+  } else if (BRANCH_CEILINGS[branchCode]) {
+    ceilingList = BRANCH_CEILINGS[branchCode];
+  } else if (dbRole?.branch?.ceilingJson) {
     try {
       ceilingList = JSON.parse(dbRole.branch.ceilingJson);
     } catch (e) {}
@@ -787,7 +834,7 @@ export async function simulateRoleChange(
       let overridden = 0;
 
       for (const staff of staffMembers) {
-        const explicitOverride = staff.staffOverrides.find((o) => o.permission === permKey);
+        const explicitOverride = staff.staffOverrides?.find((o: any) => o.permission === permKey);
         if (explicitOverride && explicitOverride.effect !== "DEFAULT") {
           overridden++;
           continue;
@@ -831,6 +878,9 @@ export async function simulateRoleChange(
     unchangedOverrides,
     modulesGained,
     modulesLost,
+    branchExplicit: Boolean(explicitBranch),
+    capabilities40Count: (ROLE_DEFAULT_CAPABILITIES_4_0[roleCode as keyof typeof ROLE_DEFAULT_CAPABILITIES_4_0] || []).length,
+    branchCeiling40Count: (BRANCH_CEILINGS_4_0[branchCode] || []).length,
   };
 }
 

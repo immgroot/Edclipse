@@ -137,6 +137,14 @@ export async function POST(req: Request) {
       if (!hasCap && user.role !== "SUPER_ADMIN") {
         return NextResponse.json({ error: "You lack the base staff role manage authority to request this action." }, { status: 403 });
       }
+      if (sanitizedPayload.newBranchCode) {
+        const hasBranchCap = await hasStaffCapability40(user.id, "staff.branches.transfer");
+        if (!hasBranchCap && user.role !== "SUPER_ADMIN") {
+          return NextResponse.json({
+            error: "You lack the branch transfer authority required to include a branch change in this elevation request.",
+          }, { status: 403 });
+        }
+      }
     } else if (actionType === "FEATURE_CONTROL") {
       const hasCap = await hasStaffCapability40(user.id, "system.features.toggle");
       if (!hasCap && user.role !== "SUPER_ADMIN") {
@@ -395,10 +403,36 @@ export async function PATCH(req: Request) {
         const roleRecord = await tx.staffRole.findUnique({ where: { code: newRoleCode } });
         if (!roleRecord) throw new Error(`Staff role '${newRoleCode}' not found.`);
 
-        let branchId = roleRecord.branchId;
+        const targetUser = await tx.user.findUnique({
+          where: { id: targetUserId },
+          select: { id: true, staffBranchId: true },
+        });
+        if (!targetUser) throw new Error("Target staff user not found for ROLE_ELEVATION.");
+
+        // If newBranchCode is specified, approver must also have branch transfer authority
         if (newBranchCode) {
-          const branchRecord = await tx.staffBranch.findUnique({ where: { code: newBranchCode } });
-          if (branchRecord) branchId = branchRecord.id;
+          const approverHasBranchCap = await hasStaffCapability40(auth.user.id, "staff.branches.transfer");
+          if (!approverHasBranchCap && auth.user.role !== "SUPER_ADMIN") {
+            throw new Error("Approver lacks the branch transfer authority required to approve a branch boundary change.");
+          }
+        }
+
+        // Default behavior in 4.0: preserve target user's current staffBranchId
+        let branchId = targetUser.staffBranchId;
+        if (newBranchCode) {
+          let resolvedBranchCode = newBranchCode;
+          // Deterministic compatibility for pre-4.0 pending elevation payloads
+          if (resolvedBranchCode === "PLATFORM") resolvedBranchCode = "ACADEMIC_CURRICULUM";
+          else if (resolvedBranchCode === "BILLING") resolvedBranchCode = "BILLING_OPERATIONS";
+          else if (resolvedBranchCode === "SUPPORT") resolvedBranchCode = "COMMUNITY_SUPPORT";
+
+          const branchRecord = await tx.staffBranch.findUnique({ where: { code: resolvedBranchCode } });
+          if (!branchRecord) throw new Error(`Target branch '${newBranchCode}' not found.`);
+          branchId = branchRecord.id;
+        }
+
+        if (!branchId) {
+          throw new Error("Target staff member has no assigned branch and no newBranchCode was specified in the approved payload. Cannot elevate role without an explicit branch security boundary.");
         }
 
         await tx.user.update({

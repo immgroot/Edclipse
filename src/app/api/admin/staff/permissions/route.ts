@@ -164,12 +164,23 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: auth.error }, { status: auth.status });
       }
 
-      if (!role || !updatedDefaults || typeof updatedDefaults !== "object") {
-        return NextResponse.json({ error: "role and updatedDefaults object are required" }, { status: 400 });
+      if (!role) {
+        return NextResponse.json({ error: "role is required" }, { status: 400 });
       }
 
-      const simulation = await simulateRoleChange(role, updatedDefaults);
-      return NextResponse.json({ success: true, simulation });
+      const explicitBranch = body.branchCode || body.previewBranch || null;
+      try {
+        const simulation = await simulateRoleChange(role, {
+          previewBranch: explicitBranch,
+          updatedDefaults: updatedDefaults || {},
+        });
+        return NextResponse.json({ success: true, simulation });
+      } catch (err: any) {
+        if (err.message?.includes("PREVIEW_BRANCH_REQUIRED")) {
+          return NextResponse.json({ error: err.message }, { status: 400 });
+        }
+        throw err;
+      }
     }
 
     // C. Reset All Individual Overrides

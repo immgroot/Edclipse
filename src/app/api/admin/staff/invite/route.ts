@@ -152,8 +152,41 @@ export async function POST(req: Request) {
       );
     }
 
-    // Branch and role validation
-    const targetBranch = branchCode || "SUPPORT";
+    // 4.0 Canonical Branch Validation (Item 12: Never infer branch from role, reject legacy or unknown branches)
+    if (!branchCode || typeof branchCode !== "string") {
+      return NextResponse.json(
+        { error: "Staff invitations require an explicit canonical branch assignment (EXECUTIVE_MANAGEMENT, COMMUNITY_SUPPORT, ACADEMIC_CURRICULUM, BILLING_OPERATIONS)." },
+        { status: 400 }
+      );
+    }
+
+    const legacyBranches = ["PLATFORM", "BILLING", "SUPPORT"];
+    if (legacyBranches.includes(branchCode)) {
+      return NextResponse.json(
+        { error: `Legacy branch '${branchCode}' is deprecated. Staff invitations require an explicit canonical 4.0 branch assignment.` },
+        { status: 400 }
+      );
+    }
+
+    const canonicalBranches = ["EXECUTIVE_MANAGEMENT", "COMMUNITY_SUPPORT", "ACADEMIC_CURRICULUM", "BILLING_OPERATIONS"];
+    if (!canonicalBranches.includes(branchCode)) {
+      return NextResponse.json(
+        { error: `Invalid branch '${branchCode}'. Must be one of: ${canonicalBranches.join(", ")}.` },
+        { status: 400 }
+      );
+    }
+
+    const branchRecord = await prisma.staffBranch.findUnique({
+      where: { code: branchCode },
+    });
+    if (!branchRecord) {
+      return NextResponse.json(
+        { error: `Branch '${branchCode}' not found in the database.` },
+        { status: 400 }
+      );
+    }
+
+    const targetBranch = branchCode;
     if (!isTruePlatformOwner(auth.user)) {
       const inviterUser = await prisma.user.findUnique({
         where: { id: auth.user.id },
