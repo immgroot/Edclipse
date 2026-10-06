@@ -38,6 +38,7 @@ import {
   generateMigrationPlan,
   executeMigrationPlan,
   formatMigrationPreviewReport,
+  isStaffBearingAccount,
 } from "../src/lib/permissions/migration-tool-4-0";
 import {
   ROLE_DEFAULT_CAPABILITIES_4_0,
@@ -77,7 +78,16 @@ async function runBranchTopologySuite() {
   console.log("--- 1. Real 3.4 Production Topology Fixture ---");
 
   // In-memory stateful store representing real 3.4 production state
-  const mockDbState = {
+  const mockDbState: {
+    branches: any[];
+    roles: any[];
+    teams: any[];
+    users: any[];
+    rolePermissions: any[];
+    overrides: any[];
+    temporaryGrants: any[];
+    auditLogs: any[];
+  } = {
     branches: [
       {
         id: "br_platform_01",
@@ -114,6 +124,7 @@ async function runBranchTopologySuite() {
       { id: "rol_arch_plat", code: "PLATFORM_ADMIN", name: "Platform Admin", branchId: "br_platform_01", hierarchyLevel: 10, isArchived: true },
       { id: "rol_arch_bill", code: "BILLING_ADMIN", name: "Billing Admin", branchId: "br_billing_02", hierarchyLevel: 10, isArchived: true },
       { id: "rol_arch_supp", code: "SUPPORT_AGENT", name: "Support Agent", branchId: "br_support_03", hierarchyLevel: 40, isArchived: true },
+      { id: "cmusnqru00008ph5xwksr33wh", code: "CONTENT_MANAGER", name: "Content Manager", branchId: "br_platform_01", hierarchyLevel: 50, isArchived: true },
     ],
     teams: [
       { id: "tm_bill_1", code: "customer-billing", name: "Customer Billing", branchId: "br_billing_02" },
@@ -148,6 +159,20 @@ async function runBranchTopologySuite() {
         staffBranchId: "br_support_03",
         staffRoleId: "rol_supp",
       },
+      // Ordinary learner account with schema default staffStatus: "ACTIVE", null branch, null staff role
+      {
+        id: "usr_student_xciel",
+        email: "xciel.99@gmail.com",
+        name: "Xciel Student",
+        role: "STUDENT",
+        status: "ACTIVE",
+        staffStatus: "ACTIVE",
+        superAdminClaimedAt: null,
+        staffBranchId: null,
+        staffRoleId: null,
+        staffRemovalReason: null,
+        staffSuspensionReason: null,
+      },
     ],
     rolePermissions: [
       { role: "SUPPORT", permission: "support.ticket.view", enabled: true },
@@ -155,6 +180,8 @@ async function runBranchTopologySuite() {
       { role: "SUPPORT", permission: "student.basic_view", enabled: true },
       { role: "SUPPORT", permission: "support.ticket.assign", enabled: true },
       { role: "SUPPORT", permission: "support.ticket.resolve", enabled: true },
+      // Residual historical permission for archived legacy role
+      { role: "CONTENT_MANAGER", permission: "courses.view", enabled: true },
     ],
     overrides: [] as any[],
     temporaryGrants: [] as any[],
@@ -200,7 +227,12 @@ async function runBranchTopologySuite() {
         },
       },
       staffRole: {
-        findMany: async () => JSON.parse(JSON.stringify(state.roles)),
+        findMany: async () => JSON.parse(JSON.stringify(state.roles.map((r) => ({
+          ...r,
+          _count: {
+            members: state.users.filter((u) => u.staffRoleId === r.id || (u.role === r.code && u.role !== "STUDENT")).length,
+          },
+        })))),
         findUnique: async ({ where }: any) => {
           const r = state.roles.find((x) => x.id === where.id || x.code === where.code);
           return r ? JSON.parse(JSON.stringify(r)) : null;
@@ -419,7 +451,7 @@ async function runBranchTopologySuite() {
   // 15. Archived roles remain non-assignable
   const archivedRoles = mockDbState.roles.filter((r) => r.isArchived);
   assert(
-    archivedRoles.length === 3 &&
+    archivedRoles.length === 4 &&
     archivedRoles.every((r) => r.isArchived === true),
     "Archived roles remain archived and cannot be assigned"
   );
@@ -708,12 +740,367 @@ async function runBranchTopologySuite() {
       { id: "b_ac", code: "ACADEMIC_CURRICULUM", name: "Academic Curriculum", description: "", ceilingJson: "[]" },
       { id: "b_bo", code: "BILLING_OPERATIONS", name: "Billing Operations", description: "", ceilingJson: "[]" },
     ],
+    users: [
+      {
+        id: "usr_founder_prod",
+        email: "edclipseadmin@gmail.com",
+        name: "Edclipse Founder",
+        role: "FOUNDER",
+        staffStatus: "ACTIVE",
+        superAdminClaimedAt: new Date("2026-09-28T16:08:07.106Z"),
+        staffBranchId: "b_ac",
+        staffRoleId: "rol_fnd",
+      },
+      {
+        id: "usr_support_prod",
+        email: "pakeropasko@gmail.com",
+        name: "Support Staff",
+        role: "SUPPORT",
+        staffStatus: "ACTIVE",
+        superAdminClaimedAt: null,
+        staffBranchId: "b_cs",
+        staffRoleId: "rol_supp",
+      },
+      {
+        id: "usr_student_xciel",
+        email: "xciel.99@gmail.com",
+        name: "Xciel Student",
+        role: "STUDENT",
+        status: "ACTIVE",
+        staffStatus: "ACTIVE",
+        superAdminClaimedAt: null,
+        staffBranchId: null,
+        staffRoleId: null,
+      },
+    ],
   });
   const canonicalWithoutExecPlan = await generateMigrationPlan(canonicalWithoutExecDb, { dryRun: true });
   assert(
     canonicalWithoutExecPlan.canApply === true &&
     canonicalWithoutExecPlan.branchTopology.branchesToCreate.some((b) => b.code === "EXECUTIVE_MANAGEMENT"),
     "Canonical topology missing EXECUTIVE_MANAGEMENT creates it deterministically"
+  );
+
+  // -------------------------------------------------------------------------
+  // SECTION 4: BLOCKER #1 ADVERSARIAL MATRIX — STAFF-BEARING ACCOUNT VALIDATION
+  // -------------------------------------------------------------------------
+  console.log("\n--- 4. Blocker #1 Adversarial Matrix (Staff Candidate Predicate) ---");
+
+  // CASE A & B: Normal student where staffStatus inherited ACTIVE default from Prisma schema
+  const normalStudent = {
+    role: "STUDENT",
+    status: "ACTIVE",
+    staffStatus: "ACTIVE",
+    staffRoleId: null,
+    staffBranchId: null,
+    superAdminClaimedAt: null,
+  };
+  assert(
+    isStaffBearingAccount(normalStudent) === false,
+    "Case A & B: Normal student with staffStatus 'ACTIVE' default is NOT classified as staff"
+  );
+
+  // CASE C: Non-STUDENT staff role + valid branch + valid staff role
+  const genuineStaff = {
+    role: "SUPPORT",
+    staffStatus: "ACTIVE",
+    staffRoleId: "rol_supp",
+    staffBranchId: "br_support_03",
+    superAdminClaimedAt: null,
+  };
+  assert(
+    isStaffBearingAccount(genuineStaff) === true,
+    "Case C: Non-STUDENT staff role is recognized as staff-bearing account"
+  );
+
+  // CASE D: Non-STUDENT staff role with missing branch fails closed
+  const staffMissingBranchDb = createMockDb({
+    ...mockDbState,
+    users: [
+      mockDbState.users[0], // Founder
+      {
+        id: "u_supp_nobranch",
+        email: "nobranch@edclipse.com",
+        role: "SUPPORT",
+        staffStatus: "ACTIVE",
+        superAdminClaimedAt: null,
+        staffBranchId: null,
+        staffRoleId: "rol_supp",
+      },
+    ],
+  });
+  const staffMissingBranchPlan = await generateMigrationPlan(staffMissingBranchDb, { dryRun: true });
+  assert(
+    staffMissingBranchPlan.canApply === false &&
+    staffMissingBranchPlan.blockers.some((b) => b.includes("USER_MISSING_BRANCH")),
+    "Case D: Non-STUDENT staff role with missing branch fails closed with USER_MISSING_BRANCH"
+  );
+
+  // CASE E: STUDENT + staffRoleId present + missing branch fails closed
+  const studentWithStaffRoleDb = createMockDb({
+    ...mockDbState,
+    users: [
+      mockDbState.users[0], // Founder
+      mockDbState.users[1], // Support
+      {
+        id: "u_student_staffrole",
+        email: "inconsistent@edclipse.com",
+        role: "STUDENT",
+        staffStatus: "ACTIVE",
+        superAdminClaimedAt: null,
+        staffBranchId: null,
+        staffRoleId: "rol_supp",
+      },
+    ],
+  });
+  const studentWithStaffRolePlan = await generateMigrationPlan(studentWithStaffRoleDb, { dryRun: true });
+  assert(
+    studentWithStaffRolePlan.canApply === false &&
+    studentWithStaffRolePlan.blockers.some((b) => b.includes("USER_MISSING_BRANCH")),
+    "Case E: STUDENT account with staffRoleId but missing branch fails closed with USER_MISSING_BRANCH"
+  );
+
+  // CASE F: STUDENT + staffBranchId present + missing staff role fails closed
+  const studentWithBranchOnlyDb = createMockDb({
+    ...mockDbState,
+    users: [
+      mockDbState.users[0], // Founder
+      mockDbState.users[1], // Support
+      {
+        id: "u_student_branchonly",
+        email: "branchonly@edclipse.com",
+        role: "STUDENT",
+        staffStatus: "ACTIVE",
+        superAdminClaimedAt: null,
+        staffBranchId: "br_platform_01",
+        staffRoleId: null,
+      },
+    ],
+  });
+  const studentWithBranchOnlyPlan = await generateMigrationPlan(studentWithBranchOnlyDb, { dryRun: true });
+  assert(
+    studentWithBranchOnlyPlan.canApply === false &&
+    studentWithBranchOnlyPlan.blockers.some((b) => b.includes("USER_MISSING_ROLE")),
+    "Case F: STUDENT account with staffBranchId but missing staff role fails closed with USER_MISSING_ROLE"
+  );
+
+  // CASE G: Durable Founder always included in Founder validation
+  const founderAccount = {
+    role: "STUDENT", // Even if role string is somehow STUDENT, superAdminClaimedAt takes precedence
+    superAdminClaimedAt: new Date("2026-09-28T16:08:07.106Z"),
+    staffRoleId: null,
+    staffBranchId: "br_platform_01",
+  };
+  assert(
+    isStaffBearingAccount(founderAccount) === true,
+    "Case G: Durable Founder with superAdminClaimedAt is always classified as staff-bearing"
+  );
+
+  // CASE H1: Cleanly removed staff member reverts to ordinary student
+  const removedStaffAccount = {
+    role: "STUDENT",
+    status: "ACTIVE",
+    staffStatus: "REMOVED",
+    staffRoleId: null,
+    staffBranchId: null,
+    superAdminClaimedAt: null,
+    staffRemovalReason: "Voluntary departure",
+  };
+  assert(
+    isStaffBearingAccount(removedStaffAccount) === false,
+    "Case H1: Cleanly removed former staff member is not classified as staff"
+  );
+
+  // CASE H2: Suspended staff member with missing branch fails closed
+  const suspendedStaffMissingBranchDb = createMockDb({
+    ...mockDbState,
+    users: [
+      mockDbState.users[0], // Founder
+      {
+        id: "u_supp_suspended",
+        email: "suspended@edclipse.com",
+        role: "SUPPORT",
+        staffStatus: "SUSPENDED",
+        superAdminClaimedAt: null,
+        staffBranchId: null,
+        staffRoleId: "rol_supp",
+      },
+    ],
+  });
+  const suspendedStaffPlan = await generateMigrationPlan(suspendedStaffMissingBranchDb, { dryRun: true });
+  assert(
+    suspendedStaffPlan.canApply === false &&
+    suspendedStaffPlan.blockers.some((b) => b.includes("USER_MISSING_BRANCH")),
+    "Case H2: Suspended staff member with missing branch fails closed with USER_MISSING_BRANCH"
+  );
+
+  // -------------------------------------------------------------------------
+  // SECTION 5: BLOCKER #2 ARCHIVED ROLES MATRIX & HISTORICAL PRESERVATION
+  // -------------------------------------------------------------------------
+  console.log("\n--- 5. Blocker #2 Archived Roles Matrix & Residual Permissions ---");
+
+  // CASE A: Archived noncanonical role, 0 assigned users, residual permissions -> PASSES
+  assert(
+    dryRunPlan.canApply === true &&
+    dryRunPlan.blockers.filter((b) => b.includes("CONTENT_MANAGER")).length === 0,
+    "Case A: Archived non-canonical role (CONTENT_MANAGER) with 0 users does NOT block migration"
+  );
+
+  // CASE B: Active noncanonical role, 0 users -> BLOCKS
+  const activeContentMgrDb = createMockDb({
+    ...mockDbState,
+    roles: mockDbState.roles.map((r) => r.code === "CONTENT_MANAGER" ? { ...r, isArchived: false } : r),
+  });
+  const activeContentMgrPlan = await generateMigrationPlan(activeContentMgrDb, { dryRun: true });
+  assert(
+    activeContentMgrPlan.canApply === false &&
+    activeContentMgrPlan.blockers.some((b) => b.includes("NON_CANONICAL_ROLE_DETECTED") && b.includes("CONTENT_MANAGER")),
+    "Case B: Active non-canonical role with 0 users BLOCKS migration with NON_CANONICAL_ROLE_DETECTED"
+  );
+
+  // CASE C: Archived noncanonical role, 1+ assigned users -> BLOCKS
+  const archivedWithUsersDb = createMockDb({
+    ...mockDbState,
+    users: [
+      ...mockDbState.users,
+      {
+        id: "u_content_user",
+        email: "cm_user@edclipse.com",
+        role: "STUDENT",
+        staffStatus: "ACTIVE",
+        staffBranchId: "br_platform_01",
+        staffRoleId: "cmusnqru00008ph5xwksr33wh", // points to CONTENT_MANAGER
+      },
+    ],
+  });
+  const archivedWithUsersPlan = await generateMigrationPlan(archivedWithUsersDb, { dryRun: true });
+  assert(
+    archivedWithUsersPlan.canApply === false &&
+    archivedWithUsersPlan.blockers.some((b) => b.includes("ARCHIVED_ROLE_HAS_ASSIGNED_USERS") && b.includes("CONTENT_MANAGER")),
+    "Case C: Archived non-canonical role with assigned users BLOCKS migration with ARCHIVED_ROLE_HAS_ASSIGNED_USERS"
+  );
+
+  // CASE D: Active noncanonical role, 1+ users -> BLOCKS
+  const activeWithUsersDb = createMockDb({
+    ...mockDbState,
+    roles: mockDbState.roles.map((r) => r.code === "CONTENT_MANAGER" ? { ...r, isArchived: false } : r),
+    users: [
+      ...mockDbState.users,
+      {
+        id: "u_content_user2",
+        email: "cm_user2@edclipse.com",
+        role: "CONTENT_MANAGER",
+        staffStatus: "ACTIVE",
+        staffBranchId: "br_platform_01",
+        staffRoleId: "cmusnqru00008ph5xwksr33wh",
+      },
+    ],
+  });
+  const activeWithUsersPlan = await generateMigrationPlan(activeWithUsersDb, { dryRun: true });
+  assert(
+    activeWithUsersPlan.canApply === false &&
+    activeWithUsersPlan.blockers.some((b) => b.includes("NON_CANONICAL_ROLE_DETECTED")),
+    "Case D: Active non-canonical role with assigned users BLOCKS migration"
+  );
+
+  // CASE E: Archived historical role survives migration: CONTENT_MANAGER remains archived under ACADEMIC_CURRICULUM
+  const cmRoleAfter = mockDbState.roles.find((r) => r.code === "CONTENT_MANAGER");
+  const cmPermAfter = mockDbState.rolePermissions.find((rp) => rp.role === "CONTENT_MANAGER");
+  assert(
+    cmRoleAfter?.isArchived === true &&
+    cmRoleAfter?.branchId === academicCurrBranch?.id &&
+    cmPermAfter?.permission === "courses.view",
+    "Case E: CONTENT_MANAGER survives migration intact: isArchived=true, branch=ACADEMIC_CURRICULUM, permissions retained"
+  );
+
+  // CASE F: Migration idempotency: Second migration run remains 100% idempotent
+  const secondRunPlan = await generateMigrationPlan(real34Db, { dryRun: true });
+  assert(
+    secondRunPlan.canApply === true &&
+    secondRunPlan.blockers.length === 0 &&
+    secondRunPlan.branchTopology.branchesToCreate.length === 0 &&
+    secondRunPlan.branchTopology.branchesToRename.length === 0,
+    "Case F: Second migration run on post-apply database is completely idempotent"
+  );
+
+  // CASE G: Archived role grants ZERO effective capabilities after migration
+  const cmUserCtx = {
+    userId: "test_cm_user",
+    role: "CONTENT_MANAGER",
+    staffStatus: "ACTIVE",
+    branchCode: "ACADEMIC_CURRICULUM",
+    isTrueOwner: false,
+  };
+  const cmEff = evaluateAllEffectiveCapabilities40(cmUserCtx);
+  const cmGrantedCount = Object.values(cmEff.capabilities).filter(Boolean).length;
+  assert(
+    cmGrantedCount === 0,
+    "Case G: User with role CONTENT_MANAGER receives exactly 0 effective capabilities"
+  );
+
+  // CASE H: Canonical role marked isArchived fails closed
+  const archivedCanonicalDb = createMockDb({
+    ...mockDbState,
+    roles: mockDbState.roles.map((r) => r.code === "SUPPORT" ? { ...r, isArchived: true } : r),
+  });
+  const archivedCanonicalPlan = await generateMigrationPlan(archivedCanonicalDb, { dryRun: true });
+  assert(
+    archivedCanonicalPlan.canApply === false &&
+    archivedCanonicalPlan.blockers.some((b) => b.includes("CANONICAL_ROLE_ARCHIVED")),
+    "Case H: Canonical role (SUPPORT) marked isArchived: true fails closed with CANONICAL_ROLE_ARCHIVED"
+  );
+
+  // CASE I: Orphan role permissions with no StaffRole entry fail closed
+  const orphanRolePermDb = createMockDb({
+    ...mockDbState,
+    rolePermissions: [
+      ...mockDbState.rolePermissions,
+      { role: "GHOST_ROLE", permission: "courses.view", enabled: true },
+    ],
+  });
+  const orphanRolePlan = await generateMigrationPlan(orphanRolePermDb, { dryRun: true });
+  assert(
+    orphanRolePlan.canApply === false &&
+    orphanRolePlan.blockers.some((b) => b.includes("NON_CANONICAL_ROLE_DETECTED") && b.includes("GHOST_ROLE")),
+    "Case I: Orphan role permissions for unknown role fail closed with NON_CANONICAL_ROLE_DETECTED"
+  );
+
+  // -------------------------------------------------------------------------
+  // SECTION 6: REAL PRODUCTION SHAPE PREVIEW REPORT & CLASSIFICATION
+  // -------------------------------------------------------------------------
+  console.log("\n--- 6. Real Production Shape Preview Report & Escalation Classification ---");
+
+  console.log("dryRunPlan.escalationReport:", {
+    matched: dryRunPlan.escalationReport.matched,
+    intentionalExpansions: dryRunPlan.escalationReport.intentionalExpansions,
+    intentionalReductions: dryRunPlan.escalationReport.intentionalReductions,
+    securityFixes: dryRunPlan.escalationReport.securityFixes,
+    unexpectedExpansions: dryRunPlan.escalationReport.unexpectedExpansions,
+    unexpectedReductions: dryRunPlan.escalationReport.unexpectedReductions,
+    unmapped: dryRunPlan.escalationReport.unmapped,
+  });
+  assert(
+    dryRunPlan.escalationReport.unexpectedExpansions === 0 &&
+    dryRunPlan.escalationReport.unexpectedReductions === 0 &&
+    dryRunPlan.escalationReport.unmapped === 0,
+    "Difference classification: unexpectedExpansions=0, unexpectedReductions=0, unmapped=0"
+  );
+
+  assert(
+    dryRunPlan.escalationReport.matched === 2 &&
+    dryRunPlan.escalationReport.intentionalExpansions === 1001 &&
+    dryRunPlan.escalationReport.intentionalReductions === 3 &&
+    dryRunPlan.escalationReport.securityFixes === 0,
+    "Difference classification for mockDbState fixture: matched=2, expansions=1001, reductions=3, fixes=0"
+  );
+
+  const formattedReport = formatMigrationPreviewReport(dryRunPlan);
+  assert(
+    formattedReport.includes("EDCLIPSE STAFF & PERMISSIONS 4.0 — MIGRATION PREVIEW REPORT") &&
+    formattedReport.includes("DRY-RUN (ZERO DB MUTATIONS)") &&
+    formattedReport.includes("READY TO MIGRATE (0 BLOCKERS)") &&
+    formattedReport.includes("CONTENT_MANAGER"),
+    "Migration preview report displays READY TO MIGRATE with 0 blockers and references archived CONTENT_MANAGER"
   );
 
   console.log("\n======================================================================");

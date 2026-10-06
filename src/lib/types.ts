@@ -42,6 +42,32 @@ export function isSuperAdmin(role?: string | null): boolean {
   return role === "SUPER_ADMIN" || role === "FOUNDER";
 }
 
+/**
+ * Authoritative predicate to determine if a User account holds staff-bearing authority.
+ *
+ * An ordinary student account with schema default staffStatus: "ACTIVE", null staffBranchId,
+ * null staffRoleId, and null superAdminClaimedAt is NOT a staff-bearing account.
+ *
+ * An account is staff-bearing if:
+ * 1. Has durable Founder / Super Admin claim (superAdminClaimedAt !== null)
+ * 2. Has non-STUDENT platform role (e.g., FOUNDER, SUPPORT, ADMINISTRATOR, etc.)
+ * 3. Is assigned to a staff role (staffRoleId !== null)
+ * 4. Is assigned to a staff branch (staffBranchId !== null)
+ */
+export function isStaffBearingAccount(user?: {
+  role?: string | null;
+  staffRoleId?: string | null;
+  staffBranchId?: string | null;
+  superAdminClaimedAt?: Date | string | null;
+} | null): boolean {
+  if (!user) return false;
+  if (user.superAdminClaimedAt != null) return true;
+  if (user.role && user.role !== "STUDENT") return true;
+  if (user.staffRoleId != null) return true;
+  if (user.staffBranchId != null) return true;
+  return false;
+}
+
 export interface SessionUser {
   userId: string;
   email?: string | null;

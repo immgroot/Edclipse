@@ -31,6 +31,9 @@ import {
   translateLegacyOverridesTo40,
 } from "./legacy-mapping-4-0";
 import { STAFF_ROLES_3_0 } from "./registry";
+import { isStaffBearingAccount } from "../types";
+
+export { isStaffBearingAccount };
 
 export type DifferenceClassification =
   | "MATCH"
@@ -143,6 +146,7 @@ export interface MigrationPlan {
   };
   branchTopology: BranchTopologyPlan;
   roles: RoleMigrationDiff[];
+  archivedHistoricalRoles?: Array<{ code: string; name: string; permissionCount: number }>;
   overrides: OverrideMigrationDiff[];
   temporaryGrants: TemporaryGrantMigrationDiff[];
   branchCeilings: BranchCeilingMigrationDiff[];
@@ -295,7 +299,15 @@ export async function generateMigrationPlan(
   let existingRoles: any[] = [];
   try {
     if (db.staffRole?.findMany) {
-      existingRoles = await db.staffRole.findMany();
+      try {
+        existingRoles = await db.staffRole.findMany({
+          include: {
+            _count: { select: { members: true } },
+          },
+        });
+      } catch {
+        existingRoles = await db.staffRole.findMany();
+      }
     }
   } catch {
     // Optional in mock fixtures
@@ -312,12 +324,13 @@ export async function generateMigrationPlan(
 
   let activeStaffUsers: any[] = [];
   try {
-    activeStaffUsers = await db.user.findMany({
+    const rawStaffUsers = await db.user.findMany({
       where: {
         OR: [
-          { role: { not: "STUDENT" } },
-          { staffStatus: "ACTIVE" },
           { superAdminClaimedAt: { not: null } },
+          { role: { not: "STUDENT" } },
+          { staffRoleId: { not: null } },
+          { staffBranchId: { not: null } },
         ],
       },
       select: {
@@ -331,8 +344,9 @@ export async function generateMigrationPlan(
         superAdminClaimedAt: true,
       },
     });
+    activeStaffUsers = rawStaffUsers.filter(isStaffBearingAccount);
   } catch {
-    activeStaffUsers = founders;
+    activeStaffUsers = founders.filter(isStaffBearingAccount);
   }
 
   // 3. Branch Topology Analysis & Conversion Plan
@@ -690,11 +704,30 @@ export async function generateMigrationPlan(
     topologyActions,
   };
 
-  // Verify that all active non-owner staff have a valid branch security boundary
+  // Verify that all active non-owner staff have a valid branch security boundary and valid staff role
   for (const u of activeStaffUsers) {
-    if (u.superAdminClaimedAt) continue; // Owner verified separately
+    if (u.superAdminClaimedAt) continue; // Owner verified separately in Section 1
+
+    // Invariant: Every staff-bearing user must have an assigned staff branch
     if (!u.staffBranchId) {
       blockers.push(`USER_MISSING_BRANCH: Active staff user '${u.email || u.id}' has no assigned staff branch.`);
+    } else if (existingBranches.length > 0) {
+      const branchExists = branchById.has(u.staffBranchId) || branchByCode.has(u.staffBranchId);
+      if (!branchExists) {
+        blockers.push(`USER_INVALID_BRANCH: Staff user '${u.email || u.id}' references non-existent staff branch '${u.staffBranchId}'.`);
+      }
+    }
+
+    // Invariant: Staff-bearing user with branch must have a valid staff role
+    const hasExplicitStaffRole = u.staffRoleId != null;
+    const hasNamedStaffRole = u.role && u.role !== "STUDENT";
+    if (!hasExplicitStaffRole && !hasNamedStaffRole) {
+      blockers.push(`USER_MISSING_ROLE: Staff-bearing user '${u.email || u.id}' has an assigned branch but no assigned staff role.`);
+    } else if (u.staffRoleId && existingRoles.length > 0) {
+      const roleExists = existingRoles.some((r) => r.id === u.staffRoleId || r.code === u.staffRoleId);
+      if (!roleExists) {
+        blockers.push(`USER_INVALID_ROLE: Staff user '${u.email || u.id}' references non-existent staff role '${u.staffRoleId}'.`);
+      }
     }
   }
 
@@ -755,13 +788,103 @@ export async function generateMigrationPlan(
     });
   }
 
-  // Check for any non-canonical roles in database
-  for (const [dbRole, details] of rolePermMap.entries()) {
-    if (!ROLE_DEFAULT_CAPABILITIES_4_0[dbRole]) {
+  // Build lookup maps for existing roles in StaffRole table
+  const roleByCode = new Map<string, any>();
+  const roleById = new Map<string, any>();
+  for (const r of existingRoles) {
+    roleByCode.set(r.code, r);
+    roleById.set(r.id, r);
+  }
+
+  // Count assigned users per role (checking User.role, User.staffRoleId, and _count.members)
+  const assignedUsersByRoleCode = new Map<string, Set<string>>();
+  for (const u of activeStaffUsers) {
+    if (u.role && u.role !== "STUDENT") {
+      if (!assignedUsersByRoleCode.has(u.role)) {
+        assignedUsersByRoleCode.set(u.role, new Set());
+      }
+      assignedUsersByRoleCode.get(u.role)!.add(u.id);
+    }
+    if (u.staffRoleId) {
+      const linkedRole = roleById.get(u.staffRoleId);
+      if (linkedRole) {
+        if (!assignedUsersByRoleCode.has(linkedRole.code)) {
+          assignedUsersByRoleCode.set(linkedRole.code, new Set());
+        }
+        assignedUsersByRoleCode.get(linkedRole.code)!.add(u.id);
+      }
+    }
+  }
+
+  function getAssignedUserCount(roleCode: string): number {
+    const fromUsers = assignedUsersByRoleCode.get(roleCode)?.size || 0;
+    const roleObj = roleByCode.get(roleCode);
+    const fromCount = roleObj?._count?.members || 0;
+    return Math.max(fromUsers, fromCount);
+  }
+
+  // Invariant: Canonical roles must never be marked archived
+  for (const roleCode of canonicalRoleCodes) {
+    const roleObj = roleByCode.get(roleCode);
+    if (roleObj && roleObj.isArchived) {
       blockers.push(
-        `NON_CANONICAL_ROLE_DETECTED: Database contains role '${dbRole}' with ${details.total} permissions. Canonical 4.0 only allows standard roles.`
+        `CANONICAL_ROLE_ARCHIVED: Canonical role '${roleCode}' is marked as archived. All canonical roles must remain active.`
       );
     }
+  }
+
+  // Check for non-canonical roles across StaffRole table and RolePermission table
+  const nonCanonicalRoleCodes = new Set<string>();
+  for (const r of existingRoles) {
+    if (!ROLE_DEFAULT_CAPABILITIES_4_0[r.code]) {
+      nonCanonicalRoleCodes.add(r.code);
+    }
+  }
+  for (const dbRole of rolePermMap.keys()) {
+    if (!ROLE_DEFAULT_CAPABILITIES_4_0[dbRole]) {
+      nonCanonicalRoleCodes.add(dbRole);
+    }
+  }
+
+  const archivedHistoricalRoles: Array<{ code: string; name: string; permissionCount: number }> = [];
+
+  for (const code of nonCanonicalRoleCodes) {
+    const roleObj = roleByCode.get(code);
+    const permDetails = rolePermMap.get(code) || { total: 0, enabled: [], disabled: [] };
+    const assignedCount = getAssignedUserCount(code);
+
+    if (!roleObj) {
+      // Orphan role permissions in RolePermission table with no corresponding StaffRole row
+      blockers.push(
+        `NON_CANONICAL_ROLE_DETECTED: Database contains orphan permissions for unrecognized role '${code}' (${permDetails.total} permissions). Canonical 4.0 only allows standard roles.`
+      );
+      continue;
+    }
+
+    if (!roleObj.isArchived) {
+      // Active non-canonical role: ALWAYS BLOCK (Cases 2 and 4)
+      blockers.push(
+        `NON_CANONICAL_ROLE_DETECTED: Database contains active non-canonical role '${code}' with ${permDetails.total} permissions and ${assignedCount} assigned users. Canonical 4.0 only allows standard roles.`
+      );
+      continue;
+    }
+
+    if (assignedCount > 0) {
+      // Archived non-canonical role with assigned users: ALWAYS BLOCK (Case 3)
+      blockers.push(
+        `ARCHIVED_ROLE_HAS_ASSIGNED_USERS: Archived non-canonical role '${code}' still has ${assignedCount} assigned user(s). Canonical 4.0 requires users to be reassigned before migration.`
+      );
+      continue;
+    }
+
+    // Case 1: isArchived === true AND assignedCount === 0.
+    // Safe historical legacy role (e.g. legacy CONTENT_MANAGER from 3.x).
+    // Historical record and permissions are preserved without blocking migration.
+    archivedHistoricalRoles.push({
+      code,
+      name: roleObj.name || code,
+      permissionCount: permDetails.total,
+    });
   }
 
   // 5. Audit Personal Overrides
@@ -927,6 +1050,7 @@ export async function generateMigrationPlan(
     founderStatus,
     branchTopology,
     roles: roleDiffs,
+    archivedHistoricalRoles,
     overrides: overrideDiffs,
     temporaryGrants: tempGrantDiffs,
     branchCeilings: branchDiffs,
@@ -1376,6 +1500,13 @@ export function formatMigrationPreviewReport(plan: MigrationPlan): string {
     lines.push(`  Code preset expected 3 permissions (support.ticket.view, support.ticket.reply, student.basic_view).`);
     lines.push(`  Database contains ${supportRole.totalDbRows} total rows (${supportRole.enabledDbRows} enabled, ${supportRole.disabledDbRows} disabled).`);
     lines.push(`  Migration authoritatively replaces all existing rows with canonical 4.0 preset (${supportRole.proposedCapabilities.length} capabilities).`);
+  }
+
+  if (plan.archivedHistoricalRoles && plan.archivedHistoricalRoles.length > 0) {
+    lines.push(`\n  [ARCHIVED HISTORICAL ROLES (INERT / PRESERVED AUDIT HISTORY)]`);
+    for (const ar of plan.archivedHistoricalRoles) {
+      lines.push(`  - Role '${ar.code}' (${ar.name}): isArchived=true, 0 assigned users, ${ar.permissionCount} historical permission row(s) retained. Grants 0 effective capabilities.`);
+    }
   }
 
   lines.push("\n4. Personal Overrides Migration Summary");
