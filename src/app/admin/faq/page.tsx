@@ -97,10 +97,10 @@ const CATEGORIES: CategoryConfig[] = [
 ];
 
 export default function AdminFAQPage() {
-  const { can } = useAdminPermissions();
-  const canCreate = can("content.faq.create") || can("faq.manage");
-  const canEdit = can("content.faq.edit") || can("faq.manage");
-  const canDelete = can("content.faq.delete") || can("faq.manage");
+  const { hasCapability } = useAdminPermissions();
+  const canCreate = hasCapability("content.faq.create");
+  const canEdit = hasCapability("content.faq.edit");
+  const canDelete = hasCapability("content.faq.delete");
 
   const [faqs, setFaqs] = useState<FAQItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -781,8 +781,8 @@ export default function AdminFAQPage() {
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                disabled={isSubmitting || !canCreate}
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
                   <span className="w-3.5 h-3.5 border-2 border-zinc-950/30 border-t-zinc-950 rounded-full animate-spin" />
@@ -884,8 +884,8 @@ export default function AdminFAQPage() {
               </button>
               <button
                 type="submit"
-                disabled={isUpdating}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                disabled={isUpdating || !canEdit}
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isUpdating ? (
                   <span className="w-3.5 h-3.5 border-2 border-zinc-950/30 border-t-zinc-950 rounded-full animate-spin" />
@@ -926,8 +926,8 @@ export default function AdminFAQPage() {
               </button>
               <button
                 onClick={handleDeleteFAQ}
-                disabled={isDeleting}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-rose-600/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                disabled={isDeleting || !canDelete}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-rose-600/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isDeleting ? (
                   <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

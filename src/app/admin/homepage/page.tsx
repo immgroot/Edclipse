@@ -40,7 +40,13 @@ import {
 export default function AdminHomepageEditorPage() {
   const { success, error } = useToast();
   const { hasPermission } = useAdminPermissions();
-  const canManage = hasPermission("homepage.manage");
+  const canView = hasPermission("content.homepage.view");
+  const canEditHero = hasPermission("content.homepage.hero.edit");
+  const canManageRows = hasPermission("content.homepage.rows.manage");
+  const canReorderRows = hasPermission("content.homepage.rows.reorder");
+  const canPreview = hasPermission("content.homepage.preview");
+  const canPublish = hasPermission("content.homepage.publish");
+  const canManage = canManageRows || canEditHero || canPublish;
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [config, setConfig] = useState<HomepageConfig>(DEFAULT_HOMEPAGE_CONFIG);
@@ -99,7 +105,7 @@ export default function AdminHomepageEditorPage() {
 
   const handleSave = async () => {
     if (!canManage) {
-      error("You lack permission to modify homepage configuration (homepage.manage required).");
+      error("You lack permission to modify homepage configuration (content.homepage.rows.manage or content.homepage.hero.edit required).");
       return;
     }
     setIsSaving(true);
@@ -306,22 +312,26 @@ export default function AdminHomepageEditorPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setPreviewModalOpen(true)}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold text-violet-300 bg-violet-950/60 hover:bg-violet-900/60 border border-violet-800/50 transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <Monitor className="w-3.5 h-3.5" />
-            <span>Audience Simulator</span>
-          </button>
-          <Link
-            href="/"
-            target="_blank"
-            className="px-3.5 py-2 rounded-xl text-xs font-medium text-zinc-300 hover:text-white bg-zinc-800 hover:bg-zinc-700 transition-colors flex items-center gap-1.5"
-          >
-            <span>Live Preview</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
+          {canPreview && (
+            <>
+              <button
+                type="button"
+                onClick={() => setPreviewModalOpen(true)}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-violet-300 bg-violet-950/60 hover:bg-violet-900/60 border border-violet-800/50 transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <Monitor className="w-3.5 h-3.5" />
+                <span>Audience Simulator</span>
+              </button>
+              <Link
+                href="/"
+                target="_blank"
+                className="px-3.5 py-2 rounded-xl text-xs font-medium text-zinc-300 hover:text-white bg-zinc-800 hover:bg-zinc-700 transition-colors flex items-center gap-1.5"
+              >
+                <span>Live Preview</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </Link>
+            </>
+          )}
           {canManage && (
             <button
               onClick={handleSave}
@@ -364,7 +374,7 @@ export default function AdminHomepageEditorPage() {
                 </p>
               </div>
 
-              {canManage && (
+              {canManageRows && (
                 <button
                   type="button"
                   onClick={() => setAddModuleModalOpen(true)}
@@ -396,19 +406,19 @@ export default function AdminHomepageEditorPage() {
                       <div className="flex flex-col gap-1 shrink-0">
                         <button
                           type="button"
-                          disabled={idx === 0}
+                          disabled={idx === 0 || !canReorderRows}
                           onClick={() => handleMoveSection(idx, "UP")}
-                          className="p-1 rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-zinc-900 text-zinc-300 transition-colors cursor-pointer"
-                          title="Move Up"
+                          className="p-1 rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-zinc-900 text-zinc-300 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          title={!canReorderRows ? "Row reordering restricted (content.homepage.rows.reorder required)" : "Move Up"}
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
-                          disabled={idx === sections.length - 1}
+                          disabled={idx === sections.length - 1 || !canReorderRows}
                           onClick={() => handleMoveSection(idx, "DOWN")}
-                          className="p-1 rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-zinc-900 text-zinc-300 transition-colors cursor-pointer"
-                          title="Move Down"
+                          className="p-1 rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-zinc-900 text-zinc-300 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          title={!canReorderRows ? "Row reordering restricted (content.homepage.rows.reorder required)" : "Move Down"}
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
                         </button>
@@ -584,14 +594,16 @@ export default function AdminHomepageEditorPage() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={handleAddSlide}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-violet-300 bg-violet-950/60 hover:bg-violet-900/60 border border-violet-800/50 transition-colors flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Slide</span>
-              </button>
+              {canEditHero && (
+                <button
+                  type="button"
+                  onClick={handleAddSlide}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold text-violet-300 bg-violet-950/60 hover:bg-violet-900/60 border border-violet-800/50 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Slide</span>
+                </button>
+              )}
             </div>
 
             <div className="space-y-4 pt-1">

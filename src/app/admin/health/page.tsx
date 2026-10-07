@@ -73,7 +73,9 @@ interface HealthData {
 
 export default function PlatformHealthPage() {
   const { success, error } = useToast();
-  const { can, hasCapability } = useAdminPermissions();
+  const { hasCapability } = useAdminPermissions();
+  const canRunDiagnostics = hasCapability("system.health.diagnostics.run");
+  const canViewAccessMatrix = hasCapability("commerce.matrix.view") || hasCapability("commerce.matrix.enter");
   const [data, setData] = useState<HealthData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRemediating, setIsRemediating] = useState<string | null>(null);
@@ -403,7 +405,8 @@ export default function PlatformHealthPage() {
                 {data.diagnostics.emptyPublishedCourses.length > 0 && (
                   <button
                     type="button"
-                    disabled={Boolean(isRemediating)}
+                    disabled={Boolean(isRemediating) || !canRunDiagnostics}
+                    title={canRunDiagnostics ? "Revert empty courses to Draft" : "Diagnostics & self-healing remediation restricted (system.health.diagnostics.run required)"}
                     onClick={() =>
                       setConfirmModal({
                         action: "UNPUBLISH_EMPTY_COURSES",
@@ -412,7 +415,9 @@ export default function PlatformHealthPage() {
                         confirmButtonText: `Revert ${data.diagnostics.emptyPublishedCourses.length} Course(s) to Draft`,
                       })
                     }
-                    className="px-3.5 py-2 rounded-xl text-xs font-semibold text-amber-300 bg-amber-950/60 hover:bg-amber-900/60 border border-amber-800/50 disabled:opacity-50 transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold text-amber-300 bg-amber-950/60 border border-amber-800/50 transition-colors flex items-center gap-1.5 shrink-0 ${
+                      canRunDiagnostics && !isRemediating ? "hover:bg-amber-900/60 cursor-pointer" : "opacity-50 cursor-not-allowed"
+                    }`}
                   >
                     <Wrench className="w-3.5 h-3.5" />
                     <span>
@@ -449,7 +454,8 @@ export default function PlatformHealthPage() {
                 {data.diagnostics.corruptedWallets.length > 0 && (
                   <button
                     type="button"
-                    disabled={Boolean(isRemediating)}
+                    disabled={Boolean(isRemediating) || !canRunDiagnostics}
+                    title={canRunDiagnostics ? "Standardize User Wallet Currencies" : "Diagnostics & self-healing remediation restricted (system.health.diagnostics.run required)"}
                     onClick={() =>
                       setConfirmModal({
                         action: "NORMALIZE_WALLET_CURRENCIES",
@@ -458,7 +464,9 @@ export default function PlatformHealthPage() {
                         confirmButtonText: "Normalize Currencies",
                       })
                     }
-                    className="px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-800/50 disabled:opacity-50 transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-300 bg-emerald-950/60 border border-emerald-800/50 transition-colors flex items-center gap-1.5 shrink-0 ${
+                      canRunDiagnostics && !isRemediating ? "hover:bg-emerald-900/60 cursor-pointer" : "opacity-50 cursor-not-allowed"
+                    }`}
                   >
                     <Wrench className="w-3.5 h-3.5" />
                     <span>
@@ -489,7 +497,8 @@ export default function PlatformHealthPage() {
                 {data.diagnostics.expiredSessionsCount > 0 && (
                   <button
                     type="button"
-                    disabled={Boolean(isRemediating)}
+                    disabled={Boolean(isRemediating) || !canRunDiagnostics}
+                    title={canRunDiagnostics ? "Purge Expired User Sessions" : "Diagnostics & self-healing remediation restricted (system.health.diagnostics.run required)"}
                     onClick={() =>
                       setConfirmModal({
                         action: "CLEAR_STALE_SESSIONS",
@@ -498,7 +507,9 @@ export default function PlatformHealthPage() {
                         confirmButtonText: `Purge ${data.diagnostics.expiredSessionsCount} Expired Sessions`,
                       })
                     }
-                    className="px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-300 bg-zinc-850 hover:bg-zinc-800 border border-zinc-700/80 disabled:opacity-50 transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-300 bg-zinc-850 border border-zinc-700/80 transition-colors flex items-center gap-1.5 shrink-0 ${
+                      canRunDiagnostics && !isRemediating ? "hover:bg-zinc-800 cursor-pointer" : "opacity-50 cursor-not-allowed"
+                    }`}
                   >
                     <Clock className="w-3.5 h-3.5" />
                     <span>
@@ -530,7 +541,7 @@ export default function PlatformHealthPage() {
                   </p>
                 </div>
 
-                {can("membership.access_matrix.view") && (
+                {canViewAccessMatrix && (
                   <Link
                     href="/admin/access-matrix"
                     className="px-3.5 py-2 rounded-xl text-xs font-semibold text-violet-300 bg-violet-950/60 hover:bg-violet-900/60 border border-violet-800/50 transition-colors flex items-center gap-1.5 shrink-0"

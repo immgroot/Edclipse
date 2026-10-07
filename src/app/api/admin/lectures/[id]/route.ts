@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
+import { requireStaffCapability40, requireStaffAnyCapability40 } from "@/lib/permissions/service-4-0";
 
 export async function PUT(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffCapability40("content.curriculum.lectures.edit");
+  const auth = await requireStaffAnyCapability40([
+    "content.curriculum.lectures.edit",
+    "content.curriculum.lectures.move",
+  ]);
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

@@ -71,7 +71,17 @@ interface CourseItem {
 export default function AdminCoursesPage() {
   const searchParams = useSearchParams();
   const { success, error } = useToast();
-  const { hasPermission } = useAdminPermissions();
+  const { hasCapability, can } = useAdminPermissions();
+
+  const canCreate = hasCapability("content.courses.create");
+  const canEditMeta = hasCapability("content.courses.edit_metadata");
+  const canEditPricing = hasCapability("content.courses.edit_pricing");
+  const canManageTags = hasCapability("content.courses.manage_tags");
+  const canPublish = hasCapability("content.courses.publish");
+  const canArchive = hasCapability("content.courses.archive");
+  const canDelete = hasCapability("content.courses.delete");
+  const canViewMatrix = hasCapability("commerce.matrix.view");
+  const canEnterCurriculum = hasCapability("content.curriculum.enter");
 
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -288,22 +298,41 @@ export default function AdminCoursesPage() {
         : "/api/admin/courses";
       const method = editingCourse ? "PUT" : "POST";
 
+      const payload: Record<string, any> = {};
+
+      if (!editingCourse || canEditMeta) {
+        payload.title = formTitle.trim();
+        payload.slug = formSlug.trim() || undefined;
+        payload.description = formDescription.trim() || null;
+        payload.category = formCategory.trim() || null;
+        payload.thumbnailUrl = formThumbnailUrl.trim() || null;
+        payload.accessDurationDays = Number(formAccessDurationDays) > 0 ? Number(formAccessDurationDays) : null;
+      }
+
+      if (!editingCourse || canManageTags) {
+        payload.tags = formTags.trim() || null;
+      }
+
+      if (!editingCourse || canEditPricing) {
+        payload.priceMinor = Math.round(parseFloat(formPriceDollars || "0") * 100);
+        payload.pricePKRMinor = formPricePKR.trim() ? Math.round(parseFloat(formPricePKR.trim()) * 100) : null;
+        payload.priceINRMinor = formPriceINR.trim() ? Math.round(parseFloat(formPriceINR.trim()) * 100) : null;
+      }
+
+      if (!editingCourse) {
+        payload.status = formStatus;
+      } else if (formStatus !== editingCourse.status) {
+        if (formStatus === "ARCHIVED" && canArchive) {
+          payload.status = formStatus;
+        } else if (formStatus !== "ARCHIVED" && canPublish) {
+          payload.status = formStatus;
+        }
+      }
+
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: formTitle.trim(),
-          slug: formSlug.trim() || undefined,
-          description: formDescription.trim() || null,
-          category: formCategory.trim() || null,
-          tags: formTags.trim() || null,
-          thumbnailUrl: formThumbnailUrl.trim() || null,
-          priceMinor: Math.round(parseFloat(formPriceDollars || "0") * 100),
-          pricePKRMinor: formPricePKR.trim() ? Math.round(parseFloat(formPricePKR.trim()) * 100) : null,
-          priceINRMinor: formPriceINR.trim() ? Math.round(parseFloat(formPriceINR.trim()) * 100) : null,
-          accessDurationDays: Number(formAccessDurationDays) > 0 ? Number(formAccessDurationDays) : null,
-          status: formStatus,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (res.ok) {
@@ -391,7 +420,7 @@ export default function AdminCoursesPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          {hasPermission("membership.access_matrix.view") && (
+          {canViewMatrix && (
             <Link
               href="/admin/access-matrix"
               className="inline-flex items-center gap-2 px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-violet-400 border border-violet-500/30 font-semibold text-xs rounded-xl shadow-md transition-all active:scale-95"
@@ -401,10 +430,10 @@ export default function AdminCoursesPage() {
             </Link>
           )}
 
-          {hasPermission("courses.create") && (
+          {canCreate && (
             <button
               onClick={openCreateModal}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/20 transition-all active:scale-95"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/20 transition-all active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>New Course</span>
@@ -425,10 +454,10 @@ export default function AdminCoursesPage() {
           <p className="text-xs text-zinc-500 max-w-sm mx-auto">
             Click &quot;New Course&quot; above to create your first learning course.
           </p>
-          {hasPermission("courses.create") && (
+          {canCreate && (
             <button
               onClick={openCreateModal}
-              className="px-4 py-2 text-xs font-semibold text-zinc-950 bg-amber-500 hover:bg-amber-400 rounded-lg"
+              className="px-4 py-2 text-xs font-semibold text-zinc-950 bg-amber-500 hover:bg-amber-400 rounded-lg cursor-pointer"
             >
               Create your first course
             </button>
@@ -503,10 +532,10 @@ export default function AdminCoursesPage() {
 
               {/* Action Buttons */}
               <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
-                {hasPermission("courses.publish") ? (
+                {canPublish ? (
                   <button
                     onClick={() => handleTogglePublish(course)}
-                    className={`px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 border ${
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 border cursor-pointer ${
                       course.status === "PUBLISHED"
                         ? "text-emerald-400 bg-emerald-950/40 border-emerald-800/40 hover:bg-emerald-950/70"
                         : "text-amber-400 bg-amber-950/40 border-amber-800/40 hover:bg-amber-950/70"
@@ -521,19 +550,33 @@ export default function AdminCoursesPage() {
                     <span>{course.status === "PUBLISHED" ? "Published" : "Draft"}</span>
                   </button>
                 ) : (
-                  <div className="px-2.5 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1.5 border border-zinc-800 text-zinc-500 bg-zinc-900/50">
+                  <div
+                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1.5 border border-zinc-800 text-zinc-500 bg-zinc-900/50 cursor-not-allowed opacity-60"
+                    title="Publish capability restricted (content.courses.publish required)"
+                  >
                     <Lock className="w-3.5 h-3.5 text-zinc-600" />
                     <span>{course.status === "PUBLISHED" ? "Published" : "Draft"}</span>
                   </div>
                 )}
 
-                <Link
-                  href={`/admin/content?courseId=${course.id}`}
-                  className="px-3 py-1.5 text-xs font-medium text-amber-300 bg-amber-950/40 border border-amber-600/30 hover:bg-amber-950/70 rounded-lg transition-colors flex items-center gap-1.5"
-                >
-                  <FolderTree className="w-3.5 h-3.5" />
-                  <span>Curriculum</span>
-                </Link>
+                {canEnterCurriculum ? (
+                  <Link
+                    href={`/admin/content?courseId=${course.id}`}
+                    className="px-3 py-1.5 text-xs font-medium text-amber-300 bg-amber-950/40 border border-amber-600/30 hover:bg-amber-950/70 rounded-lg transition-colors flex items-center gap-1.5"
+                  >
+                    <FolderTree className="w-3.5 h-3.5" />
+                    <span>Curriculum</span>
+                  </Link>
+                ) : (
+                  <div
+                    className="px-3 py-1.5 text-xs font-medium text-zinc-500 bg-zinc-900/40 border border-zinc-800 rounded-lg flex items-center gap-1.5 cursor-not-allowed opacity-50"
+                    title="Curriculum capability restricted (content.curriculum.enter required)"
+                  >
+                    <FolderTree className="w-3.5 h-3.5 text-zinc-600" />
+                    <span>Curriculum</span>
+                    <Lock className="w-3 h-3 text-zinc-600" />
+                  </div>
+                )}
 
                 <Link
                   href={`/courses/${course.slug}`}
@@ -544,21 +587,21 @@ export default function AdminCoursesPage() {
                   <Eye className="w-4 h-4" />
                 </Link>
 
-                {(hasPermission("courses.edit") || hasPermission("courses.manage")) && (
+                {(canEditMeta || canEditPricing) && (
                   <button
                     onClick={() => openEditModal(course)}
-                    className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors"
-                    title="Edit Settings"
+                    className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                    title="Edit Course Settings"
                   >
                     <Edit className="w-4 h-4" />
                   </button>
                 )}
 
-                {hasPermission("courses.manage") && (
+                {canArchive && (
                   <button
                     onClick={() => handleToggleArchive(course)}
-                    className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors"
-                    title={course.status === "ARCHIVED" ? "Restore" : "Archive"}
+                    className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                    title={course.status === "ARCHIVED" ? "Restore from Archive" : "Archive Course"}
                   >
                     {course.status === "ARCHIVED" ? (
                       <RotateCcw className="w-4 h-4 text-emerald-400" />
@@ -568,10 +611,10 @@ export default function AdminCoursesPage() {
                   </button>
                 )}
 
-                {hasPermission("courses.manage") && (
+                {canDelete && (
                   <button
                     onClick={() => setDeleteTarget(course)}
-                    className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded-lg transition-colors"
+                    className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
                     title="Delete Course"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -766,11 +809,12 @@ export default function AdminCoursesPage() {
             <div className="space-y-4 animate-fade-in">
               <div>
                 <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-                  Course Title *
+                  Course Title * {!editingCourse ? (!canCreate ? "(Create Restricted)" : "") : (!canEditMeta ? "(Edit Restricted)" : "")}
                 </label>
                 <input
                   type="text"
                   required
+                  disabled={editingCourse ? !canEditMeta : !canCreate}
                   value={formTitle}
                   onChange={(e) => {
                     setFormTitle(e.target.value);
@@ -784,7 +828,8 @@ export default function AdminCoursesPage() {
                     }
                   }}
                   placeholder="e.g. Advanced Web Application Penetration Testing"
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  title={editingCourse && !canEditMeta ? "Metadata editing restricted (content.courses.edit_metadata required)" : undefined}
                 />
               </div>
 
@@ -795,10 +840,12 @@ export default function AdminCoursesPage() {
                   </label>
                   <input
                     type="text"
+                    disabled={editingCourse ? !canEditMeta : !canCreate}
                     value={formSlug}
                     onChange={(e) => setFormSlug(e.target.value)}
                     placeholder="e.g. web-app-pentesting"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    title={editingCourse && !canEditMeta ? "Metadata editing restricted (content.courses.edit_metadata required)" : undefined}
                   />
                 </div>
 
@@ -808,10 +855,12 @@ export default function AdminCoursesPage() {
                   </label>
                   <input
                     type="text"
+                    disabled={editingCourse ? !canEditMeta : !canCreate}
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value)}
                     placeholder="e.g. Cybersecurity"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    title={editingCourse && !canEditMeta ? "Metadata editing restricted (content.courses.edit_metadata required)" : undefined}
                   />
                 </div>
               </div>
@@ -822,17 +871,19 @@ export default function AdminCoursesPage() {
                 </label>
                 <textarea
                   rows={3}
+                  disabled={editingCourse ? !canEditMeta : !canCreate}
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
                   placeholder="Comprehensive syllabus overview, target audience, and key learning outcomes..."
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors resize-none"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors resize-none disabled:opacity-50 disabled:cursor-not-allowed"
+                  title={editingCourse && !canEditMeta ? "Metadata editing restricted (content.courses.edit_metadata required)" : undefined}
                 />
               </div>
 
               {/* Tags Section */}
               <div>
                 <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-                  Course Tags (Discovery &amp; Search Chips)
+                  Course Tags (Discovery &amp; Search Chips) {!canManageTags && "(Tags Restricted)"}
                 </label>
                 <div className="flex flex-wrap items-center gap-1.5 min-h-[38px] p-2 bg-zinc-950 border border-zinc-800 rounded-lg mb-2">
                   {assignedTags.length === 0 ? (
@@ -844,14 +895,16 @@ export default function AdminCoursesPage() {
                         className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-violet-950/60 border border-violet-800/50 text-violet-300"
                       >
                         <span>#{tag.name}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveTag(tag.id)}
-                          disabled={isTagActionLoading}
-                          className="hover:text-rose-400 text-zinc-400 ml-0.5 cursor-pointer disabled:opacity-50"
-                        >
-                          ×
-                        </button>
+                        {canManageTags && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveTag(tag.id)}
+                            disabled={isTagActionLoading}
+                            className="hover:text-rose-400 text-zinc-400 ml-0.5 cursor-pointer disabled:opacity-50"
+                          >
+                            ×
+                          </button>
+                        )}
                       </span>
                     ))
                   )}
@@ -864,8 +917,9 @@ export default function AdminCoursesPage() {
                       onChange={(e) => {
                         if (e.target.value) handleAssignTag(e.target.value);
                       }}
-                      disabled={isTagActionLoading}
-                      className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-violet-500 cursor-pointer disabled:opacity-50"
+                      disabled={isTagActionLoading || !canManageTags}
+                      className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-violet-500 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      title={!canManageTags ? "Tags management restricted (content.courses.tags.manage required)" : undefined}
                     >
                       <option value="">+ Assign existing tag...</option>
                       {allTags
@@ -884,14 +938,16 @@ export default function AdminCoursesPage() {
                       value={newTagNameInput}
                       onChange={(e) => setNewTagNameInput(e.target.value)}
                       placeholder="Create new tag..."
-                      disabled={isTagActionLoading}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 disabled:opacity-50"
+                      disabled={isTagActionLoading || !canManageTags}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                      title={!canManageTags ? "Tags management restricted (content.courses.tags.manage required)" : undefined}
                     />
                     <button
                       type="button"
                       onClick={handleCreateAndAssignTag}
-                      disabled={!newTagNameInput.trim() || isTagActionLoading}
-                      className="px-2.5 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40"
+                      disabled={!newTagNameInput.trim() || isTagActionLoading || !canManageTags}
+                      className="px-2.5 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      title={!canManageTags ? "Tags management restricted (content.courses.tags.manage required)" : undefined}
                     >
                       Add
                     </button>
@@ -910,10 +966,12 @@ export default function AdminCoursesPage() {
                 </label>
                 <input
                   type="url"
+                  disabled={editingCourse ? !canEditMeta : !canCreate}
                   value={formThumbnailUrl}
                   onChange={(e) => setFormThumbnailUrl(e.target.value)}
                   placeholder="https://images.unsplash.com/... or CDN image URL"
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  title={editingCourse && !canEditMeta ? "Metadata editing restricted (content.courses.edit_metadata required)" : undefined}
                 />
               </div>
 
@@ -998,14 +1056,24 @@ export default function AdminCoursesPage() {
                       </p>
                     </div>
 
-                    <Link
-                      href={`/admin/content?courseId=${editingCourse.id}`}
-                      target="_blank"
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold text-violet-300 bg-violet-950/60 hover:bg-violet-900/60 border border-violet-800/50 transition-colors flex items-center gap-1.5 shrink-0"
-                    >
-                      <span>Edit Curriculum</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </Link>
+                    {canEnterCurriculum ? (
+                      <Link
+                        href={`/admin/content?courseId=${editingCourse.id}`}
+                        target="_blank"
+                        className="px-3.5 py-2 rounded-xl text-xs font-semibold text-violet-300 bg-violet-950/60 hover:bg-violet-900/60 border border-violet-800/50 transition-colors flex items-center gap-1.5 shrink-0"
+                      >
+                        <span>Edit Curriculum</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
+                    ) : (
+                      <div
+                        className="px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-500 bg-zinc-900/40 border border-zinc-800 flex items-center gap-1.5 shrink-0 cursor-not-allowed opacity-50"
+                        title="Curriculum capability restricted (content.curriculum.enter required)"
+                      >
+                        <span>Edit Curriculum</span>
+                        <Lock className="w-3.5 h-3.5" />
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -1026,16 +1094,18 @@ export default function AdminCoursesPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-                    Base Course Price (USD $)
+                    Base Course Price (USD $) {editingCourse && !canEditPricing && "(Pricing Restricted)"}
                   </label>
                   <input
                     type="number"
                     step="0.01"
                     min="0"
+                    disabled={editingCourse ? !canEditPricing : !canCreate}
                     value={formPriceDollars}
                     onChange={(e) => setFormPriceDollars(e.target.value)}
                     placeholder="0.00 for free"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    title={editingCourse && !canEditPricing ? "Pricing editing restricted (content.courses.edit_pricing required)" : undefined}
                   />
                   <span className="text-[10px] text-zinc-400 mt-1 block">
                     {parseFloat(formPriceDollars || "0") === 0
@@ -1052,10 +1122,12 @@ export default function AdminCoursesPage() {
                     type="number"
                     min="0"
                     max="3650"
+                    disabled={editingCourse ? !canEditPricing : !canCreate}
                     value={formAccessDurationDays}
                     onChange={(e) => setFormAccessDurationDays(Number(e.target.value))}
                     placeholder="0 = Lifetime"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    title={editingCourse && !canEditPricing ? "Pricing editing restricted (content.courses.edit_pricing required)" : undefined}
                   />
                   <p className="text-[10px] text-zinc-500 mt-1 font-mono">0 represents permanent / lifetime individual access.</p>
                   {/* Preset duration buttons */}
@@ -1070,8 +1142,9 @@ export default function AdminCoursesPage() {
                       <button
                         key={preset.days}
                         type="button"
+                        disabled={editingCourse ? !canEditPricing : !canCreate}
                         onClick={() => setFormAccessDurationDays(preset.days)}
-                        className={`text-[10px] font-mono px-2 py-0.5 rounded border transition-colors cursor-pointer ${
+                        className={`text-[10px] font-mono px-2 py-0.5 rounded border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                           formAccessDurationDays === preset.days
                             ? "bg-violet-950 text-violet-300 border-violet-700"
                             : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200"
@@ -1105,10 +1178,12 @@ export default function AdminCoursesPage() {
                         type="number"
                         step="1"
                         min="0"
+                        disabled={editingCourse ? !canEditPricing : !canCreate}
                         value={formPricePKR}
                         onChange={(e) => setFormPricePKR(e.target.value)}
                         placeholder="e.g. 2500"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-9 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 transition-colors"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-9 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        title={editingCourse && !canEditPricing ? "Pricing editing restricted (content.courses.edit_pricing required)" : undefined}
                       />
                     </div>
                   </div>
@@ -1123,10 +1198,12 @@ export default function AdminCoursesPage() {
                         type="number"
                         step="1"
                         min="0"
+                        disabled={editingCourse ? !canEditPricing : !canCreate}
                         value={formPriceINR}
                         onChange={(e) => setFormPriceINR(e.target.value)}
                         placeholder="e.g. 999"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-8 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 transition-colors"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 pl-8 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        title={editingCourse && !canEditPricing ? "Pricing editing restricted (content.courses.edit_pricing required)" : undefined}
                       />
                     </div>
                   </div>
@@ -1149,7 +1226,7 @@ export default function AdminCoursesPage() {
                       Membership Tier Access &amp; Allowance Rules
                     </h4>
                   </div>
-                  {hasPermission("membership.access_matrix.view") && (
+                  {canViewMatrix && (
                     <Link
                       href="/admin/access-matrix"
                       target="_blank"
@@ -1276,9 +1353,16 @@ export default function AdminCoursesPage() {
                       <input
                         type="radio"
                         name="status"
+                        disabled={
+                          editingCourse
+                            ? (st === "PUBLISHED" && !canPublish) ||
+                              (st === "DRAFT" && editingCourse.status === "PUBLISHED" && !canPublish) ||
+                              (st === "ARCHIVED" && !canArchive)
+                            : false
+                        }
                         checked={formStatus === st}
                         onChange={() => setFormStatus(st)}
-                        className="mt-0.5 accent-violet-600"
+                        className="mt-0.5 accent-violet-600 disabled:cursor-not-allowed"
                       />
                       <div>
                         <span
@@ -1352,8 +1436,17 @@ export default function AdminCoursesPage() {
 
               <button
                 type="submit"
-                disabled={isSubmitting || !formTitle.trim()}
-                className="px-5 py-2 text-xs font-bold text-white bg-violet-600 hover:bg-violet-500 disabled:opacity-50 rounded-xl shadow-lg shadow-violet-600/25 transition-all flex items-center gap-1.5 cursor-pointer"
+                disabled={
+                  isSubmitting ||
+                  !formTitle.trim() ||
+                  !(editingCourse ? (canEditMeta || canEditPricing || canPublish || canArchive) : canCreate)
+                }
+                title={
+                  !(editingCourse ? (canEditMeta || canEditPricing || canPublish || canArchive) : canCreate)
+                    ? editingCourse ? "Course editing restricted" : "Course creation restricted (content.courses.create required)"
+                    : undefined
+                }
+                className="px-5 py-2 text-xs font-bold text-white bg-violet-600 hover:bg-violet-500 disabled:opacity-50 rounded-xl shadow-lg shadow-violet-600/25 transition-all flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
                   <>

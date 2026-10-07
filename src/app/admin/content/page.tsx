@@ -82,6 +82,19 @@ export default function AdminContentPage() {
   const { success, error } = useToast();
   const { hasPermission } = useAdminPermissions();
 
+  const canCreateSection = hasPermission("content.curriculum.sections.create");
+  const canEditSection = hasPermission("content.curriculum.sections.edit");
+  const canDeleteSection = hasPermission("content.curriculum.sections.delete");
+  const canReorderSections = hasPermission("content.curriculum.sections.reorder");
+  const canCreateLecture = hasPermission("content.curriculum.lectures.create");
+  const canEditLecture = hasPermission("content.curriculum.lectures.edit");
+  const canDeleteLecture = hasPermission("content.curriculum.lectures.delete");
+  const canReorderLectures = hasPermission("content.curriculum.lectures.reorder");
+  const canMoveLecture = hasPermission("content.curriculum.lectures.move");
+  const canUploadAttachment = hasPermission("content.curriculum.attachments.upload");
+  const canDeleteAttachment = hasPermission("content.curriculum.attachments.delete");
+  const canManageResources = canUploadAttachment || canDeleteAttachment;
+
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const [sections, setSections] = useState<SectionData[]>([]);
@@ -761,10 +774,10 @@ export default function AdminContentPage() {
             ))}
           </select>
 
-          {hasPermission("courses.structure.manage") && (
+          {canCreateSection && (
             <button
               onClick={handleOpenAddSection}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/20 transition-all shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/20 transition-all shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Add Section</span>
@@ -787,10 +800,10 @@ export default function AdminContentPage() {
           <p className="text-xs text-zinc-500 max-w-sm mx-auto">
             Click &quot;Add Section&quot; to begin building your curriculum.
           </p>
-          {hasPermission("courses.structure.manage") && (
+          {canCreateSection && (
             <button
               onClick={handleOpenAddSection}
-              className="px-4 py-2 text-xs font-semibold text-zinc-950 bg-amber-500 hover:bg-amber-400 rounded-lg inline-flex items-center gap-1.5"
+              className="px-4 py-2 text-xs font-semibold text-zinc-950 bg-amber-500 hover:bg-amber-400 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Create First Section</span>
@@ -801,7 +814,7 @@ export default function AdminContentPage() {
         /* Drag-and-drop Sortable Sections List */
         <DragDropList
           items={sections}
-          onReorder={handleReorderSections}
+          onReorder={canReorderSections ? handleReorderSections : () => {}}
           renderItem={(section, sectionHandleProps, sIdx) => {
             const isExpanded = expandedSections[section.id] !== false;
             const totalLectures = section.lectures?.length || 0;
@@ -818,7 +831,11 @@ export default function AdminContentPage() {
                 <div className="p-4 bg-zinc-900/90 border-b border-zinc-800/80 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     {/* Section Drag Handle */}
-                    <DragHandle {...sectionHandleProps} />
+                    {canReorderSections ? (
+                      <DragHandle {...sectionHandleProps} />
+                    ) : (
+                      <div className="w-4 shrink-0" />
+                    )}
 
                     <button
                       type="button"
@@ -857,30 +874,30 @@ export default function AdminContentPage() {
 
                   {/* Section Actions */}
                   <div className="flex items-center gap-2 shrink-0">
-                    {hasPermission("courses.lecture.manage") && (
+                    {canCreateLecture && (
                       <button
                         onClick={() => handleOpenAddLecture(section.id)}
-                        className="px-2.5 py-1 text-xs font-medium text-amber-300 bg-amber-950/40 border border-amber-600/30 hover:bg-amber-950/70 rounded-lg transition-colors flex items-center gap-1"
+                        className="px-2.5 py-1 text-xs font-medium text-amber-300 bg-amber-950/40 border border-amber-600/30 hover:bg-amber-950/70 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Add Lecture</span>
                       </button>
                     )}
 
-                    {hasPermission("courses.structure.manage") && (
+                    {canEditSection && (
                       <button
                         onClick={() => handleOpenEditSection(section)}
-                        className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors"
+                        className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
                         title="Edit Section Title"
                       >
                         <Edit className="w-4 h-4" />
                       </button>
                     )}
 
-                    {hasPermission("courses.structure.manage") && (
+                    {canDeleteSection && (
                       <button
                         onClick={() => setDeleteSectionTarget(section)}
-                        className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded-lg transition-colors"
+                        className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
                         title="Delete Section"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -895,19 +912,23 @@ export default function AdminContentPage() {
                     {section.lectures.length === 0 ? (
                       <div className="text-center py-6 text-xs text-zinc-500">
                         No lectures in this section.{" "}
-                        <button
-                          onClick={() => handleOpenAddLecture(section.id)}
-                          className="text-amber-400 hover:underline ml-1"
-                        >
-                          + Add a lecture
-                        </button>
+                        {canCreateLecture && (
+                          <button
+                            onClick={() => handleOpenAddLecture(section.id)}
+                            className="text-amber-400 hover:underline ml-1 cursor-pointer"
+                          >
+                            + Add a lecture
+                          </button>
+                        )}
                       </div>
                     ) : (
                       /* Drag-and-drop Sortable Lectures List */
                       <DragDropList
                         items={section.lectures}
-                        onReorder={(newLectures) =>
-                          handleReorderLectures(section.id, newLectures)
+                        onReorder={
+                          canReorderLectures
+                            ? (newLectures) => handleReorderLectures(section.id, newLectures)
+                            : () => {}
                         }
                         renderItem={(lecture, lectureHandleProps) => (
                           <div
@@ -916,7 +937,11 @@ export default function AdminContentPage() {
                           >
                             {/* Left: Drag handle + Details */}
                             <div className="flex items-center gap-3 min-w-0 flex-1">
-                              <DragHandle {...lectureHandleProps} />
+                              {canReorderLectures ? (
+                                <DragHandle {...lectureHandleProps} />
+                              ) : (
+                                <div className="w-4 shrink-0" />
+                              )}
 
                               <div className="min-w-0 space-y-0.5">
                                 <div className="flex items-center gap-2">
@@ -974,60 +999,69 @@ export default function AdminContentPage() {
 
                             {/* Right: Actions */}
                             <div className="flex items-center gap-1.5 shrink-0 opacity-80 group-hover:opacity-100 transition-opacity">
-                              <button
-                                onClick={() => handleOpenAttachments(lecture)}
-                                className={`p-1.5 rounded transition-colors flex items-center gap-1 ${
-                                  (lecture.attachments?.length || 0) > 0
-                                    ? "text-violet-400 hover:text-violet-300 bg-violet-950/40 border border-violet-800/40"
-                                    : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
-                                }`}
-                                title={`Manage Attachments (${lecture.attachments?.length || 0})`}
-                              >
-                                <Paperclip className="w-3.5 h-3.5" />
-                                {(lecture.attachments?.length || 0) > 0 && (
-                                  <span className="text-[10px] font-mono font-semibold">
-                                    {lecture.attachments?.length}
-                                  </span>
-                                )}
-                              </button>
+                              {canManageResources ? (
+                                <button
+                                  onClick={() => handleOpenAttachments(lecture)}
+                                  className={`p-1.5 rounded transition-colors flex items-center gap-1 cursor-pointer ${
+                                    (lecture.attachments?.length || 0) > 0
+                                      ? "text-violet-400 hover:text-violet-300 bg-violet-950/40 border border-violet-800/40"
+                                      : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
+                                  }`}
+                                  title={`Manage Attachments (${lecture.attachments?.length || 0})`}
+                                >
+                                  <Paperclip className="w-3.5 h-3.5" />
+                                  {(lecture.attachments?.length || 0) > 0 && (
+                                    <span className="text-[10px] font-mono font-semibold">
+                                      {lecture.attachments?.length}
+                                    </span>
+                                  )}
+                                </button>
+                              ) : (
+                                <div
+                                  className="p-1.5 text-zinc-600 rounded cursor-not-allowed opacity-40"
+                                  title="Resource management restricted (content.curriculum.attachments.upload / delete required)"
+                                >
+                                  <Paperclip className="w-3.5 h-3.5" />
+                                </div>
+                              )}
 
-                              {hasPermission("courses.lecture.manage") && (
+                              {canEditLecture && (
                                 <button
                                   onClick={() => handleOpenEditLecture(lecture)}
-                                  className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors"
+                                  className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
                                   title="Edit Lecture"
                                 >
                                   <Edit className="w-3.5 h-3.5" />
                                 </button>
                               )}
 
-                              {hasPermission("courses.structure.manage") && (
+                              {canMoveLecture && (
                                 <button
                                   onClick={() => {
                                     setMoveLectureTarget(lecture);
                                     setDestinationSectionId(section.id);
                                   }}
-                                  className="p-1.5 text-zinc-400 hover:text-amber-300 hover:bg-zinc-800 rounded transition-colors"
+                                  className="p-1.5 text-zinc-400 hover:text-amber-300 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
                                   title="Move to another section"
                                 >
                                   <MoveRight className="w-3.5 h-3.5" />
                                 </button>
                               )}
 
-                              {hasPermission("courses.lecture.manage") && (
+                              {canCreateLecture && (
                                 <button
                                   onClick={() => handleDuplicateLecture(lecture)}
-                                  className="p-1.5 text-zinc-400 hover:text-violet-300 hover:bg-zinc-800 rounded transition-colors"
+                                  className="p-1.5 text-zinc-400 hover:text-violet-300 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
                                   title="Duplicate Lecture"
                                 >
                                   <Copy className="w-3.5 h-3.5" />
                                 </button>
                               )}
 
-                              {hasPermission("courses.lecture.manage") && (
+                              {canDeleteLecture && (
                                 <button
                                   onClick={() => setDeleteLectureTarget(lecture)}
-                                  className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded transition-colors"
+                                  className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
                                   title="Delete Lecture"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1570,14 +1604,20 @@ export default function AdminContentPage() {
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteAttachment(att.id)}
-                        className="p-1 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded transition-colors"
-                        title="Delete attachment"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {canDeleteAttachment ? (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAttachment(att.id)}
+                          className="p-1 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded transition-colors"
+                          title="Delete attachment"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        <span className="p-1 text-zinc-700 cursor-not-allowed opacity-40" title="Delete restricted">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </span>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -1697,7 +1737,8 @@ export default function AdminContentPage() {
             <div className="flex items-center justify-end pt-2">
               <button
                 type="submit"
-                disabled={isSubmittingAttachment}
+                disabled={isSubmittingAttachment || !canUploadAttachment}
+                title={!canUploadAttachment ? "Upload restricted (content.curriculum.attachments.upload required)" : undefined}
                 className="px-4 py-2 text-xs font-semibold text-zinc-950 bg-amber-500 hover:bg-amber-400 rounded-lg inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
               >
                 <Upload className="w-3.5 h-3.5" />

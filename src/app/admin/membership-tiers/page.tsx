@@ -43,24 +43,21 @@ interface MembershipTier {
 }
 
 export default function AdminMembershipTiersPage() {
-  const { can, hasCapability } = useAdminPermissions();
-  const canManage =
-    hasCapability("commerce.tiers.create") ||
-    hasCapability("commerce.tiers.edit_metadata") ||
-    hasCapability("commerce.tiers.edit_pricing") ||
-    can("membership.tiers.manage");
+  const { hasCapability } = useAdminPermissions();
+  const canCreate = hasCapability("commerce.tiers.create");
+  const canEditMetadata = hasCapability("commerce.tiers.edit_metadata");
+  const canEditPricing = hasCapability("commerce.tiers.edit_pricing");
+  const canDeprecate = hasCapability("commerce.tiers.deprecate");
+  const canEditComparisonMatrix = hasCapability("commerce.tiers.comparison_matrix.edit");
+  const canEdit = canEditMetadata || canEditPricing;
+  const canManage = canCreate || canEdit || canDeprecate;
   const canView =
     hasCapability("commerce.tiers.view") ||
     hasCapability("commerce.tiers.enter") ||
-    can("membership.tiers.view") ||
     canManage;
   const canViewAccessMatrix =
     hasCapability("commerce.matrix.view") ||
-    hasCapability("commerce.matrix.enter") ||
-    can("membership.access_matrix.view");
-  const canEditComparisonMatrix =
-    hasCapability("commerce.tiers.comparison_matrix.edit") ||
-    canManage;
+    hasCapability("commerce.matrix.enter");
   const [tiers, setTiers] = useState<MembershipTier[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -245,23 +242,44 @@ export default function AdminMembershipTiersPage() {
       .map((b) => b.trim())
       .filter(Boolean);
 
-    const payload = {
-      name: name.trim(),
-      slug: slug.trim().toLowerCase(),
-      description: description.trim() || null,
-      priceMinor,
-      pricePKRMinor,
-      priceINRMinor,
-      durationDays: parseInt(String(durationDays), 10) || 30,
-      courseAllowance: isUnlimited ? 0 : parseInt(String(courseAllowance), 10) || 0,
-      isUnlimited,
-      accessMode,
-      benefits,
-      displayOrder: parseInt(String(displayOrder), 10) || 0,
-      isActive,
-      isFeatured,
-      badgeText: badgeText.trim() || null,
-    };
+    const payload: any = {};
+    if (!editingTier) {
+      payload.name = name.trim();
+      payload.slug = slug.trim().toLowerCase();
+      payload.description = description.trim() || null;
+      payload.priceMinor = priceMinor;
+      payload.pricePKRMinor = pricePKRMinor;
+      payload.priceINRMinor = priceINRMinor;
+      payload.durationDays = parseInt(String(durationDays), 10) || 30;
+      payload.courseAllowance = isUnlimited ? 0 : parseInt(String(courseAllowance), 10) || 0;
+      payload.isUnlimited = isUnlimited;
+      payload.accessMode = accessMode;
+      payload.benefits = benefits;
+      payload.displayOrder = parseInt(String(displayOrder), 10) || 0;
+      payload.isActive = isActive;
+      payload.isFeatured = isFeatured;
+      payload.badgeText = badgeText.trim() || null;
+    } else {
+      if (canEditPricing) {
+        payload.priceMinor = priceMinor;
+        payload.pricePKRMinor = pricePKRMinor;
+        payload.priceINRMinor = priceINRMinor;
+      }
+      if (canEditMetadata) {
+        payload.name = name.trim();
+        payload.slug = slug.trim().toLowerCase();
+        payload.description = description.trim() || null;
+        payload.durationDays = parseInt(String(durationDays), 10) || 30;
+        payload.courseAllowance = isUnlimited ? 0 : parseInt(String(courseAllowance), 10) || 0;
+        payload.isUnlimited = isUnlimited;
+        payload.accessMode = accessMode;
+        payload.benefits = benefits;
+        payload.displayOrder = parseInt(String(displayOrder), 10) || 0;
+        payload.isActive = isActive;
+        payload.isFeatured = isFeatured;
+        payload.badgeText = badgeText.trim() || null;
+      }
+    }
 
     try {
       const url = editingTier ? `/api/membership/tiers/${editingTier.id}` : "/api/membership/tiers";
@@ -359,7 +377,7 @@ export default function AdminMembershipTiersPage() {
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-violet-400" : ""}`} />
           </button>
 
-          {canManage && (
+          {canCreate && (
             <button
               onClick={handleOpenCreate}
               className="px-4 py-2.5 bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-violet-950/40 transition-all flex items-center gap-2 cursor-pointer"
@@ -453,24 +471,28 @@ export default function AdminMembershipTiersPage() {
                 </div>
               </div>
 
-              {canManage && (
+              {(canEdit || canDeprecate) && (
                 <div className="flex items-center gap-2 pt-4 border-t border-zinc-800">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenEdit(tier)}
-                    className="flex-1 py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Edit2 className="w-3.5 h-3.5 text-zinc-400" />
-                    <span>Edit Plan</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(tier)}
-                    className="p-2 rounded-lg bg-zinc-800 hover:bg-rose-950/40 text-zinc-400 hover:text-rose-400 border border-zinc-700 transition-colors cursor-pointer"
-                    title="Archive / Delete"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEdit(tier)}
+                      className="flex-1 py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Edit2 className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>Edit Plan</span>
+                    </button>
+                  )}
+                  {canDeprecate && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(tier)}
+                      className="p-2 rounded-lg bg-zinc-800 hover:bg-rose-950/40 text-zinc-400 hover:text-rose-400 border border-zinc-700 transition-colors cursor-pointer"
+                      title="Archive / Delete"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -492,7 +514,7 @@ export default function AdminMembershipTiersPage() {
             </p>
           </div>
 
-          {canManage && (
+          {canEditComparisonMatrix && (
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -546,7 +568,7 @@ export default function AdminMembershipTiersPage() {
                     {t.name}
                   </th>
                 ))}
-                {canManage && <th className="py-2.5 px-3 w-16 text-right">Actions</th>}
+                {canEditComparisonMatrix && <th className="py-2.5 px-3 w-16 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/60 font-sans">
@@ -555,7 +577,7 @@ export default function AdminMembershipTiersPage() {
                   <td className="py-2 px-3">
                     <input
                       type="text"
-                      disabled={!canManage}
+                      disabled={!canEditComparisonMatrix}
                       value={row.featureName}
                       onChange={(e) => {
                         const updated = [...customComparisonRows];
@@ -568,7 +590,7 @@ export default function AdminMembershipTiersPage() {
                   <td className="py-2 px-3">
                     <input
                       type="text"
-                      disabled={!canManage}
+                      disabled={!canEditComparisonMatrix}
                       value={row.freeTierValue}
                       onChange={(e) => {
                         const updated = [...customComparisonRows];
@@ -582,7 +604,7 @@ export default function AdminMembershipTiersPage() {
                     <td key={t.id} className="py-2 px-3">
                       <input
                         type="text"
-                        disabled={!canManage}
+                        disabled={!canEditComparisonMatrix}
                         value={
                           row.tierValues?.[t.id] ??
                           row.tierValues?.[t.slug] ??
@@ -599,7 +621,7 @@ export default function AdminMembershipTiersPage() {
                       />
                     </td>
                   ))}
-                  {canManage && (
+                  {canEditComparisonMatrix && (
                     <td className="py-2 px-3 text-right">
                       <button
                         type="button"
@@ -1060,8 +1082,8 @@ export default function AdminMembershipTiersPage() {
             </button>
             <button
               type="submit"
-              disabled={isSaving}
-              className="px-5 py-2 bg-violet-600 hover:bg-violet-500 text-white rounded-lg font-bold shadow-md shadow-violet-950/40"
+              disabled={isSaving || (editingTier ? !canEdit : !canCreate)}
+              className="px-5 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white rounded-lg font-bold shadow-md shadow-violet-950/40 cursor-pointer disabled:cursor-not-allowed"
             >
               {isSaving ? "Saving..." : editingTier ? "Update Plan" : "Create Plan"}
             </button>

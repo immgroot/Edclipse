@@ -18,6 +18,7 @@ import {
   Info,
 } from "lucide-react";
 import { invalidateSiteSettingsCache } from "@/hooks/useSiteSettings";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface Feature {
   id: string;
@@ -109,6 +110,11 @@ function resolveFeatureCategory(f: Feature): FeatureCategoryKey {
 }
 
 export default function FeaturesAdminPage() {
+  const { hasPermission } = useAdminPermissions();
+  const canToggleFeature = hasPermission("system.features.toggle");
+  const canKillSwitch = hasPermission("system.features.kill_switch");
+  const canManageCanary = hasPermission("system.features.canary_cohorts.manage");
+
   const [features, setFeatures] = useState<Feature[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -144,6 +150,11 @@ export default function FeaturesAdminPage() {
   }, []);
 
   const handleToggleGlobal = async (key: string, currentVal: boolean) => {
+    if (!canToggleFeature) {
+      alert("You lack permission to toggle features (system.features.toggle required).");
+      return;
+    }
+
     if (key === "feature.google_player") {
       alert("Google Drive Player is permanently retired and cannot be re-activated. Edclipse exclusively uses Bunny Stream CDN.");
       return;
@@ -181,6 +192,10 @@ export default function FeaturesAdminPage() {
 
   const handleConfirmKillSwitch = async () => {
     if (!killModalFeature) return;
+    if (!canKillSwitch) {
+      alert("You lack permission to trip or disengage kill switches (system.features.kill_switch required).");
+      return;
+    }
     setSubmittingKill(true);
     try {
       const isCurrentlyKilled = killModalFeature.killSwitchActive;
@@ -549,12 +564,13 @@ export default function FeaturesAdminPage() {
                             ) : (
                               <button
                                 onClick={() => handleToggleGlobal(f.key, f.globalEnabled)}
-                                disabled={isKilled || isRetired}
+                                disabled={isKilled || isRetired || !canToggleFeature}
+                                title={!canToggleFeature ? "Feature toggle restricted (system.features.toggle required)" : undefined}
                                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                                   f.globalEnabled
                                     ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
                                     : "bg-zinc-800 text-zinc-400 border border-zinc-700/60"
-                                } ${isKilled || isRetired ? "opacity-40 cursor-not-allowed" : "cursor-pointer hover:opacity-90"}`}
+                                } ${isKilled || isRetired || !canToggleFeature ? "opacity-40 cursor-not-allowed" : "cursor-pointer hover:opacity-90"}`}
                               >
                                 {f.globalEnabled ? "ENABLED" : "DISABLED"}
                               </button>
@@ -569,9 +585,13 @@ export default function FeaturesAdminPage() {
                                   setKillModalFeature(f);
                                   setKillReason(f.killReason || "");
                                 }}
+                                disabled={!canKillSwitch}
+                                title={!canKillSwitch ? "Kill switch restricted (system.features.kill_switch required)" : undefined}
                                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
-                                  isKilled
-                                    ? "bg-rose-600 hover:bg-rose-500 text-white shadow-xs"
+                                  !canKillSwitch
+                                    ? "bg-zinc-900 text-zinc-600 border border-zinc-800 cursor-not-allowed opacity-40"
+                                    : isKilled
+                                    ? "bg-rose-600 hover:bg-rose-500 text-white shadow-xs cursor-pointer"
                                     : "bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700/60 cursor-pointer"
                                 }`}
                               >

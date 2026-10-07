@@ -1249,21 +1249,21 @@ export function Staff360Drawer({
                       </h4>
                       <div className="grid grid-cols-2 gap-2">
                         {[
-                          { label: "Create Courses", perm: "courses.create" },
-                          { label: "Edit Curriculum", perm: "courses.manage" },
-                          { label: "Publish Courses", perm: "courses.publish" },
-                          { label: "Delete Courses", perm: "courses.delete" },
-                          { label: "Manage Pricing Region", perm: "student.region.manage" },
-                          { label: "Manage Membership Tiers", perm: "membership.tiers.manage" },
-                          { label: "Edit Access Matrix", perm: "membership.access_matrix.manage" },
-                          { label: "Verify Payments", perm: "payments.verify" },
-                          { label: "Refund Payments", perm: "payments.refund" },
-                          { label: "Adjust Wallets", perm: "wallet.adjust" },
-                          { label: "Suspend Accounts", perm: "users.suspend" },
-                          { label: "Revoke Sessions", perm: "users.sessions.revoke" },
+                          { label: "Create Courses", perm: "content.courses.create" },
+                          { label: "Edit Curriculum", perm: "content.curriculum.sections.edit" },
+                          { label: "Publish Courses", perm: "content.courses.publish" },
+                          { label: "Delete Courses", perm: "content.courses.delete" },
+                          { label: "Manage Pricing Region", perm: "users.detail.region.manage" },
+                          { label: "Manage Membership Tiers", perm: "commerce.tiers.create" },
+                          { label: "Edit Access Matrix", perm: "commerce.matrix.toggle_access" },
+                          { label: "Verify Payments", perm: "commerce.payments.verify" },
+                          { label: "Refund Payments", perm: "commerce.payments.refund" },
+                          { label: "Adjust Wallets", perm: "users.detail.wallet.adjust" },
+                          { label: "Suspend Accounts", perm: "users.detail.account.suspend" },
+                          { label: "Revoke Sessions", perm: "users.detail.security.sessions_revoke" },
                           { label: "Escalate Tickets", perm: "support.ticket.escalate" },
-                          { label: "Invite Staff", perm: "staff.invite" },
-                          { label: "Edit Overrides", perm: "staff.permission.edit" },
+                          { label: "Invite Staff", perm: "staff.invitations.create" },
+                          { label: "Edit Overrides", perm: "staff.overrides.manage" },
                         ].map((act) => {
                           const isAllowed = isTargetOwner || effectiveSet.has(act.perm);
                           return (

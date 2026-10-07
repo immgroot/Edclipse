@@ -58,9 +58,9 @@ interface RuleData {
 
 export default function AccessMatrixPage() {
   const { success, error } = useToast();
-  const { can, hasCapability } = useAdminPermissions();
-  const canManage = hasCapability("commerce.matrix.toggle_access") || can("membership.access_matrix.manage");
-  const canView = hasCapability("commerce.matrix.view") || can("membership.access_matrix.view") || canManage;
+  const { hasCapability } = useAdminPermissions();
+  const canManage = hasCapability("commerce.matrix.toggle_access");
+  const canView = hasCapability("commerce.matrix.view") || hasCapability("commerce.matrix.enter") || canManage;
 
   const [courses, setCourses] = useState<CourseRow[]>([]);
   const [tiers, setTiers] = useState<TierCol[]>([]);
@@ -290,7 +290,7 @@ export default function AccessMatrixPage() {
         </div>
         <h2 className="text-xl font-bold text-white">Access Denied</h2>
         <p className="text-sm text-zinc-400">
-          You do not have permission to view or manage the Course Access Matrix (<code className="text-rose-300">membership.access_matrix.view</code> required).
+          You do not have permission to view or manage the Course Access Matrix (<code className="text-rose-300">commerce.matrix.view</code> required).
         </p>
       </div>
     );

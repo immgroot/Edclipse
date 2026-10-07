@@ -25,7 +25,11 @@ type SettingsTab = "branding" | "support" | "community" | "footer" | "contact" |
 export default function AdminSettingsPage() {
   const { success, error } = useToast();
   const { hasPermission } = useAdminPermissions();
-  const canManage = hasPermission("settings.manage");
+  const canEditGeneral = hasPermission("system.settings.general.edit");
+  const canEditVideoSecurity = hasPermission("system.settings.video_security.edit");
+  const canEditAuthSessions = hasPermission("system.settings.auth_sessions.edit");
+  const canEditNotifications = hasPermission("system.settings.notifications.edit");
+  const canManage = canEditGeneral || canEditVideoSecurity || canEditAuthSessions || canEditNotifications;
 
   const [activeTab, setActiveTab] = useState<SettingsTab>("branding");
 
@@ -153,7 +157,7 @@ export default function AdminSettingsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canManage) {
-      error("You lack permission to update platform settings (settings.manage required).");
+      error("You lack permission to update platform settings (system.settings.general.edit or system.settings.video_security.edit required).");
       return;
     }
     try {

@@ -111,37 +111,37 @@ const ESCALATION_CATEGORIES = [
     id: "REGION_CURRENCY",
     label: "Region / Currency",
     description: "Regional pricing discrepancies, student country updates, or currency mismatches.",
-    requiredCapability: "student.region.manage",
+    requiredCapability: "users.detail.region.manage",
   },
   {
     id: "PAYMENT_INVOICE",
     label: "Payment / Invoice",
     description: "Bank transfer verification, receipt auditing, or order payment reconciliations.",
-    requiredCapability: "payments.verify",
+    requiredCapability: "commerce.payments.review_offline",
   },
   {
     id: "MEMBERSHIP_SUBSCRIPTION",
     label: "Membership / Subscription",
     description: "Membership access passes, entitlement discrepancies, or subscriber tier adjustments.",
-    requiredCapability: "membership.tiers.manage",
+    requiredCapability: "commerce.tiers.edit_metadata",
   },
   {
     id: "ACCOUNT_SECURITY",
     label: "Account / Security",
     description: "Account lockouts, suspension appeals, suspicious logins, or security anomalies.",
-    requiredCapability: "users.suspend",
+    requiredCapability: "users.detail.account.suspend",
   },
   {
     id: "COURSE_VIDEO",
     label: "Course / Video",
     description: "Curriculum access issues, DRM video streaming errors, or lecture asset problems.",
-    requiredCapability: "courses.structure.manage",
+    requiredCapability: "content.curriculum.sections.edit",
   },
   {
     id: "OTHER_SENIOR",
     label: "Other / Senior Support",
     description: "Complex inquiries, multi-issue cases, or general escalation to senior operations lead.",
-    requiredCapability: "support.ticket.assign",
+    requiredCapability: "support.ticket.assign_agent",
   },
 ];
 
@@ -1363,7 +1363,7 @@ export default function AdminSupportPage() {
                       <strong>Regional Pricing Request:</strong> Verify regional credentials on user profile.
                     </span>
                   </div>
-                  {hasPermission("student.region.manage") ? (
+                  {hasPermission("users.detail.region.manage") ? (
                     <a
                       href={`/admin/users/${selectedTicket.user?.id}?tab=region-pricing`}
                       target="_blank"
@@ -1747,7 +1747,7 @@ export default function AdminSupportPage() {
                   <div className="bg-zinc-950/80 p-2 rounded-xl">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] text-zinc-500 block">Pricing Region</span>
-                      {hasPermission("student.region.manage") && activeSelected?.user?.id && (
+                      {hasPermission("users.detail.region.manage") && activeSelected?.user?.id && (
                         <a
                           href={`/admin/users/${activeSelected.user.id}?tab=region-pricing`}
                           target="_blank"
@@ -1759,7 +1759,7 @@ export default function AdminSupportPage() {
                       )}
                     </div>
                     <span className="font-semibold text-cyan-300 text-xs uppercase">
-                      {hasPermission("student.region.view")
+                      {(hasPermission("support.context.student.region_view") || hasPermission("users.detail.region.view"))
                         ? activeSelected?.pricingRegionFormatted || activeSelected?.user?.pricingRegion || "—"
                         : "Hidden"}
                     </span>
@@ -1806,7 +1806,7 @@ export default function AdminSupportPage() {
                 {/* Manage Region Deep Link Button */}
                 <div className="pt-2 border-t border-zinc-800/60 flex items-center justify-between">
                   <span className="text-[10px] text-zinc-500 font-mono">Authoritative Region</span>
-                  {hasPermission("student.region.manage") ? (
+                  {hasPermission("users.detail.region.manage") ? (
                     <a
                       href={`/admin/users/${selectedTicket.user?.id}?tab=region-pricing`}
                       target="_blank"
@@ -2204,7 +2204,7 @@ export default function AdminSupportPage() {
             </div>
 
             {/* OPTIONAL: ADVANCED ROUTING (Only for Staff with Management Capabilities) */}
-            {(hasPermission("support.ticket.assign") || hasPermission("staff.view")) && (
+            {(hasPermission("support.ticket.assign_agent") || hasPermission("support.ticket.assign_team") || hasPermission("staff.members.view")) && (
               <div className="pt-1">
                 <button
                   type="button"

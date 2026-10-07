@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth-server";
 import { isPlatformStaffRole } from "@/lib/types";
-import { requireStaffCapability40, requireStaffAnyCapability40 } from "@/lib/permissions/service-4-0";
+import { requireStaffCapability40, requireStaffAnyCapability40, hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +46,42 @@ export async function PUT(
       isFeatured,
       badgeText,
     } = body;
+
+    const hasPricingCap = await hasStaffCapability40(auth.user.id, "commerce.tiers.edit_pricing");
+    const hasMetaCap = await hasStaffCapability40(auth.user.id, "commerce.tiers.edit_metadata");
+
+    const pricingChanged =
+      (priceMinor !== undefined && priceMinor !== existing.priceMinor) ||
+      (pricePKRMinor !== undefined && pricePKRMinor !== existing.pricePKRMinor) ||
+      (priceINRMinor !== undefined && priceINRMinor !== existing.priceINRMinor) ||
+      (currency !== undefined && currency !== existing.currency);
+
+    if (pricingChanged && !hasPricingCap) {
+      return NextResponse.json(
+        { error: "Forbidden: Modifying subscription pricing requires commerce.tiers.edit_pricing capability" },
+        { status: 403 }
+      );
+    }
+
+    const metaChanged =
+      (name !== undefined && name.trim() !== existing.name) ||
+      (slug !== undefined && slug.trim().toLowerCase() !== existing.slug) ||
+      (description !== undefined && (description?.trim() || null) !== existing.description) ||
+      (durationDays !== undefined && durationDays !== existing.durationDays) ||
+      (courseAllowance !== undefined && courseAllowance !== existing.courseAllowance) ||
+      (isUnlimited !== undefined && Boolean(isUnlimited) !== existing.isUnlimited) ||
+      (body.accessMode !== undefined && body.accessMode !== existing.accessMode) ||
+      (displayOrder !== undefined && displayOrder !== existing.displayOrder) ||
+      (isActive !== undefined && Boolean(isActive) !== existing.isActive) ||
+      (isFeatured !== undefined && Boolean(isFeatured) !== existing.isFeatured) ||
+      (badgeText !== undefined && (badgeText?.trim() || null) !== existing.badgeText);
+
+    if (metaChanged && !hasMetaCap) {
+      return NextResponse.json(
+        { error: "Forbidden: Modifying subscription metadata requires commerce.tiers.edit_metadata capability" },
+        { status: 403 }
+      );
+    }
 
     const data: any = {};
     if (name !== undefined) data.name = name.trim();

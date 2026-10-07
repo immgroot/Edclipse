@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { Modal } from "@/components/ui/Modal";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface RewardItem {
   id: string;
@@ -84,6 +85,16 @@ interface LoyaltySetting {
 
 export default function AdminRewardsPage() {
   const { success, error } = useToast();
+  const { hasPermission } = useAdminPermissions();
+
+  const canViewCatalog = hasPermission("commerce.loyalty.view");
+  const canCreateCatalog = hasPermission("commerce.loyalty.catalog.create");
+  const canEditCatalog = hasPermission("commerce.loyalty.catalog.edit");
+  const canDeleteCatalog = hasPermission("commerce.loyalty.catalog.delete");
+  const canViewRedemptions = hasPermission("commerce.loyalty.redemptions.view");
+  const canFulfillRedemptions = hasPermission("commerce.loyalty.redemptions.fulfill");
+  const canRejectRedemptions = hasPermission("commerce.loyalty.redemptions.reject");
+  const canManageSettings = hasPermission("commerce.loyalty.settings.manage");
 
   const [activeTab, setActiveTab] = useState<"catalog" | "redemptions" | "settings">("catalog");
 
@@ -229,6 +240,14 @@ export default function AdminRewardsPage() {
 
   const handleSaveReward = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingReward && !canEditCatalog) {
+      error("You lack permission to edit rewards (commerce.loyalty.catalog.edit required).");
+      return;
+    }
+    if (!editingReward && !canCreateCatalog) {
+      error("You lack permission to create rewards (commerce.loyalty.catalog.create required).");
+      return;
+    }
     if (!name.trim()) {
       error("Reward name is required.");
       return;
@@ -283,6 +302,10 @@ export default function AdminRewardsPage() {
   };
 
   const handleTogglePause = async (reward: RewardItem) => {
+    if (!canEditCatalog) {
+      error("You lack permission to modify reward status (commerce.loyalty.catalog.edit required).");
+      return;
+    }
     const nextStatus = reward.status === "ACTIVE" ? "PAUSED" : "ACTIVE";
     try {
       const res = await fetch(`/api/admin/rewards/${reward.id}`, {
@@ -302,6 +325,10 @@ export default function AdminRewardsPage() {
   };
 
   const handleArchive = async (reward: RewardItem) => {
+    if (!canDeleteCatalog) {
+      error("You lack permission to archive rewards (commerce.loyalty.catalog.delete required).");
+      return;
+    }
     if (!confirm(`Are you sure you want to archive "${reward.name}"? It will no longer appear in the catalog.`)) {
       return;
     }
@@ -348,6 +375,14 @@ export default function AdminRewardsPage() {
   const handleExecuteRedemptionAction = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedRedemption) return;
+    if (actionType === "FULFILL" && !canFulfillRedemptions) {
+      error("You lack permission to fulfill redemptions (commerce.loyalty.redemptions.fulfill required).");
+      return;
+    }
+    if (actionType === "CANCEL_AND_REFUND" && !canRejectRedemptions) {
+      error("You lack permission to reject/refund redemptions (commerce.loyalty.redemptions.reject required).");
+      return;
+    }
 
     try {
       setIsProcessingAction(true);
@@ -378,6 +413,10 @@ export default function AdminRewardsPage() {
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManageSettings) {
+      error("You lack permission to update loyalty settings (commerce.loyalty.settings.manage required).");
+      return;
+    }
     try {
       setIsSavingSettings(true);
       const res = await fetch("/api/admin/loyalty/settings", {
@@ -432,7 +471,7 @@ export default function AdminRewardsPage() {
           </p>
         </div>
 
-        {activeTab === "catalog" && (
+        {activeTab === "catalog" && canCreateCatalog && (
           <button
             onClick={openCreateModal}
             className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-lg shadow-violet-600/20 transition-all cursor-pointer shrink-0"
@@ -630,17 +669,19 @@ export default function AdminRewardsPage() {
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
+                          disabled={!canEditCatalog}
                           onClick={() => handleReorder(reward, "up")}
-                          className="p-1 text-zinc-500 hover:text-zinc-200 rounded hover:bg-zinc-800 transition-colors"
-                          title="Move up"
+                          className="p-1 text-zinc-500 hover:text-zinc-200 rounded hover:bg-zinc-800 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                          title={!canEditCatalog ? "Reordering restricted (commerce.loyalty.catalog.edit required)" : "Move up"}
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
+                          disabled={!canEditCatalog}
                           onClick={() => handleReorder(reward, "down")}
-                          className="p-1 text-zinc-500 hover:text-zinc-200 rounded hover:bg-zinc-800 transition-colors"
-                          title="Move down"
+                          className="p-1 text-zinc-500 hover:text-zinc-200 rounded hover:bg-zinc-800 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                          title={!canEditCatalog ? "Reordering restricted (commerce.loyalty.catalog.edit required)" : "Move down"}
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
                         </button>
@@ -653,8 +694,10 @@ export default function AdminRewardsPage() {
                         {reward.status !== "ARCHIVED" && (
                           <button
                             type="button"
+                            disabled={!canEditCatalog}
                             onClick={() => handleTogglePause(reward)}
-                            className="px-2.5 py-1 text-xs font-medium rounded-lg border border-zinc-700/80 text-zinc-300 hover:bg-zinc-800 transition-colors flex items-center gap-1"
+                            title={!canEditCatalog ? "Status change restricted (commerce.loyalty.catalog.edit required)" : undefined}
+                            className="px-2.5 py-1 text-xs font-medium rounded-lg border border-zinc-700/80 text-zinc-300 hover:bg-zinc-800 transition-colors flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             {reward.status === "ACTIVE" ? (
                               <>
@@ -672,8 +715,10 @@ export default function AdminRewardsPage() {
 
                         <button
                           type="button"
+                          disabled={!canEditCatalog}
                           onClick={() => openEditModal(reward)}
-                          className="px-2.5 py-1 text-xs font-medium rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors flex items-center gap-1"
+                          title={!canEditCatalog ? "Editing restricted (commerce.loyalty.catalog.edit required)" : undefined}
+                          className="px-2.5 py-1 text-xs font-medium rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Edit2 className="w-3 h-3 text-violet-400" />
                           <span>Edit</span>
@@ -682,9 +727,10 @@ export default function AdminRewardsPage() {
                         {reward.status !== "ARCHIVED" && (
                           <button
                             type="button"
+                            disabled={!canDeleteCatalog}
                             onClick={() => handleArchive(reward)}
-                            className="p-1.5 text-zinc-500 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition-colors"
-                            title="Archive Reward"
+                            className="p-1.5 text-zinc-500 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                            title={!canDeleteCatalog ? "Archiving restricted (commerce.loyalty.catalog.delete required)" : "Archive Reward"}
                           >
                             <Archive className="w-3.5 h-3.5" />
                           </button>
@@ -798,23 +844,27 @@ export default function AdminRewardsPage() {
                     <div className="flex items-center gap-2 shrink-0">
                       {isPending && (
                         <>
-                          <button
-                            type="button"
-                            onClick={() => openActionModal(redemption, "FULFILL")}
-                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 transition-all flex items-center gap-1.5"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Mark Fulfilled</span>
-                          </button>
+                          {canFulfillRedemptions && (
+                            <button
+                              type="button"
+                              onClick={() => openActionModal(redemption, "FULFILL")}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Mark Fulfilled</span>
+                            </button>
+                          )}
 
-                          <button
-                            type="button"
-                            onClick={() => openActionModal(redemption, "CANCEL_AND_REFUND")}
-                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 transition-all flex items-center gap-1.5"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                            <span>Cancel &amp; Refund</span>
-                          </button>
+                          {canRejectRedemptions && (
+                            <button
+                              type="button"
+                              onClick={() => openActionModal(redemption, "CANCEL_AND_REFUND")}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 transition-all flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>Cancel &amp; Refund</span>
+                            </button>
+                          )}
                         </>
                       )}
 
@@ -917,8 +967,9 @@ export default function AdminRewardsPage() {
               <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={isSavingSettings}
-                  className="px-5 py-2.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-lg shadow-violet-600/20 transition-all cursor-pointer"
+                  disabled={isSavingSettings || !canManageSettings}
+                  title={!canManageSettings ? "Settings editing restricted (commerce.loyalty.settings.manage required)" : undefined}
+                  className="px-5 py-2.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-lg shadow-violet-600/20 transition-all cursor-pointer disabled:cursor-not-allowed"
                 >
                   {isSavingSettings ? (
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />

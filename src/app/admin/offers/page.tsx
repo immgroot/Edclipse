@@ -48,12 +48,16 @@ interface OfferItem {
 }
 
 export default function AdminOffersPage() {
-  const { can, hasCapability } = useAdminPermissions();
-  const canManage =
-    hasCapability("commerce.offers.create") ||
-    hasCapability("commerce.offers.edit") ||
-    hasCapability("commerce.offers.toggle_active") ||
-    can("subscriptions.manage");
+  const { hasCapability } = useAdminPermissions();
+  const canCreate = hasCapability("commerce.offers.create");
+  const canEdit = hasCapability("commerce.offers.edit");
+  const canToggleActive = hasCapability("commerce.offers.toggle_active");
+  const canDelete = hasCapability("commerce.offers.delete");
+  const canManage = canCreate || canEdit || canToggleActive || canDelete;
+  const canView =
+    hasCapability("commerce.offers.view") ||
+    hasCapability("commerce.offers.enter") ||
+    canManage;
   const { success, error } = useToast();
   const [offers, setOffers] = useState<OfferItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -256,7 +260,7 @@ export default function AdminOffersPage() {
           </p>
         </div>
 
-        {canManage && (
+        {canCreate && (
           <button
             onClick={openCreateModal}
             className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto"
@@ -447,32 +451,36 @@ export default function AdminOffersPage() {
                       </td>
 
                       <td className="py-3.5 px-4 text-right">
-                        {canManage && (
+                        {(canToggleActive || canEdit || canDelete) && (
                           <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => handleToggleStatus(item)}
-                              className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
-                              title={item.status === "ACTIVE" ? "Pause Offer" : "Activate Offer"}
-                            >
-                              {item.status === "ACTIVE" ? (
-                                <Pause className="w-3.5 h-3.5 text-amber-400" />
-                              ) : (
-                                <Play className="w-3.5 h-3.5 text-emerald-400" />
-                              )}
-                            </button>
+                            {canToggleActive && (
+                              <button
+                                onClick={() => handleToggleStatus(item)}
+                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors cursor-pointer"
+                                title={item.status === "ACTIVE" ? "Pause Offer" : "Activate Offer"}
+                              >
+                                {item.status === "ACTIVE" ? (
+                                  <Pause className="w-3.5 h-3.5 text-amber-400" />
+                                ) : (
+                                  <Play className="w-3.5 h-3.5 text-emerald-400" />
+                                )}
+                              </button>
+                            )}
 
-                            <button
-                              onClick={() => openEditModal(item)}
-                              className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
-                              title="Edit Offer Details"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
+                            {canEdit && (
+                              <button
+                                onClick={() => openEditModal(item)}
+                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors cursor-pointer"
+                                title="Edit Offer Details"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
 
-                            {item.status !== "ARCHIVED" && (
+                            {canDelete && item.status !== "ARCHIVED" && (
                               <button
                                 onClick={() => handleArchive(item)}
-                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-300 transition-colors"
+                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-300 transition-colors cursor-pointer"
                                 title="Archive Offer"
                               >
                                 <Archive className="w-3.5 h-3.5" />
@@ -687,8 +695,8 @@ export default function AdminOffersPage() {
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold rounded-xl text-xs transition-all shadow-lg shadow-amber-500/20 cursor-pointer disabled:opacity-50"
+              disabled={isSubmitting || (editingOffer ? !canEdit : !canCreate)}
+              className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold rounded-xl text-xs transition-all shadow-lg shadow-amber-500/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? "Saving..." : editingOffer ? "Update Offer" : "Create Offer"}
             </button>

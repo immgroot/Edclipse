@@ -123,7 +123,12 @@ export async function PUT(
         }
       }
     }
-    if (priceMinor !== undefined || pricePKRMinor !== undefined || priceINRMinor !== undefined) {
+    const priceChanged =
+      (priceMinor !== undefined && priceMinor !== existing.priceMinor) ||
+      (pricePKRMinor !== undefined && pricePKRMinor !== existing.pricePKRMinor) ||
+      (priceINRMinor !== undefined && priceINRMinor !== existing.priceINRMinor);
+
+    if (priceChanged) {
       const canPricing = await hasStaffCapability40(auth.user.id, "content.courses.edit_pricing");
       if (!canPricing) {
         return NextResponse.json(
@@ -133,15 +138,16 @@ export async function PUT(
       }
     }
 
-    if (
-      title !== undefined ||
-      slug !== undefined ||
-      description !== undefined ||
-      category !== undefined ||
-      tags !== undefined ||
-      thumbnailUrl !== undefined ||
-      accessDurationDays !== undefined
-    ) {
+    const metaChanged =
+      (title !== undefined && title.trim() !== existing.title) ||
+      (slug !== undefined && slug.trim() !== existing.slug) ||
+      (description !== undefined && (description?.trim() || null) !== existing.description) ||
+      (category !== undefined && (category?.trim() || null) !== existing.category) ||
+      (tags !== undefined && (tags?.trim() || null) !== existing.tags) ||
+      (thumbnailUrl !== undefined && (thumbnailUrl?.trim() || null) !== existing.thumbnailUrl) ||
+      (accessDurationDays !== undefined && accessDurationDays !== existing.accessDurationDays);
+
+    if (metaChanged) {
       const canMeta = await hasStaffCapability40(auth.user.id, "content.courses.edit_metadata");
       if (!canMeta) {
         return NextResponse.json(

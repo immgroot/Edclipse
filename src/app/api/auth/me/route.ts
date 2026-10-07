@@ -5,6 +5,11 @@ import {
   getUserCourseEntitlements,
   getUserSubscriptionAndAllowance,
 } from "@/lib/auth-server";
+import { loadUserContext40 } from "@/lib/permissions/service-4-0";
+import { evaluateAllEffectiveCapabilities40 } from "@/lib/permissions/effective-4-0";
+import { getEffectivePermissions } from "@/lib/permissions/service";
+import { getAuthorizedWorkspaces40 } from "@/lib/permissions/navigation";
+import { isPlatformStaffRole } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -105,6 +110,35 @@ export async function GET() {
         enrolledCoursesCount,
         mustChangePassword: authUser.mustChangePassword,
       },
+      effectivePermissions: await (async () => {
+        if (!isPlatformStaffRole(user.role)) return null;
+        try {
+          const userCtx40 = await loadUserContext40(user.id);
+          if (!userCtx40) return null;
+          const ep40 = evaluateAllEffectiveCapabilities40(userCtx40, { includeExplanations: true });
+          const ep34 = await getEffectivePermissions(user.id);
+          const authorizedWorkspaces = getAuthorizedWorkspaces40({
+            isOwner: ep40.isOwner,
+            capabilities: ep40.capabilities,
+          });
+          return {
+            userId: ep40.userId,
+            role: ep40.role,
+            branch: ep40.branchCode,
+            isSuperAdmin: ep40.isOwner || user.role === "SUPER_ADMIN" || user.role === "FOUNDER",
+            isOwner: ep40.isOwner,
+            isPlatformStaff: true,
+            permissions: ep34.permissions || {},
+            capabilities: ep40.capabilities,
+            presentations: ep40.presentations,
+            explanations: ep40.explanations,
+            authorizedWorkspaces,
+          };
+        } catch (err) {
+          console.error("Failed to evaluate effective capabilities for /api/auth/me:", err);
+          return null;
+        }
+      })(),
     },
     {
       headers: {
