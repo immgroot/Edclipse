@@ -6,7 +6,7 @@ import { requireStaffCapability40, hasStaffCapability40 } from "@/lib/permission
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const auth = await requireStaffCapability40("console.dashboard.kpi.view");
+  const auth = await requireStaffCapability40("console.dashboard.enter");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -22,11 +22,21 @@ export async function GET() {
     canViewCourses,
     canViewActivity,
   ] = await Promise.all([
-    hasStaffCapability40(userId, "console.dashboard.kpi.financial_data"),
-    hasStaffCapability40(userId, "commerce.payments.view"),
-    hasStaffCapability40(userId, "users.directory.view"),
-    hasStaffCapability40(userId, "support.desk.queue.view"),
-    hasStaffCapability40(userId, "security.trials.view"),
+    hasStaffCapability40(userId, "console.dashboard.regional_revenue.data").then(
+      async (ok) => ok || (await hasStaffCapability40(userId, "console.dashboard.kpi.financial_data"))
+    ),
+    hasStaffCapability40(userId, "console.dashboard.orders_card.view").then(
+      async (ok) => ok || (await hasStaffCapability40(userId, "commerce.payments.view"))
+    ),
+    hasStaffCapability40(userId, "console.dashboard.approvals_card.view").then(
+      async (ok) => ok || (await hasStaffCapability40(userId, "users.directory.view"))
+    ),
+    hasStaffCapability40(userId, "console.dashboard.support_card.view").then(
+      async (ok) => ok || (await hasStaffCapability40(userId, "support.desk.queue.view"))
+    ),
+    hasStaffCapability40(userId, "console.dashboard.trial_reviews_card.view").then(
+      async (ok) => ok || (await hasStaffCapability40(userId, "security.trials.view"))
+    ),
     hasStaffCapability40(userId, "content.courses.view"),
     hasStaffCapability40(userId, "console.dashboard.recent_activity.view"),
   ]);

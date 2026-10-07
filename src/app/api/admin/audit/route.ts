@@ -21,6 +21,12 @@ export async function GET(req: NextRequest) {
     }
 
     const url = req.nextUrl;
+    if (url.searchParams.get("format") === "csv") {
+      const exportAuth = await requireStaffCapability40("security.audit.export");
+      if (!exportAuth.authorized) {
+        return NextResponse.json({ error: exportAuth.error }, { status: exportAuth.status });
+      }
+    }
     const page = Math.max(1, parseInt(url.searchParams.get("page") || "1", 10));
     const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get("limit") || "20", 10)));
     const categoryParam = (url.searchParams.get("category") || "ALL").toUpperCase() as AuditCategory;

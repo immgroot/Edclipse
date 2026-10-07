@@ -182,7 +182,7 @@ interface StaffUser {
 }
 
 export default function AdminSupportPage() {
-  const { hasPermission } = useAdminPermissions();
+  const { hasPermission, hasCapability } = useAdminPermissions();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [staffMembers, setStaffMembers] = useState<StaffUser[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -1554,6 +1554,23 @@ export default function AdminSupportPage() {
                     >
                       <Lock className="w-3.5 h-3.5" />
                       <span>Internal Note</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!hasCapability("support.ticket.macros.manage")}
+                      onClick={() => {
+                        setReplyText((prev) => (prev ? prev + "\nHello! Thank you for reaching out to Edclipse Support. How can we assist you today?" : "Hello! Thank you for reaching out to Edclipse Support. How can we assist you today?"));
+                      }}
+                      title={hasCapability("support.ticket.macros.manage") ? "Insert Quick-Reply Canned Macro" : "Macro capability restricted"}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                        hasCapability("support.ticket.macros.manage")
+                          ? "bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white cursor-pointer"
+                          : "bg-zinc-800/40 text-zinc-600 cursor-not-allowed"
+                      }`}
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Canned Macro</span>
                     </button>
                   </div>
 

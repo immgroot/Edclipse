@@ -16,9 +16,12 @@ import {
   ArrowRight,
   RefreshCw,
 } from "lucide-react";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
+import { LockedPageShell } from "@/components/admin/LockedControl";
 
 export default function ClaimOwnerPage() {
   const router = useRouter();
+  const { hasCapability } = useAdminPermissions();
 
   const [loading, setLoading] = useState(true);
   const [alreadyClaimed, setAlreadyClaimed] = useState(false);
@@ -63,6 +66,12 @@ export default function ClaimOwnerPage() {
   const handleStartClaim = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (alreadyClaimed && !hasCapability("security.founder.transfer.verify_mfa")) {
+      setError("Unauthorized to verify transfer MFA challenge.");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -102,6 +111,11 @@ export default function ClaimOwnerPage() {
   const handleCompleteClaim = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (alreadyClaimed && !hasCapability("security.founder.transfer.complete")) {
+      setError("Unauthorized to complete ownership transfer.");
+      return;
+    }
 
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
@@ -177,6 +191,16 @@ export default function ClaimOwnerPage() {
     );
   }
 
+  if (alreadyClaimed && !hasCapability("security.founder.enter")) {
+    return (
+      <LockedPageShell
+        title="Advanced Security & Founder Invariants"
+        section="Audit & Security"
+        requiredCapability="security.founder.enter"
+      />
+    );
+  }
+
   if (alreadyClaimed) {
     return (
       <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
@@ -187,7 +211,7 @@ export default function ClaimOwnerPage() {
           <h1 className="text-xl font-bold text-white mb-2">Platform Owner Established</h1>
           <p className="text-sm text-zinc-400 mb-6">
             The single Super Admin account has already been claimed and initialized.
-            {claimedAt && (
+            {claimedAt && hasCapability("security.founder.status.view") && (
               <span className="block mt-2 text-xs text-zinc-500">
                 Claimed on: {new Date(claimedAt).toLocaleDateString()}
               </span>

@@ -77,18 +77,18 @@ export default async function AdminLayout({
       const headersList = await headers();
       const currentPath = headersList.get("x-admin-pathname");
 
-      if (currentPath && currentPath !== "/admin" && currentPath !== "/admin/") {
+      if (currentPath) {
         const check = checkDirectUrlAccess40(currentPath, {
           isOwner: ep40.isOwner,
           capabilities: ep40.capabilities,
         });
 
         if (!check.authorized) {
-          if (check.status === "HIDDEN") {
+          if (check.status === "HIDDEN" && currentPath !== "/admin" && currentPath !== "/admin/") {
             // Concealment policy: Redirect completely to dashboard
             redirect("/admin");
-          } else if (check.status === "LOCKED" && check.matchedItem) {
-            // Visible-but-locked policy: Do not redirect to dashboard, render locked page shell
+          } else if (check.matchedItem) {
+            // Visible-but-locked policy (or locked /admin): Render locked page shell
             // Protected page children are NOT rendered, preventing unauthorized data fetching
             directUrlLockedItem = {
               label: check.matchedItem.label,

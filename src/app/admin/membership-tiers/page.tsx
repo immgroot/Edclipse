@@ -43,10 +43,24 @@ interface MembershipTier {
 }
 
 export default function AdminMembershipTiersPage() {
-  const { can } = useAdminPermissions();
-  const canManage = can("membership.tiers.manage");
-  const canView = can("membership.tiers.view") || canManage;
-  const canViewAccessMatrix = can("membership.access_matrix.view");
+  const { can, hasCapability } = useAdminPermissions();
+  const canManage =
+    hasCapability("commerce.tiers.create") ||
+    hasCapability("commerce.tiers.edit_metadata") ||
+    hasCapability("commerce.tiers.edit_pricing") ||
+    can("membership.tiers.manage");
+  const canView =
+    hasCapability("commerce.tiers.view") ||
+    hasCapability("commerce.tiers.enter") ||
+    can("membership.tiers.view") ||
+    canManage;
+  const canViewAccessMatrix =
+    hasCapability("commerce.matrix.view") ||
+    hasCapability("commerce.matrix.enter") ||
+    can("membership.access_matrix.view");
+  const canEditComparisonMatrix =
+    hasCapability("commerce.tiers.comparison_matrix.edit") ||
+    canManage;
   const [tiers, setTiers] = useState<MembershipTier[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);

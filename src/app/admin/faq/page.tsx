@@ -98,6 +98,10 @@ const CATEGORIES: CategoryConfig[] = [
 
 export default function AdminFAQPage() {
   const { can } = useAdminPermissions();
+  const canCreate = can("content.faq.create") || can("faq.manage");
+  const canEdit = can("content.faq.edit") || can("faq.manage");
+  const canDelete = can("content.faq.delete") || can("faq.manage");
+
   const [faqs, setFaqs] = useState<FAQItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [actionNotice, setActionNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -342,7 +346,7 @@ export default function AdminFAQPage() {
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-amber-500" : ""}`} />
           </button>
 
-          {can("faq.manage") && (
+          {canCreate && (
             <button
               onClick={() => {
                 setIsCreateModalOpen(true);
@@ -606,7 +610,7 @@ export default function AdminFAQPage() {
 
                       <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
                         {/* Status Toggle Button */}
-                        {can("faq.manage") ? (
+                        {canEdit ? (
                           <button
                             onClick={() => handleToggleStatus(faq)}
                             title="Click to toggle status"
@@ -659,7 +663,7 @@ export default function AdminFAQPage() {
                         )}
 
                         {/* Edit Button */}
-                        {can("faq.manage") && (
+                        {canEdit && (
                           <button
                             onClick={() => handleOpenEdit(faq)}
                             className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
@@ -670,7 +674,7 @@ export default function AdminFAQPage() {
                         )}
 
                         {/* Delete Button */}
-                        {can("faq.manage") && (
+                        {canDelete && (
                           <button
                             onClick={() => setDeletingFAQ(faq)}
                             className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-400 transition-colors cursor-pointer"

@@ -37,6 +37,12 @@ export async function GET(req: Request) {
     }
 
     const { searchParams } = new URL(req.url);
+    if (searchParams.get("tree") === "true") {
+      const treeAuth = await requireStaffCapability40("staff.designer.tree.browse");
+      if (!treeAuth.authorized) {
+        return NextResponse.json({ error: treeAuth.error }, { status: treeAuth.status });
+      }
+    }
     const targetUserId = searchParams.get("userId");
 
     // Fetch branches and roles from database
@@ -150,6 +156,14 @@ export async function POST(req: Request) {
     const { type, role, userId, permissionKey, enabled, effect, reason, updatedDefaults } = body;
 
     // A. Permission Inspection Endpoint
+    if (type === "BROWSE_CAPABILITY_TREE") {
+      const auth = await requireStaffCapability40("staff.designer.tree.browse");
+      if (!auth.authorized) {
+        return NextResponse.json({ error: auth.error }, { status: auth.status });
+      }
+      return NextResponse.json({ success: true });
+    }
+
     if (type === "INSPECT_PERMISSION") {
       const auth = await requireStaffCapability40("staff.designer.trace_access");
       if (!auth.authorized) {

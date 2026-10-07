@@ -4,7 +4,7 @@ import React from "react";
 import { usePathname } from "next/navigation";
 import { useAdminPermissions } from "./AdminPermissionsContext";
 import { SimulationBanner, LockedPageShell } from "./LockedControl";
-import { ADMIN_NAV_REGISTRY } from "@/lib/permissions/navigation";
+import { ADMIN_NAV_REGISTRY, matchAdminNavRoute } from "@/lib/permissions/navigation";
 
 /**
  * Pinned top-level simulation banner.
@@ -25,10 +25,11 @@ export function AdminSimulationTopBanner() {
 }
 
 /**
- * Route Guard that handles both server-side locked routes and client-side simulation locks.
- * Allows simulated staff to view permitted pages while cleanly locking restricted pages.
+ * Authoritative Route Guard for ALL sessions (Real Staff Sessions and Console Preview).
+ * Ensures that if a user lacks the ENTRY capability for any route (including /admin),
+ * the protected child components DO NOT mount, preventing unauthorized data fetching.
  */
-export function AdminPreviewRouteGuard({
+export function AdminRouteGuard({
   children,
   serverLockedItem,
 }: {
@@ -52,11 +53,9 @@ export function AdminPreviewRouteGuard({
     );
   }
 
-  // If in client simulation/preview mode, enforce the preview role's capabilities on the current route!
-  if (previewState.isPreview && pathname && pathname !== "/admin" && pathname !== "/admin/") {
-    const matched = ADMIN_NAV_REGISTRY.find(
-      (item) => pathname === item.href || (pathname.startsWith(item.href) && item.href !== "/admin")
-    );
+  // Canonical Route Enforcement across ALL sessions (real and preview)
+  if (pathname) {
+    const matched = matchAdminNavRoute(pathname);
 
     if (matched && matched.requiredCapability) {
       const allowed = hasCapability(matched.requiredCapability);
@@ -66,7 +65,11 @@ export function AdminPreviewRouteGuard({
             title={matched.label}
             section={matched.section}
             requiredCapability={matched.requiredCapability}
-            description={`This page is locked for the simulated ${previewState.previewStaffName || previewState.previewRole} role.`}
+            description={
+              previewState.isPreview
+                ? `This page is locked for the simulated ${previewState.previewStaffName || previewState.previewRole} role.`
+                : `You do not have permission to access ${matched.label}. Required capability: ${matched.requiredCapability}.`
+            }
           />
         );
       }
@@ -74,4 +77,15 @@ export function AdminPreviewRouteGuard({
   }
 
   return <>{children}</>;
+}
+
+export function AdminPreviewRouteGuard(props: {
+  children: React.ReactNode;
+  serverLockedItem?: {
+    label: string;
+    section: string;
+    requiredCapability?: string;
+  } | null;
+}) {
+  return <AdminRouteGuard {...props} />;
 }

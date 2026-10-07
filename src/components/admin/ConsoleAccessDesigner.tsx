@@ -58,7 +58,11 @@ import {
   CapabilityExplanation,
 } from "@/lib/permissions/effective-4-0";
 import { useAdminPermissions } from "./AdminPermissionsContext";
-import { CAPABILITY_MAP_4_0, PERMANENT_INVARIANTS } from "@/lib/permissions/capability-registry-4-0";
+import {
+  CAPABILITY_MAP_4_0,
+  PERMANENT_INVARIANTS,
+  BRANCH_CEILINGS_4_0,
+} from "@/lib/permissions/capability-registry-4-0";
 
 // Icon mapping helper
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -110,10 +114,21 @@ export interface ConsoleAccessDesignerProps {
   initialOverrides?: Array<{ permission: string; effect: "ALLOW" | "DENY"; reason?: string | null }>;
   temporaryGrants?: Array<{ permission: string; expiresAt: string; reason: string }>;
   branchCeiling?: string[];
+  branchCode?: string;
   onSaveStaff?: (overrides: Array<{ permissionKey: string; effect: "ALLOW" | "DENY" | "DEFAULT"; reason?: string }>) => Promise<void>;
 
   onBack: () => void;
 }
+
+const ROLE_CANONICAL_BRANCH_MAP: Record<string, string> = {
+  SUPPORT: "COMMUNITY_SUPPORT",
+  MODERATOR: "ACADEMIC_CURRICULUM",
+  HEAD_MODERATOR: "ACADEMIC_CURRICULUM",
+  ADMINISTRATOR: "BILLING_OPERATIONS",
+  HEAD_ADMINISTRATOR: "EXECUTIVE_MANAGEMENT",
+  CO_FOUNDER: "EXECUTIVE_MANAGEMENT",
+  FOUNDER: "EXECUTIVE_MANAGEMENT",
+};
 
 export function ConsoleAccessDesigner({
   mode,
@@ -126,6 +141,7 @@ export function ConsoleAccessDesigner({
   initialOverrides = [],
   temporaryGrants = [],
   branchCeiling,
+  branchCode,
   onSaveStaff,
   onBack,
 }: ConsoleAccessDesignerProps) {
@@ -144,7 +160,8 @@ export function ConsoleAccessDesigner({
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const { startPreview } = useAdminPermissions();
+  const { startPreview, hasCapability } = useAdminPermissions();
+  const canBrowseTree = hasCapability ? hasCapability("staff.designer.tree.browse") : true;
   const [simulationNotice, setSimulationNotice] = useState<string | null>(null);
 
   // Dependency auto-enable prompt modal (when enabling a capability missing prerequisites)
@@ -193,9 +210,25 @@ export function ConsoleAccessDesigner({
 
   // Set of defaults
   const roleDefaultsSet = useMemo(() => new Set(roleDefaults), [roleDefaults]);
+
+  // Resolve Branch Code: in staff mode uses staffBranch; in role mode uses passed branchCode or canonical mapping
+  const resolvedRoleBranchCode = useMemo(() => {
+    if (mode === "staff") return staffMember?.staffBranch?.code || null;
+    return branchCode || (roleCode ? ROLE_CANONICAL_BRANCH_MAP[roleCode] : null) || null;
+  }, [mode, staffMember, branchCode, roleCode]);
+
+  // Resolve Branch Ceiling Capabilities
+  const resolvedBranchCeiling = useMemo(() => {
+    if (branchCeiling) return branchCeiling;
+    if (resolvedRoleBranchCode && BRANCH_CEILINGS_4_0[resolvedRoleBranchCode]) {
+      return BRANCH_CEILINGS_4_0[resolvedRoleBranchCode];
+    }
+    return undefined;
+  }, [branchCeiling, resolvedRoleBranchCode]);
+
   const branchCeilingSet = useMemo(
-    () => (branchCeiling ? new Set(branchCeiling) : undefined),
-    [branchCeiling]
+    () => (resolvedBranchCeiling ? new Set(resolvedBranchCeiling) : undefined),
+    [resolvedBranchCeiling]
   );
 
   // User Context for Authoritative 4.0 Effective Access Engine
@@ -205,10 +238,10 @@ export function ConsoleAccessDesigner({
       name: staffMember?.name,
       email: staffMember?.email,
       role: staffMember?.staffRole?.code || staffMember?.role || roleCode || "SUPPORT",
-      branchCode: staffMember?.staffBranch?.code || null,
+      branchCode: resolvedRoleBranchCode,
       isTrueOwner: roleCode === "FOUNDER" || staffMember?.role === "FOUNDER",
       roleCapabilities: mode === "role" ? Array.from(draftRolePerms) : roleDefaults,
-      branchCeilingCapabilities: branchCeiling,
+      branchCeilingCapabilities: resolvedBranchCeiling,
       overrides: Object.fromEntries(draftStaffOverrides.entries()),
       temporaryGrants: temporaryGrants.map((g) => ({
         capabilityId: g.permission,
@@ -216,22 +249,20 @@ export function ConsoleAccessDesigner({
         reason: g.reason,
       })),
     };
-  }, [staffMember, roleCode, mode, draftRolePerms, roleDefaults, branchCeiling, draftStaffOverrides, temporaryGrants]);
+  }, [staffMember, roleCode, mode, draftRolePerms, roleDefaults, resolvedRoleBranchCode, resolvedBranchCeiling, draftStaffOverrides, temporaryGrants]);
 
   const effective40Result = useMemo(() => {
     return evaluateAllEffectiveCapabilities40(userCtx, { includeExplanations: true });
   }, [userCtx]);
 
-  // Computed Effective Permissions in Staff Mode
+  // Authoritative Effective Permissions across both Role and Staff Modes
   const computedStaffEffectiveSet = useMemo(() => {
-    if (mode === "role") return draftRolePerms;
-
     const effective = new Set<string>();
     for (const [capId, isAllowed] of Object.entries(effective40Result.capabilities)) {
       if (isAllowed) effective.add(capId);
     }
     return effective;
-  }, [mode, draftRolePerms, effective40Result]);
+  }, [effective40Result]);
 
   // ---------------------------------------------------------------------------
   // DIRTY / UNSAVED STATE COMPUTATION
@@ -774,7 +805,13 @@ export function ConsoleAccessDesigner({
                     {sec.pages.map((pg) => {
                       const isSelected = selectedPageId === pg.id;
                       const allPageActions = pg.featureGroups.flatMap((fg) => fg.actions);
-                      const enabledCount = allPageActions.filter((a) =>
+                      const configuredCount = allPageActions.filter((a) =>
+                        mode === "role"
+                          ? draftRolePerms.has(a.permissionId)
+                          : (draftStaffOverrides.get(a.permissionId) === "ALLOW" ||
+                             (draftStaffOverrides.get(a.permissionId) !== "DENY" && roleDefaultsSet.has(a.permissionId)))
+                      ).length;
+                      const effectiveCount = allPageActions.filter((a) =>
                         computedStaffEffectiveSet.has(a.permissionId)
                       ).length;
 
@@ -825,8 +862,11 @@ export function ConsoleAccessDesigner({
                                   ? "bg-violet-950/80 text-violet-300 border border-violet-800/40"
                                   : "bg-zinc-900 text-zinc-500 border border-zinc-800"
                               }`}
+                              title={`Configured: ${configuredCount}/${allPageActions.length}, Effective: ${effectiveCount}/${allPageActions.length}`}
                             >
-                              {enabledCount}/{allPageActions.length}
+                              {effectiveCount < configuredCount
+                                ? `${configuredCount} (${effectiveCount} eff)`
+                                : `${configuredCount}/${allPageActions.length}`}
                             </span>
                           </div>
                         </button>
@@ -879,36 +919,65 @@ export function ConsoleAccessDesigner({
                 </div>
               </div>
 
-              {/* Bulk Actions Toolbar */}
-              <div className="pt-3 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2">
-                <div className="text-[11px] text-zinc-400 font-mono">
-                  {currentPage.featureGroups.flatMap((fg) => fg.actions).length} configurable capabilities on this page
-                </div>
+              {/* Bulk Actions & Count Toolbar */}
+              {(() => {
+                const currentPageActions = currentPage.featureGroups.flatMap((fg) => fg.actions);
+                const currentPageConfiguredCount = currentPageActions.filter((a) =>
+                  mode === "role"
+                    ? draftRolePerms.has(a.permissionId)
+                    : (draftStaffOverrides.get(a.permissionId) === "ALLOW" ||
+                       (draftStaffOverrides.get(a.permissionId) !== "DENY" && roleDefaultsSet.has(a.permissionId)))
+                ).length;
+                const currentPageEffectiveCount = currentPageActions.filter((a) =>
+                  computedStaffEffectiveSet.has(a.permissionId)
+                ).length;
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleBulkPage("ALLOW_ALL")}
-                    className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition cursor-pointer"
-                  >
-                    {mode === "role" ? "Enable All" : "Allow All"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleBulkPage("DENY_ALL")}
-                    className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition cursor-pointer"
-                  >
-                    {mode === "role" ? "Disable All" : "Deny All"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleBulkPage("RESET_ALL")}
-                    className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-200 text-xs font-medium transition cursor-pointer"
-                  >
-                    Reset Page
-                  </button>
-                </div>
-              </div>
+                return (
+                  <div className="pt-3 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs font-mono">
+                      <span className="text-zinc-400">
+                        Configured: <strong className="text-zinc-200">{currentPageConfiguredCount}/{currentPageActions.length}</strong>
+                      </span>
+                      <span className="text-zinc-600">•</span>
+                      <span className="text-zinc-400">
+                        Effective: <strong className={currentPageEffectiveCount < currentPageConfiguredCount ? "text-amber-400 font-bold" : "text-emerald-400 font-bold"}>
+                          {currentPageEffectiveCount}/{currentPageActions.length}
+                        </strong>
+                      </span>
+                      {currentPageEffectiveCount < currentPageConfiguredCount && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-800/50 flex items-center gap-1 font-semibold">
+                          <AlertTriangle className="w-3 h-3 text-amber-400" />
+                          <span>{currentPageConfiguredCount - currentPageEffectiveCount} Restricted by Branch Ceiling / Policy</span>
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleBulkPage("ALLOW_ALL")}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition cursor-pointer"
+                      >
+                        {mode === "role" ? "Enable All" : "Allow All"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleBulkPage("DENY_ALL")}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition cursor-pointer"
+                      >
+                        {mode === "role" ? "Disable All" : "Deny All"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleBulkPage("RESET_ALL")}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-200 text-xs font-medium transition cursor-pointer"
+                      >
+                        Reset Page
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Feature Groups */}
@@ -946,6 +1015,9 @@ export function ConsoleAccessDesigner({
                       const missingPrereqs = prereqs.filter((p) => !computedStaffEffectiveSet.has(p));
                       const hasMissingPrereqs = missingPrereqs.length > 0;
                       const isCeilingRestricted = Boolean(branchCeilingSet && !branchCeilingSet.has(action.permissionId));
+                      const isConfiguredGranted = mode === "role"
+                        ? isRoleAllowed
+                        : (currentOverride === "ALLOW" || (currentOverride === "DEFAULT" && roleDefaultsSet.has(action.permissionId)));
                       const hasActiveTemp = temporaryGrants.some(
                         (g) => g.permission === action.permissionId && new Date(g.expiresAt) > new Date()
                       );
@@ -984,10 +1056,18 @@ export function ConsoleAccessDesigner({
 
                               {/* Branch Ceiling Restricted Badge */}
                               {isCeilingRestricted && (
-                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-950/80 text-amber-300 border border-amber-700/60 flex items-center gap-1 font-semibold">
-                                  <Shield className="w-2.5 h-2.5 text-amber-400" />
-                                  <span>Branch Ceiling Restricted</span>
-                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5 text-[9px] font-mono">
+                                  <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
+                                    Configured: <strong className="text-white">{isConfiguredGranted ? "ON" : "OFF"}</strong>
+                                  </span>
+                                  <span className="px-1.5 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-800/60 font-semibold">
+                                    Effective: <strong>BLOCKED</strong>
+                                  </span>
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-700/60 flex items-center gap-1 font-semibold">
+                                    <Shield className="w-2.5 h-2.5 text-amber-400" />
+                                    <span>Branch Ceiling Blocked • Reason: {resolvedRoleBranchCode || "COMMUNITY_SUPPORT"} branch ceiling</span>
+                                  </span>
+                                </div>
                               )}
 
                               {/* Temporary Active Grant Badge */}
@@ -1068,8 +1148,16 @@ export function ConsoleAccessDesigner({
                                     className="sr-only peer"
                                   />
                                   <div className="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-violet-600"></div>
-                                  <span className="ml-2 text-xs font-mono text-zinc-300 min-w-[50px]">
-                                    {isRoleAllowed ? "Granted" : "Denied"}
+                                  <span
+                                    className={`ml-2 text-xs font-mono min-w-[70px] ${
+                                      isRoleAllowed
+                                        ? effectiveActive
+                                          ? "text-zinc-300"
+                                          : "text-amber-400 font-semibold"
+                                        : "text-zinc-500"
+                                    }`}
+                                  >
+                                    {isRoleAllowed ? (effectiveActive ? "Granted" : "Restricted") : "Denied"}
                                   </span>
                                 </label>
                               )
@@ -1098,16 +1186,15 @@ export function ConsoleAccessDesigner({
                                   {/* ALLOW Button */}
                                   <button
                                     type="button"
-                                    disabled={isCeilingRestricted}
                                     onClick={() => setStaffOverride(action.permissionId, "ALLOW")}
-                                    className={`px-2.5 py-1 rounded-lg text-xs font-mono transition ${
-                                      isCeilingRestricted
-                                        ? "opacity-40 cursor-not-allowed text-zinc-600"
-                                        : currentOverride === "ALLOW"
-                                        ? "bg-emerald-600 text-white font-bold shadow-sm shadow-emerald-950 cursor-pointer"
-                                        : "text-zinc-500 hover:text-emerald-400 cursor-pointer"
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-mono transition cursor-pointer ${
+                                      currentOverride === "ALLOW"
+                                        ? isCeilingRestricted
+                                          ? "bg-amber-950/80 text-amber-300 font-bold border border-amber-700/60 shadow-sm"
+                                          : "bg-emerald-600 text-white font-bold shadow-sm shadow-emerald-950"
+                                        : "text-zinc-500 hover:text-emerald-400"
                                     }`}
-                                    title={isCeilingRestricted ? "Cannot grant: Exceeds branch permission ceiling" : undefined}
+                                    title={isCeilingRestricted ? `Configured: ON, Effective: BLOCKED (Reason: ${resolvedRoleBranchCode || "Branch"} branch ceiling)` : undefined}
                                   >
                                     ALLOW
                                   </button>

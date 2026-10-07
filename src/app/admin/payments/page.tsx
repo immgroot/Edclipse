@@ -99,7 +99,13 @@ interface OfferOption {
 }
 
 export default function AdminPaymentsPage() {
-  const { can } = useAdminPermissions();
+  const { hasCapability } = useAdminPermissions();
+  const canVerify = hasCapability("commerce.payments.verify");
+  const canReject = hasCapability("commerce.payments.reject");
+  const canVoid = hasCapability("commerce.payments.void");
+  const canRecord = hasCapability("commerce.payments.manual_record");
+  const canRestore = hasCapability("commerce.payments.restore");
+  const canExport = hasCapability("commerce.payments.data.export");
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [usersList, setUsersList] = useState<UserOption[]>([]);
   const [coursesList, setCoursesList] = useState<CourseOption[]>([]);
@@ -624,7 +630,7 @@ export default function AdminPaymentsPage() {
           </p>
         </div>
 
-        {can("payments.verify") && (
+        {canRecord && (
           <button
             onClick={() => {
               setIsRecordModalOpen(true);
@@ -793,6 +799,22 @@ export default function AdminPaymentsPage() {
                 </select>
               </>
             )}
+
+            <button
+              onClick={() => {
+                if (!canExport) return;
+                window.open(`/api/admin/payments?format=csv&panel=${activePanel}`, "_blank");
+              }}
+              disabled={!canExport}
+              title={canExport ? "Export Ledger CSV" : "Export capability restricted"}
+              className={`px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors ${
+                canExport
+                  ? "bg-zinc-950 hover:bg-zinc-800 border-zinc-800 text-zinc-300 hover:text-white cursor-pointer"
+                  : "bg-zinc-950/40 border-zinc-800/50 text-zinc-600 cursor-not-allowed"
+              }`}
+            >
+              <span>Export CSV</span>
+            </button>
 
             <button
               onClick={() => loadData(activePanel)}
@@ -1065,7 +1087,7 @@ export default function AdminPaymentsPage() {
                             <>
                               {(p.status === "AWAITING_PAYMENT" || p.status === "UNDER_REVIEW") && (
                                 <>
-                                  {can("payments.verify") && (
+                                  {canVerify && (
                                     <button
                                       onClick={() => handleVerifyPayment(p.id)}
                                       disabled={Boolean(isVerifyingPayment)}
@@ -1080,7 +1102,7 @@ export default function AdminPaymentsPage() {
                                     </button>
                                   )}
 
-                                  {can("payments.reject") && (
+                                  {canReject && (
                                     <button
                                       onClick={() => {
                                         setRejectPaymentModal(p);
@@ -1097,7 +1119,7 @@ export default function AdminPaymentsPage() {
                                 </>
                               )}
 
-                              {can("payments.verify") && (
+                              {canVerify && (
                                 <button
                                   onClick={() => openEditModal(p)}
                                   disabled={isVoided}
@@ -1108,7 +1130,7 @@ export default function AdminPaymentsPage() {
                                 </button>
                               )}
 
-                              {!isVoided && can("payments.void") && (
+                              {!isVoided && canVoid && (
                                 <button
                                   onClick={() => openVoidModal(p)}
                                   title="Void Payment"
@@ -1119,7 +1141,7 @@ export default function AdminPaymentsPage() {
                               )}
 
                               {/* Move to Bin */}
-                              {can("payments.void") && (
+                              {canVoid && (
                                 <button
                                   onClick={() => {
                                     setBinPaymentModal(p);
@@ -1136,7 +1158,7 @@ export default function AdminPaymentsPage() {
                           )}
 
                           {/* Canceled and Voided Panels: Move to Bin */}
-                          {(activePanel === "canceled" || activePanel === "voided") && can("payments.void") && (
+                          {(activePanel === "canceled" || activePanel === "voided") && canVoid && (
                             <button
                               onClick={() => {
                                 setBinPaymentModal(p);
@@ -1153,7 +1175,7 @@ export default function AdminPaymentsPage() {
                           {/* Bin Panel: Restore & Permanent Delete */}
                           {activePanel === "bin" && (
                             <>
-                              {(can("payments.void") || can("payments.verify")) && (
+                              {canRestore && (
                                 <button
                                   onClick={() => {
                                     setRestorePaymentModal(p);
@@ -1166,7 +1188,7 @@ export default function AdminPaymentsPage() {
                                 </button>
                               )}
 
-                              {can("payments.void") && (
+                              {canVoid && (
                                 <button
                                   onClick={() => {
                                     setPermanentDeleteModal(p);
@@ -1621,7 +1643,7 @@ export default function AdminPaymentsPage() {
             <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
               {(viewPayment.status === "AWAITING_PAYMENT" || viewPayment.status === "UNDER_REVIEW") ? (
                 <div className="flex items-center gap-2">
-                  {can("payments.verify") && (
+                  {canVerify && (
                     <button
                       type="button"
                       onClick={() => handleVerifyPayment(viewPayment.id)}
@@ -1637,7 +1659,7 @@ export default function AdminPaymentsPage() {
                     </button>
                   )}
 
-                  {can("payments.reject") && (
+                  {canReject && (
                     <button
                       type="button"
                       onClick={() => {

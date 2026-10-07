@@ -7,6 +7,7 @@ import { generateRecoveryCodes } from "@/lib/mfa-recovery";
 import { hashPassword, setSessionCookie } from "@/lib/auth";
 import { assertNoSuperAdminConflict } from "@/lib/permissions/service";
 import { createServerSession } from "@/lib/session";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +57,10 @@ export async function POST(req: Request) {
     }
 
     if (adminUser.superAdminClaimedAt) {
+      const auth = await requireStaffCapability40("security.founder.transfer.complete");
+      if (!auth.authorized) {
+        return NextResponse.json({ error: auth.error }, { status: auth.status });
+      }
       return NextResponse.json(
         { error: "Platform owner has already been claimed." },
         { status: 400 }

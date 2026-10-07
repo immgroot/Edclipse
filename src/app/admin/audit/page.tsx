@@ -34,6 +34,7 @@ import {
   AUDIT_CATEGORIES,
   FormattedAuditEvent,
 } from "@/lib/audit/formatter";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface ActorOption {
   id: string;
@@ -55,6 +56,9 @@ const CATEGORY_ICONS: Record<AuditCategory, React.ElementType> = {
 };
 
 export default function AdminAuditPage() {
+  const { hasCapability } = useAdminPermissions();
+  const canExport = hasCapability("security.audit.export");
+
   const [items, setItems] = useState<FormattedAuditEvent[]>([]);
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
   const [actors, setActors] = useState<ActorOption[]>([]);
@@ -204,6 +208,23 @@ export default function AdminAuditPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              if (!canExport) return;
+              window.open(`/api/admin/audit?format=csv&category=${activeCategory}`, "_blank");
+            }}
+            disabled={!canExport}
+            title={canExport ? "Export Audit Log CSV" : "Export capability restricted"}
+            className={`px-3 py-1.5 rounded-xl text-xs font-medium border flex items-center gap-1.5 transition-colors ${
+              canExport
+                ? "bg-zinc-900 border-zinc-800 text-zinc-300 hover:bg-zinc-800 hover:text-white cursor-pointer"
+                : "bg-zinc-900/40 border-zinc-800/50 text-zinc-600 cursor-not-allowed"
+            }`}
+          >
+            <span>Export CSV</span>
+          </button>
+
           <button
             type="button"
             onClick={() => fetchAuditLogs()}

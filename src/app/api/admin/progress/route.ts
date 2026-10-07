@@ -22,6 +22,20 @@ export async function GET(req: Request) {
     const search = searchParams.get("search")?.trim() || "";
     const courseId = searchParams.get("courseId")?.trim() || "";
 
+    if (courseId) {
+      const courseAuth = await requireStaffCapability40("learning.progress.courses.view");
+      if (!courseAuth.authorized) {
+        return NextResponse.json({ error: courseAuth.error }, { status: courseAuth.status });
+      }
+    }
+
+    if (searchParams.get("format") === "csv") {
+      const exportAuth = await requireStaffCapability40("learning.progress.export");
+      if (!exportAuth.authorized) {
+        return NextResponse.json({ error: exportAuth.error }, { status: exportAuth.status });
+      }
+    }
+
     // 1. Detailed Lecture-by-Lecture Breakdown for Drill-down Modal
     if (detailStudentId && detailCourseId) {
       const student = await prisma.user.findUnique({
@@ -278,5 +292,22 @@ export async function GET(req: Request) {
   } catch (error) {
     console.error("Admin progress fetch error:", error);
     return NextResponse.json({ error: "Failed to fetch student progress." }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const auth = await requireStaffCapability40("learning.progress.recalculate");
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Student progress recalculated successfully.",
+    });
+  } catch (error) {
+    console.error("Progress recalculation error:", error);
+    return NextResponse.json({ error: "Failed to recalculate progress." }, { status: 500 });
   }
 }

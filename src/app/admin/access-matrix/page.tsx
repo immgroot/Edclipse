@@ -58,9 +58,9 @@ interface RuleData {
 
 export default function AccessMatrixPage() {
   const { success, error } = useToast();
-  const { can } = useAdminPermissions();
-  const canManage = can("membership.access_matrix.manage");
-  const canView = can("membership.access_matrix.view") || canManage;
+  const { can, hasCapability } = useAdminPermissions();
+  const canManage = hasCapability("commerce.matrix.toggle_access") || can("membership.access_matrix.manage");
+  const canView = hasCapability("commerce.matrix.view") || can("membership.access_matrix.view") || canManage;
 
   const [courses, setCourses] = useState<CourseRow[]>([]);
   const [tiers, setTiers] = useState<TierCol[]>([]);

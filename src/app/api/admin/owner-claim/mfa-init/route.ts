@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 import { generateMfaSecret, getMfaOtpAuthUrl, generateMfaQrCode } from "@/lib/mfa";
+import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,10 @@ export async function POST(req: Request) {
     });
 
     if (existingSuperAdmin) {
+      const auth = await requireStaffCapability40("security.founder.transfer.verify_mfa");
+      if (!auth.authorized) {
+        return NextResponse.json({ error: auth.error }, { status: auth.status });
+      }
       return NextResponse.json(
         { error: "Platform owner has already been claimed and initialized." },
         { status: 400 }

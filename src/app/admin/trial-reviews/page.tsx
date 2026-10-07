@@ -46,7 +46,10 @@ interface ReviewUser {
 }
 
 export default function AdminTrialReviewsPage() {
-  const { can } = useAdminPermissions();
+  const { can, hasCapability } = useAdminPermissions();
+  const canApprove = hasCapability("security.trials.approve");
+  const canSuspend = hasCapability("security.trials.suspend");
+  const canViewSignals = hasCapability("security.trials.signals.view");
   const { success, error } = useToast();
 
   const [users, setUsers] = useState<ReviewUser[]>([]);
@@ -212,10 +215,16 @@ export default function AdminTrialReviewsPage() {
                   <div className="text-[11px] text-zinc-400 flex flex-wrap items-center gap-3 pt-1">
                     {u.sessions.length > 0 && (
                       <span className="font-mono text-zinc-500">
-                        IP: {u.sessions[0].ipAddress || "Unknown"} (
-                        {u.sessions[0].countryName || "Unknown"}) • Browser:{" "}
-                        {u.sessions[0].browserFamily || "Unknown"} on{" "}
-                        {u.sessions[0].osFamily || "Unknown"}
+                        {canViewSignals ? (
+                          <>
+                            IP: {u.sessions[0].ipAddress || "Unknown"} (
+                            {u.sessions[0].countryName || "Unknown"}) • Browser:{" "}
+                            {u.sessions[0].browserFamily || "Unknown"} on{" "}
+                            {u.sessions[0].osFamily || "Unknown"}
+                          </>
+                        ) : (
+                          <span className="italic text-zinc-600">[Device signals redacted]</span>
+                        )}
                       </span>
                     )}
                     <span>•</span>
@@ -226,35 +235,41 @@ export default function AdminTrialReviewsPage() {
                 </div>
 
                 {/* 1-Click Action Buttons */}
-                {(can("users.approve") || can("users.manage")) && (
+                {(canApprove || canSuspend) && (
                   <div className="flex items-center gap-2 shrink-0 w-full lg:w-auto justify-end border-t lg:border-t-0 border-zinc-800 pt-3 lg:pt-0">
-                    <button
-                      onClick={() => handleDecision(u.id, "APPROVE")}
-                      disabled={processingId === u.id}
-                      className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Approve Trial</span>
-                    </button>
+                    {canApprove && (
+                      <button
+                        onClick={() => handleDecision(u.id, "APPROVE")}
+                        disabled={processingId === u.id}
+                        className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Approve Trial</span>
+                      </button>
+                    )}
 
-                    <button
-                      onClick={() => handleDecision(u.id, "BLOCK")}
-                      disabled={processingId === u.id}
-                      className="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-rose-600/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
-                    >
-                      <XCircle className="w-3.5 h-3.5" />
-                      <span>Block Trial</span>
-                    </button>
+                    {canSuspend && (
+                      <button
+                        onClick={() => handleDecision(u.id, "BLOCK")}
+                        disabled={processingId === u.id}
+                        className="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-rose-600/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>Block Trial</span>
+                      </button>
+                    )}
 
-                    <button
-                      onClick={() => handleDecision(u.id, "RESET")}
-                      disabled={processingId === u.id}
-                      className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-medium flex items-center gap-1 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
-                      title="Reset user trial state to fresh eligible"
-                    >
-                      <RotateCcw className="w-3 h-3 text-zinc-400" />
-                      <span>Reset</span>
-                    </button>
+                    {canSuspend && (
+                      <button
+                        onClick={() => handleDecision(u.id, "RESET")}
+                        disabled={processingId === u.id}
+                        className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-medium flex items-center gap-1 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+                        title="Reset user trial state to fresh eligible"
+                      >
+                        <RotateCcw className="w-3 h-3 text-zinc-400" />
+                        <span>Reset</span>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

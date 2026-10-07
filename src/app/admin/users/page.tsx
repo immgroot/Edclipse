@@ -59,7 +59,14 @@ interface AdminUserItem {
 }
 
 export default function AdminUsersPage() {
-  const { can } = useAdminPermissions();
+  const { hasCapability } = useAdminPermissions();
+  const canApprove = hasCapability("users.directory.approve");
+  const canSuspend = hasCapability("users.directory.suspend");
+  const canReactivate = hasCapability("users.directory.reactivate");
+  const canCreate = hasCapability("users.directory.create");
+  const canSearch = hasCapability("users.directory.search");
+  const canFilter = hasCapability("users.directory.filter");
+  const canExport = hasCapability("users.directory.export");
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -219,7 +226,7 @@ export default function AdminUsersPage() {
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-amber-400" : ""}`} />
           </button>
 
-          {can("users.manage") && (
+          {canCreate && (
             <button
               onClick={() => setIsCreateModalOpen(true)}
               className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer"
@@ -289,11 +296,17 @@ export default function AdminUsersPage() {
           ].map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setSelectedStatus(tab.id)}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
-                selectedStatus === tab.id
-                  ? "bg-zinc-800 text-zinc-100 shadow"
-                  : "text-zinc-400 hover:text-zinc-200"
+              onClick={() => {
+                if (canFilter) setSelectedStatus(tab.id);
+              }}
+              disabled={!canFilter}
+              title={canFilter ? tab.label : "Filtering restricted"}
+              className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
+                !canFilter
+                  ? "opacity-50 cursor-not-allowed text-zinc-600"
+                  : selectedStatus === tab.id
+                  ? "bg-zinc-800 text-zinc-100 shadow cursor-pointer"
+                  : "text-zinc-400 hover:text-zinc-200 cursor-pointer"
               }`}
             >
               {tab.label}
@@ -301,17 +314,39 @@ export default function AdminUsersPage() {
           ))}
         </div>
 
-        {/* Search Input */}
-        <form onSubmit={handleSearchSubmit} className="relative w-full sm:w-72">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search email or name..."
-            className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
-          />
-        </form>
+        {/* Search Input & Export Button */}
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <form onSubmit={handleSearchSubmit} className="relative w-full sm:w-72">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+            <input
+              type="text"
+              disabled={!canSearch}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={canSearch ? "Search email or name..." : "Search restricted"}
+              className={`w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-amber-500 transition-colors ${
+                !canSearch ? "opacity-50 cursor-not-allowed" : ""
+              }`}
+            />
+          </form>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!canExport) return;
+              window.open(`/api/admin/users?format=csv&status=${selectedStatus}`, "_blank");
+            }}
+            disabled={!canExport}
+            title={canExport ? "Export Users CSV" : "Export restricted"}
+            className={`px-3 py-2 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+              canExport
+                ? "bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-zinc-300 hover:text-white cursor-pointer"
+                : "bg-zinc-900/40 border-zinc-800/50 text-zinc-600 cursor-not-allowed"
+            }`}
+          >
+            <span>Export CSV</span>
+          </button>
+        </div>
       </div>
 
       {/* Users Table */}
@@ -506,7 +541,7 @@ export default function AdminUsersPage() {
                         <div className="flex items-center justify-end gap-1.5">
                           {isPending && (
                             <>
-                              {(can("users.approve") || can("users.manage")) && (
+                              {canApprove && (
                                 <button
                                   onClick={() => handleQuickStatusChange(u.id, "ACTIVE")}
                                   className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors cursor-pointer"
@@ -515,7 +550,7 @@ export default function AdminUsersPage() {
                                   Approve
                                 </button>
                               )}
-                              {(can("users.reject") || can("users.manage")) && (
+                              {canSuspend && (
                                 <button
                                   onClick={() => handleQuickStatusChange(u.id, "REJECTED")}
                                   className="px-2 py-1 bg-zinc-800 hover:bg-rose-900/60 text-zinc-400 hover:text-rose-300 rounded-lg text-xs transition-colors cursor-pointer"
@@ -527,7 +562,7 @@ export default function AdminUsersPage() {
                             </>
                           )}
 
-                          {isActive && (can("users.suspend") || can("users.manage")) && (
+                          {isActive && canSuspend && (
                             <button
                               onClick={() => handleQuickStatusChange(u.id, "SUSPENDED")}
                               className="px-2 py-1 text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 rounded-lg text-xs transition-colors cursor-pointer"
@@ -537,7 +572,7 @@ export default function AdminUsersPage() {
                             </button>
                           )}
 
-                          {isSuspended && (can("users.reactivate") || can("users.manage")) && (
+                          {isSuspended && canReactivate && (
                             <button
                               onClick={() => handleQuickStatusChange(u.id, "ACTIVE")}
                               className="px-2.5 py-1 bg-zinc-800 hover:bg-emerald-900/60 text-emerald-400 rounded-lg text-xs font-medium transition-colors cursor-pointer"

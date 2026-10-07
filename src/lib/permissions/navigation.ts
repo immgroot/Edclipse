@@ -199,6 +199,7 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
     id: "nav-users",
     label: "Users & Accounts",
     href: "/admin/users",
+    exact: true,
     workspace: "PLATFORM",
     section: "Users & Staff",
     iconName: "Users",
@@ -271,7 +272,7 @@ export const ADMIN_NAV_REGISTRY: AdminNavItem[] = [
     section: "Audit & Security",
     iconName: "ShieldCheck",
     founderOnly: true,
-    requiredCapability: "security.founder.transfer.initiate",
+    requiredCapability: "security.founder.enter",
     visibilityPolicy: "HIDE", // EXPLICIT METADATA CLASSIFICATION: Concealed for non-owners
     description: "Founder-only platform security, master invariants, and emergency break-glass",
   },
@@ -457,8 +458,51 @@ export function getAuthorizedWorkspaces40(
 }
 
 /**
+ * Canonical Route Matcher mapping pathname to ADMIN_NAV_REGISTRY items.
+ * Supports exact matching, contextual detail routes (e.g. /admin/users/[id]),
+ * and longest-prefix route matching.
+ */
+export function matchAdminNavRoute(pathname: string): AdminNavItem | undefined {
+  if (!pathname) return undefined;
+  const cleanPath = pathname.split("?")[0].replace(/\/+$/, "") || "/admin";
+
+  // Exact match first
+  const exact = ADMIN_NAV_REGISTRY.find((item) => item.href === cleanPath);
+  if (exact) return exact;
+
+  // Contextual user detail match (e.g. /admin/users/[id])
+  if (cleanPath.startsWith("/admin/users/") && cleanPath !== "/admin/users") {
+    return {
+      id: "nav-user-detail",
+      label: "User Profile 360",
+      href: "/admin/users/",
+      workspace: "PLATFORM",
+      section: "Users & Staff",
+      iconName: "Users",
+      requiredCapability: "users.detail.enter",
+      visibilityPolicy: "LOCK",
+      description: "Student identity, enrollment history, and security timeline",
+    };
+  }
+
+  // Longest prefix match
+  const matches = ADMIN_NAV_REGISTRY.filter(
+    (item) => item.href !== "/admin" && cleanPath.startsWith(item.href)
+  ).sort((a, b) => b.href.length - a.href.length);
+
+  if (matches.length > 0) return matches[0];
+
+  if (cleanPath === "/admin") {
+    return ADMIN_NAV_REGISTRY.find((item) => item.id === "nav-dashboard");
+  }
+
+  return undefined;
+}
+
+/**
  * Direct URL access validator for 4.0.
  * Distinguishes AVAILABLE, LOCKED (render shell), and HIDDEN (redirect).
+ * Enforces console.dashboard.enter on /admin with zero bypasses.
  */
 export function checkDirectUrlAccess40(
   pathname: string,
@@ -466,6 +510,7 @@ export function checkDirectUrlAccess40(
     isOwner?: boolean;
     isSuperAdmin?: boolean;
     capabilities: Record<string, boolean>;
+    [key: string]: any;
   }
 ): {
   authorized: boolean;
@@ -477,14 +522,7 @@ export function checkDirectUrlAccess40(
     return { authorized: true, status: "AVAILABLE" };
   }
 
-  // Dashboard root is always accessible
-  if (pathname === "/admin" || pathname === "/admin/") {
-    return { authorized: true, status: "AVAILABLE" };
-  }
-
-  const matched = ADMIN_NAV_REGISTRY.find(
-    (item) => pathname === item.href || (pathname.startsWith(item.href) && item.href !== "/admin")
-  );
+  const matched = matchAdminNavRoute(pathname);
 
   if (!matched) {
     // Fail closed for unknown routes

@@ -93,6 +93,16 @@ export async function GET(
   delete (targetUser as any).passwordHash;
   delete (targetUser as any).mfaSecret;
   delete (targetUser as any).mfaPendingSecret;
+
+  const canViewReceipts = (await checkUserCapability40(admin.id, "users.detail.financial.receipts.view")).allowed;
+  if (!canViewReceipts && targetUser.payments) {
+    targetUser.payments = targetUser.payments.map((p: any) => ({
+      ...p,
+      paymentProofUrl: null,
+      proofStoragePath: null,
+      transferReference: null,
+    }));
+  }
   delete (targetUser as any).mfaRecoveryCodes;
 
   // 4.0 Capability-Aware Server-Side Sensitive Data Redaction
@@ -288,6 +298,9 @@ export async function PATCH(
     "users.directory.reactivate",
     "users.detail.security.sessions_revoke",
     "users.detail.security.password_reset",
+    "users.detail.security.mfa_reset",
+    "users.detail.overview.notes.manage",
+    "users.detail.courses.reset_progress",
     "users.detail.region.manage",
     "users.detail.courses.grant_manual",
     "security.trials.approve",
@@ -969,8 +982,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // 1. Authenticate admin with users.directory.delete capability
-    const auth = await requireStaffCapability40("users.directory.delete");
+    // 1. Authenticate admin with users.directory.delete or users.detail.security.delete_account capability
+    const auth = await requireStaffAnyCapability40(["users.directory.delete", "users.detail.security.delete_account"]);
     if (!auth.authorized) {
       return NextResponse.json(
         { error: auth.error },

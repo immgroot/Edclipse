@@ -26,7 +26,7 @@ export interface AdminPermissionsContextValue {
   can: (capabilityOrPermissionId: string) => boolean;
   getPresentation: (capabilityId: string) => PresentationPolicy;
   explain: (capabilityId: string) => CapabilityExplanation | undefined;
-  refreshPermissions: () => void;
+  refreshPermissions: () => Promise<void>;
 
   // 3.4 Legacy Compatibility Methods
   hasPermission: (permissionId: string) => boolean;
@@ -69,8 +69,13 @@ export function AdminPermissionsProvider({
   } | null;
   children: React.ReactNode;
 }) {
+  const [effectiveContext, setEffectiveContext] = useState(value);
   const [previewRole, setPreviewRole] = useState<string | null>(null);
   const [previewStaffName, setPreviewStaffName] = useState<string | null>(null);
+
+  useEffect(() => {
+    setEffectiveContext(value);
+  }, [value]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -103,7 +108,18 @@ export function AdminPermissionsProvider({
   const exitPreview = () => setPreview(null, null);
 
   const router = useRouter();
-  const refreshPermissions = () => {
+  const refreshPermissions = async () => {
+    try {
+      const res = await fetch("/api/auth/me");
+      if (res.ok) {
+        const data = await res.json();
+        if (data.effectivePermissions) {
+          setEffectiveContext(data.effectivePermissions);
+        }
+      }
+    } catch (e) {
+      console.error("Failed to refresh live permissions:", e);
+    }
     router.refresh();
   };
 
@@ -168,19 +184,19 @@ export function AdminPermissionsProvider({
   }, [previewRole]);
 
   const contextValue = useMemo<AdminPermissionsContextValue>(() => {
-    let isOwner = Boolean(!previewRole && (value?.isOwner || value?.role === "FOUNDER" || value?.isSuperAdmin));
-    let isSuperAdmin = Boolean(!previewRole && value?.isSuperAdmin);
-    let perms = value?.permissions || {};
-    let caps = value?.capabilities || {};
-    let pres = value?.presentations || {};
-    let expls = value?.explanations;
+    let isOwner = Boolean(!previewRole && (effectiveContext?.isOwner || effectiveContext?.role === "FOUNDER" || effectiveContext?.isSuperAdmin));
+    let isSuperAdmin = Boolean(!previewRole && effectiveContext?.isSuperAdmin);
+    let perms = effectiveContext?.permissions || {};
+    let caps = effectiveContext?.capabilities || {};
+    let pres = effectiveContext?.presentations || {};
+    let expls = effectiveContext?.explanations;
 
     // Authoritative simulated evaluation if in preview mode
     if (previewRole) {
       isOwner = previewRole === "FOUNDER";
       isSuperAdmin = false;
       const simulatedCtx: UserContext40 = {
-        userId: value?.userId || "simulated-user",
+        userId: effectiveContext?.userId || "simulated-user",
         name: previewStaffName || "Simulated Staff",
         email: previewStaffName ? `${previewStaffName.toLowerCase().replace(/\s+/g, ".")}@simulated.local` : "simulated@edclipse.local",
         role: previewRole,
@@ -254,9 +270,9 @@ export function AdminPermissionsProvider({
     const endPreview = () => exitPreview();
 
     return {
-      userId: value?.userId || "",
-      role: previewRole || value?.role || null,
-      branch: value?.branch || null,
+      userId: effectiveContext?.userId || "",
+      role: previewRole || effectiveContext?.role || null,
+      branch: effectiveContext?.branch || null,
       isSuperAdmin,
       isOwner,
       permissions: perms,
@@ -281,7 +297,7 @@ export function AdminPermissionsProvider({
         exitPreview,
       },
     };
-  }, [value, previewRole, previewStaffName, router]);
+  }, [effectiveContext, previewRole, previewStaffName, router]);
 
   return (
     <AdminPermissionsContext.Provider value={contextValue}>
@@ -307,7 +323,7 @@ export function useAdminPermissions(): AdminPermissionsContextValue {
       can: () => false,
       getPresentation: () => "LOCKED",
       explain: () => undefined,
-      refreshPermissions: () => {},
+      refreshPermissions: async () => {},
       hasPermission: () => false,
       hasAnyPermission: () => false,
       hasAllPermissions: () => false,

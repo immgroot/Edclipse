@@ -19,13 +19,28 @@ export async function GET(req: Request) {
 
   const where: any = {};
   if (status && status !== "ALL") {
+    const filterAuth = await requireStaffCapability40("users.directory.filter");
+    if (!filterAuth.authorized) {
+      return NextResponse.json({ error: filterAuth.error }, { status: filterAuth.status });
+    }
     where.status = status;
   }
   if (search) {
+    const searchAuth = await requireStaffCapability40("users.directory.search");
+    if (!searchAuth.authorized) {
+      return NextResponse.json({ error: searchAuth.error }, { status: searchAuth.status });
+    }
     where.OR = [
       { name: { contains: search, mode: "insensitive" } },
       { email: { contains: search, mode: "insensitive" } },
     ];
+  }
+
+  if (searchParams.get("format") === "csv") {
+    const exportAuth = await requireStaffCapability40("users.directory.export");
+    if (!exportAuth.authorized) {
+      return NextResponse.json({ error: exportAuth.error }, { status: exportAuth.status });
+    }
   }
 
     const now = new Date();

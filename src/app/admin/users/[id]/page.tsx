@@ -218,7 +218,7 @@ export default function AdminUserDetailPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const userId = params?.id as string;
-  const { hasPermission } = useAdminPermissions();
+  const { hasCapability } = useAdminPermissions();
 
   const [activeTab, setActiveTab] = useState<UserAdminTab>("OVERVIEW");
 
@@ -491,8 +491,8 @@ export default function AdminUserDetailPage() {
   };
 
   const executeForceLogout = async () => {
-    if (!hasPermission("users.sessions.revoke")) {
-      showNotification("error", "Access denied. Requires users.sessions.revoke permission.");
+    if (!hasCapability("users.detail.security.sessions_revoke")) {
+      showNotification("error", "Access denied. Requires users.detail.security.sessions_revoke capability.");
       return;
     }
     setIsForcingLogout(true);
@@ -527,8 +527,8 @@ export default function AdminUserDetailPage() {
 
   const executeRevokeSession = async () => {
     if (!sessionToRevoke) return;
-    if (!hasPermission("users.sessions.revoke")) {
-      showNotification("error", "Access denied. Requires users.sessions.revoke permission.");
+    if (!hasCapability("users.detail.security.sessions_revoke")) {
+      showNotification("error", "Access denied. Requires users.detail.security.sessions_revoke capability.");
       return;
     }
     setIsRevokingSession(true);
@@ -1281,7 +1281,7 @@ export default function AdminUserDetailPage() {
               <div>
                 <span className="text-zinc-400 block mb-0.5">Assigned Pricing Region</span>
                 <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                  {hasPermission("student.region.view") ? (user.pricingRegion || "GLOBAL") : "Hidden"}
+                  {hasCapability("users.detail.region.view") ? (user.pricingRegion || "GLOBAL") : "Hidden"}
                 </span>
               </div>
 
@@ -1897,11 +1897,11 @@ export default function AdminUserDetailPage() {
               <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1">
                 <span className="text-zinc-400 text-[11px] block">Authoritative Pricing Region</span>
                 <p className="text-base font-bold text-violet-600 dark:text-violet-400 font-mono">
-                  {hasPermission("student.region.view") ? (user.pricingRegion || "GLOBAL") : "Hidden"}
+                  {hasCapability("users.detail.region.view") ? (user.pricingRegion || "GLOBAL") : "Hidden"}
                 </p>
                 <span className="text-[10px] text-zinc-400 block pt-1">
-                  {!hasPermission("student.region.view")
-                    ? "Requires student.region.view permission"
+                  {!hasCapability("users.detail.region.view")
+                    ? "Requires users.detail.region.view capability"
                     : user.pricingRegion === "PK"
                     ? "Pakistan (PKR, Rs) Storefront"
                     : user.pricingRegion === "IN"
@@ -1912,13 +1912,13 @@ export default function AdminUserDetailPage() {
             </div>
 
             {/* 5-Step Guided Region Change Wizard */}
-            {!hasPermission("student.region.manage") ? (
+            {!hasCapability("users.detail.region.manage") ? (
               <div className="p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3 text-xs text-zinc-400">
                 <Lock className="w-5 h-5 text-amber-500 shrink-0" />
                 <div>
                   <p className="font-semibold text-zinc-300">Region Modification Restricted</p>
                   <p className="text-[11px] text-zinc-500">
-                    Modifying student pricing regions requires the <code className="text-violet-400 font-mono">student.region.manage</code> permission (Head Administrator or above).
+                    Modifying student pricing regions requires the <code className="text-violet-400 font-mono">users.detail.region.manage</code> capability (Head Administrator or above).
                   </p>
                 </div>
               </div>
@@ -2020,14 +2020,14 @@ export default function AdminUserDetailPage() {
               <div>
                 <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
                   <Shield className="w-4 h-4 text-violet-500" />
-                  <span>Active Devices &amp; Authentication Sessions ({hasPermission("users.sessions.view") ? (user.sessions?.length || 0) : "Restricted"})</span>
+                  <span>Active Devices &amp; Authentication Sessions ({hasCapability("users.detail.security.device_signals.view") ? (user.sessions?.length || 0) : "Restricted"})</span>
                 </h3>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                   Live session records with approximate geographical location and device categorization.
                 </p>
               </div>
 
-              {hasPermission("users.sessions.revoke") && (
+              {hasCapability("users.detail.security.sessions_revoke") && (
                 <button
                   onClick={handleForceLogout}
                   className="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
@@ -2038,9 +2038,9 @@ export default function AdminUserDetailPage() {
               )}
             </div>
 
-            {!hasPermission("users.sessions.view") ? (
+            {!hasCapability("users.detail.security.device_signals.view") ? (
               <div className="py-8 text-center text-xs text-zinc-400">
-                You do not have permission to inspect active device sessions. (Requires <code className="text-violet-400">users.sessions.view</code>)
+                You do not have permission to inspect active device sessions. (Requires <code className="text-violet-400">users.detail.security.device_signals.view</code>)
               </div>
             ) : (!user.sessions || user.sessions.length === 0) ? (
               <div className="py-8 text-center text-xs text-zinc-400">
@@ -2086,7 +2086,7 @@ export default function AdminUserDetailPage() {
                             </span>
                           </td>
                           <td className="py-3 px-3 text-right">
-                            {!isRevoked && hasPermission("users.sessions.revoke") && (
+                            {!isRevoked && hasCapability("users.detail.security.sessions_revoke") && (
                               <button
                                 onClick={() => handleRevokeSession(sess.id)}
                                 className="px-2.5 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-400 text-[10px] font-semibold transition-colors cursor-pointer"
@@ -2230,10 +2230,10 @@ export default function AdminUserDetailPage() {
                   <Shield className="w-4 h-4 text-amber-400 shrink-0" />
                   <span>Platform Owner Protected — Cannot be deleted</span>
                 </div>
-              ) : !hasPermission("users.delete") ? (
+              ) : !hasCapability("users.detail.security.delete_account") ? (
                 <div className="flex items-center gap-2 px-4 py-2.5 bg-zinc-800/80 text-zinc-400 text-xs font-semibold rounded-xl border border-zinc-700">
                   <Lock className="w-4 h-4 text-zinc-500 shrink-0" />
-                  <span>Requires Founder authority (users.delete)</span>
+                  <span>Requires Founder authority (users.detail.security.delete_account)</span>
                 </div>
               ) : (
                 <button

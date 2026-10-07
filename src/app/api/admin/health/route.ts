@@ -11,6 +11,9 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
+  const telemetryAuth = await requireStaffCapability40("system.health.telemetry.view");
+  const canTelemetry = telemetryAuth.authorized;
+
   const startTime = Date.now();
 
   try {
@@ -156,13 +159,13 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       timestamp: new Date().toISOString(),
-      latencyMs: Date.now() - startTime,
+      latencyMs: canTelemetry ? Date.now() - startTime : null,
       status: overallHealth,
       issues,
       services: {
         database: {
           status: dbStatus,
-          latencyMs: dbLatencyMs,
+          latencyMs: canTelemetry ? dbLatencyMs : null,
           label: "PostgreSQL Database",
         },
         bunnyStream: {

@@ -48,7 +48,12 @@ interface OfferItem {
 }
 
 export default function AdminOffersPage() {
-  const { can } = useAdminPermissions();
+  const { can, hasCapability } = useAdminPermissions();
+  const canManage =
+    hasCapability("commerce.offers.create") ||
+    hasCapability("commerce.offers.edit") ||
+    hasCapability("commerce.offers.toggle_active") ||
+    can("subscriptions.manage");
   const { success, error } = useToast();
   const [offers, setOffers] = useState<OfferItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -251,7 +256,7 @@ export default function AdminOffersPage() {
           </p>
         </div>
 
-        {can("subscriptions.manage") && (
+        {canManage && (
           <button
             onClick={openCreateModal}
             className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto"
@@ -442,7 +447,7 @@ export default function AdminOffersPage() {
                       </td>
 
                       <td className="py-3.5 px-4 text-right">
-                        {can("subscriptions.manage") && (
+                        {canManage && (
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               onClick={() => handleToggleStatus(item)}

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatTime } from "@/lib/utils";
+import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 
 interface ProgressSummary {
   totalStudents: number;
@@ -71,6 +72,11 @@ interface DetailSection {
 }
 
 export default function AdminProgressPage() {
+  const { hasCapability } = useAdminPermissions();
+  const canViewCourses = hasCapability("learning.progress.courses.view");
+  const canRecalculate = hasCapability("learning.progress.recalculate");
+  const canExport = hasCapability("learning.progress.export");
+
   const [summary, setSummary] = useState<ProgressSummary | null>(null);
   const [items, setItems] = useState<ProgressItem[]>([]);
   const [coursesList, setCoursesList] = useState<{ id: string; title: string; slug: string }[]>([]);
@@ -81,6 +87,22 @@ export default function AdminProgressPage() {
   const [search, setSearch] = useState("");
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [isRecalculating, setIsRecalculating] = useState(false);
+
+  const handleRecalculate = async () => {
+    if (!canRecalculate || isRecalculating) return;
+    try {
+      setIsRecalculating(true);
+      const res = await fetch("/api/admin/progress", { method: "POST" });
+      if (res.ok) {
+        loadData();
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsRecalculating(false);
+    }
+  };
 
   // Drilldown modal state
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -219,22 +241,24 @@ export default function AdminProgressPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
-          <select
-            value={selectedCourseId}
-            onChange={(e) => {
-              setSelectedCourseId(e.target.value);
-              setPage(1);
-            }}
-            className="bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-zinc-100 transition-colors"
-          >
-            <option value="">All Courses</option>
-            {coursesList.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center gap-2">
+          {canViewCourses && (
+            <select
+              value={selectedCourseId}
+              onChange={(e) => {
+                setSelectedCourseId(e.target.value);
+                setPage(1);
+              }}
+              className="bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-zinc-100 transition-colors"
+            >
+              <option value="">All Courses</option>
+              {coursesList.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          )}
 
           <select
             value={limit}
@@ -248,6 +272,35 @@ export default function AdminProgressPage() {
             <option value="50">50 / page</option>
             <option value="100">100 / page</option>
           </select>
+
+          <button
+            onClick={handleRecalculate}
+            disabled={!canRecalculate || isRecalculating}
+            title={canRecalculate ? "Recalculate Student Progress" : "Recalculation restricted"}
+            className={`px-3 py-2 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors ${
+              canRecalculate
+                ? "bg-zinc-950 hover:bg-zinc-800 border-zinc-800 text-zinc-300 hover:text-white cursor-pointer"
+                : "bg-zinc-950/40 border-zinc-800/50 text-zinc-600 cursor-not-allowed"
+            }`}
+          >
+            <span>{isRecalculating ? "Recalculating..." : "Recalculate"}</span>
+          </button>
+
+          <button
+            onClick={() => {
+              if (!canExport) return;
+              window.open(`/api/admin/progress?format=csv&courseId=${selectedCourseId}`, "_blank");
+            }}
+            disabled={!canExport}
+            title={canExport ? "Export Progress CSV" : "Export capability restricted"}
+            className={`px-3 py-2 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors ${
+              canExport
+                ? "bg-zinc-950 hover:bg-zinc-800 border-zinc-800 text-zinc-300 hover:text-white cursor-pointer"
+                : "bg-zinc-950/40 border-zinc-800/50 text-zinc-600 cursor-not-allowed"
+            }`}
+          >
+            <span>Export CSV</span>
+          </button>
         </div>
       </div>
 
@@ -340,8 +393,16 @@ export default function AdminProgressPage() {
                     {/* Action Button */}
                     <td className="py-3 px-4 text-right">
                       <button
-                        onClick={() => handleOpenDetail(item.studentId, item.courseId)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                        onClick={() => {
+                          if (canViewCourses) handleOpenDetail(item.studentId, item.courseId);
+                        }}
+                        disabled={!canViewCourses}
+                        title={canViewCourses ? "View Lecture Breakdown" : "Course breakdown restricted"}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                          canViewCourses
+                            ? "bg-zinc-800 hover:bg-zinc-700 text-zinc-200 cursor-pointer"
+                            : "bg-zinc-800/40 text-zinc-600 cursor-not-allowed"
+                        }`}
                       >
                         <Eye className="w-3.5 h-3.5 text-amber-400" />
                         <span>Details</span>

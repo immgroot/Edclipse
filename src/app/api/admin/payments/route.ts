@@ -18,6 +18,13 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const panel = searchParams.get("panel") || "active"; // "active" | "canceled" | "voided" | "bin"
 
+  if (searchParams.get("format") === "csv") {
+    const exportAuth = await requireStaffCapability40("commerce.payments.data.export");
+    if (!exportAuth.authorized) {
+      return NextResponse.json({ error: exportAuth.error }, { status: exportAuth.status });
+    }
+  }
+
   // Counts across all 4 lifecycle panels
   const [activeCount, canceledCount, voidedCount, binCount] = await Promise.all([
     prisma.payment.count({

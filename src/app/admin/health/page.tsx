@@ -27,13 +27,13 @@ import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext"
 interface HealthData {
   success: boolean;
   timestamp: string;
-  latencyMs: number;
+  latencyMs: number | null;
   status: "HEALTHY" | "WARNING" | "CRITICAL";
   issues: string[];
   services: {
     database: {
       status: string;
-      latencyMs: number;
+      latencyMs: number | null;
       label: string;
     };
     bunnyStream: {
@@ -73,7 +73,7 @@ interface HealthData {
 
 export default function PlatformHealthPage() {
   const { success, error } = useToast();
-  const { can } = useAdminPermissions();
+  const { can, hasCapability } = useAdminPermissions();
   const [data, setData] = useState<HealthData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRemediating, setIsRemediating] = useState<string | null>(null);
@@ -213,9 +213,11 @@ export default function PlatformHealthPage() {
                         ? "Platform Attention Recommended: Configuration Alerts"
                         : "Critical System Alert: Core Service Degraded"}
                     </h2>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-900/80 border border-zinc-800 text-zinc-400">
-                      {data.latencyMs}ms check
-                    </span>
+                    {hasCapability("system.health.telemetry.view") && data.latencyMs !== null && (
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-900/80 border border-zinc-800 text-zinc-400">
+                        {data.latencyMs}ms check
+                      </span>
+                    )}
                   </div>
 
                   {data.issues.length === 0 ? (
@@ -275,9 +277,11 @@ export default function PlatformHealthPage() {
                       {data.services.database.status}
                     </span>
                   </div>
-                  <span className="text-[11px] text-zinc-500 font-mono mt-0.5 block">
-                    Latency: {data.services.database.latencyMs}ms
-                  </span>
+                  {hasCapability("system.health.telemetry.view") && data.services.database.latencyMs !== null && (
+                    <span className="text-[11px] text-zinc-500 font-mono mt-0.5 block">
+                      Latency: {data.services.database.latencyMs}ms
+                    </span>
+                  )}
                 </div>
               </div>
 
