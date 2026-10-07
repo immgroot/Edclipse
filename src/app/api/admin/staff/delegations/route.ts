@@ -4,6 +4,7 @@ import { hasPlatformPermission, assertCanManageStaff, isTruePlatformOwner } from
 import { requireStaffCapability40, hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { requireAuthenticatedUser } from "@/lib/auth-server";
 import { OWNER_ONLY_PERMISSIONS, BRANCH_CEILINGS } from "@/lib/permissions/registry";
+import { PERMANENT_INVARIANTS } from "@/lib/permissions/capability-registry-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -154,19 +155,10 @@ export async function POST(req: Request) {
         );
       }
 
-      // Security Invariant 3: Must be inside target delegate's branch ceiling
-      const branchCode = targetDelegate.staffBranch?.code || "PLATFORM";
-      let branchCeiling: string[] = [];
-      try {
-        branchCeiling = targetDelegate.staffBranch?.ceilingJson ? JSON.parse(targetDelegate.staffBranch.ceilingJson) : BRANCH_CEILINGS[branchCode] || [];
-      } catch {
-        branchCeiling = BRANCH_CEILINGS[branchCode] || [];
-      }
-
-      if (!branchCeiling.includes(perm)) {
+      if (PERMANENT_INVARIANTS.has(perm)) {
         return NextResponse.json(
-          { error: `Permission '${perm}' exceeds the target delegate's branch ceiling (${branchCode}).` },
-          { status: 400 }
+          { error: `Security Invariant Violation: '${perm}' is permanently ungrantable.` },
+          { status: 403 }
         );
       }
     }

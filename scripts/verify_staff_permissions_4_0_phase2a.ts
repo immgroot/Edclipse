@@ -179,7 +179,7 @@ async function runTestSuite() {
     "11. Personal DENY overrides role ALLOW",
     `Expected DENY, got allowed=${denyExp.allowed}, reason=${denyExp.reason}`);
 
-  // Test 12: Personal ALLOW cannot bypass branch ceiling
+  // Test 12: Personal ALLOW operates authoritatively without branch ceiling blocks
   const allowBypassCtx: UserContext40 = {
     userId: "bypass-test-user",
     role: "SUPPORT",
@@ -187,20 +187,35 @@ async function runTestSuite() {
     overrides: { "commerce.payments.verify": "ALLOW" },
   };
   const bypassExp = explainCapability40(allowBypassCtx, "commerce.payments.verify");
-  assert(!bypassExp.allowed && bypassExp.reason === "BRANCH_CEILING_BLOCKED",
-    "12. Personal ALLOW cannot bypass branch ceiling",
-    `Expected BRANCH_CEILING_BLOCKED, got allowed=${bypassExp.allowed}, reason=${bypassExp.reason}`);
+  assert(!bypassExp.allowed && bypassExp.reason === "MISSING_DEPENDENCY",
+    "12a. Personal ALLOW without prerequisites fails closed with MISSING_DEPENDENCY",
+    `Expected MISSING_DEPENDENCY, got allowed=${bypassExp.allowed}, reason=${bypassExp.reason}`);
 
-  // Test 13: Branch ceiling caps role defaults
+  const allowWithPrereqsCtx: UserContext40 = {
+    userId: "bypass-test-user",
+    role: "SUPPORT",
+    branchCode: "COMMUNITY_SUPPORT",
+    overrides: {
+      "commerce.payments.enter": "ALLOW",
+      "commerce.payments.view": "ALLOW",
+      "commerce.payments.verify": "ALLOW",
+    },
+  };
+  const allowWithPrereqsExp = explainCapability40(allowWithPrereqsCtx, "commerce.payments.verify");
+  assert(allowWithPrereqsExp.allowed && allowWithPrereqsExp.reason === "PERSONAL_ALLOW",
+    "12b. Personal ALLOW with satisfied prerequisites succeeds (Branch does not block ordinary capabilities)",
+    `Expected PERSONAL_ALLOW, got allowed=${allowWithPrereqsExp.allowed}, reason=${allowWithPrereqsExp.reason}`);
+
+  // Test 13: Role defaults are NOT capped by branch (Branch is purely organizational)
   const roleCeilingCtx: UserContext40 = {
     userId: "role-ceiling-user",
     role: "ADMINISTRATOR",
     branchCode: "COMMUNITY_SUPPORT", // Administrator assigned to restricted support branch
   };
   const roleCeilingExp = explainCapability40(roleCeilingCtx, "commerce.payments.verify");
-  assert(!roleCeilingExp.allowed && roleCeilingExp.reason === "BRANCH_CEILING_BLOCKED",
-    "13. Branch ceiling caps role defaults",
-    `Expected BRANCH_CEILING_BLOCKED, got allowed=${roleCeilingExp.allowed}`);
+  assert(roleCeilingExp.allowed && roleCeilingExp.reason === "ROLE_DEFAULT",
+    "13. Branch does NOT cap role defaults for ordinary capabilities",
+    `Expected ROLE_DEFAULT allowed, got allowed=${roleCeilingExp.allowed}, reason=${roleCeilingExp.reason}`);
 
   // Test 14: Co-Founder cannot receive Owner-only invariants
   const coFounderCtx: UserContext40 = {
@@ -344,7 +359,7 @@ async function runTestSuite() {
   ];
   assert(expReasons.includes("FOUNDER_ABSOLUTE_AUTHORITY") &&
          expReasons.includes("PERSONAL_DENY") &&
-         expReasons.includes("BRANCH_CEILING_BLOCKED") &&
+         expReasons.includes("MISSING_DEPENDENCY") &&
          expReasons.includes("UNKNOWN_CAPABILITY"),
     "26. Effective-access explanation returns deterministic reasons",
     `Reasons: ${expReasons.join(", ")}`);

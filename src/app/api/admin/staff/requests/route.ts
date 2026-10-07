@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireStaffCapability40, hasStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { requireAuthenticatedUser } from "@/lib/auth-server";
 import { OWNER_ONLY_PERMISSIONS, BRANCH_CEILINGS } from "@/lib/permissions/registry";
+import { PERMANENT_INVARIANTS } from "@/lib/permissions/capability-registry-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -120,26 +121,10 @@ export async function POST(req: Request) {
       );
     }
 
-    // Branch ceiling validation: cannot request what the branch ceiling forbids
-    const branchCode = fullUser.staffBranch?.code || "PLATFORM";
-    let ceilingAllowed = false;
-    if (fullUser.staffBranch?.ceilingJson) {
-      try {
-        const parsed = JSON.parse(fullUser.staffBranch.ceilingJson);
-        if (Array.isArray(parsed)) ceilingAllowed = parsed.includes(requestedPermission);
-      } catch {
-        ceilingAllowed = (BRANCH_CEILINGS[branchCode] || []).includes(requestedPermission);
-      }
-    } else {
-      ceilingAllowed = (BRANCH_CEILINGS[branchCode] || []).includes(requestedPermission);
-    }
-
-    if (!ceilingAllowed) {
+    if (PERMANENT_INVARIANTS.has(requestedPermission)) {
       return NextResponse.json(
-        {
-          error: `Permission "${requestedPermission}" exceeds your branch ceiling (${branchCode}) and cannot be granted.`,
-        },
-        { status: 400 }
+        { error: `Security Invariant Violation: '${requestedPermission}' is permanently ungrantable.` },
+        { status: 403 }
       );
     }
 

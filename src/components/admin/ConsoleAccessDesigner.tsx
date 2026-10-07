@@ -61,7 +61,6 @@ import { useAdminPermissions } from "./AdminPermissionsContext";
 import {
   CAPABILITY_MAP_4_0,
   PERMANENT_INVARIANTS,
-  BRANCH_CEILINGS_4_0,
 } from "@/lib/permissions/capability-registry-4-0";
 
 // Icon mapping helper
@@ -119,16 +118,6 @@ export interface ConsoleAccessDesignerProps {
 
   onBack: () => void;
 }
-
-const ROLE_CANONICAL_BRANCH_MAP: Record<string, string> = {
-  SUPPORT: "COMMUNITY_SUPPORT",
-  MODERATOR: "ACADEMIC_CURRICULUM",
-  HEAD_MODERATOR: "ACADEMIC_CURRICULUM",
-  ADMINISTRATOR: "BILLING_OPERATIONS",
-  HEAD_ADMINISTRATOR: "EXECUTIVE_MANAGEMENT",
-  CO_FOUNDER: "EXECUTIVE_MANAGEMENT",
-  FOUNDER: "EXECUTIVE_MANAGEMENT",
-};
 
 export function ConsoleAccessDesigner({
   mode,
@@ -211,27 +200,13 @@ export function ConsoleAccessDesigner({
   // Set of defaults
   const roleDefaultsSet = useMemo(() => new Set(roleDefaults), [roleDefaults]);
 
-  // Resolve Branch Code: in staff mode uses staffBranch; in role mode uses passed branchCode or canonical mapping
+  // Resolve Branch Code: in staff mode uses staffBranch; in role mode uses passed branchCode
   const resolvedRoleBranchCode = useMemo(() => {
     if (mode === "staff") return staffMember?.staffBranch?.code || null;
-    return branchCode || (roleCode ? ROLE_CANONICAL_BRANCH_MAP[roleCode] : null) || null;
-  }, [mode, staffMember, branchCode, roleCode]);
+    return branchCode || null;
+  }, [mode, staffMember, branchCode]);
 
-  // Resolve Branch Ceiling Capabilities
-  const resolvedBranchCeiling = useMemo(() => {
-    if (branchCeiling) return branchCeiling;
-    if (resolvedRoleBranchCode && BRANCH_CEILINGS_4_0[resolvedRoleBranchCode]) {
-      return BRANCH_CEILINGS_4_0[resolvedRoleBranchCode];
-    }
-    return undefined;
-  }, [branchCeiling, resolvedRoleBranchCode]);
-
-  const branchCeilingSet = useMemo(
-    () => (resolvedBranchCeiling ? new Set(resolvedBranchCeiling) : undefined),
-    [resolvedBranchCeiling]
-  );
-
-  // User Context for Authoritative 4.0 Effective Access Engine
+  // User Context for Authoritative 4.1 Effective Access Engine
   const userCtx: UserContext40 = useMemo(() => {
     return {
       userId: staffMember?.id || "designer-preview-user",
@@ -241,7 +216,6 @@ export function ConsoleAccessDesigner({
       branchCode: resolvedRoleBranchCode,
       isTrueOwner: roleCode === "FOUNDER" || staffMember?.role === "FOUNDER",
       roleCapabilities: mode === "role" ? Array.from(draftRolePerms) : roleDefaults,
-      branchCeilingCapabilities: resolvedBranchCeiling,
       overrides: Object.fromEntries(draftStaffOverrides.entries()),
       temporaryGrants: temporaryGrants.map((g) => ({
         capabilityId: g.permission,
@@ -249,7 +223,7 @@ export function ConsoleAccessDesigner({
         reason: g.reason,
       })),
     };
-  }, [staffMember, roleCode, mode, draftRolePerms, roleDefaults, resolvedRoleBranchCode, resolvedBranchCeiling, draftStaffOverrides, temporaryGrants]);
+  }, [staffMember, roleCode, mode, draftRolePerms, roleDefaults, resolvedRoleBranchCode, draftStaffOverrides, temporaryGrants]);
 
   const effective40Result = useMemo(() => {
     return evaluateAllEffectiveCapabilities40(userCtx, { includeExplanations: true });
@@ -384,11 +358,6 @@ export function ConsoleAccessDesigner({
   const setStaffOverride = (permissionId: string, effect: "ALLOW" | "DENY" | "DEFAULT") => {
     if (PERMANENT_INVARIANTS.has(permissionId) || OWNER_ONLY_PERMISSIONS.includes(permissionId)) return;
 
-    if (effect === "ALLOW" && branchCeilingSet && !branchCeilingSet.has(permissionId)) {
-      setSaveError(`Cannot grant '${CAPABILITY_MAP_4_0.get(permissionId)?.name || permissionId}': Exceeds branch permission ceiling.`);
-      return;
-    }
-
     if (effect === "ALLOW") {
       const prereqs = getAllPrerequisites40(permissionId);
       const missing = prereqs.filter((p) => {
@@ -407,9 +376,7 @@ export function ConsoleAccessDesigner({
             setDraftStaffOverrides((prev) => {
               const next = new Map(prev);
               missing.forEach((m) => {
-                if (!branchCeilingSet || branchCeilingSet.has(m)) {
-                  next.set(m, "ALLOW");
-                }
+                next.set(m, "ALLOW");
               });
               next.set(permissionId, "ALLOW");
               return next;
@@ -470,16 +437,14 @@ export function ConsoleAccessDesigner({
         const next = new Set(prev);
         if (action === "ALLOW_ALL") {
           const pageCap = currentPage.pageAccessPermission;
-          if (pageCap && (!branchCeilingSet || branchCeilingSet.has(pageCap))) {
+          if (pageCap) {
             next.add(pageCap);
           }
           pageActions.forEach((a) => {
-            if (!a.isOwnerOnly && (!branchCeilingSet || branchCeilingSet.has(a.permissionId))) {
+            if (!a.isOwnerOnly) {
               const prereqs = getAllPrerequisites40(a.permissionId);
               prereqs.forEach((p) => {
-                if (!branchCeilingSet || branchCeilingSet.has(p)) {
-                  next.add(p);
-                }
+                next.add(p);
               });
               next.add(a.permissionId);
             }
@@ -496,16 +461,14 @@ export function ConsoleAccessDesigner({
         const next = new Map(prev);
         if (action === "ALLOW_ALL") {
           const pageCap = currentPage.pageAccessPermission;
-          if (pageCap && (!branchCeilingSet || branchCeilingSet.has(pageCap))) {
+          if (pageCap) {
             next.set(pageCap, "ALLOW");
           }
           pageActions.forEach((a) => {
-            if (!a.isOwnerOnly && (!branchCeilingSet || branchCeilingSet.has(a.permissionId))) {
+            if (!a.isOwnerOnly) {
               const prereqs = getAllPrerequisites40(a.permissionId);
               prereqs.forEach((p) => {
-                if (!branchCeilingSet || branchCeilingSet.has(p)) {
-                  next.set(p, "ALLOW");
-                }
+                next.set(p, "ALLOW");
               });
               next.set(a.permissionId, "ALLOW");
             }
@@ -947,7 +910,7 @@ export function ConsoleAccessDesigner({
                       {currentPageEffectiveCount < currentPageConfiguredCount && (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-800/50 flex items-center gap-1 font-semibold">
                           <AlertTriangle className="w-3 h-3 text-amber-400" />
-                          <span>{currentPageConfiguredCount - currentPageEffectiveCount} Restricted by Branch Ceiling / Policy</span>
+                          <span>{currentPageConfiguredCount - currentPageEffectiveCount} Restricted by Missing Dependency or Policy</span>
                         </span>
                       )}
                     </div>
@@ -1014,10 +977,24 @@ export function ConsoleAccessDesigner({
                       const prereqs = getAllPrerequisites40(action.permissionId);
                       const missingPrereqs = prereqs.filter((p) => !computedStaffEffectiveSet.has(p));
                       const hasMissingPrereqs = missingPrereqs.length > 0;
-                      const isCeilingRestricted = Boolean(branchCeilingSet && !branchCeilingSet.has(action.permissionId));
+                      const explanation = effective40Result.explanations?.[action.permissionId];
                       const isConfiguredGranted = mode === "role"
                         ? isRoleAllowed
                         : (currentOverride === "ALLOW" || (currentOverride === "DEFAULT" && roleDefaultsSet.has(action.permissionId)));
+                      const isBlockedByPolicy = isConfiguredGranted && !effectiveActive;
+                      let blockReason = "Restricted by security policy";
+                      if (explanation?.reason === "MISSING_DEPENDENCY") {
+                        const missingNames = missingPrereqs.map((p) => CAPABILITY_MAP_4_0.get(p)?.name || p).join(", ");
+                        blockReason = `Missing prerequisite (${missingNames})`;
+                      } else if (explanation?.reason === "PERSONAL_DENY") {
+                        blockReason = "Personal DENY override";
+                      } else if (isOwnerOnly) {
+                        blockReason = "Reserved for Platform Founder";
+                      } else if (explanation?.reason === "PERMANENT_INVARIANT_BLOCKED") {
+                        blockReason = "Permanent security invariant";
+                      } else if (explanation?.explanation) {
+                        blockReason = explanation.explanation;
+                      }
                       const hasActiveTemp = temporaryGrants.some(
                         (g) => g.permission === action.permissionId && new Date(g.expiresAt) > new Date()
                       );
@@ -1054,8 +1031,8 @@ export function ConsoleAccessDesigner({
                                 </span>
                               )}
 
-                              {/* Branch Ceiling Restricted Badge */}
-                              {isCeilingRestricted && (
+                              {/* Real Security Policy Restricted Badge */}
+                              {isBlockedByPolicy && (
                                 <div className="flex flex-wrap items-center gap-1.5 text-[9px] font-mono">
                                   <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
                                     Configured: <strong className="text-white">{isConfiguredGranted ? "ON" : "OFF"}</strong>
@@ -1064,8 +1041,8 @@ export function ConsoleAccessDesigner({
                                     Effective: <strong>BLOCKED</strong>
                                   </span>
                                   <span className="px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-700/60 flex items-center gap-1 font-semibold">
-                                    <Shield className="w-2.5 h-2.5 text-amber-400" />
-                                    <span>Branch Ceiling Blocked • Reason: {resolvedRoleBranchCode || "COMMUNITY_SUPPORT"} branch ceiling</span>
+                                    <AlertTriangle className="w-2.5 h-2.5 text-amber-400" />
+                                    <span>Reason: {blockReason}</span>
                                   </span>
                                 </div>
                               )}
@@ -1189,12 +1166,10 @@ export function ConsoleAccessDesigner({
                                     onClick={() => setStaffOverride(action.permissionId, "ALLOW")}
                                     className={`px-2.5 py-1 rounded-lg text-xs font-mono transition cursor-pointer ${
                                       currentOverride === "ALLOW"
-                                        ? isCeilingRestricted
-                                          ? "bg-amber-950/80 text-amber-300 font-bold border border-amber-700/60 shadow-sm"
-                                          : "bg-emerald-600 text-white font-bold shadow-sm shadow-emerald-950"
+                                        ? "bg-emerald-600 text-white font-bold shadow-sm shadow-emerald-950"
                                         : "text-zinc-500 hover:text-emerald-400"
                                     }`}
-                                    title={isCeilingRestricted ? `Configured: ON, Effective: BLOCKED (Reason: ${resolvedRoleBranchCode || "Branch"} branch ceiling)` : undefined}
+                                    title={isBlockedByPolicy ? `Configured: ON, Effective: BLOCKED (Reason: ${blockReason})` : undefined}
                                   >
                                     ALLOW
                                   </button>

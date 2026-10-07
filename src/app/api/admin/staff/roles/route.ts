@@ -146,32 +146,21 @@ export async function POST(req: Request) {
       );
     }
 
-    // Parse branch ceiling
-    let branchCeiling: string[] = [];
-    try {
-      branchCeiling = JSON.parse(branch.ceilingJson);
-    } catch {
-      branchCeiling = BRANCH_CEILINGS[branch.code] || [];
-    }
-    const ceilingSet = new Set(branchCeiling);
-
     // Filter and validate requested default permissions
     const validDefaults: string[] = [];
     if (Array.isArray(defaultPermissions)) {
       for (const p of defaultPermissions) {
-        // Security Invariant 3: Cannot contain Owner-only capabilities
+        // Security Invariant: Cannot contain Owner-only or permanent invariants
         if (OWNER_ONLY_PERMISSIONS.includes(p)) {
           return NextResponse.json(
             { error: `Security Violation: Permission '${p}' is strictly Owner-only and cannot be assigned to any custom role.` },
             { status: 403 }
           );
         }
-
-        // Security Invariant 4: Cannot exceed branch ceiling
-        if (!ceilingSet.has(p)) {
+        if (PERMANENT_INVARIANTS.has(p)) {
           return NextResponse.json(
-            { error: `Security Violation: Permission '${p}' exceeds the ${branch.code} branch ceiling.` },
-            { status: 400 }
+            { error: `Security Invariant Violation: '${p}' is permanently ungrantable.` },
+            { status: 403 }
           );
         }
 
@@ -367,24 +356,7 @@ export async function PATCH(req: Request) {
 
       // Update default permissions if passed
       if (Array.isArray(defaultPermissions)) {
-        const isCanonical = (STAFF_ROLES_3_0 as readonly string[]).includes(role.code) ||
-                            Boolean(ROLE_DEFAULT_CAPABILITIES_4_0[role.code]);
-        let validPerms: string[] = [];
-
-        if (isCanonical) {
-          validPerms = defaultPermissions.filter((p) => !OWNER_ONLY_PERMISSIONS.includes(p) && !PERMANENT_INVARIANTS.has(p));
-        } else {
-          let branchCeiling: string[] = [];
-          try {
-            branchCeiling = JSON.parse(role.branch.ceilingJson);
-          } catch {
-            branchCeiling = BRANCH_CEILINGS_4_0[role.branch.code] || BRANCH_CEILINGS[role.branch.code] || [];
-          }
-          const ceilingSet = new Set(branchCeiling);
-          validPerms = defaultPermissions.filter(
-            (p) => !OWNER_ONLY_PERMISSIONS.includes(p) && !PERMANENT_INVARIANTS.has(p) && ceilingSet.has(p)
-          );
-        }
+        const validPerms = defaultPermissions.filter((p) => !OWNER_ONLY_PERMISSIONS.includes(p) && !PERMANENT_INVARIANTS.has(p));
 
         await tx.rolePermission.deleteMany({ where: { role: roleCode } });
         if (validPerms.length > 0) {

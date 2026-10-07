@@ -422,27 +422,28 @@ async function runUIBindingVerification() {
     "Test E: Configured Dashboard count equals 16"
   );
   assert(
-    effectiveDashboardCaps.length === 3,
-    `Test E: Effective Dashboard count capped at 3 (actual: ${effectiveDashboardCaps.length})`
+    effectiveDashboardCaps.length === 16,
+    `Test E: Effective Dashboard count equals 16 under 4.1 (actual: ${effectiveDashboardCaps.length})`
   );
   assert(
-    restrictedDashboardCaps.length === 13,
-    `Test E: Exactly 13 capabilities restricted by COMMUNITY_SUPPORT ceiling`
+    restrictedDashboardCaps.length === 0,
+    `Test E: Exactly 0 capabilities restricted by branch under 4.1 (actual: ${restrictedDashboardCaps.length})`
   );
 
-  // Verify the exact 3 allowed for Support: enter, support_card.view, support_card.open
+  // Verify all configured dashboard capabilities are effective under 4.1
   assert(
     testE_Perms.capabilities["console.dashboard.enter"] === true &&
       testE_Perms.capabilities["console.dashboard.support_card.view"] === true &&
-      testE_Perms.capabilities["console.dashboard.support_card.open"] === true,
-    "Test E: Exactly the 3 support-relevant dashboard capabilities are effective"
+      testE_Perms.capabilities["console.dashboard.support_card.open"] === true &&
+      testE_Perms.capabilities["console.dashboard.kpi.view"] === true,
+    "Test E: Configured dashboard capabilities are fully effective under 4.1"
   );
 
-  // Verify explanation for restricted capabilities cites BRANCH_CEILING_BLOCKED
+  // Verify explanation for configured capability is allowed
   const kpiExplanation = testE_Perms.explanations?.["console.dashboard.kpi.view"];
   assert(
-    kpiExplanation?.reason === "BRANCH_CEILING_BLOCKED",
-    "Test E: Restricted capability explanation cites 'BRANCH_CEILING_BLOCKED'"
+    kpiExplanation?.allowed === true,
+    "Test E: Configured capability is allowed under 4.1"
   );
 
   // TEST F: 16/16 Configured and all effective for Executive Management role
@@ -499,16 +500,16 @@ async function runUIBindingVerification() {
     "ConsoleAccessDesigner computes configuredCount vs effectiveCount"
   );
   assert(
-    designerSource.includes("ROLE_CANONICAL_BRANCH_MAP"),
-    "ConsoleAccessDesigner resolves canonical branch ceiling for role-default mode"
+    !designerSource.includes("ROLE_CANONICAL_BRANCH_MAP"),
+    "ConsoleAccessDesigner does not use ROLE_CANONICAL_BRANCH_MAP (branch does not cap role defaults)"
   );
   assert(
     designerSource.includes("evaluateAllEffectiveCapabilities40"),
     "ConsoleAccessDesigner invokes evaluateAllEffectiveCapabilities40 for authoritative status"
   );
   assert(
-    designerSource.includes("Branch Ceiling Blocked"),
-    "ConsoleAccessDesigner alerts user when a toggle is blocked by Branch Ceiling"
+    designerSource.includes("Restricted by Missing Dependency or Policy"),
+    "ConsoleAccessDesigner alerts user when a toggle is blocked by Missing Dependency or Policy"
   );
 
   // ---------------------------------------------------------------------------
@@ -771,8 +772,8 @@ async function runUIBindingVerification() {
     "Designer renders per-capability Effective: BLOCKED badge"
   );
   assert(
-    designerSource.includes("Reason: {resolvedRoleBranchCode || \"COMMUNITY_SUPPORT\"} branch ceiling"),
-    "Designer renders per-capability Reason: COMMUNITY_SUPPORT branch ceiling"
+    !designerSource.includes("Reason: {resolvedRoleBranchCode || \"COMMUNITY_SUPPORT\"} branch ceiling"),
+    "Designer does NOT cite branch ceiling as reason for blocking ordinary capabilities"
   );
   assert(
     !designerSource.includes("disabled={isCeilingRestricted}"),

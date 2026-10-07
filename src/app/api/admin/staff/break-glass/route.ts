@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAuthenticatedUser } from "@/lib/auth-server";
 import { OWNER_ONLY_PERMISSIONS, BRANCH_CEILINGS } from "@/lib/permissions/registry";
+import { PERMANENT_INVARIANTS } from "@/lib/permissions/capability-registry-4-0";
 import { isTruePlatformOwner, getAuthoritativePlatformOwner } from "@/lib/permissions/service";
 
 export const dynamic = "force-dynamic";
@@ -109,14 +110,6 @@ export async function POST(req: Request) {
       include: { staffBranch: true },
     });
 
-    const branchCode = targetUser?.staffBranch?.code || "PLATFORM";
-    let branchCeiling: string[] = [];
-    try {
-      branchCeiling = targetUser?.staffBranch?.ceilingJson ? JSON.parse(targetUser.staffBranch.ceilingJson) : BRANCH_CEILINGS[branchCode] || [];
-    } catch {
-      branchCeiling = BRANCH_CEILINGS[branchCode] || [];
-    }
-
     for (const perm of scope) {
       if (OWNER_ONLY_PERMISSIONS.includes(perm)) {
         return NextResponse.json(
@@ -124,9 +117,9 @@ export async function POST(req: Request) {
           { status: 403 }
         );
       }
-      if (!branchCeiling.includes(perm) && !isTruePlatformOwner(user)) {
+      if (PERMANENT_INVARIANTS.has(perm)) {
         return NextResponse.json(
-          { error: `Security Violation: Requested permission '${perm}' exceeds your branch ceiling (${branchCode}).` },
+          { error: `Security Invariant Violation: '${perm}' is permanently ungrantable.` },
           { status: 403 }
         );
       }

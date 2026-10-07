@@ -15,6 +15,7 @@ import {
 import {
   BRANCH_CEILINGS_4_0,
   ROLE_DEFAULT_CAPABILITIES_4_0,
+  PERMANENT_INVARIANTS,
 } from "./capability-registry-4-0";
 import { FRIENDLY_PERMISSION_CATEGORIES } from "./friendly-sections";
 import { isPlatformStaffRole, isSuperAdmin } from "@/lib/types";
@@ -785,13 +786,15 @@ export async function simulateRoleChange(
     );
   }
 
-  // 5. Effective permissions: role defaults INTERSECT branch ceiling (excluding owner-only)
+  // 5. Effective permissions: role defaults without owner-only or permanent invariants (branch ceiling deprecated for ordinary capabilities)
   const effectivePermissions = rawDefaults.filter(
-    (p) => ceilingSet.has(p) && !OWNER_ONLY_PERMISSIONS.includes(p)
+    (p) => !OWNER_ONLY_PERMISSIONS.includes(p) && !PERMANENT_INVARIANTS.has(p)
   );
 
-  // Restricted permissions: in role defaults but blocked by branch ceiling
-  const restrictedPermissions = rawDefaults.filter((p) => !ceilingSet.has(p));
+  // Restricted permissions: non-grantable owner-only or permanent invariants
+  const restrictedPermissions = rawDefaults.filter(
+    (p) => OWNER_ONLY_PERMISSIONS.includes(p) || PERMANENT_INVARIANTS.has(p)
+  );
 
   // 6. Navigation Modules Impact
   const effectivePermSet = new Set(effectivePermissions);

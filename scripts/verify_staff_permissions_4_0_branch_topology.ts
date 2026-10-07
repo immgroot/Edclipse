@@ -374,7 +374,7 @@ async function runBranchTopologySuite() {
     "Canonical roles anchored structurally to EXECUTIVE_MANAGEMENT without tying users to it"
   );
 
-  // 9. Role change preserves branch
+  // 9. Role change preserves branch while granting full role defaults (Branch does not cap role)
   // User pakeropasko in COMMUNITY_SUPPORT promoted to MODERATOR:
   const modInCommunityEff = evaluateAllEffectiveCapabilities40({
     userId: supportUserAfter!.id,
@@ -385,15 +385,15 @@ async function runBranchTopologySuite() {
     overrides: {},
     temporaryGrants: [],
   });
-  // Moderator in COMMUNITY_SUPPORT has role defaults capped by COMMUNITY_SUPPORT ceiling (32)
+  // Under 4.1, Moderator in COMMUNITY_SUPPORT has full role defaults (61) without branch ceiling restriction
   const modAllowedCount = Object.values(modInCommunityEff.capabilities).filter(Boolean).length;
   assert(
-    modAllowedCount <= 32 &&
-    modInCommunityEff.capabilities["users.directory.view"] === false,
-    "Role change to MODERATOR preserves user's COMMUNITY_SUPPORT branch ceiling"
+    modAllowedCount === 61 &&
+    modInCommunityEff.capabilities["users.directory.view"] === true,
+    "Role change to MODERATOR grants full 61 role defaults in COMMUNITY_SUPPORT (Branch does not cap role)"
   );
 
-  // 10. Branch transfer preserves role unless explicitly changed
+  // 10. Branch transfer preserves role capabilities
   // Support agent transfers to BILLING_OPERATIONS keeping SUPPORT role:
   const supportInBillingEff = evaluateAllEffectiveCapabilities40({
     userId: supportUserAfter!.id,
@@ -404,11 +404,11 @@ async function runBranchTopologySuite() {
     overrides: {},
     temporaryGrants: [],
   });
-  // SUPPORT defaults (21) ∩ BILLING_OPERATIONS ceiling (63)
+  // Under 4.1: SUPPORT defaults (21) are preserved in ANY branch!
   assert(
-    supportInBillingEff.capabilities["support.ticket.reply"] === false && // Billing ceiling excludes support tickets
-    supportInBillingEff.capabilities["commerce.payments.view"] === false, // Role defaults exclude payments
-    "Branch transfer preserves role and evaluates under destination branch ceiling"
+    supportInBillingEff.capabilities["support.ticket.reply"] === true &&
+    supportInBillingEff.capabilities["commerce.payments.view"] === false,
+    "Branch transfer preserves role defaults regardless of destination branch"
   );
 
   // 11. Invitation requires explicit branch
@@ -423,7 +423,7 @@ async function runBranchTopologySuite() {
     "ROLE_ELEVATION preserves target user's current staffBranchId by default"
   );
 
-  // 13. Branch ceiling blocks personal ALLOW
+  // 13. Prerequisite validation fails closed without enter/view
   const branchCeilingBlockedExp = explainCapability40(
     {
       userId: supportUserAfter!.id,
@@ -438,8 +438,8 @@ async function runBranchTopologySuite() {
   );
   assert(
     branchCeilingBlockedExp.allowed === false &&
-    branchCeilingBlockedExp.reason === "BRANCH_CEILING_BLOCKED",
-    "Branch ceiling strictly blocks personal ALLOW from out-of-branch capability"
+    (branchCeilingBlockedExp.reason === "OWNER_ONLY_RESTRICTION" || branchCeilingBlockedExp.reason === "MISSING_DEPENDENCY"),
+    "Security sensitivity and prerequisites strictly fail closed for non-owner"
   );
 
   // 14. Team membership grants zero authority

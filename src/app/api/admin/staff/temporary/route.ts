@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { assertCanManageStaff } from "@/lib/permissions/service";
+import { assertCanManageStaff, isTruePlatformOwner } from "@/lib/permissions/service";
 import { requireStaffCapability40, requireStaffAnyCapability40 } from "@/lib/permissions/service-4-0";
 import { OWNER_ONLY_PERMISSIONS, BRANCH_CEILINGS } from "@/lib/permissions/registry";
+import { PERMANENT_INVARIANTS } from "@/lib/permissions/capability-registry-4-0";
 
 export const dynamic = "force-dynamic";
 
@@ -111,34 +112,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Target staff user not found" }, { status: 404 });
     }
 
-    // Branch ceiling validation: Temporary grants CANNOT violate branch ceiling!
-    let branchCode = targetUser.staffBranch?.code;
-    if (!branchCode) {
-      const r = targetUser.staffRole?.code || targetUser.role;
-      if (r.startsWith("PLATFORM")) branchCode = "PLATFORM";
-      else if (r.startsWith("BILLING") || r === "PAYMENTS_SPECIALIST") branchCode = "BILLING";
-      else if (r.startsWith("SUPPORT") || r === "SENIOR_SUPPORT_AGENT") branchCode = "SUPPORT";
-      else branchCode = "PLATFORM";
-    }
-
-    let ceilingAllowed = false;
-    if (targetUser.staffBranch?.ceilingJson) {
-      try {
-        const parsed = JSON.parse(targetUser.staffBranch.ceilingJson);
-        if (Array.isArray(parsed)) ceilingAllowed = parsed.includes(permission);
-      } catch {
-        ceilingAllowed = (BRANCH_CEILINGS[branchCode] || []).includes(permission);
-      }
-    } else {
-      ceilingAllowed = (BRANCH_CEILINGS[branchCode] || []).includes(permission);
-    }
-
-    if (!ceilingAllowed) {
+    if (PERMANENT_INVARIANTS.has(permission)) {
       return NextResponse.json(
-        {
-          error: `Permission "${permission}" cannot be granted because it exceeds the ${branchCode} branch ceiling.`,
-        },
-        { status: 400 }
+        { error: `Security Invariant Violation: '${permission}' is permanently ungrantable.` },
+        { status: 403 }
+      );
+    }
+    if (OWNER_ONLY_PERMISSIONS.includes(permission) && !isTruePlatformOwner(auth.user)) {
+      return NextResponse.json(
+        { error: `Security Violation: Owner-only capability '${permission}' can only be granted by the platform Founder.` },
+        { status: 403 }
       );
     }
 

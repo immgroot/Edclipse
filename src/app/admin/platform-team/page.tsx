@@ -42,7 +42,6 @@ import {
 } from "@/lib/permissions/registry";
 import {
   ROLE_DEFAULT_CAPABILITIES_4_0,
-  BRANCH_CEILINGS_4_0,
 } from "@/lib/permissions/capability-registry-4-0";
 
 // -----------------------------------------------------------------------------
@@ -617,11 +616,7 @@ export default function PlatformTeamPage() {
               expiresAt: t.expiresAt,
               reason: t.reason,
             })) || []}
-            branchCeiling={
-              designerStaffMember.staffBranch?.code
-                ? BRANCH_CEILINGS_4_0[designerStaffMember.staffBranch.code] || BRANCH_CEILINGS[designerStaffMember.staffBranch.code]
-                : undefined
-            }
+            branchCeiling={undefined}
             onSaveStaff={handleSaveStaffDesignerOverrides}
             onBack={() => setDesignerStaffId(null)}
           />

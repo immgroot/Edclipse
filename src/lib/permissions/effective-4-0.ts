@@ -27,7 +27,6 @@ import {
   CAPABILITY_MAP_4_0,
   CapabilityDefinition,
   ROLE_DEFAULT_CAPABILITIES_4_0,
-  BRANCH_CEILINGS_4_0,
   PERMANENT_INVARIANTS,
   PresentationPolicy,
 } from "./capability-registry-4-0";
@@ -42,6 +41,7 @@ export type EvaluationReasonCode =
   | "TEMPORARY_ELEVATION"
   | "ROLE_DEFAULT"
   | "MISSING_DEPENDENCY"
+  | "OWNER_ONLY_RESTRICTION"
   | "DEFAULT_DENIED"
   | "UNKNOWN_CAPABILITY";
 
@@ -247,8 +247,8 @@ export function explainCapability40(
     };
   }
 
-  // Co-Founder cannot access OWNER_ONLY capabilities
-  if (effectiveRole === "CO_FOUNDER" && cap.sensitivity === "OWNER_ONLY") {
+  // 3B. Owner-Only Sensitivity Gate (Strictly reserved for authenticated durable Founder)
+  if ((!isOwner || (isPreview && effectiveRole !== "FOUNDER")) && cap.sensitivity === "OWNER_ONLY") {
     return {
       allowed: false,
       presentation: "HIDDEN",
@@ -256,8 +256,8 @@ export function explainCapability40(
       capabilityName: cap.name,
       section: cap.section,
       page: cap.page,
-      reason: "DEFAULT_DENIED",
-      explanation: "This capability is reserved exclusively for the platform Founder.",
+      reason: "OWNER_ONLY_RESTRICTION",
+      explanation: "This capability is reserved exclusively for the durable platform Founder.",
       adminTrace: {
         isOwner: false,
         roleDefault: "DENY",
@@ -265,49 +265,30 @@ export function explainCapability40(
         branchCeiling: "DENY",
         isCeilingRestricted: true,
         temporaryActive: false,
-        dependencies: { passed: true, missing: [] },
+        dependencies: { passed: false, missing: [] },
         evaluationSubject: evalSubject,
         evaluatedRole: effectiveRole,
         evaluatedBranch: effectiveBranch,
-        branchCeilingReason: "Owner-only capability denied to Co-Founder",
+        branchCeilingReason: "Owner-only capability denied to non-founder",
         inheritedFromRole: false,
         overriddenByStaff: false,
         resolutionSource: "OWNER_ONLY_RESTRICTION",
-        precedenceStep: "STEP_3B_COFOUNDER_RESTRICTION",
+        precedenceStep: "STEP_3B_OWNER_ONLY_RESTRICTION",
       },
     };
   }
 
-  // 4. Branch Permission Ceiling Gate
-  let ceilingAllowed = true;
-  let ceilingReason = "No branch ceiling applied";
-  const canonicalCeiling = effectiveBranch && BRANCH_CEILINGS_4_0[effectiveBranch]
-    ? new Set(BRANCH_CEILINGS_4_0[effectiveBranch])
-    : null;
-
-  if (ctx.branchCeilingCapabilities && Array.isArray(ctx.branchCeilingCapabilities)) {
-    const dbCeilingSet = new Set(ctx.branchCeilingCapabilities);
-    // Defense-in-depth: DB ceiling can restrict (tighten) canonical ceiling,
-    // but CANNOT expand beyond canonical branch boundaries (unless in EXECUTIVE_MANAGEMENT)
-    const inDb = dbCeilingSet.has(capabilityId);
-    const inCanonical = canonicalCeiling ? canonicalCeiling.has(capabilityId) : true;
-    ceilingAllowed = inDb && inCanonical;
-    ceilingReason = ceilingAllowed ? "Permitted by branch ceiling" : `Restricted by branch ceiling (${effectiveBranch || "Branch"})`;
-  } else if (canonicalCeiling) {
-    ceilingAllowed = canonicalCeiling.has(capabilityId);
-    ceilingReason = ceilingAllowed ? "Permitted by branch ceiling" : `Restricted by branch ceiling (${effectiveBranch})`;
-  }
-
-  // 5. Personal Overrides
+  // 4. Personal Overrides & Baseline Resolution
+  const branchCeilingReason = "Branch ceiling deprecated for ordinary capabilities (unrestricted)";
   const override = ctx.overrides?.[capabilityId] || "DEFAULT";
 
-  // Role Default capabilities (checking loaded DB capabilities if present, else fallback)
+  // Role Default capabilities (authoritative DB capabilities when loaded, else static registry fallback)
   const roleDefaults = ctx.roleCapabilities !== undefined
     ? new Set(ctx.roleCapabilities)
     : new Set(ROLE_DEFAULT_CAPABILITIES_4_0[effectiveRole] || []);
   const roleDefaultAllowed = roleDefaults.has(capabilityId);
 
-  // Personal DENY is authoritative!
+  // Personal DENY is authoritative over role defaults and temporary grants
   if (override === "DENY") {
     return {
       allowed: false,
@@ -322,14 +303,14 @@ export function explainCapability40(
         isOwner: false,
         roleDefault: roleDefaultAllowed ? "ALLOW" : "DENY",
         individualOverride: "DENY",
-        branchCeiling: ceilingAllowed ? "ALLOW" : "DENY",
-        isCeilingRestricted: !ceilingAllowed,
+        branchCeiling: "ALLOW",
+        isCeilingRestricted: false,
         temporaryActive: false,
         dependencies: { passed: true, missing: [] },
         evaluationSubject: evalSubject,
         evaluatedRole: effectiveRole,
         evaluatedBranch: effectiveBranch,
-        branchCeilingReason: ceilingReason,
+        branchCeilingReason: "Branch ceiling deprecated for ordinary capabilities (unrestricted)",
         inheritedFromRole: roleDefaultAllowed,
         overriddenByStaff: true,
         resolutionSource: "PERSONAL_DENY",
@@ -338,38 +319,7 @@ export function explainCapability40(
     };
   }
 
-  // If blocked by branch ceiling, personal ALLOW or role defaults cannot bypass!
-  if (!ceilingAllowed) {
-    return {
-      allowed: false,
-      presentation: cap.presentationPolicy === "HIDDEN" ? "HIDDEN" : "LOCKED",
-      capabilityId,
-      capabilityName: cap.name,
-      section: cap.section,
-      page: cap.page,
-      reason: "BRANCH_CEILING_BLOCKED",
-      explanation: "This capability is restricted by branch authority boundary.",
-      adminTrace: {
-        isOwner: false,
-        roleDefault: roleDefaultAllowed ? "ALLOW" : "DENY",
-        individualOverride: override,
-        branchCeiling: "DENY",
-        isCeilingRestricted: true,
-        temporaryActive: false,
-        dependencies: { passed: true, missing: [] },
-        evaluationSubject: evalSubject,
-        evaluatedRole: effectiveRole,
-        evaluatedBranch: effectiveBranch,
-        branchCeilingReason: ceilingReason,
-        inheritedFromRole: roleDefaultAllowed,
-        overriddenByStaff: override !== "DEFAULT",
-        resolutionSource: "BRANCH_CEILING",
-        precedenceStep: "STEP_4_BRANCH_CEILING",
-      },
-    };
-  }
-
-  // 6. Temporary Elevation Grants
+  // 5. Temporary Elevation Grants
   let hasActiveTempGrant = false;
   if (ctx.temporaryGrants && ctx.temporaryGrants.length > 0) {
     const activeGrant = ctx.temporaryGrants.find((g) => {
@@ -418,7 +368,7 @@ export function explainCapability40(
         evaluationSubject: evalSubject,
         evaluatedRole: effectiveRole,
         evaluatedBranch: effectiveBranch,
-        branchCeilingReason: ceilingReason,
+        branchCeilingReason,
         inheritedFromRole: false,
         overriddenByStaff: override !== "DEFAULT",
         resolutionSource: "DEFAULT_DENIED",
@@ -450,7 +400,7 @@ export function explainCapability40(
         evaluationSubject: evalSubject,
         evaluatedRole: effectiveRole,
         evaluatedBranch: effectiveBranch,
-        branchCeilingReason: ceilingReason,
+        branchCeilingReason,
         inheritedFromRole: roleDefaultAllowed,
         overriddenByStaff: override !== "DEFAULT",
         resolutionSource: "DEPENDENCY_CYCLE",
@@ -494,7 +444,7 @@ export function explainCapability40(
         evaluationSubject: evalSubject,
         evaluatedRole: effectiveRole,
         evaluatedBranch: effectiveBranch,
-        branchCeilingReason: ceilingReason,
+        branchCeilingReason,
         inheritedFromRole: roleDefaultAllowed,
         overriddenByStaff: override !== "DEFAULT",
         resolutionSource: "PREREQUISITE_MISSING",
@@ -527,7 +477,7 @@ export function explainCapability40(
       evaluationSubject: evalSubject,
       evaluatedRole: effectiveRole,
       evaluatedBranch: effectiveBranch,
-      branchCeilingReason: ceilingReason,
+      branchCeilingReason,
       inheritedFromRole: roleDefaultAllowed,
       overriddenByStaff: override !== "DEFAULT",
       resolutionSource: candidateReason,

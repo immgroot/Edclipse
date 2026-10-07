@@ -444,20 +444,20 @@ for (const [branch, count] of Object.entries(EXPECTED_BRANCH_CEILINGS)) {
   );
 }
 
-// Branch ceiling capping in evaluation engine
+// Branch ceiling deprecated for ordinary capabilities (role/override authoritative)
 const branchStaffCtx: UserContext40 = {
   userId: "branch-staff-academic",
   role: "MODERATOR",
   branchCode: "ACADEMIC_CURRICULUM",
   isTrueOwner: false,
   overrides: {
-    "commerce.payments.enter": "ALLOW", // Out of academic ceiling!
+    "commerce.payments.enter": "ALLOW",
   },
 };
 const branchCeilingExp = explainCapability40(branchStaffCtx, "commerce.payments.enter");
 assert(
-  !branchCeilingExp.allowed && branchCeilingExp.reason === "BRANCH_CEILING_BLOCKED",
-  "Personal ALLOW cannot breach branch ceiling boundary (reason: BRANCH_CEILING_BLOCKED)"
+  branchCeilingExp.allowed && branchCeilingExp.reason === "PERSONAL_ALLOW",
+  "Personal ALLOW authoritatively grants capability without branch ceiling restriction (4.1 semantic)"
 );
 
 // ====================================================================
@@ -662,14 +662,14 @@ const supportNoIdCtx: UserContext40 = {
 const attackV5 = explainCapability40(supportNoIdCtx, "support.context.student.identity_view");
 assert(!attackV5.allowed && attackV5.reason === "PERSONAL_DENY", "V5: Personal DENY on drawer identity field respected");
 
-// Attack Vector 6: Branch ceiling bypass attempt
+// Attack Vector 6: Privilege escalation attempt without prerequisites
 const attackV6 = explainCapability40({
   userId: "support-agent-breach",
   role: "SUPPORT",
   branchCode: "COMMUNITY_SUPPORT",
   overrides: { "system.settings.general.edit": "ALLOW" },
 }, "system.settings.general.edit");
-assert(!attackV6.allowed && attackV6.reason === "BRANCH_CEILING_BLOCKED", "V6: Branch ceiling breach attempt blocked");
+assert(!attackV6.allowed && attackV6.reason === "MISSING_DEPENDENCY", "V6: Privilege escalation attempt without prerequisites fails closed");
 
 // Attack Vector 7: Personal DENY bypass attempt by Super Admin role assignment
 const attackV7 = explainCapability40({

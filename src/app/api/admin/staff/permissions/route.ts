@@ -6,6 +6,7 @@ import {
   inspectPermission,
   simulateRoleChange,
   assertCanManageStaff,
+  isTruePlatformOwner,
 } from "@/lib/permissions/service";
 import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 import {
@@ -378,22 +379,16 @@ export async function POST(req: Request) {
         else branchCode = "PLATFORM";
       }
 
-      let targetCeiling: Set<string>;
-      if (targetUser.staffBranch?.ceilingJson) {
-        try {
-          const parsed = JSON.parse(targetUser.staffBranch.ceilingJson);
-          targetCeiling = new Set(Array.isArray(parsed) ? parsed : BRANCH_CEILINGS_4_0[branchCode] || BRANCH_CEILINGS[branchCode] || []);
-        } catch {
-          targetCeiling = new Set(BRANCH_CEILINGS_4_0[branchCode] || BRANCH_CEILINGS[branchCode] || []);
-        }
-      } else {
-        targetCeiling = new Set(BRANCH_CEILINGS_4_0[branchCode] || BRANCH_CEILINGS[branchCode] || []);
-      }
-
       for (const item of overridesList) {
-        if (item.effect === "ALLOW" && !targetCeiling.has(item.permissionKey)) {
+        if (PERMANENT_INVARIANTS.has(item.permissionKey)) {
           return NextResponse.json(
-            { error: `Permission '${item.permissionKey}' exceeds target user's branch ceiling (${targetUser.staffBranch?.name || branchCode}).` },
+            { error: `Security Invariant Violation: '${item.permissionKey}' is permanently ungrantable.` },
+            { status: 403 }
+          );
+        }
+        if (item.effect === "ALLOW" && OWNER_ONLY_PERMISSIONS.includes(item.permissionKey) && !isTruePlatformOwner(auth.user)) {
+          return NextResponse.json(
+            { error: `Security Violation: Owner-only capability '${item.permissionKey}' can only be granted by the platform Founder.` },
             { status: 403 }
           );
         }
@@ -550,45 +545,11 @@ export async function POST(req: Request) {
         );
       }
 
-      // STRICT CEILING CHECK FOR ALLOW OVERRIDES:
-      // For canonical 3.0 roles, all 66 non-owner permissions are eligible.
-      // For legacy non-canonical roles, enforce legacy branch ceiling as defense-in-depth.
-      if (effect === "ALLOW") {
-        const isCanonical = targetUser.staffRole?.code && (STAFF_ROLES_3_0 as readonly string[]).includes(targetUser.staffRole.code);
-
-        if (!isCanonical) {
-          let branchCode = targetUser.staffBranch?.code;
-          if (!branchCode) {
-            const r = targetUser.staffRole?.code || targetUser.role;
-            if (r.startsWith("PLATFORM")) branchCode = "PLATFORM";
-            else if (r.startsWith("BILLING") || r === "PAYMENTS_SPECIALIST") branchCode = "BILLING";
-            else if (r.startsWith("SUPPORT") || r === "SENIOR_SUPPORT_AGENT") branchCode = "SUPPORT";
-            else branchCode = "PLATFORM";
-          }
-
-          let ceilingAllowed = false;
-          if (targetUser.staffBranch?.ceilingJson) {
-            try {
-              const parsed = JSON.parse(targetUser.staffBranch.ceilingJson);
-              if (Array.isArray(parsed)) {
-                ceilingAllowed = parsed.includes(permissionKey);
-              }
-            } catch {
-              ceilingAllowed = (BRANCH_CEILINGS[branchCode] || []).includes(permissionKey);
-            }
-          } else {
-            ceilingAllowed = (BRANCH_CEILINGS[branchCode] || []).includes(permissionKey);
-          }
-
-          if (!ceilingAllowed) {
-            return NextResponse.json(
-              {
-                error: `Permission "${permissionKey}" cannot be granted because it exceeds the ${branchCode} branch ceiling.`,
-              },
-              { status: 400 }
-            );
-          }
-        }
+      if (PERMANENT_INVARIANTS.has(permissionKey)) {
+        return NextResponse.json(
+          { error: `Security Invariant Violation: '${permissionKey}' is permanently ungrantable.` },
+          { status: 403 }
+        );
       }
 
       if (effect === "DEFAULT") {

@@ -187,25 +187,23 @@ async function runResyncVerification() {
     "Admin trace reflects resolutionSource: ROLE_DEFAULT and inheritedFromRole: true"
   );
 
-  // User with custom DB branch ceiling restricting a capability
-  const restrictedBranchCeiling = ["support.desk.enter", "support.ticket.view"];
-  const userWithRestrictedBranch: UserContext40 = {
-    userId: "usr_supp_restricted",
+  // User with individual override on ordinary capability succeeds (branch is not a ceiling)
+  const userWithOverride: UserContext40 = {
+    userId: "usr_supp_override",
     role: "SUPPORT",
     branchCode: "COMMUNITY_SUPPORT",
-    branchCeilingCapabilities: restrictedBranchCeiling,
     overrides: {
       "support.ticket.reply": "ALLOW",
     },
   };
-  const evalRestrictedCeiling = explainCapability40(userWithRestrictedBranch, "support.ticket.reply");
+  const evalOverride = explainCapability40(userWithOverride, "support.ticket.reply");
   assert(
-    evalRestrictedCeiling.allowed === false && evalRestrictedCeiling.reason === "BRANCH_CEILING_BLOCKED",
-    "DB-loaded branchCeilingCapabilities strictly caps individual ALLOW override (reason: BRANCH_CEILING_BLOCKED)"
+    evalOverride.allowed === true && evalOverride.reason === "PERSONAL_ALLOW",
+    "Individual ALLOW override is authoritative for ordinary capabilities (reason: PERSONAL_ALLOW)"
   );
   assert(
-    Boolean(evalRestrictedCeiling.adminTrace.branchCeilingReason?.includes("COMMUNITY_SUPPORT")),
-    "Admin trace includes branchCeilingReason describing branch constraint"
+    evalOverride.adminTrace.branchCeiling === "ALLOW",
+    "Admin trace reflects branchCeiling: ALLOW under 4.1 model"
   );
 
   // Fallback to canonical constants when DB fields omitted
@@ -233,20 +231,19 @@ async function runResyncVerification() {
     "Role permissions stripped to empty [] are authoritative and CANNOT be resurrected by static fallback"
   );
 
-  // Defense-in-depth: DB ceiling cannot expand beyond canonical branch boundaries
-  const tamperedBranchUser: UserContext40 = {
+  // Defense-in-depth: Child capability without prerequisites fails closed
+  const tamperedUser: UserContext40 = {
     userId: "usr_tampered_support",
     role: "SUPPORT",
     branchCode: "COMMUNITY_SUPPORT",
-    branchCeilingCapabilities: ["support.ticket.view", "commerce.payments.verify"], // Tampered: includes billing
     overrides: {
       "commerce.payments.verify": "ALLOW",
     },
   };
-  const evalTamperedCeiling = explainCapability40(tamperedBranchUser, "commerce.payments.verify");
+  const evalTampered = explainCapability40(tamperedUser, "commerce.payments.verify");
   assert(
-    evalTamperedCeiling.allowed === false && evalTamperedCeiling.reason === "BRANCH_CEILING_BLOCKED",
-    "DB ceiling cannot breach canonical branch boundary (COMMUNITY_SUPPORT ceiling strictly blocks commerce.payments.verify)"
+    evalTampered.allowed === false && evalTampered.reason === "MISSING_DEPENDENCY",
+    "Child capability override without prerequisites strictly fails closed with MISSING_DEPENDENCY"
   );
 
   // -------------------------------------------------------------------------

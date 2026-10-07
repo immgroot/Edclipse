@@ -335,11 +335,11 @@ assert(
   "Missing prerequisite results in presentation: LOCKED"
 );
 
-// Test Case D: Branch Ceiling blocks individual ALLOW outside ceiling
+// Test Case D: Branch does NOT act as a hidden ceiling for ordinary capabilities
 const ceilingCtx: UserContext40 = {
   userId: "branch-staff-01",
   role: "SUPPORT",
-  branchCode: "COMMUNITY_SUPPORT", // Branch restricted to support desk
+  branchCode: "COMMUNITY_SUPPORT",
   isTrueOwner: false,
   overrides: {
     "commerce.payments.enter": "ALLOW",
@@ -348,12 +348,12 @@ const ceilingCtx: UserContext40 = {
 };
 const ceilingExp = explainCapability40(ceilingCtx, "commerce.payments.view");
 assert(
-  !ceilingExp.allowed && ceilingExp.reason === "BRANCH_CEILING_BLOCKED",
-  "Branch ceiling blocks out-of-branch capability (reason: BRANCH_CEILING_BLOCKED)"
+  ceilingExp.allowed && ceilingExp.reason === "PERSONAL_ALLOW",
+  "Personal ALLOW grants ordinary capability without branch ceiling block (reason: PERSONAL_ALLOW)"
 );
 assert(
-  ceilingExp.adminTrace.isCeilingRestricted === true,
-  "Admin trace captures isCeilingRestricted: true"
+  ceilingExp.adminTrace.branchCeiling === "ALLOW",
+  "Admin trace records branchCeiling: ALLOW for ordinary capabilities"
 );
 
 // Test Case E: Permanent Platform Invariants are NEVER grantable
