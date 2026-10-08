@@ -150,6 +150,8 @@ export interface WebhookVerificationResult {
   normalizedStatus: PaymentAttemptStatus;
   paidAmountMinor?: number;
   paidCurrency?: string;
+  isNormalizedByAdapter?: boolean;
+  normalizedFiatAmountMinor?: number;
   sanitizedPayload: Record<string, any>;
   error?: string;
 }

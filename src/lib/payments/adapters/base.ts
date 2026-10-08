@@ -99,13 +99,17 @@ export const paymentAdapterRegistry = new PaymentAdapterRegistry();
 // Export and register built-in adapters
 import { manualBankTransferAdapter, ManualBankTransferAdapter } from "./manual-bank";
 import { safepayAdapter, SafepayAdapter } from "./safepay";
+import { nowpaymentsAdapter, NowPaymentsAdapter } from "./nowpayments";
 
 paymentAdapterRegistry.register(manualBankTransferAdapter);
 paymentAdapterRegistry.register(safepayAdapter);
+paymentAdapterRegistry.register(nowpaymentsAdapter);
 
 export {
   manualBankTransferAdapter,
   ManualBankTransferAdapter,
   safepayAdapter,
   SafepayAdapter,
+  nowpaymentsAdapter,
+  NowPaymentsAdapter,
 };

@@ -17,10 +17,12 @@ import {
   FileText,
   RefreshCw,
   ExternalLink,
+  Coins,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/lib/payments/regional";
 import { isTrustedSafepayRedirectUrl } from "@/lib/payments/safepay-config";
+import { isTrustedNowpaymentsRedirectUrl } from "@/lib/payments/nowpayments-config";
 
 export interface CheckoutItem {
   title: string;
@@ -60,7 +62,7 @@ export function CheckoutModal({
   userWalletBalanceMinor,
   onSuccess,
 }: CheckoutModalProps) {
-  const [selectedMethod, setSelectedMethod] = useState<"WALLET" | "BANK_TRANSFER" | "CARD" | null>(null);
+  const [selectedMethod, setSelectedMethod] = useState<"WALLET" | "BANK_TRANSFER" | "CARD" | "CRYPTO" | null>(null);
   const [isInitializing, setIsInitializing] = useState(false);
   const [initError, setInitError] = useState("");
   const [order, setOrder] = useState<any>(null);
@@ -87,6 +89,13 @@ export function CheckoutModal({
   const [isPollingStatus, setIsPollingStatus] = useState(false);
   const [cardSuccess, setCardSuccess] = useState(false);
 
+  // Crypto flow state
+  const [isProcessingCrypto, setIsProcessingCrypto] = useState(false);
+  const [cryptoError, setCryptoError] = useState("");
+  const [cryptoRedirectUrl, setCryptoRedirectUrl] = useState<string | null>(null);
+  const [isPollingCryptoStatus, setIsPollingCryptoStatus] = useState(false);
+  const [cryptoSuccess, setCryptoSuccess] = useState(false);
+
   // Reset state on open
   useEffect(() => {
     if (isOpen && item) {
@@ -105,6 +114,11 @@ export function CheckoutModal({
       setCardRedirectUrl(null);
       setIsPollingStatus(false);
       setCardSuccess(false);
+      setIsProcessingCrypto(false);
+      setCryptoError("");
+      setCryptoRedirectUrl(null);
+      setIsPollingCryptoStatus(false);
+      setCryptoSuccess(false);
       initializeOrder();
     }
   }, [isOpen, item]);
@@ -145,6 +159,11 @@ export function CheckoutModal({
           setSelectedMethod("CARD");
           if (data.order.status === "FULFILLED" || data.order.status === "PAID") {
             setCardSuccess(true);
+          }
+        } else if (data.order.activeAttempt.method === "CRYPTO") {
+          setSelectedMethod("CRYPTO");
+          if (data.order.status === "FULFILLED" || data.order.status === "PAID") {
+            setCryptoSuccess(true);
           }
         }
       }
@@ -256,6 +275,74 @@ export function CheckoutModal({
       setCardError("Network error while checking payment status.");
     } finally {
       setIsPollingStatus(false);
+    }
+  };
+
+  const handleSelectCrypto = async () => {
+    setSelectedMethod("CRYPTO");
+    if (!order) return;
+
+    try {
+      setIsProcessingCrypto(true);
+      setCryptoError("");
+
+      const res = await fetch("/api/checkout/create-attempt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: order.id,
+          method: "CRYPTO",
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setCryptoError(data.error || "Failed to initiate cryptocurrency payment.");
+        return;
+      }
+
+      if (data.redirectUrl) {
+        if (!isTrustedNowpaymentsRedirectUrl(data.redirectUrl)) {
+          setCryptoError("Untrusted payment gateway redirect URL rejected.");
+          return;
+        }
+        setCryptoRedirectUrl(data.redirectUrl);
+      } else {
+        setCryptoError("Missing payment gateway redirect link from NOWPayments.");
+      }
+    } catch {
+      setCryptoError("Network error while connecting to cryptocurrency gateway.");
+    } finally {
+      setIsProcessingCrypto(false);
+    }
+  };
+
+  const handleCheckCryptoPaymentStatus = async () => {
+    if (!order) return;
+    try {
+      setIsPollingCryptoStatus(true);
+      setCryptoError("");
+
+      const res = await fetch(`/api/orders/${order.id}`);
+      const data = await res.json();
+      if (res.ok && data?.order) {
+        if (data.order.status === "FULFILLED" || data.order.status === "PAID") {
+          setCryptoSuccess(true);
+          if (onSuccess) onSuccess(data.order);
+          setTimeout(() => {
+            onClose();
+            window.location.reload();
+          }, 1500);
+        } else {
+          setCryptoError("Payment is still confirming on the blockchain. Once the transaction reaches network confirmations, your access will be activated automatically.");
+        }
+      } else {
+        setCryptoError("Unable to verify cryptocurrency payment status at this moment.");
+      }
+    } catch {
+      setCryptoError("Network error while checking cryptocurrency payment status.");
+    } finally {
+      setIsPollingCryptoStatus(false);
     }
   };
 
@@ -399,7 +486,7 @@ export function CheckoutModal({
                 <label className="text-xs font-semibold uppercase tracking-wider text-gray-400">
                   Select Payment Method
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Option 1: Edclipse Wallet */}
                   <button
                     type="button"
@@ -444,6 +531,21 @@ export function CheckoutModal({
                     <span className="font-semibold text-white text-sm">Bank Transfer</span>
                     <span className="text-xs text-gray-400 mt-1">
                       Wire, Raast, IBAN + receipt upload
+                    </span>
+                  </button>
+
+                  {/* Option 4: Cryptocurrency (NOWPayments) */}
+                  <button
+                    type="button"
+                    onClick={handleSelectCrypto}
+                    className="flex flex-col items-start p-4 rounded-xl border border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-amber-500/50 transition-all text-left group"
+                  >
+                    <div className="w-10 h-10 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                      <Coins className="w-5 h-5" />
+                    </div>
+                    <span className="font-semibold text-white text-sm">Cryptocurrency</span>
+                    <span className="text-xs text-gray-400 mt-1">
+                      BTC, ETH, USDT, SOL via NOWPayments
                     </span>
                   </button>
                 </div>
@@ -792,6 +894,102 @@ export function CheckoutModal({
                     className="w-full py-3 px-4 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
                   >
                     <span>Initiate Card Payment</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Step 2D: NOWPayments Crypto Checkout View */}
+            {selectedMethod === "CRYPTO" && (
+              <div className="space-y-4 rounded-xl border border-amber-500/20 bg-amber-950/10 p-5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-amber-300">
+                    <Coins className="w-4 h-4 text-amber-400" />
+                    <span>Pay with Cryptocurrency</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedMethod(null);
+                      setCryptoError("");
+                      setCryptoRedirectUrl(null);
+                    }}
+                    className="text-xs text-gray-400 hover:text-gray-200 underline"
+                  >
+                    Change Method
+                  </button>
+                </div>
+
+                <div className="rounded-lg bg-gray-900/60 border border-gray-800 p-3.5 space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-gray-400">Order Reference:</span>
+                    <span className="font-mono text-white text-xs">{order?.orderNumber}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-400">Total Due:</span>
+                    <span className="font-bold text-white">{currentPriceFormatted}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-400">Payment Gateway:</span>
+                    <span className="font-semibold text-amber-400 text-xs">NOWPayments (BTC, ETH, USDT, SOL)</span>
+                  </div>
+                </div>
+
+                {cryptoError && (
+                  <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{cryptoError}</span>
+                  </div>
+                )}
+
+                {cryptoSuccess ? (
+                  <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-4 text-center text-emerald-300 flex flex-col items-center gap-2">
+                    <CheckCircle2 className="w-8 h-8 text-emerald-400 animate-bounce" />
+                    <span className="font-bold">Crypto Payment Confirmed!</span>
+                    <span className="text-xs text-emerald-400/80">Activating your access now...</span>
+                  </div>
+                ) : isProcessingCrypto ? (
+                  <div className="py-6 flex flex-col items-center justify-center text-gray-400 gap-2">
+                    <RefreshCw className="w-5 h-5 animate-spin text-amber-400" />
+                    <span className="text-xs">Preparing secure NOWPayments invoice...</span>
+                  </div>
+                ) : cryptoRedirectUrl ? (
+                  <div className="space-y-3">
+                    <a
+                      href={cryptoRedirectUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-3 px-4 rounded-xl font-bold text-sm bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/20 transition-all flex items-center justify-center gap-2"
+                    >
+                      <span>Proceed to NOWPayments Checkout</span>
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-gray-800">
+                      <span className="text-xs text-gray-400">Sent your crypto payment?</span>
+                      <button
+                        type="button"
+                        disabled={isPollingCryptoStatus}
+                        onClick={handleCheckCryptoPaymentStatus}
+                        className="py-1.5 px-3 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                      >
+                        {isPollingCryptoStatus ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                        ) : (
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        )}
+                        <span>Verify Status</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSelectCrypto}
+                    className="w-full py-3 px-4 rounded-xl font-bold text-sm bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/20 transition-all flex items-center justify-center gap-2"
+                  >
+                    <span>Initiate Crypto Payment</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 )}

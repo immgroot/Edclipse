@@ -1,108 +1,124 @@
 import crypto from "crypto";
+import {
+  isNowPaymentsConfigured as isConfigured,
+  getNowPaymentsConfig,
+} from "./nowpayments-config";
+import {
+  nowpaymentsAdapter,
+  sortObjectRecursively,
+} from "./adapters/nowpayments";
 import { PaymentIntent, PaymentCreationResult } from "./types";
 
 /**
- * NOWPayments Server-Side Integration & Abstraction
+ * ============================================================================
+ * EDCLIPSE PAYMENTS 5.0B — NOWPAYMENTS LEGACY COMPATIBILITY BRIDGE
+ * ============================================================================
  *
- * Rules:
- * - Server-only execution for secrets.
- * - Live integration remains deferred until actual merchant credentials are provided in env.
- * - Zero fake payment success behavior.
+ * Maintains backward compatibility with legacy callers while routing all logic
+ * through the hardened Payments 5.0B NOWPayments adapter and configuration.
  */
 
 export function isNowPaymentsConfigured(): boolean {
-  const apiKey = process.env.NOWPAYMENTS_API_KEY?.trim();
-  const ipnSecret = process.env.NOWPAYMENTS_IPN_SECRET?.trim();
-  return Boolean(apiKey && ipnSecret);
+  return isConfigured();
 }
 
 /**
  * Creates an invoice in NOWPayments API if credentials are configured.
+ * Backward-compatible bridge delegating to NowPaymentsAdapter.
  */
 export async function createNowPaymentsInvoice(
   intent: PaymentIntent
 ): Promise<PaymentCreationResult> {
-  if (!isNowPaymentsConfigured()) {
+  const anyIntent = intent as any;
+  const result = await nowpaymentsAdapter.createPayment({
+    orderId: anyIntent.orderId || intent.orderNumber,
+    orderNumber: intent.orderNumber,
+    attemptId: anyIntent.attemptId || intent.orderNumber,
+    attemptNumber: 1,
+    userId: intent.userId || "anonymous",
+    customerEmail: anyIntent.customerEmail || "",
+    amountMinor: intent.amountMinor,
+    currency: intent.currency,
+    purpose: (intent.purpose as any) || "WALLET_TOP_UP",
+    description: `Edclipse Purchase: ${intent.purpose} (${intent.orderNumber})`,
+    method: "CRYPTO",
+    provider: "NOWPAYMENTS",
+    returnUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://edclipse.com"}/wallet?payment=success&order=${intent.orderNumber}`,
+    cancelUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://edclipse.com"}/wallet?payment=cancelled`,
+  });
+
+  if (!result.success) {
     return {
       success: false,
       status: "FAILED",
-      error: "NOWPayments crypto payments are not currently configured.",
-      code: "NOWPAYMENTS_NOT_CONFIGURED",
+      error: result.error || "NOWPayments API request failed.",
+      code: result.code || "NOWPAYMENTS_API_ERROR",
     };
   }
 
-  const apiKey = process.env.NOWPAYMENTS_API_KEY!.trim();
-
-  try {
-    const res = await fetch("https://api.nowpayments.io/v1/invoice", {
-      method: "POST",
-      headers: {
-        "x-api-key": apiKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        price_amount: intent.amountMinor / 100,
-        price_currency: intent.currency.toLowerCase(),
-        order_id: intent.orderNumber,
-        order_description: `Edclipse Purchase: ${intent.purpose} (${intent.orderNumber})`,
-        ipn_callback_url: `${process.env.NEXT_PUBLIC_APP_URL || "https://edclipse.com"}/api/webhooks/nowpayments`,
-        success_url: `${process.env.NEXT_PUBLIC_APP_URL || "https://edclipse.com"}/wallet?payment=success&order=${intent.orderNumber}`,
-        cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || "https://edclipse.com"}/wallet?payment=cancelled`,
-      }),
-    });
-
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      return {
-        success: false,
-        status: "FAILED",
-        error: errData.message || "NOWPayments API request failed.",
-        code: "NOWPAYMENTS_API_ERROR",
-      };
-    }
-
-    const data = await res.json();
-
-    return {
-      success: true,
-      orderNumber: intent.orderNumber,
-      redirectUrl: data.invoice_url,
-      status: "AWAITING_PAYMENT",
-    };
-  } catch (err: any) {
-    console.error("[NOWPayments] Invoice creation error:", err);
-    return {
-      success: false,
-      status: "FAILED",
-      error: err.message || "Failed to reach NOWPayments gateway.",
-      code: "NOWPAYMENTS_NETWORK_ERROR",
-    };
-  }
+  return {
+    success: true,
+    orderNumber: intent.orderNumber,
+    redirectUrl: result.redirectUrl,
+    status: "AWAITING_PAYMENT",
+  };
 }
 
 /**
  * Verifies NOWPayments IPN webhook signature using HMAC-SHA512.
+ * Corrected to follow the official NOWPayments specification:
+ * Recursively sorts keys alphabetically before stringifying.
  */
 export function verifyNowPaymentsIpnSignature(
   rawBody: string,
   signatureHeader?: string | null
 ): boolean {
-  const ipnSecret = process.env.NOWPAYMENTS_IPN_SECRET?.trim();
-  if (!ipnSecret || !signatureHeader) {
+  const config = getNowPaymentsConfig();
+  if (!config.ipnSecret || !signatureHeader) {
     return false;
   }
 
   try {
-    const hmac = crypto.createHmac("sha512", ipnSecret);
-    hmac.update(rawBody);
-    const expectedSignature = hmac.digest("hex");
+    let payload: any;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      payload = null;
+    }
 
-    return crypto.timingSafeEqual(
-      Buffer.from(expectedSignature, "utf8"),
-      Buffer.from(signatureHeader, "utf8")
-    );
+    let isMatch = false;
+
+    // Check canonical sorted keys HMAC
+    if (payload && typeof payload === "object") {
+      const sortedPayload = sortObjectRecursively(payload);
+      const sortedString = JSON.stringify(sortedPayload);
+      const hmacSorted = crypto.createHmac("sha512", config.ipnSecret);
+      hmacSorted.update(sortedString);
+      const expectedSorted = hmacSorted.digest("hex");
+
+      const sigBuf = Buffer.from(signatureHeader, "utf8");
+      const expectedSortedBuf = Buffer.from(expectedSorted, "utf8");
+      if (sigBuf.length === expectedSortedBuf.length && crypto.timingSafeEqual(sigBuf, expectedSortedBuf)) {
+        isMatch = true;
+      }
+    }
+
+    // Fallback: check raw body HMAC
+    if (!isMatch) {
+      const hmacRaw = crypto.createHmac("sha512", config.ipnSecret);
+      hmacRaw.update(rawBody);
+      const expectedRaw = hmacRaw.digest("hex");
+
+      const sigBuf = Buffer.from(signatureHeader, "utf8");
+      const expectedRawBuf = Buffer.from(expectedRaw, "utf8");
+      if (sigBuf.length === expectedRawBuf.length && crypto.timingSafeEqual(sigBuf, expectedRawBuf)) {
+        isMatch = true;
+      }
+    }
+
+    return isMatch;
   } catch (err) {
-    console.error("[NOWPayments] Signature verification exception:", err);
+    console.error("[NOWPayments Bridge] Signature verification exception:", err);
     return false;
   }
 }

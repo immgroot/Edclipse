@@ -6,8 +6,10 @@ import { createPaymentAttempt } from "@/lib/payments/order-service-5-0";
 import { fulfillConfirmedPayment } from "@/lib/payments/fulfillment-service-5-0";
 import { manualBankTransferAdapter } from "@/lib/payments/adapters/manual-bank";
 import { safepayAdapter } from "@/lib/payments/adapters/safepay";
+import { nowpaymentsAdapter } from "@/lib/payments/adapters/nowpayments";
 import { isBankTransferOperational } from "@/lib/payments/bank-config";
 import { isSafepayOperational, getSafepayConfig } from "@/lib/payments/safepay-config";
+import { isNowPaymentsOperational } from "@/lib/payments/nowpayments-config";
 import { PaymentMethod, PaymentProvider } from "@/lib/payments/types-5-0";
 
 export const dynamic = "force-dynamic";
@@ -428,11 +430,165 @@ export async function POST(req: Request) {
     }
 
     // ------------------------------------------------------------------------
+    // METHOD 4: CRYPTOCURRENCY (NOWPAYMENTS)
+    // ------------------------------------------------------------------------
+    else if (method === "CRYPTO") {
+      if (!isNowPaymentsOperational()) {
+        return NextResponse.json(
+          {
+            error: "Cryptocurrency payment via NOWPayments is currently disabled or unconfigured.",
+            code: "CRYPTO_PAYMENT_UNAVAILABLE",
+          },
+          { status: 400 }
+        );
+      }
+
+      // Check if an active Crypto attempt with valid providerPaymentId already exists (Idempotency)
+      const existingCryptoAttempt = order.paymentAttempts.find(
+        (a) => a.provider === "NOWPAYMENTS" && a.status === "AWAITING_PAYMENT" && a.providerPaymentId
+      );
+
+      if (existingCryptoAttempt && existingCryptoAttempt.providerPaymentId) {
+        let redirectUrl = "";
+        if (existingCryptoAttempt.providerMetadata) {
+          try {
+            const meta = JSON.parse(existingCryptoAttempt.providerMetadata);
+            redirectUrl = meta.invoiceUrl || meta.redirectUrl || "";
+          } catch {}
+        }
+
+        return NextResponse.json({
+          success: true,
+          redirectUrl: redirectUrl || undefined,
+          attempt: {
+            id: existingCryptoAttempt.id,
+            attemptNumber: existingCryptoAttempt.attemptNumber,
+            method: existingCryptoAttempt.method,
+            provider: existingCryptoAttempt.provider,
+            status: existingCryptoAttempt.status,
+            providerPaymentId: existingCryptoAttempt.providerPaymentId,
+          },
+        });
+      }
+
+      // Create new Payment Attempt for NOWPayments Crypto
+      const attempt = await createPaymentAttempt({
+        orderId: order.id,
+        method: "CRYPTO",
+        provider: "NOWPAYMENTS",
+        amountMinor: order.amountMinor,
+        currency: order.currency,
+        quoteExpiresInMinutes: 60,
+      });
+
+      if (!attempt) {
+        return NextResponse.json(
+          { error: "Failed to initialize crypto payment attempt.", code: "ATTEMPT_CREATION_FAILED" },
+          { status: 500 }
+        );
+      }
+
+      // Initialize invoice session with NOWPayments
+      const initResult = await nowpaymentsAdapter.createPayment({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        attemptId: attempt.id,
+        attemptNumber: attempt.attemptNumber,
+        userId: user.id,
+        customerEmail: user.email,
+        customerName: user.name || undefined,
+        amountMinor: order.amountMinor,
+        currency: order.currency,
+        purpose: order.purpose as any,
+        description: order.productTitleSnapshot || `Order ${order.orderNumber}`,
+        method: "CRYPTO",
+        provider: "NOWPAYMENTS",
+      });
+
+      if (!initResult.success || !initResult.providerPaymentId || !initResult.redirectUrl) {
+        await prisma.paymentAttempt.update({
+          where: { id: attempt.id },
+          data: { status: "FAILED" },
+        });
+
+        return NextResponse.json(
+          {
+            error: initResult.error || "Failed to initialize crypto checkout with NOWPayments.",
+            code: initResult.code || "NOWPAYMENTS_INIT_FAILED",
+          },
+          { status: 502 }
+        );
+      }
+
+      // Update attempt with NOWPayments invoice ID & metadata
+      const updatedAttempt = await prisma.paymentAttempt.update({
+        where: { id: attempt.id },
+        data: {
+          providerPaymentId: initResult.providerPaymentId,
+          providerMetadata: initResult.instructions
+            ? JSON.stringify(initResult.instructions)
+            : null,
+        },
+      });
+
+      // Maintain legacy bridge payment record
+      const existingBridge = await prisma.payment.findFirst({
+        where: { orderId: order.id },
+      });
+
+      if (existingBridge) {
+        await prisma.payment.update({
+          where: { id: existingBridge.id },
+          data: {
+            paymentAttemptId: updatedAttempt.id,
+            paymentMethod: "CRYPTO",
+            externalReference: initResult.providerPaymentId,
+            status: "AWAITING_PAYMENT",
+          },
+        });
+      } else {
+        await prisma.payment.create({
+          data: {
+            userId: user.id,
+            courseId: order.courseId,
+            tierId: order.tierId,
+            offerId: order.offerId,
+            orderId: order.id,
+            paymentAttemptId: updatedAttempt.id,
+            orderNumber: order.orderNumber,
+            amountMinor: order.amountMinor,
+            currency: order.currency,
+            pricingRegion: order.pricingRegion,
+            regionalRuleSnapshot: order.regionalRuleSnapshot,
+            purpose: order.purpose,
+            status: "AWAITING_PAYMENT",
+            paymentMethod: "CRYPTO",
+            externalReference: initResult.providerPaymentId,
+            notes: `NOWPayments Crypto payment initiated (${order.orderNumber})`,
+          },
+        });
+      }
+
+      return NextResponse.json({
+        success: true,
+        redirectUrl: initResult.redirectUrl,
+        attempt: {
+          id: updatedAttempt.id,
+          attemptNumber: updatedAttempt.attemptNumber,
+          method: updatedAttempt.method,
+          provider: updatedAttempt.provider,
+          status: updatedAttempt.status,
+          providerPaymentId: updatedAttempt.providerPaymentId,
+        },
+      });
+    }
+
+    // ------------------------------------------------------------------------
     // UNRECOGNIZED / UNIMPLEMENTED METHODS
     // ------------------------------------------------------------------------
     return NextResponse.json(
       {
-        error: `Payment method "${method}" is not operational in this release. Supported methods: WALLET, BANK_TRANSFER, CARD.`,
+        error: `Payment method "${method}" is not operational in this release. Supported methods: WALLET, BANK_TRANSFER, CARD, CRYPTO.`,
         code: "METHOD_NOT_SUPPORTED",
       },
       { status: 400 }

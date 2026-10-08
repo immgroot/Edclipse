@@ -954,6 +954,7 @@ export default function AdminPaymentsPage() {
                       <option value="CARD">Card (Safepay)</option>
                       <option value="BANK_TRANSFER">Bank Transfer</option>
                       <option value="WALLET">Wallet</option>
+                      <option value="CRYPTO">Crypto (NOWPayments)</option>
                     </select>
                   </>
                 )}

@@ -170,6 +170,8 @@ export async function processWebhookEvent(
       sanitizedPayload: input.sanitizedPayload || {},
       error: input.error,
       verificationProof: input.verificationProof,
+      isNormalizedByAdapter: input.isNormalizedByAdapter,
+      normalizedFiatAmountMinor: input.normalizedFiatAmountMinor,
       isAuthenticAdapterVerification: Boolean(input.verificationProof),
     },
     client
@@ -384,6 +386,33 @@ async function executeWebhookIngestion(
     };
   }
 
+  // Strict Pricing Currency Association: If pricing currency was reported, verify it matches targetOrder.currency!
+  if (
+    sanitizedPayload?.priceCurrency &&
+    targetOrder.currency &&
+    String(sanitizedPayload.priceCurrency).toUpperCase() !== targetOrder.currency.toUpperCase()
+  ) {
+    await client.paymentWebhookEvent.update({
+      where: { id: webhookRecord.id },
+      data: {
+        orderId: targetOrder.id,
+        paymentAttemptId: targetAttempt.id,
+        status: "FAILED",
+        failureReason: `CURRENCY_TRANSACTION_MISMATCH: Webhook pricing currency "${sanitizedPayload.priceCurrency}" does not match order currency "${targetOrder.currency}".`,
+        processedAt: now,
+      },
+    });
+
+    return {
+      received: true,
+      duplicate: false,
+      processed: false,
+      eventId,
+      provider,
+      error: `CURRENCY_TRANSACTION_MISMATCH: Webhook pricing currency "${sanitizedPayload.priceCurrency}" does not match order currency "${targetOrder.currency}".`,
+    };
+  }
+
   // Link event record to resolved order and attempt
   await client.paymentWebhookEvent.update({
     where: { id: webhookRecord.id },
@@ -422,6 +451,8 @@ async function executeWebhookIngestion(
         paidCurrency: finalPaidCurrency,
         confirmedBy: "WEBHOOK",
         verificationProof,
+        isNormalizedByAdapter: verification.isNormalizedByAdapter,
+        normalizedFiatAmountMinor: verification.normalizedFiatAmountMinor,
         metadata: {
           webhookEventId: eventId,
           provider,
@@ -440,7 +471,56 @@ async function executeWebhookIngestion(
       },
     });
   } else {
-    // Non-fulfillment event (e.g. pending, charge.created, etc.)
+    // Non-fulfillment event (e.g. pending, partially_paid, failed, expired)
+    // Update attempt status when not already in terminal successful state
+    if (
+      targetAttempt &&
+      targetAttempt.status !== normalizedStatus &&
+      !["PAID", "FULFILLED"].includes(targetAttempt.status) &&
+      !["PAID", "FULFILLED"].includes(targetOrder.status)
+    ) {
+      await client.paymentAttempt.update({
+        where: { id: targetAttempt.id },
+        data: {
+          status: normalizedStatus,
+          failureReason:
+            normalizedStatus === "UNDERPAID"
+              ? `Underpayment reported by ${provider}`
+              : normalizedStatus === "EXPIRED"
+              ? `Payment expired on ${provider}`
+              : normalizedStatus === "FAILED"
+              ? `Payment failed on ${provider}`
+              : undefined,
+        },
+      });
+
+      // Synchronize legacy bridge Payment if present and not already verified
+      const legacyPayment = await client.payment.findFirst({
+        where: {
+          OR: [
+            { paymentAttemptId: targetAttempt.id },
+            { orderId: targetOrder.id },
+          ],
+        },
+      });
+
+      if (legacyPayment && !["VERIFIED", "PAID"].includes(legacyPayment.status)) {
+        const legacyStatus =
+          normalizedStatus === "FAILED" || normalizedStatus === "EXPIRED"
+            ? "FAILED"
+            : legacyPayment.status;
+        if (legacyStatus !== legacyPayment.status) {
+          await client.payment.update({
+            where: { id: legacyPayment.id },
+            data: {
+              status: legacyStatus,
+              rejectionReason: `${provider} status: ${normalizedStatus}`,
+            },
+          });
+        }
+      }
+    }
+
     await client.paymentWebhookEvent.update({
       where: { id: webhookRecord.id },
       data: {
