@@ -148,6 +148,8 @@ export async function fulfillConfirmedPayment(
           };
         }
 
+        const isNonFiatRail = attemptRecord.method === "CRYPTO" || attemptRecord.method === "TELEGRAM_STARS";
+
         // Strict cryptographic proof cross-validation against resolved payment attempt
         if (isExternalConfirmation && params.verificationProof) {
           if (params.verificationProof.provider !== attemptRecord.provider) {
@@ -168,6 +170,20 @@ export async function fulfillConfirmedPayment(
               success: false,
               code: "PROOF_TRANSACTION_MISMATCH",
               error: `Verification proof transaction ID "${params.verificationProof.providerPaymentId}" does not match attempt's providerPaymentId "${attemptRecord.providerPaymentId}".`,
+              orderId: order.id,
+              orderNumber: order.orderNumber,
+              orderStatus: order.status as OrderStatus,
+            };
+          }
+          if (
+            !isNonFiatRail &&
+            (params.verificationProof.currency.toUpperCase() !== order.currency.toUpperCase() ||
+              attemptRecord.currency.toUpperCase() !== order.currency.toUpperCase())
+          ) {
+            return {
+              success: false,
+              code: "PROOF_CURRENCY_MISMATCH",
+              error: `Verification proof currency "${params.verificationProof.currency}" does not match order currency "${order.currency}".`,
               orderId: order.id,
               orderNumber: order.orderNumber,
               orderStatus: order.status as OrderStatus,
@@ -194,8 +210,6 @@ export async function fulfillConfirmedPayment(
         assertAttemptTransition(attemptRecord.status as PaymentAttemptStatus, "PAID");
 
         // Amount semantics verification
-        const isNonFiatRail = attemptRecord.method === "CRYPTO" || attemptRecord.method === "TELEGRAM_STARS";
-
         if (isNonFiatRail && paidCurrency.toUpperCase() !== order.currency.toUpperCase()) {
           // Non-fiat rail: raw units (satoshis, wei, XTR) MUST NEVER be compared directly with fiat Order.amountMinor.
           // Requires trusted adapter normalization.
@@ -205,6 +219,8 @@ export async function fulfillConfirmedPayment(
               where: { id: attemptRecord.id },
               data: {
                 status: "FAILED",
+                paidAmountMinor,
+                paidCurrency,
                 failureReason: `Unnormalized non-fiat payment: raw ${paidCurrency} units cannot be compared directly with fiat ${order.currency}. Adapter normalization required.`,
               },
             });
@@ -246,6 +262,29 @@ export async function fulfillConfirmedPayment(
           }
         } else {
           // Fiat rail (CARD, WALLET, BANK_TRANSFER): directly comparable in minor units
+          if (paidCurrency.toUpperCase() !== order.currency.toUpperCase()) {
+            await tx.paymentAttempt.update({
+              where: { id: attemptRecord.id },
+              data: {
+                status: "FAILED",
+                paidAmountMinor,
+                paidCurrency,
+                failureReason: `Currency mismatch: expected ${order.currency}, received ${paidCurrency}`,
+              },
+            });
+
+            return {
+              success: false,
+              code: "PROOF_CURRENCY_MISMATCH",
+              error: `Payment currency "${paidCurrency}" does not match required order currency "${order.currency}". Entitlement not granted.`,
+              orderId: order.id,
+              orderNumber: order.orderNumber,
+              orderStatus: order.status as OrderStatus,
+              attemptId: attemptRecord.id,
+              attemptStatus: "FAILED",
+            };
+          }
+
           const targetRequiredAmount = attemptRecord.amountMinor;
 
           if (paidAmountMinor < targetRequiredAmount) {

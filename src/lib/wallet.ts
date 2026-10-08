@@ -304,6 +304,7 @@ export async function debitUserWallet(params: {
         newBalanceMinor: updatedUser.walletBalanceMinor,
         description,
       },
+      client,
     });
 
     return {

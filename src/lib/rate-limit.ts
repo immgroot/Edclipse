@@ -11,7 +11,7 @@ const memoryStore: RateLimitStore = {};
 
 // Periodic cleanup of stale memory entries (every 5 minutes)
 if (typeof setInterval !== "undefined") {
-  setInterval(() => {
+  const cleanupTimer = setInterval(() => {
     const now = Date.now();
     for (const key of Object.keys(memoryStore)) {
       memoryStore[key] = memoryStore[key].filter((timestamp) => now - timestamp < 300000);
@@ -20,6 +20,9 @@ if (typeof setInterval !== "undefined") {
       }
     }
   }, 300000);
+  if (cleanupTimer.unref) {
+    cleanupTimer.unref();
+  }
 }
 
 /**

@@ -16,9 +16,11 @@ import {
   ShieldCheck,
   FileText,
   RefreshCw,
+  ExternalLink,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/lib/payments/regional";
+import { isTrustedSafepayRedirectUrl } from "@/lib/payments/safepay-config";
 
 export interface CheckoutItem {
   title: string;
@@ -58,7 +60,7 @@ export function CheckoutModal({
   userWalletBalanceMinor,
   onSuccess,
 }: CheckoutModalProps) {
-  const [selectedMethod, setSelectedMethod] = useState<"WALLET" | "BANK_TRANSFER" | null>(null);
+  const [selectedMethod, setSelectedMethod] = useState<"WALLET" | "BANK_TRANSFER" | "CARD" | null>(null);
   const [isInitializing, setIsInitializing] = useState(false);
   const [initError, setInitError] = useState("");
   const [order, setOrder] = useState<any>(null);
@@ -78,6 +80,13 @@ export function CheckoutModal({
   const [walletError, setWalletError] = useState("");
   const [walletSuccess, setWalletSuccess] = useState(false);
 
+  // Card flow state
+  const [isProcessingCard, setIsProcessingCard] = useState(false);
+  const [cardError, setCardError] = useState("");
+  const [cardRedirectUrl, setCardRedirectUrl] = useState<string | null>(null);
+  const [isPollingStatus, setIsPollingStatus] = useState(false);
+  const [cardSuccess, setCardSuccess] = useState(false);
+
   // Reset state on open
   useEffect(() => {
     if (isOpen && item) {
@@ -91,6 +100,11 @@ export function CheckoutModal({
       setUploadSuccess(false);
       setWalletError("");
       setWalletSuccess(false);
+      setIsProcessingCard(false);
+      setCardError("");
+      setCardRedirectUrl(null);
+      setIsPollingStatus(false);
+      setCardSuccess(false);
       initializeOrder();
     }
   }, [isOpen, item]);
@@ -126,6 +140,11 @@ export function CheckoutModal({
           setSelectedMethod("BANK_TRANSFER");
           if (data.order.activeAttempt.status === "UNDER_REVIEW") {
             setUploadSuccess(true);
+          }
+        } else if (data.order.activeAttempt.method === "CARD") {
+          setSelectedMethod("CARD");
+          if (data.order.status === "FULFILLED" || data.order.status === "PAID") {
+            setCardSuccess(true);
           }
         }
       }
@@ -169,6 +188,74 @@ export function CheckoutModal({
       setUploadError("Failed to initiate bank transfer details.");
     } finally {
       setIsCreatingAttempt(false);
+    }
+  };
+
+  const handleSelectCard = async () => {
+    setSelectedMethod("CARD");
+    if (!order) return;
+
+    try {
+      setIsProcessingCard(true);
+      setCardError("");
+
+      const res = await fetch("/api/checkout/create-attempt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: order.id,
+          method: "CARD",
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setCardError(data.error || "Failed to initiate card payment.");
+        return;
+      }
+
+      if (data.redirectUrl) {
+        if (!isTrustedSafepayRedirectUrl(data.redirectUrl)) {
+          setCardError("Untrusted payment gateway redirect URL rejected.");
+          return;
+        }
+        setCardRedirectUrl(data.redirectUrl);
+      } else {
+        setCardError("Missing payment gateway redirect link from Safepay.");
+      }
+    } catch {
+      setCardError("Network error while connecting to card gateway.");
+    } finally {
+      setIsProcessingCard(false);
+    }
+  };
+
+  const handleCheckCardPaymentStatus = async () => {
+    if (!order) return;
+    try {
+      setIsPollingStatus(true);
+      setCardError("");
+
+      const res = await fetch(`/api/orders/${order.id}`);
+      const data = await res.json();
+      if (res.ok && data?.order) {
+        if (data.order.status === "FULFILLED" || data.order.status === "PAID") {
+          setCardSuccess(true);
+          if (onSuccess) onSuccess(data.order);
+          setTimeout(() => {
+            onClose();
+            window.location.reload();
+          }, 1500);
+        } else {
+          setCardError("Payment is still processing or awaiting completion. If you just completed the payment, please allow a few moments for the webhook confirmation.");
+        }
+      } else {
+        setCardError("Unable to verify payment status at this moment.");
+      }
+    } catch {
+      setCardError("Network error while checking payment status.");
+    } finally {
+      setIsPollingStatus(false);
     }
   };
 
@@ -312,7 +399,7 @@ export function CheckoutModal({
                 <label className="text-xs font-semibold uppercase tracking-wider text-gray-400">
                   Select Payment Method
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {/* Option 1: Edclipse Wallet */}
                   <button
                     type="button"
@@ -330,18 +417,33 @@ export function CheckoutModal({
                     </span>
                   </button>
 
-                  {/* Option 2: Bank Transfer */}
+                  {/* Option 2: Credit / Debit Card (Safepay) */}
+                  <button
+                    type="button"
+                    onClick={handleSelectCard}
+                    className="flex flex-col items-start p-4 rounded-xl border border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-blue-500/50 transition-all text-left group"
+                  >
+                    <div className="w-10 h-10 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                      <CreditCard className="w-5 h-5" />
+                    </div>
+                    <span className="font-semibold text-white text-sm">Credit / Debit Card</span>
+                    <span className="text-xs text-gray-400 mt-1">
+                      Visa, Mastercard, PayPak via Safepay
+                    </span>
+                  </button>
+
+                  {/* Option 3: Bank Transfer */}
                   <button
                     type="button"
                     onClick={handleSelectBankTransfer}
-                    className="flex flex-col items-start p-4 rounded-xl border border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-purple-500/50 transition-all text-left group"
+                    className="flex flex-col items-start p-4 rounded-xl border border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-emerald-500/50 transition-all text-left group"
                   >
                     <div className="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
                       <Building2 className="w-5 h-5" />
                     </div>
                     <span className="font-semibold text-white text-sm">Bank Transfer</span>
                     <span className="text-xs text-gray-400 mt-1">
-                      Direct Wire, Raast, or IBAN with receipt upload
+                      Wire, Raast, IBAN + receipt upload
                     </span>
                   </button>
                 </div>
@@ -597,6 +699,102 @@ export function CheckoutModal({
                     )}
                   </>
                 ) : null}
+              </div>
+            )}
+
+            {/* Step 2C: Safepay Card Checkout View */}
+            {selectedMethod === "CARD" && (
+              <div className="space-y-4 rounded-xl border border-blue-500/20 bg-blue-950/10 p-5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-blue-300">
+                    <CreditCard className="w-4 h-4 text-blue-400" />
+                    <span>Pay with Credit / Debit Card</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedMethod(null);
+                      setCardError("");
+                      setCardRedirectUrl(null);
+                    }}
+                    className="text-xs text-gray-400 hover:text-gray-200 underline"
+                  >
+                    Change Method
+                  </button>
+                </div>
+
+                <div className="rounded-lg bg-gray-900/60 border border-gray-800 p-3.5 space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-gray-400">Order Reference:</span>
+                    <span className="font-mono text-white text-xs">{order?.orderNumber}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-400">Total Due:</span>
+                    <span className="font-bold text-white">{currentPriceFormatted}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-400">Payment Gateway:</span>
+                    <span className="font-semibold text-blue-400 text-xs">Safepay (Visa, Mastercard, PayPak)</span>
+                  </div>
+                </div>
+
+                {cardError && (
+                  <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{cardError}</span>
+                  </div>
+                )}
+
+                {cardSuccess ? (
+                  <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-4 text-center text-emerald-300 flex flex-col items-center gap-2">
+                    <CheckCircle2 className="w-8 h-8 text-emerald-400 animate-bounce" />
+                    <span className="font-bold">Card Payment Confirmed!</span>
+                    <span className="text-xs text-emerald-400/80">Activating your access now...</span>
+                  </div>
+                ) : isProcessingCard ? (
+                  <div className="py-6 flex flex-col items-center justify-center text-gray-400 gap-2">
+                    <RefreshCw className="w-5 h-5 animate-spin text-blue-400" />
+                    <span className="text-xs">Preparing secure Safepay checkout session...</span>
+                  </div>
+                ) : cardRedirectUrl ? (
+                  <div className="space-y-3">
+                    <a
+                      href={cardRedirectUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-3 px-4 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
+                    >
+                      <span>Proceed to Safepay Checkout</span>
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-gray-800">
+                      <span className="text-xs text-gray-400">Completed your card payment?</span>
+                      <button
+                        type="button"
+                        disabled={isPollingStatus}
+                        onClick={handleCheckCardPaymentStatus}
+                        className="py-1.5 px-3 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                      >
+                        {isPollingStatus ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-400" />
+                        ) : (
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        )}
+                        <span>Verify Status</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSelectCard}
+                    className="w-full py-3 px-4 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
+                  >
+                    <span>Initiate Card Payment</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             )}
           </>

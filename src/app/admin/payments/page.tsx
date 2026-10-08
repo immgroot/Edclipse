@@ -140,6 +140,7 @@ export default function AdminPaymentsPage() {
   // Search filter
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [methodFilter, setMethodFilter] = useState("ALL");
 
   // Record payment modal
   const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
@@ -673,6 +674,9 @@ export default function AdminPaymentsPage() {
         return false;
       }
     }
+    if (activePanel === "active" && methodFilter !== "ALL") {
+      if (p.paymentMethod !== methodFilter) return false;
+    }
     if (!searchQuery.trim()) return true;
 
     const query = searchQuery.toLowerCase();
@@ -937,6 +941,22 @@ export default function AdminPaymentsPage() {
                   <option value="VERIFIED">Verified / Completed</option>
                   <option value="REJECTED">Rejected</option>
                 </select>
+
+                {activePanel === "active" && (
+                  <>
+                    <span className="text-[11px] text-zinc-400 font-medium ml-2">Method:</span>
+                    <select
+                      value={methodFilter}
+                      onChange={(e) => setMethodFilter(e.target.value)}
+                      className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-zinc-200 focus:border-amber-500 transition-colors"
+                    >
+                      <option value="ALL">All Methods</option>
+                      <option value="CARD">Card (Safepay)</option>
+                      <option value="BANK_TRANSFER">Bank Transfer</option>
+                      <option value="WALLET">Wallet</option>
+                    </select>
+                  </>
+                )}
               </>
             )}
 
