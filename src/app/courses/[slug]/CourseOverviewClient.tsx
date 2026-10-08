@@ -32,6 +32,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { PriceBadge } from "@/components/commerce/PriceBadge";
 import { formatRegionalPrice, formatMoney } from "@/lib/payments/regional";
 import { ConfirmModal } from "@/components/commerce/ConfirmModal";
+import { CheckoutModal } from "@/components/commerce/CheckoutModal";
 import { getTierPresentation } from "@/lib/tier-presentation";
 import { emitPlatformStateSync } from "@/lib/state-sync";
 
@@ -1207,44 +1208,24 @@ export function CourseOverviewClient({
       </section>
 
       {/* 5.0 Commerce Safeguard Confirmation Modals */}
-      {/* 1. Individual Course Purchase Confirmation Modal */}
+      {/* 1. Individual Course Purchase Checkout Modal (Wallet & Bank Transfer) */}
       {course && (
-        <ConfirmModal
+        <CheckoutModal
           isOpen={isPurchaseModalOpen}
           onClose={() => setIsPurchaseModalOpen(false)}
-          onConfirm={executePurchaseWithWallet}
-          title={`Purchase Course: ${course.title}`}
-          badge={{ text: "Individual Course Purchase", variant: "emerald" }}
-          description="Purchasing this course grants direct individual access that remains permanently valid in your account."
-          details={[
-            { label: "Course Title", value: course.title },
-            {
-              label: "Access Duration",
-              value: course.accessDurationDays ? `${course.accessDurationDays} Days Access` : "Lifetime Access",
-              highlight: true,
-            },
-            {
-              label: "Course Price",
-              value: formatRegionalPrice(course.priceMinor ?? 0, course.currency),
-              highlight: true,
-            },
-            {
-              label: "Wallet Balance (Before)",
-              value: formatMoney({ amountMinor: walletBalanceMinor ?? 0, currency: course.currency }),
-            },
-            {
-              label: "Wallet Balance (After)",
-              value: formatMoney({
-                amountMinor: Math.max(0, (walletBalanceMinor ?? 0) - (course.priceMinor ?? 0)),
-                currency: course.currency,
-              }),
-              highlight: true,
-            },
-          ]}
-          disclaimer="Independent course purchases remain active in your account regardless of your membership status or subscription expiration."
-          confirmText={isRevalidatingQuote ? "Verifying Quote..." : "Confirm & Pay"}
-          cancelText="Cancel"
-          isLoading={isPurchasingWithWallet || isRevalidatingQuote}
+          item={{
+            title: course.title,
+            priceMinor: course.priceMinor ?? 0,
+            currency: course.currency || "USD",
+            purpose: "COURSE_PURCHASE",
+            courseId: course.id,
+            courseSlug: course.slug,
+          }}
+          userWalletBalanceMinor={walletBalanceMinor}
+          onSuccess={() => {
+            emitPlatformStateSync("COURSE_PURCHASED", { courseSlug: course.slug });
+            setEnrollSuccess(`Order submitted successfully for "${course.title}"!`);
+          }}
         />
       )}
 

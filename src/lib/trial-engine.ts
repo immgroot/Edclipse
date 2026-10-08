@@ -342,7 +342,7 @@ export async function activateTrial(
           trialExpiresAt: expiresAt,
           trialDurationValueSnapshot: durationValue,
           trialDurationUnitSnapshot: durationUnit,
-          trialCourseLimitSnapshot: user.trialCourseLimitOverride || siteSettings?.trialAllowance || 1,
+          trialCourseLimitSnapshot: user.trialCourseLimitOverride || (siteSettings as any)?.trialAllowance || 1,
           trialAbuseScore: abuseAssessment.riskScore,
           trialAbuseFlags: abuseAssessment.flags.length > 0 ? JSON.stringify(abuseAssessment.flags) : null,
         },

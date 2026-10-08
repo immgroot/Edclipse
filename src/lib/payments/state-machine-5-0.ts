@@ -18,8 +18,8 @@ export class InvalidAttemptTransitionError extends Error {
  * Strict legal transitions for Commercial Orders
  */
 const LEGAL_ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
-  PENDING: ["PROCESSING", "PAID", "CANCELLED", "EXPIRED", "FAILED"],
-  PROCESSING: ["PAID", "CANCELLED", "EXPIRED", "FAILED"],
+  PENDING: ["PROCESSING", "PAID", "FULFILLED", "CANCELLED", "EXPIRED", "FAILED"],
+  PROCESSING: ["PAID", "FULFILLED", "CANCELLED", "EXPIRED", "FAILED"],
   PAID: ["FULFILLED", "REFUNDED"],
   FULFILLED: ["REFUNDED"],
   CANCELLED: [], // Terminal
@@ -32,9 +32,10 @@ const LEGAL_ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
  * Strict legal transitions for Gateway Payment Attempts
  */
 const LEGAL_ATTEMPT_TRANSITIONS: Record<PaymentAttemptStatus, readonly PaymentAttemptStatus[]> = {
-  PENDING: ["AWAITING_PAYMENT", "PROCESSING", "PAID", "FAILED", "EXPIRED", "CANCELLED"],
-  AWAITING_PAYMENT: ["PROCESSING", "PAID", "FAILED", "EXPIRED", "CANCELLED", "UNDERPAID", "OVERPAID"],
-  PROCESSING: ["PAID", "FAILED", "EXPIRED", "CANCELLED", "UNDERPAID", "OVERPAID"],
+  PENDING: ["AWAITING_PAYMENT", "UNDER_REVIEW", "PROCESSING", "PAID", "FAILED", "EXPIRED", "CANCELLED"],
+  AWAITING_PAYMENT: ["UNDER_REVIEW", "PROCESSING", "PAID", "FAILED", "EXPIRED", "CANCELLED", "UNDERPAID", "OVERPAID"],
+  UNDER_REVIEW: ["PAID", "FAILED", "EXPIRED", "CANCELLED"],
+  PROCESSING: ["UNDER_REVIEW", "PAID", "FAILED", "EXPIRED", "CANCELLED", "UNDERPAID", "OVERPAID"],
   UNDERPAID: ["PAID", "FAILED", "EXPIRED", "CANCELLED"], // Allows subsequent manual top-up settlement
   OVERPAID: ["PAID", "FAILED", "CANCELLED"],
   PAID: [],      // Terminal

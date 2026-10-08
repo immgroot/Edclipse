@@ -308,7 +308,7 @@ export async function getAuthoritativeSiteSettings(): Promise<PublicSiteSettings
       trialDurationValue: (settings as any).trialDurationValue ?? settings.trialDurationDays ?? 3,
       trialDurationUnit: (((settings as any).trialDurationUnit || "DAYS").toUpperCase() === "HOURS" ? "HOURS" : "DAYS") as "HOURS" | "DAYS",
       trialDurationDays: settings.trialDurationDays ?? 3,
-      trialAllowance: settings.trialAllowance ?? 1,
+      trialAllowance: (settings as any).trialAllowance ?? 1,
     };
   } catch (error) {
     console.error("Error fetching authoritative site settings:", error);

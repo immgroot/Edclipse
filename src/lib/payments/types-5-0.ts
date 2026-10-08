@@ -55,6 +55,7 @@ export type OrderStatus =
 export type PaymentAttemptStatus =
   | "PENDING"
   | "AWAITING_PAYMENT"
+  | "UNDER_REVIEW"
   | "PROCESSING"
   | "PAID"
   | "FAILED"

@@ -23,6 +23,9 @@ import {
   RotateCcw,
   Trash2,
   HelpCircle,
+  FileText,
+  ExternalLink,
+  Building2,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/lib/payments/regional";
@@ -112,14 +115,27 @@ export default function AdminPaymentsPage() {
   const [offersList, setOffersList] = useState<OfferOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // 4 Lifecycle Panels
-  const [activePanel, setActivePanel] = useState<"active" | "canceled" | "voided" | "bin">("active");
+  // Lifecycle Panels & Bank Transfer Queue
+  const [activePanel, setActivePanel] = useState<"active" | "bank_transfers" | "canceled" | "voided" | "bin">("active");
   const [panelCounts, setPanelCounts] = useState({
     active: 0,
     canceled: 0,
     voided: 0,
     bin: 0,
   });
+
+  // Bank Transfer Queue State
+  const [bankOrders, setBankOrders] = useState<any[]>([]);
+  const [bankQueueCount, setBankQueueCount] = useState(0);
+  const [previewReceiptModal, setPreviewReceiptModal] = useState<any | null>(null);
+  const [approveTransferModal, setApproveTransferModal] = useState<any | null>(null);
+  const [approveStaffNotes, setApproveStaffNotes] = useState("");
+  const [isApprovingTransfer, setIsApprovingTransfer] = useState(false);
+  const [approveTransferError, setApproveTransferError] = useState("");
+  const [rejectTransferModal, setRejectTransferModal] = useState<any | null>(null);
+  const [rejectTransferReason, setRejectTransferReason] = useState("");
+  const [isRejectingTransfer, setIsRejectingTransfer] = useState(false);
+  const [rejectTransferError, setRejectTransferError] = useState("");
 
   // Search filter
   const [searchQuery, setSearchQuery] = useState("");
@@ -186,11 +202,12 @@ export default function AdminPaymentsPage() {
   const loadData = async (panel = activePanel) => {
     try {
       setIsLoading(true);
-      const [paymentsRes, usersRes, coursesRes, offersRes] = await Promise.all([
-        fetch(`/api/admin/payments?panel=${panel}`, { cache: "no-store" }),
+      const [paymentsRes, usersRes, coursesRes, offersRes, bankOrdersRes] = await Promise.all([
+        fetch(`/api/admin/payments?panel=${panel === "bank_transfers" ? "active" : panel}`, { cache: "no-store" }),
         fetch("/api/admin/users", { cache: "no-store" }),
         fetch("/api/admin/courses", { cache: "no-store" }),
         fetch("/api/admin/offers", { cache: "no-store" }).catch(() => null),
+        fetch("/api/admin/payments/orders?method=BANK_TRANSFER", { cache: "no-store" }).catch(() => null),
       ]);
 
       if (paymentsRes.ok) {
@@ -199,6 +216,12 @@ export default function AdminPaymentsPage() {
         if (pData.counts) {
           setPanelCounts(pData.counts);
         }
+      }
+
+      if (bankOrdersRes && bankOrdersRes.ok) {
+        const bData = await bankOrdersRes.json();
+        setBankOrders(bData.orders || []);
+        setBankQueueCount(bData.underReviewCount || 0);
       }
 
       if (usersRes.ok) {
@@ -494,10 +517,78 @@ export default function AdminPaymentsPage() {
     }
   };
 
-  const handlePanelChange = (panel: "active" | "canceled" | "voided" | "bin") => {
+  const handlePanelChange = (panel: "active" | "bank_transfers" | "canceled" | "voided" | "bin") => {
     setActivePanel(panel);
     setStatusFilter("ALL");
     loadData(panel);
+  };
+
+  const handleApproveTransfer = async () => {
+    if (!approveTransferModal || isApprovingTransfer) return;
+    try {
+      setIsApprovingTransfer(true);
+      setApproveTransferError("");
+      const res = await fetch(`/api/admin/payments/orders/${approveTransferModal.id}/approve-transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          staffNotes: approveStaffNotes.trim() || undefined,
+          receiptKey: approveTransferModal.latestAttempt?.receiptKey || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setActionNotice({
+          type: "success",
+          text: `Bank transfer order ${approveTransferModal.orderNumber} successfully approved and fulfilled.`,
+        });
+        setApproveTransferModal(null);
+        setApproveStaffNotes("");
+        await loadData(activePanel);
+      } else {
+        setApproveTransferError(data.error || "Failed to approve bank transfer.");
+      }
+    } catch (err: any) {
+      setApproveTransferError(err.message || "Network error approving transfer.");
+    } finally {
+      setIsApprovingTransfer(false);
+    }
+  };
+
+  const handleRejectTransfer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectTransferModal || isRejectingTransfer) return;
+    if (!rejectTransferReason.trim()) {
+      setRejectTransferError("A rejection reason is required for student notification.");
+      return;
+    }
+    try {
+      setIsRejectingTransfer(true);
+      setRejectTransferError("");
+      const res = await fetch(`/api/admin/payments/orders/${rejectTransferModal.id}/reject-transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reason: rejectTransferReason.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setActionNotice({
+          type: "success",
+          text: `Bank transfer order ${rejectTransferModal.orderNumber} rejected.`,
+        });
+        setRejectTransferModal(null);
+        setRejectTransferReason("");
+        await loadData(activePanel);
+      } else {
+        setRejectTransferError(data.error || "Failed to reject bank transfer.");
+      }
+    } catch (err: any) {
+      setRejectTransferError(err.message || "Network error rejecting transfer.");
+    } finally {
+      setIsRejectingTransfer(false);
+    }
   };
 
   const handleConfirmBin = async (e: React.FormEvent) => {
@@ -606,6 +697,32 @@ export default function AdminPaymentsPage() {
     );
   });
 
+  // Filtered Bank Transfer Orders
+  const filteredBankOrders = bankOrders.filter((bo) => {
+    if (activePanel === "bank_transfers" && statusFilter !== "ALL") {
+      if (statusFilter === "UNDER_REVIEW" && bo.latestAttempt?.status !== "UNDER_REVIEW") return false;
+      if (statusFilter === "VERIFIED" && bo.status !== "FULFILLED") return false;
+      if (statusFilter === "REJECTED" && bo.status !== "FAILED" && bo.latestAttempt?.status !== "FAILED") return false;
+      if (statusFilter === "AWAITING_PAYMENT" && bo.status !== "PENDING") return false;
+    }
+    if (!searchQuery.trim()) return true;
+
+    const query = searchQuery.toLowerCase();
+    const studentName = bo.user?.name?.toLowerCase() || "";
+    const studentEmail = bo.user?.email?.toLowerCase() || "";
+    const orderNum = bo.orderNumber?.toLowerCase() || "";
+    const title = bo.productTitle?.toLowerCase() || "";
+    const purpose = bo.purpose?.toLowerCase() || "";
+
+    return (
+      studentName.includes(query) ||
+      studentEmail.includes(query) ||
+      orderNum.includes(query) ||
+      title.includes(query) ||
+      purpose.includes(query)
+    );
+  });
+
   const totalCollectedMinor = payments
     .filter((p) => p.status !== "VOIDED" && p.status !== "REJECTED")
     .reduce((acc, p) => acc + (p.amountMinor || 0), 0);
@@ -670,8 +787,8 @@ export default function AdminPaymentsPage() {
         </div>
       )}
 
-      {/* 4 Lifecycle Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      {/* 5 Lifecycle & Bank Queue Summary Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
         <button
           onClick={() => handlePanelChange("active")}
           className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
@@ -687,6 +804,23 @@ export default function AdminPaymentsPage() {
             {panelCounts.active}
           </div>
           <span className="text-[10px] text-zinc-500 mt-0.5 block">Pending &amp; Completed</span>
+        </button>
+
+        <button
+          onClick={() => handlePanelChange("bank_transfers")}
+          className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
+            activePanel === "bank_transfers"
+              ? "bg-zinc-800/90 border-purple-500/50 shadow-lg shadow-purple-950/20"
+              : "bg-zinc-900/60 border-zinc-800 hover:border-zinc-700"
+          }`}
+        >
+          <span className="text-[11px] font-medium text-purple-400 uppercase tracking-wider block">
+            Bank Transfers
+          </span>
+          <div className="text-2xl font-extrabold text-purple-400 mt-1 font-mono">
+            {bankQueueCount}
+          </div>
+          <span className="text-[10px] text-zinc-500 mt-0.5 block">Review Queue</span>
         </button>
 
         <button
@@ -741,11 +875,12 @@ export default function AdminPaymentsPage() {
         </button>
       </div>
 
-      {/* 4 PANEL TABS & TOOLBAR */}
+      {/* PANEL TABS & TOOLBAR */}
       <div className="space-y-3">
         <div className="flex items-center gap-2 border-b border-zinc-800 pb-2 overflow-x-auto">
           {[
             { id: "active", label: "Active", count: panelCounts.active, color: "text-emerald-400" },
+            { id: "bank_transfers", label: "Bank Transfer Queue", count: bankQueueCount, color: "text-purple-400" },
             { id: "canceled", label: "Canceled", count: panelCounts.canceled, color: "text-amber-400" },
             { id: "voided", label: "Voided", count: panelCounts.voided, color: "text-rose-400" },
             { id: "bin", label: "Bin", count: panelCounts.bin, color: "text-zinc-400" },
@@ -783,7 +918,7 @@ export default function AdminPaymentsPage() {
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            {activePanel === "active" && (
+            {(activePanel === "active" || activePanel === "bank_transfers") && (
               <>
                 <span className="text-[11px] text-zinc-400 font-medium">Status:</span>
                 <select
@@ -791,9 +926,14 @@ export default function AdminPaymentsPage() {
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-zinc-200 focus:border-amber-500 transition-colors"
                 >
-                  <option value="ALL">All Active Statuses</option>
+                  <option value="ALL">All Statuses</option>
+                  {activePanel === "bank_transfers" && (
+                    <option value="UNDER_REVIEW">Under Review</option>
+                  )}
                   <option value="AWAITING_PAYMENT">Awaiting Payment</option>
-                  <option value="UNDER_REVIEW">Under Review</option>
+                  {activePanel === "active" && (
+                    <option value="UNDER_REVIEW">Under Review</option>
+                  )}
                   <option value="VERIFIED">Verified / Completed</option>
                   <option value="REJECTED">Rejected</option>
                 </select>
@@ -869,6 +1009,13 @@ export default function AdminPaymentsPage() {
                     <th className="py-3.5 px-4 font-semibold">Binned Date</th>
                   </>
                 )}
+                {activePanel === "bank_transfers" && (
+                  <>
+                    <th className="py-3.5 px-4 font-semibold">Receipt Proof</th>
+                    <th className="py-3.5 px-4 font-semibold">Date</th>
+                    <th className="py-3.5 px-4 font-semibold">Status</th>
+                  </>
+                )}
                 <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
               </tr>
             </thead>
@@ -877,9 +1024,185 @@ export default function AdminPaymentsPage() {
                 <tr>
                   <td colSpan={10} className="py-12 text-center text-zinc-500">
                     <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-zinc-400" />
-                    <span>Loading {activePanel} records...</span>
+                    <span>Loading {activePanel === "bank_transfers" ? "bank transfer" : activePanel} records...</span>
                   </td>
                 </tr>
+              ) : activePanel === "bank_transfers" ? (
+                filteredBankOrders.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="py-12 text-center text-zinc-500">
+                      No bank transfer orders found in queue.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredBankOrders.map((bo) => {
+                    const latest = bo.latestAttempt;
+                    const isUnderReview = latest?.status === "UNDER_REVIEW";
+                    const isFulfilled = bo.status === "FULFILLED" || latest?.status === "PAID";
+                    const isFailed = bo.status === "FAILED" || latest?.status === "FAILED";
+
+                    return (
+                      <tr key={bo.id} className="hover:bg-zinc-900/50 transition-colors">
+                        {/* Student */}
+                        <td className="py-3.5 px-4">
+                          <div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-zinc-200 block">
+                                {bo.user?.name || "Anonymized / Deleted"}
+                              </span>
+                              {bo.orderNumber && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-500/10 text-purple-300 border border-purple-500/30">
+                                  {bo.orderNumber}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-zinc-500 font-mono">
+                              {bo.user?.email || "—"}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* Purpose */}
+                        <td className="py-3.5 px-4">
+                          {bo.purpose === "COURSE_PURCHASE" && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-violet-500/10 text-violet-300 border border-violet-500/30">
+                              <BookOpen className="w-3 h-3" />
+                              <span>Course Buy</span>
+                            </span>
+                          )}
+                          {bo.purpose === "SUBSCRIPTION_PURCHASE" && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                              <Calendar className="w-3 h-3" />
+                              <span>Subscription</span>
+                            </span>
+                          )}
+                          {bo.purpose === "WALLET_CREDIT" && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                              <Wallet className="w-3 h-3" />
+                              <span>Wallet Credit</span>
+                            </span>
+                          )}
+                          {!["COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "WALLET_CREDIT"].includes(bo.purpose) && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-zinc-800 text-zinc-300 border border-zinc-700">
+                              <Building2 className="w-3 h-3" />
+                              <span>{bo.purpose}</span>
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Item */}
+                        <td className="py-3.5 px-4 text-zinc-300">
+                          <span className="font-medium text-zinc-200 block truncate max-w-xs">{bo.productTitle}</span>
+                          <span className="text-[10px] text-zinc-500 font-mono">Region: {bo.pricingRegion || "GLOBAL"}</span>
+                        </td>
+
+                        {/* Amount */}
+                        <td className="py-3.5 px-4 font-mono font-bold text-emerald-400">
+                          {bo.amountFormatted}
+                        </td>
+
+                        {/* Method */}
+                        <td className="py-3.5 px-4">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-purple-500/10 text-purple-300 border border-purple-500/30">
+                            Bank Transfer
+                          </span>
+                        </td>
+
+                        {/* Receipt Proof */}
+                        <td className="py-3.5 px-4">
+                          {latest?.hasReceipt || latest?.receiptUrl ? (
+                            <button
+                              onClick={() => setPreviewReceiptModal(latest)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-purple-300 hover:text-purple-200 border border-purple-500/30 text-[11px] font-medium transition-colors cursor-pointer"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-purple-400" />
+                              <span>View Receipt</span>
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-zinc-500 italic">No receipt yet</span>
+                          )}
+                        </td>
+
+                        {/* Date */}
+                        <td className="py-3.5 px-4 text-zinc-400 font-mono text-[11px]">
+                          {new Date(bo.createdAt).toLocaleDateString()}
+                        </td>
+
+                        {/* Status */}
+                        <td className="py-3.5 px-4">
+                          {isUnderReview ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-purple-500/10 text-purple-300 border border-purple-500/30">
+                              <Clock className="w-3 h-3 text-purple-400" />
+                              <span>Under Review</span>
+                            </span>
+                          ) : isFulfilled ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                              <span>Fulfilled</span>
+                            </span>
+                          ) : isFailed ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-rose-500/10 text-rose-300 border border-rose-500/30">
+                              <X className="w-3 h-3 text-rose-400" />
+                              <span>Rejected</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                              <Clock className="w-3 h-3 text-amber-400" />
+                              <span>{bo.status}</span>
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Actions */}
+                        <td className="py-3.5 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {(latest?.hasReceipt || latest?.receiptUrl) && (
+                              <button
+                                onClick={() => setPreviewReceiptModal(latest)}
+                                title="View Receipt"
+                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {(isUnderReview || (bo.status === "PENDING" && latest?.status !== "PAID")) && (
+                              <>
+                                {canVerify && (
+                                  <button
+                                    onClick={() => {
+                                      setApproveTransferModal(bo);
+                                      setApproveStaffNotes("");
+                                      setApproveTransferError("");
+                                    }}
+                                    disabled={isApprovingTransfer}
+                                    title="Approve Bank Transfer & Fulfill Order"
+                                    className="p-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 hover:text-emerald-200 border border-emerald-700/50 transition-colors cursor-pointer"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                                  </button>
+                                )}
+                                {canReject && (
+                                  <button
+                                    onClick={() => {
+                                      setRejectTransferModal(bo);
+                                      setRejectTransferReason("");
+                                      setRejectTransferError("");
+                                    }}
+                                    disabled={isApprovingTransfer}
+                                    title="Reject Bank Transfer Request"
+                                    className="p-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 hover:text-rose-200 border border-rose-800/40 transition-colors cursor-pointer"
+                                  >
+                                    <X className="w-3.5 h-3.5 text-rose-400" />
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )
               ) : filteredPayments.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="py-12 text-center text-zinc-500">
@@ -2078,6 +2401,204 @@ export default function AdminPaymentsPage() {
               </button>
             </div>
           </div>
+        </Modal>
+      )}
+
+      {/* Receipt Preview Modal */}
+      {previewReceiptModal && (
+        <Modal
+          isOpen={Boolean(previewReceiptModal)}
+          onClose={() => setPreviewReceiptModal(null)}
+          title="Bank Transfer Receipt"
+          maxWidth="max-w-2xl"
+        >
+          <div className="p-6 space-y-4 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-zinc-400">
+                Uploaded Receipt Document
+              </span>
+              {previewReceiptModal.receiptUrl && (
+                <a
+                  href={previewReceiptModal.receiptUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open Full Size</span>
+                </a>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-2 overflow-hidden flex items-center justify-center min-h-[300px] max-h-[65vh]">
+              {previewReceiptModal.receiptUrl ? (
+                previewReceiptModal.receiptUrl.toLowerCase().endsWith(".pdf") ? (
+                  <iframe
+                    src={previewReceiptModal.receiptUrl}
+                    className="w-full h-[60vh] rounded-xl border-0"
+                    title="PDF Receipt"
+                  />
+                ) : (
+                  <img
+                    src={previewReceiptModal.receiptUrl}
+                    alt="Receipt Upload"
+                    className="max-h-[60vh] max-w-full object-contain rounded-xl"
+                  />
+                )
+              ) : (
+                <div className="text-zinc-500 py-12">No receipt document available.</div>
+              )}
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setPreviewReceiptModal(null)}
+                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Approve Bank Transfer Modal */}
+      {approveTransferModal && (
+        <Modal
+          isOpen={Boolean(approveTransferModal)}
+          onClose={() => setApproveTransferModal(null)}
+          title="Approve Bank Transfer & Fulfill Order"
+          maxWidth="max-w-md"
+        >
+          <div className="p-6 space-y-4 text-xs">
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 space-y-1">
+              <span className="font-bold block">Authoritative Verification</span>
+              <p>
+                Approving this transfer will atomically fulfill order{" "}
+                <strong className="underline">{approveTransferModal.orderNumber}</strong>, activate course/membership entitlements, and generate a tamper-evident audit record.
+              </p>
+            </div>
+
+            <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-1.5 text-zinc-300">
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Student:</span>
+                <span className="font-medium">{approveTransferModal.user?.name} ({approveTransferModal.user?.email})</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Item:</span>
+                <span className="font-medium">{approveTransferModal.productTitle}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Amount:</span>
+                <span className="font-mono font-bold text-emerald-400">{approveTransferModal.amountFormatted}</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-zinc-400 font-medium mb-1.5">
+                Staff Review Notes (Optional)
+              </label>
+              <textarea
+                value={approveStaffNotes}
+                onChange={(e) => setApproveStaffNotes(e.target.value)}
+                placeholder="Bank reference number or verification memo..."
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
+                rows={2}
+              />
+            </div>
+
+            {approveTransferError && (
+              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
+                {approveTransferError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setApproveTransferModal(null)}
+                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleApproveTransfer}
+                disabled={isApprovingTransfer}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
+              >
+                {isApprovingTransfer ? "Approving & Fulfilling..." : "Confirm Approval"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Reject Bank Transfer Modal */}
+      {rejectTransferModal && (
+        <Modal
+          isOpen={Boolean(rejectTransferModal)}
+          onClose={() => setRejectTransferModal(null)}
+          title="Reject Bank Transfer"
+          maxWidth="max-w-md"
+        >
+          <form onSubmit={handleRejectTransfer} className="p-6 space-y-4 text-xs">
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 space-y-1">
+              <span className="font-bold block">Payment Rejection</span>
+              <p>
+                Rejecting this payment will mark the attempt as failed. The student will be notified with your explanation.
+              </p>
+            </div>
+
+            <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-1.5 text-zinc-300">
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Order:</span>
+                <span className="font-mono font-bold text-zinc-100">{rejectTransferModal.orderNumber}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Student:</span>
+                <span className="font-medium">{rejectTransferModal.user?.name}</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-zinc-400 font-medium mb-1.5">
+                Rejection Reason (Required) <span className="text-rose-400">*</span>
+              </label>
+              <textarea
+                value={rejectTransferReason}
+                onChange={(e) => setRejectTransferReason(e.target.value)}
+                placeholder="Reason (e.g. Unreadable receipt, amount does not match statement, invalid transaction reference)..."
+                required
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-rose-500 transition-colors"
+                rows={3}
+              />
+            </div>
+
+            {rejectTransferError && (
+              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
+                {rejectTransferError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setRejectTransferModal(null)}
+                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isRejectingTransfer}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
+              >
+                {isRejectingTransfer ? "Rejecting..." : "Reject Transfer"}
+              </button>
+            </div>
+          </form>
         </Modal>
       )}
     </div>

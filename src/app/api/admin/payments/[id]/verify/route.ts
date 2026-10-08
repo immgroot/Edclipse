@@ -59,6 +59,17 @@ export async function POST(
       return NextResponse.json({ error: "Target student account not found." }, { status: 400 });
     }
 
+    // Self-approval veto: Staff members cannot verify payments for their own account
+    if (payment.userId === auth.user.id) {
+      return NextResponse.json(
+        {
+          error: "Self-approval is forbidden: Staff members cannot verify payments for their own account.",
+          code: "SELF_APPROVAL_FORBIDDEN",
+        },
+        { status: 403 }
+      );
+    }
+
     const student = payment.user;
     const now = new Date();
 
@@ -78,6 +89,20 @@ export async function POST(
             notes: notes ? `${payment.notes ? payment.notes + " | " : ""}${String(notes).trim()}` : payment.notes,
           },
         });
+
+        // Sync 5.0 Order and PaymentAttempt if linked
+        if (payment.orderId) {
+          await tx.order.update({
+            where: { id: payment.orderId },
+            data: { status: "FULFILLED", paidAt: now, fulfilledAt: now },
+          });
+          if (payment.paymentAttemptId) {
+            await tx.paymentAttempt.update({
+              where: { id: payment.paymentAttemptId },
+              data: { status: "PAID", paidAt: now, paidAmountMinor: payment.amountMinor, paidCurrency: payment.currency },
+            });
+          }
+        }
 
         // 2. Transactionally credit user's wallet with ledger entry
         const walletResult = await creditUserWallet({
@@ -172,6 +197,20 @@ export async function POST(
             notes: notes ? `${payment.notes ? payment.notes + " | " : ""}${String(notes).trim()}` : payment.notes,
           },
         });
+
+        // Sync 5.0 Order and PaymentAttempt if linked
+        if (payment.orderId) {
+          await tx.order.update({
+            where: { id: payment.orderId },
+            data: { status: "FULFILLED", paidAt: now, fulfilledAt: now },
+          });
+          if (payment.paymentAttemptId) {
+            await tx.paymentAttempt.update({
+              where: { id: payment.paymentAttemptId },
+              data: { status: "PAID", paidAt: now, paidAmountMinor: payment.amountMinor, paidCurrency: payment.currency },
+            });
+          }
+        }
 
         // 2. Grant or extend course enrollment
         let enrollment = null;
@@ -286,6 +325,20 @@ export async function POST(
           notes: notes ? `${payment.notes ? payment.notes + " | " : ""}${String(notes).trim()}` : payment.notes,
         },
       });
+
+      // Sync 5.0 Order and PaymentAttempt if linked
+      if (payment.orderId) {
+        await tx.order.update({
+          where: { id: payment.orderId },
+          data: { status: "FULFILLED", paidAt: now, fulfilledAt: now },
+        });
+        if (payment.paymentAttemptId) {
+          await tx.paymentAttempt.update({
+            where: { id: payment.paymentAttemptId },
+            data: { status: "PAID", paidAt: now, paidAmountMinor: payment.amountMinor, paidCurrency: payment.currency },
+          });
+        }
+      }
 
       // 2. Create Subscription Period
       const subscriptionPeriod = await tx.subscriptionPeriod.create({

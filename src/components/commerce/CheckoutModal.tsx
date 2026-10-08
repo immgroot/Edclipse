@@ -1,0 +1,607 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import {
+  X,
+  CreditCard,
+  Wallet,
+  Building2,
+  Copy,
+  Check,
+  Upload,
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  ArrowRight,
+  ShieldCheck,
+  FileText,
+  RefreshCw,
+} from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
+import { formatMoney } from "@/lib/payments/regional";
+
+export interface CheckoutItem {
+  title: string;
+  priceMinor: number;
+  currency: string;
+  formattedPrice?: string;
+  purpose: "COURSE_PURCHASE" | "SUBSCRIPTION_PURCHASE" | "WALLET_TOP_UP";
+  courseId?: string;
+  courseSlug?: string;
+  tierId?: string;
+  offerId?: string;
+}
+
+interface BankInstructions {
+  bankName: string;
+  accountTitle: string;
+  accountNumber: string;
+  iban?: string | null;
+  swiftCode?: string | null;
+  raastId?: string | null;
+  paymentReference: string;
+  narrativeInstructions: string;
+}
+
+interface CheckoutModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  item: CheckoutItem | null;
+  userWalletBalanceMinor?: number | null;
+  onSuccess?: (result: any) => void;
+}
+
+export function CheckoutModal({
+  isOpen,
+  onClose,
+  item,
+  userWalletBalanceMinor,
+  onSuccess,
+}: CheckoutModalProps) {
+  const [selectedMethod, setSelectedMethod] = useState<"WALLET" | "BANK_TRANSFER" | null>(null);
+  const [isInitializing, setIsInitializing] = useState(false);
+  const [initError, setInitError] = useState("");
+  const [order, setOrder] = useState<any>(null);
+
+  // Bank Transfer flow state
+  const [bankInstructions, setBankInstructions] = useState<BankInstructions | null>(null);
+  const [isCreatingAttempt, setIsCreatingAttempt] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [studentNotes, setStudentNotes] = useState("");
+  const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  const [uploadSuccess, setUploadSuccess] = useState(false);
+  const [copiedRef, setCopiedRef] = useState(false);
+
+  // Wallet flow state
+  const [isProcessingWallet, setIsProcessingWallet] = useState(false);
+  const [walletError, setWalletError] = useState("");
+  const [walletSuccess, setWalletSuccess] = useState(false);
+
+  // Reset state on open
+  useEffect(() => {
+    if (isOpen && item) {
+      setSelectedMethod(null);
+      setInitError("");
+      setOrder(null);
+      setBankInstructions(null);
+      setSelectedFile(null);
+      setStudentNotes("");
+      setUploadError("");
+      setUploadSuccess(false);
+      setWalletError("");
+      setWalletSuccess(false);
+      initializeOrder();
+    }
+  }, [isOpen, item]);
+
+  const initializeOrder = async () => {
+    if (!item) return;
+    try {
+      setIsInitializing(true);
+      setInitError("");
+
+      const res = await fetch("/api/checkout/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          purpose: item.purpose,
+          courseId: item.courseId,
+          courseSlug: item.courseSlug,
+          tierId: item.tierId,
+          offerId: item.offerId,
+          amountMinor: item.priceMinor,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setInitError(data.error || "Failed to initialize checkout.");
+        return;
+      }
+
+      setOrder(data.order);
+      if (data.order?.activeAttempt) {
+        if (data.order.activeAttempt.method === "BANK_TRANSFER") {
+          setSelectedMethod("BANK_TRANSFER");
+          if (data.order.activeAttempt.status === "UNDER_REVIEW") {
+            setUploadSuccess(true);
+          }
+        }
+      }
+    } catch {
+      setInitError("Network error. Please try again.");
+    } finally {
+      setIsInitializing(false);
+    }
+  };
+
+  const handleSelectBankTransfer = async () => {
+    setSelectedMethod("BANK_TRANSFER");
+    if (!order) return;
+
+    try {
+      setIsCreatingAttempt(true);
+      setUploadError("");
+
+      const res = await fetch("/api/checkout/create-attempt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: order.id,
+          method: "BANK_TRANSFER",
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setUploadError(data.error || "Failed to initiate bank transfer.");
+        return;
+      }
+
+      if (data.attempt?.instructions) {
+        setBankInstructions(data.attempt.instructions);
+      }
+      if (data.attempt?.status === "UNDER_REVIEW") {
+        setUploadSuccess(true);
+      }
+    } catch {
+      setUploadError("Failed to initiate bank transfer details.");
+    } finally {
+      setIsCreatingAttempt(false);
+    }
+  };
+
+  const handleWalletPayment = async () => {
+    if (!order) return;
+    try {
+      setIsProcessingWallet(true);
+      setWalletError("");
+
+      const res = await fetch("/api/checkout/create-attempt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: order.id,
+          method: "WALLET",
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setWalletError(data.error || "Wallet purchase failed.");
+        return;
+      }
+
+      setWalletSuccess(true);
+      if (onSuccess) {
+        onSuccess(data);
+      }
+      setTimeout(() => {
+        onClose();
+        window.location.reload();
+      }, 1200);
+    } catch {
+      setWalletError("Network error while processing wallet payment.");
+    } finally {
+      setIsProcessingWallet(false);
+    }
+  };
+
+  const handleUploadReceipt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!order || !selectedFile) {
+      setUploadError("Please select a valid payment proof receipt file.");
+      return;
+    }
+
+    try {
+      setIsUploadingReceipt(true);
+      setUploadError("");
+
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+      if (studentNotes) {
+        formData.append("notes", studentNotes);
+      }
+
+      const res = await fetch(`/api/orders/${order.id}/receipt`, {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setUploadError(data.error || "Failed to upload receipt.");
+        return;
+      }
+
+      setUploadSuccess(true);
+      if (onSuccess) {
+        onSuccess(data);
+      }
+    } catch {
+      setUploadError("Network error while uploading receipt.");
+    } finally {
+      setIsUploadingReceipt(false);
+    }
+  };
+
+  const copyReference = () => {
+    const textToCopy = bankInstructions?.paymentReference || order?.orderNumber;
+    if (textToCopy) {
+      navigator.clipboard.writeText(textToCopy);
+      setCopiedRef(true);
+      setTimeout(() => setCopiedRef(false), 2000);
+    }
+  };
+
+  if (!isOpen || !item) return null;
+
+  const currentPriceFormatted = order?.formattedPrice || item.formattedPrice || formatMoney({ amountMinor: item.priceMinor, currency: item.currency });
+  const hasSufficientWallet = typeof userWalletBalanceMinor === "number" && userWalletBalanceMinor >= (order?.amountMinor || item.priceMinor);
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="Complete Your Purchase" maxWidth="max-w-xl">
+      <div className="space-y-6 text-gray-100">
+        {/* Order Summary Header */}
+        <div className="rounded-xl border border-gray-800 bg-gray-900/60 p-4">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <span className="text-xs font-semibold tracking-wider text-purple-400 uppercase">
+                {item.purpose === "COURSE_PURCHASE" ? "Course Purchase" : "Membership Plan"}
+              </span>
+              <h3 className="text-lg font-bold text-white mt-0.5">{order?.productTitle || item.title}</h3>
+              {order?.orderNumber && (
+                <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-1 font-mono">
+                  <span>Order:</span>
+                  <span className="text-gray-200">{order.orderNumber}</span>
+                </div>
+              )}
+            </div>
+            <div className="text-right">
+              <span className="text-xs text-gray-400 block">Total Due</span>
+              <span className="text-xl font-extrabold text-white">{currentPriceFormatted}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Initialization Error */}
+        {initError && (
+          <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3.5 text-sm text-red-400 flex items-start gap-2.5">
+            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold">Unable to proceed</p>
+              <p className="text-xs mt-0.5">{initError}</p>
+            </div>
+          </div>
+        )}
+
+        {isInitializing && (
+          <div className="py-8 flex flex-col items-center justify-center text-gray-400 gap-3">
+            <RefreshCw className="w-6 h-6 animate-spin text-purple-400" />
+            <p className="text-sm">Preparing secure checkout quote...</p>
+          </div>
+        )}
+
+        {!isInitializing && !initError && (
+          <>
+            {/* Step 1: Payment Method Selection */}
+            {!selectedMethod && (
+              <div className="space-y-3">
+                <label className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                  Select Payment Method
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Option 1: Edclipse Wallet */}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMethod("WALLET")}
+                    className="flex flex-col items-start p-4 rounded-xl border border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-purple-500/50 transition-all text-left group"
+                  >
+                    <div className="w-10 h-10 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                      <Wallet className="w-5 h-5" />
+                    </div>
+                    <span className="font-semibold text-white text-sm">Edclipse Wallet</span>
+                    <span className="text-xs text-gray-400 mt-1">
+                      {typeof userWalletBalanceMinor === "number"
+                        ? `Balance: ${formatMoney({ amountMinor: userWalletBalanceMinor, currency: item.currency })}`
+                        : "Instant checkout from balance"}
+                    </span>
+                  </button>
+
+                  {/* Option 2: Bank Transfer */}
+                  <button
+                    type="button"
+                    onClick={handleSelectBankTransfer}
+                    className="flex flex-col items-start p-4 rounded-xl border border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-purple-500/50 transition-all text-left group"
+                  >
+                    <div className="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                      <Building2 className="w-5 h-5" />
+                    </div>
+                    <span className="font-semibold text-white text-sm">Bank Transfer</span>
+                    <span className="text-xs text-gray-400 mt-1">
+                      Direct Wire, Raast, or IBAN with receipt upload
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 2A: Wallet Checkout View */}
+            {selectedMethod === "WALLET" && (
+              <div className="space-y-4 rounded-xl border border-purple-500/20 bg-purple-950/10 p-5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-purple-300">
+                    <Wallet className="w-4 h-4 text-purple-400" />
+                    <span>Pay with Edclipse Wallet</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMethod(null)}
+                    className="text-xs text-gray-400 hover:text-gray-200 underline"
+                  >
+                    Change Method
+                  </button>
+                </div>
+
+                <div className="rounded-lg bg-gray-900/60 border border-gray-800 p-3.5 space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-gray-400">Current Balance:</span>
+                    <span className="font-semibold text-white">
+                      {typeof userWalletBalanceMinor === "number"
+                        ? formatMoney({ amountMinor: userWalletBalanceMinor, currency: item.currency })
+                        : "N/A"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-400">Order Total:</span>
+                    <span className="font-semibold text-white">{currentPriceFormatted}</span>
+                  </div>
+                </div>
+
+                {walletError && (
+                  <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{walletError}</span>
+                  </div>
+                )}
+
+                {walletSuccess ? (
+                  <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-4 text-center text-emerald-300 flex flex-col items-center gap-2">
+                    <CheckCircle2 className="w-8 h-8 text-emerald-400 animate-bounce" />
+                    <span className="font-bold">Purchase Successful!</span>
+                    <span className="text-xs text-emerald-400/80">Activating your access now...</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!hasSufficientWallet || isProcessingWallet}
+                    onClick={handleWalletPayment}
+                    className="w-full py-3 px-4 rounded-xl font-bold text-sm bg-purple-600 hover:bg-purple-500 text-white disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-600/20 transition-all flex items-center justify-center gap-2"
+                  >
+                    {isProcessingWallet ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>Processing Wallet Payment...</span>
+                      </>
+                    ) : hasSufficientWallet ? (
+                      <>
+                        <span>Confirm & Pay {currentPriceFormatted}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    ) : (
+                      <span>Insufficient Wallet Balance</span>
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Step 2B: Bank Transfer View */}
+            {selectedMethod === "BANK_TRANSFER" && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-emerald-400">
+                    <Building2 className="w-4 h-4" />
+                    <span>Direct Bank Transfer Instructions</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMethod(null)}
+                    className="text-xs text-gray-400 hover:text-gray-200 underline"
+                  >
+                    Change Method
+                  </button>
+                </div>
+
+                {isCreatingAttempt ? (
+                  <div className="py-6 flex items-center justify-center text-gray-400 gap-2">
+                    <RefreshCw className="w-5 h-5 animate-spin text-emerald-400" />
+                    <span className="text-xs">Fetching bank account details...</span>
+                  </div>
+                ) : bankInstructions ? (
+                  <>
+                    {/* Bank Details Card */}
+                    <div className="rounded-xl border border-emerald-500/20 bg-emerald-950/10 p-4 space-y-3 text-xs">
+                      <div className="grid grid-cols-2 gap-2 text-gray-300">
+                        <div>
+                          <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Bank Name</span>
+                          <span className="font-semibold text-white">{bankInstructions.bankName}</span>
+                        </div>
+                        <div>
+                          <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Account Title</span>
+                          <span className="font-semibold text-white">{bankInstructions.accountTitle}</span>
+                        </div>
+                        <div className="col-span-2">
+                          <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Account Number</span>
+                          <span className="font-mono font-bold text-emerald-300 text-sm select-all">
+                            {bankInstructions.accountNumber}
+                          </span>
+                        </div>
+                        {bankInstructions.iban && (
+                          <div className="col-span-2">
+                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">IBAN</span>
+                            <span className="font-mono text-gray-200 select-all">{bankInstructions.iban}</span>
+                          </div>
+                        )}
+                        {bankInstructions.raastId && (
+                          <div>
+                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Raast ID</span>
+                            <span className="font-mono text-emerald-300 select-all">{bankInstructions.raastId}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Authoritative Reference Card with Copy Button */}
+                      <div className="mt-3 pt-3 border-t border-emerald-500/20 flex items-center justify-between bg-gray-900/60 p-2.5 rounded-lg">
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-purple-400 block">
+                            Required Transfer Reference / Narration:
+                          </span>
+                          <span className="font-mono font-extrabold text-sm text-white">
+                            {bankInstructions.paymentReference}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={copyReference}
+                          className="py-1.5 px-3 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 text-purple-300 border border-purple-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all"
+                        >
+                          {copiedRef ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                              <span className="text-emerald-400">Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copy Ref</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Receipt Submission Form or Review Status */}
+                    {uploadSuccess ? (
+                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-5 text-center space-y-2">
+                        <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto animate-pulse" />
+                        <h4 className="font-bold text-white text-base">Receipt Submitted for Review</h4>
+                        <p className="text-xs text-gray-300 max-w-md mx-auto">
+                          Our staff verifies incoming bank transfers during operating hours. Once matched with our
+                          bank statement, your access will be activated automatically.
+                        </p>
+                        <div className="pt-2">
+                          <button
+                            type="button"
+                            onClick={onClose}
+                            className="py-2 px-5 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-semibold text-white transition-all"
+                          >
+                            Close
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <form onSubmit={handleUploadReceipt} className="space-y-3">
+                        <label className="text-xs font-semibold uppercase tracking-wider text-gray-400 block">
+                          Upload Proof of Payment (Receipt / Screenshot)
+                        </label>
+
+                        <div className="relative border-2 border-dashed border-gray-700 hover:border-purple-500/60 rounded-xl p-4 text-center cursor-pointer transition-colors bg-gray-900/30">
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,application/pdf"
+                            onChange={(e) => {
+                              if (e.target.files?.[0]) {
+                                setSelectedFile(e.target.files[0]);
+                                setUploadError("");
+                              }
+                            }}
+                            className="absolute inset-0 opacity-0 cursor-pointer"
+                          />
+                          <div className="flex flex-col items-center gap-1.5 pointer-events-none">
+                            <Upload className="w-6 h-6 text-purple-400" />
+                            {selectedFile ? (
+                              <span className="text-xs font-bold text-emerald-400 truncate max-w-xs">
+                                Selected: {selectedFile.name} ({(selectedFile.size / 1024).toFixed(1)} KB)
+                              </span>
+                            ) : (
+                              <>
+                                <span className="text-xs font-semibold text-gray-200">
+                                  Click or drag & drop transfer receipt
+                                </span>
+                                <span className="text-[10px] text-gray-500">
+                                  Supported: JPG, PNG, WEBP, PDF (Max 5 MB)
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <input
+                            type="text"
+                            placeholder="Optional: Bank sender name or transaction ID..."
+                            value={studentNotes}
+                            onChange={(e) => setStudentNotes(e.target.value)}
+                            className="w-full text-xs rounded-lg border border-gray-800 bg-gray-900/60 px-3 py-2 text-gray-200 placeholder-gray-500 focus:outline-none focus:border-purple-500/60"
+                          />
+                        </div>
+
+                        {uploadError && (
+                          <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-2.5 flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                            <span>{uploadError}</span>
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={!selectedFile || isUploadingReceipt}
+                          className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2"
+                        >
+                          {isUploadingReceipt ? (
+                            <>
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              <span>Uploading & Submitting Receipt...</span>
+                            </>
+                          ) : (
+                            <>
+                              <ShieldCheck className="w-4 h-4" />
+                              <span>Submit Receipt for Staff Verification</span>
+                            </>
+                          )}
+                        </button>
+                      </form>
+                    )}
+                  </>
+                ) : null}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}

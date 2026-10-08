@@ -95,3 +95,9 @@ class PaymentAdapterRegistry {
 }
 
 export const paymentAdapterRegistry = new PaymentAdapterRegistry();
+
+// Export and register built-in adapters
+import { manualBankTransferAdapter, ManualBankTransferAdapter } from "./manual-bank";
+paymentAdapterRegistry.register(manualBankTransferAdapter);
+
+export { manualBankTransferAdapter, ManualBankTransferAdapter };

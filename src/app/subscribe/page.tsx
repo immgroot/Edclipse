@@ -30,6 +30,7 @@ import { formatMoney } from "@/lib/payments/regional";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
 import { ConfirmModal } from "@/components/commerce/ConfirmModal";
+import { CheckoutModal } from "@/components/commerce/CheckoutModal";
 import { getTierPresentation } from "@/lib/tier-presentation";
 import { emitPlatformStateSync, usePlatformStateSync } from "@/lib/state-sync";
 
@@ -132,6 +133,7 @@ export default function SubscribePage() {
   // Purchasing states
   const [isPurchasingTier, setIsPurchasingTier] = useState<string | null>(null);
   const [confirmingTier, setConfirmingTier] = useState<MembershipTierOption | null>(null);
+  const [checkoutTier, setCheckoutTier] = useState<MembershipTierOption | null>(null);
   const [orderConfirmation, setOrderConfirmation] = useState<any | null>(null);
   const [copiedOrderId, setCopiedOrderId] = useState(false);
   const [actionNotice, setActionNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -252,6 +254,14 @@ export default function SubscribePage() {
     }
 
     setConfirmingTier(tier);
+  };
+
+  const handleOpenCheckout = (tier: MembershipTierOption) => {
+    if (!user) {
+      router.push(`/login?redirect=${encodeURIComponent("/subscribe")}`);
+      return;
+    }
+    setCheckoutTier(tier);
   };
 
   const handleCopyOrderId = (orderNum: string) => {
@@ -657,30 +667,44 @@ export default function SubscribePage() {
                               </button>
                             )
                           ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleSubscribeWithWallet(tier)}
-                              disabled={isSubmitting}
-                              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer ${
-                                canAfford
-                                  ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40"
-                                  : "bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-950/40"
-                              }`}
-                            >
-                              {isSubmitting ? (
-                                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                              ) : canAfford ? (
+                            <div className="space-y-2">
+                              {canAfford ? (
                                 <>
-                                  <Wallet className="w-3.5 h-3.5" />
-                                  <span>Quick Purchase with Balance ({tier.formattedPrice || formatMoney({ amountMinor: tier.priceMinor, currency: tier.currency })})</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSubscribeWithWallet(tier)}
+                                    disabled={isSubmitting}
+                                    className="w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40"
+                                  >
+                                    {isSubmitting ? (
+                                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    ) : (
+                                      <>
+                                        <Wallet className="w-3.5 h-3.5" />
+                                        <span>Quick Purchase with Balance ({tier.formattedPrice || formatMoney({ amountMinor: tier.priceMinor, currency: tier.currency })})</span>
+                                      </>
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenCheckout(tier)}
+                                    className="w-full py-1.5 px-3 text-[11px] text-zinc-400 hover:text-purple-300 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                                  >
+                                    <CreditCard className="w-3 h-3" />
+                                    <span>Or pay with Bank Transfer</span>
+                                  </button>
                                 </>
                               ) : (
-                                <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenCheckout(tier)}
+                                  className="w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-950/40"
+                                >
                                   <CreditCard className="w-3.5 h-3.5" />
-                                  <span>Top Up Wallet ({formatMoney({ amountMinor: Math.max(0, tier.priceMinor - walletBalanceMinor), currency: tier.currency })} needed)</span>
-                                </>
+                                  <span>Subscribe ({tier.formattedPrice || formatMoney({ amountMinor: tier.priceMinor, currency: tier.currency })})</span>
+                                </button>
                               )}
-                            </button>
+                            </div>
                           )}
                         </div>
                       </div>
@@ -976,6 +1000,30 @@ export default function SubscribePage() {
           isLoading={isPurchasingTier === confirmingTier.id}
         />
       )}
+
+      {/* Unified Multi-Rail Checkout Modal (Wallet & Bank Transfer) */}
+      <CheckoutModal
+        isOpen={Boolean(checkoutTier)}
+        onClose={() => setCheckoutTier(null)}
+        item={
+          checkoutTier
+            ? {
+                title: checkoutTier.name,
+                priceMinor: checkoutTier.priceMinor,
+                currency: checkoutTier.currency,
+                formattedPrice: checkoutTier.formattedPrice,
+                purpose: "SUBSCRIPTION_PURCHASE",
+                tierId: checkoutTier.id,
+              }
+            : null
+        }
+        userWalletBalanceMinor={walletBalanceMinor}
+        onSuccess={() => {
+          setCheckoutTier(null);
+          loadData();
+          emitPlatformStateSync("MEMBERSHIP_MUTATED");
+        }}
+      />
     </div>
   );
 }

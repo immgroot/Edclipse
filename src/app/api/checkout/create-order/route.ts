@@ -1,0 +1,329 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import {
+  requireActiveUser,
+  getUserCourseEntitlementStatus,
+} from "@/lib/auth-server";
+import { resolveItemPriceForRegion, formatMoney } from "@/lib/payments/regional";
+import { createOrder } from "@/lib/payments/order-service-5-0";
+import { OrderPurpose } from "@/lib/payments/types-5-0";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * POST /api/checkout/create-order
+ *
+ * Creates or retrieves a server-authoritative pending commercial Order.
+ * Enforces server-side price resolution, anti-stacking, duplicate entitlement blocks,
+ * and strict item eligibility checks.
+ */
+export async function POST(req: Request) {
+  try {
+    const { user, error } = await requireActiveUser();
+    if (error || !user) {
+      const status = error === "ACCOUNT_PENDING" ? 403 : 401;
+      return NextResponse.json({ error: error || "Unauthorized" }, { status });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const purpose: OrderPurpose = body.purpose;
+
+    if (!purpose || !["COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "WALLET_TOP_UP"].includes(purpose)) {
+      return NextResponse.json(
+        { error: "Invalid order purpose specified.", code: "INVALID_PURPOSE" },
+        { status: 400 }
+      );
+    }
+
+    // Fetch fresh user profile with pricing region
+    const userProfile = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { pricingRegion: true, walletCurrency: true },
+    });
+    const userRegion = userProfile?.pricingRegion || "GLOBAL";
+
+    let courseId: string | undefined;
+    let tierId: string | undefined;
+    let offerId: string | undefined;
+    let productTitleSnapshot: string | undefined;
+    let amountMinor = 0;
+    let currency = "USD";
+    let pricingRegion = userRegion;
+    let regionalRuleSnapshot: string | undefined;
+
+    const now = new Date();
+
+    // ------------------------------------------------------------------------
+    // 1. COURSE PURCHASE ELIGIBILITY & PRICING
+    // ------------------------------------------------------------------------
+    if (purpose === "COURSE_PURCHASE") {
+      const targetCourseIdentifier = body.courseId || body.courseSlug;
+      if (!targetCourseIdentifier) {
+        return NextResponse.json(
+          { error: "Course ID or slug is required for course purchases.", code: "MISSING_COURSE" },
+          { status: 400 }
+        );
+      }
+
+      const course = await prisma.course.findFirst({
+        where: {
+          OR: [{ id: targetCourseIdentifier }, { slug: targetCourseIdentifier }],
+        },
+      });
+
+      if (!course || course.status?.toUpperCase() !== "PUBLISHED") {
+        return NextResponse.json(
+          { error: "Course not found or is not currently available for purchase.", code: "COURSE_NOT_AVAILABLE" },
+          { status: 404 }
+        );
+      }
+
+      courseId = course.id;
+      productTitleSnapshot = course.title;
+
+      // Duplicate Entitlement Protection
+      const entitlement = await getUserCourseEntitlementStatus(user.id, course.id);
+      if (entitlement.hasActiveAccess) {
+        return NextResponse.json(
+          {
+            error: entitlement.message || "You already have active access to this course.",
+            code: "DUPLICATE_ENTITLEMENT_BLOCKED",
+            status: entitlement.status,
+          },
+          { status: 400 }
+        );
+      }
+
+      // Authoritative Price Resolution
+      const priceRes = resolveItemPriceForRegion({
+        pricingRegion: userRegion,
+        basePriceMinor: course.priceMinor,
+        baseCurrency: course.currency || "USD",
+        pricePKRMinor: course.pricePKRMinor,
+        priceINRMinor: course.priceINRMinor,
+      });
+
+      if (priceRes.effectivePriceMinor <= 0) {
+        return NextResponse.json(
+          { error: "This course is free. Please enroll using the free enrollment option.", code: "FREE_COURSE" },
+          { status: 400 }
+        );
+      }
+
+      amountMinor = priceRes.effectivePriceMinor;
+      currency = priceRes.effectiveCurrency;
+      regionalRuleSnapshot = priceRes.ruleApplied;
+    }
+
+    // ------------------------------------------------------------------------
+    // 2. SUBSCRIPTION PURCHASE ELIGIBILITY & PRICING
+    // ------------------------------------------------------------------------
+    else if (purpose === "SUBSCRIPTION_PURCHASE") {
+      // Strict Anti-Stacking Rule: Exactly ONE Active Subscription
+      const activeSub = await prisma.subscriptionPeriod.findFirst({
+        where: {
+          userId: user.id,
+          status: "ACTIVE",
+          expiresAt: { gt: now },
+        },
+      });
+
+      if (activeSub) {
+        return NextResponse.json(
+          {
+            error: "An active membership subscription already exists. Early renewal or plan stacking is not permitted.",
+            code: "ACTIVE_SUBSCRIPTION_EXISTS",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (body.tierId) {
+        const tier = await prisma.membershipTier.findUnique({
+          where: { id: body.tierId },
+        });
+
+        if (!tier || !tier.isActive) {
+          return NextResponse.json(
+            { error: "Membership plan not found or is currently inactive.", code: "TIER_NOT_AVAILABLE" },
+            { status: 404 }
+          );
+        }
+
+        tierId = tier.id;
+        productTitleSnapshot = tier.name;
+
+        const priceRes = resolveItemPriceForRegion({
+          pricingRegion: userRegion,
+          basePriceMinor: tier.priceMinor,
+          baseCurrency: tier.currency || "USD",
+          pricePKRMinor: tier.pricePKRMinor,
+          priceINRMinor: tier.priceINRMinor,
+        });
+
+        amountMinor = priceRes.effectivePriceMinor;
+        currency = priceRes.effectiveCurrency;
+        regionalRuleSnapshot = priceRes.ruleApplied;
+      } else if (body.offerId) {
+        const offer = await prisma.offer.findUnique({
+          where: { id: body.offerId },
+        });
+
+        if (!offer || offer.status !== "ACTIVE") {
+          return NextResponse.json(
+            { error: "Promotional offer not found or is inactive.", code: "OFFER_NOT_AVAILABLE" },
+            { status: 404 }
+          );
+        }
+
+        if (offer.startDate && now < offer.startDate) {
+          return NextResponse.json(
+            { error: "This promotion has not started yet.", code: "OFFER_NOT_STARTED" },
+            { status: 400 }
+          );
+        }
+        if (offer.endDate && now > offer.endDate) {
+          return NextResponse.json(
+            { error: "This promotion has expired.", code: "OFFER_EXPIRED" },
+            { status: 400 }
+          );
+        }
+
+        offerId = offer.id;
+        productTitleSnapshot = offer.name;
+
+        const priceRes = resolveItemPriceForRegion({
+          pricingRegion: userRegion,
+          basePriceMinor: offer.priceMinor,
+          baseCurrency: offer.currency || "USD",
+        });
+
+        amountMinor = priceRes.effectivePriceMinor;
+        currency = priceRes.effectiveCurrency;
+        regionalRuleSnapshot = priceRes.ruleApplied;
+      } else {
+        return NextResponse.json(
+          { error: "Either tierId or offerId is required for subscription purchase.", code: "MISSING_TIER_OR_OFFER" },
+          { status: 400 }
+        );
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // 3. WALLET TOP UP
+    // ------------------------------------------------------------------------
+    else if (purpose === "WALLET_TOP_UP") {
+      const effectiveCurrency =
+        userProfile?.walletCurrency ||
+        (userRegion === "PK" ? "PKR" : userRegion === "IN" ? "INR" : "USD");
+
+      let minMinor = 500;
+      let maxMinor = 100000;
+      if (effectiveCurrency === "PKR") {
+        minMinor = 50000;
+        maxMinor = 20000000;
+      } else if (effectiveCurrency === "INR") {
+        minMinor = 20000;
+        maxMinor = 10000000;
+      }
+
+      const inputAmountMinor = Number(body.amountMinor);
+      if (isNaN(inputAmountMinor) || inputAmountMinor < minMinor || inputAmountMinor > maxMinor) {
+        return NextResponse.json(
+          {
+            error: `Invalid top-up amount. Minimum is ${formatMoney({ amountMinor: minMinor, currency: effectiveCurrency })}, maximum is ${formatMoney({ amountMinor: maxMinor, currency: effectiveCurrency })}.`,
+            code: "INVALID_AMOUNT",
+          },
+          { status: 400 }
+        );
+      }
+
+      amountMinor = Math.floor(inputAmountMinor);
+      currency = effectiveCurrency;
+      productTitleSnapshot = "Wallet Top-Up";
+    }
+
+    // ------------------------------------------------------------------------
+    // 4. IDEMPOTENT ORDER LOOKUP (Return active pending order if not expired)
+    // ------------------------------------------------------------------------
+    const existingOrder = await prisma.order.findFirst({
+      where: {
+        userId: user.id,
+        purpose,
+        courseId: courseId || null,
+        tierId: tierId || null,
+        offerId: offerId || null,
+        status: { in: ["PENDING", "PROCESSING"] },
+        expiresAt: { gt: now },
+        amountMinor,
+        currency,
+      },
+      include: {
+        paymentAttempts: {
+          orderBy: { attemptNumber: "desc" },
+          take: 1,
+        },
+      },
+    });
+
+    if (existingOrder) {
+      return NextResponse.json({
+        success: true,
+        order: {
+          id: existingOrder.id,
+          orderNumber: existingOrder.orderNumber,
+          purpose: existingOrder.purpose,
+          status: existingOrder.status,
+          amountMinor: existingOrder.amountMinor,
+          currency: existingOrder.currency,
+          formattedPrice: formatMoney({ amountMinor: existingOrder.amountMinor, currency: existingOrder.currency }),
+          productTitle: existingOrder.productTitleSnapshot,
+          expiresAt: existingOrder.expiresAt,
+          activeAttempt: existingOrder.paymentAttempts[0] || null,
+        },
+        isExisting: true,
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // 5. CREATE AUTHORITATIVE ORDER
+    // ------------------------------------------------------------------------
+    // Order expires in 72 hours (4320 mins) to accommodate manual bank transfer processing
+    const order = await createOrder({
+      userId: user.id,
+      purpose,
+      courseId,
+      tierId,
+      offerId,
+      productTitleSnapshot,
+      amountMinor,
+      currency,
+      pricingRegion,
+      regionalRuleSnapshot,
+      expiresInMinutes: 4320,
+    });
+
+    return NextResponse.json({
+      success: true,
+      order: {
+        id: order.id,
+        orderNumber: order.orderNumber,
+        purpose: order.purpose,
+        status: order.status,
+        amountMinor: order.amountMinor,
+        currency: order.currency,
+        formattedPrice: formatMoney({ amountMinor: order.amountMinor, currency: order.currency }),
+        productTitle: order.productTitleSnapshot,
+        expiresAt: order.expiresAt,
+        activeAttempt: null,
+      },
+      isExisting: false,
+    });
+  } catch (err: any) {
+    console.error("[Checkout] Create order error:", err);
+    return NextResponse.json(
+      { error: err.message || "Failed to create checkout order.", code: "SERVER_ERROR" },
+      { status: 500 }
+    );
+  }
+}

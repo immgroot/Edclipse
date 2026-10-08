@@ -52,3 +52,6 @@ prune-remote-backups.sh
 geoip/
 data/*.mmdb
 
+# Private runtime file storage
+storage/
+
