@@ -199,6 +199,17 @@ export async function POST(req: Request) {
     // METHOD 2: EDCLIPSE WALLET
     // ------------------------------------------------------------------------
     else if (method === "WALLET") {
+      // Circular Funding Defense: A student cannot pay for a WALLET_TOP_UP order using their wallet balance
+      if (order.purpose === "WALLET_TOP_UP") {
+        return NextResponse.json(
+          {
+            error: "Circular payment forbidden: Cannot fund wallet using wallet balance.",
+            code: "CIRCULAR_WALLET_PAYMENT_FORBIDDEN",
+          },
+          { status: 400 }
+        );
+      }
+
       const wallet = await getUserWalletBalance(user.id);
       if (wallet.walletBalanceMinor < order.amountMinor) {
         return NextResponse.json(

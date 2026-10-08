@@ -28,6 +28,7 @@ import { Navbar } from "@/components/Navbar";
 import { formatMoney } from "@/lib/payments/regional";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
+import { CheckoutModal, CheckoutItem } from "@/components/commerce/CheckoutModal";
 
 interface PendingTopup {
   id: string;
@@ -96,6 +97,10 @@ export default function WalletPage() {
 
   // Cancellation State
   const [isCancelling, setIsCancelling] = useState(false);
+
+  // Unified Checkout Modal State
+  const [checkoutItem, setCheckoutItem] = useState<CheckoutItem | null>(null);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
   // Toast Notification state
   const [actionToast, setActionToast] = useState<{
@@ -235,6 +240,27 @@ export default function WalletPage() {
       setTopUpAmountUnits(parsed);
       setTopUpError("");
     }
+  };
+
+  const handleLaunchCheckoutTopUp = () => {
+    const amountMinor = Math.round(topUpAmountUnits * 100);
+    if (isNaN(amountMinor) || amountMinor < currentRegionalConfig.minMinor) {
+      setTopUpError(`Minimum top-up amount is ${currentRegionalConfig.minFormatted}.`);
+      return;
+    }
+    if (amountMinor > currentRegionalConfig.maxMinor) {
+      setTopUpError(`Maximum single top-up amount is ${currentRegionalConfig.maxFormatted}.`);
+      return;
+    }
+
+    setCheckoutItem({
+      title: `Wallet Balance Top-Up (${formatMoney({ amountMinor, currency: walletCurrency, showFree: false })})`,
+      priceMinor: amountMinor,
+      currency: walletCurrency,
+      purpose: "WALLET_TOP_UP",
+    });
+    setShowTopUpModal(false);
+    setIsCheckoutOpen(true);
   };
 
   const handleCreateTopUp = async () => {
@@ -913,47 +939,48 @@ export default function WalletPage() {
             )}
 
             <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
-              <span className="font-semibold text-zinc-300">How it works:</span>
+              <span className="font-semibold text-zinc-300">Fast & Multi-Rail Top-Up:</span>
               <p>
-                1. Submit request to generate your Order ID.
-                <br />
-                2. Transfer payment and open a Discord support ticket.
-                <br />
-                3. Admin verifies payment and credits your wallet.
+                Pay with Credit/Debit Card, Direct Bank Transfer, or Crypto. Your wallet balance is automatically credited upon payment confirmation.
               </p>
             </div>
 
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex flex-col gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setShowTopUpModal(false)}
-                className="flex-1 py-2.5 rounded-xl text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+                onClick={handleLaunchCheckoutTopUp}
+                className="w-full py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/30 cursor-pointer"
               >
-                Cancel
+                <span>
+                  Proceed to Payment (
+                  {formatMoney({
+                    amountMinor: Math.round(topUpAmountUnits * 100),
+                    currency: walletCurrency,
+                    showFree: false,
+                  })}
+                  )
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
-              <button
-                type="button"
-                onClick={handleCreateTopUp}
-                disabled={isSubmittingTopUp}
-                className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/30 cursor-pointer"
-              >
-                {isSubmittingTopUp ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Creating request...</span>
-                  </>
-                ) : (
-                  <span>
-                    Request Top-Up (
-                    {formatMoney({
-                      amountMinor: Math.round(topUpAmountUnits * 100),
-                      currency: walletCurrency,
-                      showFree: false,
-                    })}
-                    )
-                  </span>
-                )}
-              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowTopUpModal(false)}
+                  className="flex-1 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreateTopUp}
+                  disabled={isSubmittingTopUp}
+                  className="flex-1 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/80 border border-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Generate a manual ticketing order for Discord verification"
+                >
+                  {isSubmittingTopUp ? "Generating ticket..." : "Manual Ticket Fallback"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1033,6 +1060,18 @@ export default function WalletPage() {
           </div>
         </div>
       )}
+
+      {/* Unified Multi-Rail Checkout Modal */}
+      <CheckoutModal
+        isOpen={isCheckoutOpen}
+        onClose={() => setIsCheckoutOpen(false)}
+        item={checkoutItem}
+        userWalletBalanceMinor={walletBalanceMinor}
+        onSuccess={() => {
+          fetchWalletData();
+          showToast("success", "Wallet funding payment completed! Your balance has been updated.");
+        }}
+      />
     </div>
   );
 }
