@@ -80,6 +80,7 @@ model User {
   bookmarks              Bookmark[]
   enrollments            Enrollment[]
   payments               Payment[]
+  orders                 Order[]
   auditLogs              AuditLog[]
   verificationTokens     EmailVerificationToken[]
   accountActions         AccountAction[]
@@ -167,6 +168,7 @@ model Course {
   bookmarks          Bookmark[]
   enrollments        Enrollment[]
   payments           Payment[]
+  orders             Order[]
   courseTags         CourseTag[]
   accessRules        CourseAccessRule[]
   homepageRowCourses HomepageRowCourse[]
@@ -388,6 +390,10 @@ model Payment {
   walletTransactions    WalletTransaction[]
   walletEraId           String?
   walletEra             WalletEra?           @relation(fields: [walletEraId], references: [id], onDelete: SetNull)
+  orderId               String?
+  order                 Order?               @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  paymentAttemptId      String?
+  paymentAttempt        PaymentAttempt?      @relation(fields: [paymentAttemptId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([status])
@@ -395,6 +401,106 @@ model Payment {
   @@index([orderNumber])
   @@index([isBinned])
   @@index([walletEraId])
+  @@index([orderId])
+  @@index([paymentAttemptId])
+}
+
+model Order {
+  id                    String                @id @default(cuid())
+  orderNumber           String                @unique
+  userId                String
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose               String                // "COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "WALLET_TOP_UP"
+  status                String                @default("PENDING") // "PENDING", "PROCESSING", "PAID", "FULFILLED", "CANCELLED", "EXPIRED", "FAILED", "REFUNDED"
+  courseId              String?
+  course                Course?               @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  tierId                String?
+  tier                  MembershipTier?       @relation(fields: [tierId], references: [id], onDelete: SetNull)
+  offerId               String?
+  offer                 Offer?                @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  productTitleSnapshot  String?
+  amountMinor           Int                   // Authoritative FIAT order currency amount in integer minor units (USD cents, PKR paisa, INR paise). Never cryptocurrency units.
+  currency              String                @default("USD")
+  pricingRegion         String?               // "PK", "IN", "GLOBAL"
+  regionalRuleSnapshot  String?               // Snapshot description or JSON of applied regional rule
+  expiresAt             DateTime?
+  paidAt                DateTime?
+  fulfilledAt           DateTime?
+  cancelledAt           DateTime?
+  cancellationReason    String?
+  refundedAt            DateTime?
+  refundReason          String?
+  notes                 String?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  paymentAttempts       PaymentAttempt[]
+  payments              Payment[]
+  webhookEvents         PaymentWebhookEvent[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([purpose])
+  @@index([orderNumber])
+  @@index([createdAt])
+}
+
+model PaymentAttempt {
+  id                    String                @id @default(cuid())
+  orderId               String
+  order                 Order                 @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  attemptNumber         Int                   @default(1)
+  method                String                // "WALLET", "CARD", "TELEGRAM_STARS", "CRYPTO", "BANK_TRANSFER"
+  provider              String                // "EDCLIPSE_WALLET", "SAFEPAY", "NOWPAYMENTS", "TELEGRAM", "MANUAL_BANK_TRANSFER"
+  providerPaymentId     String?               // External gateway session, tracker, charge, or invoice ID
+  status                String                @default("PENDING") // "PENDING", "AWAITING_PAYMENT", "PROCESSING", "PAID", "FAILED", "EXPIRED", "CANCELLED", "UNDERPAID", "OVERPAID"
+  amountMinor           Int                   // Requested minor currency amount
+  currency              String                // Requested currency
+  paidAmountMinor       Int?                  // Actual confirmed paid amount (minor units)
+  paidCurrency          String?               // Actual confirmed paid currency
+  providerMetadata      String?               // Strictly sanitized JSON string (zero secrets/tokens/card data)
+  quoteExpiresAt        DateTime?
+  failureCode           String?
+  failureReason         String?
+  paidAt                DateTime?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  webhookEvents         PaymentWebhookEvent[]
+  legacyPayments        Payment[]
+
+  @@unique([orderId, attemptNumber])
+  @@unique([provider, providerPaymentId])
+  @@index([orderId])
+  @@index([providerPaymentId])
+  @@index([status])
+  @@index([method, provider])
+  @@index([createdAt])
+}
+
+model PaymentWebhookEvent {
+  id                    String                @id @default(cuid())
+  provider              String                // e.g. "SAFEPAY", "NOWPAYMENTS", "TELEGRAM", "MANUAL_BANK_TRANSFER"
+  eventId               String                // Unique event ID from provider or deterministic deduplication ID
+  eventType             String                // e.g. "payment.succeeded", "invoice.confirmed"
+  status                String                @default("RECEIVED") // "RECEIVED", "PROCESSED", "IGNORED", "FAILED"
+  orderId               String?
+  order                 Order?                @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  paymentAttemptId      String?
+  paymentAttempt        PaymentAttempt?       @relation(fields: [paymentAttemptId], references: [id], onDelete: SetNull)
+  sanitizedPayload      String                // Redacted operational payload (JSON) - NEVER stores authorization/secrets/PAN
+  attempts              Int                   @default(0)
+  processedAt           DateTime?
+  failureReason         String?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  @@unique([provider, eventId])
+  @@index([provider])
+  @@index([status])
+  @@index([orderId])
+  @@index([paymentAttemptId])
+  @@index([createdAt])
 }
 
 model WalletTransaction {
@@ -513,6 +619,7 @@ model MembershipTier {
 
   subscriptions       SubscriptionPeriod[]
   payments            Payment[]
+  orders              Order[]
   courseAccessRules   CourseAccessRule[]
 
   @@index([slug])
@@ -564,6 +671,7 @@ model Offer {
 
   subscriptions       SubscriptionPeriod[]
   payments            Payment[]
+  orders              Order[]
 
   @@index([status])
   @@index([eligibility])

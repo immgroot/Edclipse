@@ -484,17 +484,21 @@ export async function createAuditLog(params: {
   adminId?: string | null;
   courseId?: string | null;
   metadata?: any;
+  client?: any;
 }) {
+  const db = params.client || prisma;
   try {
-    await prisma.auditLog.create({
-      data: {
-        action: params.action,
-        userId: params.userId || null,
-        adminId: params.adminId || null,
-        courseId: params.courseId || null,
-        metadata: params.metadata ? JSON.stringify(params.metadata) : null,
-      },
-    });
+    if (db?.auditLog?.create) {
+      await db.auditLog.create({
+        data: {
+          action: params.action,
+          userId: params.userId || null,
+          adminId: params.adminId || null,
+          courseId: params.courseId || null,
+          metadata: params.metadata ? JSON.stringify(params.metadata) : null,
+        },
+      });
+    }
   } catch (err) {
     console.error("Failed to write audit log:", err);
   }

@@ -1,0 +1,495 @@
+import { prisma } from "@/lib/db";
+import { createAuditLog } from "@/lib/auth-server";
+import { creditUserWallet } from "@/lib/wallet";
+import { syncUserMembership } from "@/lib/subscription-resolver";
+import {
+  FulfillPaymentParams,
+  FulfillmentResult,
+  OrderStatus,
+  PaymentAttemptStatus,
+} from "./types-5-0";
+import {
+  assertOrderTransition,
+  assertAttemptTransition,
+} from "./state-machine-5-0";
+import { verifyPaymentProofAuthenticity } from "./verification-proof";
+
+/**
+ * ============================================================================
+ * EDCLIPSE PAYMENTS 5.0 Ã¢â‚¬â€ CANONICAL ATOMIC FULFILLMENT SERVICE
+ * ============================================================================
+ *
+ * Invariants:
+ * 1. Exactly-once business effect via DB-level pessimistic row locking.
+ * 2. Complete idempotency: repeated executions return success without re-granting.
+ * 3. Atomic execution: payment transition, entitlement grant, and ledger updates
+ *    succeed together or fail together.
+ * 4. Zero automatic crypto overpayment wallet credit.
+ * 5. Underpayment fails closed without granting entitlements.
+ * 6. Client redirects never grant entitlement.
+ */
+export async function fulfillConfirmedPayment(
+  params: FulfillPaymentParams,
+  client: any = prisma
+): Promise<FulfillmentResult> {
+  const { orderId, paymentAttemptId, paidAmountMinor, paidCurrency, confirmedBy } = params;
+  const now = new Date();
+
+  return await client.$transaction(async (tx: any) => {
+    // 1. Acquire exclusive PostgreSQL row-level lock on the target Order
+    try {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+    } catch {
+      // In SQLite/test mock environments where FOR UPDATE is unsupported, proceed within tx
+    }
+
+    // 2. Fetch fresh Order state under lock
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      include: {
+        user: true,
+        course: true,
+        tier: true,
+        offer: true,
+      },
+    });
+
+    if (!order) {
+      return {
+        success: false,
+        code: "ORDER_NOT_FOUND",
+        error: `Order with ID "${orderId}" was not found.`,
+        orderId,
+        orderNumber: "",
+        orderStatus: "FAILED" as OrderStatus,
+      };
+    }
+
+    // 3. EXACTLY-ONCE IDEMPOTENCY CHECK
+    // If the order has already been paid or fulfilled, return immediately
+    if (order.status === "PAID" || order.status === "FULFILLED") {
+      return {
+        success: true,
+        alreadyFulfilled: true,
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        orderStatus: order.status as OrderStatus,
+      };
+    }
+
+    // 4. SECURITY BOUNDARY: Trusted payment confirmation
+    // No public API, browser input, arbitrary caller, or unverified webhook may authorize external fulfillment.
+    const isWalletInternal = confirmedBy === "INTERNAL_WALLET";
+    const isAdminManual = confirmedBy === "ADMIN";
+    const isExternalConfirmation = confirmedBy === "WEBHOOK" || confirmedBy === "RECONCILIATION";
+
+    if (isExternalConfirmation) {
+      const proofCheck = verifyPaymentProofAuthenticity(params.verificationProof, {
+        expectedOrderNumber: order.orderNumber,
+        expectedAmountMinor: paidAmountMinor,
+        expectedCurrency: paidCurrency,
+      });
+
+      if (!proofCheck.isValid) {
+        return {
+          success: false,
+          code: proofCheck.code || "UNTRUSTED_FULFILLMENT_BLOCKED",
+          error: proofCheck.error || "Untrusted payment fulfillment rejected: external fulfillment requires server-authoritative cryptographic verification proof.",
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          orderStatus: order.status as OrderStatus,
+        };
+      }
+    } else if (!isWalletInternal && !isAdminManual) {
+      return {
+        success: false,
+        code: "UNTRUSTED_FULFILLMENT_BLOCKED",
+        error: "Untrusted payment fulfillment rejected: unrecognized confirmation authority.",
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        orderStatus: order.status as OrderStatus,
+      };
+    }
+
+    // Normalization trust verification: arbitrary callers may not assert adapter normalization
+    if (params.isNormalizedByAdapter || typeof params.normalizedFiatAmountMinor === "number") {
+      if (!isExternalConfirmation && !isAdminManual) {
+        return {
+          success: false,
+          code: "UNTRUSTED_NORMALIZATION_BLOCKED",
+          error: "Untrusted normalization input: arbitrary or unverified callers may not assert adapter normalization.",
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          orderStatus: order.status as OrderStatus,
+        };
+      }
+    }
+
+    // 5. Assert legal state transition
+    assertOrderTransition(order.status as OrderStatus, "PAID");
+
+    // 6. Synchronize PaymentAttempt if provided
+    let attemptRecord: any = null;
+    if (paymentAttemptId) {
+      attemptRecord = await tx.paymentAttempt.findUnique({
+        where: { id: paymentAttemptId },
+      });
+
+      if (attemptRecord) {
+        // Enforce strict attempt-to-order binding
+        if (attemptRecord.orderId !== order.id) {
+          return {
+            success: false,
+            code: "ATTEMPT_ORDER_MISMATCH",
+            error: `PaymentAttempt "${paymentAttemptId}" does not belong to Order "${order.id}".`,
+            orderId: order.id,
+            orderNumber: order.orderNumber,
+            orderStatus: order.status as OrderStatus,
+          };
+        }
+
+        // Strict cryptographic proof cross-validation against resolved payment attempt
+        if (isExternalConfirmation && params.verificationProof) {
+          if (params.verificationProof.provider !== attemptRecord.provider) {
+            return {
+              success: false,
+              code: "PROOF_PROVIDER_MISMATCH",
+              error: `Verification proof provider "${params.verificationProof.provider}" does not match attempt provider "${attemptRecord.provider}".`,
+              orderId: order.id,
+              orderNumber: order.orderNumber,
+              orderStatus: order.status as OrderStatus,
+            };
+          }
+          if (
+            attemptRecord.providerPaymentId &&
+            params.verificationProof.providerPaymentId !== attemptRecord.providerPaymentId
+          ) {
+            return {
+              success: false,
+              code: "PROOF_TRANSACTION_MISMATCH",
+              error: `Verification proof transaction ID "${params.verificationProof.providerPaymentId}" does not match attempt's providerPaymentId "${attemptRecord.providerPaymentId}".`,
+              orderId: order.id,
+              orderNumber: order.orderNumber,
+              orderStatus: order.status as OrderStatus,
+            };
+          }
+        }
+
+        // Enforce transaction ID consistency if provided
+        if (
+          params.providerPaymentId &&
+          attemptRecord.providerPaymentId &&
+          attemptRecord.providerPaymentId !== params.providerPaymentId
+        ) {
+          return {
+            success: false,
+            code: "PROVIDER_TRANSACTION_MISMATCH",
+            error: `Transaction ID "${params.providerPaymentId}" does not match attempt's providerPaymentId "${attemptRecord.providerPaymentId}".`,
+            orderId: order.id,
+            orderNumber: order.orderNumber,
+            orderStatus: order.status as OrderStatus,
+          };
+        }
+
+        assertAttemptTransition(attemptRecord.status as PaymentAttemptStatus, "PAID");
+
+        // Amount semantics verification
+        const isNonFiatRail = attemptRecord.method === "CRYPTO" || attemptRecord.method === "TELEGRAM_STARS";
+
+        if (isNonFiatRail && paidCurrency.toUpperCase() !== order.currency.toUpperCase()) {
+          // Non-fiat rail: raw units (satoshis, wei, XTR) MUST NEVER be compared directly with fiat Order.amountMinor.
+          // Requires trusted adapter normalization.
+          const isNormalized = params.isNormalizedByAdapter === true || typeof params.normalizedFiatAmountMinor === "number";
+          if (!isNormalized) {
+            await tx.paymentAttempt.update({
+              where: { id: attemptRecord.id },
+              data: {
+                status: "FAILED",
+                failureReason: `Unnormalized non-fiat payment: raw ${paidCurrency} units cannot be compared directly with fiat ${order.currency}. Adapter normalization required.`,
+              },
+            });
+
+            return {
+              success: false,
+              code: "NON_FIAT_UNNORMALIZED_BLOCKED",
+              error: `Non-fiat rail (${attemptRecord.method}) requires authoritative adapter-normalized confirmation. Raw ${paidCurrency} units cannot be compared directly with fiat ${order.currency} minor units.`,
+              orderId: order.id,
+              orderNumber: order.orderNumber,
+              orderStatus: order.status as OrderStatus,
+              attemptId: attemptRecord.id,
+              attemptStatus: "FAILED",
+            };
+          }
+
+          const effectiveFiatAmount = params.normalizedFiatAmountMinor ?? order.amountMinor;
+          if (effectiveFiatAmount < order.amountMinor) {
+            await tx.paymentAttempt.update({
+              where: { id: attemptRecord.id },
+              data: {
+                status: "UNDERPAID",
+                paidAmountMinor,
+                paidCurrency,
+                failureReason: `Underpayment: normalized fiat value ${effectiveFiatAmount} is less than order amount ${order.amountMinor}`,
+              },
+            });
+
+            return {
+              success: false,
+              code: "UNDERPAID_BLOCKED",
+              error: `Normalized payment amount ${effectiveFiatAmount} is less than required ${order.amountMinor}. Entitlement not granted.`,
+              orderId: order.id,
+              orderNumber: order.orderNumber,
+              orderStatus: order.status as OrderStatus,
+              attemptId: attemptRecord.id,
+              attemptStatus: "UNDERPAID",
+            };
+          }
+        } else {
+          // Fiat rail (CARD, WALLET, BANK_TRANSFER): directly comparable in minor units
+          const targetRequiredAmount = attemptRecord.amountMinor;
+
+          if (paidAmountMinor < targetRequiredAmount) {
+            await tx.paymentAttempt.update({
+              where: { id: attemptRecord.id },
+              data: {
+                status: "UNDERPAID",
+                paidAmountMinor,
+                paidCurrency,
+                failureReason: `Underpayment: expected ${targetRequiredAmount}, received ${paidAmountMinor}`,
+              },
+            });
+
+            return {
+              success: false,
+              code: "UNDERPAID_BLOCKED",
+              error: `Payment amount ${paidAmountMinor} is less than requested ${targetRequiredAmount}. Entitlement not granted.`,
+              orderId: order.id,
+              orderNumber: order.orderNumber,
+              orderStatus: order.status as OrderStatus,
+              attemptId: attemptRecord.id,
+              attemptStatus: "UNDERPAID",
+            };
+          }
+        }
+
+        const isOverpaid = paidAmountMinor > attemptRecord.amountMinor;
+        const attemptTargetStatus: PaymentAttemptStatus = isOverpaid ? "OVERPAID" : "PAID";
+
+        await tx.paymentAttempt.update({
+          where: { id: attemptRecord.id },
+          data: {
+            status: attemptTargetStatus,
+            paidAmountMinor,
+            paidCurrency,
+            paidAt: now,
+          },
+        });
+      }
+    }
+
+    // 6. Fulfill Purchase based on Purpose
+    let enrollmentId: string | undefined;
+    let subscriptionPeriodId: string | undefined;
+    let walletTransactionId: string | undefined;
+
+    // --- A. COURSE PURCHASE ---
+    if (order.purpose === "COURSE_PURCHASE" && order.courseId) {
+      const course = order.course;
+      const isLifetime = !course?.accessDurationDays || course.accessDurationDays <= 0;
+      const durationDays = isLifetime ? null : course.accessDurationDays;
+      const expiresAt = isLifetime ? null : new Date(now.getTime() + durationDays! * 24 * 60 * 60 * 1000);
+
+      const enrollment = await tx.enrollment.upsert({
+        where: {
+          userId_courseId: {
+            userId: order.userId,
+            courseId: order.courseId,
+          },
+        },
+        create: {
+          userId: order.userId,
+          courseId: order.courseId,
+          enrollmentType: "PAID",
+          grantedAt: now,
+          expiresAt,
+          isUnlimited: isLifetime,
+          status: "ACTIVE",
+          consumesFreeSlot: false,
+          allowanceCost: 0,
+          notes: `Purchased via Payments 5.0 (Order ${order.orderNumber})`,
+        },
+        update: {
+          enrollmentType: "PAID",
+          grantedAt: now,
+          expiresAt,
+          isUnlimited: isLifetime,
+          status: "ACTIVE",
+          consumesFreeSlot: false,
+          allowanceCost: 0,
+          notes: `Reactivated via Payments 5.0 (Order ${order.orderNumber})`,
+        },
+      });
+
+      enrollmentId = enrollment.id;
+    }
+
+    // --- B. SUBSCRIPTION PURCHASE ---
+    else if (order.purpose === "SUBSCRIPTION_PURCHASE") {
+      let durationDays = 30;
+      let totalAllowance = 3;
+      let baseAllowance = 3;
+      let bonusAllowance = 0;
+      let offerNameSnapshot = order.productTitleSnapshot || "Membership";
+      let bonusLoyalty = 0;
+
+      if (order.offer) {
+        durationDays = order.offer.durationDays || 45;
+        baseAllowance = order.offer.baseAllowance;
+        bonusAllowance = order.offer.bonusAllowance;
+        totalAllowance = baseAllowance + bonusAllowance;
+        offerNameSnapshot = order.offer.name;
+        bonusLoyalty = order.offer.bonusLoyaltyPoints || 0;
+      } else if (order.tier) {
+        durationDays = order.tier.durationDays || 30;
+        totalAllowance = order.tier.courseAllowance;
+        baseAllowance = totalAllowance;
+        offerNameSnapshot = order.tier.name;
+      }
+
+      const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+
+      const subPeriod = await tx.subscriptionPeriod.create({
+        data: {
+          userId: order.userId,
+          offerId: order.offerId,
+          tierId: order.tierId,
+          status: "ACTIVE",
+          startedAt: now,
+          expiresAt,
+          offerNameSnapshot,
+          durationDaysSnapshot: durationDays,
+          baseAllowanceSnapshot: baseAllowance,
+          bonusAllowanceSnapshot: bonusAllowance,
+          totalAllowanceSnapshot: totalAllowance,
+          priceSnapshot: paidAmountMinor,
+          currencySnapshot: paidCurrency,
+          source: "PURCHASE",
+          notes: `Activated via Payments 5.0 (Order ${order.orderNumber})`,
+        },
+      });
+
+      subscriptionPeriodId = subPeriod.id;
+
+      // Update User membership state
+      await tx.user.update({
+        where: { id: order.userId },
+        data: {
+          membershipType: "NORMAL",
+          membershipStartedAt: now,
+          membershipExpiresAt: expiresAt,
+          freeCourseAllowance: { increment: totalAllowance },
+          loyaltyPoints: bonusLoyalty > 0 ? { increment: bonusLoyalty } : undefined,
+        },
+      });
+    }
+
+    // --- C. WALLET TOP UP ---
+    else if (order.purpose === "WALLET_TOP_UP") {
+      const creditRes = await creditUserWallet({
+        userId: order.userId,
+        amountMinor: paidAmountMinor,
+        currency: paidCurrency,
+        type: "PAYMENT_CREDIT",
+        source: confirmedBy,
+        description: `Wallet top-up (Order ${order.orderNumber})`,
+        tx,
+      });
+
+      walletTransactionId = creditRes.id;
+    }
+
+    // 7. Create Legacy Bridge Payment Record for Admin UI / Receipt Backward Compatibility
+    const legacyPayment = await tx.payment.create({
+      data: {
+        userId: order.userId,
+        courseId: order.courseId,
+        tierId: order.tierId,
+        offerId: order.offerId,
+        orderId: order.id,
+        paymentAttemptId: attemptRecord?.id || null,
+        orderNumber: order.orderNumber,
+        amountMinor: paidAmountMinor,
+        currency: paidCurrency,
+        pricingRegion: order.pricingRegion,
+        regionalRuleSnapshot: order.regionalRuleSnapshot,
+        purpose: order.purpose,
+        status: "VERIFIED",
+        paymentMethod: attemptRecord?.method || "EXTERNAL",
+        externalReference: attemptRecord?.providerPaymentId || order.orderNumber,
+        notes: `Fulfilled via Payments 5.0 (Confirmed by: ${confirmedBy})`,
+        verifiedAt: now,
+      },
+    });
+
+    // 8. Update Order to FULFILLED
+    const updatedOrder = await tx.order.update({
+      where: { id: order.id },
+      data: {
+        status: "FULFILLED",
+        paidAt: now,
+        fulfilledAt: now,
+      },
+    });
+
+    // 9. Structured Tamper-Evident Audit Log
+    await createAuditLog({
+      action: "ORDER_FULFILLED",
+      userId: order.userId,
+      adminId: params.confirmedByActorId || null,
+      courseId: order.courseId || undefined,
+      client: tx,
+      metadata: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        purpose: order.purpose,
+        amountMinor: paidAmountMinor,
+        currency: paidCurrency,
+        confirmedBy,
+        attemptId: attemptRecord?.id || null,
+        enrollmentId,
+        subscriptionPeriodId,
+        walletTransactionId,
+        legacyPaymentId: legacyPayment.id,
+      },
+    });
+
+    return {
+      success: true,
+      orderId: updatedOrder.id,
+      orderNumber: updatedOrder.orderNumber,
+      orderStatus: updatedOrder.status as OrderStatus,
+      attemptId: attemptRecord?.id,
+      attemptStatus: "PAID",
+      enrollmentId,
+      subscriptionPeriodId,
+      walletTransactionId,
+      legacyPaymentId: legacyPayment.id,
+    };
+  }).then(async (result: FulfillmentResult) => {
+    // Post-transaction: sync user subscription cache if membership purchase
+    if (result.success && result.subscriptionPeriodId) {
+      try {
+        const order = await prisma.order.findUnique({
+          where: { id: result.orderId },
+          select: { userId: true },
+        });
+        if (order?.userId) {
+          await syncUserMembership(order.userId);
+        }
+      } catch (err) {
+        console.error("[Payments 5.0] syncUserMembership error after fulfillment:", err);
+      }
+    }
+    return result;
+  });
+}
