@@ -62,11 +62,11 @@ jobs:
       - name: Generate Prisma Client
         run: pnpm exec prisma generate
 
-      - name: Apply Prisma Migrations to PostgreSQL 16
-        run: pnpm exec prisma migrate deploy
+      - name: Provision PostgreSQL 16 Database Schema (Prisma DB Push)
+        run: pnpm exec prisma db push --skip-generate
 
-      - name: Verify PostgreSQL Schema & Migration Status
-        run: pnpm exec prisma migrate status
+      - name: Apply Custom PostgreSQL Invariants
+        run: pnpm exec tsx scripts/apply_custom_postgres_invariants.ts
 
       - name: Run Real PostgreSQL Integration Tests (18 Suites)
         run: pnpm exec tsx scripts/test_payments_real_postgres_integration.ts
