@@ -10,7 +10,8 @@ import { nowpaymentsAdapter } from "@/lib/payments/adapters/nowpayments";
 import { isBankTransferOperational } from "@/lib/payments/bank-config";
 import { isSafepayOperational, getSafepayConfig } from "@/lib/payments/safepay-config";
 import { isNowPaymentsOperational } from "@/lib/payments/nowpayments-config";
-import { PaymentMethod, PaymentProvider } from "@/lib/payments/types-5-0";
+import { PaymentMethod, PaymentProvider, OrderStatus } from "@/lib/payments/types-5-0";
+import { assertOrderTransition } from "@/lib/payments/state-machine-5-0";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,16 @@ export async function POST(req: Request) {
 
     // Terminal State Checks
     if (["PAID", "FULFILLED"].includes(order.status)) {
+      if (method === "WALLET") {
+        return NextResponse.json({
+          success: true,
+          fulfilled: true,
+          alreadyFulfilled: true,
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          orderStatus: order.status,
+        });
+      }
       return NextResponse.json(
         { error: "Order has already been fulfilled.", code: "ORDER_ALREADY_FULFILLED" },
         { status: 400 }
@@ -211,6 +222,21 @@ export async function POST(req: Request) {
       }
 
       const wallet = await getUserWalletBalance(user.id);
+      const userCurrency = (wallet.currency || "USD").toUpperCase();
+      const targetCurrency = order.currency.toUpperCase();
+
+      if (wallet.walletBalanceMinor > 0 && userCurrency !== targetCurrency) {
+        return NextResponse.json(
+          {
+            error: `Wallet currency mismatch: wallet balance is in ${userCurrency}, but this purchase is priced in ${targetCurrency}. Incompatible currency cannot be used for checkout.`,
+            code: "WALLET_CURRENCY_MISMATCH",
+            userCurrency,
+            orderCurrency: targetCurrency,
+          },
+          { status: 400 }
+        );
+      }
+
       if (wallet.walletBalanceMinor < order.amountMinor) {
         return NextResponse.json(
           {
@@ -224,65 +250,205 @@ export async function POST(req: Request) {
         );
       }
 
-      // Create Payment Attempt for Wallet
-      const attempt = await createPaymentAttempt({
-        orderId: order.id,
-        method: "WALLET",
-        provider: "EDCLIPSE_WALLET",
-        amountMinor: order.amountMinor,
-        currency: order.currency,
-        providerPaymentId: `WLT-${order.orderNumber}`,
-      });
+      try {
+        const transactionResult = await prisma.$transaction(async (tx) => {
+          // Exclusive row-level locks on Order and User to serialize concurrent checkout requests
+          try {
+            await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
+            await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+          } catch (lockErr: any) {
+            const msg = String(lockErr?.message || "");
+            const isUnsupportedDialect =
+              msg.includes("syntax error") ||
+              msg.includes("near \"FOR\": syntax error") ||
+              msg.includes("sqlite") ||
+              msg.includes("SQLite") ||
+              msg.includes("not supported");
+            if (!isUnsupportedDialect) {
+              throw lockErr;
+            }
+          }
 
-      // Atomic Wallet Debit & Order Fulfillment
-      const fulfillmentResult = await prisma.$transaction(async (tx) => {
-        // Exclusive lock on User row (fallback if unsupported in SQLite)
-        try {
-          await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
-        } catch {}
+          // Fresh order state inspection under lock
+          const freshOrder = await tx.order.findUnique({
+            where: { id: order.id },
+            include: {
+              paymentAttempts: {
+                orderBy: { attemptNumber: "desc" },
+              },
+            },
+          });
 
-        // Debit wallet with authoritative ledger record, era binding, and cross-currency checks
-        await debitUserWallet({
-          userId: user.id,
-          amountMinor: order.amountMinor,
-          currency: order.currency,
-          expectedCurrency: order.currency,
-          type: order.purpose,
-          source: "STUDENT_CHECKOUT",
-          description: `Payment for ${order.productTitleSnapshot || order.orderNumber}`,
-          referenceId: order.orderNumber,
-          tx,
+          if (!freshOrder) {
+            return {
+              status: 404,
+              body: { error: "Order not found.", code: "ORDER_NOT_FOUND" },
+            };
+          }
+
+          // Exact-once idempotency: if already paid or fulfilled by concurrent/prior execution
+          if (["PAID", "FULFILLED"].includes(freshOrder.status)) {
+            return {
+              status: 200,
+              body: {
+                success: true,
+                fulfilled: true,
+                alreadyFulfilled: true,
+                orderId: freshOrder.id,
+                orderNumber: freshOrder.orderNumber,
+                orderStatus: freshOrder.status,
+              },
+            };
+          }
+
+          if (["CANCELLED", "EXPIRED", "REFUNDED"].includes(freshOrder.status)) {
+            return {
+              status: 400,
+              body: {
+                error: `Cannot pay for order in "${freshOrder.status}" status.`,
+                code: "ORDER_NOT_PAYABLE",
+              },
+            };
+          }
+
+          const now = new Date();
+          if (freshOrder.expiresAt && freshOrder.expiresAt < now) {
+            await tx.order.update({
+              where: { id: freshOrder.id },
+              data: { status: "EXPIRED" },
+            });
+            return {
+              status: 400,
+              body: {
+                error: "This checkout order has expired. Please create a new order.",
+                code: "ORDER_EXPIRED",
+              },
+            };
+          }
+
+          // Fresh wallet balance under lock with strict currency verification
+          const freshUser = await tx.user.findUnique({
+            where: { id: user.id },
+            select: { walletBalanceMinor: true, walletCurrency: true, pricingRegion: true },
+          });
+
+          const userCurrency =
+            freshUser?.walletCurrency ||
+            (freshUser?.pricingRegion === "PK" ? "PKR" : freshUser?.pricingRegion === "IN" ? "INR" : "USD");
+          const targetCurrency = freshOrder.currency.toUpperCase();
+
+          if (freshUser && freshUser.walletBalanceMinor > 0 && userCurrency !== targetCurrency) {
+            return {
+              status: 400,
+              body: {
+                error: `Wallet currency mismatch: wallet balance is in ${userCurrency}, but order is priced in ${targetCurrency}.`,
+                code: "WALLET_CURRENCY_MISMATCH",
+              },
+            };
+          }
+
+          if (!freshUser || freshUser.walletBalanceMinor < freshOrder.amountMinor) {
+            return {
+              status: 400,
+              body: {
+                error: "Insufficient wallet balance to complete this purchase.",
+                code: "INSUFFICIENT_FUNDS",
+                requiredMinor: freshOrder.amountMinor,
+                currentBalanceMinor: freshUser?.walletBalanceMinor || 0,
+                currency: freshOrder.currency,
+              },
+            };
+          }
+
+          // Payment attempt reuse or allocation under lock
+          let attempt = freshOrder.paymentAttempts.find(
+            (a) => a.provider === "EDCLIPSE_WALLET" && ["PENDING", "PROCESSING"].includes(a.status)
+          );
+
+          if (!attempt) {
+            const lastAttempt = freshOrder.paymentAttempts[0];
+            const attemptNumber = (lastAttempt?.attemptNumber || 0) + 1;
+            const providerPaymentId =
+              attemptNumber === 1
+                ? `WLT-${freshOrder.orderNumber}`
+                : `WLT-${freshOrder.orderNumber}-${attemptNumber}`;
+
+            attempt = await tx.paymentAttempt.create({
+              data: {
+                orderId: freshOrder.id,
+                attemptNumber,
+                method: "WALLET",
+                provider: "EDCLIPSE_WALLET",
+                providerPaymentId,
+                status: "PENDING",
+                amountMinor: freshOrder.amountMinor,
+                currency: freshOrder.currency,
+              },
+            });
+          }
+
+          // Advance Order status to PROCESSING if it was PENDING
+          if (freshOrder.status === "PENDING") {
+            assertOrderTransition(freshOrder.status as OrderStatus, "PROCESSING");
+            await tx.order.update({
+              where: { id: freshOrder.id },
+              data: { status: "PROCESSING" },
+            });
+          }
+
+          // Debit wallet with authoritative ledger record, era binding, and cross-currency checks
+          await debitUserWallet({
+            userId: user.id,
+            amountMinor: freshOrder.amountMinor,
+            currency: freshOrder.currency,
+            expectedCurrency: freshOrder.currency,
+            type: freshOrder.purpose,
+            source: "STUDENT_CHECKOUT",
+            description: `Payment for ${freshOrder.productTitleSnapshot || freshOrder.orderNumber}`,
+            referenceId: freshOrder.orderNumber,
+            tx,
+          });
+
+          // Fulfill order atomically inside this exact transaction
+          const fulfillmentResult = await fulfillConfirmedPayment(
+            {
+              orderId: freshOrder.id,
+              paymentAttemptId: attempt.id,
+              providerPaymentId: attempt.providerPaymentId || `WLT-${freshOrder.orderNumber}`,
+              paidAmountMinor: freshOrder.amountMinor,
+              paidCurrency: freshOrder.currency,
+              confirmedBy: "INTERNAL_WALLET",
+              confirmedByActorId: user.id,
+            },
+            tx
+          );
+
+          if (!fulfillmentResult.success) {
+            throw new Error(fulfillmentResult.error || "Wallet purchase fulfillment failed.");
+          }
+
+          return {
+            status: 200,
+            body: {
+              success: true,
+              fulfilled: true,
+              fulfillmentResult,
+            },
+          };
         });
 
-        // Fulfill order
-        const res = await fulfillConfirmedPayment(
-          {
-            orderId: order.id,
-            paymentAttemptId: attempt.id,
-            providerPaymentId: `WLT-${order.orderNumber}`,
-            paidAmountMinor: order.amountMinor,
-            paidCurrency: order.currency,
-            confirmedBy: "INTERNAL_WALLET",
-            confirmedByActorId: user.id,
-          },
-          tx
-        );
-
-        return res;
-      });
-
-      if (!fulfillmentResult.success) {
+        return NextResponse.json(transactionResult.body, { status: transactionResult.status });
+      } catch (txErr: any) {
+        console.error("[Wallet Payment Error]:", txErr);
+        const errMsg = txErr?.message || "Wallet payment failed.";
+        const isInsufficient = errMsg.includes("INSUFFICIENT");
+        const isMismatch = errMsg.includes("CURRENCY_MISMATCH");
+        const code = isInsufficient ? "INSUFFICIENT_FUNDS" : isMismatch ? "WALLET_CURRENCY_MISMATCH" : "WALLET_PAYMENT_FAILED";
         return NextResponse.json(
-          { error: fulfillmentResult.error || "Wallet purchase failed.", code: fulfillmentResult.code },
+          { error: errMsg, code },
           { status: 400 }
         );
       }
-
-      return NextResponse.json({
-        success: true,
-        fulfilled: true,
-        fulfillmentResult,
-      });
     }
 
     // ------------------------------------------------------------------------
