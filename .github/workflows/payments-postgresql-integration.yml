@@ -1,0 +1,93 @@
+name: Payments 5.0 PostgreSQL Integration Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_full_regression:
+        description: "Also run all 6 non-DB regression verification suites"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    name: Isolated PostgreSQL 16 Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password_only_ci_synthetic
+          POSTGRES_DB: edclipse_test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: "postgresql://test_user:test_password_only_ci_synthetic@localhost:5432/edclipse_test_db?schema=public"
+      NODE_ENV: "test"
+      CI: "true"
+      REQUIRE_POSTGRES: "true"
+      NEXTAUTH_SECRET: "ci_synthetic_test_secret_32_bytes_long_random"
+      PAYMENT_INTERNAL_PROOF_SECRET: "ci_synthetic_internal_proof_secret_key"
+      SAFEPAY_ENABLED: "false"
+      NOWPAYMENTS_ENABLED: "false"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm exec prisma generate
+
+      - name: Apply Prisma Migrations to PostgreSQL 16
+        run: pnpm exec prisma migrate deploy
+
+      - name: Verify PostgreSQL Schema & Migration Status
+        run: pnpm exec prisma migrate status
+
+      - name: Run Real PostgreSQL Integration Tests (18 Suites)
+        run: pnpm exec tsx scripts/test_payments_real_postgres_integration.ts
+
+      - name: Run Payments 5.0 Full Regression Battery
+        if: ${{ inputs.run_full_regression != false }}
+        run: |
+          pnpm exec tsx scripts/verify_payments_5_0b_milestone_5_unified.ts
+          pnpm exec tsx scripts/verify_payments_5_0b_milestone_3_nowpayments.ts
+          pnpm exec tsx scripts/verify_payments_5_0b_milestone_2_safepay.ts
+          pnpm exec tsx scripts/verify_payments_5_0b_milestone_1.ts
+          pnpm exec tsx scripts/verify_payments_5_0a_core.ts
+          pnpm exec tsx scripts/verify_staff_permissions_4_2_full_binding.ts
+
+      - name: Verify Environment Isolation & Zero Leakage
+        run: |
+          echo "Verifying environment isolation and secret redaction..."
+          if env | grep -iE 'production|prod_|vps|ssh' | grep -v 'NODE_ENV'; then
+            echo "ERROR: Disallowed variable pattern discovered in environment!"
+            exit 1
+          fi
+          echo "Environment isolation verified. Zero production variables present."
