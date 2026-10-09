@@ -156,15 +156,55 @@ export async function processWebhookEvent(
     }
   }
 
+  // Determine event type semantics
+  const isSuccessEventType =
+    input.eventType === "payment.succeeded" ||
+    input.eventType === "payment.completed" ||
+    input.eventType === "payment.settled" ||
+    input.eventType === "invoice.finished";
+
+  const isFailureEventType =
+    input.eventType === "payment.failed" ||
+    input.eventType === "payment.rejected" ||
+    input.eventType === "payment.cancelled";
+
+  const isExpiredEventType = input.eventType === "payment.expired";
+  const isUnderpaidEventType = input.eventType === "payment.underpaid";
+
+  const hasAuthenticEvidence = Boolean(input.verificationProof);
+
+  // Condition 4: PAID normalization must require the correct success event/status and authentic evidence.
+  // Do not automatically mark every event with a valid proof as PAID.
+  let normalizedStatus: PaymentAttemptStatus;
+
+  if (isFailureEventType) {
+    normalizedStatus = "FAILED";
+  } else if (isExpiredEventType) {
+    normalizedStatus = "EXPIRED";
+  } else if (isUnderpaidEventType) {
+    normalizedStatus = "UNDERPAID";
+  } else if ((isSuccessEventType || input.normalizedStatus === "PAID") && hasAuthenticEvidence) {
+    normalizedStatus = "PAID";
+  } else if (input.normalizedStatus && input.normalizedStatus !== "PAID") {
+    normalizedStatus = input.normalizedStatus;
+  } else {
+    normalizedStatus = "PENDING";
+  }
+
+  const isEventValid =
+    input.isValid === false
+      ? false
+      : Boolean(input.verificationProof || input.isValid);
+
   return await executeWebhookIngestion(
     {
-      isValid: Boolean(input.isValid),
+      isValid: isEventValid,
       provider: input.provider,
       eventId: input.eventId,
       eventType: input.eventType || "unknown",
       providerPaymentId: input.providerPaymentId,
       orderNumber: input.orderNumber,
-      normalizedStatus: input.normalizedStatus || ("PENDING" as PaymentAttemptStatus),
+      normalizedStatus,
       paidAmountMinor: input.paidAmountMinor,
       paidCurrency: input.paidCurrency,
       sanitizedPayload: input.sanitizedPayload || {},

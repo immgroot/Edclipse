@@ -364,6 +364,15 @@ async function runRealPostgreSqlIntegrationSuite() {
     });
     createdOrderIds.push(dupOrder.id);
 
+    const dupAttempt = await createPaymentAttempt({
+      orderId: dupOrder.id,
+      method: "CARD",
+      provider: "SAFEPAY",
+      amountMinor: 500,
+      currency: "USD",
+      providerPaymentId: `trk_wh_dup_${runId}`,
+    });
+
     const dupProof = createAuthoritativePaymentProof({
       provider: "SAFEPAY",
       providerPaymentId: `trk_wh_dup_${runId}`,
@@ -433,6 +442,15 @@ async function runRealPostgreSqlIntegrationSuite() {
       currency: "USD",
     });
     createdOrderIds.push(retryOrder.id);
+
+    const retryAttempt = await createPaymentAttempt({
+      orderId: retryOrder.id,
+      method: "CARD",
+      provider: "SAFEPAY",
+      amountMinor: 500,
+      currency: "USD",
+      providerPaymentId: `trk_wh_retry_${runId}`,
+    });
 
     const retryProof = createAuthoritativePaymentProof({
       provider: "SAFEPAY",
