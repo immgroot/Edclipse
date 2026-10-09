@@ -185,6 +185,7 @@ export async function creditUserWallet(params: {
         newBalanceMinor: updatedUser.walletBalanceMinor,
         description,
       },
+      client,
     });
 
     return {

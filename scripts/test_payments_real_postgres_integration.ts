@@ -67,7 +67,6 @@ async function runRealPostgreSqlIntegrationSuite() {
 
   // Step 0: Check PostgreSQL Connection
   console.log("--- PRE-FLIGHT: POSTGRESQL CONNECTION VERIFICATION ---");
-  const isCi = process.env.CI === "true" || process.env.REQUIRE_POSTGRES === "true";
   let connected = false;
 
   try {
@@ -78,26 +77,19 @@ async function runRealPostgreSqlIntegrationSuite() {
     }
   } catch (err: any) {
     const safeError = err?.message || String(err);
-    console.log(`  ℹ Connection note: ${safeError}`);
-
-    if (isCi) {
-      console.error("\n[FATAL] PostgreSQL is required in CI but could not be reached.");
-      console.error("Target DATABASE_URL was unreachable. Failing closed as required.\n");
-      process.exit(1);
-    } else {
-      console.log("\n======================================================================");
-      console.log("POSTGRESQL NOT REACHABLE ON LOCAL HOST");
-      console.log("======================================================================");
-      console.log("As established in Gate 2A, the local host environment does not run Docker");
-      console.log("or PostgreSQL. This script is fully prepared, typed, and structured to");
-      console.log("execute against the isolated PostgreSQL 16 service container in CI via:");
-      console.log("  .github/workflows/payments-postgresql-integration.yml");
-      console.log("======================================================================\n");
-      return;
-    }
+    console.error(`  ✗ [FAIL] PostgreSQL connection failed: ${safeError}`);
   }
 
-  if (!connected) return;
+  if (!connected) {
+    console.error("\n======================================================================");
+    console.error("[FATAL] REAL POSTGRESQL CONNECTION REQUIRED BUT NOT AVAILABLE");
+    console.error("======================================================================");
+    console.error("This test harness requires a live PostgreSQL instance with matching schema.");
+    console.error("Target DATABASE_URL was unreachable or returned an invalid response.");
+    console.error("Failing closed with exit code 1 to prevent misleading green / passing runs.");
+    console.error("======================================================================\n");
+    process.exit(1);
+  }
 
   const runId = Date.now();
   const testEmailPrefix = `citest_${runId}`;
@@ -822,10 +814,22 @@ async function runRealPostgreSqlIntegrationSuite() {
     // Test unique constraint violation on (orderId, attemptNumber)
     let uniqueAttemptFailedClosed = false;
     try {
+      // Ensure initial attempt 1 exists for order1
       await prisma.paymentAttempt.create({
         data: {
           orderId: order1.id,
-          attemptNumber: 1, // Attempt 1 already created
+          attemptNumber: 1,
+          method: "CARD",
+          provider: "SAFEPAY",
+          amountMinor: 1000,
+          currency: "USD",
+        },
+      });
+      // Duplicate insertion with identical (orderId, attemptNumber) must fail closed with P2002
+      await prisma.paymentAttempt.create({
+        data: {
+          orderId: order1.id,
+          attemptNumber: 1,
           method: "CARD",
           provider: "SAFEPAY",
           amountMinor: 1000,
@@ -924,8 +928,10 @@ async function runRealPostgreSqlIntegrationSuite() {
 
       console.log("  ✓ Synthetic test records safely purged from database.");
       assert(true, "SUITE 19", "All synthetic test data cleaned up with zero orphaned records");
-    } catch (cleanupErr) {
-      console.error("  ⚠ Cleanup warning:", cleanupErr);
+    } catch (cleanupErr: any) {
+      const errMsg = cleanupErr?.message || String(cleanupErr);
+      console.error("  ✗ [FAIL] Teardown and cleanup failed:", errMsg);
+      assert(false, "SUITE 19", "All synthetic test data cleaned up with zero orphaned records", errMsg);
     }
   }
 
@@ -938,7 +944,7 @@ async function runRealPostgreSqlIntegrationSuite() {
   console.log(`REAL POSTGRESQL INTEGRATION RUN COMPLETE: ${passedCount} PASSED, ${failedCount} FAILED (${totalDuration}ms)`);
   console.log("======================================================================\n");
 
-  if (failedCount > 0) {
+  if (failedCount > 0 || passedCount === 0) {
     process.exit(1);
   }
 }
