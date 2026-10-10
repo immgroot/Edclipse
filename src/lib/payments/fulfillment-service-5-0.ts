@@ -35,7 +35,7 @@ export async function fulfillConfirmedPayment(
   const { orderId, paymentAttemptId, paidAmountMinor, paidCurrency, confirmedBy } = params;
   const now = new Date();
 
-  return await client.$transaction(async (tx: any) => {
+  const runFulfillment = async (tx: any) => {
     // 1. Acquire exclusive PostgreSQL row-level lock on the target Order
     try {
       await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
@@ -514,7 +514,17 @@ export async function fulfillConfirmedPayment(
       walletTransactionId,
       legacyPaymentId: legacyPayment.id,
     };
-  }).then(async (result: FulfillmentResult) => {
+  };
+
+  const executeFulfillment = async () => {
+    if (typeof client.$transaction === "function") {
+      return await client.$transaction(runFulfillment);
+    } else {
+      return await runFulfillment(client);
+    }
+  };
+
+  return await executeFulfillment().then(async (result: FulfillmentResult) => {
     // Post-transaction: sync user subscription cache if membership purchase
     if (result.success && result.subscriptionPeriodId) {
       try {
