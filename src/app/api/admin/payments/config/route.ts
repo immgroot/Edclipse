@@ -22,6 +22,7 @@ import {
 } from "@/lib/payments/nowpayments-config";
 import { getTelegramStarsPublicStatus } from "@/lib/payments/telegram-stars-config";
 import { isBankTransferOperational } from "@/lib/payments/bank-config";
+import { evaluatePaymentMethodsCatalog } from "@/lib/payments/availability";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ export const dynamic = "force-dynamic";
  * - Bank Transfer settings & multi-currency bank accounts (USD, PKR, INR)
  * - Pricing Mode ("MANUAL" vs "AUTO_FX") & FX conversion rates
  * - Automated gateway operational status (Safepay, NOWPayments, Telegram Stars)
+ * - Payment Method Availability & Maintenance catalog (Payments 5.3)
  * - Manual Discord ticket fallback settings
  */
 export async function GET() {
@@ -41,10 +43,15 @@ export async function GET() {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
-    const [bankConfig, bankOperational, pricingConfig, siteSettings] = await Promise.all([
+    const [bankConfig, bankOperational, pricingConfig, availabilityEval, siteSettings] = await Promise.all([
       getBankTransferConfig(),
       isBankTransferOperational(),
       getFxPricingConfig(),
+      evaluatePaymentMethodsCatalog({
+        purpose: "COURSE_PURCHASE",
+        baseCurrency: "USD",
+        baseAmountMinor: 2000,
+      }),
       prisma.siteSetting.findUnique({
         where: { id: "default" },
         select: {
@@ -74,6 +81,7 @@ export async function GET() {
       },
       bankAccounts: bankConfig.bankAccounts || [],
       pricing: pricingConfig,
+      methodAvailability: availabilityEval.catalog,
       automatedRails: {
         WALLET: {
           id: "WALLET",

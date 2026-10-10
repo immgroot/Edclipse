@@ -245,17 +245,25 @@ export async function POST(
       }
 
       // 6. Settled funds amount, currency, and receiving bank account verification
-      if (settledCurrency !== lockedOrder.currency.toUpperCase()) {
+      const expectedSettlementCurrency = (
+        attempt.settlementCurrency || lockedOrder.currency
+      ).toUpperCase();
+      const expectedSettlementAmountMinor =
+        typeof attempt.settlementAmountMinor === "number" && attempt.settlementAmountMinor > 0
+          ? attempt.settlementAmountMinor
+          : lockedOrder.amountMinor;
+
+      if (settledCurrency !== expectedSettlementCurrency) {
         throw {
           code: "SETTLEMENT_CURRENCY_MISMATCH",
-          message: `Settled currency "${settledCurrency}" does not match order currency "${lockedOrder.currency}".`,
+          message: `Settled currency "${settledCurrency}" does not match expected settlement currency "${expectedSettlementCurrency}".`,
         };
       }
 
-      if (settledAmountMinor < lockedOrder.amountMinor) {
+      if (settledAmountMinor < expectedSettlementAmountMinor) {
         throw {
           code: "UNDERPAID_SETTLEMENT_BLOCKED",
-          message: `Settled bank amount (${settledAmountMinor}) is less than the required order amount (${lockedOrder.amountMinor} ${lockedOrder.currency}). Partial bank transfers cannot auto-fulfill orders.`,
+          message: `Settled bank amount (${settledAmountMinor} ${settledCurrency}) is less than the required settlement amount (${expectedSettlementAmountMinor} ${expectedSettlementCurrency}). Partial bank transfers cannot auto-fulfill orders.`,
         };
       }
 
@@ -289,11 +297,11 @@ export async function POST(
 
       if (
         snapshottedBankCurrency &&
-        snapshottedBankCurrency !== lockedOrder.currency.toUpperCase()
+        snapshottedBankCurrency !== expectedSettlementCurrency
       ) {
         throw {
           code: "BANK_ACCOUNT_CURRENCY_MISMATCH",
-          message: `Snapshotted receiving bank account is denominated in ${snapshottedBankCurrency}, which does not match order currency ${lockedOrder.currency}.`,
+          message: `Snapshotted receiving bank account is denominated in ${snapshottedBankCurrency}, which does not match expected settlement currency ${expectedSettlementCurrency}.`,
         };
       }
 
@@ -304,11 +312,11 @@ export async function POST(
         if (
           bankAcc &&
           !snapshottedBankCurrency &&
-          bankAcc.currency.toUpperCase() !== lockedOrder.currency.toUpperCase()
+          bankAcc.currency.toUpperCase() !== expectedSettlementCurrency
         ) {
           throw {
             code: "BANK_ACCOUNT_CURRENCY_MISMATCH",
-            message: `Receiving bank account "${bankAcc.bankName}" is denominated in ${bankAcc.currency}, which does not match order currency ${lockedOrder.currency}.`,
+            message: `Receiving bank account "${bankAcc.bankName}" is denominated in ${bankAcc.currency}, which does not match expected settlement currency ${expectedSettlementCurrency}.`,
           };
         }
       }
@@ -366,6 +374,8 @@ export async function POST(
             staffNotes,
             settledAmountMinor,
             settledCurrency,
+            expectedSettlementAmountMinor,
+            expectedSettlementCurrency,
             settlementReference,
             verifiedBankAccountId,
             reviewedReceiptKey,
@@ -385,7 +395,7 @@ export async function POST(
       await tx.paymentAttempt.update({
         where: { id: attempt.id },
         data: {
-          status: settledAmountMinor > lockedOrder.amountMinor ? "OVERPAID" : "PAID",
+          status: settledAmountMinor > expectedSettlementAmountMinor ? "OVERPAID" : "PAID",
           paidAmountMinor: settledAmountMinor,
           paidCurrency: settledCurrency,
           settledAmountMinor,

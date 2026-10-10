@@ -91,6 +91,7 @@ export default function WalletPage() {
   const [showTopUpModal, setShowTopUpModal] = useState(false);
   const [topUpPathway, setTopUpPathway] = useState<"AUTOMATED" | "MANUAL_DISCORD">("AUTOMATED");
   const [hasOperationalExternalRails, setHasOperationalExternalRails] = useState(true);
+  const [availableTopUpMethods, setAvailableTopUpMethods] = useState<any[]>([]);
   const [walletCurrency, setWalletCurrency] = useState("USD");
   const [topUpAmountUnits, setTopUpAmountUnits] = useState<number>(20);
   const [customAmountStr, setCustomAmountStr] = useState<string>("20");
@@ -183,10 +184,9 @@ export default function WalletPage() {
   const fetchWalletData = async () => {
     try {
       setLoading(true);
-      const [walletRes, meRes, configRes] = await Promise.all([
+      const [walletRes, meRes] = await Promise.all([
         fetch("/api/wallet", { cache: "no-store" }),
         fetch("/api/auth/me", { cache: "no-store" }),
-        fetch("/api/checkout/config?purpose=WALLET_TOP_UP", { cache: "no-store" }).catch(() => null),
       ]);
 
       if (walletRes.status === 403 || walletRes.status === 503) {
@@ -199,20 +199,15 @@ export default function WalletPage() {
         setUser(meData.user || meData);
       }
 
-      if (configRes && configRes.ok) {
-        const cfgData = await configRes.json();
-        const operational = Boolean(cfgData.hasOperationalExternalRails);
-        setHasOperationalExternalRails(operational);
-        if (!operational) {
-          setTopUpPathway("MANUAL_DISCORD");
-        }
-      }
+      let resolvedWalletCurr = walletCurrency || "USD";
+      let resolvedAmountMinor = Math.round(topUpAmountUnits * 100);
 
       if (walletRes.ok) {
         const wData = await walletRes.json();
         setWalletBalanceMinor(wData.walletBalanceMinor || 0);
         setWalletBalanceFormatted(wData.walletBalanceFormatted || "$0.00");
         if (wData.currency) {
+          resolvedWalletCurr = wData.currency;
           setWalletCurrency(wData.currency);
           const regCfg = getRegionalConfig(wData.currency);
           const searchParams =
@@ -223,15 +218,19 @@ export default function WalletPage() {
             const neededUnits = Math.max(regCfg.min, Math.ceil(neededMinorVal / 100));
             setTopUpAmountUnits(neededUnits);
             setCustomAmountStr(neededUnits.toString());
+            resolvedAmountMinor = neededUnits * 100;
           } else if (wData.currency === "PKR") {
             setTopUpAmountUnits(1000);
             setCustomAmountStr("1000");
+            resolvedAmountMinor = 100000;
           } else if (wData.currency === "INR") {
             setTopUpAmountUnits(500);
             setCustomAmountStr("500");
+            resolvedAmountMinor = 50000;
           } else {
             setTopUpAmountUnits(20);
             setCustomAmountStr("20");
+            resolvedAmountMinor = 2000;
           }
         }
         setHasActiveMembership(Boolean(wData.hasActiveMembership));
@@ -243,6 +242,30 @@ export default function WalletPage() {
         if (wData.discordSupportUrl) setDiscordSupportUrl(wData.discordSupportUrl);
         if (wData.paymentInstructions) setPaymentInstructions(wData.paymentInstructions);
         if (wData.paymentTicketInstructions) setPaymentTicketInstructions(wData.paymentTicketInstructions);
+      }
+
+      const configRes = await fetch(
+        `/api/checkout/config?purpose=WALLET_TOP_UP&currency=${encodeURIComponent(resolvedWalletCurr)}&amountMinor=${resolvedAmountMinor}`,
+        { cache: "no-store" }
+      ).catch(() => null);
+
+      if (configRes && configRes.ok) {
+        const cfgData = await configRes.json();
+        const operational = Boolean(cfgData.hasOperationalExternalRails);
+        setHasOperationalExternalRails(operational);
+        if (Array.isArray(cfgData.methodCatalog)) {
+          setAvailableTopUpMethods(
+            cfgData.methodCatalog.filter(
+              (m: any) =>
+                m.isSelectable &&
+                m.category !== "WALLET" &&
+                m.category !== "SUPPORT_TICKET"
+            )
+          );
+        }
+        if (!operational) {
+          setTopUpPathway("MANUAL_DISCORD");
+        }
       }
     } catch (err) {
       console.error("Failed to load wallet data:", err);
@@ -1234,14 +1257,25 @@ export default function WalletPage() {
             {/* Pathway description */}
             {topUpPathway === "AUTOMATED" ? (
               hasOperationalExternalRails ? (
-                <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
+                <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 space-y-2">
                   <span className="font-semibold text-emerald-400 flex items-center gap-1">
                     <Zap className="w-3.5 h-3.5" />
-                    <span>Multi-Rail In-App Checkout:</span>
+                    <span>Available In-App Top-Up Methods:</span>
                   </span>
+                  {availableTopUpMethods.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {availableTopUpMethods.map((m: any) => (
+                        <span
+                          key={m.key}
+                          className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold text-[10px]"
+                        >
+                          {m.shortLabel || m.label} ({m.currencyScope})
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
                   <p>
-                    Pay with Credit/Debit Card, Direct Bank Transfer with in-app receipt upload, or Crypto.
-                    Balance is credited automatically upon payment verification.
+                    Complete your top-up via verified Bank / Local Transfer (with in-app receipt upload &amp; automatic currency conversion if applicable) or active online gateways. Balance is credited upon payment verification.
                   </p>
                 </div>
               ) : (

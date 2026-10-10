@@ -14,8 +14,7 @@ import {
   isBankTransferOperational,
   getEligibleBankAccountsForCurrency,
 } from "@/lib/payments/bank-config";
-import { isSafepayOperational } from "@/lib/payments/safepay-config";
-import { isNowPaymentsOperational } from "@/lib/payments/nowpayments-config";
+import { evaluatePaymentMethodsCatalog } from "@/lib/payments/availability";
 import { getUserWalletBalance } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +25,7 @@ export const dynamic = "force-dynamic";
  * Creates or retrieves a server-authoritative pending commercial Order.
  * Enforces server-side price resolution (MANUAL default or AUTO_FX with fail-closed
  * freshness check), order price immutability, anti-stacking, duplicate entitlement blocks,
- * and currency-matched rail eligibility checks.
+ * and unified Payments 5.3 method+currency availability & settlement checks.
  */
 export async function POST(req: Request) {
   try {
@@ -61,6 +60,8 @@ export async function POST(req: Request) {
     let currency = "USD";
     const pricingRegion = userRegion;
     let regionalRuleSnapshot: string | undefined;
+    let manualPricePKRMinor: number | null = null;
+    let manualPriceINRMinor: number | null = null;
 
     const now = new Date();
 
@@ -91,6 +92,8 @@ export async function POST(req: Request) {
 
       courseId = course.id;
       productTitleSnapshot = course.title;
+      manualPricePKRMinor = course.pricePKRMinor ?? null;
+      manualPriceINRMinor = course.priceINRMinor ?? null;
 
       // Duplicate Entitlement Protection
       const entitlement = await getUserCourseEntitlementStatus(user.id, course.id);
@@ -172,6 +175,8 @@ export async function POST(req: Request) {
 
         tierId = tier.id;
         productTitleSnapshot = tier.name;
+        manualPricePKRMinor = tier.pricePKRMinor;
+        manualPriceINRMinor = tier.priceINRMinor;
 
         let priceRes;
         try {
@@ -306,7 +311,18 @@ export async function POST(req: Request) {
     });
 
     if (existingOrder) {
-      const eligibleBanks = await getEligibleBankAccountsForCurrency(existingOrder.currency).catch(() => []);
+      const existingEval = await evaluatePaymentMethodsCatalog({
+        purpose: existingOrder.purpose as any,
+        baseCurrency: existingOrder.currency,
+        baseAmountMinor: existingOrder.amountMinor,
+        manualPricePKRMinor,
+        manualPriceINRMinor,
+      }).catch(() => null);
+
+      const eligibleBanks =
+        existingEval?.settlementBankAccounts ||
+        (await getEligibleBankAccountsForCurrency(existingOrder.currency).catch(() => []));
+
       return NextResponse.json({
         success: true,
         order: {
@@ -320,7 +336,8 @@ export async function POST(req: Request) {
           productTitle: existingOrder.productTitleSnapshot,
           expiresAt: existingOrder.expiresAt,
           activeAttempt: existingOrder.paymentAttempts[0] || null,
-          eligibleBankAccounts: eligibleBanks.map((b) => ({
+          methodCatalog: existingEval?.catalog || [],
+          eligibleBankAccounts: eligibleBanks.map((b: any) => ({
             id: b.id,
             nickname: b.nickname,
             bankName: b.bankName,
@@ -334,6 +351,8 @@ export async function POST(req: Request) {
             currency: b.currency,
             instructions: b.instructions,
             isDefault: b.isDefault,
+            subMethod: b.subMethod,
+            settlementQuote: b.settlementQuote || null,
           })),
         },
         isExisting: true,
@@ -378,12 +397,16 @@ export async function POST(req: Request) {
       }
     }
 
-    // Invariant: Avoid creating orders simply to show a no-methods-available message.
-    // Check bank transfer operational status specifically for the authoritative order currency.
-    const isBankOp = await isBankTransferOperational(currency);
-    const isCardOp = isSafepayOperational();
-    const isCryptoOp = isNowPaymentsOperational();
-    const hasExternalRails = isBankOp || isCardOp || isCryptoOp;
+    // Evaluate Payment 5.3 method availability catalog for the authoritative order currency & amount
+    const catalogEval = await evaluatePaymentMethodsCatalog({
+      purpose,
+      baseCurrency: currency,
+      baseAmountMinor: amountMinor,
+      manualPricePKRMinor,
+      manualPriceINRMinor,
+    });
+
+    const hasExternalRails = catalogEval.hasAnyOperationalExternalMethod;
 
     if (!hasExternalRails) {
       if (purpose === "WALLET_TOP_UP") {
@@ -396,10 +419,11 @@ export async function POST(req: Request) {
         );
       }
 
-      // For course or subscription: check if user has sufficient wallet balance to pay directly
+      // For course or subscription: check if user has sufficient wallet balance to pay directly AND wallet method is operational
       const userWallet = await getUserWalletBalance(user.id);
       const userWalletCurrency = (userWallet.currency || "USD").toUpperCase();
       const canPayWithWallet =
+        catalogEval.legacyMethods.WALLET.available &&
         userWallet.walletBalanceMinor >= amountMinor &&
         (userWallet.walletBalanceMinor === 0 || userWalletCurrency === currency.toUpperCase());
 
@@ -432,7 +456,7 @@ export async function POST(req: Request) {
       expiresInMinutes: 4320,
     });
 
-    const eligibleBanks = await getEligibleBankAccountsForCurrency(order.currency).catch(() => []);
+    const eligibleBanks = catalogEval.settlementBankAccounts;
 
     return NextResponse.json({
       success: true,
@@ -447,7 +471,8 @@ export async function POST(req: Request) {
         productTitle: order.productTitleSnapshot,
         expiresAt: order.expiresAt,
         activeAttempt: null,
-        eligibleBankAccounts: eligibleBanks.map((b) => ({
+        methodCatalog: catalogEval.catalog,
+        eligibleBankAccounts: eligibleBanks.map((b: any) => ({
           id: b.id,
           nickname: b.nickname,
           bankName: b.bankName,
@@ -461,6 +486,8 @@ export async function POST(req: Request) {
           currency: b.currency,
           instructions: b.instructions,
           isDefault: b.isDefault,
+          subMethod: b.subMethod,
+          settlementQuote: b.settlementQuote || null,
         })),
       },
       isExisting: false,

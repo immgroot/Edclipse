@@ -8,10 +8,30 @@ import { safepayAdapter } from "@/lib/payments/adapters/safepay";
 import { nowpaymentsAdapter } from "@/lib/payments/adapters/nowpayments";
 import { telegramStarsAdapter } from "@/lib/payments/adapters/telegram-stars";
 import { debitUserWallet, getUserWalletBalance } from "@/lib/wallet";
-import { PaymentMethod, PaymentProvider } from "@/lib/payments/types-5-0";
+import { PaymentMethod } from "@/lib/payments/types-5-0";
 import { sanitizePayloadToString } from "@/lib/payments/sanitizer";
+import {
+  classifyBankAccountSubMethod,
+  evaluatePaymentMethodsCatalog,
+  isValidBankTransferSubMethod,
+  PaymentMethodKey,
+} from "@/lib/payments/availability";
+import { formatMicrosToRateNumber, formatMoney } from "@/lib/payments/regional";
 
 export const dynamic = "force-dynamic";
+
+function mapAvailabilityStatusToErrorCode(status: string, readinessCode?: string): string {
+  if (status === "COMING_SOON") return "METHOD_COMING_SOON";
+  if (status === "UNDER_MAINTENANCE") return "METHOD_UNDER_MAINTENANCE";
+  if (status === "HIDDEN") return "METHOD_HIDDEN";
+  if (
+    readinessCode &&
+    (readinessCode.startsWith("FX_") || readinessCode === "CROSS_CURRENCY_UNSUPPORTED_BASE")
+  ) {
+    return readinessCode;
+  }
+  return "METHOD_UNAVAILABLE";
+}
 
 /**
  * POST /api/checkout/create-attempt
@@ -19,8 +39,8 @@ export const dynamic = "force-dynamic";
  * Initiates a PaymentAttempt on an existing pending Order for the student's chosen payment method:
  * - "WALLET": Instant internal atomic wallet debit + fulfillment
  * - "BANK_TRANSFER": Generates official bank instructions for the selected (or default)
- *   currency-matched bank account, snapshots the bank account immutably, and transitions
- *   attempt to AWAITING_PAYMENT
+ *   eligible bank account (including cross-currency USD->PKR settlement when applicable),
+ *   snapshots the bank account + FX quote immutably, and transitions attempt to AWAITING_PAYMENT
  * - "CARD": Creates a Safepay checkout session and returns redirectUrl
  * - "CRYPTO": Creates a NOWPayments invoice and returns redirectUrl
  * - "TELEGRAM_STARS": Disabled by default unless Telegram Bot / Mini App is configured
@@ -34,11 +54,14 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { orderId, method, bankAccountId } = body as {
+    const { orderId, method, bankAccountId, subMethod } = body as {
       orderId?: string;
       method?: PaymentMethod;
       bankAccountId?: string;
+      subMethod?: PaymentMethodKey;
+      refreshQuote?: boolean;
     };
+    const refreshQuote = body?.refreshQuote === true;
 
     if (!orderId || !method) {
       return NextResponse.json(
@@ -47,12 +70,26 @@ export async function POST(req: Request) {
       );
     }
 
-    // 1. Fetch Order and verify ownership
+    const validMethods = ["WALLET", "BANK_TRANSFER", "CARD", "CRYPTO", "TELEGRAM_STARS"];
+    if (!validMethods.includes(method)) {
+      return NextResponse.json(
+        { error: `Invalid payment method "${String(method)}".`, code: "INVALID_PAYMENT_METHOD" },
+        { status: 400 }
+      );
+    }
+
+    // 1. Fetch Order (with product regional prices) and verify ownership
     const order = await prisma.order.findFirst({
       where: {
         OR: [{ id: orderId }, { orderNumber: orderId }],
       },
       include: {
+        course: {
+          select: { priceMinor: true, pricePKRMinor: true, priceINRMinor: true },
+        },
+        tier: {
+          select: { priceMinor: true, pricePKRMinor: true, priceINRMinor: true },
+        },
         paymentAttempts: {
           orderBy: { attemptNumber: "desc" },
         },
@@ -99,6 +136,47 @@ export async function POST(req: Request) {
       );
     }
 
+    const manualPricePKRMinor =
+      order.course?.pricePKRMinor ?? order.tier?.pricePKRMinor ?? null;
+    const manualPriceINRMinor =
+      order.course?.priceINRMinor ?? order.tier?.priceINRMinor ?? null;
+
+    // Evaluate Payment 5.3 method availability catalog for this order
+    const catalogEval = await evaluatePaymentMethodsCatalog({
+      purpose: order.purpose as any,
+      baseCurrency: order.currency,
+      baseAmountMinor: order.amountMinor,
+      manualPricePKRMinor,
+      manualPriceINRMinor,
+      productId: order.courseId || order.tierId || order.offerId || null,
+    });
+
+    // Strict validation of subMethod if supplied on any request
+    if (subMethod !== undefined && subMethod !== null && String(subMethod) !== "") {
+      if (typeof subMethod !== "string") {
+        return NextResponse.json(
+          { error: "Invalid payment subMethod identifier.", code: "INVALID_SUB_METHOD" },
+          { status: 400 }
+        );
+      }
+      const catalogEntry = catalogEval.catalog.find((m) => m.key === subMethod);
+      if (!catalogEntry) {
+        return NextResponse.json(
+          { error: `Unknown payment subMethod "${subMethod}".`, code: "INVALID_SUB_METHOD" },
+          { status: 400 }
+        );
+      }
+      if (catalogEntry.method !== method) {
+        return NextResponse.json(
+          {
+            error: `Payment subMethod "${subMethod}" belongs to "${catalogEntry.method}" and cannot be used with "${method}".`,
+            code: "SUB_METHOD_MISMATCH",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     // ========================================================================
     // PATH A: INTERNAL WALLET PAYMENT ("WALLET")
     // ========================================================================
@@ -106,6 +184,21 @@ export async function POST(req: Request) {
       if (order.purpose === "WALLET_TOP_UP") {
         return NextResponse.json(
           { error: "Cannot pay for a wallet top-up using wallet balance.", code: "INVALID_METHOD_FOR_PURPOSE" },
+          { status: 400 }
+        );
+      }
+
+      const walletCatalogEntry = catalogEval.catalog.find((m) => m.key === "WALLET_USD");
+      if (walletCatalogEntry && walletCatalogEntry.effectiveStatus !== "AVAILABLE") {
+        return NextResponse.json(
+          {
+            error: walletCatalogEntry.publicMessage || "Edclipse Wallet is currently unavailable.",
+            code: mapAvailabilityStatusToErrorCode(
+              walletCatalogEntry.effectiveStatus,
+              walletCatalogEntry.readinessCode
+            ),
+            availabilityStatus: walletCatalogEntry.effectiveStatus,
+          },
           { status: 400 }
         );
       }
@@ -150,9 +243,12 @@ export async function POST(req: Request) {
           {
             orderId: order.id,
             method: "WALLET",
+            subMethod: "WALLET_USD",
             provider: "EDCLIPSE_WALLET",
             amountMinor: order.amountMinor,
             currency: order.currency,
+            settlementAmountMinor: order.amountMinor,
+            settlementCurrency: order.currency,
             providerPaymentId: `WAL-${order.orderNumber}-${Date.now()}`,
           },
           tx
@@ -200,44 +296,333 @@ export async function POST(req: Request) {
     // PATH B: MANUAL BANK TRANSFER ("BANK_TRANSFER")
     // ========================================================================
     if (method === "BANK_TRANSFER") {
-      // Check if an active bank transfer attempt already exists on this order with the same bankAccountId
-      const existingBankAttempt = order.paymentAttempts.find(
-        (a) =>
-          a.method === "BANK_TRANSFER" &&
-          ["PENDING", "AWAITING_PAYMENT", "UNDER_REVIEW"].includes(a.status) &&
-          (!bankAccountId ||
-            bankAccountId === "legacy-default" ||
-            a.bankAccountId === bankAccountId)
+      // 1. Protect any attempt already UNDER_REVIEW (receipt uploaded for staff verification)
+      const underReviewAttempt = order.paymentAttempts.find(
+        (a) => a.method === "BANK_TRANSFER" && a.status === "UNDER_REVIEW"
       );
 
-      // If an attempt is already UNDER_REVIEW (receipt uploaded), return its snapshotted instructions
-      if (existingBankAttempt && existingBankAttempt.status === "UNDER_REVIEW") {
+      if (underReviewAttempt) {
+        const isModifyingUnderReview =
+          refreshQuote ||
+          Boolean(subMethod && underReviewAttempt.subMethod && subMethod !== underReviewAttempt.subMethod) ||
+          Boolean(
+            bankAccountId &&
+              underReviewAttempt.bankAccountId &&
+              bankAccountId !== underReviewAttempt.bankAccountId
+          );
+
+        if (isModifyingUnderReview) {
+          return NextResponse.json(
+            {
+              error:
+                "A payment receipt is already under staff review for this order. Its locked settlement quote and bank snapshot cannot be replaced while under review.",
+              code: "ATTEMPT_UNDER_REVIEW",
+            },
+            { status: 409 }
+          );
+        }
+
         let snapshottedInstructions: any = null;
-        if (existingBankAttempt.bankAccountSnapshot) {
+        if (underReviewAttempt.bankAccountSnapshot) {
           try {
-            snapshottedInstructions = JSON.parse(existingBankAttempt.bankAccountSnapshot);
+            snapshottedInstructions = JSON.parse(underReviewAttempt.bankAccountSnapshot);
           } catch {}
         }
 
         return NextResponse.json({
           success: true,
-          status: existingBankAttempt.status,
+          status: underReviewAttempt.status,
           attempt: {
-            id: existingBankAttempt.id,
-            attemptNumber: existingBankAttempt.attemptNumber,
-            status: existingBankAttempt.status,
-            bankAccountId: existingBankAttempt.bankAccountId,
-            receiptUrl: existingBankAttempt.receiptUrl,
+            id: underReviewAttempt.id,
+            attemptNumber: underReviewAttempt.attemptNumber,
+            status: underReviewAttempt.status,
+            subMethod: underReviewAttempt.subMethod,
+            bankAccountId: underReviewAttempt.bankAccountId,
+            settlementAmountMinor: underReviewAttempt.settlementAmountMinor,
+            settlementCurrency: underReviewAttempt.settlementCurrency,
+            receiptUrl: underReviewAttempt.receiptUrl,
             instructions: snapshottedInstructions,
           },
         });
       }
 
+      // 2. Enforce global Bank Transfer kill-switch
+      if (!catalogEval.bankConfig.bankTransferEnabled) {
+        return NextResponse.json(
+          {
+            error: "Manual Bank Transfer is currently disabled. Please select another payment method.",
+            code: "BANK_TRANSFER_DISABLED",
+          },
+          { status: 400 }
+        );
+      }
+
+      // 3. Strictly validate subMethod & bankAccountId
+      let resolvedBankAccountId = bankAccountId || null;
+
+      if (subMethod) {
+        if (!isValidBankTransferSubMethod(subMethod)) {
+          return NextResponse.json(
+            {
+              error: `Invalid bank transfer subMethod "${String(subMethod)}".`,
+              code: "INVALID_SUB_METHOD",
+            },
+            { status: 400 }
+          );
+        }
+
+        const subMethodEntry = catalogEval.catalog.find((m) => m.key === subMethod);
+        if (!subMethodEntry || !subMethodEntry.available || subMethodEntry.effectiveStatus !== "AVAILABLE") {
+          return NextResponse.json(
+            {
+              error:
+                subMethodEntry?.publicMessage ||
+                subMethodEntry?.readinessReason ||
+                `${subMethodEntry?.label || subMethod} is not currently available.`,
+              code: subMethodEntry
+                ? mapAvailabilityStatusToErrorCode(
+                    subMethodEntry.effectiveStatus,
+                    subMethodEntry.readinessCode
+                  )
+                : "INVALID_SUB_METHOD",
+              availabilityStatus: subMethodEntry?.effectiveStatus || "CURRENTLY_UNAVAILABLE",
+            },
+            { status: 400 }
+          );
+        }
+      }
+
+      if (bankAccountId && bankAccountId !== "legacy-default") {
+        const rawBankAcc = await prisma.bankAccount.findUnique({
+          where: { id: bankAccountId },
+        });
+        if (
+          !rawBankAcc ||
+          !rawBankAcc.isEnabled ||
+          rawBankAcc.isArchived ||
+          !rawBankAcc.currencyVerified
+        ) {
+          return NextResponse.json(
+            {
+              error:
+                "Selected bank account is disabled, archived, currency-unverified, or does not exist.",
+              code: "INVALID_BANK_ACCOUNT_SELECTION",
+            },
+            { status: 400 }
+          );
+        }
+
+        const accSubMethod = classifyBankAccountSubMethod(rawBankAcc);
+        if (subMethod && accSubMethod !== subMethod) {
+          return NextResponse.json(
+            {
+              error: `Selected bank account belongs to "${accSubMethod}", which does not match requested subMethod "${subMethod}".`,
+              code: "SUB_METHOD_ACCOUNT_MISMATCH",
+            },
+            { status: 400 }
+          );
+        }
+
+        const accSubEntry = catalogEval.catalog.find((m) => m.key === accSubMethod);
+        if (accSubEntry && (!accSubEntry.available || accSubEntry.effectiveStatus !== "AVAILABLE")) {
+          if (
+            order.currency.toUpperCase() !== "USD" &&
+            rawBankAcc.currency.toUpperCase() !== order.currency.toUpperCase()
+          ) {
+            return NextResponse.json(
+              {
+                error: `Selected bank account is denominated in ${rawBankAcc.currency}, which does not match order currency ${order.currency}.`,
+                code: "INVALID_BANK_ACCOUNT_SELECTION",
+              },
+              { status: 400 }
+            );
+          }
+
+          return NextResponse.json(
+            {
+              error:
+                accSubEntry.publicMessage ||
+                accSubEntry.readinessReason ||
+                `${accSubEntry.label} is not currently available.`,
+              code: mapAvailabilityStatusToErrorCode(
+                accSubEntry.effectiveStatus,
+                accSubEntry.readinessCode
+              ),
+              availabilityStatus: accSubEntry.effectiveStatus,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
+      if (subMethod && !resolvedBankAccountId) {
+        const matchingAcc =
+          catalogEval.settlementBankAccounts.find((b) => b.subMethod === subMethod && b.isDefault) ||
+          catalogEval.settlementBankAccounts.find((b) => b.subMethod === subMethod);
+        if (matchingAcc) {
+          resolvedBankAccountId = matchingAcc.id;
+        }
+      }
+
+      // 4. Inspect existing pending/awaiting or expired attempts on this order
+      //    Never silently overwrite a pending attempt's locked payable amount or silently replace an expired quote.
+      const activeBankAttempt = order.paymentAttempts.find(
+        (a) =>
+          a.method === "BANK_TRANSFER" &&
+          ["PENDING", "AWAITING_PAYMENT"].includes(a.status)
+      );
+      const latestBankAttempt = order.paymentAttempts.find(
+        (a) => a.method === "BANK_TRANSFER"
+      );
+
+      if (activeBankAttempt) {
+        const isSameTarget =
+          (!resolvedBankAccountId ||
+            resolvedBankAccountId === "legacy-default" ||
+            activeBankAttempt.bankAccountId === resolvedBankAccountId) &&
+          (!subMethod || !activeBankAttempt.subMethod || activeBankAttempt.subMethod === subMethod);
+
+        const isCrossCurrencyAttempt =
+          Boolean(activeBankAttempt.settlementCurrency) &&
+          activeBankAttempt.settlementCurrency!.toUpperCase() !== order.currency.toUpperCase();
+        const isQuoteExpired =
+          Boolean(activeBankAttempt.quoteExpiresAt) &&
+          new Date() > new Date(activeBankAttempt.quoteExpiresAt!);
+
+        if (isSameTarget && !refreshQuote) {
+          if (isCrossCurrencyAttempt && isQuoteExpired) {
+            // Transition expired attempt to EXPIRED while preserving its historical snapshot & amounts untouched
+            await prisma.paymentAttempt.update({
+              where: { id: activeBankAttempt.id },
+              data: {
+                status: "EXPIRED",
+                failureCode: "FX_QUOTE_EXPIRED",
+                failureReason:
+                  "Cross-currency settlement quote expired before payment proof was uploaded.",
+              },
+            });
+
+            return NextResponse.json(
+              {
+                error:
+                  "The currency conversion quote for your pending payment attempt has expired. Please confirm a quote refresh (refreshQuote: true) to generate a new payment attempt at the current exchange rate.",
+                code: "FX_QUOTE_EXPIRED",
+                requiresRequote: true,
+                expiredAttempt: {
+                  id: activeBankAttempt.id,
+                  attemptNumber: activeBankAttempt.attemptNumber,
+                  settlementAmountMinor: activeBankAttempt.settlementAmountMinor,
+                  settlementCurrency: activeBankAttempt.settlementCurrency,
+                  quoteExpiresAt: activeBankAttempt.quoteExpiresAt,
+                },
+              },
+              { status: 409 }
+            );
+          }
+
+          // Quote is still valid: return the existing attempt's locked payable amount & immutable snapshot
+          let snapshottedInstructions: any = null;
+          if (activeBankAttempt.bankAccountSnapshot) {
+            try {
+              snapshottedInstructions = JSON.parse(activeBankAttempt.bankAccountSnapshot);
+            } catch {}
+          }
+
+          const lockedBaseMinor = activeBankAttempt.baseAmountMinor ?? order.amountMinor;
+          const lockedBaseCurr = activeBankAttempt.baseCurrency ?? order.currency;
+          const lockedSettleMinor =
+            activeBankAttempt.settlementAmountMinor ?? order.amountMinor;
+          const lockedSettleCurr =
+            activeBankAttempt.settlementCurrency ?? order.currency;
+          const lockedRateMicros = activeBankAttempt.fxRateMicros ?? 1_000_000;
+          const lockedRate = formatMicrosToRateNumber(lockedRateMicros) ?? 1;
+
+          const lockedQuote = {
+            isCrossCurrency: lockedBaseCurr.toUpperCase() !== lockedSettleCurr.toUpperCase(),
+            baseAmountMinor: lockedBaseMinor,
+            baseCurrency: lockedBaseCurr,
+            formattedBaseAmount: formatMoney({
+              amountMinor: lockedBaseMinor,
+              currency: lockedBaseCurr,
+            }),
+            baseFormatted: formatMoney({
+              amountMinor: lockedBaseMinor,
+              currency: lockedBaseCurr,
+            }),
+            settlementAmountMinor: lockedSettleMinor,
+            settlementCurrency: lockedSettleCurr,
+            formattedSettlementAmount: formatMoney({
+              amountMinor: lockedSettleMinor,
+              currency: lockedSettleCurr,
+            }),
+            settlementFormatted: formatMoney({
+              amountMinor: lockedSettleMinor,
+              currency: lockedSettleCurr,
+            }),
+            fxRate: lockedRate,
+            fxRateMicros: lockedRateMicros,
+            fxRateSource: activeBankAttempt.fxRateSource || "LOCKED_ATTEMPT_SNAPSHOT",
+            fxRoundingMode: (activeBankAttempt.fxRoundingMode as any) || "WHOLE_MAJOR",
+            quoteExpiresAt: activeBankAttempt.quoteExpiresAt
+              ? new Date(activeBankAttempt.quoteExpiresAt).toISOString()
+              : new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+          };
+
+          return NextResponse.json({
+            success: true,
+            status: activeBankAttempt.status,
+            attempt: {
+              id: activeBankAttempt.id,
+              attemptNumber: activeBankAttempt.attemptNumber,
+              status: activeBankAttempt.status,
+              subMethod: activeBankAttempt.subMethod,
+              bankAccountId: activeBankAttempt.bankAccountId,
+              settlementAmountMinor: lockedSettleMinor,
+              settlementCurrency: lockedSettleCurr,
+              settlementQuote: lockedQuote,
+              receiptUrl: activeBankAttempt.receiptUrl,
+              instructions: snapshottedInstructions,
+            },
+          });
+        }
+      } else if (
+        latestBankAttempt &&
+        latestBankAttempt.status === "EXPIRED" &&
+        !refreshQuote
+      ) {
+        const isSameExpiredTarget =
+          (!resolvedBankAccountId ||
+            resolvedBankAccountId === "legacy-default" ||
+            latestBankAttempt.bankAccountId === resolvedBankAccountId) &&
+          (!subMethod || !latestBankAttempt.subMethod || latestBankAttempt.subMethod === subMethod);
+
+        if (isSameExpiredTarget) {
+          return NextResponse.json(
+            {
+              error:
+                "The currency conversion quote for your previous payment attempt has expired. Please confirm a quote refresh (refreshQuote: true) to generate a new payment attempt at the current exchange rate.",
+              code: "FX_QUOTE_EXPIRED",
+              requiresRequote: true,
+              expiredAttempt: {
+                id: latestBankAttempt.id,
+                attemptNumber: latestBankAttempt.attemptNumber,
+                settlementAmountMinor: latestBankAttempt.settlementAmountMinor,
+                settlementCurrency: latestBankAttempt.settlementCurrency,
+                quoteExpiresAt: latestBankAttempt.quoteExpiresAt,
+              },
+            },
+            { status: 409 }
+          );
+        }
+      }
+
+      const nextAttemptNumber = (order.paymentAttempts[0]?.attemptNumber || 0) + 1;
+
       const adapterResult = await manualBankTransferAdapter.createPayment({
         orderId: order.id,
         orderNumber: order.orderNumber,
-        attemptId: existingBankAttempt?.id || "pending",
-        attemptNumber: existingBankAttempt?.attemptNumber || 1,
+        attemptId: `att_${order.id}_${nextAttemptNumber}`,
+        attemptNumber: nextAttemptNumber,
         userId: user.id,
         customerEmail: user.email,
         customerName: user.name,
@@ -246,8 +631,15 @@ export async function POST(req: Request) {
         purpose: order.purpose as any,
         description: order.productTitleSnapshot || order.orderNumber,
         method: "BANK_TRANSFER",
+        subMethod: subMethod || undefined,
         provider: "MANUAL_BANK_TRANSFER",
-        bankAccountId: bankAccountId || null,
+        bankAccountId: resolvedBankAccountId,
+        metadata: {
+          manualPricePKRMinor,
+          manualPriceINRMinor,
+          subMethod: subMethod || null,
+          bankAccountId: resolvedBankAccountId,
+        },
       });
 
       if (!adapterResult.success) {
@@ -257,51 +649,102 @@ export async function POST(req: Request) {
         );
       }
 
-      let attempt = existingBankAttempt;
+      // 5. Retire any previous PENDING / AWAITING_PAYMENT attempts without mutating their historical snapshots
+      const openAttempts = order.paymentAttempts.filter(
+        (a) =>
+          a.method === "BANK_TRANSFER" &&
+          ["PENDING", "AWAITING_PAYMENT"].includes(a.status)
+      );
+      for (const prev of openAttempts) {
+        const wasExpired =
+          Boolean(prev.quoteExpiresAt) && new Date() > new Date(prev.quoteExpiresAt!);
+        await prisma.paymentAttempt.update({
+          where: { id: prev.id },
+          data: {
+            status: wasExpired ? "EXPIRED" : "CANCELLED",
+            failureCode: wasExpired
+              ? "FX_QUOTE_EXPIRED"
+              : refreshQuote
+              ? "QUOTE_REFRESHED"
+              : "SUPERSEDED_BY_NEW_ATTEMPT",
+            failureReason: wasExpired
+              ? "Cross-currency settlement quote expired and was superseded by a new attempt."
+              : refreshQuote
+              ? "Superseded by explicit FX quote refresh."
+              : "Superseded by new bank transfer attempt selection.",
+          },
+        });
+      }
+
       const snapshotJson = adapterResult.bankAccountSnapshot
         ? sanitizePayloadToString(adapterResult.bankAccountSnapshot)
         : null;
 
-      if (!attempt) {
-        attempt = await createPaymentAttempt({
-          orderId: order.id,
-          method: "BANK_TRANSFER",
-          provider: "MANUAL_BANK_TRANSFER",
-          amountMinor: order.amountMinor,
-          currency: order.currency,
-          providerPaymentId: `${order.orderNumber}-BT-${(order.paymentAttempts[0]?.attemptNumber || 0) + 1}`,
-          bankAccountId: adapterResult.bankAccountId || null,
-          bankAccountSnapshot: snapshotJson,
-          providerMetadata: {
-            bankName: adapterResult.instructions?.bankName,
-            nickname: adapterResult.instructions?.nickname,
-            bankAccountId: adapterResult.bankAccountId || null,
-            currency: order.currency,
-            paymentReference: order.orderNumber,
-          },
-        });
+      const settlementQuote = adapterResult.settlementQuote || null;
+      const settlementAmountMinor = settlementQuote
+        ? settlementQuote.settlementAmountMinor
+        : order.amountMinor;
+      const settlementCurrency = settlementQuote
+        ? settlementQuote.settlementCurrency
+        : order.currency;
+      const fxRateMicros = settlementQuote ? settlementQuote.fxRateMicros : null;
+      const fxRateSource = settlementQuote ? settlementQuote.fxRateSource : null;
+      const fxRoundingMode = settlementQuote ? settlementQuote.fxRoundingMode : null;
+      const quoteExpiresAt = settlementQuote ? new Date(settlementQuote.quoteExpiresAt) : null;
+      const resolvedSubMethod = adapterResult.subMethod || subMethod || null;
 
-        attempt = await prisma.paymentAttempt.update({
-          where: { id: attempt!.id },
-          data: { status: "AWAITING_PAYMENT" },
-        });
-      } else {
-        // Update the awaiting attempt with the newly selected bank account and its snapshot
-        attempt = await prisma.paymentAttempt.update({
-          where: { id: attempt.id },
-          data: {
-            bankAccountId: adapterResult.bankAccountId || null,
-            bankAccountSnapshot: snapshotJson,
-            providerMetadata: sanitizePayloadToString({
-              bankName: adapterResult.instructions?.bankName,
-              nickname: adapterResult.instructions?.nickname,
-              bankAccountId: adapterResult.bankAccountId || null,
-              currency: order.currency,
-              paymentReference: order.orderNumber,
-            }),
-          },
-        });
-      }
+      let attempt = await createPaymentAttempt({
+        orderId: order.id,
+        method: "BANK_TRANSFER",
+        subMethod: resolvedSubMethod,
+        provider: "MANUAL_BANK_TRANSFER",
+        amountMinor: order.amountMinor,
+        currency: order.currency,
+        settlementAmountMinor,
+        settlementCurrency,
+        fxRateMicros,
+        fxRateSource,
+        fxRoundingMode,
+        quoteExpiresAt,
+        providerPaymentId: `${order.orderNumber}-BT-${nextAttemptNumber}`,
+        bankAccountId: adapterResult.bankAccountId || null,
+        bankAccountSnapshot: snapshotJson,
+        providerMetadata: {
+          bankName: adapterResult.instructions?.bankName,
+          nickname: adapterResult.instructions?.nickname,
+          bankAccountId: adapterResult.bankAccountId || null,
+          subMethod: resolvedSubMethod,
+          baseAmountMinor: order.amountMinor,
+          baseCurrency: order.currency,
+          settlementAmountMinor,
+          settlementCurrency,
+          fxRate: settlementQuote?.fxRate || null,
+          fxRateMicros,
+          fxRateSource,
+          fxRoundingMode,
+          quoteExpiresAt: settlementQuote?.quoteExpiresAt || null,
+          currency: order.currency,
+          paymentReference: order.orderNumber,
+        },
+      });
+
+      attempt = await prisma.paymentAttempt.update({
+        where: { id: attempt!.id },
+        data: { status: "AWAITING_PAYMENT" },
+      });
+
+      // Snapshot latest active settlement quote details onto the Order without mutating order.amountMinor or order.currency
+      await prisma.order.update({
+        where: { id: order.id },
+        data: {
+          settlementAmountMinor,
+          settlementCurrency,
+          fxRateMicros,
+          fxRateSource,
+          fxRoundingMode,
+          quoteExpiresAt,
+        },
+      });
 
       return NextResponse.json({
         success: true,
@@ -310,7 +753,11 @@ export async function POST(req: Request) {
           id: attempt.id,
           attemptNumber: attempt.attemptNumber,
           status: attempt.status,
+          subMethod: attempt.subMethod,
           bankAccountId: attempt.bankAccountId,
+          settlementAmountMinor: attempt.settlementAmountMinor,
+          settlementCurrency: attempt.settlementCurrency,
+          settlementQuote,
           receiptUrl: attempt.receiptUrl,
           instructions: adapterResult.instructions,
         },
@@ -321,6 +768,21 @@ export async function POST(req: Request) {
     // PATH C: SAFEPAY CARD CHECKOUT ("CARD")
     // ========================================================================
     if (method === "CARD") {
+      const cardEntry = catalogEval.catalog.find((m) => m.key === "CARD_SAFEPAY");
+      if (cardEntry && cardEntry.effectiveStatus !== "AVAILABLE") {
+        return NextResponse.json(
+          {
+            error: cardEntry.publicMessage || "Card payments are currently unavailable.",
+            code: mapAvailabilityStatusToErrorCode(
+              cardEntry.effectiveStatus,
+              cardEntry.readinessCode
+            ),
+            availabilityStatus: cardEntry.effectiveStatus,
+          },
+          { status: 400 }
+        );
+      }
+
       const nextAttemptNumber = (order.paymentAttempts[0]?.attemptNumber || 0) + 1;
       const origin = new URL(req.url).origin;
       const returnUrl = `${origin}/account?order=${encodeURIComponent(order.orderNumber)}&status=return`;
@@ -354,9 +816,12 @@ export async function POST(req: Request) {
       const attempt = await createPaymentAttempt({
         orderId: order.id,
         method: "CARD",
+        subMethod: "CARD_SAFEPAY",
         provider: "SAFEPAY",
         amountMinor: order.amountMinor,
         currency: order.currency,
+        settlementAmountMinor: order.amountMinor,
+        settlementCurrency: order.currency,
         providerPaymentId: adapterResult.providerPaymentId,
         quoteExpiresInMinutes: 30,
         providerMetadata: {
@@ -389,6 +854,21 @@ export async function POST(req: Request) {
     // PATH D: NOWPAYMENTS CRYPTO CHECKOUT ("CRYPTO")
     // ========================================================================
     if (method === "CRYPTO") {
+      const cryptoEntry = catalogEval.catalog.find((m) => m.key === "CRYPTO_NOWPAYMENTS");
+      if (cryptoEntry && cryptoEntry.effectiveStatus !== "AVAILABLE") {
+        return NextResponse.json(
+          {
+            error: cryptoEntry.publicMessage || "Cryptocurrency payments are currently unavailable.",
+            code: mapAvailabilityStatusToErrorCode(
+              cryptoEntry.effectiveStatus,
+              cryptoEntry.readinessCode
+            ),
+            availabilityStatus: cryptoEntry.effectiveStatus,
+          },
+          { status: 400 }
+        );
+      }
+
       const nextAttemptNumber = (order.paymentAttempts[0]?.attemptNumber || 0) + 1;
       const origin = new URL(req.url).origin;
       const returnUrl = `${origin}/account?order=${encodeURIComponent(order.orderNumber)}&status=crypto_return`;
@@ -422,9 +902,12 @@ export async function POST(req: Request) {
       const attempt = await createPaymentAttempt({
         orderId: order.id,
         method: "CRYPTO",
+        subMethod: "CRYPTO_NOWPAYMENTS",
         provider: "NOWPAYMENTS",
         amountMinor: order.amountMinor,
         currency: order.currency,
+        settlementAmountMinor: order.amountMinor,
+        settlementCurrency: order.currency,
         providerPaymentId: adapterResult.providerPaymentId,
         quoteExpiresInMinutes: 20,
         providerMetadata: {
@@ -457,6 +940,21 @@ export async function POST(req: Request) {
     // PATH E: TELEGRAM STARS ("TELEGRAM_STARS" — OFF BY DEFAULT)
     // ========================================================================
     if (method === "TELEGRAM_STARS") {
+      const tgEntry = catalogEval.catalog.find((m) => m.key === "TELEGRAM_STARS_XTR");
+      if (tgEntry && tgEntry.effectiveStatus !== "AVAILABLE") {
+        return NextResponse.json(
+          {
+            error: tgEntry.publicMessage || "Telegram Stars payments are coming soon.",
+            code: mapAvailabilityStatusToErrorCode(
+              tgEntry.effectiveStatus,
+              tgEntry.readinessCode
+            ),
+            availabilityStatus: tgEntry.effectiveStatus,
+          },
+          { status: 400 }
+        );
+      }
+
       const nextAttemptNumber = (order.paymentAttempts[0]?.attemptNumber || 0) + 1;
       const adapterResult = await telegramStarsAdapter.createPayment({
         orderId: order.id,
@@ -484,9 +982,12 @@ export async function POST(req: Request) {
       const attempt = await createPaymentAttempt({
         orderId: order.id,
         method: "TELEGRAM_STARS",
+        subMethod: "TELEGRAM_STARS_XTR",
         provider: "TELEGRAM",
         amountMinor: order.amountMinor,
         currency: order.currency,
+        settlementAmountMinor: adapterResult.instructions?.starsAmount || order.amountMinor,
+        settlementCurrency: "XTR",
         providerPaymentId: adapterResult.providerPaymentId,
         quoteExpiresInMinutes: 15,
         providerMetadata: adapterResult.instructions,

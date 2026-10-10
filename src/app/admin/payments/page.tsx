@@ -183,6 +183,20 @@ export default function AdminPaymentsPage() {
   const [fxRoundingMode, setFxRoundingMode] = useState<"NEAREST_UNIT" | "EXACT_MINOR" | "PSYCHOLOGICAL_99">("NEAREST_UNIT");
   const [fxRatesUpdatedAt, setFxRatesUpdatedAt] = useState<string | null>(null);
 
+  // Payments 5.3: Method Availability & Scheduled Maintenance State
+  const [methodAvailabilityList, setMethodAvailabilityList] = useState<any[]>([]);
+  const [editingAvailabilityKey, setEditingAvailabilityKey] = useState<string | null>(null);
+  const [availFormStatus, setAvailFormStatus] = useState<
+    "AVAILABLE" | "COMING_SOON" | "UNDER_MAINTENANCE" | "CURRENTLY_UNAVAILABLE" | "HIDDEN"
+  >("AVAILABLE");
+  const [availFormMessage, setAvailFormMessage] = useState("");
+  const [availFormStartsAt, setAvailFormStartsAt] = useState("");
+  const [availFormEndsAt, setAvailFormEndsAt] = useState("");
+  const [availFormTimezone, setAvailFormTimezone] = useState("UTC");
+  const [isSavingAvailability, setIsSavingAvailability] = useState<string | null>(null);
+  const [availabilityError, setAvailabilityError] = useState("");
+  const [availabilitySuccess, setAvailabilitySuccess] = useState("");
+
   // Bank Transfer Queue State
   const [bankOrders, setBankOrders] = useState<any[]>([]);
   const [bankQueueCount, setBankQueueCount] = useState(0);
@@ -620,6 +634,9 @@ export default function AdminPaymentsPage() {
           setTicketInstructions(data.supportFallback.paymentTicketInstructions || "");
           setDiscordSupportUrl(data.supportFallback.discordSupportUrl || "");
         }
+        if (Array.isArray(data.methodAvailability)) {
+          setMethodAvailabilityList(data.methodAvailability);
+        }
       } else {
         setRailSaveError(data.error || "Failed to load payment rail config.");
       }
@@ -627,6 +644,102 @@ export default function AdminPaymentsPage() {
       setRailSaveError("Network error loading payment rail config.");
     } finally {
       setIsLoadingRails(false);
+    }
+  };
+
+  const toLocalDateTimeInput = (iso?: string | null) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const openAvailabilityEditor = (entry: any) => {
+    setEditingAvailabilityKey(entry.key);
+    setAvailFormStatus(entry.adminStatus || "AVAILABLE");
+    setAvailFormMessage(entry.customMessage || "");
+    setAvailFormStartsAt(toLocalDateTimeInput(entry.maintenanceStartsAt));
+    setAvailFormEndsAt(toLocalDateTimeInput(entry.maintenanceEndsAt));
+    setAvailFormTimezone(
+      entry.maintenanceTimezone ||
+        (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC") ||
+        "UTC"
+    );
+    setAvailabilityError("");
+  };
+
+  const handleQuickStatusChange = async (
+    methodKey: string,
+    newStatus: "AVAILABLE" | "COMING_SOON" | "UNDER_MAINTENANCE" | "CURRENTLY_UNAVAILABLE" | "HIDDEN"
+  ) => {
+    try {
+      setIsSavingAvailability(methodKey);
+      setAvailabilityError("");
+      setAvailabilitySuccess("");
+      const res = await fetch("/api/admin/payments/availability", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          methodKey,
+          adminStatus: newStatus,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (Array.isArray(data.methodAvailability)) {
+          setMethodAvailabilityList(data.methodAvailability);
+        } else {
+          await loadRailConfig();
+        }
+        setAvailabilitySuccess(data.message || `Updated ${methodKey} status to ${newStatus}.`);
+        setTimeout(() => setAvailabilitySuccess(""), 4000);
+      } else {
+        setAvailabilityError(data.error || "Failed to update payment method availability.");
+      }
+    } catch {
+      setAvailabilityError("Network error updating payment method availability.");
+    } finally {
+      setIsSavingAvailability(null);
+    }
+  };
+
+  const handleSaveMethodAvailability = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingAvailabilityKey) return;
+    try {
+      setIsSavingAvailability(editingAvailabilityKey);
+      setAvailabilityError("");
+      setAvailabilitySuccess("");
+      const res = await fetch("/api/admin/payments/availability", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          methodKey: editingAvailabilityKey,
+          adminStatus: availFormStatus,
+          customMessage: availFormMessage.trim() || null,
+          maintenanceStartsAt: availFormStartsAt ? new Date(availFormStartsAt).toISOString() : null,
+          maintenanceEndsAt: availFormEndsAt ? new Date(availFormEndsAt).toISOString() : null,
+          maintenanceTimezone: availFormTimezone.trim() || "UTC",
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (Array.isArray(data.methodAvailability)) {
+          setMethodAvailabilityList(data.methodAvailability);
+        } else {
+          await loadRailConfig();
+        }
+        setEditingAvailabilityKey(null);
+        setAvailabilitySuccess(data.message || "Payment method availability and maintenance schedule saved.");
+        setTimeout(() => setAvailabilitySuccess(""), 4000);
+      } else {
+        setAvailabilityError(data.error || "Failed to save payment method availability.");
+      }
+    } catch {
+      setAvailabilityError("Network error saving payment method availability.");
+    } finally {
+      setIsSavingAvailability(null);
     }
   };
 
@@ -991,6 +1104,15 @@ export default function AdminPaymentsPage() {
     try {
       setIsApprovingTransfer(true);
       setApproveTransferError("");
+      const expectedSettledAmountMinor =
+        approveTransferModal.latestAttempt?.settlementAmountMinor ??
+        approveTransferModal.settlementAmountMinor ??
+        approveTransferModal.amountMinor;
+      const expectedSettledCurrency =
+        approveTransferModal.latestAttempt?.settlementCurrency ||
+        approveTransferModal.settlementCurrency ||
+        approveTransferModal.currency;
+
       const res = await fetch(`/api/admin/payments/orders/${approveTransferModal.id}/approve-transfer`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -998,8 +1120,8 @@ export default function AdminPaymentsPage() {
           staffNotes: approveStaffNotes.trim() || undefined,
           settlementReference: approveSettlementRef.trim(),
           fundsReceivedConfirmed: true,
-          settledAmountMinor: approveTransferModal.amountMinor,
-          settledCurrency: approveTransferModal.currency,
+          settledAmountMinor: expectedSettledAmountMinor,
+          settledCurrency: expectedSettledCurrency,
           receiptKey: approveTransferModal.latestAttempt.receiptKey,
         }),
       });
@@ -1489,6 +1611,256 @@ export default function AdminPaymentsPage() {
               </div>
             </div>
 
+            {/* Payments 5.3: Payment Method Availability & Maintenance Controls (5 Statuses) */}
+            <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+                <div>
+                  <h4 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+                    <Settings className="w-4 h-4 text-sky-400" />
+                    <span>Payment Method Availability &amp; Scheduled Maintenance Controls</span>
+                  </h4>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Control each payment method and currency independently using five presentation statuses:{" "}
+                    <strong>Available</strong>, <strong>Coming Soon</strong>, <strong>Under Maintenance</strong>,{" "}
+                    <strong>Currently Unavailable</strong>, or <strong>Hidden</strong>. Unconfigured rails cannot be forced into live Available status.
+                  </p>
+                </div>
+              </div>
+
+              {availabilitySuccess && (
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{availabilitySuccess}</span>
+                </div>
+              )}
+
+              {availabilityError && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                  <span>{availabilityError}</span>
+                </div>
+              )}
+
+              {/* Inline Method Availability & Maintenance Editor */}
+              {editingAvailabilityKey && canEditRails && (
+                <form
+                  onSubmit={handleSaveMethodAvailability}
+                  className="bg-zinc-950/90 border border-sky-500/30 rounded-2xl p-5 space-y-4 shadow-xl text-xs"
+                >
+                  <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+                    <div>
+                      <h5 className="text-xs font-bold text-zinc-100 flex items-center gap-2">
+                        <Settings className="w-3.5 h-3.5 text-sky-400" />
+                        <span>
+                          Configure Availability &amp; Maintenance —{" "}
+                          {methodAvailabilityList.find((m) => m.key === editingAvailabilityKey)?.label || editingAvailabilityKey}
+                        </span>
+                      </h5>
+                      <p className="text-[11px] text-zinc-400 mt-0.5">
+                        Configure presentation status, custom student-facing notice, and optional scheduled maintenance window.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingAvailabilityKey(null)}
+                      className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-semibold cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div>
+                      <label className="block text-zinc-400 font-medium mb-1">Admin Presentation Status</label>
+                      <select
+                        value={availFormStatus}
+                        onChange={(e) => setAvailFormStatus(e.target.value as any)}
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-zinc-100 font-semibold focus:border-sky-500"
+                      >
+                        <option value="AVAILABLE">Available (Live when ready)</option>
+                        <option value="COMING_SOON">Coming Soon</option>
+                        <option value="UNDER_MAINTENANCE">Under Maintenance</option>
+                        <option value="CURRENTLY_UNAVAILABLE">Currently Unavailable</option>
+                        <option value="HIDDEN">Hidden from Students</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-zinc-400 font-medium mb-1">Maintenance Starts At (Optional)</label>
+                      <input
+                        type="datetime-local"
+                        value={availFormStartsAt}
+                        onChange={(e) => setAvailFormStartsAt(e.target.value)}
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100 focus:border-sky-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-zinc-400 font-medium mb-1">Maintenance Ends At (Optional)</label>
+                      <input
+                        type="datetime-local"
+                        value={availFormEndsAt}
+                        onChange={(e) => setAvailFormEndsAt(e.target.value)}
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100 focus:border-sky-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-zinc-400 font-medium mb-1">Timezone (IANA)</label>
+                      <input
+                        type="text"
+                        value={availFormTimezone}
+                        onChange={(e) => setAvailFormTimezone(e.target.value)}
+                        placeholder="e.g. Asia/Karachi or UTC"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100 focus:border-sky-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-zinc-400 font-medium mb-1">
+                      Custom Student Status Message (Optional — overrides default status text)
+                    </label>
+                    <input
+                      type="text"
+                      value={availFormMessage}
+                      onChange={(e) => setAvailFormMessage(e.target.value)}
+                      placeholder="e.g. Scheduled maintenance from 2:00 AM to 4:00 AM PKT. Please use PKR Bank Transfer in the meantime."
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-zinc-100 placeholder:text-zinc-600 focus:border-sky-500"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAvailFormStartsAt("");
+                        setAvailFormEndsAt("");
+                        setAvailFormMessage("");
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 text-[11px] font-semibold cursor-pointer"
+                    >
+                      Clear Schedule &amp; Message
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSavingAvailability === editingAvailabilityKey}
+                      className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs cursor-pointer disabled:opacity-50"
+                    >
+                      {isSavingAvailability === editingAvailabilityKey ? "Saving..." : "Save Method Availability"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Method Availability Cards Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                {methodAvailabilityList.map((m) => {
+                  const eff = m.effectiveStatus;
+                  const statusBadgeStyle =
+                    eff === "AVAILABLE"
+                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/35"
+                      : eff === "COMING_SOON"
+                      ? "bg-sky-500/20 text-sky-300 border-sky-500/35"
+                      : eff === "UNDER_MAINTENANCE"
+                      ? "bg-amber-500/20 text-amber-300 border-amber-500/35"
+                      : eff === "HIDDEN"
+                      ? "bg-zinc-900 text-zinc-500 border-zinc-800"
+                      : "bg-rose-500/15 text-rose-300 border-rose-500/30";
+
+                  const statusLabel =
+                    eff === "AVAILABLE"
+                      ? "Available"
+                      : eff === "COMING_SOON"
+                      ? "Coming Soon"
+                      : eff === "UNDER_MAINTENANCE"
+                      ? "Under Maintenance"
+                      : eff === "HIDDEN"
+                      ? "Hidden"
+                      : "Currently Unavailable";
+
+                  return (
+                    <div
+                      key={m.key}
+                      className={`p-4 rounded-xl border flex flex-col justify-between gap-3 text-xs ${
+                        editingAvailabilityKey === m.key
+                          ? "border-sky-500/60 bg-sky-950/10"
+                          : eff === "AVAILABLE"
+                          ? "border-emerald-500/25 bg-emerald-950/10"
+                          : "border-zinc-800 bg-zinc-950/60"
+                      }`}
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-zinc-900 text-zinc-300 border border-zinc-800">
+                                {m.currencyScope}
+                              </span>
+                              <span className="font-bold text-zinc-100">{m.label}</span>
+                            </div>
+                            <span className="text-[10px] text-zinc-500 font-mono block mt-0.5">
+                              {m.category} &bull; {m.key}
+                            </span>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${statusBadgeStyle}`}>
+                            {statusLabel}
+                          </span>
+                        </div>
+
+                        <p className="text-[11px] text-zinc-400 leading-relaxed">
+                          {m.publicMessage || m.description}
+                        </p>
+
+                        <div className="p-2 rounded-lg bg-zinc-900/80 border border-zinc-800/80 text-[10px] space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-zinc-500">Backend Readiness:</span>
+                            <span className={m.isReady ? "text-emerald-400 font-semibold" : "text-amber-400 font-semibold"}>
+                              {m.isReady ? "Prerequisites Met" : "Not Ready"}
+                            </span>
+                          </div>
+                          <p className="text-zinc-400 font-mono text-[10px]">{m.readinessReason}</p>
+                          {(m.maintenanceStartsAt || m.maintenanceEndsAt) && (
+                            <p className="text-amber-300 font-mono text-[10px] pt-1 border-t border-zinc-800">
+                              Window: {m.maintenanceStartsAt ? new Date(m.maintenanceStartsAt).toLocaleString() : "Now"} &rarr;{" "}
+                              {m.maintenanceEndsAt ? new Date(m.maintenanceEndsAt).toLocaleString() : "Open"} ({m.maintenanceTimezone || "UTC"})
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {canEditRails && (
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/80">
+                          <select
+                            aria-label={`Status for ${m.label}`}
+                            value={m.adminStatus}
+                            disabled={isSavingAvailability === m.key}
+                            onChange={(e) => handleQuickStatusChange(m.key, e.target.value as any)}
+                            className="bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-zinc-200 focus:border-sky-500 cursor-pointer"
+                          >
+                            <option value="AVAILABLE">Available</option>
+                            <option value="COMING_SOON">Coming Soon</option>
+                            <option value="UNDER_MAINTENANCE">Under Maintenance</option>
+                            <option value="CURRENTLY_UNAVAILABLE">Currently Unavailable</option>
+                            <option value="HIDDEN">Hidden</option>
+                          </select>
+
+                          <button
+                            type="button"
+                            onClick={() => openAvailabilityEditor(m)}
+                            className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                          >
+                            <Edit2 className="w-3 h-3" />
+                            <span>Schedule / Message</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Priority 1: Multi-Currency Bank Accounts (USD, PKR, INR) — Full-Width Inline Editor & Card Management */}
             <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-6 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
@@ -1689,15 +2061,55 @@ export default function AdminPaymentsPage() {
 
                     <div>
                       <label className="block text-zinc-400 font-medium mb-1.5">
-                        Local Settlement Rail / Branch (Optional)
+                        Local Settlement Rail / Wallet Type (Optional)
                       </label>
                       <input
                         type="text"
                         value={bankAccLocalMethod}
                         onChange={(e) => setBankAccLocalMethod(e.target.value)}
-                        placeholder="e.g. Raast / ACH / Fedwire / NEFT / IMPS / UPI"
+                        placeholder="e.g. Raast / JazzCash / Easypaisa / SadaPay / ACH / UPI"
                         className="w-full bg-zinc-900/90 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
                       />
+                      <div className="flex items-center gap-1 flex-wrap mt-1.5">
+                        {bankAccCurrency === "PKR" &&
+                          ["Raast / IBAN", "JazzCash", "Easypaisa", "SadaPay"].map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => {
+                                setBankAccLocalMethod(preset);
+                                if (preset !== "Raast / IBAN" && !bankAccInstitution) {
+                                  setBankAccInstitution(preset);
+                                }
+                              }}
+                              className="px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300 cursor-pointer"
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        {bankAccCurrency === "USD" &&
+                          ["ACH / Fedwire", "SWIFT Wire"].map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setBankAccLocalMethod(preset)}
+                              className="px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300 cursor-pointer"
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        {bankAccCurrency === "INR" &&
+                          ["UPI / IMPS / NEFT"].map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setBankAccLocalMethod(preset)}
+                              className="px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300 cursor-pointer"
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                      </div>
                     </div>
 
                     <div className="md:col-span-2">
@@ -2722,13 +3134,18 @@ export default function AdminPaymentsPage() {
 
                         {/* Amount */}
                         <td className="py-3.5 px-4 font-mono font-bold text-emerald-400">
-                          {bo.amountFormatted}
+                          <div>{bo.amountFormatted}</div>
+                          {bo.settlementCurrency && bo.settlementCurrency !== bo.currency && (
+                            <div className="text-[10px] text-amber-300 font-mono mt-0.5">
+                              Settles: {bo.settlementAmountFormatted} ({bo.settlementCurrency})
+                            </div>
+                          )}
                         </td>
 
                         {/* Method */}
                         <td className="py-3.5 px-4">
                           <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-purple-500/10 text-purple-300 border border-purple-500/30">
-                            Bank Transfer
+                            {bo.subMethod || "Bank Transfer"}
                           </span>
                           {latest?.bankAccountSnapshot?.nickname && (
                             <span className="block text-[10px] text-zinc-400 font-mono mt-1">
@@ -4123,9 +4540,18 @@ export default function AdminPaymentsPage() {
                 <span className="font-medium">{approveTransferModal.productTitle}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Order Amount:</span>
+                <span className="text-zinc-500">Order Base Amount:</span>
                 <span className="font-mono font-bold text-emerald-400">{approveTransferModal.amountFormatted}</span>
               </div>
+              {approveTransferModal.settlementCurrency &&
+                approveTransferModal.settlementCurrency !== approveTransferModal.currency && (
+                  <div className="flex justify-between pt-1 border-t border-zinc-800/80">
+                    <span className="text-zinc-500">Locked Settlement Amount:</span>
+                    <span className="font-mono font-bold text-amber-300">
+                      {approveTransferModal.settlementAmountFormatted} ({approveTransferModal.settlementCurrency})
+                    </span>
+                  </div>
+                )}
               {approveTransferModal.latestAttempt?.bankAccountSnapshot?.nickname && (
                 <div className="flex justify-between pt-1 border-t border-zinc-800/80">
                   <span className="text-zinc-500">Selected Receiving Account:</span>
@@ -4172,7 +4598,9 @@ export default function AdminPaymentsPage() {
               />
               <span className="text-[11px] text-zinc-300 leading-relaxed">
                 I have verified the official bank statement and confirm that{" "}
-                <strong className="text-emerald-400">{approveTransferModal.amountFormatted}</strong>{" "}
+                <strong className="text-emerald-400">
+                  {approveTransferModal.settlementAmountFormatted || approveTransferModal.amountFormatted}
+                </strong>{" "}
                 has actually settled in our receiving bank account (a screenshot alone is not sufficient).
               </span>
             </label>

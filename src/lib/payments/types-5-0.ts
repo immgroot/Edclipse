@@ -84,6 +84,12 @@ export interface CreateOrderInput {
   currency?: string;
   pricingRegion?: string;
   regionalRuleSnapshot?: string;
+  settlementAmountMinor?: number | null;
+  settlementCurrency?: string | null;
+  fxRateMicros?: number | null;
+  fxRateSource?: string | null;
+  fxRoundingMode?: string | null;
+  quoteExpiresAt?: Date | string | null;
   notes?: string;
   expiresInMinutes?: number;
 }
@@ -94,11 +100,20 @@ export interface CreateOrderInput {
 export interface CreatePaymentAttemptInput {
   orderId: string;
   method: PaymentMethod;
+  subMethod?: string | null;
   provider: PaymentProvider;
   amountMinor: number;
   currency: string;
+  baseAmountMinor?: number | null;
+  baseCurrency?: string | null;
+  settlementAmountMinor?: number | null;
+  settlementCurrency?: string | null;
+  fxRateMicros?: number | null;
+  fxRateSource?: string | null;
+  fxRoundingMode?: string | null;
   providerPaymentId?: string;
   quoteExpiresInMinutes?: number;
+  quoteExpiresAt?: Date | string | null;
   providerMetadata?: Record<string, any>;
   bankAccountId?: string | null;
   bankAccountSnapshot?: string | Record<string, any> | null;
@@ -120,6 +135,7 @@ export interface PaymentIntent {
   purpose: OrderPurpose;
   description: string;
   method: PaymentMethod;
+  subMethod?: string | null;
   provider: PaymentProvider;
   bankAccountId?: string | null;
   returnUrl?: string;
@@ -138,6 +154,19 @@ export interface PaymentCreationResult {
   instructions?: Record<string, any>; // e.g., bank transfer details, crypto addresses
   bankAccountId?: string | null;
   bankAccountSnapshot?: Record<string, any> | null;
+  subMethod?: string | null;
+  settlementQuote?: {
+    isCrossCurrency: boolean;
+    baseAmountMinor: number;
+    baseCurrency: string;
+    settlementAmountMinor: number;
+    settlementCurrency: string;
+    fxRate: number;
+    fxRateMicros: number;
+    fxRateSource: string;
+    fxRoundingMode: string;
+    quoteExpiresAt: string;
+  } | null;
   error?: string;
   code?: string;
 }

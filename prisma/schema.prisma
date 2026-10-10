@@ -443,6 +443,12 @@ model Order {
   currency              String                @default("USD")
   pricingRegion         String?               // "PK", "IN", "GLOBAL"
   regionalRuleSnapshot  String?               // Snapshot description or JSON of applied regional rule
+  settlementAmountMinor Int?                  // Locked local settlement amount in minor units when paying a base-currency order in another currency (e.g. USD -> PKR)
+  settlementCurrency    String?               // Locked local settlement currency ("USD" | "PKR" | "INR" | "XTR")
+  fxRateMicros          Int?                  // Fixed-point conversion rate (1 base unit = fxRateMicros / 1,000,000 settlement units)
+  fxRateSource          String?               // Provenance of FX rate ("ADMIN_CONFIGURED_RATE", "MANUAL_REGIONAL_PRICE_PKR", etc.)
+  fxRoundingMode        String?               // Rounding mode applied ("WHOLE_MAJOR", "EXACT_MINOR", etc.)
+  quoteExpiresAt        DateTime?             // Expiration timestamp for locked FX conversion quote
   expiresAt             DateTime?
   paidAt                DateTime?
   fulfilledAt           DateTime?
@@ -471,11 +477,19 @@ model PaymentAttempt {
   order                 Order                 @relation(fields: [orderId], references: [id], onDelete: Cascade)
   attemptNumber         Int                   @default(1)
   method                String                // "WALLET", "CARD", "TELEGRAM_STARS", "CRYPTO", "BANK_TRANSFER"
+  subMethod             String?               // Granular catalog method key ("BANK_TRANSFER_USD", "BANK_TRANSFER_PKR", "JAZZCASH_PKR", "EASYPAISA_PKR", "SADAPAY_PKR", "BANK_TRANSFER_INR", etc.)
   provider              String                // "EDCLIPSE_WALLET", "SAFEPAY", "NOWPAYMENTS", "TELEGRAM", "MANUAL_BANK_TRANSFER"
   providerPaymentId     String?               // External gateway session, tracker, charge, or invoice ID
   status                String                @default("PENDING") // "PENDING", "AWAITING_PAYMENT", "PROCESSING", "PAID", "FAILED", "EXPIRED", "CANCELLED", "UNDERPAID", "OVERPAID"
-  amountMinor           Int                   // Requested minor currency amount
-  currency              String                // Requested currency
+  amountMinor           Int                   // Requested minor currency amount (authoritative order base currency minor units)
+  currency              String                // Requested currency (authoritative order base currency)
+  baseAmountMinor       Int?                  // Immutable base order amount in minor units (e.g. 399 for $3.99 USD)
+  baseCurrency          String?               // Immutable base order currency (e.g. "USD")
+  settlementAmountMinor Int?                  // Immutable quoted payable amount in settlement currency minor units (e.g. 111700 for Rs 1,117 PKR)
+  settlementCurrency    String?               // Immutable quoted settlement currency ("USD" | "PKR" | "INR" | "XTR")
+  fxRateMicros          Int?                  // Fixed-point conversion rate (1 base unit = fxRateMicros / 1,000,000 settlement units)
+  fxRateSource          String?               // Provenance of FX rate ("ADMIN_CONFIGURED_RATE", "MANUAL_REGIONAL_PRICE_PKR", etc.)
+  fxRoundingMode        String?               // Rounding mode applied ("WHOLE_MAJOR", "EXACT_MINOR", etc.)
   paidAmountMinor       Int?                  // Actual confirmed paid amount (minor units)
   paidCurrency          String?               // Actual confirmed paid currency
   providerMetadata      String?               // Strictly sanitized JSON string (zero secrets/tokens/card data)
@@ -520,7 +534,7 @@ model BankAccount {
   swiftCode         String?          // SWIFT / BIC code
   raastId           String?          // Pakistan Raast ID / Alias
   routingNumber     String?          // US ABA routing / India IFSC / Sort code
-  localMethod       String?          // e.g. "RAAST", "UPI", "IMPS", "NEFT", "ACH", "WIRE"
+  localMethod       String?          // e.g. "RAAST", "UPI", "IMPS", "NEFT", "ACH", "WIRE", "JAZZCASH", "EASYPAISA", "SADAPAY"
   currency          String           @default("PKR") // "USD" | "PKR" | "INR"
   instructions      String?          // Custom instructions for this account
   currencyVerified  Boolean          @default(false) // Explicit confirmation that this bank supports receiving this currency
@@ -539,6 +553,30 @@ model BankAccount {
 
   @@index([currency, isEnabled, isArchived])
   @@index([isArchived, displayOrder])
+}
+
+model PaymentMethodAvailability {
+  id                   String    @id @default(cuid())
+  methodKey            String    @unique // "WALLET_USD" | "CARD_SAFEPAY" | "CRYPTO_NOWPAYMENTS" | "BANK_TRANSFER_USD" | "BANK_TRANSFER_PKR" | "JAZZCASH_PKR" | "EASYPAISA_PKR" | "SADAPAY_PKR" | "BANK_TRANSFER_INR" | "TELEGRAM_STARS_XTR" | "DISCORD_TICKET"
+  method               String    // "WALLET" | "CARD" | "CRYPTO" | "BANK_TRANSFER" | "TELEGRAM_STARS" | "DISCORD_TICKET"
+  subMethod            String?   // "BANK_TRANSFER_USD" | "BANK_TRANSFER_PKR" | "JAZZCASH_PKR" | "EASYPAISA_PKR" | "SADAPAY_PKR" | "BANK_TRANSFER_INR" | null
+  currency             String    @default("USD") // "USD" | "PKR" | "INR" | "XTR" | "MULTI"
+  displayName          String
+  category             String    @default("MANUAL_TRANSFER") // "WALLET" | "ONLINE_GATEWAY" | "MANUAL_TRANSFER" | "TELEGRAM_STARS" | "FALLBACK"
+  adminStatus          String    @default("AVAILABLE") // "AVAILABLE" | "COMING_SOON" | "UNDER_MAINTENANCE" | "CURRENTLY_UNAVAILABLE" | "HIDDEN"
+  customMessage        String?   // Admin-configurable public explanation for non-available statuses
+  maintenanceStartsAt  DateTime? // Optional scheduled maintenance start timestamp (UTC)
+  maintenanceEndsAt    DateTime? // Optional scheduled maintenance end/resume timestamp (UTC)
+  maintenanceTimezone  String?   @default("UTC") // Admin display timezone for scheduled maintenance
+  starsPriceConfigJson String?   // JSON configuration for explicit Telegram Stars (XTR) pricing
+  displayOrder         Int       @default(0)
+  updatedByAdminId     String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([method, currency])
+  @@index([category, displayOrder])
+  @@index([adminStatus])
 }
 
 model PaymentWebhookEvent {
