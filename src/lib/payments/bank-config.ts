@@ -91,6 +91,8 @@ export interface BankTransferConfig {
   bankIban: string | null;
   bankSwiftCode: string | null;
   bankRaastId: string | null;
+  bankCurrency?: SupportedBankCurrency | null;
+  bankCurrencyVerified?: boolean;
   paymentInstructions: string | null;
   isOperational: boolean;
   bankAccounts?: BankAccountRecord[];
@@ -279,13 +281,31 @@ export async function getEligibleBankAccountsForCurrency(
     }
   }
 
-  // Legacy single-account fallback when no BankAccount rows are configured
+  // Legacy single-account fallback when zero BankAccount rows are configured:
+  // NEVER fabricate currency capability from targetCurrency. The legacy account must be
+  // explicitly bound to a verified currency in SiteSetting (bankCurrency + bankCurrencyVerified=true)
+  // and must match targetCurrency when a currency is requested.
   const hasLegacyDetails =
     Boolean(settings.bankName?.trim()) &&
     Boolean(settings.bankAccountTitle?.trim()) &&
     (Boolean(settings.bankAccountNumber?.trim()) || Boolean(settings.bankIban?.trim()));
 
-  if (!hasLegacyDetails) {
+  if (
+    !hasLegacyDetails ||
+    !settings.bankCurrency ||
+    !Boolean(settings.bankCurrencyVerified)
+  ) {
+    return [];
+  }
+
+  let verifiedLegacyCurrency: SupportedBankCurrency;
+  try {
+    verifiedLegacyCurrency = normalizeBankCurrency(settings.bankCurrency);
+  } catch {
+    return [];
+  }
+
+  if (targetCurrency && verifiedLegacyCurrency !== targetCurrency) {
     return [];
   }
 
@@ -301,7 +321,7 @@ export async function getEligibleBankAccountsForCurrency(
       raastId: settings.bankRaastId?.trim() || null,
       routingNumber: null,
       localMethod: settings.bankRaastId?.trim() ? "RAAST" : null,
-      currency: targetCurrency || "PKR",
+      currency: verifiedLegacyCurrency,
       instructions: settings.paymentInstructions?.trim() || null,
       currencyVerified: true,
       isEnabled: true,
@@ -653,6 +673,8 @@ export async function getBankTransferConfig(dbClient: any = prisma): Promise<Ban
       bankIban: null,
       bankSwiftCode: null,
       bankRaastId: null,
+      bankCurrency: null,
+      bankCurrencyVerified: false,
       paymentInstructions: null,
       isOperational: false,
       bankAccounts,
@@ -661,6 +683,15 @@ export async function getBankTransferConfig(dbClient: any = prisma): Promise<Ban
   }
 
   const enabled = Boolean(settings.bankTransferEnabled);
+  let legacyCurrency: SupportedBankCurrency | null = null;
+  if (settings.bankCurrency) {
+    try {
+      legacyCurrency = normalizeBankCurrency(settings.bankCurrency);
+    } catch {
+      legacyCurrency = null;
+    }
+  }
+  const legacyCurrencyVerified = Boolean(settings.bankCurrencyVerified) && Boolean(legacyCurrency);
 
   let isOperational = false;
   const operationalCurrencies: SupportedBankCurrency[] = [];
@@ -688,8 +719,8 @@ export async function getBankTransferConfig(dbClient: any = prisma): Promise<Ban
       (Boolean(settings.bankAccountNumber?.trim()) || Boolean(settings.bankIban?.trim()));
 
     isOperational = enabled && hasRequiredLegacyDetails;
-    if (isOperational) {
-      operationalCurrencies.push("USD", "PKR", "INR");
+    if (isOperational && legacyCurrency && legacyCurrencyVerified) {
+      operationalCurrencies.push(legacyCurrency);
     }
   }
 
@@ -701,6 +732,8 @@ export async function getBankTransferConfig(dbClient: any = prisma): Promise<Ban
     bankIban: settings.bankIban || null,
     bankSwiftCode: settings.bankSwiftCode || null,
     bankRaastId: settings.bankRaastId || null,
+    bankCurrency: legacyCurrency,
+    bankCurrencyVerified: legacyCurrencyVerified,
     paymentInstructions: settings.paymentInstructions || null,
     isOperational,
     bankAccounts,
@@ -775,18 +808,54 @@ export async function getStudentBankInstructions(
   }
 
   const eligibleAccounts = await getEligibleBankAccountsForCurrency(options.currency, dbClient);
-  if (eligibleAccounts.length === 0) {
-    return null;
-  }
-
   let chosen: BankAccountRecord | undefined;
-  if (options.bankAccountId) {
-    chosen = eligibleAccounts.find((a) => a.id === options.bankAccountId);
-    if (!chosen) {
-      return null;
+
+  if (eligibleAccounts.length > 0) {
+    if (options.bankAccountId) {
+      chosen = eligibleAccounts.find((a) => a.id === options.bankAccountId);
+      if (!chosen) {
+        return null;
+      }
+    } else {
+      chosen = eligibleAccounts.find((a) => a.isDefault) || eligibleAccounts[0];
     }
-  } else {
-    chosen = eligibleAccounts.find((a) => a.isDefault) || eligibleAccounts[0];
+  } else if (!options.currency && !options.bankAccountId) {
+    // Legacy untyped helper call (when no currency or bankAccountId was requested and zero BankAccount rows exist)
+    const totalNonArchivedCount = dbClient.bankAccount
+      ? await dbClient.bankAccount.count({ where: { isArchived: false } })
+      : 0;
+    const hasLegacyDetails =
+      Boolean(settings.bankName?.trim()) &&
+      Boolean(settings.bankAccountTitle?.trim()) &&
+      (Boolean(settings.bankAccountNumber?.trim()) || Boolean(settings.bankIban?.trim()));
+    if (totalNonArchivedCount === 0 && hasLegacyDetails) {
+      let fallbackCurr: SupportedBankCurrency = "PKR";
+      if (settings.bankCurrency) {
+        try {
+          fallbackCurr = normalizeBankCurrency(settings.bankCurrency);
+        } catch {}
+      }
+      chosen = {
+        id: "legacy-default",
+        nickname: settings.bankName?.trim() || "Primary Bank Account",
+        bankName: settings.bankName.trim(),
+        accountTitle: settings.bankAccountTitle.trim(),
+        accountNumber: settings.bankAccountNumber?.trim() || null,
+        iban: settings.bankIban?.trim() || null,
+        swiftCode: settings.bankSwiftCode?.trim() || null,
+        raastId: settings.bankRaastId?.trim() || null,
+        routingNumber: null,
+        localMethod: settings.bankRaastId?.trim() ? "RAAST" : null,
+        currency: fallbackCurr,
+        instructions: settings.paymentInstructions?.trim() || null,
+        currencyVerified: Boolean(settings.bankCurrencyVerified),
+        isEnabled: true,
+        isDefault: true,
+        isArchived: false,
+        displayOrder: 0,
+        isLegacyFallback: true,
+      };
+    }
   }
 
   if (!chosen) {
@@ -858,6 +927,18 @@ export async function updateBankTransferConfig(
     input.paymentInstructions !== undefined
       ? input.paymentInstructions?.trim() || null
       : current.paymentInstructions;
+  const nextBankCurrency =
+    input.bankCurrency !== undefined
+      ? input.bankCurrency
+        ? normalizeBankCurrency(input.bankCurrency)
+        : null
+      : current.bankCurrency || null;
+  const nextBankCurrencyVerified =
+    input.bankCurrencyVerified !== undefined
+      ? Boolean(input.bankCurrencyVerified) && Boolean(nextBankCurrency)
+      : input.bankCurrency !== undefined && input.bankCurrency !== current.bankCurrency
+      ? false
+      : Boolean(current.bankCurrencyVerified) && Boolean(nextBankCurrency);
 
   if (nextEnabled) {
     const activeMultiAccounts = (current.bankAccounts || []).filter(
@@ -890,6 +971,8 @@ export async function updateBankTransferConfig(
       bankIban: nextIban,
       bankSwiftCode: nextSwift,
       bankRaastId: nextRaast,
+      bankCurrency: nextBankCurrency,
+      bankCurrencyVerified: nextBankCurrencyVerified,
       paymentInstructions: nextInstructions,
     },
     create: {
@@ -901,6 +984,8 @@ export async function updateBankTransferConfig(
       bankIban: nextIban,
       bankSwiftCode: nextSwift,
       bankRaastId: nextRaast,
+      bankCurrency: nextBankCurrency,
+      bankCurrencyVerified: nextBankCurrencyVerified,
       paymentInstructions: nextInstructions,
     },
   });
@@ -914,6 +999,8 @@ export async function updateBankTransferConfig(
         metadata: {
           bankTransferEnabled: nextEnabled,
           bankName: nextBankName,
+          bankCurrency: nextBankCurrency,
+          bankCurrencyVerified: nextBankCurrencyVerified,
           hasAccountNumber: Boolean(nextNumber),
           hasIban: Boolean(nextIban),
         },

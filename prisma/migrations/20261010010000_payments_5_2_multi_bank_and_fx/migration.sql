@@ -43,11 +43,15 @@ CREATE INDEX IF NOT EXISTS "BankAccount_currency_isEnabled_isArchived_idx" ON "B
 -- CreateIndex
 CREATE INDEX IF NOT EXISTS "BankAccount_isArchived_displayOrder_idx" ON "BankAccount"("isArchived", "displayOrder");
 
--- AlterTable: SiteSetting (Pricing Mode & FX Configuration)
+-- AlterTable: SiteSetting (Legacy Bank Currency Verification & Admin-Configured Fixed-Point FX Conversion)
+ALTER TABLE "SiteSetting" ADD COLUMN IF NOT EXISTS "bankCurrency" TEXT;
+ALTER TABLE "SiteSetting" ADD COLUMN IF NOT EXISTS "bankCurrencyVerified" BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE "SiteSetting" ADD COLUMN IF NOT EXISTS "pricingMode" TEXT NOT NULL DEFAULT 'MANUAL';
 ALTER TABLE "SiteSetting" ADD COLUMN IF NOT EXISTS "fxBaseCurrency" TEXT NOT NULL DEFAULT 'USD';
 ALTER TABLE "SiteSetting" ADD COLUMN IF NOT EXISTS "fxRatePKR" DOUBLE PRECISION;
 ALTER TABLE "SiteSetting" ADD COLUMN IF NOT EXISTS "fxRateINR" DOUBLE PRECISION;
+ALTER TABLE "SiteSetting" ADD COLUMN IF NOT EXISTS "fxRatePKRMicros" INTEGER;
+ALTER TABLE "SiteSetting" ADD COLUMN IF NOT EXISTS "fxRateINRMicros" INTEGER;
 ALTER TABLE "SiteSetting" ADD COLUMN IF NOT EXISTS "fxProvider" TEXT;
 ALTER TABLE "SiteSetting" ADD COLUMN IF NOT EXISTS "fxRatesUpdatedAt" TIMESTAMP(3);
 ALTER TABLE "SiteSetting" ADD COLUMN IF NOT EXISTS "fxMaxAgeMinutes" INTEGER NOT NULL DEFAULT 1440;
@@ -62,10 +66,27 @@ ALTER TABLE "PaymentAttempt" ADD COLUMN IF NOT EXISTS "settlementReference" TEXT
 ALTER TABLE "PaymentAttempt" ADD COLUMN IF NOT EXISTS "fundsVerifiedByAdminId" TEXT;
 ALTER TABLE "PaymentAttempt" ADD COLUMN IF NOT EXISTS "fundsVerifiedAt" TIMESTAMP(3);
 
+-- Reconcile any pre-existing duplicate non-null settlementReference values before adding UNIQUE index
+WITH ranked_refs AS (
+    SELECT id,
+           "settlementReference",
+           ROW_NUMBER() OVER (
+               PARTITION BY "settlementReference"
+               ORDER BY "fundsVerifiedAt" ASC NULLS LAST, "createdAt" ASC, id ASC
+           ) AS rn
+    FROM "PaymentAttempt"
+    WHERE "settlementReference" IS NOT NULL
+)
+UPDATE "PaymentAttempt" pa
+SET "settlementReference" = pa."settlementReference" || '#DUP-' || pa.id
+FROM ranked_refs rr
+WHERE pa.id = rr.id AND rr.rn > 1;
+
 -- CreateIndex
 CREATE INDEX IF NOT EXISTS "PaymentAttempt_bankAccountId_idx" ON "PaymentAttempt"("bankAccountId");
 
--- CreateIndex
+-- CreateIndex (Unique & Lookup)
+CREATE UNIQUE INDEX IF NOT EXISTS "PaymentAttempt_settlementReference_key" ON "PaymentAttempt"("settlementReference");
 CREATE INDEX IF NOT EXISTS "PaymentAttempt_settlementReference_idx" ON "PaymentAttempt"("settlementReference");
 
 -- AddForeignKey

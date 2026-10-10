@@ -70,11 +70,14 @@ async function runTests() {
   const { signSessionToken } = await import("../src/lib/auth-server");
   const {
     updateBankTransferConfig,
+    getEligibleBankAccountsForCurrency,
   } = await import("../src/lib/payments/bank-config");
   const {
     getFxPricingConfig,
     updateFxPricingConfig,
     resolveAuthoritativeItemPrice,
+    applyFxRounding,
+    parseFxRateToMicros,
   } = await import("../src/lib/payments/regional");
   const { telegramStarsAdapter } = await import("../src/lib/payments/adapters/telegram-stars");
   const { GET: getCheckoutConfig } = await import("../src/app/api/checkout/config/route");
@@ -677,12 +680,29 @@ async function runTests() {
       "Re-fetching pending order at checkout never mutates existing order amount"
     );
 
-    // 3.4 Fail closed when FX rate is stale in AUTO_FX mode
+    // 3.4 Fail closed when FX rate is stale, future-dated, or has invalid provenance in AUTO_FX mode
+    // 3.4a Deterministic fixed-point BigInt minor-unit arithmetic checks (no IEEE-754 float drift)
+    assert(
+      parseFxRateToMicros("278.55") === 278_550_000n &&
+        applyFxRounding(100, "1.005", "EXACT_MINOR") === 101 &&
+        applyFxRounding(1999, "278.55", "EXACT_MINOR") === 556821,
+      "Fixed-point BigInt minor-unit FX arithmetic is deterministic and immune to IEEE-754 float drift (100 * 1.005 -> 101)"
+    );
+
+    const savedSiteSettingFx = await prisma.siteSetting.findUnique({ where: { id: "default" } });
+    assert(
+      savedSiteSettingFx?.fxRatePKRMicros === 280_000_000 &&
+        savedSiteSettingFx?.fxRateINRMicros === 85_000_000,
+      "Fixed-point integer micro-rates (fxRatePKRMicros, fxRateINRMicros) persisted in PostgreSQL SiteSetting"
+    );
+
+    // 3.4b Stale timestamp check
     await updateFxPricingConfig({
       pricingMode: "AUTO_FX",
       fxRatePKR: 280,
       fxRateINR: 85,
-      fxRatesUpdatedAt: new Date(Date.now() - 48 * 60 * 60 * 1000), // 48 hours old (> 1440m)
+      fxProvider: "ADMIN_CONFIGURED_RATE",
+      fxRatesUpdatedAt: new Date(Date.now() - 48 * 60 * 60 * 1000), // 48 hours old (> 60m)
       fxMaxAgeMinutes: 60,
     });
 
@@ -703,9 +723,62 @@ async function runTests() {
       "AUTO_FX mode fails closed (400 FX_RATE_STALE) when FX rate timestamp is stale"
     );
 
+    // 3.4c Future timestamp check (must reject timestamps in the future)
+    await updateFxPricingConfig({
+      pricingMode: "AUTO_FX",
+      fxRatePKR: 280,
+      fxRateINR: 85,
+      fxProvider: "ADMIN_CONFIGURED_RATE",
+      fxRatesUpdatedAt: new Date(Date.now() + 15 * 60 * 1000), // 15 minutes in the future!
+      fxMaxAgeMinutes: 60,
+    });
+    const futureFxOrderRes = await createOrderRoute(
+      new Request("http://localhost/api/checkout/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          purpose: "COURSE_PURCHASE",
+          courseId,
+        }),
+      })
+    );
+    const futureFxOrderData = await futureFxOrderRes.json();
+    assert(
+      futureFxOrderRes.status === 400 &&
+        futureFxOrderData.code === "FX_RATE_FUTURE_TIMESTAMP",
+      "AUTO_FX mode fails closed (400 FX_RATE_FUTURE_TIMESTAMP) when FX rate timestamp is in the future"
+    );
+
+    // 3.4d Invalid provenance check (reject unverified live market provider claims)
+    await updateFxPricingConfig({
+      pricingMode: "AUTO_FX",
+      fxRatePKR: 280,
+      fxRateINR: 85,
+      fxProvider: "UNVERIFIED_LIVE_MARKET_FEED",
+      fxRatesUpdatedAt: new Date(),
+      fxMaxAgeMinutes: 60,
+    });
+    const badProvenanceRes = await createOrderRoute(
+      new Request("http://localhost/api/checkout/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          purpose: "COURSE_PURCHASE",
+          courseId,
+        }),
+      })
+    );
+    const badProvenanceData = await badProvenanceRes.json();
+    assert(
+      badProvenanceRes.status === 400 &&
+        badProvenanceData.code === "FX_PROVENANCE_INVALID",
+      "AUTO_FX mode fails closed (400 FX_PROVENANCE_INVALID) when fxProvider is not a verified admin-configured provenance"
+    );
+
     // 3.5 Switch back to MANUAL mode and verify manual prices are immediately restored
     await updateFxPricingConfig({
       pricingMode: "MANUAL",
+      fxProvider: "ADMIN_CONFIGURED_RATE",
     });
     const restoredManualInrOrderRes = await createOrderRoute(
       new Request("http://localhost/api/checkout/create-order", {
@@ -752,6 +825,13 @@ async function runTests() {
       "Student uploaded receipt and attempt transitioned to UNDER_REVIEW"
     );
 
+    const pkAttemptRow = await prisma.paymentAttempt.findFirst({
+      where: { orderId: pkOrderId, provider: "MANUAL_BANK_TRANSFER" },
+      orderBy: { attemptNumber: "desc" },
+    });
+    const pkReceiptKey = pkAttemptRow?.receiptKey || "";
+    assert(Boolean(pkReceiptKey), "Uploaded PKR receipt has non-empty receiptKey in PostgreSQL");
+
     // 4.2 Unprivileged staff without commerce.payments.verify is blocked from approving
     setActiveSessionCookie(unprivToken);
     const unprivApproveRes = await approveTransferRoute(
@@ -762,6 +842,8 @@ async function runTests() {
           fundsReceivedConfirmed: true,
           settledAmountMinor: 950000,
           settledCurrency: "PKR",
+          settlementReference: `RAAST-UNPRIV-${runId}`,
+          receiptKey: pkReceiptKey,
         }),
       }),
       { params: Promise.resolve({ id: pkOrderId }) }
@@ -771,7 +853,7 @@ async function runTests() {
       "Unprivileged staff without commerce.payments.verify is blocked from approving transfer (403)"
     );
 
-    // 4.3 Authorized admin: reject when fundsReceivedConfirmed is false
+    // 4.3 Authorized admin: reject when fundsReceivedConfirmed is false, omitted (undefined), or non-boolean
     setActiveSessionCookie(adminToken);
     const unconfirmedApproveRes = await approveTransferRoute(
       new NextRequest(`http://localhost/api/admin/payments/orders/${pkOrderId}/approve-transfer`, {
@@ -781,6 +863,8 @@ async function runTests() {
           fundsReceivedConfirmed: false,
           settledAmountMinor: 950000,
           settledCurrency: "PKR",
+          settlementReference: `RAAST-REF-${runId}`,
+          receiptKey: pkReceiptKey,
         }),
       }),
       { params: Promise.resolve({ id: pkOrderId }) }
@@ -792,6 +876,173 @@ async function runTests() {
       "Approval rejected when fundsReceivedConfirmed is false (screenshot alone cannot fulfill)"
     );
 
+    const omittedConfirmRes = await approveTransferRoute(
+      new NextRequest(`http://localhost/api/admin/payments/orders/${pkOrderId}/approve-transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          // fundsReceivedConfirmed omitted!
+          settledAmountMinor: 950000,
+          settledCurrency: "PKR",
+          settlementReference: `RAAST-REF-${runId}`,
+          receiptKey: pkReceiptKey,
+        }),
+      }),
+      { params: Promise.resolve({ id: pkOrderId }) }
+    );
+    const omittedConfirmData = await omittedConfirmRes.json();
+    assert(
+      omittedConfirmRes.status === 400 &&
+        omittedConfirmData.code === "FUNDS_NOT_CONFIRMED",
+      "Approval rejected when fundsReceivedConfirmed is omitted/undefined (cannot bypass confirmation)"
+    );
+
+    const stringConfirmRes = await approveTransferRoute(
+      new NextRequest(`http://localhost/api/admin/payments/orders/${pkOrderId}/approve-transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fundsReceivedConfirmed: "true",
+          settledAmountMinor: 950000,
+          settledCurrency: "PKR",
+          settlementReference: `RAAST-REF-${runId}`,
+          receiptKey: pkReceiptKey,
+        }),
+      }),
+      { params: Promise.resolve({ id: pkOrderId }) }
+    );
+    const stringConfirmData = await stringConfirmRes.json();
+    assert(
+      stringConfirmRes.status === 400 &&
+        stringConfirmData.code === "FUNDS_NOT_CONFIRMED",
+      "Approval rejected when fundsReceivedConfirmed is non-boolean string 'true'"
+    );
+
+    // 4.3b Reject missing settledAmountMinor, settledCurrency, settlementReference, or receiptKey
+    const missingAmountRes = await approveTransferRoute(
+      new NextRequest(`http://localhost/api/admin/payments/orders/${pkOrderId}/approve-transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fundsReceivedConfirmed: true,
+          settledCurrency: "PKR",
+          settlementReference: `RAAST-REF-${runId}`,
+          receiptKey: pkReceiptKey,
+        }),
+      }),
+      { params: Promise.resolve({ id: pkOrderId }) }
+    );
+    const missingAmountData = await missingAmountRes.json();
+    assert(
+      missingAmountRes.status === 400 &&
+        missingAmountData.code === "INVALID_SETTLED_AMOUNT",
+      "Approval rejected when settledAmountMinor is omitted (never fabricated from order)"
+    );
+
+    const missingCurrencyRes = await approveTransferRoute(
+      new NextRequest(`http://localhost/api/admin/payments/orders/${pkOrderId}/approve-transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fundsReceivedConfirmed: true,
+          settledAmountMinor: 950000,
+          settlementReference: `RAAST-REF-${runId}`,
+          receiptKey: pkReceiptKey,
+        }),
+      }),
+      { params: Promise.resolve({ id: pkOrderId }) }
+    );
+    const missingCurrencyData = await missingCurrencyRes.json();
+    assert(
+      missingCurrencyRes.status === 400 &&
+        missingCurrencyData.code === "INVALID_SETTLED_CURRENCY",
+      "Approval rejected when settledCurrency is omitted (never fabricated from order)"
+    );
+
+    const missingRefRes = await approveTransferRoute(
+      new NextRequest(`http://localhost/api/admin/payments/orders/${pkOrderId}/approve-transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fundsReceivedConfirmed: true,
+          settledAmountMinor: 950000,
+          settledCurrency: "PKR",
+          settlementReference: "   ",
+          receiptKey: pkReceiptKey,
+        }),
+      }),
+      { params: Promise.resolve({ id: pkOrderId }) }
+    );
+    const missingRefData = await missingRefRes.json();
+    assert(
+      missingRefRes.status === 400 &&
+        missingRefData.code === "MISSING_SETTLEMENT_REFERENCE",
+      "Approval rejected when settlementReference is missing or whitespace"
+    );
+
+    const missingReceiptKeyRes = await approveTransferRoute(
+      new NextRequest(`http://localhost/api/admin/payments/orders/${pkOrderId}/approve-transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fundsReceivedConfirmed: true,
+          settledAmountMinor: 950000,
+          settledCurrency: "PKR",
+          settlementReference: `RAAST-REF-${runId}`,
+        }),
+      }),
+      { params: Promise.resolve({ id: pkOrderId }) }
+    );
+    const missingReceiptKeyData = await missingReceiptKeyRes.json();
+    assert(
+      missingReceiptKeyRes.status === 400 &&
+        missingReceiptKeyData.code === "MISSING_REVIEWED_RECEIPT_KEY",
+      "Approval rejected when reviewed receiptKey identifier is omitted"
+    );
+
+    const substitutedReceiptRes = await approveTransferRoute(
+      new NextRequest(`http://localhost/api/admin/payments/orders/${pkOrderId}/approve-transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fundsReceivedConfirmed: true,
+          settledAmountMinor: 950000,
+          settledCurrency: "PKR",
+          settlementReference: `RAAST-REF-${runId}`,
+          receiptKey: "receipts/wrong/substituted_receipt.png",
+        }),
+      }),
+      { params: Promise.resolve({ id: pkOrderId }) }
+    );
+    const substitutedReceiptData = await substitutedReceiptRes.json();
+    assert(
+      substitutedReceiptRes.status === 400 &&
+        substitutedReceiptData.code === "RECEIPT_SUBSTITUTION_DETECTED",
+      "Approval rejected when reviewed receiptKey does not match current attempt receiptKey"
+    );
+
+    const substituteBankAccRes = await approveTransferRoute(
+      new NextRequest(`http://localhost/api/admin/payments/orders/${pkOrderId}/approve-transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fundsReceivedConfirmed: true,
+          settledAmountMinor: 950000,
+          settledCurrency: "PKR",
+          settlementReference: `RAAST-REF-${runId}`,
+          receiptKey: pkReceiptKey,
+          bankAccountId: pkrAcc1.id, // Substitute ID (attempt snapshot was bound to pkrAcc2.id!)
+        }),
+      }),
+      { params: Promise.resolve({ id: pkOrderId }) }
+    );
+    const substituteBankAccData = await substituteBankAccRes.json();
+    assert(
+      substituteBankAccRes.status === 400 &&
+        substituteBankAccData.code === "RECEIVING_BANK_ACCOUNT_MISMATCH",
+      "Approval rejected when client supplies a substitute bankAccountId that mismatches the immutable snapshotted account"
+    );
+
     // 4.4 Reject when settledCurrency mismatches order currency
     const wrongCurrApproveRes = await approveTransferRoute(
       new NextRequest(`http://localhost/api/admin/payments/orders/${pkOrderId}/approve-transfer`, {
@@ -801,6 +1052,8 @@ async function runTests() {
           fundsReceivedConfirmed: true,
           settledAmountMinor: 950000,
           settledCurrency: "USD",
+          settlementReference: `RAAST-REF-${runId}`,
+          receiptKey: pkReceiptKey,
         }),
       }),
       { params: Promise.resolve({ id: pkOrderId }) }
@@ -821,6 +1074,8 @@ async function runTests() {
           fundsReceivedConfirmed: true,
           settledAmountMinor: 500000, // Underpaid (< 950000)
           settledCurrency: "PKR",
+          settlementReference: `RAAST-REF-${runId}`,
+          receiptKey: pkReceiptKey,
         }),
       }),
       { params: Promise.resolve({ id: pkOrderId }) }
@@ -832,53 +1087,7 @@ async function runTests() {
       "Approval rejected when settledAmountMinor is less than order.amountMinor"
     );
 
-    // 4.6 Concurrent approval race test (two simultaneous approvals on pkOrderId)
-    const settlementRef1 = `RAAST-REF-${runId}-001`;
-    const [raceRes1, raceRes2] = await Promise.all([
-      approveTransferRoute(
-        new NextRequest(`http://localhost/api/admin/payments/orders/${pkOrderId}/approve-transfer`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fundsReceivedConfirmed: true,
-            settledAmountMinor: 950000,
-            settledCurrency: "PKR",
-            settlementReference: settlementRef1,
-            staffNotes: "Verified on HBL statement",
-          }),
-        }),
-        { params: Promise.resolve({ id: pkOrderId }) }
-      ),
-      approveTransferRoute(
-        new NextRequest(`http://localhost/api/admin/payments/orders/${pkOrderId}/approve-transfer`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fundsReceivedConfirmed: true,
-            settledAmountMinor: 950000,
-            settledCurrency: "PKR",
-            settlementReference: settlementRef1,
-            staffNotes: "Concurrent duplicate click",
-          }),
-        }),
-        { params: Promise.resolve({ id: pkOrderId }) }
-      ),
-    ]);
-
-    assert(
-      raceRes1.status === 200 || raceRes2.status === 200,
-      "Concurrent bank transfer approval completed safely under PostgreSQL row locks"
-    );
-
-    const enrollmentsCount = await prisma.enrollment.count({
-      where: { userId: pkStudentId, courseId, status: "ACTIVE" },
-    });
-    assert(
-      enrollmentsCount === 1,
-      "Exactly ONE active course enrollment created after concurrent approval race"
-    );
-
-    // 4.7 Reject reusing the same settlementReference on a different order
+    // 4.6 Prepare INR order (inOrderId) with attempt & receipt so we can test CONCURRENT approval of DISTINCT orders with the SAME settlementReference
     const inOrderId = restoredManualInrOrderData.order.id;
     setActiveSessionCookie(inStudentToken);
     await createAttemptRoute(
@@ -901,45 +1110,94 @@ async function runTests() {
       }),
       { params: Promise.resolve({ id: inOrderId }) }
     );
+    const inAttemptRow = await prisma.paymentAttempt.findFirst({
+      where: { orderId: inOrderId, provider: "MANUAL_BANK_TRANSFER" },
+      orderBy: { attemptNumber: "desc" },
+    });
+    const inReceiptKey = inAttemptRow?.receiptKey || "";
+    assert(Boolean(inReceiptKey), "Uploaded INR receipt has non-empty receiptKey in PostgreSQL");
 
+    // 4.7 CONCURRENT APPROVAL OF TWO DISTINCT ORDERS WITH THE SAME settlementReference
     setActiveSessionCookie(adminToken);
-    const dupRefApproveRes = await approveTransferRoute(
-      new NextRequest(`http://localhost/api/admin/payments/orders/${inOrderId}/approve-transfer`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fundsReceivedConfirmed: true,
-          settledAmountMinor: 350000,
-          settledCurrency: "INR",
-          settlementReference: settlementRef1, // Reused reference!
+    const sharedRaceRef = `SHARED-BANK-REF-${runId}-001`;
+    const [distinctRaceRes1, distinctRaceRes2] = await Promise.all([
+      approveTransferRoute(
+        new NextRequest(`http://localhost/api/admin/payments/orders/${pkOrderId}/approve-transfer`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fundsReceivedConfirmed: true,
+            settledAmountMinor: 950000,
+            settledCurrency: "PKR",
+            settlementReference: sharedRaceRef,
+            receiptKey: pkReceiptKey,
+            staffNotes: "Concurrent distinct order #1 (PKR)",
+          }),
         }),
-      }),
-      { params: Promise.resolve({ id: inOrderId }) }
-    );
-    const dupRefApproveData = await dupRefApproveRes.json();
+        { params: Promise.resolve({ id: pkOrderId }) }
+      ),
+      approveTransferRoute(
+        new NextRequest(`http://localhost/api/admin/payments/orders/${inOrderId}/approve-transfer`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fundsReceivedConfirmed: true,
+            settledAmountMinor: 350000,
+            settledCurrency: "INR",
+            settlementReference: sharedRaceRef,
+            receiptKey: inReceiptKey,
+            staffNotes: "Concurrent distinct order #2 (INR) reusing same reference!",
+          }),
+        }),
+        { params: Promise.resolve({ id: inOrderId }) }
+      ),
+    ]);
+
+    const statuses = [distinctRaceRes1.status, distinctRaceRes2.status].sort();
     assert(
-      dupRefApproveRes.status === 409 &&
-        dupRefApproveData.code === "DUPLICATE_SETTLEMENT_REFERENCE",
-      "Reusing an existing settlementReference across orders is blocked (409 DUPLICATE_SETTLEMENT_REFERENCE)"
+      statuses[0] === 200 && statuses[1] === 409,
+      `Concurrent approval of two distinct orders with the same settlementReference allowed exactly ONE (200) and rejected the other (409) [got ${statuses.join(", ")}]`
     );
 
-    // Approve INR order with unique reference
-    const validInrApproveRes = await approveTransferRoute(
-      new NextRequest(`http://localhost/api/admin/payments/orders/${inOrderId}/approve-transfer`, {
+    const refUsageCount = await prisma.paymentAttempt.count({
+      where: { settlementReference: sharedRaceRef },
+    });
+    assert(
+      refUsageCount === 1,
+      "PostgreSQL UNIQUE constraint & advisory lock ensured settlementReference is bound to at most 1 PaymentAttempt row"
+    );
+
+    // 4.8 Approve whichever distinct order was rejected in the race using its own unique reference
+    const remainingOrderId = distinctRaceRes1.status === 200 ? inOrderId : pkOrderId;
+    const remainingAmount = distinctRaceRes1.status === 200 ? 350000 : 950000;
+    const remainingCurrency = distinctRaceRes1.status === 200 ? "INR" : "PKR";
+    const remainingReceiptKey = distinctRaceRes1.status === 200 ? inReceiptKey : pkReceiptKey;
+
+    const validRemainingApproveRes = await approveTransferRoute(
+      new NextRequest(`http://localhost/api/admin/payments/orders/${remainingOrderId}/approve-transfer`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fundsReceivedConfirmed: true,
-          settledAmountMinor: 350000,
-          settledCurrency: "INR",
-          settlementReference: `UTR-INR-${runId}-002`,
+          settledAmountMinor: remainingAmount,
+          settledCurrency: remainingCurrency,
+          settlementReference: `UNIQUE-SECOND-REF-${runId}-002`,
+          receiptKey: remainingReceiptKey,
         }),
       }),
-      { params: Promise.resolve({ id: inOrderId }) }
+      { params: Promise.resolve({ id: remainingOrderId }) }
     );
     assert(
-      validInrApproveRes.status === 200,
-      "INR order approved and fulfilled with unique INR settlement reference"
+      validRemainingApproveRes.status === 200,
+      "Second distinct order approved and fulfilled once provided with a unique settlementReference"
+    );
+
+    const enrollmentsCount = await prisma.enrollment.count({
+      where: { userId: { in: [pkStudentId, inStudentId] }, courseId, status: "ACTIVE" },
+    });
+    assert(
+      enrollmentsCount === 2,
+      "Both students have active enrollments after verified unique settlements"
     );
 
     // ========================================================================
@@ -1063,11 +1321,61 @@ async function runTests() {
     }
 
     // ========================================================================
-    // SUITE 6: ZERO AVAILABLE METHODS & SAFE FALLBACK
+    // SUITE 6: LEGACY ACCOUNT CURRENCY ISOLATION & ZERO AVAILABLE METHODS
     // ========================================================================
-    console.log("\n--- SUITE 6: ZERO AVAILABLE METHODS & SAFE FALLBACK ---");
+    console.log("\n--- SUITE 6: LEGACY ACCOUNT CURRENCY ISOLATION & ZERO AVAILABLE METHODS ---");
 
-    await updateBankTransferConfig({ bankTransferEnabled: false });
+    // 6.1 Archive all multi-bank accounts and configure legacy SiteSetting WITHOUT verified currency
+    for (const accId of createdBankAccountIds) {
+      await prisma.bankAccount.update({
+        where: { id: accId },
+        data: { isArchived: true, isEnabled: false },
+      });
+    }
+
+    await updateBankTransferConfig({
+      bankTransferEnabled: true,
+      bankName: "Legacy Unverified Bank",
+      bankAccountTitle: "Edclipse Legacy",
+      bankAccountNumber: "111222333444",
+      bankIban: "PK00LEGACY111222333444",
+      bankCurrency: null,
+      bankCurrencyVerified: false,
+    });
+
+    const unverifiedLegacyUsd = await getEligibleBankAccountsForCurrency("USD");
+    const unverifiedLegacyInr = await getEligibleBankAccountsForCurrency("INR");
+    const unverifiedLegacyPkr = await getEligibleBankAccountsForCurrency("PKR");
+    assert(
+      unverifiedLegacyUsd.length === 0 &&
+        unverifiedLegacyInr.length === 0 &&
+        unverifiedLegacyPkr.length === 0,
+      "Unverified legacy SiteSetting bank account is never advertised for USD, PKR, or INR checkouts"
+    );
+
+    // 6.2 Explicitly bind legacy SiteSetting account to verified PKR only; verify USD and INR remain blocked
+    await updateBankTransferConfig({
+      bankTransferEnabled: true,
+      bankCurrency: "PKR",
+      bankCurrencyVerified: true,
+    });
+    const verifiedLegacyUsd = await getEligibleBankAccountsForCurrency("USD");
+    const verifiedLegacyInr = await getEligibleBankAccountsForCurrency("INR");
+    const verifiedLegacyPkr = await getEligibleBankAccountsForCurrency("PKR");
+    assert(
+      verifiedLegacyUsd.length === 0 &&
+        verifiedLegacyInr.length === 0 &&
+        verifiedLegacyPkr.length === 1 &&
+        verifiedLegacyPkr[0].currency === "PKR",
+      "Legacy account explicitly verified for PKR is blocked for USD and INR checkouts and only eligible for PKR"
+    );
+
+    // 6.3 Disable all payment rails and verify safe fallback
+    await updateBankTransferConfig({
+      bankTransferEnabled: false,
+      bankCurrency: null,
+      bankCurrencyVerified: false,
+    });
     const zeroMethodsRes = await getCheckoutConfig(
       new Request("http://localhost/api/checkout/config?currency=USD")
     );
@@ -1111,6 +1419,8 @@ async function runTests() {
       bankAccountTitle: null,
       bankAccountNumber: null,
       bankIban: null,
+      bankCurrency: null,
+      bankCurrencyVerified: false,
     });
     await updateFxPricingConfig({
       pricingMode: "MANUAL",

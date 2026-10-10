@@ -306,15 +306,19 @@ model SiteSetting {
   bankIban                  String?
   bankSwiftCode             String?
   bankRaastId               String?
-  // Payments 5.2: Pricing Mode & Currency Conversion (MANUAL is strict default)
-  pricingMode               String    @default("MANUAL") // "MANUAL" | "AUTO_FX"
+  bankCurrency              String?   // Explicit currency for legacy fallback ("USD" | "PKR" | "INR"); null = unverified
+  bankCurrencyVerified      Boolean   @default(false) // Must be explicitly true for legacy fallback in currency-specific checkout
+  // Payments 5.2: Pricing Mode & Admin-Configured FX Rate Conversion (MANUAL is strict default; NOT a live market-rate feed)
+  pricingMode               String    @default("MANUAL") // "MANUAL" | "AUTO_FX" (Admin-Configured FX Rate Conversion)
   fxBaseCurrency            String    @default("USD")
   fxRatePKR                 Float?
   fxRateINR                 Float?
-  fxProvider                String?   // "MANUAL_ADMIN" | "OPEN_EXCHANGE_RATES" | "MOCK"
+  fxRatePKRMicros           Int?      // Fixed-point integer micro-units (1 USD = fxRatePKRMicros / 1,000,000 PKR)
+  fxRateINRMicros           Int?      // Fixed-point integer micro-units (1 USD = fxRateINRMicros / 1,000,000 INR)
+  fxProvider                String?   // Provenance identifier (e.g. "ADMIN_CONFIGURED_RATE")
   fxRatesUpdatedAt          DateTime?
   fxMaxAgeMinutes           Int       @default(1440)
-  fxRoundingMode            String    @default("NEAREST_UNIT") // "NEAREST_UNIT" | "EXACT_MINOR" | "PSYCHOLOGICAL_99"
+  fxRoundingMode            String    @default("NEAREST_UNIT") // "WHOLE_MAJOR" | "NEAREST_UNIT" | "EXACT_MINOR"
   updatedAt                 DateTime  @updatedAt
 }
 
@@ -486,7 +490,7 @@ model PaymentAttempt {
   bankAccountSnapshot     String?               // Immutable JSON snapshot of selected bank account + reference + amount + currency
   settledAmountMinor      Int?                  // Verified actual settled amount in minor units
   settledCurrency         String?               // Verified actual settled currency ("USD" | "PKR" | "INR")
-  settlementReference     String?               // Verified external bank statement / transaction reference
+  settlementReference     String?               @unique // Verified external bank statement / transaction reference (unique across attempts)
   fundsVerifiedByAdminId  String?               // Staff actor who verified actual settled funds
   fundsVerifiedAt         DateTime?             // Timestamp of staff funds verification
   createdAt               DateTime              @default(now())

@@ -118,9 +118,8 @@ export async function POST(req: Request) {
         });
       } catch (fxErr: any) {
         const msg = fxErr.message || "Currency conversion rate unavailable.";
-        const code = msg.startsWith("FX_RATE_STALE")
-          ? "FX_RATE_STALE"
-          : "FX_RATE_MISSING";
+        const match = msg.match(/^(FX_[A-Z_]+):/);
+        const code = match ? match[1] : msg.startsWith("FX_RATE_STALE") ? "FX_RATE_STALE" : "FX_RATE_MISSING";
         return NextResponse.json({ error: msg, code }, { status: 400 });
       }
 
@@ -186,9 +185,8 @@ export async function POST(req: Request) {
           });
         } catch (fxErr: any) {
           const msg = fxErr.message || "Currency conversion rate unavailable.";
-          const code = msg.startsWith("FX_RATE_STALE")
-            ? "FX_RATE_STALE"
-            : "FX_RATE_MISSING";
+          const match = msg.match(/^(FX_[A-Z_]+):/);
+          const code = match ? match[1] : msg.startsWith("FX_RATE_STALE") ? "FX_RATE_STALE" : "FX_RATE_MISSING";
           return NextResponse.json({ error: msg, code }, { status: 400 });
         }
 
@@ -233,9 +231,8 @@ export async function POST(req: Request) {
           });
         } catch (fxErr: any) {
           const msg = fxErr.message || "Currency conversion rate unavailable.";
-          const code = msg.startsWith("FX_RATE_STALE")
-            ? "FX_RATE_STALE"
-            : "FX_RATE_MISSING";
+          const match = msg.match(/^(FX_[A-Z_]+):/);
+          const code = match ? match[1] : msg.startsWith("FX_RATE_STALE") ? "FX_RATE_STALE" : "FX_RATE_MISSING";
           return NextResponse.json({ error: msg, code }, { status: 400 });
         }
 

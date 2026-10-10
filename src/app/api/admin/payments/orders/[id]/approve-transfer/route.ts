@@ -37,26 +37,111 @@ export async function POST(
         : typeof body.staffNotes === "string"
         ? body.staffNotes.trim()
         : null;
-    const reviewedReceiptKey =
-      typeof body.receiptKey === "string" ? body.receiptKey.trim() : null;
-    const settlementReference =
-      typeof body.settlementReference === "string" && body.settlementReference.trim()
-        ? body.settlementReference.trim()
-        : null;
 
-    // Explicit funds-received confirmation check
-    if (body.fundsReceivedConfirmed === false) {
+    // 1. Strict boolean funds-received confirmation check (reject undefined, null, false, non-booleans)
+    if (body.fundsReceivedConfirmed !== true) {
       return NextResponse.json(
         {
           error:
-            "Cannot approve bank transfer without confirming that actual settled funds were received in the destination bank account.",
+            "Cannot approve bank transfer without explicit boolean confirmation (fundsReceivedConfirmed: true) that actual settled funds were received in the destination bank account.",
           code: "FUNDS_NOT_CONFIRMED",
         },
         { status: 400 }
       );
     }
 
+    // 2. Explicit positive integer settledAmountMinor required (never fabricate from order)
+    if (
+      typeof body.settledAmountMinor !== "number" ||
+      !Number.isSafeInteger(body.settledAmountMinor) ||
+      body.settledAmountMinor <= 0
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "An explicit positive integer settledAmountMinor is required to verify bank transfer settlement.",
+          code: "INVALID_SETTLED_AMOUNT",
+        },
+        { status: 400 }
+      );
+    }
+    const settledAmountMinor = body.settledAmountMinor;
+
+    // 3. Explicit valid settledCurrency required (never fabricate from order)
+    const rawSettledCurrency =
+      typeof body.settledCurrency === "string" ? body.settledCurrency.trim().toUpperCase() : "";
+    if (!["USD", "PKR", "INR"].includes(rawSettledCurrency)) {
+      return NextResponse.json(
+        {
+          error:
+            "An explicit valid settledCurrency (USD, PKR, or INR) is required to verify bank transfer settlement.",
+          code: "INVALID_SETTLED_CURRENCY",
+        },
+        { status: 400 }
+      );
+    }
+    const settledCurrency = rawSettledCurrency;
+
+    // 4. Explicit non-empty bank-issued settlementReference required
+    const settlementReference =
+      typeof body.settlementReference === "string" && body.settlementReference.trim()
+        ? body.settlementReference.trim()
+        : null;
+    if (!settlementReference) {
+      return NextResponse.json(
+        {
+          error:
+            "A non-empty bank-issued settlementReference (UTR, Raast ID, wire reference, or statement ID) is required to approve a bank transfer.",
+          code: "MISSING_SETTLEMENT_REFERENCE",
+        },
+        { status: 400 }
+      );
+    }
+
+    // 5. Explicit reviewed receipt identifier required
+    const reviewedReceiptKey =
+      typeof body.receiptKey === "string" && body.receiptKey.trim()
+        ? body.receiptKey.trim()
+        : typeof body.reviewedReceiptKey === "string" && body.reviewedReceiptKey.trim()
+        ? body.reviewedReceiptKey.trim()
+        : null;
+    if (!reviewedReceiptKey) {
+      return NextResponse.json(
+        {
+          error:
+            "An explicit reviewed receipt identifier (receiptKey) is required to confirm which uploaded receipt was inspected.",
+          code: "MISSING_REVIEWED_RECEIPT_KEY",
+        },
+        { status: 400 }
+      );
+    }
+
+    const suppliedBankAccountId =
+      typeof body.bankAccountId === "string" && body.bankAccountId.trim()
+        ? body.bankAccountId.trim()
+        : typeof body.receivingBankAccountId === "string" && body.receivingBankAccountId.trim()
+        ? body.receivingBankAccountId.trim()
+        : null;
+
+    const canonicalRefLockKey = settlementReference.toUpperCase();
+
+    const isNonPostgresTestMockError = (lockErr: any) =>
+      process.env.NODE_ENV === "test" &&
+      (String(lockErr?.message || "").includes("sqlite") ||
+        String(lockErr?.message || "").includes("SQLite") ||
+        String(lockErr?.message || "").includes("syntax error"));
+
     const fulfillmentOutcome = await prisma.$transaction(async (tx) => {
+      // Acquire transaction-scoped PostgreSQL advisory lock on canonical settlementReference
+      // to serialize concurrent approvals of distinct orders attempting to use the same bank reference
+      try {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${canonicalRefLockKey}))::text as locked`;
+      } catch (lockErr: any) {
+        if (!isNonPostgresTestMockError(lockErr)) {
+          throw lockErr;
+        }
+      }
+
       // 1. Fetch Order and PaymentAttempt
       const order = await tx.order.findFirst({
         where: {
@@ -79,7 +164,7 @@ export async function POST(
       try {
         await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
       } catch (lockErr: any) {
-        if (process.env.NODE_ENV === "production") {
+        if (!isNonPostgresTestMockError(lockErr)) {
           throw lockErr;
         }
       }
@@ -116,7 +201,26 @@ export async function POST(
         };
       }
 
-      const attempt = order.paymentAttempts[0];
+      const initialAttempt = order.paymentAttempts[0];
+      if (!initialAttempt) {
+        throw {
+          code: "ATTEMPT_NOT_FOUND",
+          message: "No bank transfer payment attempt exists for this order.",
+        };
+      }
+
+      // Lock PaymentAttempt row exclusively
+      try {
+        await tx.$queryRaw`SELECT id FROM "PaymentAttempt" WHERE id = ${initialAttempt.id} FOR UPDATE`;
+      } catch (lockErr: any) {
+        if (!isNonPostgresTestMockError(lockErr)) {
+          throw lockErr;
+        }
+      }
+
+      const attempt = await tx.paymentAttempt.findUnique({
+        where: { id: initialAttempt.id },
+      });
       if (!attempt) {
         throw {
           code: "ATTEMPT_NOT_FOUND",
@@ -132,30 +236,21 @@ export async function POST(
         };
       }
 
-      if (reviewedReceiptKey && attempt.receiptKey !== reviewedReceiptKey) {
+      if (attempt.receiptKey !== reviewedReceiptKey) {
         throw {
           code: "RECEIPT_SUBSTITUTION_DETECTED",
-          message: "The receipt currently attached to this order does not match the version reviewed. Re-review the updated receipt before approving.",
+          message:
+            "The receipt currently attached to this order does not match the version reviewed. Re-review the updated receipt before approving.",
         };
       }
 
-      // 6. Settled funds amount, currency, and duplicate reference verification
-      const settledCurrency =
-        typeof body.settledCurrency === "string" && body.settledCurrency.trim()
-          ? body.settledCurrency.trim().toUpperCase()
-          : lockedOrder.currency.toUpperCase();
-
+      // 6. Settled funds amount, currency, and receiving bank account verification
       if (settledCurrency !== lockedOrder.currency.toUpperCase()) {
         throw {
           code: "SETTLEMENT_CURRENCY_MISMATCH",
           message: `Settled currency "${settledCurrency}" does not match order currency "${lockedOrder.currency}".`,
         };
       }
-
-      const settledAmountMinor =
-        typeof body.settledAmountMinor === "number" && Number.isFinite(body.settledAmountMinor)
-          ? Math.floor(body.settledAmountMinor)
-          : lockedOrder.amountMinor;
 
       if (settledAmountMinor < lockedOrder.amountMinor) {
         throw {
@@ -164,33 +259,53 @@ export async function POST(
         };
       }
 
-      if (settlementReference) {
-        const duplicateRefAttempt = await tx.paymentAttempt.findFirst({
-          where: {
-            settlementReference,
-            id: { not: attempt.id },
-            status: { in: ["PAID", "OVERPAID"] },
-          },
-        });
-        if (duplicateRefAttempt) {
-          throw {
-            code: "DUPLICATE_SETTLEMENT_REFERENCE",
-            message: `Bank transaction reference "${settlementReference}" has already been used to verify another payment attempt.`,
-          };
+      // Match receiving account strictly to the immutable snapshotted attempt account; never trust a client substitute ID
+      let snapshotData: any = null;
+      if (attempt.bankAccountSnapshot) {
+        try {
+          snapshotData = JSON.parse(attempt.bankAccountSnapshot);
+        } catch {
+          snapshotData = null;
         }
       }
 
-      // Verify receiving bank account currency if specified
-      const verifiedBankAccountId =
-        typeof body.bankAccountId === "string" && body.bankAccountId.trim()
-          ? body.bankAccountId.trim()
-          : attempt.bankAccountId || null;
+      const snapshottedBankAccountId: string | null =
+        snapshotData?.bankAccountId || attempt.bankAccountId || null;
+      const snapshottedBankCurrency: string | null = snapshotData?.currency
+        ? String(snapshotData.currency).trim().toUpperCase()
+        : null;
+
+      if (
+        suppliedBankAccountId &&
+        (!snapshottedBankAccountId || suppliedBankAccountId !== snapshottedBankAccountId)
+      ) {
+        throw {
+          code: "RECEIVING_BANK_ACCOUNT_MISMATCH",
+          message: `Client-supplied bankAccountId "${suppliedBankAccountId}" does not match the immutable snapshotted receiving account "${snapshottedBankAccountId || "none"}" on this payment attempt.`,
+        };
+      }
+
+      const verifiedBankAccountId = snapshottedBankAccountId;
+
+      if (
+        snapshottedBankCurrency &&
+        snapshottedBankCurrency !== lockedOrder.currency.toUpperCase()
+      ) {
+        throw {
+          code: "BANK_ACCOUNT_CURRENCY_MISMATCH",
+          message: `Snapshotted receiving bank account is denominated in ${snapshottedBankCurrency}, which does not match order currency ${lockedOrder.currency}.`,
+        };
+      }
 
       if (verifiedBankAccountId && verifiedBankAccountId !== "legacy-default") {
         const bankAcc = await tx.bankAccount.findUnique({
           where: { id: verifiedBankAccountId },
         });
-        if (bankAcc && bankAcc.currency.toUpperCase() !== lockedOrder.currency.toUpperCase()) {
+        if (
+          bankAcc &&
+          !snapshottedBankCurrency &&
+          bankAcc.currency.toUpperCase() !== lockedOrder.currency.toUpperCase()
+        ) {
           throw {
             code: "BANK_ACCOUNT_CURRENCY_MISMATCH",
             message: `Receiving bank account "${bankAcc.bankName}" is denominated in ${bankAcc.currency}, which does not match order currency ${lockedOrder.currency}.`,
@@ -198,8 +313,33 @@ export async function POST(
         }
       }
 
-      // 7. Generate Server-Authoritative Cryptographic Proof with STAFF_AUTHORIZED_SESSION
-      // Note: ForWALLET_TOP_UP or purchases, fulfill the authoritative order amount (never auto-credit overpayment)
+      // 7. Atomic duplicate settlementReference check + DB unique constraint claim
+      const duplicateRefAttempt = await tx.paymentAttempt.findFirst({
+        where: {
+          settlementReference: {
+            equals: settlementReference,
+            mode: "insensitive",
+          },
+          id: { not: attempt.id },
+        },
+      });
+      if (duplicateRefAttempt) {
+        throw {
+          code: "DUPLICATE_SETTLEMENT_REFERENCE",
+          message: `Bank transaction reference "${settlementReference}" has already been used to verify another payment attempt.`,
+        };
+      }
+
+      // Claim settlementReference on PaymentAttempt BEFORE fulfillment so the DB UNIQUE constraint
+      // ("PaymentAttempt_settlementReference_key") guarantees uniqueness before any entitlement is granted
+      await tx.paymentAttempt.update({
+        where: { id: attempt.id },
+        data: {
+          settlementReference,
+        },
+      });
+
+      // 8. Generate Server-Authoritative Cryptographic Proof with STAFF_AUTHORIZED_SESSION
       const authoritativeFulfillAmount = lockedOrder.amountMinor;
 
       const proof = createAuthoritativePaymentProof({
@@ -211,7 +351,7 @@ export async function POST(
         authoritativeSource: "STAFF_AUTHORIZED_SESSION",
       });
 
-      // 8. Execute Atomic Fulfillment
+      // 9. Execute Atomic Fulfillment
       const result = await fulfillConfirmedPayment(
         {
           orderId: lockedOrder.id,
@@ -228,6 +368,7 @@ export async function POST(
             settledCurrency,
             settlementReference,
             verifiedBankAccountId,
+            reviewedReceiptKey,
             approvedByAdminEmail: auth.user.email,
           },
         },
@@ -275,7 +416,7 @@ export async function POST(
         });
       }
 
-      // 9. Notify Student
+      // 10. Notify Student
       await tx.notification.create({
         data: {
           userId: lockedOrder.userId,
@@ -286,7 +427,7 @@ export async function POST(
         },
       });
 
-      // 10. Audit Log
+      // 11. Audit Log
       await createAuditLog({
         action: "BANK_TRANSFER_APPROVED",
         adminId: auth.user.id,
@@ -301,6 +442,7 @@ export async function POST(
           settledAmountMinor,
           settledCurrency,
           settlementReference,
+          reviewedReceiptKey,
           bankAccountId: verifiedBankAccountId,
           attemptId: attempt.id,
           staffNotes,
@@ -317,6 +459,15 @@ export async function POST(
     });
   } catch (err: any) {
     console.error("[Approve Transfer] Error:", err);
+    if (err?.code === "P2002") {
+      return NextResponse.json(
+        {
+          error: "Bank transaction reference has already been used to verify another payment attempt.",
+          code: "DUPLICATE_SETTLEMENT_REFERENCE",
+        },
+        { status: 409 }
+      );
+    }
     const status =
       err.code === "SELF_APPROVAL_FORBIDDEN"
         ? 403

@@ -41,11 +41,61 @@ export interface FormatMoneyOptions {
   showCurrencyCode?: boolean;
 }
 
+export const FX_RATE_MICRO_SCALE = 1_000_000n;
+export const ALLOWED_FX_PROVENANCE_PROVIDERS = [
+  "ADMIN_CONFIGURED_RATE",
+  "ADMIN_MANUAL_FX",
+] as const;
+
+export function parseFxRateToMicros(
+  rateInput: string | number | bigint | null | undefined
+): bigint | null {
+  if (rateInput === null || rateInput === undefined) return null;
+  if (typeof rateInput === "bigint") {
+    return rateInput > 0n ? rateInput : null;
+  }
+  let str: string;
+  if (typeof rateInput === "number") {
+    if (!Number.isFinite(rateInput) || rateInput <= 0) return null;
+    str = rateInput.toFixed(6);
+  } else if (typeof rateInput === "string") {
+    str = rateInput.trim();
+  } else {
+    return null;
+  }
+
+  if (!/^\d+(\.\d+)?$/.test(str)) {
+    return null;
+  }
+
+  const [intPartStr, fracPartStr = ""] = str.split(".");
+  const paddedFrac = (fracPartStr + "000000").slice(0, 6);
+  const extraDigit = fracPartStr.length > 6 ? Number(fracPartStr[6]) : 0;
+
+  let micros = BigInt(intPartStr) * FX_RATE_MICRO_SCALE + BigInt(paddedFrac);
+  if (extraDigit >= 5) {
+    micros += 1n;
+  }
+
+  return micros > 0n ? micros : null;
+}
+
+export function formatMicrosToRateNumber(micros: number | bigint | null | undefined): number | null {
+  if (micros === null || micros === undefined) return null;
+  const b = BigInt(micros);
+  if (b <= 0n) return null;
+  const intPart = b / FX_RATE_MICRO_SCALE;
+  const fracPart = (b % FX_RATE_MICRO_SCALE).toString().padStart(6, "0");
+  return Number(`${intPart.toString()}.${fracPart}`);
+}
+
 export interface FxPricingConfig {
   pricingMode: PricingMode;
   fxBaseCurrency: "USD";
   fxRatePKR: number | null;
   fxRateINR: number | null;
+  fxRatePKRMicros?: number | null;
+  fxRateINRMicros?: number | null;
   fxProvider: string | null;
   fxRatesUpdatedAt: Date | null;
   fxMaxAgeMinutes: number;
@@ -69,6 +119,7 @@ export interface RegionalPriceSnapshot {
   formattedPrice: string;
   pricingMode: PricingMode;
   fxRateUsed?: number | null;
+  fxRateMicrosUsed?: number | null;
   fxProvider?: string | null;
   fxRatesUpdatedAt?: string | null;
   fxQuoteSnapshot?: string | null;
@@ -82,6 +133,8 @@ let cachedFxPricingConfig: FxPricingConfig = {
   fxBaseCurrency: "USD",
   fxRatePKR: null,
   fxRateINR: null,
+  fxRatePKRMicros: null,
+  fxRateINRMicros: null,
   fxProvider: null,
   fxRatesUpdatedAt: null,
   fxMaxAgeMinutes: 1440,
@@ -89,9 +142,28 @@ let cachedFxPricingConfig: FxPricingConfig = {
 };
 
 export function setRuntimeFxPricingConfig(config: Partial<FxPricingConfig>): void {
+  const pkrMicros =
+    config.fxRatePKRMicros !== undefined
+      ? config.fxRatePKRMicros
+      : config.fxRatePKR !== undefined
+      ? config.fxRatePKR
+        ? Number(parseFxRateToMicros(config.fxRatePKR) || 0n) || null
+        : null
+      : cachedFxPricingConfig.fxRatePKRMicros;
+  const inrMicros =
+    config.fxRateINRMicros !== undefined
+      ? config.fxRateINRMicros
+      : config.fxRateINR !== undefined
+      ? config.fxRateINR
+        ? Number(parseFxRateToMicros(config.fxRateINR) || 0n) || null
+        : null
+      : cachedFxPricingConfig.fxRateINRMicros;
+
   cachedFxPricingConfig = {
     ...cachedFxPricingConfig,
     ...config,
+    fxRatePKRMicros: pkrMicros,
+    fxRateINRMicros: inrMicros,
     pricingMode: config.pricingMode === "AUTO_FX" ? "AUTO_FX" : "MANUAL",
   };
 }
@@ -116,17 +188,37 @@ export async function getFxPricingConfig(): Promise<FxPricingConfig> {
         ? "PSYCHOLOGICAL_99"
         : "WHOLE_MAJOR";
 
+    const pkrMicros =
+      typeof setting.fxRatePKRMicros === "number" && setting.fxRatePKRMicros > 0
+        ? setting.fxRatePKRMicros
+        : typeof setting.fxRatePKR === "number" && setting.fxRatePKR > 0
+        ? Number(parseFxRateToMicros(setting.fxRatePKR) || 0n) || null
+        : null;
+
+    const inrMicros =
+      typeof setting.fxRateINRMicros === "number" && setting.fxRateINRMicros > 0
+        ? setting.fxRateINRMicros
+        : typeof setting.fxRateINR === "number" && setting.fxRateINR > 0
+        ? Number(parseFxRateToMicros(setting.fxRateINR) || 0n) || null
+        : null;
+
     const config: FxPricingConfig = {
       pricingMode: mode,
       fxBaseCurrency: "USD",
       fxRatePKR:
-        typeof setting.fxRatePKR === "number" && setting.fxRatePKR > 0
+        pkrMicros !== null
+          ? formatMicrosToRateNumber(pkrMicros)
+          : typeof setting.fxRatePKR === "number" && setting.fxRatePKR > 0
           ? setting.fxRatePKR
           : null,
       fxRateINR:
-        typeof setting.fxRateINR === "number" && setting.fxRateINR > 0
+        inrMicros !== null
+          ? formatMicrosToRateNumber(inrMicros)
+          : typeof setting.fxRateINR === "number" && setting.fxRateINR > 0
           ? setting.fxRateINR
           : null,
+      fxRatePKRMicros: pkrMicros,
+      fxRateINRMicros: inrMicros,
       fxProvider: setting.fxProvider || null,
       fxRatesUpdatedAt: setting.fxRatesUpdatedAt || null,
       fxMaxAgeMinutes:
@@ -146,8 +238,8 @@ export async function getFxPricingConfig(): Promise<FxPricingConfig> {
 export async function updateFxPricingConfig(
   updates: Partial<{
     pricingMode: PricingMode;
-    fxRatePKR: number | null;
-    fxRateINR: number | null;
+    fxRatePKR: number | string | null;
+    fxRateINR: number | string | null;
     fxProvider: string | null;
     fxRatesUpdatedAt: Date | null;
     fxMaxAgeMinutes: number;
@@ -163,19 +255,19 @@ export async function updateFxPricingConfig(
         : "MANUAL"
       : existing.pricingMode;
 
-  const nextRatePKR =
-    updates.fxRatePKR !== undefined
-      ? updates.fxRatePKR !== null && Number(updates.fxRatePKR) > 0
-        ? Number(updates.fxRatePKR)
-        : null
-      : existing.fxRatePKR;
+  let nextPkrMicros = existing.fxRatePKRMicros ?? null;
+  if (updates.fxRatePKR !== undefined) {
+    const parsed = parseFxRateToMicros(updates.fxRatePKR);
+    nextPkrMicros = parsed ? Number(parsed) : null;
+  }
+  const nextRatePKR = formatMicrosToRateNumber(nextPkrMicros);
 
-  const nextRateINR =
-    updates.fxRateINR !== undefined
-      ? updates.fxRateINR !== null && Number(updates.fxRateINR) > 0
-        ? Number(updates.fxRateINR)
-        : null
-      : existing.fxRateINR;
+  let nextInrMicros = existing.fxRateINRMicros ?? null;
+  if (updates.fxRateINR !== undefined) {
+    const parsed = parseFxRateToMicros(updates.fxRateINR);
+    nextInrMicros = parsed ? Number(parsed) : null;
+  }
+  const nextRateINR = formatMicrosToRateNumber(nextInrMicros);
 
   const ratesChanged =
     updates.fxRatePKR !== undefined || updates.fxRateINR !== undefined;
@@ -201,7 +293,7 @@ export async function updateFxPricingConfig(
   const nextProvider =
     updates.fxProvider !== undefined
       ? updates.fxProvider
-      : existing.fxProvider || (ratesChanged ? "ADMIN_MANUAL_FX" : null);
+      : existing.fxProvider || (ratesChanged ? "ADMIN_CONFIGURED_RATE" : null);
 
   await prisma.siteSetting.upsert({
     where: { id: "default" },
@@ -210,6 +302,8 @@ export async function updateFxPricingConfig(
       fxBaseCurrency: "USD",
       fxRatePKR: nextRatePKR,
       fxRateINR: nextRateINR,
+      fxRatePKRMicros: nextPkrMicros,
+      fxRateINRMicros: nextInrMicros,
       fxProvider: nextProvider,
       fxRatesUpdatedAt: nextUpdatedAt,
       fxMaxAgeMinutes: nextMaxAge,
@@ -221,6 +315,8 @@ export async function updateFxPricingConfig(
       fxBaseCurrency: "USD",
       fxRatePKR: nextRatePKR,
       fxRateINR: nextRateINR,
+      fxRatePKRMicros: nextPkrMicros,
+      fxRateINRMicros: nextInrMicros,
       fxProvider: nextProvider,
       fxRatesUpdatedAt: nextUpdatedAt,
       fxMaxAgeMinutes: nextMaxAge,
@@ -318,29 +414,86 @@ export function formatRegionalPrice(amountMinor: number, currency = "USD"): stri
 
 export function applyFxRounding(
   baseUsdMinor: number,
-  rate: number,
-  roundingMode: FxRoundingMode = "WHOLE_MAJOR"
+  rateInput: number | string,
+  roundingMode: FxRoundingMode = "WHOLE_MAJOR",
+  rateMicrosOverride?: number | bigint | null
 ): number {
-  const rawConvertedMinor = baseUsdMinor * rate;
-  if (roundingMode === "EXACT_MINOR") {
-    return Math.max(0, Math.round(rawConvertedMinor));
+  const safeBaseMinor = BigInt(Math.max(0, Math.round(baseUsdMinor)));
+  if (safeBaseMinor === 0n) return 0;
+
+  const rateMicros =
+    rateMicrosOverride !== undefined &&
+    rateMicrosOverride !== null &&
+    BigInt(rateMicrosOverride) > 0n
+      ? BigInt(rateMicrosOverride)
+      : parseFxRateToMicros(rateInput);
+
+  if (!rateMicros || rateMicros <= 0n) {
+    throw new Error("FX_RATE_INVALID: Positive fixed-point exchange rate is required.");
   }
-  const majorUnits = Math.round(rawConvertedMinor / 100);
-  return Math.max(0, majorUnits * 100);
+
+  const scaledMinorProduct = safeBaseMinor * rateMicros; // minor units * 1,000,000
+
+  if (roundingMode === "EXACT_MINOR") {
+    const exactMinor = (scaledMinorProduct + 500_000n) / 1_000_000n;
+    return Number(exactMinor);
+  }
+
+  // WHOLE_MAJOR / NEAREST_UNIT: round to nearest whole currency unit (100 minor units)
+  const majorUnits = (scaledMinorProduct + 50_000_000n) / 100_000_000n;
+  return Number(majorUnits * 100n);
 }
 
 export function validateFxRateFreshness(
   fxConfig: FxPricingConfig,
   targetCurrency: "PKR" | "INR"
-): { valid: boolean; rate: number | null; error?: string } {
-  const rate =
+): {
+  valid: boolean;
+  rate: number | null;
+  rateMicros: bigint | null;
+  code?: string;
+  error?: string;
+} {
+  const rawRate =
     targetCurrency === "PKR" ? fxConfig.fxRatePKR : fxConfig.fxRateINR;
+  const storedMicros =
+    targetCurrency === "PKR"
+      ? fxConfig.fxRatePKRMicros
+      : fxConfig.fxRateINRMicros;
 
-  if (rate === null || rate === undefined || !Number.isFinite(rate) || rate <= 0) {
+  const rateMicros =
+    typeof storedMicros === "number" && storedMicros > 0
+      ? BigInt(storedMicros)
+      : parseFxRateToMicros(rawRate);
+
+  if (
+    rawRate === null ||
+    rawRate === undefined ||
+    !Number.isFinite(rawRate) ||
+    rawRate <= 0 ||
+    !rateMicros ||
+    rateMicros <= 0n
+  ) {
     return {
       valid: false,
       rate: null,
-      error: `Automatic FX conversion rate for ${targetCurrency} is not configured.`,
+      rateMicros: null,
+      code: "FX_RATE_MISSING",
+      error: `Admin-configured FX conversion rate for ${targetCurrency} is not configured or invalid.`,
+    };
+  }
+
+  const provenance = fxConfig.fxProvider ? fxConfig.fxProvider.trim().toUpperCase() : "";
+  if (
+    !provenance ||
+    !(ALLOWED_FX_PROVENANCE_PROVIDERS as readonly string[]).includes(provenance)
+  ) {
+    return {
+      valid: false,
+      rate: null,
+      rateMicros: null,
+      code: "FX_PROVENANCE_INVALID",
+      error: `FX rate provenance "${fxConfig.fxProvider || "NONE"}" is missing or not a verified admin-configured rate source.`,
     };
   }
 
@@ -348,23 +501,64 @@ export function validateFxRateFreshness(
     return {
       valid: false,
       rate: null,
-      error: `Automatic FX conversion rate for ${targetCurrency} has no timestamp and cannot be verified as fresh.`,
+      rateMicros: null,
+      code: "FX_RATE_MISSING",
+      error: `Admin-configured FX conversion rate for ${targetCurrency} has no timestamp and cannot be verified as fresh.`,
     };
   }
 
   const updatedMs = new Date(fxConfig.fxRatesUpdatedAt).getTime();
-  const maxAgeMs = (fxConfig.fxMaxAgeMinutes || 1440) * 60 * 1000;
-  const ageMs = Date.now() - updatedMs;
+  if (!Number.isFinite(updatedMs)) {
+    return {
+      valid: false,
+      rate: null,
+      rateMicros: null,
+      code: "FX_RATE_INVALID_TIMESTAMP",
+      error: `Admin-configured FX conversion rate for ${targetCurrency} has an invalid timestamp.`,
+    };
+  }
 
+  if (
+    typeof fxConfig.fxMaxAgeMinutes !== "number" ||
+    !Number.isFinite(fxConfig.fxMaxAgeMinutes) ||
+    fxConfig.fxMaxAgeMinutes <= 0
+  ) {
+    return {
+      valid: false,
+      rate: null,
+      rateMicros: null,
+      code: "FX_INVALID_MAX_AGE",
+      error: `FX max age window must be a positive number of minutes.`,
+    };
+  }
+
+  const nowMs = Date.now();
+  const ageMs = nowMs - updatedMs;
+
+  // Reject timestamps in the future
+  if (ageMs < 0) {
+    return {
+      valid: false,
+      rate: null,
+      rateMicros: null,
+      code: "FX_RATE_FUTURE_TIMESTAMP",
+      error: `Admin-configured FX conversion rate timestamp for ${targetCurrency} is in the future and cannot be trusted.`,
+    };
+  }
+
+  const maxAgeMs = fxConfig.fxMaxAgeMinutes * 60 * 1000;
   if (ageMs > maxAgeMs) {
     return {
       valid: false,
       rate: null,
-      error: `Automatic FX conversion rate for ${targetCurrency} is stale (older than ${fxConfig.fxMaxAgeMinutes} minutes).`,
+      rateMicros: null,
+      code: "FX_RATE_STALE",
+      error: `Admin-configured FX conversion rate for ${targetCurrency} is stale (older than ${fxConfig.fxMaxAgeMinutes} minutes).`,
     };
   }
 
-  return { valid: true, rate };
+  const normalizedRate = formatMicrosToRateNumber(rateMicros) ?? rawRate;
+  return { valid: true, rate: normalizedRate, rateMicros };
 }
 
 export function resolveItemPriceForRegion(params: {
@@ -386,11 +580,12 @@ export function resolveItemPriceForRegion(params: {
   if (mode === "AUTO_FX" && basePriceMinor > 0 && baseCurrency === "USD") {
     if (region === "PK") {
       const check = validateFxRateFreshness(fxConfig, "PKR");
-      if (check.valid && check.rate) {
+      if (check.valid && check.rate && check.rateMicros) {
         const convertedMinor = applyFxRounding(
           basePriceMinor,
           check.rate,
-          fxConfig.fxRoundingMode
+          fxConfig.fxRoundingMode,
+          check.rateMicros
         );
         const updatedIso = fxConfig.fxRatesUpdatedAt
           ? new Date(fxConfig.fxRatesUpdatedAt).toISOString()
@@ -407,8 +602,8 @@ export function resolveItemPriceForRegion(params: {
           currency: "PKR",
           currencySymbol: "Rs",
           isRegionalOverride: true,
-          ruleApplied: `AUTO_FX_PKR_RATE_${check.rate}`,
-          source: "AUTO_FX_PKR",
+          ruleApplied: `ADMIN_FX_PKR_RATE_${check.rate}`,
+          source: "ADMIN_CONFIGURED_FX_PKR",
           formattedPrice: formatMoney({
             amountMinor: convertedMinor,
             currency: "PKR",
@@ -416,16 +611,19 @@ export function resolveItemPriceForRegion(params: {
           }),
           pricingMode: "AUTO_FX",
           fxRateUsed: check.rate,
-          fxProvider: fxConfig.fxProvider || "ADMIN_MANUAL_FX",
+          fxRateMicrosUsed: Number(check.rateMicros),
+          fxProvider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
           fxRatesUpdatedAt: updatedIso,
           fxQuoteSnapshot: JSON.stringify({
             mode: "AUTO_FX",
+            conversionType: "ADMIN_CONFIGURED_FIXED_POINT_RATE",
             baseCurrency: "USD",
             basePriceMinor,
             targetCurrency: "PKR",
             convertedPriceMinor: convertedMinor,
             rate: check.rate,
-            provider: fxConfig.fxProvider || "ADMIN_MANUAL_FX",
+            rateMicros: Number(check.rateMicros),
+            provider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
             updatedAt: updatedIso,
             roundingMode: fxConfig.fxRoundingMode,
           }),
@@ -433,9 +631,10 @@ export function resolveItemPriceForRegion(params: {
         };
       } else {
         const errText = check.error || "FX rate unavailable for PKR";
+        const errCode =
+          check.code || (errText.includes("stale") ? "FX_RATE_STALE" : "FX_RATE_MISSING");
         if (params.strictFx) {
-          const prefix = errText.includes("stale") ? "FX_RATE_STALE" : "FX_RATE_MISSING";
-          throw new Error(`${prefix}: ${errText}`);
+          throw new Error(`${errCode}: ${errText}`);
         }
         return {
           region: "GLOBAL",
@@ -458,6 +657,7 @@ export function resolveItemPriceForRegion(params: {
           }),
           pricingMode: "AUTO_FX",
           fxRateUsed: null,
+          fxRateMicrosUsed: null,
           fxProvider: fxConfig.fxProvider,
           fxRatesUpdatedAt: fxConfig.fxRatesUpdatedAt
             ? new Date(fxConfig.fxRatesUpdatedAt).toISOString()
@@ -470,11 +670,12 @@ export function resolveItemPriceForRegion(params: {
 
     if (region === "IN") {
       const check = validateFxRateFreshness(fxConfig, "INR");
-      if (check.valid && check.rate) {
+      if (check.valid && check.rate && check.rateMicros) {
         const convertedMinor = applyFxRounding(
           basePriceMinor,
           check.rate,
-          fxConfig.fxRoundingMode
+          fxConfig.fxRoundingMode,
+          check.rateMicros
         );
         const updatedIso = fxConfig.fxRatesUpdatedAt
           ? new Date(fxConfig.fxRatesUpdatedAt).toISOString()
@@ -491,8 +692,8 @@ export function resolveItemPriceForRegion(params: {
           currency: "INR",
           currencySymbol: "₹",
           isRegionalOverride: true,
-          ruleApplied: `AUTO_FX_INR_RATE_${check.rate}`,
-          source: "AUTO_FX_INR",
+          ruleApplied: `ADMIN_FX_INR_RATE_${check.rate}`,
+          source: "ADMIN_CONFIGURED_FX_INR",
           formattedPrice: formatMoney({
             amountMinor: convertedMinor,
             currency: "INR",
@@ -500,16 +701,19 @@ export function resolveItemPriceForRegion(params: {
           }),
           pricingMode: "AUTO_FX",
           fxRateUsed: check.rate,
-          fxProvider: fxConfig.fxProvider || "ADMIN_MANUAL_FX",
+          fxRateMicrosUsed: Number(check.rateMicros),
+          fxProvider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
           fxRatesUpdatedAt: updatedIso,
           fxQuoteSnapshot: JSON.stringify({
             mode: "AUTO_FX",
+            conversionType: "ADMIN_CONFIGURED_FIXED_POINT_RATE",
             baseCurrency: "USD",
             basePriceMinor,
             targetCurrency: "INR",
             convertedPriceMinor: convertedMinor,
             rate: check.rate,
-            provider: fxConfig.fxProvider || "ADMIN_MANUAL_FX",
+            rateMicros: Number(check.rateMicros),
+            provider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
             updatedAt: updatedIso,
             roundingMode: fxConfig.fxRoundingMode,
           }),
@@ -517,9 +721,10 @@ export function resolveItemPriceForRegion(params: {
         };
       } else {
         const errText = check.error || "FX rate unavailable for INR";
+        const errCode =
+          check.code || (errText.includes("stale") ? "FX_RATE_STALE" : "FX_RATE_MISSING");
         if (params.strictFx) {
-          const prefix = errText.includes("stale") ? "FX_RATE_STALE" : "FX_RATE_MISSING";
-          throw new Error(`${prefix}: ${errText}`);
+          throw new Error(`${errCode}: ${errText}`);
         }
         return {
           region: "GLOBAL",

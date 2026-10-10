@@ -852,8 +852,16 @@ export default function AdminPaymentsPage() {
 
   const handleApproveTransfer = async () => {
     if (!approveTransferModal || isApprovingTransfer) return;
-    if (!approveFundsConfirmed) {
+    if (approveFundsConfirmed !== true) {
       setApproveTransferError("You must confirm that the actual settled funds were received in the destination bank account before approving.");
+      return;
+    }
+    if (!approveSettlementRef.trim()) {
+      setApproveTransferError("A bank-issued settlement reference (Raast ID, UTR, wire reference, or statement ID) is required before approving.");
+      return;
+    }
+    if (!approveTransferModal.latestAttempt?.receiptKey) {
+      setApproveTransferError("Cannot approve bank transfer without a reviewed student receipt key.");
       return;
     }
     try {
@@ -864,11 +872,11 @@ export default function AdminPaymentsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           staffNotes: approveStaffNotes.trim() || undefined,
-          settlementReference: approveSettlementRef.trim() || undefined,
-          fundsReceivedConfirmed: approveFundsConfirmed,
+          settlementReference: approveSettlementRef.trim(),
+          fundsReceivedConfirmed: true,
           settledAmountMinor: approveTransferModal.amountMinor,
           settledCurrency: approveTransferModal.currency,
-          receiptKey: approveTransferModal.latestAttempt?.receiptKey || undefined,
+          receiptKey: approveTransferModal.latestAttempt.receiptKey,
         }),
       });
       const data = await res.json();
@@ -880,7 +888,7 @@ export default function AdminPaymentsPage() {
         setApproveTransferModal(null);
         setApproveStaffNotes("");
         setApproveSettlementRef("");
-        setApproveFundsConfirmed(true);
+        setApproveFundsConfirmed(false);
         await loadData(activePanel);
       } else {
         setApproveTransferError(data.error || "Failed to approve bank transfer.");
@@ -1681,15 +1689,15 @@ export default function AdminPaymentsPage() {
                 </div>
               </div>
 
-              {/* Priority 2: Pricing Controls (Manual Pricing vs Automatic FX Conversion) */}
+              {/* Priority 2: Pricing Controls (Manual Pricing vs Admin-Configured FX Rate Conversion) */}
               <div className="space-y-4 pt-4 border-t border-zinc-800 text-xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <h5 className="text-xs font-bold text-zinc-100">
-                      Regional Pricing Mode (Manual vs Automatic Currency Conversion)
+                      Regional Pricing Mode (Manual vs Admin-Configured FX Rate Conversion)
                     </h5>
                     <p className="text-[11px] text-zinc-400">
-                      Manual Pricing is the default and preserves configured USD/PKR/INR catalog prices. Existing created orders are never modified.
+                      Manual Pricing is the default and preserves configured USD/PKR/INR catalog prices. AUTO_FX converts USD prices using administrator-configured fixed-point exchange rates (not a live market feed). Existing created orders are never modified.
                     </p>
                   </div>
                   <select
@@ -1699,7 +1707,7 @@ export default function AdminPaymentsPage() {
                     className="bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs font-bold text-zinc-100 focus:border-emerald-500"
                   >
                     <option value="MANUAL">Manual Pricing (Default)</option>
-                    <option value="AUTO_FX">Automatic Currency Conversion (AUTO_FX)</option>
+                    <option value="AUTO_FX">Admin-Configured FX Rate Conversion (AUTO_FX)</option>
                   </select>
                 </div>
 
@@ -3414,13 +3422,14 @@ export default function AdminPaymentsPage() {
 
             <div>
               <label className="block text-zinc-400 font-medium mb-1.5">
-                Bank Statement / Settlement Reference (Optional)
+                Bank Statement / Settlement Reference (Required) <span className="text-rose-400">*</span>
               </label>
               <input
                 type="text"
+                required
                 value={approveSettlementRef}
                 onChange={(e) => setApproveSettlementRef(e.target.value)}
-                placeholder="e.g. RAAST-99887766 or UTR/Wire ID (checked for duplicates)"
+                placeholder="e.g. RAAST-99887766 or UTR/Wire ID (enforced unique across orders)"
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 transition-colors"
               />
             </div>
@@ -3469,7 +3478,7 @@ export default function AdminPaymentsPage() {
               <button
                 type="button"
                 onClick={handleApproveTransfer}
-                disabled={isApprovingTransfer || !approveFundsConfirmed}
+                disabled={isApprovingTransfer || !approveFundsConfirmed || !approveSettlementRef.trim()}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
               >
                 {isApprovingTransfer ? "Approving & Fulfilling..." : "Confirm Approval"}
