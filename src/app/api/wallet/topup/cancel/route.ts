@@ -29,66 +29,59 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const { orderId } = body;
 
+    // 1. Make orderId mandatory. Return HTTP 400 if it's missing, empty, or invalid.
+    if (!orderId || typeof orderId !== "string" || !orderId.trim()) {
+      return NextResponse.json(
+        { error: "orderId is required and must be a non-empty string." },
+        { status: 400 }
+      );
+    }
+
+    const trimmedOrderId = orderId.trim();
+
     const result = await prisma.$transaction(async (tx) => {
       let targetOrder: any = null;
       let targetPayment: any = null;
 
-      if (orderId && typeof orderId === "string") {
-        // Specific order/payment ID or orderNumber targeted
-        targetOrder = await tx.order.findFirst({
-          where: {
-            OR: [{ id: orderId }, { orderNumber: orderId }],
-          },
-        });
+      // 2 & 3. Resolve requested order using the provided identifier.
+      // Remove fallback that independently selects the latest Order and Payment.
+      const matchingOrder = await tx.order.findFirst({
+        where: {
+          OR: [{ id: trimmedOrderId }, { orderNumber: trimmedOrderId }],
+        },
+      });
 
+      if (matchingOrder) {
+        targetOrder = matchingOrder;
+        // 4. Only select records explicitly linked to the same top-up request
         targetPayment = await tx.payment.findFirst({
           where: {
-            OR: [{ id: orderId }, { orderNumber: orderId }],
+            OR: [
+              { orderId: matchingOrder.id },
+              { orderNumber: matchingOrder.orderNumber },
+            ],
           },
         });
       } else {
-        // No specific ID provided: find the student's latest pending top-up
-        targetOrder = await tx.order.findFirst({
+        // Fallback: check if the identifier refers to a legacy Payment record
+        const matchingPayment = await tx.payment.findFirst({
           where: {
-            userId: user.id,
-            purpose: "WALLET_TOP_UP",
-            status: { in: ["PENDING", "PROCESSING"] },
+            OR: [{ id: trimmedOrderId }, { orderNumber: trimmedOrderId }],
           },
-          orderBy: { createdAt: "desc" },
         });
 
-        targetPayment = await tx.payment.findFirst({
-          where: {
-            userId: user.id,
-            purpose: "WALLET_TOP_UP",
-            status: { in: ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"] },
-          },
-          orderBy: { createdAt: "desc" },
-        });
-      }
-
-      // If an Order was found, also check for a linked bridge Payment row if not already found
-      if (targetOrder && !targetPayment) {
-        targetPayment = await tx.payment.findFirst({
-          where: {
-            OR: [
-              { orderId: targetOrder.id },
-              { orderNumber: targetOrder.orderNumber },
-            ],
-          },
-        });
-      }
-
-      // If a Payment was found, also check for a linked Payments 5.0 Order if not already found
-      if (targetPayment && !targetOrder && targetPayment.orderNumber) {
-        targetOrder = await tx.order.findFirst({
-          where: {
-            OR: [
-              ...(targetPayment.orderId ? [{ id: targetPayment.orderId }] : []),
-              { orderNumber: targetPayment.orderNumber },
-            ],
-          },
-        });
+        if (matchingPayment) {
+          targetPayment = matchingPayment;
+          // Check if an Order is explicitly linked to this specific payment
+          targetOrder = await tx.order.findFirst({
+            where: {
+              OR: [
+                ...(matchingPayment.orderId ? [{ id: matchingPayment.orderId }] : []),
+                ...(matchingPayment.orderNumber ? [{ orderNumber: matchingPayment.orderNumber }] : []),
+              ],
+            },
+          });
+        }
       }
 
       if (!targetOrder && !targetPayment) {
@@ -96,6 +89,16 @@ export async function POST(req: Request) {
           status: 404,
           message: "No active pending wallet top-up request found to cancel.",
         };
+      }
+
+      // Explicit invariant verification: ensure targetPayment and targetOrder belong to the same request
+      if (targetOrder && targetPayment) {
+        const isLinked =
+          targetPayment.orderId === targetOrder.id ||
+          targetPayment.orderNumber === targetOrder.orderNumber;
+        if (!isLinked) {
+          targetPayment = null;
+        }
       }
 
       // Strict ownership authorization verification
@@ -202,17 +205,23 @@ export async function POST(req: Request) {
       }
 
       // Check if already cancelled
-      const orderAlreadyCancelled = lockedOrder?.status === "CANCELLED";
-      const paymentAlreadyCancelled = lockedPayment?.status === "CANCELED";
-      if ((lockedOrder && orderAlreadyCancelled) && (!lockedPayment || paymentAlreadyCancelled)) {
+      const orderAlreadyCancelled = !lockedOrder || lockedOrder.status === "CANCELLED";
+      const paymentAlreadyCancelled = !lockedPayment || lockedPayment.status === "CANCELED";
+      if (orderAlreadyCancelled && paymentAlreadyCancelled && (lockedOrder || lockedPayment)) {
+        const orderNumberDisplay =
+          lockedOrder?.orderNumber ||
+          lockedPayment?.orderNumber ||
+          lockedOrder?.id ||
+          lockedPayment?.id ||
+          "N/A";
         return {
           alreadyCancelled: true,
-          message: `Top-up request ${lockedOrder?.orderNumber || "N/A"} is already cancelled.`,
+          message: `Top-up request ${orderNumberDisplay} is already cancelled.`,
           order: lockedOrder,
           payment: lockedPayment,
-          orderNumberDisplay: lockedOrder?.orderNumber || "N/A",
-          amountMinor: lockedOrder?.amountMinor || 0,
-          currency: lockedOrder?.currency || "USD",
+          orderNumberDisplay,
+          amountMinor: lockedOrder?.amountMinor || lockedPayment?.amountMinor || 0,
+          currency: lockedOrder?.currency || lockedPayment?.currency || "USD",
         };
       }
 

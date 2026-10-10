@@ -447,54 +447,70 @@ async function runVerification() {
     // Helper implementing the exact atomic cancellation transaction from /api/wallet/topup/cancel
     async function executeWalletTopUpCancel(
       user: { id: string; email: string },
-      targetOrderId?: string,
+      targetOrderId?: string | null,
       simulateLockFailure: boolean = false
     ): Promise<any> {
+      // 1. Mandatory orderId check: Return HTTP 400 if missing, empty, or invalid
+      if (!targetOrderId || typeof targetOrderId !== "string" || !targetOrderId.trim()) {
+        return { status: 400, error: "orderId is required and must be a non-empty string." };
+      }
+
+      const trimmedOrderId = targetOrderId.trim();
+
       try {
         return await prisma.$transaction(async (tx) => {
           let targetOrder: any = null;
           let targetPayment: any = null;
 
-          if (targetOrderId && typeof targetOrderId === "string") {
-            targetOrder = await tx.order.findFirst({
-              where: { OR: [{ id: targetOrderId }, { orderNumber: targetOrderId }] },
-            });
-            targetPayment = await tx.payment.findFirst({
-              where: { OR: [{ id: targetOrderId }, { orderNumber: targetOrderId }] },
-            });
-          } else {
-            targetOrder = await tx.order.findFirst({
-              where: { userId: user.id, purpose: "WALLET_TOP_UP", status: { in: ["PENDING", "PROCESSING"] } },
-              orderBy: { createdAt: "desc" },
-            });
-            targetPayment = await tx.payment.findFirst({
-              where: {
-                userId: user.id,
-                purpose: "WALLET_TOP_UP",
-                status: { in: ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"] },
-              },
-              orderBy: { createdAt: "desc" },
-            });
-          }
+          // 2 & 3. Resolve requested order using the provided identifier.
+          // Remove fallback that independently selects latest Order and Payment.
+          const matchingOrder = await tx.order.findFirst({
+            where: { OR: [{ id: trimmedOrderId }, { orderNumber: trimmedOrderId }] },
+          });
 
-          if (targetOrder && !targetPayment) {
+          if (matchingOrder) {
+            targetOrder = matchingOrder;
+            // 4. Only select records explicitly linked to the same top-up request
             targetPayment = await tx.payment.findFirst({
-              where: { OR: [{ orderId: targetOrder.id }, { orderNumber: targetOrder.orderNumber }] },
-            });
-          }
-          if (targetPayment && !targetOrder && targetPayment.orderNumber) {
-            targetOrder = await tx.order.findFirst({
               where: {
                 OR: [
-                  ...(targetPayment.orderId ? [{ id: targetPayment.orderId }] : []),
-                  { orderNumber: targetPayment.orderNumber },
+                  { orderId: matchingOrder.id },
+                  { orderNumber: matchingOrder.orderNumber },
                 ],
               },
             });
+          } else {
+            // Fallback: check if the identifier refers to a legacy Payment record
+            const matchingPayment = await tx.payment.findFirst({
+              where: { OR: [{ id: trimmedOrderId }, { orderNumber: trimmedOrderId }] },
+            });
+
+            if (matchingPayment) {
+              targetPayment = matchingPayment;
+              // Check if an Order is explicitly linked to this specific payment
+              targetOrder = await tx.order.findFirst({
+                where: {
+                  OR: [
+                    ...(matchingPayment.orderId ? [{ id: matchingPayment.orderId }] : []),
+                    ...(matchingPayment.orderNumber ? [{ orderNumber: matchingPayment.orderNumber }] : []),
+                  ],
+                },
+              });
+            }
           }
 
           if (!targetOrder && !targetPayment) {
             return { status: 404, error: "No active pending wallet top-up request found to cancel." };
+          }
+
+          // Explicit invariant verification: ensure targetPayment and targetOrder belong to the same request
+          if (targetOrder && targetPayment) {
+            const isLinked =
+              targetPayment.orderId === targetOrder.id ||
+              targetPayment.orderNumber === targetOrder.orderNumber;
+            if (!isLinked) {
+              targetPayment = null;
+            }
           }
 
           // Ownership enforcement
@@ -562,9 +578,9 @@ async function runVerification() {
         }
 
         // Recheck if already cancelled
-        const orderAlreadyCancelled = lockedOrder?.status === "CANCELLED";
-        const paymentAlreadyCancelled = lockedPayment?.status === "CANCELED";
-        if (lockedOrder && orderAlreadyCancelled && (!lockedPayment || paymentAlreadyCancelled)) {
+        const orderAlreadyCancelled = !lockedOrder || lockedOrder.status === "CANCELLED";
+        const paymentAlreadyCancelled = !lockedPayment || lockedPayment.status === "CANCELED";
+        if (orderAlreadyCancelled && paymentAlreadyCancelled && (lockedOrder || lockedPayment)) {
           return { status: 200, alreadyCancelled: true, message: "Top-up request is already cancelled." };
         }
 
@@ -761,6 +777,140 @@ async function runVerification() {
     // Clean up temporary test fixtures
     await prisma.payment.delete({ where: { id: lockTestPayment.id } });
     await prisma.order.delete({ where: { id: lockTestOrder.id } });
+
+    // TEST 7: Missing, empty, or invalid orderId strictly returns HTTP 400
+    const missingCancel = await executeWalletTopUpCancel(studentUser, undefined as any);
+    assert(
+      missingCancel.status === 400 && Boolean(missingCancel.error?.includes("orderId is required")),
+      "SUITE 7",
+      "Cancellation with undefined orderId returns HTTP 400"
+    );
+
+    const emptyCancel = await executeWalletTopUpCancel(studentUser, "");
+    assert(
+      emptyCancel.status === 400 && Boolean(emptyCancel.error?.includes("orderId is required")),
+      "SUITE 7",
+      "Cancellation with empty string orderId returns HTTP 400"
+    );
+
+    const whitespaceCancel = await executeWalletTopUpCancel(studentUser, "    ");
+    assert(
+      whitespaceCancel.status === 400 && Boolean(whitespaceCancel.error?.includes("orderId is required")),
+      "SUITE 7",
+      "Cancellation with whitespace-only orderId returns HTTP 400"
+    );
+
+    const invalidTypeCancel = await executeWalletTopUpCancel(studentUser, 12345 as any);
+    assert(
+      invalidTypeCancel.status === 400 && Boolean(invalidTypeCancel.error?.includes("orderId is required")),
+      "SUITE 7",
+      "Cancellation with non-string orderId returns HTTP 400"
+    );
+
+    // TEST 8: Isolation of unrelated pending requests — cancelling one request NEVER cancels unrelated requests
+    const orderA = await createOrder({
+      userId: studentUser.id,
+      purpose: "WALLET_TOP_UP",
+      amountMinor: 4000,
+      currency: "USD",
+      pricingRegion: "GLOBAL",
+    });
+
+    const paymentA = await prisma.payment.create({
+      data: {
+        userId: studentUser.id,
+        orderId: orderA.id,
+        orderNumber: orderA.orderNumber,
+        amountMinor: orderA.amountMinor,
+        currency: orderA.currency,
+        pricingRegion: orderA.pricingRegion,
+        purpose: "WALLET_TOP_UP",
+        status: "AWAITING_PAYMENT",
+        paymentMethod: "BANK_TRANSFER",
+        externalReference: orderA.orderNumber,
+      },
+    });
+
+    const legacyPaymentB = await prisma.payment.create({
+      data: {
+        userId: studentUser.id,
+        orderId: null,
+        orderNumber: `TOPUP-LEGACY-ISO-${Date.now()}`,
+        amountMinor: 7500,
+        currency: "USD",
+        pricingRegion: "GLOBAL",
+        purpose: "WALLET_TOP_UP",
+        status: "AWAITING_PAYMENT",
+        paymentMethod: "BANK_TRANSFER",
+        externalReference: "MANUAL_RECEIPT_LEGACY",
+      },
+    });
+
+    const orderC = await createOrder({
+      userId: studentUser.id,
+      purpose: "WALLET_TOP_UP",
+      amountMinor: 10000,
+      currency: "USD",
+      pricingRegion: "GLOBAL",
+    });
+
+    // Step A: Cancel Order A specifically using its ID
+    const cancelOutcomeA = await executeWalletTopUpCancel(studentUser, orderA.id);
+    assert(
+      cancelOutcomeA.status === 200 && cancelOutcomeA.success === true,
+      "SUITE 7",
+      "Targeted cancellation of Order A succeeds with HTTP 200"
+    );
+
+    // Verify Order A & Payment A transitioned to CANCELLED
+    const checkedOrderA = await prisma.order.findUnique({ where: { id: orderA.id } });
+    const checkedPaymentA = await prisma.payment.findUnique({ where: { id: paymentA.id } });
+    assert(
+      checkedOrderA?.status === "CANCELLED" && checkedPaymentA?.status === "CANCELED",
+      "SUITE 7",
+      "Order A and linked Payment A are atomically cancelled"
+    );
+
+    // Verify unrelated legacy Payment B and unrelated Order C are completely untouched
+    const checkedPaymentB = await prisma.payment.findUnique({ where: { id: legacyPaymentB.id } });
+    const checkedOrderC = await prisma.order.findUnique({ where: { id: orderC.id } });
+    assert(
+      checkedPaymentB?.status === "AWAITING_PAYMENT",
+      "SUITE 7",
+      "Unrelated legacy Payment B remains strictly AWAITING_PAYMENT (isolated)"
+    );
+    assert(
+      checkedOrderC?.status === "PENDING",
+      "SUITE 7",
+      "Unrelated Order C remains strictly PENDING (isolated)"
+    );
+
+    // Step B: Cancel legacy Payment B specifically using its orderNumber
+    const cancelOutcomeB = await executeWalletTopUpCancel(studentUser, legacyPaymentB.orderNumber);
+    assert(
+      cancelOutcomeB.status === 200 && cancelOutcomeB.success === true,
+      "SUITE 7",
+      "Targeted cancellation of legacy Payment B succeeds with HTTP 200"
+    );
+
+    const recheckedPaymentB = await prisma.payment.findUnique({ where: { id: legacyPaymentB.id } });
+    const recheckedOrderC = await prisma.order.findUnique({ where: { id: orderC.id } });
+    assert(
+      recheckedPaymentB?.status === "CANCELED",
+      "SUITE 7",
+      "Legacy Payment B is transitioned to CANCELED"
+    );
+    assert(
+      recheckedOrderC?.status === "PENDING",
+      "SUITE 7",
+      "Unrelated Order C still remains strictly PENDING after Payment B cancellation"
+    );
+
+    // Clean up temporary isolated fixtures
+    await prisma.payment.delete({ where: { id: paymentA.id } });
+    await prisma.order.delete({ where: { id: orderA.id } });
+    await prisma.payment.delete({ where: { id: legacyPaymentB.id } });
+    await prisma.order.delete({ where: { id: orderC.id } });
 
     // ------------------------------------------------------------------------
     // SUITE 8: TEARDOWN & SYNTHETIC DATA CLEANUP
