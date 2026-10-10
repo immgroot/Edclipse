@@ -7,6 +7,10 @@ import {
 import { resolveItemPriceForRegion, formatMoney } from "@/lib/payments/regional";
 import { createOrder } from "@/lib/payments/order-service-5-0";
 import { OrderPurpose } from "@/lib/payments/types-5-0";
+import { isBankTransferOperational } from "@/lib/payments/bank-config";
+import { isSafepayOperational } from "@/lib/payments/safepay-config";
+import { isNowPaymentsOperational } from "@/lib/payments/nowpayments-config";
+import { getUserWalletBalance } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
 
@@ -286,7 +290,80 @@ export async function POST(req: Request) {
     }
 
     // ------------------------------------------------------------------------
-    // 5. CREATE AUTHORITATIVE ORDER
+    // 5. VALIDATE RAIL AVAILABILITY & SINGLE ACTIVE TOP-UP INVARIANTS
+    // ------------------------------------------------------------------------
+    // Invariant: Exactly ONE active pending wallet top-up request per student across tables
+    if (purpose === "WALLET_TOP_UP") {
+      const activePendingPayment = await prisma.payment.findFirst({
+        where: {
+          userId: user.id,
+          purpose: "WALLET_TOP_UP",
+          status: { in: ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"] },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+
+      const activePendingOrder = await prisma.order.findFirst({
+        where: {
+          userId: user.id,
+          purpose: "WALLET_TOP_UP",
+          status: { in: ["PENDING", "PROCESSING"] },
+          expiresAt: { gt: now },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+
+      if (activePendingPayment || activePendingOrder) {
+        const conflictRef =
+          activePendingOrder?.orderNumber || activePendingPayment?.orderNumber || "pending";
+        return NextResponse.json(
+          {
+            error: `You already have an active pending wallet top-up request (${conflictRef}). Please complete, verify, or cancel your existing request.`,
+            code: "PENDING_TOPUP_EXISTS",
+            orderNumber: conflictRef,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    // Invariant: Avoid creating orders simply to show a no-methods-available message
+    const isBankOp = await isBankTransferOperational();
+    const isCardOp = isSafepayOperational();
+    const isCryptoOp = isNowPaymentsOperational();
+    const hasExternalRails = isBankOp || isCardOp || isCryptoOp;
+
+    if (!hasExternalRails) {
+      if (purpose === "WALLET_TOP_UP") {
+        return NextResponse.json(
+          {
+            error: "No automated online payment methods are currently operational for wallet top-up. Please use manual Discord ticket support.",
+            code: "NO_PAYMENT_METHODS_AVAILABLE",
+          },
+          { status: 400 }
+        );
+      }
+
+      // For course or subscription: check if user has sufficient wallet balance to pay directly
+      const userWallet = await getUserWalletBalance(user.id);
+      const userWalletCurrency = (userWallet.currency || "USD").toUpperCase();
+      const canPayWithWallet =
+        userWallet.walletBalanceMinor >= amountMinor &&
+        (userWallet.walletBalanceMinor === 0 || userWalletCurrency === currency.toUpperCase());
+
+      if (!canPayWithWallet) {
+        return NextResponse.json(
+          {
+            error: "No operational payment methods are currently available to complete this checkout.",
+            code: "NO_PAYMENT_METHODS_AVAILABLE",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // 6. CREATE AUTHORITATIVE ORDER
     // ------------------------------------------------------------------------
     // Order expires in 72 hours (4320 mins) to accommodate manual bank transfer processing
     const order = await createOrder({

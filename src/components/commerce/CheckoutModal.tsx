@@ -19,6 +19,7 @@ import {
   ExternalLink,
   Coins,
   MessageSquare,
+  PlusCircle,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/lib/payments/regional";
@@ -73,6 +74,7 @@ interface CheckoutModalProps {
   item: CheckoutItem | null;
   userWalletBalanceMinor?: number | null;
   onSuccess?: (result: any) => void;
+  onAddFunds?: (shortfallMinor: number) => void;
 }
 
 export function CheckoutModal({
@@ -81,6 +83,7 @@ export function CheckoutModal({
   item,
   userWalletBalanceMinor,
   onSuccess,
+  onAddFunds,
 }: CheckoutModalProps) {
   const [selectedMethod, setSelectedMethod] = useState<"WALLET" | "BANK_TRANSFER" | "CARD" | "CRYPTO" | null>(null);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigResponse | null>(null);
@@ -88,6 +91,8 @@ export function CheckoutModal({
   const [isInitializing, setIsInitializing] = useState(false);
   const [initError, setInitError] = useState("");
   const [order, setOrder] = useState<any>(null);
+  const [hasNoOperationalMethods, setHasNoOperationalMethods] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Bank Transfer flow state
   const [bankInstructions, setBankInstructions] = useState<BankInstructions | null>(null);
@@ -124,6 +129,8 @@ export function CheckoutModal({
       setSelectedMethod(null);
       setInitError("");
       setOrder(null);
+      setHasNoOperationalMethods(false);
+      setIsSubmitting(false);
       setBankInstructions(null);
       setSelectedFile(null);
       setStudentNotes("");
@@ -145,29 +152,44 @@ export function CheckoutModal({
     }
   }, [isOpen, item]);
 
+  const handleAddFunds = () => {
+    if (!item) return;
+    const shortfallMinor = Math.max(0, item.priceMinor - (userWalletBalanceMinor || 0));
+    try {
+      sessionStorage.setItem(
+        "edclipse_pending_checkout",
+        JSON.stringify({
+          item,
+          shortfallMinor,
+          returnUrl: typeof window !== "undefined" ? window.location.pathname : "/subscribe",
+          timestamp: Date.now(),
+        })
+      );
+    } catch {}
+
+    if (onAddFunds) {
+      onAddFunds(shortfallMinor);
+      return;
+    }
+
+    const targetSlug = item.tierId || item.courseSlug || "";
+    const currentPath = typeof window !== "undefined" ? window.location.pathname : "/subscribe";
+    window.location.href = `/wallet?needed=${shortfallMinor}&plan=${encodeURIComponent(targetSlug)}&returnUrl=${encodeURIComponent(currentPath)}`;
+  };
+
   const initializeOrder = async () => {
     if (!item) return;
     try {
       setIsInitializing(true);
       setInitError("");
+      setHasNoOperationalMethods(false);
 
-      const [configRes, orderRes] = await Promise.all([
-        fetch("/api/checkout/config")
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null),
-        fetch("/api/checkout/create-order", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            purpose: item.purpose,
-            courseId: item.courseId,
-            courseSlug: item.courseSlug,
-            tierId: item.tierId,
-            offerId: item.offerId,
-            amountMinor: item.priceMinor,
-          }),
-        }),
-      ]);
+      // Step 1: Retrieve eligible operational methods BEFORE initiating payable orders
+      const configRes = await fetch(`/api/checkout/config?purpose=${item.purpose}`, {
+        cache: "no-store",
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
 
       if (configRes?.methods) {
         setPaymentConfig(configRes.methods);
@@ -176,8 +198,42 @@ export function CheckoutModal({
         setDiscordSupportUrl(configRes.discordSupportUrl);
       }
 
+      // Check operational availability
+      const isCardOperational = Boolean(configRes?.methods?.CARD?.available);
+      const isBankOperational = Boolean(configRes?.methods?.BANK_TRANSFER?.available);
+      const isCryptoOperational = Boolean(configRes?.methods?.CRYPTO?.available);
+      const hasOperationalExternal = isCardOperational || isBankOperational || isCryptoOperational;
+      const isWalletAllowed = item.purpose !== "WALLET_TOP_UP";
+      const hasSufficientWallet =
+        typeof userWalletBalanceMinor === "number" && userWalletBalanceMinor >= item.priceMinor;
+
+      // Invariant: Do NOT create an order simply to show a no-methods-available message
+      if (!hasOperationalExternal && (!isWalletAllowed || !hasSufficientWallet)) {
+        setHasNoOperationalMethods(true);
+        setIsInitializing(false);
+        return;
+      }
+
+      // Step 2: Eligible operational method(s) exist! Now initiate or resume order
+      const orderRes = await fetch("/api/checkout/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          purpose: item.purpose,
+          courseId: item.courseId,
+          courseSlug: item.courseSlug,
+          tierId: item.tierId,
+          offerId: item.offerId,
+          amountMinor: item.priceMinor,
+        }),
+      });
+
       const data = await orderRes.json();
       if (!orderRes.ok) {
+        if (data.code === "NO_PAYMENT_METHODS_AVAILABLE") {
+          setHasNoOperationalMethods(true);
+          return;
+        }
         setInitError(data.error || "Failed to initialize checkout.");
         return;
       }
@@ -209,10 +265,12 @@ export function CheckoutModal({
   };
 
   const handleSelectBankTransfer = async () => {
+    if (isSubmitting || isCreatingAttempt) return;
     setSelectedMethod("BANK_TRANSFER");
     if (!order) return;
 
     try {
+      setIsSubmitting(true);
       setIsCreatingAttempt(true);
       setUploadError("");
 
@@ -241,14 +299,17 @@ export function CheckoutModal({
       setUploadError("Failed to initiate bank transfer details.");
     } finally {
       setIsCreatingAttempt(false);
+      setIsSubmitting(false);
     }
   };
 
   const handleSelectCard = async () => {
+    if (isSubmitting || isProcessingCard) return;
     setSelectedMethod("CARD");
     if (!order) return;
 
     try {
+      setIsSubmitting(true);
       setIsProcessingCard(true);
       setCardError("");
 
@@ -280,6 +341,7 @@ export function CheckoutModal({
       setCardError("Network error while connecting to card gateway.");
     } finally {
       setIsProcessingCard(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -313,10 +375,12 @@ export function CheckoutModal({
   };
 
   const handleSelectCrypto = async () => {
+    if (isSubmitting || isProcessingCrypto) return;
     setSelectedMethod("CRYPTO");
     if (!order) return;
 
     try {
+      setIsSubmitting(true);
       setIsProcessingCrypto(true);
       setCryptoError("");
 
@@ -348,6 +412,7 @@ export function CheckoutModal({
       setCryptoError("Network error while connecting to cryptocurrency gateway.");
     } finally {
       setIsProcessingCrypto(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -381,8 +446,9 @@ export function CheckoutModal({
   };
 
   const handleWalletPayment = async () => {
-    if (!order) return;
+    if (!order || isSubmitting || isProcessingWallet) return;
     try {
+      setIsSubmitting(true);
       setIsProcessingWallet(true);
       setWalletError("");
 
@@ -413,6 +479,7 @@ export function CheckoutModal({
       setWalletError("Network error while processing wallet payment.");
     } finally {
       setIsProcessingWallet(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -536,7 +603,7 @@ export function CheckoutModal({
                 (isBankEnabled && isBankOperational ? 1 : 0) +
                 (isCryptoEnabled && isCryptoOperational ? 1 : 0);
 
-              if (totalActiveRails === 0) {
+              if (hasNoOperationalMethods || totalActiveRails === 0) {
                 return (
                   <div className="rounded-2xl border border-amber-500/30 bg-amber-950/20 p-6 text-center space-y-4">
                     <div className="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mx-auto">
@@ -565,7 +632,7 @@ export function CheckoutModal({
                       <button
                         type="button"
                         onClick={onClose}
-                        className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 text-xs font-medium transition-all"
+                        className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 text-xs font-medium transition-all cursor-pointer"
                       >
                         Close
                       </button>
@@ -741,7 +808,7 @@ export function CheckoutModal({
                   <button
                     type="button"
                     onClick={() => setSelectedMethod(null)}
-                    className="text-xs text-gray-400 hover:text-gray-200 underline"
+                    className="text-xs text-gray-400 hover:text-gray-200 underline cursor-pointer"
                   >
                     Change Method
                   </button>
@@ -760,6 +827,17 @@ export function CheckoutModal({
                     <span className="text-gray-400">Order Total:</span>
                     <span className="font-semibold text-white">{currentPriceFormatted}</span>
                   </div>
+                  {hasSufficientWallet && typeof userWalletBalanceMinor === "number" && (
+                    <div className="flex justify-between text-xs text-zinc-400 pt-1.5 border-t border-zinc-800">
+                      <span>Remaining Balance after Payment:</span>
+                      <span className="font-semibold text-emerald-400">
+                        {formatMoney({
+                          amountMinor: userWalletBalanceMinor - item.priceMinor,
+                          currency: item.currency,
+                        })}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {walletError && (
@@ -775,27 +853,76 @@ export function CheckoutModal({
                     <span className="font-bold">Purchase Successful!</span>
                     <span className="text-xs text-emerald-400/80">Activating your access now...</span>
                   </div>
-                ) : (
+                ) : hasSufficientWallet ? (
                   <button
                     type="button"
-                    disabled={!hasSufficientWallet || isProcessingWallet}
+                    disabled={isProcessingWallet || isSubmitting}
                     onClick={handleWalletPayment}
-                    className="w-full py-3 px-4 rounded-xl font-bold text-sm bg-purple-600 hover:bg-purple-500 text-white disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-600/20 transition-all flex items-center justify-center gap-2"
+                    className="w-full py-3 px-4 rounded-xl font-bold text-sm bg-purple-600 hover:bg-purple-500 text-white disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    {isProcessingWallet ? (
+                    {isProcessingWallet || isSubmitting ? (
                       <>
                         <RefreshCw className="w-4 h-4 animate-spin" />
                         <span>Processing Wallet Payment...</span>
                       </>
-                    ) : hasSufficientWallet ? (
+                    ) : (
                       <>
-                        <span>Confirm & Pay {currentPriceFormatted}</span>
+                        <span>Confirm & Pay {currentPriceFormatted} from Wallet</span>
                         <ArrowRight className="w-4 h-4" />
                       </>
-                    ) : (
-                      <span>Insufficient Wallet Balance</span>
                     )}
                   </button>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5 space-y-1 text-xs">
+                      <div className="flex items-center gap-1.5 font-semibold text-amber-300">
+                        <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span>Insufficient Wallet Balance</span>
+                      </div>
+                      <p className="text-zinc-300 leading-relaxed text-[11px]">
+                        Remaining amount required:{" "}
+                        <strong className="text-amber-300 font-mono font-bold">
+                          {formatMoney({
+                            amountMinor: Math.max(0, item.priceMinor - (userWalletBalanceMinor || 0)),
+                            currency: item.currency,
+                          })}
+                        </strong>
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={handleAddFunds}
+                        className="w-full py-3 px-4 rounded-xl font-bold text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <PlusCircle className="w-4 h-4" />
+                        <span>
+                          Add Funds ({formatMoney({
+                            amountMinor: Math.max(0, item.priceMinor - (userWalletBalanceMinor || 0)),
+                            currency: item.currency,
+                          })}) & Complete Order
+                        </span>
+                      </button>
+
+                      {(() => {
+                        const isCardOp = paymentConfig ? Boolean(paymentConfig.CARD?.available) : false;
+                        const isBankOp = paymentConfig ? Boolean(paymentConfig.BANK_TRANSFER?.available) : false;
+                        const isCryptoOp = paymentConfig ? Boolean(paymentConfig.CRYPTO?.available) : false;
+                        const hasOtherMethods = isCardOp || isBankOp || isCryptoOp;
+                        if (!hasOtherMethods) return null;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMethod(null)}
+                            className="w-full py-2 px-3 rounded-lg text-xs font-medium text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
+                          >
+                            Or Select Another Payment Method
+                          </button>
+                        );
+                      })()}
+                    </div>
+                  </div>
                 )}
               </div>
             )}

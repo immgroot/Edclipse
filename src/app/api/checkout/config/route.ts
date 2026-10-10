@@ -13,8 +13,11 @@ export const dynamic = "force-dynamic";
  * Respects feature flags, operational checks, and provider configurations without
  * exposing credentials, secrets, or internal keys.
  */
-export async function GET() {
+export async function GET(req?: any) {
   try {
+    const searchParams = req?.url ? new URL(req.url).searchParams : new URLSearchParams();
+    const purpose = searchParams.get("purpose");
+
     let bankTransferOperational = false;
     let bankTransferEnabled = false;
     let discordSupportUrl = "https://discord.gg/edclipse";
@@ -40,18 +43,29 @@ export async function GET() {
     const nowpaymentsOperational = isNowPaymentsOperational();
     const nowpaymentsConfig = getNowPaymentsConfig();
 
+    const hasOperationalExternalRails =
+      safepayOperational || bankTransferOperational || nowpaymentsOperational;
+
+    // Invariant: circular wallet-to-wallet funding is prohibited
+    const isWalletAllowed = purpose !== "WALLET_TOP_UP";
+    const hasOperationalPaymentRails = isWalletAllowed || hasOperationalExternalRails;
+
     return NextResponse.json(
       {
         success: true,
         discordSupportUrl,
+        hasOperationalExternalRails,
+        hasOperationalPaymentRails,
         methods: {
           WALLET: {
             id: "WALLET",
             name: "Edclipse Wallet",
             provider: "EDCLIPSE_WALLET",
-            enabled: true,
-            available: true,
-            description: "Instant checkout from account balance",
+            enabled: isWalletAllowed,
+            available: isWalletAllowed,
+            description: isWalletAllowed
+              ? "Instant checkout from account balance"
+              : "Cannot fund wallet using wallet balance",
           },
           CARD: {
             id: "CARD",

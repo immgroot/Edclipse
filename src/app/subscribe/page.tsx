@@ -137,6 +137,10 @@ export default function SubscribePage() {
   const [orderConfirmation, setOrderConfirmation] = useState<any | null>(null);
   const [copiedOrderId, setCopiedOrderId] = useState(false);
   const [actionNotice, setActionNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [resumableCheckout, setResumableCheckout] = useState<{
+    tier: MembershipTierOption;
+    shortfallMinor?: number;
+  } | null>(null);
 
   const loadData = async () => {
     try {
@@ -153,16 +157,43 @@ export default function SubscribePage() {
         setUser(meJson.user || null);
       }
 
+      let loadedTiers: MembershipTierOption[] = [];
       if (tiersRes.ok) {
         const tiersJson = await tiersRes.json();
-        setTiers(tiersJson.tiers || []);
+        loadedTiers = tiersJson.tiers || [];
+        setTiers(loadedTiers);
       }
 
+      let currentBal = 0;
       if (walletRes.ok) {
         const walletJson = await walletRes.json();
-        setWalletBalanceMinor(walletJson.walletBalanceMinor ?? walletJson.balanceMinor ?? 0);
+        currentBal = walletJson.walletBalanceMinor ?? walletJson.balanceMinor ?? 0;
+        setWalletBalanceMinor(currentBal);
         if (typeof walletJson.currency === "string" && walletJson.currency.trim()) {
           setWalletCurrency(walletJson.currency.trim().toUpperCase());
+        }
+      }
+
+      // Check if user funded their wallet for an interrupted checkout
+      if (typeof window !== "undefined") {
+        try {
+          const raw = sessionStorage.getItem("edclipse_pending_checkout");
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.item && parsed.item.purpose === "SUBSCRIPTION_PURCHASE") {
+              const matchingTier = loadedTiers.find(
+                (t) => t.id === parsed.item.tierId || t.slug === parsed.item.tierSlug
+              );
+              if (matchingTier && currentBal >= matchingTier.priceMinor) {
+                setResumableCheckout({
+                  tier: matchingTier,
+                  shortfallMinor: parsed.shortfallMinor,
+                });
+              }
+            }
+          }
+        } catch {
+          // ignore
         }
       }
 
@@ -216,6 +247,11 @@ export default function SubscribePage() {
       }
 
       setConfirmingTier(null);
+      if (typeof window !== "undefined") {
+        sessionStorage.removeItem("edclipse_pending_checkout");
+      }
+      setResumableCheckout(null);
+
       // Success confirmation
       setOrderConfirmation({
         orderNumber: data.receiptNumber,
@@ -249,7 +285,25 @@ export default function SubscribePage() {
     }
 
     if (walletBalanceMinor < tier.priceMinor) {
-      router.push(`/wallet?needed=${tier.priceMinor - walletBalanceMinor}&plan=${tier.slug}`);
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem(
+          "edclipse_pending_checkout",
+          JSON.stringify({
+            item: {
+              title: `${tier.name} Membership`,
+              priceMinor: tier.priceMinor,
+              currency: tier.currency,
+              purpose: "SUBSCRIPTION_PURCHASE",
+              tierId: tier.id,
+              tierSlug: tier.slug,
+            },
+            shortfallMinor: tier.priceMinor - walletBalanceMinor,
+            returnUrl: "/subscribe",
+            timestamp: Date.now(),
+          })
+        );
+      }
+      router.push(`/wallet?needed=${tier.priceMinor - walletBalanceMinor}&plan=${encodeURIComponent(tier.slug)}&returnUrl=${encodeURIComponent("/subscribe")}`);
       return;
     }
 
@@ -342,6 +396,47 @@ export default function SubscribePage() {
             Gain transparent, high-performance access to full-length security, development, and engineering tracks with zero recurring traps or surprise billings.
           </p>
         </div>
+
+        {/* Funded Wallet Interrupted Checkout Recovery Prompt */}
+        {resumableCheckout && (
+          <div className="p-5 sm:p-6 rounded-2xl bg-emerald-950/40 border border-emerald-500/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl shadow-emerald-950/20 animate-fade-in">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
+                <CheckCircle2 className="w-5 h-5 shrink-0" />
+                <span>Wallet Funded! Ready to Complete {resumableCheckout.tier.name}</span>
+              </div>
+              <p className="text-xs text-zinc-300 max-w-2xl leading-relaxed">
+                Your wallet balance has been topped up ({formatMoney({ amountMinor: walletBalanceMinor, currency: walletCurrency || "USD" })}).
+                You can now complete your subscription to{" "}
+                <strong className="text-white font-semibold">{resumableCheckout.tier.name}</strong> ({resumableCheckout.tier.formattedPrice || formatMoney({ amountMinor: resumableCheckout.tier.priceMinor, currency: resumableCheckout.tier.currency })}).
+                Explicit confirmation is required before any wallet funds are deducted.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+              <button
+                type="button"
+                onClick={() => setConfirmingTier(resumableCheckout.tier)}
+                className="px-4 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30 transition-all cursor-pointer w-full sm:w-auto"
+              >
+                <span>Review &amp; Confirm Purchase</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window !== "undefined") {
+                    sessionStorage.removeItem("edclipse_pending_checkout");
+                  }
+                  setResumableCheckout(null);
+                }}
+                className="p-2.5 rounded-xl text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 text-xs transition-colors cursor-pointer"
+                title="Dismiss"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Action Notice */}
         {actionNotice && (

@@ -22,7 +22,7 @@ export async function GET() {
     return NextResponse.json({ error: error || "Unauthorized access." }, { status });
   }
 
-  const pendingTopup = await prisma.payment.findFirst({
+  let pendingTopup: any = await prisma.payment.findFirst({
     where: {
       userId: user.id,
       purpose: "WALLET_TOP_UP",
@@ -39,6 +39,38 @@ export async function GET() {
       createdAt: true,
     },
   });
+
+  if (!pendingTopup) {
+    const pendingOrder = await prisma.order.findFirst({
+      where: {
+        userId: user.id,
+        purpose: "WALLET_TOP_UP",
+        status: { in: ["PENDING", "PROCESSING"] },
+        expiresAt: { gt: new Date() },
+      },
+      include: {
+        paymentAttempts: {
+          orderBy: { attemptNumber: "desc" },
+          take: 1,
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (pendingOrder) {
+      const latestAttempt = pendingOrder.paymentAttempts[0];
+      const status = latestAttempt?.status === "UNDER_REVIEW" ? "UNDER_REVIEW" : pendingOrder.status;
+      pendingTopup = {
+        id: pendingOrder.id,
+        orderNumber: pendingOrder.orderNumber,
+        amountMinor: pendingOrder.amountMinor,
+        currency: pendingOrder.currency,
+        status,
+        notes: null,
+        createdAt: pendingOrder.createdAt,
+      };
+    }
+  }
 
   const siteSetting = await prisma.siteSetting.findUnique({
     where: { id: "default" },
@@ -133,8 +165,8 @@ export async function POST(req: Request) {
         throw new Error(`Maximum single wallet top-up amount is ${maxFormatted}.`);
       }
 
-      // 3. Invariant Check under lock: Exactly ONE active pending top-up request per student
-      const existingPending = await tx.payment.findFirst({
+      // 3. Invariant Check under lock: Exactly ONE active pending top-up request per student across tables
+      let existingPending: any = await tx.payment.findFirst({
         where: {
           userId: user.id,
           purpose: "WALLET_TOP_UP",
@@ -142,6 +174,29 @@ export async function POST(req: Request) {
         },
         orderBy: { createdAt: "desc" },
       });
+
+      if (!existingPending) {
+        const existingOrder = await tx.order.findFirst({
+          where: {
+            userId: user.id,
+            purpose: "WALLET_TOP_UP",
+            status: { in: ["PENDING", "PROCESSING"] },
+            expiresAt: { gt: new Date() },
+          },
+          orderBy: { createdAt: "desc" },
+        });
+
+        if (existingOrder) {
+          existingPending = {
+            id: existingOrder.id,
+            orderNumber: existingOrder.orderNumber,
+            amountMinor: existingOrder.amountMinor,
+            currency: existingOrder.currency,
+            status: existingOrder.status,
+            createdAt: existingOrder.createdAt,
+          };
+        }
+      }
 
       if (existingPending) {
         const err: any = new Error("You already have an active pending wallet top-up request.");
