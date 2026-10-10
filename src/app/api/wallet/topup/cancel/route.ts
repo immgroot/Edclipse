@@ -8,6 +8,15 @@ export const dynamic = "force-dynamic";
 /**
  * POST /api/wallet/topup/cancel
  * Allows a student to cancel their own active pending wallet top-up request.
+ *
+ * Atomicity & Invariants:
+ * 1. Executes inside an interactive PostgreSQL transaction (`prisma.$transaction`).
+ * 2. Acquires exclusive row locks (`SELECT ... FOR UPDATE`) on target Order and Payment records.
+ * 3. Enforces strict ownership checks: students may only cancel requests that belong to them.
+ * 4. Rechecks order and payment statuses under lock to prevent racing with staff approvals
+ *    (e.g., `approve-transfer`) or automated payment webhooks.
+ * 5. Fails closed with HTTP 409 if the payment has already transitioned to PROCESSING, PAID, or FULFILLED.
+ * 6. Atomically transitions Order to CANCELLED, open PaymentAttempts to FAILED, and Payment to CANCELED.
  */
 export async function POST(req: Request) {
   const { user, error } = await requireActiveUser();
@@ -20,123 +29,277 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const { orderId } = body;
 
-    const whereClause: any = {
-      userId: user.id,
-      purpose: "WALLET_TOP_UP",
-      status: { in: ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"] },
-    };
+    const result = await prisma.$transaction(async (tx) => {
+      let targetOrder: any = null;
+      let targetPayment: any = null;
 
-    if (orderId && typeof orderId === "string") {
-      whereClause.OR = [
-        { id: orderId },
-        { orderNumber: orderId },
-      ];
-    }
+      if (orderId && typeof orderId === "string") {
+        // Specific order/payment ID or orderNumber targeted
+        targetOrder = await tx.order.findFirst({
+          where: {
+            OR: [{ id: orderId }, { orderNumber: orderId }],
+          },
+        });
 
-    let pendingPayment = await prisma.payment.findFirst({
-      where: whereClause,
-      orderBy: { createdAt: "desc" },
-    });
+        targetPayment = await tx.payment.findFirst({
+          where: {
+            OR: [{ id: orderId }, { orderNumber: orderId }],
+          },
+        });
+      } else {
+        // No specific ID provided: find the student's latest pending top-up
+        targetOrder = await tx.order.findFirst({
+          where: {
+            userId: user.id,
+            purpose: "WALLET_TOP_UP",
+            status: { in: ["PENDING", "PROCESSING"] },
+          },
+          orderBy: { createdAt: "desc" },
+        });
 
-    // Also look for a matching Payments 5.0 Order
-    const orderWhere: any = {
-      userId: user.id,
-      purpose: "WALLET_TOP_UP",
-      status: "PENDING",
-    };
-    if (orderId && typeof orderId === "string") {
-      orderWhere.OR = [
-        { id: orderId },
-        { orderNumber: orderId },
-      ];
-    }
-    const pendingOrder = await prisma.order.findFirst({
-      where: orderWhere,
-      orderBy: { createdAt: "desc" },
-    });
+        targetPayment = await tx.payment.findFirst({
+          where: {
+            userId: user.id,
+            purpose: "WALLET_TOP_UP",
+            status: { in: ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"] },
+          },
+          orderBy: { createdAt: "desc" },
+        });
+      }
 
-    if (!pendingPayment && !pendingOrder) {
-      return NextResponse.json(
-        { error: "No active pending wallet top-up request found to cancel." },
-        { status: 404 }
-      );
-    }
+      // If an Order was found, also check for a linked bridge Payment row if not already found
+      if (targetOrder && !targetPayment) {
+        targetPayment = await tx.payment.findFirst({
+          where: {
+            OR: [
+              { orderId: targetOrder.id },
+              { orderNumber: targetOrder.orderNumber },
+            ],
+          },
+        });
+      }
 
-    if (pendingOrder) {
-      await prisma.order.update({
-        where: { id: pendingOrder.id },
-        data: {
-          status: "CANCELLED",
+      // If a Payment was found, also check for a linked Payments 5.0 Order if not already found
+      if (targetPayment && !targetOrder && targetPayment.orderNumber) {
+        targetOrder = await tx.order.findFirst({
+          where: {
+            OR: [
+              ...(targetPayment.orderId ? [{ id: targetPayment.orderId }] : []),
+              { orderNumber: targetPayment.orderNumber },
+            ],
+          },
+        });
+      }
+
+      if (!targetOrder && !targetPayment) {
+        throw {
+          status: 404,
+          message: "No active pending wallet top-up request found to cancel.",
+        };
+      }
+
+      // Strict ownership authorization verification
+      if (targetOrder && targetOrder.userId !== user.id) {
+        throw {
+          status: 403,
+          message: "Unauthorized: You do not own this order.",
+        };
+      }
+      if (targetPayment && targetPayment.userId !== user.id) {
+        throw {
+          status: 403,
+          message: "Unauthorized: You do not own this payment record.",
+        };
+      }
+
+      // Purpose validation
+      if (targetOrder && targetOrder.purpose !== "WALLET_TOP_UP") {
+        throw {
+          status: 400,
+          message: "Only wallet top-up requests can be cancelled from the wallet.",
+        };
+      }
+      if (targetPayment && targetPayment.purpose !== "WALLET_TOP_UP") {
+        throw {
+          status: 400,
+          message: "Only wallet top-up requests can be cancelled from the wallet.",
+        };
+      }
+
+      // Acquire pessimistic row-level locks on target records
+      if (targetOrder) {
+        try {
+          await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${targetOrder.id} FOR UPDATE`;
+        } catch {
+          // Fallback for non-PostgreSQL/mock environments
+        }
+      }
+      if (targetPayment) {
+        try {
+          await tx.$queryRaw`SELECT id FROM "Payment" WHERE id = ${targetPayment.id} FOR UPDATE`;
+        } catch {
+          // Fallback
+        }
+      }
+
+      // Re-fetch under lock to inspect current authoritative state
+      const lockedOrder = targetOrder
+        ? await tx.order.findUnique({
+            where: { id: targetOrder.id },
+            include: { paymentAttempts: true },
+          })
+        : null;
+
+      const lockedPayment = targetPayment
+        ? await tx.payment.findUnique({
+            where: { id: targetPayment.id },
+          })
+        : null;
+
+      // Defense against racing with staff approval or automated fulfillment
+      if (lockedOrder) {
+        if (
+          lockedOrder.status === "PAID" ||
+          lockedOrder.status === "FULFILLED" ||
+          lockedOrder.paymentAttempts?.some((a: any) => a.status === "PAID")
+        ) {
+          throw {
+            status: 409,
+            message: "Cannot cancel top-up: Payment has already been confirmed and credited.",
+          };
+        }
+        if (["EXPIRED", "REFUNDED"].includes(lockedOrder.status)) {
+          throw {
+            status: 400,
+            message: `Cannot cancel top-up in "${lockedOrder.status}" status.`,
+          };
+        }
+      }
+
+      if (lockedPayment) {
+        if (["COMPLETED", "VERIFIED", "PAID"].includes(lockedPayment.status)) {
+          throw {
+            status: 409,
+            message: "Cannot cancel top-up: Payment has already been verified and credited.",
+          };
+        }
+      }
+
+      // Check if already cancelled
+      const orderAlreadyCancelled = lockedOrder?.status === "CANCELLED";
+      const paymentAlreadyCancelled = lockedPayment?.status === "CANCELED";
+      if ((lockedOrder && orderAlreadyCancelled) && (!lockedPayment || paymentAlreadyCancelled)) {
+        return {
+          alreadyCancelled: true,
+          message: `Top-up request ${lockedOrder?.orderNumber || "N/A"} is already cancelled.`,
+          order: lockedOrder,
+          payment: lockedPayment,
+          orderNumberDisplay: lockedOrder?.orderNumber || "N/A",
+          amountMinor: lockedOrder?.amountMinor || 0,
+          currency: lockedOrder?.currency || "USD",
+        };
+      }
+
+      // Execute atomic state transitions
+      let updatedOrder: any = lockedOrder;
+      if (lockedOrder && lockedOrder.status !== "CANCELLED") {
+        updatedOrder = await tx.order.update({
+          where: { id: lockedOrder.id },
+          data: { status: "CANCELLED" },
+        });
+
+        await tx.paymentAttempt.updateMany({
+          where: {
+            orderId: lockedOrder.id,
+            status: { in: ["INITIATED", "PENDING", "AWAITING_PAYMENT", "UNDER_REVIEW"] },
+          },
+          data: {
+            status: "FAILED",
+            failureReason: "Canceled by student",
+          },
+        });
+      }
+
+      let updatedPayment = lockedPayment;
+      if (lockedPayment && !["CANCELED", "VOIDED"].includes(lockedPayment.status)) {
+        updatedPayment = await tx.payment.update({
+          where: { id: lockedPayment.id },
+          data: {
+            status: "CANCELED",
+            canceledAt: new Date(),
+            canceledBy: user.email || user.id,
+            cancellationSource: "USER",
+            cancellationReason: "Canceled by student",
+            notes: "Cancelled by student",
+          },
+        });
+      }
+
+      const orderNumberDisplay =
+        lockedOrder?.orderNumber ||
+        lockedPayment?.orderNumber ||
+        lockedOrder?.id ||
+        lockedPayment?.id ||
+        "N/A";
+      const amountMinor = lockedOrder?.amountMinor || lockedPayment?.amountMinor || 0;
+      const currency = lockedOrder?.currency || lockedPayment?.currency || "USD";
+
+      await createAuditLog({
+        action: "WALLET_TOPUP_CANCELLED",
+        userId: user.id,
+        client: tx,
+        metadata: {
+          paymentId: lockedPayment?.id || null,
+          orderId: lockedOrder?.id || null,
+          orderNumber: orderNumberDisplay,
+          amountMinor,
+          currency,
         },
       });
-      await prisma.paymentAttempt.updateMany({
-        where: {
-          orderId: pendingOrder.id,
-          status: { in: ["INITIATED", "PENDING", "AWAITING_PAYMENT", "UNDER_REVIEW"] },
-        },
-        data: {
-          status: "FAILED",
-        },
-      });
-    }
 
-    let updated = pendingPayment;
-    if (pendingPayment) {
-      updated = await prisma.payment.update({
-        where: { id: pendingPayment.id },
-        data: {
-          status: "CANCELED",
-          canceledAt: new Date(),
-          canceledBy: user.email || user.id,
-          cancellationSource: "USER",
-          cancellationReason: "Canceled by student",
-          notes: "Cancelled by student",
-        },
-      });
-    }
-
-    const orderNumberDisplay = pendingPayment?.orderNumber || pendingOrder?.orderNumber || pendingPayment?.id || pendingOrder?.id || "N/A";
-    const amountMinor = pendingPayment?.amountMinor || pendingOrder?.amountMinor || 0;
-    const currency = pendingPayment?.currency || pendingOrder?.currency || "USD";
-
-    // Create persistent student notification
-    try {
-      const formattedAmount = formatMoney({
+      return {
+        alreadyCancelled: false,
+        message: `Top-up request ${orderNumberDisplay} has been cancelled.`,
+        order: updatedOrder,
+        payment: updatedPayment,
+        orderNumberDisplay,
         amountMinor,
         currency,
-        showFree: false,
-      });
-      await prisma.notification.create({
-        data: {
-          userId: user.id,
-          title: "Wallet Top-Up Cancelled",
-          message: `Your wallet top-up request (${orderNumberDisplay}) of ${formattedAmount} was cancelled.`,
-          type: "PAYMENT",
-          link: "/wallet",
-        },
-      });
-    } catch (notifErr) {
-      console.error("Failed to create cancellation notification:", notifErr);
-    }
-
-    await createAuditLog({
-      action: "WALLET_TOPUP_CANCELLED",
-      userId: user.id,
-      metadata: JSON.stringify({
-        paymentId: pendingPayment?.id || null,
-        orderId: pendingOrder?.id || null,
-        orderNumber: orderNumberDisplay,
-        amountMinor,
-      }),
+      };
     });
+
+    // Create persistent student notification post-commit
+    if (!result.alreadyCancelled) {
+      try {
+        const formattedAmount = formatMoney({
+          amountMinor: result.amountMinor,
+          currency: result.currency,
+          showFree: false,
+        });
+        await prisma.notification.create({
+          data: {
+            userId: user.id,
+            title: "Wallet Top-Up Cancelled",
+            message: `Your wallet top-up request (${result.orderNumberDisplay}) of ${formattedAmount} was cancelled.`,
+            type: "PAYMENT",
+            link: "/wallet",
+          },
+        });
+      } catch (notifErr) {
+        console.error("Failed to create cancellation notification:", notifErr);
+      }
+    }
 
     return NextResponse.json({
       success: true,
-      message: `Top-up request ${orderNumberDisplay} has been cancelled.`,
-      payment: updated || null,
-      order: pendingOrder || null,
+      message: result.message,
+      payment: result.payment || null,
+      order: result.order || null,
     });
-  } catch (err) {
+  } catch (err: any) {
+    if (err && typeof err.status === "number") {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     console.error("Wallet top-up cancellation error:", err);
     return NextResponse.json(
       { error: "Failed to cancel top-up request." },

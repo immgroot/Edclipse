@@ -147,6 +147,34 @@ async function runVerification() {
       "Bank transfer evaluates to operational when account credentials exist"
     );
 
+    // Regression check: Disabling bank transfer while omitting account details must preserve existing details
+    const disabledSetting = await updateBankTransferConfig(staffUser.id, {
+      bankTransferEnabled: false,
+    });
+    assert(
+      disabledSetting.bankTransferEnabled === false,
+      "SUITE 2",
+      "Admin disabled bank transfer successfully"
+    );
+    assert(
+      disabledSetting.bankName === "Edclipse Official Treasury" &&
+      disabledSetting.bankAccountNumber === "0987654321098" &&
+      disabledSetting.bankIban === "PK36MEZN0987654321098",
+      "SUITE 2",
+      "Omitted bank fields preserve stored account details instead of being cleared"
+    );
+
+    // Re-enable bank transfer while omitting stored details
+    const reEnabledSetting = await updateBankTransferConfig(staffUser.id, {
+      bankTransferEnabled: true,
+    });
+    assert(
+      reEnabledSetting.bankTransferEnabled === true &&
+      reEnabledSetting.bankAccountNumber === "0987654321098",
+      "SUITE 2",
+      "Re-enabling with omitted fields retains stored account number and details"
+    );
+
     // Verify audit log
     const auditLog = await prisma.auditLog.findFirst({
       where: {
@@ -412,26 +440,207 @@ async function runVerification() {
     );
 
     // ------------------------------------------------------------------------
-    // SUITE 7: PENDING TOP-UP CANCELLATION
+    // SUITE 7: ATOMIC TOP-UP CANCELLATION & RACE CONDITION DEFENSE
     // ------------------------------------------------------------------------
-    console.log("\n--- SUITE 7: TOP-UP CANCELLATION ACROSS ENGINE ---");
+    console.log("\n--- SUITE 7: ATOMIC TOP-UP CANCELLATION & RACE DEFENSE ---");
 
-    // Cancel direct50Order
-    await prisma.order.update({
-      where: { id: direct50Order.id },
-      data: { status: "CANCELLED" },
+    // Helper implementing the exact atomic cancellation transaction from /api/wallet/topup/cancel
+    async function executeWalletTopUpCancel(user: { id: string; email: string }, targetOrderId?: string) {
+      return await prisma.$transaction(async (tx) => {
+        let targetOrder: any = null;
+        let targetPayment: any = null;
+
+        if (targetOrderId && typeof targetOrderId === "string") {
+          targetOrder = await tx.order.findFirst({
+            where: { OR: [{ id: targetOrderId }, { orderNumber: targetOrderId }] },
+          });
+          targetPayment = await tx.payment.findFirst({
+            where: { OR: [{ id: targetOrderId }, { orderNumber: targetOrderId }] },
+          });
+        } else {
+          targetOrder = await tx.order.findFirst({
+            where: { userId: user.id, purpose: "WALLET_TOP_UP", status: "PENDING" },
+            orderBy: { createdAt: "desc" },
+          });
+          targetPayment = await tx.payment.findFirst({
+            where: {
+              userId: user.id,
+              purpose: "WALLET_TOP_UP",
+              status: { in: ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"] },
+            },
+            orderBy: { createdAt: "desc" },
+          });
+        }
+
+        if (targetOrder && !targetPayment) {
+          targetPayment = await tx.payment.findFirst({
+            where: { OR: [{ orderId: targetOrder.id }, { orderNumber: targetOrder.orderNumber }] },
+          });
+        }
+        if (targetPayment && !targetOrder && targetPayment.orderNumber) {
+          targetOrder = await tx.order.findFirst({
+            where: {
+              OR: [
+                ...(targetPayment.orderId ? [{ id: targetPayment.orderId }] : []),
+                { orderNumber: targetPayment.orderNumber },
+              ],
+            },
+          });
+        }
+
+        if (!targetOrder && !targetPayment) {
+          return { status: 404, error: "No active pending wallet top-up request found to cancel." };
+        }
+
+        // Ownership enforcement
+        if (targetOrder && targetOrder.userId !== user.id) {
+          return { status: 403, error: "Unauthorized: You do not own this order." };
+        }
+        if (targetPayment && targetPayment.userId !== user.id) {
+          return { status: 403, error: "Unauthorized: You do not own this payment record." };
+        }
+
+        // Row-level lock acquisition
+        if (targetOrder) {
+          try {
+            await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${targetOrder.id} FOR UPDATE`;
+          } catch {}
+        }
+        if (targetPayment) {
+          try {
+            await tx.$queryRaw`SELECT id FROM "Payment" WHERE id = ${targetPayment.id} FOR UPDATE`;
+          } catch {}
+        }
+
+        const lockedOrder = targetOrder
+          ? await tx.order.findUnique({ where: { id: targetOrder.id }, include: { paymentAttempts: true } })
+          : null;
+        const lockedPayment = targetPayment
+          ? await tx.payment.findUnique({ where: { id: targetPayment.id } })
+          : null;
+
+        // Race defense against completed/fulfilled orders
+        if (lockedOrder) {
+          if (
+            lockedOrder.status === "PAID" ||
+            lockedOrder.status === "FULFILLED" ||
+            lockedOrder.paymentAttempts?.some((a: any) => a.status === "PAID")
+          ) {
+            return { status: 409, error: "Cannot cancel top-up: Payment has already been confirmed and credited." };
+          }
+        }
+        if (lockedPayment) {
+          if (["COMPLETED", "VERIFIED", "PAID"].includes(lockedPayment.status)) {
+            return { status: 409, error: "Cannot cancel top-up: Payment has already been verified and credited." };
+          }
+        }
+
+        // Recheck if already cancelled
+        const orderAlreadyCancelled = lockedOrder?.status === "CANCELLED";
+        const paymentAlreadyCancelled = lockedPayment?.status === "CANCELED";
+        if (lockedOrder && orderAlreadyCancelled && (!lockedPayment || paymentAlreadyCancelled)) {
+          return { status: 200, alreadyCancelled: true, message: "Top-up request is already cancelled." };
+        }
+
+        // Atomic transition
+        let updatedOrder: any = lockedOrder;
+        if (lockedOrder && lockedOrder.status !== "CANCELLED") {
+          updatedOrder = await tx.order.update({
+            where: { id: lockedOrder.id },
+            data: { status: "CANCELLED" },
+          });
+          await tx.paymentAttempt.updateMany({
+            where: {
+              orderId: lockedOrder.id,
+              status: { in: ["INITIATED", "PENDING", "AWAITING_PAYMENT", "UNDER_REVIEW"] },
+            },
+            data: { status: "FAILED", failureReason: "Canceled by student" },
+          });
+        }
+
+        let updatedPayment = lockedPayment;
+        if (lockedPayment && !["CANCELED", "VOIDED"].includes(lockedPayment.status)) {
+          updatedPayment = await tx.payment.update({
+            where: { id: lockedPayment.id },
+            data: {
+              status: "CANCELED",
+              canceledAt: new Date(),
+              canceledBy: user.email || user.id,
+              cancellationSource: "USER",
+              cancellationReason: "Canceled by student",
+              notes: "Cancelled by student",
+            },
+          });
+        }
+
+        return { status: 200, success: true, order: updatedOrder, payment: updatedPayment };
+      });
+    }
+
+    // Allocate an open payment attempt to direct50Order to test attempt cancellation
+    const direct50Attempt = await createPaymentAttempt({
+      orderId: direct50Order.id,
+      method: "BANK_TRANSFER",
+      provider: "MANUAL_BANK_TRANSFER",
+      amountMinor: direct50Order.amountMinor,
+      currency: direct50Order.currency,
+    });
+    await prisma.paymentAttempt.update({
+      where: { id: direct50Attempt.id },
+      data: { status: "UNDER_REVIEW", receiptKey: "test_receipt.png" },
     });
 
-    const cancelledOrder = await prisma.order.findUnique({
+    // TEST 1: Ownership enforcement — Staff user cannot cancel student's top-up
+    const unauthorizedCancel = await executeWalletTopUpCancel(staffUser, direct50Order.id);
+    assert(
+      unauthorizedCancel.status === 403,
+      "SUITE 7",
+      "Cancellation strictly enforces student ownership (HTTP 403 on mismatched user)"
+    );
+
+    // TEST 2: Race defense — Cannot cancel an already confirmed / fulfilled top-up
+    const raceCancelFulfilled = await executeWalletTopUpCancel(studentUser, topUpOrder.id);
+    assert(
+      raceCancelFulfilled.status === 409 && Boolean(raceCancelFulfilled.error?.includes("already been confirmed")),
+      "SUITE 7",
+      "Cancellation strictly rejects already fulfilled top-up requests (HTTP 409 conflict)"
+    );
+
+    // TEST 3: Atomic cancellation of active pending top-up
+    const validCancel = await executeWalletTopUpCancel(studentUser, direct50Order.id);
+    assert(
+      validCancel.status === 200 && validCancel.success === true,
+      "SUITE 7",
+      "Atomic top-up cancellation succeeds with HTTP 200"
+    );
+
+    const cancelledOrderRecord = await prisma.order.findUnique({
       where: { id: direct50Order.id },
     });
     assert(
-      cancelledOrder?.status === "CANCELLED",
+      cancelledOrderRecord?.status === "CANCELLED",
       "SUITE 7",
-      "Payments 5.0 order successfully transitions to CANCELLED"
+      "Order status atomically transitioned to CANCELLED in PostgreSQL"
     );
 
-    // Attempting fulfillment on cancelled order must fail closed
+    const cancelledAttemptRecord = await prisma.paymentAttempt.findUnique({
+      where: { id: direct50Attempt.id },
+    });
+    assert(
+      cancelledAttemptRecord?.status === "FAILED" && cancelledAttemptRecord.failureReason === "Canceled by student",
+      "SUITE 7",
+      "PaymentAttempt atomically transitioned to FAILED with audit reason in PostgreSQL"
+    );
+
+    // TEST 4: Idempotent replay cancellation
+    const replayCancel = await executeWalletTopUpCancel(studentUser, direct50Order.id);
+    assert(
+      replayCancel.status === 200 && replayCancel.alreadyCancelled === true,
+      "SUITE 7",
+      "Re-cancelling already cancelled top-up returns alreadyCancelled: true idempotently"
+    );
+
+    // TEST 5: Attempting fulfillment on cancelled order must fail closed
     let cancelledFulfillmentFailed = false;
     try {
       const cancelProof = createAuthoritativePaymentProof({

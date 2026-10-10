@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 import {
+  BankTransferConfig,
   getBankTransferConfig,
   updateBankTransferConfig,
   isBankTransferOperational,
@@ -132,17 +133,37 @@ export async function PUT(req: Request) {
       discordSupportUrl,
     } = body;
 
-    // 1. Update bank transfer configuration
-    await updateBankTransferConfig(auth.user.id, {
-      bankTransferEnabled: typeof bankTransferEnabled === "boolean" ? bankTransferEnabled : undefined,
-      bankName: typeof bankName === "string" ? bankName.trim() : null,
-      bankAccountTitle: typeof bankAccountTitle === "string" ? bankAccountTitle.trim() : null,
-      bankAccountNumber: typeof bankAccountNumber === "string" ? bankAccountNumber.trim() : null,
-      bankIban: typeof bankIban === "string" ? bankIban.trim().toUpperCase() : null,
-      bankSwiftCode: typeof bankSwiftCode === "string" ? bankSwiftCode.trim().toUpperCase() : null,
-      bankRaastId: typeof bankRaastId === "string" ? bankRaastId.trim() : null,
-      paymentInstructions: typeof paymentInstructions === "string" ? paymentInstructions.trim() : null,
-    });
+    // 1. Update bank transfer configuration: only include fields explicitly provided in body
+    const configUpdate: Partial<BankTransferConfig> = {};
+
+    if (bankTransferEnabled !== undefined && typeof bankTransferEnabled === "boolean") {
+      configUpdate.bankTransferEnabled = bankTransferEnabled;
+    }
+    if (bankName !== undefined) {
+      configUpdate.bankName = typeof bankName === "string" && bankName.trim() ? bankName.trim() : null;
+    }
+    if (bankAccountTitle !== undefined) {
+      configUpdate.bankAccountTitle = typeof bankAccountTitle === "string" && bankAccountTitle.trim() ? bankAccountTitle.trim() : null;
+    }
+    if (bankAccountNumber !== undefined) {
+      configUpdate.bankAccountNumber = typeof bankAccountNumber === "string" && bankAccountNumber.trim() ? bankAccountNumber.trim() : null;
+    }
+    if (bankIban !== undefined) {
+      configUpdate.bankIban = typeof bankIban === "string" && bankIban.trim() ? bankIban.trim().toUpperCase() : null;
+    }
+    if (bankSwiftCode !== undefined) {
+      configUpdate.bankSwiftCode = typeof bankSwiftCode === "string" && bankSwiftCode.trim() ? bankSwiftCode.trim().toUpperCase() : null;
+    }
+    if (bankRaastId !== undefined) {
+      configUpdate.bankRaastId = typeof bankRaastId === "string" && bankRaastId.trim() ? bankRaastId.trim() : null;
+    }
+    if (paymentInstructions !== undefined) {
+      configUpdate.paymentInstructions = typeof paymentInstructions === "string" && paymentInstructions.trim() ? paymentInstructions.trim() : null;
+    }
+
+    if (Object.keys(configUpdate).length > 0) {
+      await updateBankTransferConfig(auth.user.id, configUpdate);
+    }
 
     // 2. Update discord & ticket instructions if provided
     if (paymentTicketInstructions !== undefined || discordSupportUrl !== undefined) {
