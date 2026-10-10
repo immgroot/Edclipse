@@ -90,12 +90,26 @@ export default function WalletPage() {
   // Top Up Modal State
   const [showTopUpModal, setShowTopUpModal] = useState(false);
   const [topUpPathway, setTopUpPathway] = useState<"AUTOMATED" | "MANUAL_DISCORD">("AUTOMATED");
+  const [hasOperationalExternalRails, setHasOperationalExternalRails] = useState(true);
   const [walletCurrency, setWalletCurrency] = useState("USD");
   const [topUpAmountUnits, setTopUpAmountUnits] = useState<number>(20);
   const [customAmountStr, setCustomAmountStr] = useState<string>("20");
   const [isSubmittingTopUp, setIsSubmittingTopUp] = useState(false);
   const [topUpError, setTopUpError] = useState("");
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
+
+  // Recovery & Context States
+  const [savedCheckout, setSavedCheckout] = useState<{
+    item: CheckoutItem;
+    shortfallMinor?: number;
+    returnUrl?: string;
+  } | null>(null);
+  const [fundingContext, setFundingContext] = useState<{
+    neededMinor: number;
+    neededFormatted: string;
+    planName?: string;
+    returnUrl?: string;
+  } | null>(null);
 
   // Cancellation State
   const [isCancelling, setIsCancelling] = useState(false);
@@ -169,9 +183,10 @@ export default function WalletPage() {
   const fetchWalletData = async () => {
     try {
       setLoading(true);
-      const [walletRes, meRes] = await Promise.all([
+      const [walletRes, meRes, configRes] = await Promise.all([
         fetch("/api/wallet", { cache: "no-store" }),
         fetch("/api/auth/me", { cache: "no-store" }),
+        fetch("/api/checkout/config?purpose=WALLET_TOP_UP", { cache: "no-store" }).catch(() => null),
       ]);
 
       if (walletRes.status === 403 || walletRes.status === 503) {
@@ -184,13 +199,31 @@ export default function WalletPage() {
         setUser(meData.user || meData);
       }
 
+      if (configRes && configRes.ok) {
+        const cfgData = await configRes.json();
+        const operational = Boolean(cfgData.hasOperationalExternalRails);
+        setHasOperationalExternalRails(operational);
+        if (!operational) {
+          setTopUpPathway("MANUAL_DISCORD");
+        }
+      }
+
       if (walletRes.ok) {
         const wData = await walletRes.json();
         setWalletBalanceMinor(wData.walletBalanceMinor || 0);
         setWalletBalanceFormatted(wData.walletBalanceFormatted || "$0.00");
         if (wData.currency) {
           setWalletCurrency(wData.currency);
-          if (wData.currency === "PKR") {
+          const regCfg = getRegionalConfig(wData.currency);
+          const searchParams =
+            typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+          const neededParam = searchParams?.get("needed");
+          const neededMinorVal = neededParam ? parseInt(neededParam, 10) : NaN;
+          if (!isNaN(neededMinorVal) && neededMinorVal > 0) {
+            const neededUnits = Math.max(regCfg.min, Math.ceil(neededMinorVal / 100));
+            setTopUpAmountUnits(neededUnits);
+            setCustomAmountStr(neededUnits.toString());
+          } else if (wData.currency === "PKR") {
             setTopUpAmountUnits(1000);
             setCustomAmountStr("1000");
           } else if (wData.currency === "INR") {
@@ -220,6 +253,51 @@ export default function WalletPage() {
 
   useEffect(() => {
     fetchWalletData();
+
+    // Check saved checkout context in sessionStorage
+    try {
+      if (typeof window !== "undefined") {
+        const raw = sessionStorage.getItem("edclipse_pending_checkout");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.item) {
+            setSavedCheckout(parsed);
+            if (parsed.preferredPathway === "MANUAL_DISCORD") {
+              setTopUpPathway("MANUAL_DISCORD");
+            }
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    // Check URL parameters for direct funding intent
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const neededStr = params.get("needed");
+      const plan = params.get("plan");
+      const returnUrl = params.get("returnUrl");
+      const pathwayParam = params.get("pathway");
+      if (pathwayParam === "MANUAL_DISCORD") {
+        setTopUpPathway("MANUAL_DISCORD");
+      }
+      if (neededStr) {
+        const neededMinor = parseInt(neededStr, 10);
+        if (!isNaN(neededMinor) && neededMinor > 0) {
+          const neededUnits = Math.max(currentRegionalConfig.min, Math.ceil(neededMinor / 100));
+          setTopUpAmountUnits(neededUnits);
+          setCustomAmountStr(neededUnits.toString());
+          setFundingContext({
+            neededMinor,
+            neededFormatted: formatMoney({ amountMinor: neededMinor, currency: walletCurrency }),
+            planName: plan || undefined,
+            returnUrl: returnUrl || undefined,
+          });
+          setShowTopUpModal(true);
+        }
+      }
+    }
   }, []);
 
   const handleCopy = (text: string, id: string) => {
@@ -245,6 +323,11 @@ export default function WalletPage() {
   };
 
   const handleLaunchCheckoutTopUp = () => {
+    if (!hasOperationalExternalRails) {
+      setTopUpError("Online checkout payment gateways are currently offline or disabled. Please use the Discord Ticket method.");
+      setTopUpPathway("MANUAL_DISCORD");
+      return;
+    }
     const amountMinor = Math.round(topUpAmountUnits * 100);
     if (isNaN(amountMinor) || amountMinor < currentRegionalConfig.minMinor) {
       setTopUpError(`Minimum top-up amount is ${currentRegionalConfig.minFormatted}.`);
@@ -266,6 +349,7 @@ export default function WalletPage() {
   };
 
   const handleCreateTopUp = async () => {
+    if (isSubmittingTopUp) return;
     const amountMinor = Math.round(topUpAmountUnits * 100);
     if (isNaN(amountMinor) || amountMinor < currentRegionalConfig.minMinor) {
       setTopUpError(`Minimum top-up amount is ${currentRegionalConfig.minFormatted}.`);
@@ -291,6 +375,7 @@ export default function WalletPage() {
       if (!res.ok) {
         if (res.status === 409 && data.order) {
           setTopUpError(`You already have a pending top-up request (${data.order.orderNumber}).`);
+          await fetchWalletData();
         } else {
           setTopUpError(data.error || "Failed to create top-up request.");
         }
@@ -429,6 +514,88 @@ export default function WalletPage() {
             </Link>
           </div>
         </div>
+
+        {/* Interrupted Checkout Recovery Banner */}
+        {savedCheckout && (
+          <div className="space-y-2 animate-fade-in">
+            {walletBalanceMinor >= savedCheckout.item.priceMinor ? (
+              <div className="bg-emerald-950/40 border border-emerald-500/40 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-lg shadow-emerald-950/20">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
+                    <CheckCircle2 className="w-5 h-5 shrink-0" />
+                    <span>Wallet Funded! Ready to Complete Your Order</span>
+                  </div>
+                  <p className="text-xs text-zinc-300 max-w-2xl leading-relaxed">
+                    Your wallet balance ({walletBalanceFormatted}) is now sufficient to complete your purchase of{" "}
+                    <strong className="text-white font-semibold">{savedCheckout.item.title}</strong>.
+                    Payment will only occur after your explicit confirmation.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+                  <Link
+                    href={savedCheckout.returnUrl || "/subscribe"}
+                    className="px-4 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25 transition-all w-full sm:w-auto"
+                  >
+                    <span>Return &amp; Complete Order</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== "undefined") {
+                        sessionStorage.removeItem("edclipse_pending_checkout");
+                      }
+                      setSavedCheckout(null);
+                    }}
+                    className="p-2.5 rounded-xl text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 text-xs transition-colors cursor-pointer"
+                    title="Dismiss"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-violet-950/30 border border-violet-500/30 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-violet-300 font-semibold text-xs uppercase tracking-wide">
+                    <Zap className="w-4 h-4 text-violet-400 shrink-0" />
+                    <span>Funding Wallet for Checkout</span>
+                  </div>
+                  <p className="text-xs text-zinc-300">
+                    Target: <strong className="text-white">{savedCheckout.item.title}</strong> (
+                    {formatMoney({ amountMinor: savedCheckout.item.priceMinor, currency: savedCheckout.item.currency })}).
+                    Remaining shortfall:{" "}
+                    <strong className="text-amber-300 font-mono font-bold">
+                      {formatMoney({
+                        amountMinor: Math.max(0, savedCheckout.item.priceMinor - walletBalanceMinor),
+                        currency: savedCheckout.item.currency,
+                      })}
+                    </strong>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const neededUnits = Math.max(
+                      currentRegionalConfig.min,
+                      Math.ceil(Math.max(0, savedCheckout.item.priceMinor - walletBalanceMinor) / 100)
+                    );
+                    setTopUpAmountUnits(neededUnits);
+                    setCustomAmountStr(neededUnits.toString());
+                    if (!hasOperationalExternalRails) {
+                      setTopUpPathway("MANUAL_DISCORD");
+                    }
+                    setShowTopUpModal(true);
+                  }}
+                  disabled={Boolean(pendingTopup)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-50 transition-all shrink-0 cursor-pointer"
+                >
+                  Top Up Shortfall
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 1. Authoritative Balance & Action Card */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -898,6 +1065,31 @@ export default function WalletPage() {
               Select or enter the amount you would like to add. A manual payment order will be created for administrative verification.
             </p>
 
+            {/* Preserved Checkout Context Callout inside Top-Up Modal */}
+            {(savedCheckout || fundingContext) && (
+              <div className="p-3 rounded-xl bg-violet-950/30 border border-violet-500/30 text-xs space-y-1">
+                <div className="flex items-center justify-between font-semibold text-violet-300">
+                  <span className="flex items-center gap-1.5">
+                    <Zap className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                    <span>Funding for: {savedCheckout?.item.title || fundingContext?.planName || "Order"}</span>
+                  </span>
+                  <span className="font-mono text-amber-300">
+                    Shortfall:{" "}
+                    {formatMoney({
+                      amountMinor: Math.max(
+                        0,
+                        (savedCheckout?.item.priceMinor ?? fundingContext?.neededMinor ?? 0) - walletBalanceMinor
+                      ),
+                      currency: savedCheckout?.item.currency || walletCurrency,
+                    })}
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-400">
+                  Your purchase context is saved. Once your top-up is credited, you can return and confirm your order.
+                </p>
+              </div>
+            )}
+
             {/* Presets */}
             <div className="space-y-2">
               <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
@@ -952,6 +1144,45 @@ export default function WalletPage() {
               </div>
             )}
 
+            {/* Active Pending Request Guard */}
+            {pendingTopup && (
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2 text-xs">
+                <div className="flex items-center justify-between font-semibold text-amber-300">
+                  <div className="flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-amber-400 animate-spin" />
+                    <span>Active Pending Top-Up Exists</span>
+                  </div>
+                  <span className="font-mono text-zinc-400">{pendingTopup.orderNumber}</span>
+                </div>
+                <p className="text-[11px] text-zinc-300">
+                  You already have a pending top-up request for{" "}
+                  <strong className="text-white font-mono">{pendingTopup.amountFormatted}</strong>. You cannot create a second request until this is completed or cancelled.
+                </p>
+                <div className="flex items-center gap-2 pt-1">
+                  <a
+                    href={discordSupportUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5865F2] hover:bg-[#4752C4] text-white flex items-center gap-1 transition-colors"
+                  >
+                    <span>Open Discord Ticket</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTopUpModal(false);
+                      handleCancelTopup(pendingTopup.orderNumber);
+                    }}
+                    disabled={isCancelling}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-rose-400 hover:text-rose-300 bg-rose-950/30 hover:bg-rose-950/50 border border-rose-500/30 transition-colors cursor-pointer"
+                  >
+                    Cancel Existing Request
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Top-Up Pathway Switcher */}
             <div className="space-y-1.5 pt-1">
               <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
@@ -960,19 +1191,34 @@ export default function WalletPage() {
               <div className="grid grid-cols-2 gap-2 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
                 <button
                   type="button"
-                  onClick={() => setTopUpPathway("AUTOMATED")}
+                  onClick={() => {
+                    if (hasOperationalExternalRails) {
+                      setTopUpPathway("AUTOMATED");
+                      setTopUpError("");
+                    } else {
+                      setTopUpError("Online payment gateways are currently offline or disabled. Please use Discord Ticket.");
+                    }
+                  }}
                   className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     topUpPathway === "AUTOMATED"
                       ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/30"
+                      : !hasOperationalExternalRails
+                      ? "text-zinc-600 opacity-60 cursor-not-allowed"
                       : "text-zinc-400 hover:text-zinc-200"
                   }`}
                 >
                   <Zap className="w-3.5 h-3.5" />
                   <span>Online Checkout</span>
+                  {!hasOperationalExternalRails && (
+                    <span className="text-[9px] px-1 rounded bg-zinc-800 text-zinc-400 ml-1">Offline</span>
+                  )}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTopUpPathway("MANUAL_DISCORD")}
+                  onClick={() => {
+                    setTopUpPathway("MANUAL_DISCORD");
+                    setTopUpError("");
+                  }}
                   className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     topUpPathway === "MANUAL_DISCORD"
                       ? "bg-[#5865F2] text-white shadow-md shadow-[#5865F2]/30"
@@ -987,16 +1233,29 @@ export default function WalletPage() {
 
             {/* Pathway description */}
             {topUpPathway === "AUTOMATED" ? (
-              <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
-                <span className="font-semibold text-emerald-400 flex items-center gap-1">
-                  <Zap className="w-3.5 h-3.5" />
-                  <span>Multi-Rail In-App Checkout:</span>
-                </span>
-                <p>
-                  Pay with Credit/Debit Card, Direct Bank Transfer with in-app receipt upload, or Crypto.
-                  Balance is credited automatically upon payment verification.
-                </p>
-              </div>
+              hasOperationalExternalRails ? (
+                <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
+                  <span className="font-semibold text-emerald-400 flex items-center gap-1">
+                    <Zap className="w-3.5 h-3.5" />
+                    <span>Multi-Rail In-App Checkout:</span>
+                  </span>
+                  <p>
+                    Pay with Credit/Debit Card, Direct Bank Transfer with in-app receipt upload, or Crypto.
+                    Balance is credited automatically upon payment verification.
+                  </p>
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-300 space-y-1">
+                  <span className="font-semibold flex items-center gap-1">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Online Payment Rails Offline</span>
+                  </span>
+                  <p>
+                    Card, crypto, and direct bank transfer gateways are currently offline or disabled.
+                    Please select the Discord Ticket method to request a manual wallet top-up.
+                  </p>
+                </div>
+              )
             ) : (
               <div className="p-3 rounded-xl bg-[#5865F2]/10 border border-[#5865F2]/30 text-[11px] text-zinc-300 space-y-1">
                 <span className="font-semibold text-[#858efa] flex items-center gap-1">
@@ -1015,16 +1274,17 @@ export default function WalletPage() {
                 <button
                   type="button"
                   onClick={handleLaunchCheckoutTopUp}
-                  className="w-full py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/30 cursor-pointer"
+                  disabled={!hasOperationalExternalRails || Boolean(pendingTopup)}
+                  className="w-full py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/30 cursor-pointer"
                 >
                   <span>
-                    Proceed to Online Checkout (
-                    {formatMoney({
-                      amountMinor: Math.round(topUpAmountUnits * 100),
-                      currency: walletCurrency,
-                      showFree: false,
-                    })}
-                    )
+                    {!hasOperationalExternalRails
+                      ? "Online Checkout Inactive"
+                      : `Proceed to Online Checkout (${formatMoney({
+                          amountMinor: Math.round(topUpAmountUnits * 100),
+                          currency: walletCurrency,
+                          showFree: false,
+                        })})`}
                   </span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
@@ -1032,18 +1292,18 @@ export default function WalletPage() {
                 <button
                   type="button"
                   onClick={handleCreateTopUp}
-                  disabled={isSubmittingTopUp}
-                  className="w-full py-2.5 rounded-xl text-xs font-bold text-white bg-[#5865F2] hover:bg-[#4752C4] transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-[#5865F2]/30 cursor-pointer disabled:opacity-50"
+                  disabled={isSubmittingTopUp || Boolean(pendingTopup)}
+                  className="w-full py-2.5 rounded-xl text-xs font-bold text-white bg-[#5865F2] hover:bg-[#4752C4] disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-[#5865F2]/30 cursor-pointer"
                 >
                   {isSubmittingTopUp ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Creating Order & Opening Discord...</span>
+                      <span>Creating Order &amp; Opening Discord...</span>
                     </>
                   ) : (
                     <>
                       <span>
-                        Create Order & Open Discord (
+                        Create Order &amp; Open Discord (
                         {formatMoney({
                           amountMinor: Math.round(topUpAmountUnits * 100),
                           currency: walletCurrency,

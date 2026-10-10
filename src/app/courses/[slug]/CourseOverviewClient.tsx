@@ -24,6 +24,7 @@ import {
   MessageSquare,
   Send,
   Check,
+  ArrowRight,
 } from "lucide-react";
 import { CourseData, SessionUser } from "@/lib/types";
 import { formatDuration, formatTime } from "@/lib/utils";
@@ -68,6 +69,7 @@ export function CourseOverviewClient({
   const [isAllowanceModalOpen, setIsAllowanceModalOpen] = useState(false);
   const [isTrialModalOpen, setIsTrialModalOpen] = useState(false);
   const [isRevalidatingQuote, setIsRevalidatingQuote] = useState(false);
+  const [resumableCourseCheckout, setResumableCourseCheckout] = useState(false);
 
   // Reviews & Verification State
   const [reviewsData, setReviewsData] = useState<{
@@ -276,8 +278,27 @@ export function CourseOverviewClient({
 
         if (walletRes && walletRes.ok) {
           const wData = await walletRes.json();
-          if (typeof wData.walletBalanceMinor === "number") {
-            setWalletBalanceMinor(wData.walletBalanceMinor);
+          const bal = typeof wData.walletBalanceMinor === "number" ? wData.walletBalanceMinor : null;
+          setWalletBalanceMinor(bal);
+
+          if (typeof window !== "undefined" && bal !== null && data.course) {
+            try {
+              const raw = sessionStorage.getItem("edclipse_pending_checkout");
+              if (raw) {
+                const parsed = JSON.parse(raw);
+                if (
+                  parsed &&
+                  parsed.item &&
+                  parsed.item.purpose === "COURSE_PURCHASE" &&
+                  (parsed.item.courseSlug === slug || parsed.item.courseId === data.course.id) &&
+                  bal >= (data.course.priceMinor ?? 0)
+                ) {
+                  setResumableCourseCheckout(true);
+                }
+              }
+            } catch {
+              // ignore
+            }
           }
         }
 
@@ -362,6 +383,44 @@ export function CourseOverviewClient({
           <span>Back to Courses</span>
         </Link>
       </div>
+
+      {/* Funded Wallet Interrupted Course Checkout Recovery Prompt */}
+      {resumableCourseCheckout && course && (
+        <div className="p-4 sm:p-5 rounded-2xl bg-emerald-950/40 border border-emerald-500/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xl shadow-emerald-950/20 animate-fade-in">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs sm:text-sm">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>Wallet Funded! Ready to Complete "{course.title}"</span>
+            </div>
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              Your wallet balance is sufficient to complete your course purchase. Payment will only proceed after your explicit confirmation.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsPurchaseModalOpen(true)}
+              className="px-4 py-2 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/30 transition-all cursor-pointer w-full sm:w-auto"
+            >
+              <span>Review &amp; Buy Course</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== "undefined") {
+                  sessionStorage.removeItem("edclipse_pending_checkout");
+                }
+                setResumableCourseCheckout(false);
+              }}
+              className="p-2 rounded-xl text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 text-xs transition-colors cursor-pointer"
+              title="Dismiss"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Course Hero Header Card */}
       <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 sm:p-8 backdrop-blur-md">
@@ -642,32 +701,22 @@ export function CourseOverviewClient({
                   {!((course as any).isFree || (course.priceMinor ?? 0) <= 0) && (
                     <div className="space-y-2 pt-1 border-t border-zinc-800/80">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {/* Buy Course Button / Wallet */}
-                        {walletBalanceMinor !== null && walletBalanceMinor >= (course.priceMinor ?? 0) ? (
-                          <button
-                            type="button"
-                            onClick={() => setIsPurchaseModalOpen(true)}
-                            disabled={isPurchasingWithWallet || isEnrolling}
-                            className="w-full py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 active:scale-[0.98] disabled:opacity-50 text-white font-bold text-xs rounded-xl border border-zinc-700 shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            {isPurchasingWithWallet ? (
-                              <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            ) : (
-                              <>
-                                <Wallet className="w-3.5 h-3.5 text-zinc-300" />
-                                <span>Buy Course</span>
-                              </>
-                            )}
-                          </button>
-                        ) : (
-                          <Link
-                            href="/wallet"
-                            className="w-full py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 active:scale-[0.98] text-white font-bold text-xs rounded-xl border border-zinc-700 shadow-sm transition-all flex items-center justify-center gap-1.5 text-center cursor-pointer"
-                          >
-                            <CreditCard className="w-3.5 h-3.5 text-zinc-300" />
-                            <span>Buy Course</span>
-                          </Link>
-                        )}
+                        {/* Buy Course Button / Unified Multi-Rail Checkout */}
+                        <button
+                          type="button"
+                          onClick={() => setIsPurchaseModalOpen(true)}
+                          disabled={isPurchasingWithWallet || isEnrolling}
+                          className="w-full py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 active:scale-[0.98] disabled:opacity-50 text-white font-bold text-xs rounded-xl border border-zinc-700 shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          {isPurchasingWithWallet ? (
+                            <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          ) : (
+                            <>
+                              <CreditCard className="w-3.5 h-3.5 text-zinc-300" />
+                              <span>Buy Course</span>
+                            </>
+                          )}
+                        </button>
 
                         {/* Distinct Free Trial Button */}
                         {(course as any).trialEligible ? (
@@ -1223,6 +1272,10 @@ export function CourseOverviewClient({
           }}
           userWalletBalanceMinor={walletBalanceMinor}
           onSuccess={() => {
+            if (typeof window !== "undefined") {
+              sessionStorage.removeItem("edclipse_pending_checkout");
+            }
+            setResumableCourseCheckout(false);
             emitPlatformStateSync("COURSE_PURCHASED", { courseSlug: course.slug });
             setEnrollSuccess(`Order submitted successfully for "${course.title}"!`);
           }}
