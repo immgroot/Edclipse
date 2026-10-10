@@ -4,10 +4,16 @@ import {
   requireActiveUser,
   getUserCourseEntitlementStatus,
 } from "@/lib/auth-server";
-import { resolveItemPriceForRegion, formatMoney } from "@/lib/payments/regional";
+import {
+  resolveAuthoritativeItemPrice,
+  formatMoney,
+} from "@/lib/payments/regional";
 import { createOrder } from "@/lib/payments/order-service-5-0";
 import { OrderPurpose } from "@/lib/payments/types-5-0";
-import { isBankTransferOperational } from "@/lib/payments/bank-config";
+import {
+  isBankTransferOperational,
+  getEligibleBankAccountsForCurrency,
+} from "@/lib/payments/bank-config";
 import { isSafepayOperational } from "@/lib/payments/safepay-config";
 import { isNowPaymentsOperational } from "@/lib/payments/nowpayments-config";
 import { getUserWalletBalance } from "@/lib/wallet";
@@ -18,8 +24,9 @@ export const dynamic = "force-dynamic";
  * POST /api/checkout/create-order
  *
  * Creates or retrieves a server-authoritative pending commercial Order.
- * Enforces server-side price resolution, anti-stacking, duplicate entitlement blocks,
- * and strict item eligibility checks.
+ * Enforces server-side price resolution (MANUAL default or AUTO_FX with fail-closed
+ * freshness check), order price immutability, anti-stacking, duplicate entitlement blocks,
+ * and currency-matched rail eligibility checks.
  */
 export async function POST(req: Request) {
   try {
@@ -52,7 +59,7 @@ export async function POST(req: Request) {
     let productTitleSnapshot: string | undefined;
     let amountMinor = 0;
     let currency = "USD";
-    let pricingRegion = userRegion;
+    const pricingRegion = userRegion;
     let regionalRuleSnapshot: string | undefined;
 
     const now = new Date();
@@ -98,14 +105,23 @@ export async function POST(req: Request) {
         );
       }
 
-      // Authoritative Price Resolution
-      const priceRes = resolveItemPriceForRegion({
-        pricingRegion: userRegion,
-        basePriceMinor: course.priceMinor,
-        baseCurrency: course.currency || "USD",
-        pricePKRMinor: course.pricePKRMinor,
-        priceINRMinor: course.priceINRMinor,
-      });
+      // Authoritative Price Resolution (respects MANUAL vs AUTO_FX mode)
+      let priceRes;
+      try {
+        priceRes = await resolveAuthoritativeItemPrice({
+          pricingRegion: userRegion,
+          basePriceMinor: course.priceMinor,
+          baseCurrency: course.currency || "USD",
+          pricePKRMinor: course.pricePKRMinor,
+          priceINRMinor: course.priceINRMinor,
+          strictFx: true,
+        });
+      } catch (fxErr: any) {
+        const msg = fxErr.message || "Currency conversion rate unavailable.";
+        const match = msg.match(/^(FX_[A-Z_]+):/);
+        const code = match ? match[1] : msg.startsWith("FX_RATE_STALE") ? "FX_RATE_STALE" : "FX_RATE_MISSING";
+        return NextResponse.json({ error: msg, code }, { status: 400 });
+      }
 
       if (priceRes.effectivePriceMinor <= 0) {
         return NextResponse.json(
@@ -116,7 +132,7 @@ export async function POST(req: Request) {
 
       amountMinor = priceRes.effectivePriceMinor;
       currency = priceRes.effectiveCurrency;
-      regionalRuleSnapshot = priceRes.ruleApplied;
+      regionalRuleSnapshot = priceRes.fxQuoteSnapshot || priceRes.ruleApplied;
     }
 
     // ------------------------------------------------------------------------
@@ -157,17 +173,26 @@ export async function POST(req: Request) {
         tierId = tier.id;
         productTitleSnapshot = tier.name;
 
-        const priceRes = resolveItemPriceForRegion({
-          pricingRegion: userRegion,
-          basePriceMinor: tier.priceMinor,
-          baseCurrency: tier.currency || "USD",
-          pricePKRMinor: tier.pricePKRMinor,
-          priceINRMinor: tier.priceINRMinor,
-        });
+        let priceRes;
+        try {
+          priceRes = await resolveAuthoritativeItemPrice({
+            pricingRegion: userRegion,
+            basePriceMinor: tier.priceMinor,
+            baseCurrency: tier.currency || "USD",
+            pricePKRMinor: tier.pricePKRMinor,
+            priceINRMinor: tier.priceINRMinor,
+            strictFx: true,
+          });
+        } catch (fxErr: any) {
+          const msg = fxErr.message || "Currency conversion rate unavailable.";
+          const match = msg.match(/^(FX_[A-Z_]+):/);
+          const code = match ? match[1] : msg.startsWith("FX_RATE_STALE") ? "FX_RATE_STALE" : "FX_RATE_MISSING";
+          return NextResponse.json({ error: msg, code }, { status: 400 });
+        }
 
         amountMinor = priceRes.effectivePriceMinor;
         currency = priceRes.effectiveCurrency;
-        regionalRuleSnapshot = priceRes.ruleApplied;
+        regionalRuleSnapshot = priceRes.fxQuoteSnapshot || priceRes.ruleApplied;
       } else if (body.offerId) {
         const offer = await prisma.offer.findUnique({
           where: { id: body.offerId },
@@ -196,15 +221,24 @@ export async function POST(req: Request) {
         offerId = offer.id;
         productTitleSnapshot = offer.name;
 
-        const priceRes = resolveItemPriceForRegion({
-          pricingRegion: userRegion,
-          basePriceMinor: offer.priceMinor,
-          baseCurrency: offer.currency || "USD",
-        });
+        let priceRes;
+        try {
+          priceRes = await resolveAuthoritativeItemPrice({
+            pricingRegion: userRegion,
+            basePriceMinor: offer.priceMinor,
+            baseCurrency: offer.currency || "USD",
+            strictFx: true,
+          });
+        } catch (fxErr: any) {
+          const msg = fxErr.message || "Currency conversion rate unavailable.";
+          const match = msg.match(/^(FX_[A-Z_]+):/);
+          const code = match ? match[1] : msg.startsWith("FX_RATE_STALE") ? "FX_RATE_STALE" : "FX_RATE_MISSING";
+          return NextResponse.json({ error: msg, code }, { status: 400 });
+        }
 
         amountMinor = priceRes.effectivePriceMinor;
         currency = priceRes.effectiveCurrency;
-        regionalRuleSnapshot = priceRes.ruleApplied;
+        regionalRuleSnapshot = priceRes.fxQuoteSnapshot || priceRes.ruleApplied;
       } else {
         return NextResponse.json(
           { error: "Either tierId or offerId is required for subscription purchase.", code: "MISSING_TIER_OR_OFFER" },
@@ -249,6 +283,7 @@ export async function POST(req: Request) {
 
     // ------------------------------------------------------------------------
     // 4. IDEMPOTENT ORDER LOOKUP (Return active pending order if not expired)
+    //    NOTE: Never mutates the amount or currency of an existing created order!
     // ------------------------------------------------------------------------
     const existingOrder = await prisma.order.findFirst({
       where: {
@@ -259,8 +294,7 @@ export async function POST(req: Request) {
         offerId: offerId || null,
         status: { in: ["PENDING", "PROCESSING"] },
         expiresAt: { gt: now },
-        amountMinor,
-        currency,
+        ...(purpose === "WALLET_TOP_UP" ? { amountMinor, currency } : {}),
       },
       include: {
         paymentAttempts: {
@@ -268,9 +302,11 @@ export async function POST(req: Request) {
           take: 1,
         },
       },
+      orderBy: { createdAt: "desc" },
     });
 
     if (existingOrder) {
+      const eligibleBanks = await getEligibleBankAccountsForCurrency(existingOrder.currency).catch(() => []);
       return NextResponse.json({
         success: true,
         order: {
@@ -284,6 +320,21 @@ export async function POST(req: Request) {
           productTitle: existingOrder.productTitleSnapshot,
           expiresAt: existingOrder.expiresAt,
           activeAttempt: existingOrder.paymentAttempts[0] || null,
+          eligibleBankAccounts: eligibleBanks.map((b) => ({
+            id: b.id,
+            nickname: b.nickname,
+            bankName: b.bankName,
+            accountTitle: b.accountTitle,
+            accountNumber: b.accountNumber,
+            iban: b.iban,
+            swiftCode: b.swiftCode,
+            raastId: b.raastId,
+            routingNumber: b.routingNumber,
+            localMethod: b.localMethod,
+            currency: b.currency,
+            instructions: b.instructions,
+            isDefault: b.isDefault,
+          })),
         },
         isExisting: true,
       });
@@ -327,8 +378,9 @@ export async function POST(req: Request) {
       }
     }
 
-    // Invariant: Avoid creating orders simply to show a no-methods-available message
-    const isBankOp = await isBankTransferOperational();
+    // Invariant: Avoid creating orders simply to show a no-methods-available message.
+    // Check bank transfer operational status specifically for the authoritative order currency.
+    const isBankOp = await isBankTransferOperational(currency);
     const isCardOp = isSafepayOperational();
     const isCryptoOp = isNowPaymentsOperational();
     const hasExternalRails = isBankOp || isCardOp || isCryptoOp;
@@ -380,6 +432,8 @@ export async function POST(req: Request) {
       expiresInMinutes: 4320,
     });
 
+    const eligibleBanks = await getEligibleBankAccountsForCurrency(order.currency).catch(() => []);
+
     return NextResponse.json({
       success: true,
       order: {
@@ -393,6 +447,21 @@ export async function POST(req: Request) {
         productTitle: order.productTitleSnapshot,
         expiresAt: order.expiresAt,
         activeAttempt: null,
+        eligibleBankAccounts: eligibleBanks.map((b) => ({
+          id: b.id,
+          nickname: b.nickname,
+          bankName: b.bankName,
+          accountTitle: b.accountTitle,
+          accountNumber: b.accountNumber,
+          iban: b.iban,
+          swiftCode: b.swiftCode,
+          raastId: b.raastId,
+          routingNumber: b.routingNumber,
+          localMethod: b.localMethod,
+          currency: b.currency,
+          instructions: b.instructions,
+          isDefault: b.isDefault,
+        })),
       },
       isExisting: false,
     });

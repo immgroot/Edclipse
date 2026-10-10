@@ -299,14 +299,27 @@ model SiteSetting {
   trialDurationUnit         String   @default("DAYS") // "HOURS" | "DAYS"
   trialDurationDays         Int      @default(3)      // Legacy backwards-compatible mirror
   // Bank Transfer Configuration
-  bankTransferEnabled       Boolean  @default(false)
+  bankTransferEnabled       Boolean   @default(false)
   bankName                  String?
   bankAccountTitle          String?
   bankAccountNumber         String?
   bankIban                  String?
   bankSwiftCode             String?
   bankRaastId               String?
-  updatedAt                 DateTime @updatedAt
+  bankCurrency              String?   // Explicit currency for legacy fallback ("USD" | "PKR" | "INR"); null = unverified
+  bankCurrencyVerified      Boolean   @default(false) // Must be explicitly true for legacy fallback in currency-specific checkout
+  // Payments 5.2: Pricing Mode & Admin-Configured FX Rate Conversion (MANUAL is strict default; NOT a live market-rate feed)
+  pricingMode               String    @default("MANUAL") // "MANUAL" | "AUTO_FX" (Admin-Configured FX Rate Conversion)
+  fxBaseCurrency            String    @default("USD")
+  fxRatePKR                 Float?
+  fxRateINR                 Float?
+  fxRatePKRMicros           Int?      // Fixed-point integer micro-units (1 USD = fxRatePKRMicros / 1,000,000 PKR)
+  fxRateINRMicros           Int?      // Fixed-point integer micro-units (1 USD = fxRateINRMicros / 1,000,000 INR)
+  fxProvider                String?   // Provenance identifier (e.g. "ADMIN_CONFIGURED_RATE")
+  fxRatesUpdatedAt          DateTime?
+  fxMaxAgeMinutes           Int       @default(1440)
+  fxRoundingMode            String    @default("NEAREST_UNIT") // "WHOLE_MAJOR" | "NEAREST_UNIT" | "EXACT_MINOR"
+  updatedAt                 DateTime  @updatedAt
 }
 
 model Enrollment {
@@ -470,13 +483,21 @@ model PaymentAttempt {
   failureCode           String?
   failureReason         String?
   paidAt                DateTime?
-  receiptUrl            String?               // Authenticated retrieval endpoint URL
-  receiptKey            String?               // Secure private storage object key / path
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
+  receiptUrl              String?               // Authenticated retrieval endpoint URL
+  receiptKey              String?               // Secure private storage object key / path
+  bankAccountId           String?               // Selected receiving BankAccount ID
+  bankAccount             BankAccount?          @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  bankAccountSnapshot     String?               // Immutable JSON snapshot of selected bank account + reference + amount + currency
+  settledAmountMinor      Int?                  // Verified actual settled amount in minor units
+  settledCurrency         String?               // Verified actual settled currency ("USD" | "PKR" | "INR")
+  settlementReference     String?               @unique // Verified external bank statement / transaction reference (unique across attempts)
+  fundsVerifiedByAdminId  String?               // Staff actor who verified actual settled funds
+  fundsVerifiedAt         DateTime?             // Timestamp of staff funds verification
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
 
-  webhookEvents         PaymentWebhookEvent[]
-  legacyPayments        Payment[]
+  webhookEvents           PaymentWebhookEvent[]
+  legacyPayments          Payment[]
 
   @@unique([orderId, attemptNumber])
   @@unique([provider, providerPaymentId])
@@ -484,7 +505,40 @@ model PaymentAttempt {
   @@index([providerPaymentId])
   @@index([status])
   @@index([method, provider])
+  @@index([bankAccountId])
+  @@index([settlementReference])
   @@index([createdAt])
+}
+
+model BankAccount {
+  id                String           @id @default(cuid())
+  nickname          String?          // e.g. "Meezan PKR Primary", "Wise USD Wire"
+  bankName          String           // Institution name
+  accountTitle      String           // Beneficiary / Account title
+  accountNumber     String?          // Domestic account number
+  iban              String?          // International IBAN
+  swiftCode         String?          // SWIFT / BIC code
+  raastId           String?          // Pakistan Raast ID / Alias
+  routingNumber     String?          // US ABA routing / India IFSC / Sort code
+  localMethod       String?          // e.g. "RAAST", "UPI", "IMPS", "NEFT", "ACH", "WIRE"
+  currency          String           @default("PKR") // "USD" | "PKR" | "INR"
+  instructions      String?          // Custom instructions for this account
+  currencyVerified  Boolean          @default(false) // Explicit confirmation that this bank supports receiving this currency
+  isEnabled         Boolean          @default(false) // Disabled by default!
+  isDefault         Boolean          @default(false) // Default account for its currency
+  isArchived        Boolean          @default(false) // Soft-archived to protect historical payment references
+  archivedAt        DateTime?
+  archivedByAdminId String?
+  displayOrder      Int              @default(0)
+  createdByAdminId  String?
+  updatedByAdminId  String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  paymentAttempts   PaymentAttempt[]
+
+  @@index([currency, isEnabled, isArchived])
+  @@index([isArchived, displayOrder])
 }
 
 model PaymentWebhookEvent {

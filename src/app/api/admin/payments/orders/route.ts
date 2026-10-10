@@ -8,9 +8,10 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/admin/payments/orders
  *
- * Administrative query endpoint for Payments 5.0 Orders and PaymentAttempts.
+ * Administrative query endpoint for Payments 5.0/5.2 Orders and PaymentAttempts.
  * Supports filtering by status (ALL, UNDER_REVIEW, PENDING, FULFILLED, FAILED),
  * payment method, and search query.
+ * Includes bankAccountSnapshot and settlement verification metadata.
  */
 export async function GET(req: Request) {
   try {
@@ -92,13 +93,17 @@ export async function GET(req: Request) {
     const formattedOrders = orders.map((o) => {
       const latestAttempt = o.paymentAttempts[0] || null;
       let parsedMetadata: any = null;
+      let parsedBankSnapshot: any = null;
       try {
         if (latestAttempt?.providerMetadata) {
           parsedMetadata = JSON.parse(latestAttempt.providerMetadata);
         }
-      } catch {
-        // Safe fallback
-      }
+      } catch {}
+      try {
+        if (latestAttempt?.bankAccountSnapshot) {
+          parsedBankSnapshot = JSON.parse(latestAttempt.bankAccountSnapshot);
+        }
+      } catch {}
 
       return {
         id: o.id,
@@ -110,6 +115,7 @@ export async function GET(req: Request) {
         amountFormatted: formatMoney({ amountMinor: o.amountMinor, currency: o.currency, showFree: false }),
         productTitle: o.productTitleSnapshot || o.course?.title || o.tier?.name || o.offer?.name || o.purpose,
         pricingRegion: o.pricingRegion,
+        regionalRuleSnapshot: o.regionalRuleSnapshot,
         createdAt: o.createdAt,
         paidAt: o.paidAt,
         fulfilledAt: o.fulfilledAt,
@@ -121,6 +127,12 @@ export async function GET(req: Request) {
               method: latestAttempt.method,
               provider: latestAttempt.provider,
               status: latestAttempt.status,
+              bankAccountId: latestAttempt.bankAccountId,
+              bankAccountSnapshot: parsedBankSnapshot,
+              settledAmountMinor: latestAttempt.settledAmountMinor,
+              settledCurrency: latestAttempt.settledCurrency,
+              settlementReference: latestAttempt.settlementReference,
+              fundsVerifiedAt: latestAttempt.fundsVerifiedAt,
               receiptUrl: latestAttempt.receiptUrl,
               receiptKey: latestAttempt.receiptKey,
               hasReceipt: Boolean(latestAttempt.receiptKey),

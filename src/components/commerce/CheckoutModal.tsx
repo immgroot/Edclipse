@@ -39,14 +39,35 @@ export interface CheckoutItem {
 }
 
 interface BankInstructions {
+  bankAccountId?: string | null;
+  nickname?: string | null;
   bankName: string;
   accountTitle: string;
   accountNumber: string;
   iban?: string | null;
   swiftCode?: string | null;
   raastId?: string | null;
+  routingNumber?: string | null;
+  localMethod?: string | null;
+  currency?: string;
   paymentReference: string;
   narrativeInstructions: string;
+}
+
+export interface BankAccountOption {
+  id: string;
+  nickname: string | null;
+  bankName: string;
+  accountTitle: string;
+  accountNumber: string | null;
+  iban: string | null;
+  swiftCode: string | null;
+  raastId: string | null;
+  routingNumber: string | null;
+  localMethod: string | null;
+  currency: string;
+  instructions: string | null;
+  isDefault: boolean;
 }
 
 export interface PaymentRailConfig {
@@ -58,6 +79,7 @@ export interface PaymentRailConfig {
   description: string;
   environment?: string;
   status?: string;
+  bankAccounts?: BankAccountOption[];
 }
 
 export interface PaymentConfigResponse {
@@ -87,6 +109,8 @@ export function CheckoutModal({
 }: CheckoutModalProps) {
   const [selectedMethod, setSelectedMethod] = useState<"WALLET" | "BANK_TRANSFER" | "CARD" | "CRYPTO" | null>(null);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigResponse | null>(null);
+  const [eligibleBankAccounts, setEligibleBankAccounts] = useState<BankAccountOption[]>([]);
+  const [selectedBankAccountId, setSelectedBankAccountId] = useState<string>("");
   const [discordSupportUrl, setDiscordSupportUrl] = useState("https://discord.gg/edclipse");
   const [isInitializing, setIsInitializing] = useState(false);
   const [initError, setInitError] = useState("");
@@ -127,6 +151,8 @@ export function CheckoutModal({
   useEffect(() => {
     if (isOpen && item) {
       setSelectedMethod(null);
+      setEligibleBankAccounts([]);
+      setSelectedBankAccountId("");
       setInitError("");
       setOrder(null);
       setHasNoOperationalMethods(false);
@@ -192,7 +218,8 @@ export function CheckoutModal({
       setHasNoOperationalMethods(false);
 
       // Step 1: Retrieve eligible operational methods BEFORE initiating payable orders
-      const configRes = await fetch(`/api/checkout/config?purpose=${item.purpose}`, {
+      const currencyQuery = item.currency ? `&currency=${encodeURIComponent(item.currency)}` : "";
+      const configRes = await fetch(`/api/checkout/config?purpose=${item.purpose}${currencyQuery}`, {
         cache: "no-store",
       })
         .then((r) => (r.ok ? r.json() : null))
@@ -200,6 +227,15 @@ export function CheckoutModal({
 
       if (configRes?.methods) {
         setPaymentConfig(configRes.methods);
+      }
+      if (Array.isArray(configRes?.bankAccounts)) {
+        setEligibleBankAccounts(configRes.bankAccounts);
+        const defAcc =
+          configRes.bankAccounts.find((a: BankAccountOption) => a.isDefault) ||
+          configRes.bankAccounts[0];
+        if (defAcc) {
+          setSelectedBankAccountId(defAcc.id);
+        }
       }
       if (configRes?.discordSupportUrl) {
         setDiscordSupportUrl(configRes.discordSupportUrl);
@@ -258,9 +294,21 @@ export function CheckoutModal({
       }
 
       setOrder(data.order);
+      if (Array.isArray(data.order?.eligibleBankAccounts)) {
+        setEligibleBankAccounts(data.order.eligibleBankAccounts);
+        const defAcc =
+          data.order.eligibleBankAccounts.find((a: BankAccountOption) => a.isDefault) ||
+          data.order.eligibleBankAccounts[0];
+        if (defAcc) {
+          setSelectedBankAccountId(defAcc.id);
+        }
+      }
       if (data.order?.activeAttempt) {
         if (data.order.activeAttempt.method === "BANK_TRANSFER") {
           setSelectedMethod("BANK_TRANSFER");
+          if (data.order.activeAttempt.bankAccountId) {
+            setSelectedBankAccountId(data.order.activeAttempt.bankAccountId);
+          }
           if (data.order.activeAttempt.status === "UNDER_REVIEW") {
             setUploadSuccess(true);
           }
@@ -283,10 +331,19 @@ export function CheckoutModal({
     }
   };
 
-  const handleSelectBankTransfer = async () => {
+  const handleSelectBankTransfer = async (explicitBankAccountId?: string) => {
     if (isSubmitting || isCreatingAttempt) return;
     setSelectedMethod("BANK_TRANSFER");
     if (!order) return;
+
+    const targetBankId =
+      typeof explicitBankAccountId === "string"
+        ? explicitBankAccountId
+        : selectedBankAccountId || undefined;
+
+    if (typeof explicitBankAccountId === "string") {
+      setSelectedBankAccountId(explicitBankAccountId);
+    }
 
     try {
       setIsSubmitting(true);
@@ -299,6 +356,7 @@ export function CheckoutModal({
         body: JSON.stringify({
           orderId: order.id,
           method: "BANK_TRANSFER",
+          bankAccountId: targetBankId,
         }),
       });
 
@@ -310,6 +368,9 @@ export function CheckoutModal({
 
       if (data.attempt?.instructions) {
         setBankInstructions(data.attempt.instructions);
+        if (data.attempt.instructions.bankAccountId) {
+          setSelectedBankAccountId(data.attempt.instructions.bankAccountId);
+        }
       }
       if (data.attempt?.status === "UNDER_REVIEW") {
         setUploadSuccess(true);
@@ -740,7 +801,7 @@ export function CheckoutModal({
                     {isBankEnabled && (
                       <button
                         type="button"
-                        onClick={handleSelectBankTransfer}
+                        onClick={() => handleSelectBankTransfer()}
                         disabled={!isBankOperational}
                         className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left group ${
                           !isBankOperational
@@ -762,7 +823,9 @@ export function CheckoutModal({
                           )}
                         </div>
                         <span className="text-xs text-gray-400 mt-1">
-                          Wire, Raast, IBAN + receipt upload
+                          {eligibleBankAccounts.length > 1
+                            ? `${eligibleBankAccounts.length} ${order?.currency || item.currency} bank accounts available`
+                            : "Wire, Raast, IBAN + receipt upload"}
                         </span>
                       </button>
                     )}
@@ -1011,6 +1074,47 @@ export function CheckoutModal({
                   </button>
                 </div>
 
+                {/* Receiving Bank Account Selector (when multiple accounts exist for order currency) */}
+                {!uploadSuccess && eligibleBankAccounts.length > 1 && (
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 block">
+                      Select Receiving Bank Account ({order?.currency || item.currency})
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {eligibleBankAccounts.map((acc) => {
+                        const isSelected =
+                          selectedBankAccountId === acc.id ||
+                          bankInstructions?.bankAccountId === acc.id;
+                        return (
+                          <button
+                            key={acc.id}
+                            type="button"
+                            disabled={isCreatingAttempt}
+                            onClick={() => handleSelectBankTransfer(acc.id)}
+                            className={`p-3 rounded-xl border text-left transition-all text-xs cursor-pointer ${
+                              isSelected
+                                ? "border-emerald-500 bg-emerald-500/15 text-white shadow-sm"
+                                : "border-gray-800 bg-gray-900/60 text-gray-300 hover:border-gray-700"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold truncate">
+                                {acc.nickname || acc.bankName}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">
+                                {acc.currency}
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-gray-400 block truncate mt-0.5">
+                              {acc.bankName} • {acc.accountTitle}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {isCreatingAttempt ? (
                   <div className="py-6 flex items-center justify-center text-gray-400 gap-2">
                     <RefreshCw className="w-5 h-5 animate-spin text-emerald-400" />
@@ -1020,6 +1124,15 @@ export function CheckoutModal({
                   <>
                     {/* Bank Details Card */}
                     <div className="rounded-xl border border-emerald-500/20 bg-emerald-950/10 p-4 space-y-3 text-xs">
+                      <div className="flex items-center justify-between border-b border-emerald-500/15 pb-2">
+                        <span className="font-bold text-emerald-300">
+                          {bankInstructions.nickname || bankInstructions.bankName}
+                        </span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                          {bankInstructions.currency || order?.currency || item.currency} Account
+                        </span>
+                      </div>
+
                       <div className="grid grid-cols-2 gap-2 text-gray-300">
                         <div>
                           <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Bank Name</span>
@@ -1029,16 +1142,30 @@ export function CheckoutModal({
                           <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Account Title</span>
                           <span className="font-semibold text-white">{bankInstructions.accountTitle}</span>
                         </div>
-                        <div className="col-span-2">
-                          <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Account Number</span>
-                          <span className="font-mono font-bold text-emerald-300 text-sm select-all">
-                            {bankInstructions.accountNumber}
-                          </span>
-                        </div>
+                        {bankInstructions.accountNumber && (
+                          <div className="col-span-2">
+                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Account Number</span>
+                            <span className="font-mono font-bold text-emerald-300 text-sm select-all">
+                              {bankInstructions.accountNumber}
+                            </span>
+                          </div>
+                        )}
                         {bankInstructions.iban && (
                           <div className="col-span-2">
                             <span className="text-gray-500 block uppercase tracking-wider text-[10px]">IBAN</span>
                             <span className="font-mono text-gray-200 select-all">{bankInstructions.iban}</span>
+                          </div>
+                        )}
+                        {bankInstructions.swiftCode && (
+                          <div>
+                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">SWIFT / BIC</span>
+                            <span className="font-mono text-gray-200 select-all">{bankInstructions.swiftCode}</span>
+                          </div>
+                        )}
+                        {bankInstructions.routingNumber && (
+                          <div>
+                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Routing / IFSC / UPI</span>
+                            <span className="font-mono text-gray-200 select-all">{bankInstructions.routingNumber}</span>
                           </div>
                         )}
                         {bankInstructions.raastId && (
@@ -1047,7 +1174,19 @@ export function CheckoutModal({
                             <span className="font-mono text-emerald-300 select-all">{bankInstructions.raastId}</span>
                           </div>
                         )}
+                        {bankInstructions.localMethod && (
+                          <div>
+                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Transfer Method</span>
+                            <span className="font-mono text-gray-200">{bankInstructions.localMethod}</span>
+                          </div>
+                        )}
                       </div>
+
+                      {bankInstructions.narrativeInstructions && (
+                        <div className="text-[11px] text-gray-300 bg-gray-900/40 rounded-lg p-2.5 border border-gray-800">
+                          {bankInstructions.narrativeInstructions}
+                        </div>
+                      )}
 
                       {/* Authoritative Reference Card with Copy Button */}
                       <div className="mt-3 pt-3 border-t border-emerald-500/20 flex items-center justify-between bg-gray-900/60 p-2.5 rounded-lg">
