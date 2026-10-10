@@ -24,10 +24,12 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const includeArchived = searchParams.get("includeArchived") !== "false";
     const currency = searchParams.get("currency") || undefined;
+    const status = searchParams.get("status") || undefined;
 
     const bankAccounts = await listBankAccounts({
       includeArchived,
       currency,
+      status,
     });
 
     return NextResponse.json({
@@ -36,9 +38,10 @@ export async function GET(req: Request) {
     });
   } catch (err: any) {
     console.error("[Admin Bank Accounts GET] Error:", err);
+    const status = err.message?.includes("INVALID_BANK_CURRENCY") ? 400 : 500;
     return NextResponse.json(
       { error: err.message || "Failed to list bank accounts." },
-      { status: 500 }
+      { status }
     );
   }
 }

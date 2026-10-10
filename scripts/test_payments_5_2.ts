@@ -599,6 +599,170 @@ async function runTests() {
       "Archiving a referenced bank account succeeds safely and disables it for future checkouts"
     );
 
+    // 2.5 Issue #6: Verify masked account identifiers, currency/status filtering, Restore, Concurrent Set Default, and Permanent Delete of unreferenced account
+    assert(
+      archiveReferencedData.bankAccount.maskedAccountNumber === "•••• 0000" &&
+        archiveReferencedData.bankAccount.maskedIban === "PK11 •••• 5544" &&
+        archiveReferencedData.bankAccount.referencedAttemptsCount === 1 &&
+        archiveReferencedData.bankAccount.canDelete === false,
+      "BankAccountRecord returns maskedAccountNumber, maskedIban, referencedAttemptsCount=1, and canDelete=false for referenced account"
+    );
+
+    // Reject enabling an archived bank account before restoring it
+    const enableWhileArchivedRes = await patchAdminBankAccount(
+      new Request(`http://localhost/api/admin/payments/bank-accounts/${pkrAcc2.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isEnabled: true }),
+      }),
+      { params: Promise.resolve({ id: pkrAcc2.id }) }
+    );
+    assert(
+      enableWhileArchivedRes.status === 400,
+      "Enabling an archived bank account without restoring first is rejected (400)"
+    );
+
+    // Filter by status=ARCHIVED and currency=PKR
+    const listArchivedPkrRes = await getAdminBankAccounts(
+      new Request("http://localhost/api/admin/payments/bank-accounts?currency=PKR&status=ARCHIVED")
+    );
+    const listArchivedPkrData = await listArchivedPkrRes.json();
+    assert(
+      listArchivedPkrRes.status === 200 &&
+        listArchivedPkrData.bankAccounts.some((b: any) => b.id === pkrAcc2.id && b.isArchived === true),
+      "GET /api/admin/payments/bank-accounts?currency=PKR&status=ARCHIVED returns archived PKR account"
+    );
+
+    // Restore archived account (must restore in Disabled state — never auto-activated)
+    const restoreReferencedRes = await patchAdminBankAccount(
+      new Request(`http://localhost/api/admin/payments/bank-accounts/${pkrAcc2.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "RESTORE", isArchived: false, isEnabled: true }),
+      }),
+      { params: Promise.resolve({ id: pkrAcc2.id }) }
+    );
+    const restoreReferencedData = await restoreReferencedRes.json();
+    assert(
+      restoreReferencedRes.status === 200 &&
+        restoreReferencedData.bankAccount.isArchived === false &&
+        restoreReferencedData.bankAccount.isEnabled === false &&
+        restoreReferencedData.bankAccount.isDefault === false,
+      "Restoring an archived bank account sets isArchived=false and keeps isEnabled=false (no automatic activation)"
+    );
+
+    // Verify BANK_ACCOUNT_RESTORED audit log exists in PostgreSQL
+    const restoreAuditLog = await prisma.auditLog.findFirst({
+      where: {
+        action: "BANK_ACCOUNT_RESTORED",
+        metadata: { contains: pkrAcc2.id },
+      },
+    });
+    assert(
+      Boolean(restoreAuditLog),
+      "BANK_ACCOUNT_RESTORED audit log persisted in PostgreSQL"
+    );
+
+    // Filter by status=DISABLED and currency=PKR
+    const listDisabledPkrRes = await getAdminBankAccounts(
+      new Request("http://localhost/api/admin/payments/bank-accounts?currency=PKR&status=DISABLED")
+    );
+    const listDisabledPkrData = await listDisabledPkrRes.json();
+    assert(
+      listDisabledPkrRes.status === 200 &&
+        listDisabledPkrData.bankAccounts.some((b: any) => b.id === pkrAcc2.id && !b.isEnabled && !b.isArchived),
+      "GET /api/admin/payments/bank-accounts?currency=PKR&status=DISABLED returns restored disabled PKR account"
+    );
+
+    // Concurrent Set Default writes for the same currency (PKR): only ONE account may remain default
+    const [concurrentDefault1, concurrentDefault2] = await Promise.all([
+      patchAdminBankAccount(
+        new Request(`http://localhost/api/admin/payments/bank-accounts/${pkrAcc1.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isDefault: true, action: "SET_DEFAULT" }),
+        }),
+        { params: Promise.resolve({ id: pkrAcc1.id }) }
+      ),
+      patchAdminBankAccount(
+        new Request(`http://localhost/api/admin/payments/bank-accounts/${pkrAcc2.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isDefault: true, action: "SET_DEFAULT" }),
+        }),
+        { params: Promise.resolve({ id: pkrAcc2.id }) }
+      ),
+    ]);
+    assert(
+      concurrentDefault1.status === 200 && concurrentDefault2.status === 200,
+      "Concurrent Set Default requests for the same currency both complete cleanly under advisory lock"
+    );
+
+    const activePkrDefaultsCount = await prisma.bankAccount.count({
+      where: {
+        id: { in: [pkrAcc1.id, pkrAcc2.id] },
+        currency: "PKR",
+        isArchived: false,
+        isDefault: true,
+      },
+    });
+    assert(
+      activePkrDefaultsCount === 1,
+      `Exactly ONE default PKR bank account exists after concurrent Set Default writes (got ${activePkrDefaultsCount})`
+    );
+
+    // Re-archive pkrAcc2 so Suite 6 cleanup / state stays consistent
+    await deleteAdminBankAccount(
+      new Request(`http://localhost/api/admin/payments/bank-accounts/${pkrAcc2.id}`, {
+        method: "DELETE",
+      }),
+      { params: Promise.resolve({ id: pkrAcc2.id }) }
+    );
+
+    // Create an unreferenced temporary bank account and verify permanent deletion succeeds (200 DELETED)
+    const createTempBankRes = await postAdminBankAccount(
+      new Request("http://localhost/api/admin/payments/bank-accounts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nickname: "Temporary Unreferenced USD Account",
+          bankName: "Temporary Test Bank",
+          accountTitle: "Edclipse Temp LLC",
+          accountNumber: "777788889999",
+          routingNumber: "021000021",
+          currency: "USD",
+          currencyVerified: true,
+        }),
+      })
+    );
+    const createTempBankData = await createTempBankRes.json();
+    const tempBankAcc = createTempBankData.bankAccount;
+    assert(
+      createTempBankRes.status === 201 &&
+        tempBankAcc.canDelete === true &&
+        tempBankAcc.referencedAttemptsCount === 0 &&
+        tempBankAcc.maskedAccountNumber === "•••• 9999",
+      "Newly created unreferenced bank account has canDelete=true, referencedAttemptsCount=0, and maskedAccountNumber='•••• 9999'"
+    );
+
+    const permanentDeleteUnrefRes = await deleteAdminBankAccount(
+      new Request(
+        `http://localhost/api/admin/payments/bank-accounts/${tempBankAcc.id}?permanent=true`,
+        { method: "DELETE" }
+      ),
+      { params: Promise.resolve({ id: tempBankAcc.id }) }
+    );
+    const permanentDeleteUnrefData = await permanentDeleteUnrefRes.json();
+    const deletedRowCheck = await prisma.bankAccount.findUnique({
+      where: { id: tempBankAcc.id },
+    });
+    assert(
+      permanentDeleteUnrefRes.status === 200 &&
+        permanentDeleteUnrefData.action === "DELETED" &&
+        deletedRowCheck === null,
+      "Permanent deletion of an unreferenced bank account succeeds (200 DELETED) and removes row from PostgreSQL"
+    );
+
     // ========================================================================
     // SUITE 3: PRIORITY 2 — PRICING CONTROLS (MANUAL DEFAULT vs AUTO_FX)
     // ========================================================================

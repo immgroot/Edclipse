@@ -43,6 +43,7 @@ export async function PATCH(
       isDefault: body.isDefault,
       displayOrder: body.displayOrder,
       isArchived: body.isArchived,
+      action: body.action,
       adminId: auth.user.id,
     });
 
