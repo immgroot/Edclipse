@@ -26,6 +26,10 @@ import {
   FileText,
   ExternalLink,
   Building2,
+  Save,
+  Coins,
+  MessageSquare,
+  Settings,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/lib/payments/regional";
@@ -109,20 +113,40 @@ export default function AdminPaymentsPage() {
   const canRecord = hasCapability("commerce.payments.manual_record");
   const canRestore = hasCapability("commerce.payments.restore");
   const canExport = hasCapability("commerce.payments.data.export");
+  const canEditRails = hasCapability("commerce.payments.edit_details") || hasCapability("system.settings.general.edit") || hasCapability("commerce.payments.verify");
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [usersList, setUsersList] = useState<UserOption[]>([]);
   const [coursesList, setCoursesList] = useState<CourseOption[]>([]);
   const [offersList, setOffersList] = useState<OfferOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Lifecycle Panels & Bank Transfer Queue
-  const [activePanel, setActivePanel] = useState<"active" | "bank_transfers" | "canceled" | "voided" | "bin">("active");
+  // Lifecycle Panels, Bank Transfer Queue & Rails Settings
+  const [activePanel, setActivePanel] = useState<"active" | "bank_transfers" | "canceled" | "voided" | "bin" | "rail_settings">("active");
   const [panelCounts, setPanelCounts] = useState({
     active: 0,
     canceled: 0,
     voided: 0,
     bin: 0,
   });
+
+  // Rail Settings State
+  const [railConfig, setRailConfig] = useState<any>(null);
+  const [isLoadingRails, setIsLoadingRails] = useState(false);
+  const [isSavingRails, setIsSavingRails] = useState(false);
+  const [railSaveSuccess, setRailSaveSuccess] = useState("");
+  const [railSaveError, setRailSaveError] = useState("");
+
+  // Bank Form State
+  const [bankEnabled, setBankEnabled] = useState(false);
+  const [bankName, setBankName] = useState("");
+  const [bankTitle, setBankTitle] = useState("");
+  const [bankAccNumber, setBankAccNumber] = useState("");
+  const [bankIban, setBankIban] = useState("");
+  const [bankSwift, setBankSwift] = useState("");
+  const [bankRaast, setBankRaast] = useState("");
+  const [bankInstructions, setBankInstructions] = useState("");
+  const [ticketInstructions, setTicketInstructions] = useState("");
+  const [discordSupportUrl, setDiscordSupportUrl] = useState("");
 
   // Bank Transfer Queue State
   const [bankOrders, setBankOrders] = useState<any[]>([]);
@@ -518,10 +542,85 @@ export default function AdminPaymentsPage() {
     }
   };
 
-  const handlePanelChange = (panel: "active" | "bank_transfers" | "canceled" | "voided" | "bin") => {
+  const loadRailConfig = async () => {
+    try {
+      setIsLoadingRails(true);
+      setRailSaveError("");
+      const res = await fetch("/api/admin/payments/config");
+      const data = await res.json();
+      if (res.ok) {
+        setRailConfig(data);
+        if (data.bankTransfer) {
+          setBankEnabled(Boolean(data.bankTransfer.bankTransferEnabled));
+          setBankName(data.bankTransfer.bankName || "");
+          setBankTitle(data.bankTransfer.bankAccountTitle || "");
+          setBankAccNumber(data.bankTransfer.bankAccountNumber || "");
+          setBankIban(data.bankTransfer.bankIban || "");
+          setBankSwift(data.bankTransfer.bankSwiftCode || "");
+          setBankRaast(data.bankTransfer.bankRaastId || "");
+          setBankInstructions(data.bankTransfer.paymentInstructions || "");
+        }
+        if (data.supportFallback) {
+          setTicketInstructions(data.supportFallback.paymentTicketInstructions || "");
+          setDiscordSupportUrl(data.supportFallback.discordSupportUrl || "");
+        }
+      } else {
+        setRailSaveError(data.error || "Failed to load payment rail config.");
+      }
+    } catch {
+      setRailSaveError("Network error loading payment rail config.");
+    } finally {
+      setIsLoadingRails(false);
+    }
+  };
+
+  const handleSaveRailConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setIsSavingRails(true);
+      setRailSaveSuccess("");
+      setRailSaveError("");
+
+      const res = await fetch("/api/admin/payments/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bankTransferEnabled: bankEnabled,
+          bankName,
+          bankAccountTitle: bankTitle,
+          bankAccountNumber: bankAccNumber,
+          bankIban,
+          bankSwiftCode: bankSwift,
+          bankRaastId: bankRaast,
+          paymentInstructions: bankInstructions,
+          paymentTicketInstructions: ticketInstructions,
+          discordSupportUrl,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setRailSaveSuccess("Payment rail configuration saved successfully!");
+        setTimeout(() => setRailSaveSuccess(""), 4000);
+        loadRailConfig();
+      } else {
+        setRailSaveError(data.error || "Failed to save payment rail configuration.");
+      }
+    } catch {
+      setRailSaveError("Network error saving configuration.");
+    } finally {
+      setIsSavingRails(false);
+    }
+  };
+
+  const handlePanelChange = (panel: "active" | "bank_transfers" | "canceled" | "voided" | "bin" | "rail_settings") => {
     setActivePanel(panel);
     setStatusFilter("ALL");
-    loadData(panel);
+    if (panel === "rail_settings") {
+      loadRailConfig();
+    } else {
+      loadData(panel);
+    }
   };
 
   const handleApproveTransfer = async () => {
@@ -879,15 +978,15 @@ export default function AdminPaymentsPage() {
         </button>
       </div>
 
-      {/* PANEL TABS & TOOLBAR */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-2 border-b border-zinc-800 pb-2 overflow-x-auto">
+      {/* PANEL TABS */}
+      <div className="flex items-center gap-2 border-b border-zinc-800 pb-2 overflow-x-auto">
           {[
             { id: "active", label: "Active", count: panelCounts.active, color: "text-emerald-400" },
             { id: "bank_transfers", label: "Bank Transfer Queue", count: bankQueueCount, color: "text-purple-400" },
             { id: "canceled", label: "Canceled", count: panelCounts.canceled, color: "text-amber-400" },
             { id: "voided", label: "Voided", count: panelCounts.voided, color: "text-rose-400" },
             { id: "bin", label: "Bin", count: panelCounts.bin, color: "text-zinc-400" },
+            { id: "rail_settings", label: "Rails & Configuration", count: null, color: "text-blue-400" },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -899,15 +998,315 @@ export default function AdminPaymentsPage() {
               }`}
             >
               <span>{tab.label}</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
-                activePanel === tab.id ? "bg-zinc-700 text-white" : "bg-zinc-900 text-zinc-500"
-              }`}>
-                {tab.count}
-              </span>
+              {tab.count !== null && (
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
+                  activePanel === tab.id ? "bg-zinc-700 text-white" : "bg-zinc-900 text-zinc-500"
+                }`}>
+                  {tab.count}
+                </span>
+              )}
             </button>
           ))}
         </div>
 
+        {activePanel === "rail_settings" ? (
+          <div className="space-y-6 animate-fade-in">
+            {/* Top Security & Gateways Header */}
+            <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
+                <div className="space-y-1">
+                  <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                    <Shield className="w-5 h-5 text-emerald-400" />
+                    <span>Payment Rails & Gateway Management</span>
+                  </h3>
+                  <p className="text-xs text-zinc-400 leading-relaxed">
+                    Configure online checkout rails and manual bank transfer instructions. Server credentials and API keys are strictly protected.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={loadRailConfig}
+                  disabled={isLoadingRails}
+                  className="px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingRails ? "animate-spin text-amber-400" : ""}`} />
+                  <span>Refresh Status</span>
+                </button>
+              </div>
+
+              {/* Status Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                {/* 1. Wallet Rail */}
+                <div className="p-4 rounded-xl border border-purple-500/30 bg-purple-950/10 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+                      <Wallet className="w-4 h-4 text-purple-400" />
+                      <span>Edclipse Wallet</span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      Active
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400">
+                    Internal ledger account balance checkout. Always active for courses & subscriptions.
+                  </p>
+                </div>
+
+                {/* 2. Safepay Card Rail */}
+                <div className="p-4 rounded-xl border border-blue-500/30 bg-blue-950/10 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+                      <CreditCard className="w-4 h-4 text-blue-400" />
+                      <span>Credit/Debit Card</span>
+                    </span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                      railConfig?.automatedRails?.CARD?.operational
+                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                        : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                    }`}>
+                      {railConfig?.automatedRails?.CARD?.operational ? "Operational" : "Offline / Unset"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400">
+                    Safepay Gateway ({railConfig?.automatedRails?.CARD?.environment || "sandbox"}). Managed via server environment flags.
+                  </p>
+                </div>
+
+                {/* 3. NOWPayments Crypto Rail */}
+                <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-950/10 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+                      <Coins className="w-4 h-4 text-amber-400" />
+                      <span>Cryptocurrency</span>
+                    </span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                      railConfig?.automatedRails?.CRYPTO?.operational
+                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                        : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                    }`}>
+                      {railConfig?.automatedRails?.CRYPTO?.operational ? "Operational" : "Offline / Unset"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400">
+                    NOWPayments ({railConfig?.automatedRails?.CRYPTO?.environment || "sandbox"}). BTC, ETH, USDT, SOL.
+                  </p>
+                </div>
+
+                {/* 4. Bank Transfer Rail */}
+                <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-950/10 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+                      <Building2 className="w-4 h-4 text-emerald-400" />
+                      <span>Bank Transfer</span>
+                    </span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                      bankEnabled
+                        ? railConfig?.bankTransfer?.isOperational
+                          ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                          : "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                        : "bg-zinc-800 text-zinc-500 border-zinc-700"
+                    }`}>
+                      {bankEnabled
+                        ? railConfig?.bankTransfer?.isOperational
+                          ? "Operational"
+                          : "Missing Details"
+                        : "Disabled"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400">
+                    Direct wire/Raast transfers with receipt verification queue. Configured below.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Editable Bank Transfer Form */}
+            <form onSubmit={handleSaveRailConfig} className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-6 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+                <div>
+                  <h4 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-emerald-400" />
+                    <span>Bank Transfer Rail & Instructions</span>
+                  </h4>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Toggle checkout visibility and specify official institutional banking credentials.
+                  </p>
+                </div>
+
+                {/* Master Bank Enable Toggle */}
+                <label className="flex items-center gap-3 cursor-pointer self-start sm:self-auto bg-zinc-950 border border-zinc-800 px-4 py-2 rounded-xl">
+                  <span className="text-xs font-semibold text-zinc-200">
+                    {bankEnabled ? "Bank Transfer Enabled" : "Bank Transfer Disabled"}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={bankEnabled}
+                    onChange={(e) => setBankEnabled(e.target.checked)}
+                    disabled={!canEditRails}
+                    className="w-4 h-4 rounded text-emerald-500 focus:ring-emerald-500 focus:ring-offset-zinc-950 bg-zinc-900 border-zinc-700 cursor-pointer"
+                  />
+                </label>
+              </div>
+
+              {railSaveSuccess && (
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{railSaveSuccess}</span>
+                </div>
+              )}
+
+              {railSaveError && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{railSaveError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label className="block text-zinc-400 font-medium mb-1.5">Bank / Institution Name</label>
+                  <input
+                    type="text"
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    disabled={!canEditRails}
+                    placeholder="e.g. Meezan Bank, Chase, HBL..."
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-zinc-400 font-medium mb-1.5">Account Title / Payee</label>
+                  <input
+                    type="text"
+                    value={bankTitle}
+                    onChange={(e) => setBankTitle(e.target.value)}
+                    disabled={!canEditRails}
+                    placeholder="e.g. Edclipse Education Pvt Ltd"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-zinc-400 font-medium mb-1.5">Account Number</label>
+                  <input
+                    type="text"
+                    value={bankAccNumber}
+                    onChange={(e) => setBankAccNumber(e.target.value)}
+                    disabled={!canEditRails}
+                    placeholder="e.g. 01020304050607"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-zinc-400 font-medium mb-1.5">IBAN (International)</label>
+                  <input
+                    type="text"
+                    value={bankIban}
+                    onChange={(e) => setBankIban(e.target.value)}
+                    disabled={!canEditRails}
+                    placeholder="e.g. PK36MEZN0001020304050607"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-zinc-400 font-medium mb-1.5">SWIFT / BIC Code (Optional)</label>
+                  <input
+                    type="text"
+                    value={bankSwift}
+                    onChange={(e) => setBankSwift(e.target.value)}
+                    disabled={!canEditRails}
+                    placeholder="e.g. MEZNPKKA"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-zinc-400 font-medium mb-1.5">Raast ID / Alias (Optional)</label>
+                  <input
+                    type="text"
+                    value={bankRaast}
+                    onChange={(e) => setBankRaast(e.target.value)}
+                    disabled={!canEditRails}
+                    placeholder="e.g. payments@edclipse"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Instructions and Discord Fields */}
+              <div className="space-y-4 pt-2 border-t border-zinc-800 text-xs">
+                <div>
+                  <label className="block text-zinc-400 font-medium mb-1.5">
+                    Student Checkout Bank Instructions
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={bankInstructions}
+                    onChange={(e) => setBankInstructions(e.target.value)}
+                    disabled={!canEditRails}
+                    placeholder="Instructions displayed to student on the checkout modal..."
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-zinc-400 font-medium mb-1.5">
+                      Discord Support URL
+                    </label>
+                    <input
+                      type="text"
+                      value={discordSupportUrl}
+                      onChange={(e) => setDiscordSupportUrl(e.target.value)}
+                      disabled={!canEditRails}
+                      placeholder="https://discord.gg/edclipse"
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-zinc-400 font-medium mb-1.5">
+                      Discord Ticket Submission Instructions
+                    </label>
+                    <input
+                      type="text"
+                      value={ticketInstructions}
+                      onChange={(e) => setTicketInstructions(e.target.value)}
+                      disabled={!canEditRails}
+                      placeholder="e.g. Provide your Order ID and attach payment receipt."
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Submit Buttons */}
+              <div className="pt-3 border-t border-zinc-800 flex items-center justify-end gap-3">
+                <button
+                  type="submit"
+                  disabled={isSavingRails || !canEditRails}
+                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-lg shadow-emerald-600/30 flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isSavingRails ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Saving Settings...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Save Payment Rail Settings</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        ) : (
+          <>
         {/* Search & Status Filter Bar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-zinc-900/60 border border-zinc-800 p-3 rounded-2xl">
           <div className="relative w-full sm:w-80">
@@ -986,7 +1385,6 @@ export default function AdminPaymentsPage() {
             </button>
           </div>
         </div>
-      </div>
 
       {/* Payments History Table */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 overflow-hidden shadow-xl">
@@ -1556,6 +1954,8 @@ export default function AdminPaymentsPage() {
           </table>
         </div>
       </div>
+      </>
+    )}
 
       {/* Record Payment Modal */}
       <Modal

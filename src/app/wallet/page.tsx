@@ -23,6 +23,7 @@ import {
   Info,
   ChevronLeft,
   ChevronRight,
+  MessageSquare,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { formatMoney } from "@/lib/payments/regional";
@@ -88,6 +89,7 @@ export default function WalletPage() {
 
   // Top Up Modal State
   const [showTopUpModal, setShowTopUpModal] = useState(false);
+  const [topUpPathway, setTopUpPathway] = useState<"AUTOMATED" | "MANUAL_DISCORD">("AUTOMATED");
   const [walletCurrency, setWalletCurrency] = useState("USD");
   const [topUpAmountUnits, setTopUpAmountUnits] = useState<number>(20);
   const [customAmountStr, setCustomAmountStr] = useState<string>("20");
@@ -532,9 +534,19 @@ export default function WalletPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="space-y-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono uppercase tracking-wide flex items-center gap-1.5">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold font-mono uppercase tracking-wide flex items-center gap-1.5 ${
+                      pendingTopup.status === "UNDER_REVIEW"
+                        ? "bg-purple-500/20 text-purple-300 border border-purple-500/40"
+                        : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                    }`}
+                  >
                     <Clock className="w-3 h-3 text-amber-400 animate-spin" />
-                    <span>AWAITING VERIFICATION</span>
+                    <span>
+                      {pendingTopup.status === "UNDER_REVIEW"
+                        ? "RECEIPT UNDER REVIEW"
+                        : "AWAITING PAYMENT / VERIFICATION"}
+                    </span>
                   </span>
                   <span className="text-xs text-zinc-400">
                     Created {new Date(pendingTopup.createdAt).toLocaleDateString()}
@@ -547,8 +559,10 @@ export default function WalletPage() {
                     <span className="font-mono text-emerald-400">{pendingTopup.amountFormatted}</span>
                   </h3>
                   <p className="text-xs text-zinc-300 mt-1 max-w-2xl leading-relaxed">
-                    {paymentInstructions ||
-                      "Complete your payment transfer and submit your confirmation receipt in an Edclipse Discord payment ticket."}
+                    {pendingTopup.status === "UNDER_REVIEW"
+                      ? "Your payment proof receipt has been submitted and is currently being verified by platform staff. Your wallet balance will be credited automatically once confirmed."
+                      : paymentInstructions ||
+                        "Complete your payment transfer and submit your confirmation receipt in an Edclipse Discord payment ticket."}
                   </p>
                 </div>
 
@@ -938,49 +952,118 @@ export default function WalletPage() {
               </div>
             )}
 
-            <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
-              <span className="font-semibold text-zinc-300">Fast & Multi-Rail Top-Up:</span>
-              <p>
-                Pay with Credit/Debit Card, Direct Bank Transfer, or Crypto. Your wallet balance is automatically credited upon payment confirmation.
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2 pt-2">
-              <button
-                type="button"
-                onClick={handleLaunchCheckoutTopUp}
-                className="w-full py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/30 cursor-pointer"
-              >
-                <span>
-                  Proceed to Payment (
-                  {formatMoney({
-                    amountMinor: Math.round(topUpAmountUnits * 100),
-                    currency: walletCurrency,
-                    showFree: false,
-                  })}
-                  )
-                </span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-
-              <div className="flex items-center gap-2">
+            {/* Top-Up Pathway Switcher */}
+            <div className="space-y-1.5 pt-1">
+              <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
+                Select Top-Up Method
+              </label>
+              <div className="grid grid-cols-2 gap-2 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
                 <button
                   type="button"
-                  onClick={() => setShowTopUpModal(false)}
-                  className="flex-1 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+                  onClick={() => setTopUpPathway("AUTOMATED")}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    topUpPathway === "AUTOMATED"
+                      ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/30"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
                 >
-                  Cancel
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>Online Checkout</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setTopUpPathway("MANUAL_DISCORD")}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    topUpPathway === "MANUAL_DISCORD"
+                      ? "bg-[#5865F2] text-white shadow-md shadow-[#5865F2]/30"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>Discord Ticket</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Pathway description */}
+            {topUpPathway === "AUTOMATED" ? (
+              <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
+                <span className="font-semibold text-emerald-400 flex items-center gap-1">
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>Multi-Rail In-App Checkout:</span>
+                </span>
+                <p>
+                  Pay with Credit/Debit Card, Direct Bank Transfer with in-app receipt upload, or Crypto.
+                  Balance is credited automatically upon payment verification.
+                </p>
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-[#5865F2]/10 border border-[#5865F2]/30 text-[11px] text-zinc-300 space-y-1">
+                <span className="font-semibold text-[#858efa] flex items-center gap-1">
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>Manual Staff Ticket Fallback:</span>
+                </span>
+                <p>
+                  Creates a reserved order reference and opens an Edclipse Discord payment ticket.
+                  Our team will verify your transfer and credit your wallet.
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2 pt-2">
+              {topUpPathway === "AUTOMATED" ? (
+                <button
+                  type="button"
+                  onClick={handleLaunchCheckoutTopUp}
+                  className="w-full py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/30 cursor-pointer"
+                >
+                  <span>
+                    Proceed to Online Checkout (
+                    {formatMoney({
+                      amountMinor: Math.round(topUpAmountUnits * 100),
+                      currency: walletCurrency,
+                      showFree: false,
+                    })}
+                    )
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : (
                 <button
                   type="button"
                   onClick={handleCreateTopUp}
                   disabled={isSubmittingTopUp}
-                  className="flex-1 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/80 border border-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
-                  title="Generate a manual ticketing order for Discord verification"
+                  className="w-full py-2.5 rounded-xl text-xs font-bold text-white bg-[#5865F2] hover:bg-[#4752C4] transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-[#5865F2]/30 cursor-pointer disabled:opacity-50"
                 >
-                  {isSubmittingTopUp ? "Generating ticket..." : "Manual Ticket Fallback"}
+                  {isSubmittingTopUp ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Creating Order & Opening Discord...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        Create Order & Open Discord (
+                        {formatMoney({
+                          amountMinor: Math.round(topUpAmountUnits * 100),
+                          currency: walletCurrency,
+                          showFree: false,
+                        })}
+                        )
+                      </span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </>
+                  )}
                 </button>
-              </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShowTopUpModal(false)}
+                className="w-full py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
             </div>
           </div>
         </div>

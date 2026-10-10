@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
 import { isBankTransferOperational, getBankTransferConfig } from "@/lib/payments/bank-config";
 import { isSafepayOperational, getSafepayConfig } from "@/lib/payments/safepay-config";
 import { isNowPaymentsOperational, getNowPaymentsConfig } from "@/lib/payments/nowpayments-config";
@@ -16,10 +17,18 @@ export async function GET() {
   try {
     let bankTransferOperational = false;
     let bankTransferEnabled = false;
+    let discordSupportUrl = "https://discord.gg/edclipse";
     try {
       bankTransferOperational = await isBankTransferOperational();
       const bankConfig = await getBankTransferConfig();
       bankTransferEnabled = Boolean(bankConfig.bankTransferEnabled);
+      const siteSetting = await prisma.siteSetting.findUnique({
+        where: { id: "default" },
+        select: { discordSupportUrl: true },
+      });
+      if (siteSetting?.discordSupportUrl) {
+        discordSupportUrl = siteSetting.discordSupportUrl;
+      }
     } catch {
       bankTransferOperational = false;
       bankTransferEnabled = false;
@@ -34,6 +43,7 @@ export async function GET() {
     return NextResponse.json(
       {
         success: true,
+        discordSupportUrl,
         methods: {
           WALLET: {
             id: "WALLET",

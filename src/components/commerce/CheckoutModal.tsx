@@ -18,6 +18,7 @@ import {
   RefreshCw,
   ExternalLink,
   Coins,
+  MessageSquare,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/lib/payments/regional";
@@ -83,6 +84,7 @@ export function CheckoutModal({
 }: CheckoutModalProps) {
   const [selectedMethod, setSelectedMethod] = useState<"WALLET" | "BANK_TRANSFER" | "CARD" | "CRYPTO" | null>(null);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigResponse | null>(null);
+  const [discordSupportUrl, setDiscordSupportUrl] = useState("https://discord.gg/edclipse");
   const [isInitializing, setIsInitializing] = useState(false);
   const [initError, setInitError] = useState("");
   const [order, setOrder] = useState<any>(null);
@@ -169,6 +171,9 @@ export function CheckoutModal({
 
       if (configRes?.methods) {
         setPaymentConfig(configRes.methods);
+      }
+      if (configRes?.discordSupportUrl) {
+        setDiscordSupportUrl(configRes.discordSupportUrl);
       }
 
       const data = await orderRes.json();
@@ -514,114 +519,216 @@ export function CheckoutModal({
         {!isInitializing && !initError && (
           <>
             {/* Step 1: Payment Method Selection */}
-            {!selectedMethod && (
-              <div className="space-y-3">
-                <label className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-                  Select Payment Method
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Option 1: Edclipse Wallet (Hidden for WALLET_TOP_UP to prevent circular top-up) */}
-                  {item.purpose !== "WALLET_TOP_UP" && (!paymentConfig || paymentConfig.WALLET?.available !== false) && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMethod("WALLET")}
-                      className="flex flex-col items-start p-4 rounded-xl border border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-purple-500/50 transition-all text-left group"
-                    >
-                      <div className="w-10 h-10 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                        <Wallet className="w-5 h-5" />
-                      </div>
-                      <span className="font-semibold text-white text-sm">Edclipse Wallet</span>
-                      <span className="text-xs text-gray-400 mt-1">
-                        {typeof userWalletBalanceMinor === "number"
-                          ? `Balance: ${formatMoney({ amountMinor: userWalletBalanceMinor, currency: item.currency })}`
-                          : "Instant checkout from balance"}
-                      </span>
-                    </button>
-                  )}
+            {!selectedMethod && (() => {
+              const isWalletAllowed = item.purpose !== "WALLET_TOP_UP" && (!paymentConfig || paymentConfig.WALLET?.available !== false);
+              const isCardEnabled = !paymentConfig || paymentConfig.CARD?.enabled !== false;
+              const isCardOperational = paymentConfig ? Boolean(paymentConfig.CARD?.available) : true;
 
-                  {/* Option 2: Credit / Debit Card (Safepay) */}
-                  {(!paymentConfig || paymentConfig.CARD?.enabled !== false) && (
-                    <button
-                      type="button"
-                      onClick={handleSelectCard}
-                      disabled={paymentConfig ? !paymentConfig.CARD?.available : false}
-                      className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left group ${
-                        paymentConfig && !paymentConfig.CARD?.available
-                          ? "border-gray-800/50 bg-gray-900/20 opacity-50 cursor-not-allowed"
-                          : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-blue-500/50"
-                      }`}
-                    >
-                      <div className="w-10 h-10 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                        <CreditCard className="w-5 h-5" />
-                      </div>
-                      <div className="flex items-center gap-1.5 w-full justify-between">
-                        <span className="font-semibold text-white text-sm">Credit / Debit Card</span>
-                        {paymentConfig && !paymentConfig.CARD?.available && (
-                          <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Unavailable</span>
-                        )}
-                      </div>
-                      <span className="text-xs text-gray-400 mt-1">
-                        Visa, Mastercard, PayPak via Safepay
-                      </span>
-                    </button>
-                  )}
+              const isBankEnabled = !paymentConfig || paymentConfig.BANK_TRANSFER?.enabled !== false;
+              const isBankOperational = paymentConfig ? Boolean(paymentConfig.BANK_TRANSFER?.available) : true;
 
-                  {/* Option 3: Bank Transfer */}
-                  {(!paymentConfig || paymentConfig.BANK_TRANSFER?.enabled !== false) && (
-                    <button
-                      type="button"
-                      onClick={handleSelectBankTransfer}
-                      disabled={paymentConfig ? !paymentConfig.BANK_TRANSFER?.available : false}
-                      className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left group ${
-                        paymentConfig && !paymentConfig.BANK_TRANSFER?.available
-                          ? "border-gray-800/50 bg-gray-900/20 opacity-50 cursor-not-allowed"
-                          : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-emerald-500/50"
-                      }`}
-                    >
-                      <div className="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                        <Building2 className="w-5 h-5" />
-                      </div>
-                      <div className="flex items-center gap-1.5 w-full justify-between">
-                        <span className="font-semibold text-white text-sm">Bank Transfer</span>
-                        {paymentConfig && !paymentConfig.BANK_TRANSFER?.available && (
-                          <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Unavailable</span>
-                        )}
-                      </div>
-                      <span className="text-xs text-gray-400 mt-1">
-                        Wire, Raast, IBAN + receipt upload
-                      </span>
-                    </button>
-                  )}
+              const isCryptoEnabled = !paymentConfig || paymentConfig.CRYPTO?.enabled !== false;
+              const isCryptoOperational = paymentConfig ? Boolean(paymentConfig.CRYPTO?.available) : true;
 
-                  {/* Option 4: Cryptocurrency (NOWPayments) */}
-                  {(!paymentConfig || paymentConfig.CRYPTO?.enabled !== false) && (
-                    <button
-                      type="button"
-                      onClick={handleSelectCrypto}
-                      disabled={paymentConfig ? !paymentConfig.CRYPTO?.available : false}
-                      className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left group ${
-                        paymentConfig && !paymentConfig.CRYPTO?.available
-                          ? "border-gray-800/50 bg-gray-900/20 opacity-50 cursor-not-allowed"
-                          : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-amber-500/50"
-                      }`}
+              const totalActiveRails =
+                (isWalletAllowed ? 1 : 0) +
+                (isCardEnabled && isCardOperational ? 1 : 0) +
+                (isBankEnabled && isBankOperational ? 1 : 0) +
+                (isCryptoEnabled && isCryptoOperational ? 1 : 0);
+
+              if (totalActiveRails === 0) {
+                return (
+                  <div className="rounded-2xl border border-amber-500/30 bg-amber-950/20 p-6 text-center space-y-4">
+                    <div className="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mx-auto">
+                      <AlertCircle className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <h4 className="text-base font-bold text-white">No Automated Payment Methods Currently Available</h4>
+                      <p className="text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
+                        {item.purpose === "WALLET_TOP_UP"
+                          ? "Online payment rails are currently undergoing maintenance or awaiting configuration. You can easily fund your wallet or complete purchases through our direct Discord payment ticket support."
+                          : "Automated payment checkout is temporarily offline or undergoing maintenance. Our payment support staff is available on Discord to help you complete this order manually."}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+                      <a
+                        href={discordSupportUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-xs font-semibold transition-all shadow-lg shadow-[#5865F2]/20"
+                      >
+                        <MessageSquare className="w-4 h-4" />
+                        <span>Open Discord Payment Ticket</span>
+                        <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 text-xs font-medium transition-all"
+                      >
+                        Close
+                      </button>
+                    </div>
+
+                    {order?.orderNumber && (
+                      <p className="text-[11px] text-zinc-500 font-mono pt-1">
+                        Reference Order: <span className="text-zinc-300 font-bold">{order.orderNumber}</span>
+                      </p>
+                    )}
+                  </div>
+                );
+              }
+
+              return (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                      Select Payment Method
+                    </label>
+                    <span className="text-[11px] text-zinc-500 font-medium">
+                      {totalActiveRails} {totalActiveRails === 1 ? "method" : "methods"} available
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Option 1: Edclipse Wallet */}
+                    {isWalletAllowed && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMethod("WALLET")}
+                        className="flex flex-col items-start p-4 rounded-xl border border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-purple-500/50 transition-all text-left group"
+                      >
+                        <div className="w-10 h-10 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                          <Wallet className="w-5 h-5" />
+                        </div>
+                        <div className="flex items-center gap-1.5 w-full justify-between">
+                          <span className="font-semibold text-white text-sm">Edclipse Wallet</span>
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                            Account Balance
+                          </span>
+                        </div>
+                        <span className="text-xs text-gray-400 mt-1">
+                          {typeof userWalletBalanceMinor === "number"
+                            ? `Balance: ${formatMoney({ amountMinor: userWalletBalanceMinor, currency: item.currency })}`
+                            : "Instant checkout from balance"}
+                        </span>
+                      </button>
+                    )}
+
+                    {/* Option 2: Credit / Debit Card (Safepay) */}
+                    {isCardEnabled && (
+                      <button
+                        type="button"
+                        onClick={handleSelectCard}
+                        disabled={!isCardOperational}
+                        className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left group ${
+                          !isCardOperational
+                            ? "border-gray-800/50 bg-gray-900/20 opacity-50 cursor-not-allowed"
+                            : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-blue-500/50"
+                        }`}
+                      >
+                        <div className="w-10 h-10 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                          <CreditCard className="w-5 h-5" />
+                        </div>
+                        <div className="flex items-center gap-1.5 w-full justify-between">
+                          <span className="font-semibold text-white text-sm">Credit / Debit Card</span>
+                          {isCardOperational ? (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                              Instant Automated
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Unavailable</span>
+                          )}
+                        </div>
+                        <span className="text-xs text-gray-400 mt-1">
+                          Visa, Mastercard, PayPak via Safepay
+                        </span>
+                      </button>
+                    )}
+
+                    {/* Option 3: Bank Transfer */}
+                    {isBankEnabled && (
+                      <button
+                        type="button"
+                        onClick={handleSelectBankTransfer}
+                        disabled={!isBankOperational}
+                        className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left group ${
+                          !isBankOperational
+                            ? "border-gray-800/50 bg-gray-900/20 opacity-50 cursor-not-allowed"
+                            : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-emerald-500/50"
+                        }`}
+                      >
+                        <div className="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                          <Building2 className="w-5 h-5" />
+                        </div>
+                        <div className="flex items-center gap-1.5 w-full justify-between">
+                          <span className="font-semibold text-white text-sm">Bank Transfer</span>
+                          {isBankOperational ? (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                              Manual Staff Review
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Unavailable</span>
+                          )}
+                        </div>
+                        <span className="text-xs text-gray-400 mt-1">
+                          Wire, Raast, IBAN + receipt upload
+                        </span>
+                      </button>
+                    )}
+
+                    {/* Option 4: Cryptocurrency (NOWPayments) */}
+                    {isCryptoEnabled && (
+                      <button
+                        type="button"
+                        onClick={handleSelectCrypto}
+                        disabled={!isCryptoOperational}
+                        className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left group ${
+                          !isCryptoOperational
+                            ? "border-gray-800/50 bg-gray-900/20 opacity-50 cursor-not-allowed"
+                            : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-amber-500/50"
+                        }`}
+                      >
+                        <div className="w-10 h-10 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                          <Coins className="w-5 h-5" />
+                        </div>
+                        <div className="flex items-center gap-1.5 w-full justify-between">
+                          <span className="font-semibold text-white text-sm">Cryptocurrency</span>
+                          {isCryptoOperational ? (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                              Instant Automated
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Unavailable</span>
+                          )}
+                        </div>
+                        <span className="text-xs text-gray-400 mt-1">
+                          BTC, ETH, USDT, SOL via NOWPayments
+                        </span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Manual Discord Fallback Footer */}
+                  <div className="mt-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3 flex items-center justify-between text-xs text-zinc-400">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>Prefer custom or manual payment?</span>
+                    </div>
+                    <a
+                      href={discordSupportUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-violet-400 hover:text-violet-300 font-semibold flex items-center gap-1 shrink-0 ml-2"
                     >
-                      <div className="w-10 h-10 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                        <Coins className="w-5 h-5" />
-                      </div>
-                      <div className="flex items-center gap-1.5 w-full justify-between">
-                        <span className="font-semibold text-white text-sm">Cryptocurrency</span>
-                        {paymentConfig && !paymentConfig.CRYPTO?.available && (
-                          <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Unavailable</span>
-                        )}
-                      </div>
-                      <span className="text-xs text-gray-400 mt-1">
-                        BTC, ETH, USDT, SOL via NOWPayments
-                      </span>
-                    </button>
-                  )}
+                      <span>Discord Ticket</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Step 2A: Wallet Checkout View */}
             {selectedMethod === "WALLET" && (

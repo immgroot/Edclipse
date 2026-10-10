@@ -447,28 +447,57 @@ export async function fulfillConfirmedPayment(
       walletTransactionId = creditRes.id;
     }
 
-    // 7. Create Legacy Bridge Payment Record for Admin UI / Receipt Backward Compatibility
-    const legacyPayment = await tx.payment.create({
-      data: {
-        userId: order.userId,
-        courseId: order.courseId,
-        tierId: order.tierId,
-        offerId: order.offerId,
-        orderId: order.id,
-        paymentAttemptId: attemptRecord?.id || null,
-        orderNumber: order.orderNumber,
-        amountMinor: paidAmountMinor,
-        currency: paidCurrency,
-        pricingRegion: order.pricingRegion,
-        regionalRuleSnapshot: order.regionalRuleSnapshot,
-        purpose: order.purpose,
-        status: "VERIFIED",
-        paymentMethod: attemptRecord?.method || "EXTERNAL",
-        externalReference: attemptRecord?.providerPaymentId || order.orderNumber,
-        notes: `Fulfilled via Payments 5.0 (Confirmed by: ${confirmedBy})`,
-        verifiedAt: now,
+    // 7. Create or Update Legacy Bridge Payment Record for Admin UI / Receipt Backward Compatibility
+    const existingLegacy = await tx.payment.findFirst({
+      where: {
+        OR: [
+          { orderId: order.id },
+          { orderNumber: order.orderNumber },
+        ],
       },
     });
+
+    let legacyPayment;
+    if (existingLegacy) {
+      legacyPayment = await tx.payment.update({
+        where: { id: existingLegacy.id },
+        data: {
+          orderId: order.id,
+          paymentAttemptId: attemptRecord?.id || existingLegacy.paymentAttemptId,
+          amountMinor: paidAmountMinor,
+          currency: paidCurrency,
+          status: "VERIFIED",
+          paymentMethod: attemptRecord?.method || existingLegacy.paymentMethod || "EXTERNAL",
+          externalReference: attemptRecord?.providerPaymentId || existingLegacy.externalReference || order.orderNumber,
+          notes: existingLegacy.notes
+            ? `${existingLegacy.notes} | Fulfilled via Payments 5.0 (Confirmed by: ${confirmedBy})`
+            : `Fulfilled via Payments 5.0 (Confirmed by: ${confirmedBy})`,
+          verifiedAt: now,
+        },
+      });
+    } else {
+      legacyPayment = await tx.payment.create({
+        data: {
+          userId: order.userId,
+          courseId: order.courseId,
+          tierId: order.tierId,
+          offerId: order.offerId,
+          orderId: order.id,
+          paymentAttemptId: attemptRecord?.id || null,
+          orderNumber: order.orderNumber,
+          amountMinor: paidAmountMinor,
+          currency: paidCurrency,
+          pricingRegion: order.pricingRegion,
+          regionalRuleSnapshot: order.regionalRuleSnapshot,
+          purpose: order.purpose,
+          status: "VERIFIED",
+          paymentMethod: attemptRecord?.method || "EXTERNAL",
+          externalReference: attemptRecord?.providerPaymentId || order.orderNumber,
+          notes: `Fulfilled via Payments 5.0 (Confirmed by: ${confirmedBy})`,
+          verifiedAt: now,
+        },
+      });
+    }
 
     // 8. Update Order to FULFILLED
     const updatedOrder = await tx.order.update({
