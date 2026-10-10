@@ -15,8 +15,25 @@ import {
   CatalogMethodKey,
   classifyBankAccountSubMethod,
   evaluatePaymentMethodsCatalog,
+  isValidBankTransferSubMethod,
 } from "../availability";
 import { formatMoney } from "../regional";
+
+function resolveUnavailableMethodErrorCode(entry: {
+  effectiveStatus: string;
+  readinessCode: string;
+}): string {
+  if (entry.effectiveStatus === "HIDDEN") return "METHOD_HIDDEN";
+  if (entry.effectiveStatus === "UNDER_MAINTENANCE") return "METHOD_UNDER_MAINTENANCE";
+  if (entry.effectiveStatus === "COMING_SOON") return "METHOD_COMING_SOON";
+  if (
+    entry.readinessCode.startsWith("FX_") ||
+    entry.readinessCode === "CROSS_CURRENCY_UNSUPPORTED_BASE"
+  ) {
+    return entry.readinessCode;
+  }
+  return "METHOD_UNAVAILABLE";
+}
 
 /**
  * ============================================================================
@@ -41,24 +58,59 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
     const orderCurrency = (intent.currency || "USD").toUpperCase();
     const requestedBankAccountId =
       intent.bankAccountId || (intent.metadata?.bankAccountId as string | undefined);
-    const requestedSubMethod =
-      (intent.subMethod || (intent.metadata?.subMethod as string | undefined)) as
-        | CatalogMethodKey
-        | undefined;
+    const rawSubMethod =
+      intent.subMethod !== undefined ? intent.subMethod : intent.metadata?.subMethod;
+
+    // 1. Strictly validate subMethod identifier if provided
+    let requestedSubMethod: CatalogMethodKey | undefined = undefined;
+    if (rawSubMethod !== undefined && rawSubMethod !== null && rawSubMethod !== "") {
+      if (!isValidBankTransferSubMethod(rawSubMethod)) {
+        return {
+          success: false,
+          status: "FAILED",
+          error: `Invalid or unsupported bank transfer subMethod "${String(rawSubMethod)}".`,
+          code: "INVALID_SUB_METHOD",
+        };
+      }
+      requestedSubMethod = rawSubMethod;
+    }
+
+    // 2. Resolve manual regional prices from intent.metadata or Order's product so displayed
+    //    checkout quotes and created attempts always use the exact same validated amount.
+    let manualPricePKRMinor: number | null =
+      typeof intent.metadata?.manualPricePKRMinor === "number"
+        ? intent.metadata.manualPricePKRMinor
+        : null;
+    let manualPriceINRMinor: number | null =
+      typeof intent.metadata?.manualPriceINRMinor === "number"
+        ? intent.metadata.manualPriceINRMinor
+        : null;
+
+    if (manualPricePKRMinor === null && manualPriceINRMinor === null && intent.orderId && dbClient.order) {
+      const orderWithProduct = await dbClient.order
+        .findUnique({
+          where: { id: intent.orderId },
+          select: {
+            course: { select: { pricePKRMinor: true, priceINRMinor: true } },
+            tier: { select: { pricePKRMinor: true, priceINRMinor: true } },
+          },
+        })
+        .catch(() => null);
+      if (orderWithProduct) {
+        manualPricePKRMinor =
+          orderWithProduct.course?.pricePKRMinor ?? orderWithProduct.tier?.pricePKRMinor ?? null;
+        manualPriceINRMinor =
+          orderWithProduct.course?.priceINRMinor ?? orderWithProduct.tier?.priceINRMinor ?? null;
+      }
+    }
 
     const evalRes = await evaluatePaymentMethodsCatalog(
       {
         purpose: intent.purpose,
         baseCurrency: orderCurrency,
         baseAmountMinor: intent.amountMinor,
-        manualPricePKRMinor:
-          typeof intent.metadata?.manualPricePKRMinor === "number"
-            ? intent.metadata.manualPricePKRMinor
-            : null,
-        manualPriceINRMinor:
-          typeof intent.metadata?.manualPriceINRMinor === "number"
-            ? intent.metadata.manualPriceINRMinor
-            : null,
+        manualPricePKRMinor,
+        manualPriceINRMinor,
       },
       dbClient
     );
@@ -72,61 +124,73 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
       };
     }
 
-    // If a specific subMethod was requested, verify its availability status first
+    // 3. If a specific subMethod was requested, verify its availability status first
     if (requestedSubMethod) {
       const subMethodEntry = evalRes.catalog.find((m) => m.methodKey === requestedSubMethod);
-      if (subMethodEntry && !subMethodEntry.available) {
-        const statusCode =
-          subMethodEntry.effectiveStatus === "UNDER_MAINTENANCE"
-            ? "METHOD_UNDER_MAINTENANCE"
-            : subMethodEntry.effectiveStatus === "COMING_SOON"
-            ? "METHOD_COMING_SOON"
-            : "METHOD_NOT_AVAILABLE";
+      if (!subMethodEntry) {
+        return {
+          success: false,
+          status: "FAILED",
+          error: `Unknown bank transfer subMethod "${requestedSubMethod}".`,
+          code: "INVALID_SUB_METHOD",
+        };
+      }
+      if (!subMethodEntry.available || subMethodEntry.effectiveStatus !== "AVAILABLE") {
         return {
           success: false,
           status: "FAILED",
           error: subMethodEntry.publicMessage || `${subMethodEntry.displayName} is not available.`,
-          code: statusCode,
+          code: resolveUnavailableMethodErrorCode(subMethodEntry),
         };
       }
     }
 
-    // Resolve the target bank account from settlementBankAccounts (which includes both
-    // direct currency-matched accounts and valid cross-currency settlement accounts for USD orders)
+    // 4. Resolve the target bank account from settlementBankAccounts
     const eligibleSettlementAccounts = evalRes.settlementBankAccounts;
+    const allEnabledVerifiedAccounts = await getEligibleBankAccountsForCurrency(
+      undefined,
+      dbClient
+    ).catch(() => []);
 
     let chosenAccount = eligibleSettlementAccounts[0];
 
     if (requestedBankAccountId && requestedBankAccountId !== "legacy-default") {
-      // Check if the account exists in DB to provide an accurate error if its subMethod is disabled or currency mismatches
-      const allAccounts = await getEligibleBankAccountsForCurrency(undefined, dbClient);
-      const rawAcc = allAccounts.find((a) => a.id === requestedBankAccountId);
-      if (rawAcc) {
-        const accSubMethod = classifyBankAccountSubMethod(rawAcc);
-        const subMethodEntry = evalRes.catalog.find((m) => m.methodKey === accSubMethod);
-        if (subMethodEntry && !subMethodEntry.available) {
-          // If it's unavailable because of a non-USD base order trying to use a different currency account
-          if (orderCurrency !== "USD" && rawAcc.currency.toUpperCase() !== orderCurrency) {
-            return {
-              success: false,
-              status: "FAILED",
-              error: `Selected bank account is denominated in ${rawAcc.currency}, which does not match order currency ${orderCurrency}.`,
-              code: "INVALID_BANK_ACCOUNT_SELECTION",
-            };
-          }
-          const statusCode =
-            subMethodEntry.effectiveStatus === "UNDER_MAINTENANCE"
-              ? "METHOD_UNDER_MAINTENANCE"
-              : subMethodEntry.effectiveStatus === "COMING_SOON"
-              ? "METHOD_COMING_SOON"
-              : "METHOD_NOT_AVAILABLE";
+      const rawAcc = allEnabledVerifiedAccounts.find((a) => a.id === requestedBankAccountId);
+      if (!rawAcc) {
+        return {
+          success: false,
+          status: "FAILED",
+          error: `Selected bank account is not available, disabled, archived, or currency-unverified.`,
+          code: "INVALID_BANK_ACCOUNT_SELECTION",
+        };
+      }
+
+      const accSubMethod = classifyBankAccountSubMethod(rawAcc);
+      if (requestedSubMethod && accSubMethod !== requestedSubMethod) {
+        return {
+          success: false,
+          status: "FAILED",
+          error: `Selected bank account belongs to "${accSubMethod}", which does not match requested payment method "${requestedSubMethod}".`,
+          code: "SUB_METHOD_ACCOUNT_MISMATCH",
+        };
+      }
+
+      const subMethodEntry = evalRes.catalog.find((m) => m.methodKey === accSubMethod);
+      if (subMethodEntry && (!subMethodEntry.available || subMethodEntry.effectiveStatus !== "AVAILABLE")) {
+        if (orderCurrency !== "USD" && rawAcc.currency.toUpperCase() !== orderCurrency) {
           return {
             success: false,
             status: "FAILED",
-            error: subMethodEntry.publicMessage || `${subMethodEntry.displayName} is not available.`,
-            code: statusCode,
+            error: `Selected bank account is denominated in ${rawAcc.currency}, which does not match order currency ${orderCurrency}.`,
+            code: "INVALID_BANK_ACCOUNT_SELECTION",
           };
         }
+        return {
+          success: false,
+          status: "FAILED",
+          error: subMethodEntry.publicMessage || `${subMethodEntry.displayName} is not available.`,
+          code: resolveUnavailableMethodErrorCode(subMethodEntry),
+        };
       }
 
       const matched = eligibleSettlementAccounts.find((a) => a.id === requestedBankAccountId);
@@ -134,7 +198,7 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
         return {
           success: false,
           status: "FAILED",
-          error: `Selected bank account is not available, disabled, archived, or does not support ${orderCurrency} settlements.`,
+          error: `Selected bank account is not available for ${orderCurrency} settlements.`,
           code: "INVALID_BANK_ACCOUNT_SELECTION",
         };
       }
@@ -148,7 +212,7 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
           success: false,
           status: "FAILED",
           error: `No eligible receiving account is currently active for ${requestedSubMethod}.`,
-          code: "METHOD_NOT_AVAILABLE",
+          code: "METHOD_UNAVAILABLE",
         };
       }
       chosenAccount = subMatched.find((a) => a.isDefault) || subMatched[0];
@@ -166,7 +230,23 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
     }
 
     if (!chosenAccount) {
-      // Legacy fallback check when zero BankAccount rows exist and legacy SiteSetting is configured
+      // If an enabled bank account exists in another currency for a USD order, surface the exact FX / availability reason
+      if (orderCurrency === "USD" && allEnabledVerifiedAccounts.length > 0) {
+        const candidateSubKey = classifyBankAccountSubMethod(allEnabledVerifiedAccounts[0]);
+        const candidateEntry = evalRes.catalog.find((m) => m.methodKey === candidateSubKey);
+        if (candidateEntry) {
+          return {
+            success: false,
+            status: "FAILED",
+            error:
+              candidateEntry.publicMessage ||
+              candidateEntry.readinessReason ||
+              `Bank transfer settlement is currently unavailable for ${orderCurrency}.`,
+            code: resolveUnavailableMethodErrorCode(candidateEntry),
+          };
+        }
+      }
+
       const isLegacyOp = await isBankTransferOperational(orderCurrency, dbClient);
       if (!isLegacyOp) {
         return {
@@ -197,14 +277,31 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
       };
     }
 
+    if (
+      instructions.currency.toUpperCase() !== orderCurrency &&
+      !chosenAccount?.settlementQuote
+    ) {
+      return {
+        success: false,
+        status: "FAILED",
+        error: `Cross-currency settlement from ${orderCurrency} to ${instructions.currency} requires a valid configured FX quote.`,
+        code: "FX_RATE_MISSING",
+      };
+    }
+
     const quote = chosenAccount?.settlementQuote || {
       isCrossCurrency: false,
       baseAmountMinor: intent.amountMinor,
       baseCurrency: orderCurrency,
       formattedBaseAmount: formatMoney({ amountMinor: intent.amountMinor, currency: orderCurrency }),
+      baseFormatted: formatMoney({ amountMinor: intent.amountMinor, currency: orderCurrency }),
       settlementAmountMinor: intent.amountMinor,
       settlementCurrency: instructions.currency,
       formattedSettlementAmount: formatMoney({
+        amountMinor: intent.amountMinor,
+        currency: instructions.currency,
+      }),
+      settlementFormatted: formatMoney({
         amountMinor: intent.amountMinor,
         currency: instructions.currency,
       }),

@@ -13,6 +13,7 @@ import {
   formatMicrosToRateNumber,
   formatMoney,
   getFxPricingConfig,
+  validateFxRateFreshness,
 } from "./regional";
 import {
   getSafepayConfig,
@@ -79,6 +80,22 @@ export type CatalogMethodKey =
   | "DISCORD_TICKET";
 
 export type PaymentMethodKey = CatalogMethodKey;
+
+export const VALID_BANK_TRANSFER_SUB_METHODS: readonly CatalogMethodKey[] = [
+  "BANK_TRANSFER_USD",
+  "BANK_TRANSFER_PKR",
+  "JAZZCASH_PKR",
+  "EASYPAISA_PKR",
+  "SADAPAY_PKR",
+  "BANK_TRANSFER_INR",
+] as const;
+
+export function isValidBankTransferSubMethod(value: unknown): value is CatalogMethodKey {
+  return (
+    typeof value === "string" &&
+    (VALID_BANK_TRANSFER_SUB_METHODS as readonly string[]).includes(value)
+  );
+}
 
 export interface TelegramStarsPriceConfig {
   pricingConfigured: boolean;
@@ -444,6 +461,7 @@ export function computeSettlementFxQuote(params: {
   if (
     fxConfig.pricingMode === "MANUAL" &&
     typeof params.manualRegionalPriceMinor === "number" &&
+    Number.isFinite(params.manualRegionalPriceMinor) &&
     params.manualRegionalPriceMinor > 0
   ) {
     const settlementMinor = Math.round(params.manualRegionalPriceMinor);
@@ -482,80 +500,23 @@ export function computeSettlementFxQuote(params: {
     };
   }
 
-  // 4. Otherwise, validate FX conversion rate & freshness
-  const configuredMicros =
-    settlementCurrency === "PKR" ? fxConfig.fxRatePKRMicros : fxConfig.fxRateINRMicros;
-  const configuredRate =
-    settlementCurrency === "PKR" ? fxConfig.fxRatePKR : fxConfig.fxRateINR;
-
-  // If an FX timestamp or provider was explicitly configured, enforce provenance & timestamp freshness
-  if (fxConfig.fxProvider) {
-    const prov = fxConfig.fxProvider.trim().toUpperCase();
-    if (!(ALLOWED_FX_PROVENANCE_PROVIDERS as readonly string[]).includes(prov)) {
-      return {
-        valid: false,
-        quote: null,
-        code: "FX_PROVENANCE_INVALID",
-        error: `FX rate provenance "${fxConfig.fxProvider}" is not a verified admin-configured rate source.`,
-      };
-    }
-  }
-
-  if (fxConfig.fxRatesUpdatedAt) {
-    const updatedMs = new Date(fxConfig.fxRatesUpdatedAt).getTime();
-    if (!Number.isFinite(updatedMs)) {
-      return {
-        valid: false,
-        quote: null,
-        code: "FX_RATE_INVALID_TIMESTAMP",
-        error: `FX conversion rate for ${settlementCurrency} has an invalid timestamp.`,
-      };
-    }
-    const ageMs = Date.now() - updatedMs;
-    if (ageMs < 0) {
-      return {
-        valid: false,
-        quote: null,
-        code: "FX_RATE_FUTURE_TIMESTAMP",
-        error: `FX conversion rate timestamp for ${settlementCurrency} is in the future.`,
-      };
-    }
-    const maxAgeMs = (fxConfig.fxMaxAgeMinutes || 1440) * 60 * 1000;
-    if (ageMs > maxAgeMs) {
-      return {
-        valid: false,
-        quote: null,
-        code: "FX_RATE_STALE",
-        error: `FX conversion rate for ${settlementCurrency} is stale (older than ${fxConfig.fxMaxAgeMinutes} minutes).`,
-      };
-    }
-  }
-
-  let activeRateMicros: bigint | null = null;
-  let activeRateSource = fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE";
-
-  if (typeof configuredMicros === "number" && configuredMicros > 0) {
-    activeRateMicros = BigInt(configuredMicros);
-  } else if (fxConfig.pricingMode === "MANUAL" && !fxConfig.fxRatesUpdatedAt) {
-    // Default manual settlement conversion reference rate when admin has not yet entered a custom FX rate
-    activeRateMicros = settlementCurrency === "PKR" ? 278_500_000n : 84_000_000n;
-    activeRateSource =
-      settlementCurrency === "PKR"
-        ? "ADMIN_DEFAULT_SETTLEMENT_RATE_PKR"
-        : "ADMIN_DEFAULT_SETTLEMENT_RATE_INR";
-  } else {
+  // 4. Otherwise, strictly require a valid, fresh admin-configured FX conversion rate.
+  //    Never fall back to hard-coded or illustrative exchange rates in live checkout.
+  const fxCheck = validateFxRateFreshness(fxConfig, settlementCurrency);
+  if (!fxCheck.valid || !fxCheck.rate || !fxCheck.rateMicros) {
     return {
       valid: false,
       quote: null,
-      code: "FX_RATE_MISSING",
-      error: `FX conversion rate for USD -> ${settlementCurrency} is not configured.`,
+      code: fxCheck.code || "FX_RATE_MISSING",
+      error:
+        fxCheck.error ||
+        `Cross-currency settlement from ${baseCurrency} to ${settlementCurrency} requires an explicit manual regional price or a valid, fresh configured exchange rate.`,
     };
   }
 
-  const rateNumber =
-    formatMicrosToRateNumber(activeRateMicros) ??
-    configuredRate ??
-    (settlementCurrency === "PKR" ? 278.5 : 84.0);
+  const activeRateMicros = fxCheck.rateMicros;
+  const activeRateSource = fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE";
+  const rateNumber = fxCheck.rate;
   const roundingMode: FxRoundingMode = fxConfig.fxRoundingMode || "WHOLE_MAJOR";
 
   const convertedMinor =
@@ -899,6 +860,9 @@ export async function evaluatePaymentMethodsCatalog(
     // Determine effectiveStatus from adminStatus + maintenance window + isBackendReady
     let effectiveStatus: PaymentPresentationStatus = adminStatus;
 
+    const isFxConfigFailure =
+      readinessCode.startsWith("FX_") || readinessCode === "CROSS_CURRENCY_UNSUPPORTED_BASE";
+
     if (adminStatus === "HIDDEN") {
       effectiveStatus = "HIDDEN";
     } else if (isMaintenanceWindowActive) {
@@ -908,6 +872,8 @@ export async function evaluatePaymentMethodsCatalog(
     } else {
       if (isBackendReady) {
         effectiveStatus = "AVAILABLE";
+      } else if (isFxConfigFailure) {
+        effectiveStatus = "CURRENTLY_UNAVAILABLE";
       } else {
         if (
           def.methodKey === "BANK_TRANSFER_INR" ||
@@ -955,7 +921,9 @@ export async function evaluatePaymentMethodsCatalog(
         ? def.defaultPublicMessage
         : `${def.displayName} is coming soon.`;
     } else if (effectiveStatus === "CURRENTLY_UNAVAILABLE" && !customMessage) {
-      publicMessage = `${def.displayName} is currently unavailable.`;
+      publicMessage = isFxConfigFailure
+        ? readinessReason
+        : `${def.displayName} is currently unavailable.`;
     }
 
     evaluated.push({
@@ -1055,7 +1023,14 @@ export async function updatePaymentMethodAvailability(
     );
   }
 
-  const currentEval = await evaluatePaymentMethodsCatalog({}, dbClient);
+  const nativeEvalCurrency =
+    def.currency === "USD" || def.currency === "PKR" || def.currency === "INR"
+      ? def.currency
+      : "USD";
+  const currentEval = await evaluatePaymentMethodsCatalog(
+    { baseCurrency: nativeEvalCurrency },
+    dbClient
+  );
   const currentMethod = currentEval.catalog.find((m) => m.methodKey === def.methodKey)!;
 
   const requestedStatus = input.adminStatus !== undefined ? input.adminStatus : input.status;
@@ -1215,6 +1190,9 @@ export async function updatePaymentMethodAvailability(
     },
   });
 
-  const refreshed = await evaluatePaymentMethodsCatalog({}, dbClient);
+  const refreshed = await evaluatePaymentMethodsCatalog(
+    { baseCurrency: nativeEvalCurrency },
+    dbClient
+  );
   return refreshed.catalog.find((m) => m.methodKey === def.methodKey)!;
 }

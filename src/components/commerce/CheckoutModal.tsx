@@ -172,6 +172,7 @@ export function CheckoutModal({
   const [studentNotes, setStudentNotes] = useState("");
   const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const [quoteExpiredRequiresRefresh, setQuoteExpiredRequiresRefresh] = useState(false);
   const [uploadSuccess, setUploadSuccess] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
 
@@ -211,6 +212,7 @@ export function CheckoutModal({
       setSelectedFile(null);
       setStudentNotes("");
       setUploadError("");
+      setQuoteExpiredRequiresRefresh(false);
       setUploadSuccess(false);
       setWalletError("");
       setWalletSuccess(false);
@@ -402,7 +404,11 @@ export function CheckoutModal({
     }
   };
 
-  const handleSelectBankTransfer = async (explicitBankAccountId?: string, subMethodKey?: string) => {
+  const handleSelectBankTransfer = async (
+    explicitBankAccountId?: string,
+    subMethodKey?: string,
+    refreshQuote?: boolean
+  ) => {
     if (isSubmitting || isCreatingAttempt) return;
     setSelectedMethod("BANK_TRANSFER");
     if (subMethodKey) {
@@ -430,6 +436,7 @@ export function CheckoutModal({
       setIsSubmitting(true);
       setIsCreatingAttempt(true);
       setUploadError("");
+      setQuoteExpiredRequiresRefresh(false);
 
       const res = await fetch("/api/checkout/create-attempt", {
         method: "POST",
@@ -439,12 +446,16 @@ export function CheckoutModal({
           method: "BANK_TRANSFER",
           bankAccountId: targetBankId,
           subMethod: subMethodKey || selectedSubMethod || undefined,
+          refreshQuote: Boolean(refreshQuote),
         }),
       });
 
       const data = await res.json();
       if (!res.ok) {
         setUploadError(data.error || "Failed to initiate bank transfer.");
+        if (data.code === "FX_QUOTE_EXPIRED" || data.requiresRequote) {
+          setQuoteExpiredRequiresRefresh(true);
+        }
         return;
       }
 
@@ -685,6 +696,9 @@ export function CheckoutModal({
       const data = await res.json();
       if (!res.ok) {
         setUploadError(data.error || "Failed to upload receipt.");
+        if (data.code === "FX_QUOTE_EXPIRED") {
+          setQuoteExpiredRequiresRefresh(true);
+        }
         return;
       }
 
@@ -1628,9 +1642,28 @@ export function CheckoutModal({
                         </div>
 
                         {uploadError && (
-                          <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-2.5 flex items-start gap-2">
-                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                            <span>{uploadError}</span>
+                          <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-2.5 space-y-2">
+                            <div className="flex items-start gap-2">
+                              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                              <span>{uploadError}</span>
+                            </div>
+                            {quoteExpiredRequiresRefresh && (
+                              <button
+                                type="button"
+                                disabled={isCreatingAttempt}
+                                onClick={() =>
+                                  handleSelectBankTransfer(
+                                    selectedBankAccountId || undefined,
+                                    selectedSubMethod || undefined,
+                                    true
+                                  )
+                                }
+                                className="w-full py-2 px-3 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 border border-amber-500/40 text-amber-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                              >
+                                <RefreshCw className="w-3.5 h-3.5" />
+                                <span>Refresh FX Quote &amp; Generate New Payment Attempt</span>
+                              </button>
+                            )}
                           </div>
                         )}
 
@@ -1654,6 +1687,30 @@ export function CheckoutModal({
                       </form>
                     )}
                     </>
+                  ) : uploadError ? (
+                    <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3 space-y-2">
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>{uploadError}</span>
+                      </div>
+                      {quoteExpiredRequiresRefresh && (
+                        <button
+                          type="button"
+                          disabled={isCreatingAttempt}
+                          onClick={() =>
+                            handleSelectBankTransfer(
+                              selectedBankAccountId || undefined,
+                              selectedSubMethod || undefined,
+                              true
+                            )
+                          }
+                          className="w-full py-2 px-3 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 border border-amber-500/40 text-amber-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Refresh FX Quote &amp; Generate New Payment Attempt</span>
+                        </button>
+                      )}
+                    </div>
                   ) : null}
                 </div>
               );

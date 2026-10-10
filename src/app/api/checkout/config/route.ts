@@ -34,17 +34,42 @@ export async function GET(req?: Request): Promise<NextResponse> {
       | "SUBSCRIPTION_PURCHASE"
       | "WALLET_TOP_UP";
     const currencyParam = searchParams.get("currency")?.trim().toUpperCase() || undefined;
-    const baseCurrency = currencyParam || "USD";
+    let baseCurrency = currencyParam || "USD";
     const amountMinorParam = Number(searchParams.get("amountMinor") || 0);
     const courseId = searchParams.get("courseId") || undefined;
     const tierId = searchParams.get("tierId") || undefined;
     const offerId = searchParams.get("offerId") || undefined;
+    const orderId = searchParams.get("orderId") || undefined;
 
     let manualPricePKRMinor: number | null = null;
     let manualPriceINRMinor: number | null = null;
     let resolvedAmountMinor = amountMinorParam > 0 ? Math.round(amountMinorParam) : 1000;
 
-    if (courseId) {
+    if (orderId) {
+      const existingOrder = await prisma.order
+        .findFirst({
+          where: { OR: [{ id: orderId }, { orderNumber: orderId }] },
+          select: {
+            amountMinor: true,
+            currency: true,
+            course: { select: { priceMinor: true, pricePKRMinor: true, priceINRMinor: true } },
+            tier: { select: { priceMinor: true, pricePKRMinor: true, priceINRMinor: true } },
+          },
+        })
+        .catch(() => null);
+      if (existingOrder) {
+        if (!amountMinorParam && existingOrder.amountMinor > 0) {
+          resolvedAmountMinor = existingOrder.amountMinor;
+        }
+        if (!currencyParam && existingOrder.currency) {
+          baseCurrency = existingOrder.currency.toUpperCase();
+        }
+        manualPricePKRMinor =
+          existingOrder.course?.pricePKRMinor ?? existingOrder.tier?.pricePKRMinor ?? null;
+        manualPriceINRMinor =
+          existingOrder.course?.priceINRMinor ?? existingOrder.tier?.priceINRMinor ?? null;
+      }
+    } else if (courseId) {
       const course = await prisma.course
         .findFirst({
           where: { OR: [{ id: courseId }, { slug: courseId }] },
@@ -58,8 +83,8 @@ export async function GET(req?: Request): Promise<NextResponse> {
       }
     } else if (tierId) {
       const tier = await prisma.membershipTier
-        .findUnique({
-          where: { id: tierId },
+        .findFirst({
+          where: { OR: [{ id: tierId }, { slug: tierId }] },
           select: { priceMinor: true, pricePKRMinor: true, priceINRMinor: true },
         })
         .catch(() => null);
@@ -70,7 +95,7 @@ export async function GET(req?: Request): Promise<NextResponse> {
       }
     }
 
-    const [evalRes, legacyBankOp, siteSettings] = await Promise.all([
+    const [evalRes, siteSettings] = await Promise.all([
       evaluatePaymentMethodsCatalog({
         purpose,
         baseCurrency,
@@ -79,7 +104,6 @@ export async function GET(req?: Request): Promise<NextResponse> {
         manualPriceINRMinor,
         productId: courseId || tierId || offerId || null,
       }),
-      isBankTransferOperational(currencyParam),
       prisma.siteSetting.findUnique({
         where: { id: "default" },
         select: {
@@ -142,9 +166,7 @@ export async function GET(req?: Request): Promise<NextResponse> {
         ? sanitizedSettlementBankAccounts
         : [];
 
-    const isBankOp =
-      sanitizedSettlementBankAccounts.length > 0 ||
-      (evalRes.bankConfig.bankAccounts?.filter((a) => !a.isArchived).length === 0 && legacyBankOp);
+    const isBankOp = sanitizedSettlementBankAccounts.length > 0;
 
     const availableMethods: string[] = [];
     if (isCardOp) availableMethods.push("CARD");

@@ -847,6 +847,506 @@ async function runTests() {
       expiredUploadRes.status === 409 && expiredUploadJson.code === "FX_QUOTE_EXPIRED",
       "Expired cross-currency FX quote rejects late initial receipt upload with 409 FX_QUOTE_EXPIRED"
     );
+
+    // =========================================================================
+    // SECTION 7: PR #9 HARDENING — NO FALLBACK FX RATES, QUOTE PARITY, STRICT
+    //            SUBMETHODS, KILL-SWITCH & QUOTE EXPIRY / RE-QUOTE PROTECTION
+    // =========================================================================
+    console.log("\n--- Section 7: PR #9 Hardening — FX Fail-Closed, Parity, SubMethods & Re-Quote Safety ---");
+
+    // 7.1 Missing FX Configuration: Remove configured FX rates and verify zero fallback rates
+    await updateFxPricingConfig({
+      pricingMode: "MANUAL",
+      fxRatePKR: null,
+      fxRateINR: null,
+      fxProvider: "ADMIN_CONFIGURED_RATE",
+      fxRoundingMode: "WHOLE_MAJOR",
+      fxMaxAgeMinutes: 10080,
+      fxRatesUpdatedAt: new Date(),
+    });
+
+    const missingFxTopupCfgRes = await getCheckoutConfig(
+      new Request("http://localhost:3000/api/checkout/config?purpose=WALLET_TOP_UP&currency=USD&amountMinor=2000")
+    );
+    const missingFxTopupCfg = await missingFxTopupCfgRes.json();
+    const missingFxPkrMethod = (missingFxTopupCfg.methodCatalog || []).find(
+      (m: any) => m.key === "BANK_TRANSFER_PKR"
+    );
+    const missingFxInrMethod = (missingFxTopupCfg.methodCatalog || []).find(
+      (m: any) => m.key === "BANK_TRANSFER_INR"
+    );
+    assert(
+      missingFxPkrMethod?.effectiveStatus === "CURRENTLY_UNAVAILABLE" &&
+        missingFxPkrMethod?.available === false &&
+        missingFxPkrMethod?.isSelectable === false &&
+        missingFxPkrMethod?.readinessCode === "FX_RATE_MISSING" &&
+        missingFxPkrMethod?.settlementQuote === null &&
+        missingFxInrMethod?.effectiveStatus === "CURRENTLY_UNAVAILABLE" &&
+        missingFxInrMethod?.readinessCode === "FX_RATE_MISSING",
+      "Missing FX rate marks cross-currency methods CURRENTLY_UNAVAILABLE (FX_RATE_MISSING) and never substitutes fallback rates"
+    );
+
+    // Create a USD top-up order while FX is temporarily valid, then remove FX and verify create-attempt rejects with FX_RATE_MISSING
+    await updateFxPricingConfig({
+      fxRatePKR: 280.0,
+      fxRatesUpdatedAt: new Date(),
+    });
+    const fxTestOrderRes = await createOrderRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-order", {
+        method: "POST",
+        body: JSON.stringify({
+          purpose: "WALLET_TOP_UP",
+          amountMinor: 2500,
+        }),
+      })
+    );
+    const fxTestOrderJson = await fxTestOrderRes.json();
+    const fxTestOrderId = fxTestOrderJson.order.id;
+    createdOrderIds.push(fxTestOrderId);
+
+    await updateFxPricingConfig({
+      fxRatePKR: null,
+      fxRateINR: null,
+    });
+
+    const missingFxAttemptRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "BANK_TRANSFER_PKR",
+          bankAccountId: meezanId,
+        }),
+      })
+    );
+    const missingFxAttemptJson = await missingFxAttemptRes.json();
+    assert(
+      missingFxAttemptRes.status === 400 && missingFxAttemptJson.code === "FX_RATE_MISSING",
+      "POST /api/checkout/create-attempt rejects cross-currency payment with 400 FX_RATE_MISSING when no manual price or FX rate exists"
+    );
+
+    // 7.2 Manual Regional Price Parity Without FX Rate:
+    // Course has explicit manual regional price (pricePKRMinor = 450000, priceINRMinor = 150000).
+    // Even with fxRatePKR = null, course purchase must be AVAILABLE and lock the exact same manual regional amount (450000) in both config and create-attempt!
+    const parityStudentEmail = `student_parity_${runId}@edclipse.test`;
+    const parityStudent = await prisma.user.create({
+      data: {
+        email: parityStudentEmail,
+        name: "Parity Student",
+        passwordHash: "hash",
+        role: "STUDENT",
+        status: "ACTIVE",
+        pricingRegion: "GLOBAL",
+        walletCurrency: "USD",
+        walletBalanceMinor: 0,
+      },
+    });
+    const parityStudentToken = await signSessionToken({
+      userId: parityStudent.id,
+      email: parityStudent.email,
+      name: parityStudent.name,
+      role: "STUDENT",
+      status: "ACTIVE",
+    });
+    setActiveSessionCookie(parityStudentToken);
+
+    const parityCourseOrderRes = await createOrderRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-order", {
+        method: "POST",
+        body: JSON.stringify({
+          purpose: "COURSE_PURCHASE",
+          courseId,
+        }),
+      })
+    );
+    const parityCourseOrderJson = await parityCourseOrderRes.json();
+    const parityCourseOrderId = parityCourseOrderJson.order.id;
+    createdOrderIds.push(parityCourseOrderId);
+
+    const parityCfgRes = await getCheckoutConfig(
+      new Request(
+        `http://localhost:3000/api/checkout/config?purpose=COURSE_PURCHASE&orderId=${parityCourseOrderId}`
+      )
+    );
+    const parityCfgJson = await parityCfgRes.json();
+    const parityCfgPkr = (parityCfgJson.methodCatalog || []).find(
+      (m: any) => m.key === "BANK_TRANSFER_PKR"
+    );
+
+    const parityAttemptRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: parityCourseOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "BANK_TRANSFER_PKR",
+          bankAccountId: meezanId,
+        }),
+      })
+    );
+    const parityAttemptJson = await parityAttemptRes.json();
+    assert(
+      parityCfgPkr?.effectiveStatus === "AVAILABLE" &&
+        parityCfgPkr?.settlementQuote?.settlementAmountMinor === 450000 &&
+        parityCfgPkr?.settlementQuote?.fxRateSource === "MANUAL_REGIONAL_PRICE_PKR" &&
+        parityAttemptRes.status === 200 &&
+        parityAttemptJson.attempt?.settlementAmountMinor === 450000 &&
+        parityAttemptJson.attempt?.settlementQuote?.settlementAmountMinor === 450000 &&
+        parityAttemptJson.attempt?.settlementQuote?.fxRateSource === "MANUAL_REGIONAL_PRICE_PKR",
+      "Displayed checkout quote and created payment attempt use the exact same validated manual regional price (Rs 4,500.00 / 450000 minor) without requiring an FX rate"
+    );
+
+    // 7.3 Stale FX Rate Rejection (FX_RATE_STALE)
+    setActiveSessionCookie(usdStudentToken);
+    await updateFxPricingConfig({
+      pricingMode: "MANUAL",
+      fxRatePKR: 280.0,
+      fxRateINR: 84.0,
+      fxProvider: "ADMIN_CONFIGURED_RATE",
+      fxRoundingMode: "WHOLE_MAJOR",
+      fxMaxAgeMinutes: 60,
+      fxRatesUpdatedAt: new Date(Date.now() - 180 * 60 * 1000), // 3 hours old (> 60m max age)
+    });
+
+    const staleCfgRes = await getCheckoutConfig(
+      new Request("http://localhost:3000/api/checkout/config?purpose=WALLET_TOP_UP&currency=USD&amountMinor=2500")
+    );
+    const staleCfgJson = await staleCfgRes.json();
+    const stalePkrMethod = (staleCfgJson.methodCatalog || []).find(
+      (m: any) => m.key === "BANK_TRANSFER_PKR"
+    );
+    assert(
+      stalePkrMethod?.effectiveStatus === "CURRENTLY_UNAVAILABLE" &&
+        stalePkrMethod?.isSelectable === false &&
+        stalePkrMethod?.readinessCode === "FX_RATE_STALE",
+      "Stale FX rate marks cross-currency method CURRENTLY_UNAVAILABLE with FX_RATE_STALE"
+    );
+
+    const staleAttemptRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "BANK_TRANSFER_PKR",
+          bankAccountId: meezanId,
+        }),
+      })
+    );
+    const staleAttemptJson = await staleAttemptRes.json();
+    assert(
+      staleAttemptRes.status === 400 && staleAttemptJson.code === "FX_RATE_STALE",
+      "POST /api/checkout/create-attempt blocks payment creation with 400 FX_RATE_STALE when FX rate is expired"
+    );
+
+    // Restore fresh FX rates (280.0 PKR/USD, 84.0 INR/USD)
+    await updateFxPricingConfig({
+      pricingMode: "MANUAL",
+      fxRatePKR: 280.0,
+      fxRateINR: 84.0,
+      fxProvider: "ADMIN_CONFIGURED_RATE",
+      fxRoundingMode: "WHOLE_MAJOR",
+      fxMaxAgeMinutes: 10080,
+      fxRatesUpdatedAt: new Date(),
+    });
+
+    // 7.4 Strict subMethod Validation (unknown, mismatched parent, hidden, coming soon, account mismatch)
+    const unknownSubRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "UNKNOWN_PAYMENT_RAIL_XYZ",
+        }),
+      })
+    );
+    const unknownSubJson = await unknownSubRes.json();
+    assert(
+      unknownSubRes.status === 400 && unknownSubJson.code === "INVALID_SUB_METHOD",
+      "Rejects unknown subMethod identifier with 400 INVALID_SUB_METHOD"
+    );
+
+    const mismatchParentRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "CARD_SAFEPAY",
+        }),
+      })
+    );
+    const mismatchParentJson = await mismatchParentRes.json();
+    assert(
+      mismatchParentRes.status === 400 && mismatchParentJson.code === "SUB_METHOD_MISMATCH",
+      "Rejects non-BANK_TRANSFER subMethod on BANK_TRANSFER request with 400 SUB_METHOD_MISMATCH"
+    );
+
+    const hiddenSubRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "SADAPAY_PKR", // Set to HIDDEN in Section 5
+        }),
+      })
+    );
+    const hiddenSubJson = await hiddenSubRes.json();
+    assert(
+      hiddenSubRes.status === 400 && hiddenSubJson.code === "METHOD_HIDDEN",
+      "Rejects direct API request for HIDDEN subMethod (SADAPAY_PKR) with 400 METHOD_HIDDEN"
+    );
+
+    const comingSoonSubRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "EASYPAISA_PKR", // Unconfigured / non-available
+        }),
+      })
+    );
+    const comingSoonSubJson = await comingSoonSubRes.json();
+    assert(
+      comingSoonSubRes.status === 400 &&
+        ["NO_RECEIVING_ACCOUNT", "METHOD_COMING_SOON", "METHOD_CURRENTLY_UNAVAILABLE"].includes(
+          comingSoonSubJson.code
+        ),
+      "Rejects direct API request for unavailable EASYPAISA_PKR subMethod"
+    );
+
+    const mismatchAccountSubRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "BANK_TRANSFER_INR",
+          bankAccountId: meezanId, // Meezan is BANK_TRANSFER_PKR, not BANK_TRANSFER_INR!
+        }),
+      })
+    );
+    const mismatchAccountSubJson = await mismatchAccountSubRes.json();
+    assert(
+      mismatchAccountSubRes.status === 400 &&
+        mismatchAccountSubJson.code === "SUB_METHOD_ACCOUNT_MISMATCH",
+      "Rejects mismatched subMethod and bankAccountId pair with 400 SUB_METHOD_ACCOUNT_MISMATCH"
+    );
+
+    // 7.5 Global Kill Switch & Account-Level Restriction Enforcement
+    setActiveSessionCookie(adminToken);
+    await patchAdminBankAccount(
+      new NextRequest(`http://localhost:3000/api/admin/payments/bank-accounts/${inrBankId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isEnabled: false }),
+      }),
+      { params: Promise.resolve({ id: inrBankId }) }
+    );
+
+    setActiveSessionCookie(usdStudentToken);
+    const disabledAccRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "BANK_TRANSFER_INR",
+          bankAccountId: inrBankId,
+        }),
+      })
+    );
+    assert(
+      disabledAccRes.status === 400,
+      "Backend blocks payment attempt when target receiving bank account is disabled"
+    );
+
+    await updateBankTransferConfig({ bankTransferEnabled: false });
+    const killSwitchRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "BANK_TRANSFER_PKR",
+          bankAccountId: meezanId,
+        }),
+      })
+    );
+    const killSwitchJson = await killSwitchRes.json();
+    assert(
+      killSwitchRes.status === 400 && killSwitchJson.code === "BANK_TRANSFER_DISABLED",
+      "Global bank-transfer kill switch (bankTransferEnabled=false) blocks create-attempt with 400 BANK_TRANSFER_DISABLED"
+    );
+    await updateBankTransferConfig({ bankTransferEnabled: true });
+
+    // 7.6 Repeated Payment Attempts, Quote Expiry Protection & Explicit Safe Re-Quote Flow
+    // Step A: Create Attempt #1 on fxTestOrderId ($25.00 USD @ 280.0 PKR/USD = Rs 7,000.00 / 700,000 paisas)
+    const attempt1Res = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "BANK_TRANSFER_PKR",
+          bankAccountId: meezanId,
+        }),
+      })
+    );
+    const attempt1Json = await attempt1Res.json();
+    const attempt1Id = attempt1Json.attempt?.id;
+    assert(
+      attempt1Res.status === 200 &&
+        attempt1Json.attempt?.attemptNumber === 1 &&
+        attempt1Json.attempt?.settlementAmountMinor === 700000,
+      "Created Attempt #1 on $25.00 USD order with locked settlementAmountMinor = 700,000 PKR minor (@ 280.0)"
+    );
+
+    // Step B: Admin updates FX rate to 290.0 PKR/USD (which would be 725,000 paisas).
+    // Repeated call to create-attempt while Attempt #1 is still valid MUST return Attempt #1's locked 700,000 amount!
+    await updateFxPricingConfig({
+      fxRatePKR: 290.0,
+      fxRatesUpdatedAt: new Date(),
+    });
+
+    const repeatValidRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "BANK_TRANSFER_PKR",
+          bankAccountId: meezanId,
+        }),
+      })
+    );
+    const repeatValidJson = await repeatValidRes.json();
+    assert(
+      repeatValidRes.status === 200 &&
+        repeatValidJson.attempt?.id === attempt1Id &&
+        repeatValidJson.attempt?.attemptNumber === 1 &&
+        repeatValidJson.attempt?.settlementAmountMinor === 700000 &&
+        repeatValidJson.attempt?.settlementQuote?.settlementAmountMinor === 700000,
+      "Repeated create-attempt while quote is active returns Attempt #1's locked amount (700,000) without silently recomputing at new FX rate"
+    );
+
+    // Step C: Simulate Attempt #1 quote expiration. Calling create-attempt without refreshQuote: true MUST return 409 FX_QUOTE_EXPIRED
+    await prisma.paymentAttempt.update({
+      where: { id: attempt1Id },
+      data: { quoteExpiresAt: new Date(Date.now() - 10 * 60 * 1000) },
+    });
+
+    const expiredRepeatRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "BANK_TRANSFER_PKR",
+          bankAccountId: meezanId,
+        }),
+      })
+    );
+    const expiredRepeatJson = await expiredRepeatRes.json();
+    const dbAttempt1AfterExpiry = await prisma.paymentAttempt.findUnique({
+      where: { id: attempt1Id },
+    });
+    assert(
+      expiredRepeatRes.status === 409 &&
+        expiredRepeatJson.code === "FX_QUOTE_EXPIRED" &&
+        expiredRepeatJson.requiresRequote === true &&
+        dbAttempt1AfterExpiry?.status === "EXPIRED" &&
+        dbAttempt1AfterExpiry?.settlementAmountMinor === 700000 &&
+        Boolean(dbAttempt1AfterExpiry?.bankAccountSnapshot),
+      "Expired quote returns 409 FX_QUOTE_EXPIRED (never silently replaces amount) and preserves Attempt #1 snapshot & 700,000 amount"
+    );
+
+    // Calling create-attempt a second time after Attempt #1 is already EXPIRED without refreshQuote: true STILL returns 409 FX_QUOTE_EXPIRED
+    const expiredRepeat2Res = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "BANK_TRANSFER_PKR",
+          bankAccountId: meezanId,
+        }),
+      })
+    );
+    assert(
+      expiredRepeat2Res.status === 409,
+      "Subsequent create-attempt without refreshQuote: true continues to return 409 FX_QUOTE_EXPIRED"
+    );
+
+    // Step D: Explicit quote refresh (refreshQuote: true) creates Attempt #2 at the new rate (725,000) while preserving Attempt #1's historical snapshot
+    const refreshedAttemptRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "BANK_TRANSFER_PKR",
+          bankAccountId: meezanId,
+          refreshQuote: true,
+        }),
+      })
+    );
+    const refreshedAttemptJson = await refreshedAttemptRes.json();
+    const attempt2Id = refreshedAttemptJson.attempt?.id;
+    const dbAttempt1Preserved = await prisma.paymentAttempt.findUnique({
+      where: { id: attempt1Id },
+    });
+    assert(
+      refreshedAttemptRes.status === 200 &&
+        attempt2Id !== attempt1Id &&
+        refreshedAttemptJson.attempt?.attemptNumber === 2 &&
+        refreshedAttemptJson.attempt?.settlementAmountMinor === 725000 &&
+        dbAttempt1Preserved?.status === "EXPIRED" &&
+        dbAttempt1Preserved?.settlementAmountMinor === 700000 &&
+        Boolean(dbAttempt1Preserved?.bankAccountSnapshot),
+      "Explicit refreshQuote: true creates Attempt #2 at new FX rate (725,000) while preserving Attempt #1 historical snapshot (700,000)"
+    );
+
+    // Step E: Upload receipt on Attempt #2 (status -> UNDER_REVIEW) and verify re-quoting or switching method is blocked with 409 ATTEMPT_UNDER_REVIEW
+    const attempt2Form = new FormData();
+    attempt2Form.append("receipt", new File([pngBytes], "attempt2_receipt.png", { type: "image/png" }));
+    const attempt2UploadRes = await uploadReceiptRoute(
+      new NextRequest(`http://localhost:3000/api/orders/${fxTestOrderId}/receipt`, {
+        method: "POST",
+        body: attempt2Form,
+      }),
+      { params: Promise.resolve({ id: fxTestOrderId }) }
+    );
+    assert(attempt2UploadRes.status === 200, "Uploaded receipt for refreshed Attempt #2 (status -> UNDER_REVIEW)");
+
+    const underReviewRefreshRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: fxTestOrderId,
+          method: "BANK_TRANSFER",
+          subMethod: "BANK_TRANSFER_PKR",
+          bankAccountId: meezanId,
+          refreshQuote: true,
+        }),
+      })
+    );
+    const underReviewRefreshJson = await underReviewRefreshRes.json();
+    const dbAttempt2After = await prisma.paymentAttempt.findUnique({
+      where: { id: attempt2Id },
+    });
+    assert(
+      underReviewRefreshRes.status === 409 &&
+        underReviewRefreshJson.code === "ATTEMPT_UNDER_REVIEW" &&
+        dbAttempt2After?.status === "UNDER_REVIEW" &&
+        dbAttempt2After?.settlementAmountMinor === 725000,
+      "Attempt in UNDER_REVIEW blocks refreshQuote with 409 ATTEMPT_UNDER_REVIEW and preserves locked 725,000 payable amount"
+    );
+
+    await prisma.user.deleteMany({ where: { email: parityStudentEmail } });
   } finally {
     // Clean up test records
     try {
