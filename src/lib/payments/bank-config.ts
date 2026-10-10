@@ -24,7 +24,9 @@ export interface BankAccountRecord {
   bankName: string;
   accountTitle: string;
   accountNumber: string | null;
+  maskedAccountNumber: string | null;
   iban: string | null;
+  maskedIban: string | null;
   swiftCode: string | null;
   raastId: string | null;
   routingNumber: string | null;
@@ -34,15 +36,19 @@ export interface BankAccountRecord {
   currencyVerified: boolean;
   isEnabled: boolean;
   isDefault: boolean;
+  isDefaultForCurrency: boolean;
   isArchived: boolean;
   archivedAt?: Date | null;
   archivedByAdminId?: string | null;
   displayOrder: number;
   createdAt?: Date;
   updatedAt?: Date;
-  referencedAttemptsCount?: number;
+  referencedAttemptsCount: number;
+  canDelete: boolean;
   isLegacyFallback?: boolean;
 }
+
+export type BankAccountStatusFilter = "ALL" | "ENABLED" | "DISABLED" | "ARCHIVED";
 
 export interface CreateBankAccountInput {
   nickname?: string | null;
@@ -80,6 +86,7 @@ export interface UpdateBankAccountInput {
   isDefault?: boolean;
   displayOrder?: number;
   isArchived?: boolean;
+  action?: "ENABLE" | "DISABLE" | "SET_DEFAULT" | "ARCHIVE" | "RESTORE";
   adminId?: string | null;
 }
 
@@ -132,6 +139,27 @@ export interface StudentBankAccountOption {
   isDefault: boolean;
 }
 
+/**
+ * Masks sensitive bank account numbers and IBANs for safe card display.
+ */
+export function maskBankIdentifier(
+  value?: string | null,
+  options: { isIban?: boolean } = {}
+): string | null {
+  const trimmed = (value || "").trim();
+  if (!trimmed) {
+    return null;
+  }
+  const compact = trimmed.replace(/\s+/g, "");
+  if (options.isIban && compact.length > 8) {
+    return `${compact.slice(0, 4)} •••• ${compact.slice(-4)}`;
+  }
+  if (compact.length > 4) {
+    return `•••• ${compact.slice(-4)}`;
+  }
+  return "••••";
+}
+
 export function normalizeBankCurrency(currency?: string | null): SupportedBankCurrency {
   const upper = (currency || "").trim().toUpperCase();
   if (upper === "USD" || upper === "PKR" || upper === "INR") {
@@ -156,14 +184,44 @@ function hasValidDestinationIdentifier(acc: {
   );
 }
 
+const isNonPostgresTestMockError = (lockErr: any) =>
+  process.env.NODE_ENV === "test" &&
+  (String(lockErr?.message || "").includes("sqlite") ||
+    String(lockErr?.message || "").includes("SQLite") ||
+    String(lockErr?.message || "").includes("syntax error"));
+
+async function acquireCurrencyDefaultLock(tx: any, currency: SupportedBankCurrency) {
+  if (typeof tx.$queryRaw !== "function") return;
+  const lockKey = `bank_account_default_${currency}`;
+  try {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))::text as locked`;
+  } catch (lockErr: any) {
+    if (!isNonPostgresTestMockError(lockErr)) {
+      throw lockErr;
+    }
+  }
+}
+
 function formatBankAccountRecord(row: any, referencedCount?: number): BankAccountRecord {
+  const accountNumber = row.accountNumber || null;
+  const iban = row.iban || null;
+  const refCount =
+    typeof referencedCount === "number"
+      ? referencedCount
+      : typeof row._count?.paymentAttempts === "number"
+      ? row._count.paymentAttempts
+      : 0;
+  const isDefault = Boolean(row.isDefault) && !Boolean(row.isArchived);
+
   return {
     id: row.id,
     nickname: row.nickname || null,
     bankName: row.bankName,
     accountTitle: row.accountTitle,
-    accountNumber: row.accountNumber || null,
-    iban: row.iban || null,
+    accountNumber,
+    maskedAccountNumber: maskBankIdentifier(accountNumber),
+    iban,
+    maskedIban: maskBankIdentifier(iban, { isIban: true }),
     swiftCode: row.swiftCode || null,
     raastId: row.raastId || null,
     routingNumber: row.routingNumber || null,
@@ -171,31 +229,29 @@ function formatBankAccountRecord(row: any, referencedCount?: number): BankAccoun
     currency: (row.currency?.toUpperCase() as SupportedBankCurrency) || "PKR",
     instructions: row.instructions || null,
     currencyVerified: Boolean(row.currencyVerified),
-    isEnabled: Boolean(row.isEnabled),
-    isDefault: Boolean(row.isDefault),
+    isEnabled: Boolean(row.isEnabled) && !Boolean(row.isArchived),
+    isDefault,
+    isDefaultForCurrency: isDefault,
     isArchived: Boolean(row.isArchived),
     archivedAt: row.archivedAt || null,
     archivedByAdminId: row.archivedByAdminId || null,
     displayOrder: typeof row.displayOrder === "number" ? row.displayOrder : 0,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-    referencedAttemptsCount:
-      typeof referencedCount === "number"
-        ? referencedCount
-        : typeof row._count?.paymentAttempts === "number"
-        ? row._count.paymentAttempts
-        : undefined,
+    referencedAttemptsCount: refCount,
+    canDelete: refCount === 0,
   };
 }
 
 /**
- * Lists bank accounts from the database.
+ * Lists bank accounts from the database with optional currency and status filters.
  */
 export async function listBankAccounts(
   options: {
     includeArchived?: boolean;
     currency?: string;
     onlyEnabled?: boolean;
+    status?: BankAccountStatusFilter | string;
   } = {},
   dbClient: any = prisma
 ): Promise<BankAccountRecord[]> {
@@ -204,14 +260,27 @@ export async function listBankAccounts(
   }
 
   const where: any = {};
-  if (!options.includeArchived) {
+  const normalizedStatus = (options.status || "").trim().toUpperCase();
+
+  if (normalizedStatus === "ENABLED") {
     where.isArchived = false;
-  }
-  if (options.currency) {
-    where.currency = normalizeBankCurrency(options.currency);
-  }
-  if (options.onlyEnabled) {
     where.isEnabled = true;
+  } else if (normalizedStatus === "DISABLED") {
+    where.isArchived = false;
+    where.isEnabled = false;
+  } else if (normalizedStatus === "ARCHIVED") {
+    where.isArchived = true;
+  } else {
+    if (!options.includeArchived) {
+      where.isArchived = false;
+    }
+    if (options.onlyEnabled) {
+      where.isEnabled = true;
+    }
+  }
+
+  if (options.currency && options.currency.trim().toUpperCase() !== "ALL") {
+    where.currency = normalizeBankCurrency(options.currency);
   }
 
   const rows = await dbClient.bankAccount.findMany({
@@ -309,14 +378,19 @@ export async function getEligibleBankAccountsForCurrency(
     return [];
   }
 
+  const legacyAccountNumber = settings.bankAccountNumber?.trim() || null;
+  const legacyIban = settings.bankIban?.trim() || null;
+
   return [
     {
       id: "legacy-default",
       nickname: settings.bankName?.trim() || "Primary Bank Account",
       bankName: settings.bankName.trim(),
       accountTitle: settings.bankAccountTitle.trim(),
-      accountNumber: settings.bankAccountNumber?.trim() || null,
-      iban: settings.bankIban?.trim() || null,
+      accountNumber: legacyAccountNumber,
+      maskedAccountNumber: maskBankIdentifier(legacyAccountNumber),
+      iban: legacyIban,
+      maskedIban: maskBankIdentifier(legacyIban, { isIban: true }),
       swiftCode: settings.bankSwiftCode?.trim() || null,
       raastId: settings.bankRaastId?.trim() || null,
       routingNumber: null,
@@ -326,8 +400,11 @@ export async function getEligibleBankAccountsForCurrency(
       currencyVerified: true,
       isEnabled: true,
       isDefault: true,
+      isDefaultForCurrency: true,
       isArchived: false,
       displayOrder: 0,
+      referencedAttemptsCount: 0,
+      canDelete: false,
       isLegacyFallback: true,
     },
   ];
@@ -375,8 +452,9 @@ export async function createBankAccount(
 
   const runCreate = async (tx: any) => {
     if (isDefault) {
+      await acquireCurrencyDefaultLock(tx, currency);
       await tx.bankAccount.updateMany({
-        where: { currency, isArchived: false, isDefault: true },
+        where: { currency, isDefault: true },
         data: { isDefault: false },
       });
     }
@@ -430,7 +508,8 @@ export async function createBankAccount(
 
 /**
  * Updates an existing BankAccount record.
- * Enforces currency verification before enabling and preserves historical attempt snapshots.
+ * Enforces currency verification before enabling, atomic per-currency default selection,
+ * safe restore without automatic activation, and preserves historical attempt snapshots.
  */
 export async function updateBankAccount(
   id: string,
@@ -448,15 +527,34 @@ export async function updateBankAccount(
     throw new Error(`BANK_ACCOUNT_NOT_FOUND: Bank account "${id}" was not found.`);
   }
 
+  // Normalize explicit action shorthands if supplied
+  const normalizedAction = input.action ? String(input.action).trim().toUpperCase() : undefined;
+  const resolvedInput: UpdateBankAccountInput = { ...input };
+  if (normalizedAction === "ENABLE") {
+    resolvedInput.isEnabled = true;
+  } else if (normalizedAction === "DISABLE") {
+    resolvedInput.isEnabled = false;
+  } else if (normalizedAction === "SET_DEFAULT") {
+    resolvedInput.isDefault = true;
+  } else if (normalizedAction === "ARCHIVE") {
+    resolvedInput.isArchived = true;
+    resolvedInput.isEnabled = false;
+    resolvedInput.isDefault = false;
+  } else if (normalizedAction === "RESTORE") {
+    resolvedInput.isArchived = false;
+    resolvedInput.isEnabled = false;
+    resolvedInput.isDefault = false;
+  }
+
   const nextCurrency =
-    input.currency !== undefined
-      ? normalizeBankCurrency(input.currency)
+    resolvedInput.currency !== undefined
+      ? normalizeBankCurrency(resolvedInput.currency)
       : normalizeBankCurrency(existing.currency);
 
   const nextBankName =
-    input.bankName !== undefined ? input.bankName.trim() : existing.bankName;
+    resolvedInput.bankName !== undefined ? resolvedInput.bankName.trim() : existing.bankName;
   const nextAccountTitle =
-    input.accountTitle !== undefined ? input.accountTitle.trim() : existing.accountTitle;
+    resolvedInput.accountTitle !== undefined ? resolvedInput.accountTitle.trim() : existing.accountTitle;
 
   if (!nextBankName) {
     throw new Error("BANK_ACCOUNT_VALIDATION_FAILED: Bank / institution name cannot be empty.");
@@ -466,21 +564,21 @@ export async function updateBankAccount(
   }
 
   const nextAccountNumber =
-    input.accountNumber !== undefined ? input.accountNumber?.trim() || null : existing.accountNumber;
+    resolvedInput.accountNumber !== undefined ? resolvedInput.accountNumber?.trim() || null : existing.accountNumber;
   const nextIban =
-    input.iban !== undefined ? input.iban?.trim() || null : existing.iban;
+    resolvedInput.iban !== undefined ? resolvedInput.iban?.trim() || null : existing.iban;
   const nextSwiftCode =
-    input.swiftCode !== undefined ? input.swiftCode?.trim() || null : existing.swiftCode;
+    resolvedInput.swiftCode !== undefined ? resolvedInput.swiftCode?.trim() || null : existing.swiftCode;
   const nextRaastId =
-    input.raastId !== undefined ? input.raastId?.trim() || null : existing.raastId;
+    resolvedInput.raastId !== undefined ? resolvedInput.raastId?.trim() || null : existing.raastId;
   const nextRoutingNumber =
-    input.routingNumber !== undefined ? input.routingNumber?.trim() || null : existing.routingNumber;
+    resolvedInput.routingNumber !== undefined ? resolvedInput.routingNumber?.trim() || null : existing.routingNumber;
   const nextLocalMethod =
-    input.localMethod !== undefined ? input.localMethod?.trim() || null : existing.localMethod;
+    resolvedInput.localMethod !== undefined ? resolvedInput.localMethod?.trim() || null : existing.localMethod;
   const nextNickname =
-    input.nickname !== undefined ? input.nickname?.trim() || null : existing.nickname;
+    resolvedInput.nickname !== undefined ? resolvedInput.nickname?.trim() || null : existing.nickname;
   const nextInstructions =
-    input.instructions !== undefined ? input.instructions?.trim() || null : existing.instructions;
+    resolvedInput.instructions !== undefined ? resolvedInput.instructions?.trim() || null : existing.instructions;
 
   if (
     !hasValidDestinationIdentifier({
@@ -498,17 +596,38 @@ export async function updateBankAccount(
   // If currency changed, require explicit currencyVerified confirmation unless provided
   const currencyChanged = nextCurrency !== existing.currency;
   const nextCurrencyVerified =
-    input.currencyVerified !== undefined
-      ? Boolean(input.currencyVerified)
+    resolvedInput.currencyVerified !== undefined
+      ? Boolean(resolvedInput.currencyVerified)
       : currencyChanged
       ? false
       : Boolean(existing.currencyVerified);
 
   const nextIsArchived =
-    input.isArchived !== undefined ? Boolean(input.isArchived) : Boolean(existing.isArchived);
+    resolvedInput.isArchived !== undefined ? Boolean(resolvedInput.isArchived) : Boolean(existing.isArchived);
+
+  const isRestoringFromArchive = Boolean(existing.isArchived) && !nextIsArchived;
+  const isArchivingNow = !Boolean(existing.isArchived) && nextIsArchived;
+
+  // Reject attempts to enable or set default on an account that remains archived
+  if (nextIsArchived && !isArchivingNow) {
+    if (resolvedInput.isEnabled === true) {
+      throw new Error(
+        "BANK_ACCOUNT_ARCHIVED_ERROR: Cannot enable an archived bank account. Restore the account first."
+      );
+    }
+    if (resolvedInput.isDefault === true) {
+      throw new Error(
+        "BANK_ACCOUNT_ARCHIVED_ERROR: Cannot set an archived bank account as default. Restore the account first."
+      );
+    }
+  }
 
   let nextIsEnabled =
-    input.isEnabled !== undefined ? Boolean(input.isEnabled) : Boolean(existing.isEnabled);
+    isRestoringFromArchive
+      ? false // Restored accounts never auto-activate; must be explicitly enabled after restore
+      : resolvedInput.isEnabled !== undefined
+      ? Boolean(resolvedInput.isEnabled)
+      : Boolean(existing.isEnabled);
 
   if (nextIsArchived) {
     nextIsEnabled = false;
@@ -520,18 +639,31 @@ export async function updateBankAccount(
     );
   }
 
-  const nextIsDefault = nextIsArchived
-    ? false
-    : input.isDefault !== undefined
-    ? Boolean(input.isDefault)
-    : Boolean(existing.isDefault);
+  const nextIsDefault =
+    nextIsArchived || isRestoringFromArchive
+      ? false
+      : resolvedInput.isDefault !== undefined
+      ? Boolean(resolvedInput.isDefault)
+      : Boolean(existing.isDefault);
 
   const runUpdate = async (tx: any) => {
+    // Acquire deterministic currency-level advisory lock(s) before mutating default state or currency
+    if (nextIsDefault || existing.isDefault || currencyChanged) {
+      const currenciesToLock = Array.from(
+        new Set<SupportedBankCurrency>([
+          normalizeBankCurrency(existing.currency),
+          nextCurrency,
+        ])
+      ).sort();
+      for (const curr of currenciesToLock) {
+        await acquireCurrencyDefaultLock(tx, curr);
+      }
+    }
+
     if (nextIsDefault) {
       await tx.bankAccount.updateMany({
         where: {
           currency: nextCurrency,
-          isArchived: false,
           isDefault: true,
           id: { not: id },
         },
@@ -557,20 +689,32 @@ export async function updateBankAccount(
         isEnabled: nextIsEnabled,
         isDefault: nextIsDefault,
         isArchived: nextIsArchived,
-        archivedAt: nextIsArchived && !existing.isArchived ? new Date() : nextIsArchived ? existing.archivedAt : null,
-        archivedByAdminId: nextIsArchived && !existing.isArchived ? input.adminId || null : nextIsArchived ? existing.archivedByAdminId : null,
+        archivedAt: isArchivingNow ? new Date() : nextIsArchived ? existing.archivedAt : null,
+        archivedByAdminId: isArchivingNow
+          ? resolvedInput.adminId || null
+          : nextIsArchived
+          ? existing.archivedByAdminId
+          : null,
         displayOrder:
-          typeof input.displayOrder === "number" ? input.displayOrder : existing.displayOrder,
-        updatedByAdminId: input.adminId || null,
+          typeof resolvedInput.displayOrder === "number"
+            ? resolvedInput.displayOrder
+            : existing.displayOrder,
+        updatedByAdminId: resolvedInput.adminId || null,
       },
       include: {
         _count: { select: { paymentAttempts: true } },
       },
     });
 
+    const auditAction = isArchivingNow
+      ? "BANK_ACCOUNT_ARCHIVED"
+      : isRestoringFromArchive
+      ? "BANK_ACCOUNT_RESTORED"
+      : "BANK_ACCOUNT_UPDATED";
+
     await createAuditLog({
-      action: nextIsArchived && !existing.isArchived ? "BANK_ACCOUNT_ARCHIVED" : "BANK_ACCOUNT_UPDATED",
-      adminId: input.adminId || null,
+      action: auditAction,
+      adminId: resolvedInput.adminId || null,
       client: tx,
       metadata: {
         bankAccountId: updated.id,
@@ -594,62 +738,91 @@ export async function updateBankAccount(
 }
 
 /**
- * Safely archives or deletes a BankAccount.
- * If the account is referenced by any PaymentAttempt, hard deletion is strictly blocked
- * and only safe archiving is permitted.
+ * Safely archives or permanently deletes a BankAccount.
+ * If the account is referenced by any PaymentAttempt (via foreign key or snapshot),
+ * permanent deletion is strictly blocked (HTTP 409) and only safe archiving is permitted.
  */
 export async function archiveOrDeleteBankAccount(
   id: string,
   options: { permanent?: boolean; adminId?: string | null } = {},
   dbClient: any = prisma
 ): Promise<{ action: "ARCHIVED" | "DELETED"; account?: BankAccountRecord }> {
-  const existing = await dbClient.bankAccount.findUnique({
-    where: { id },
-    include: {
-      _count: { select: { paymentAttempts: true } },
-    },
-  });
-
-  if (!existing) {
-    throw new Error(`BANK_ACCOUNT_NOT_FOUND: Bank account "${id}" was not found.`);
+  if (!options.permanent) {
+    const archived = await updateBankAccount(
+      id,
+      {
+        isArchived: true,
+        isEnabled: false,
+        isDefault: false,
+        adminId: options.adminId,
+      },
+      dbClient
+    );
+    return { action: "ARCHIVED", account: archived };
   }
 
-  const refCount = existing._count?.paymentAttempts || 0;
+  const runPermanentDelete = async (tx: any) => {
+    if (typeof tx.$queryRaw === "function") {
+      try {
+        await tx.$queryRaw`SELECT id FROM "BankAccount" WHERE id = ${id} FOR UPDATE`;
+      } catch (lockErr: any) {
+        if (!isNonPostgresTestMockError(lockErr)) {
+          throw lockErr;
+        }
+      }
+    }
 
-  if (options.permanent) {
+    const existing = await tx.bankAccount.findUnique({
+      where: { id },
+      include: {
+        _count: { select: { paymentAttempts: true } },
+      },
+    });
+
+    if (!existing) {
+      throw new Error(`BANK_ACCOUNT_NOT_FOUND: Bank account "${id}" was not found.`);
+    }
+
+    let snapshotRefCount = 0;
+    if (tx.paymentAttempt && typeof tx.paymentAttempt.count === "function") {
+      snapshotRefCount = await tx.paymentAttempt.count({
+        where: {
+          OR: [
+            { bankAccountId: id },
+            { bankAccountSnapshot: { contains: id } },
+          ],
+        },
+      });
+    }
+
+    const refCount = Math.max(existing._count?.paymentAttempts || 0, snapshotRefCount);
+
     if (refCount > 0) {
       throw new Error(
         `BANK_ACCOUNT_REFERENCED: Cannot permanently delete bank account "${existing.bankName}" because it is referenced by ${refCount} payment attempt(s). Archive or disable it instead.`
       );
     }
 
-    await dbClient.bankAccount.delete({ where: { id } });
+    await tx.bankAccount.delete({ where: { id } });
     await createAuditLog({
       action: "BANK_ACCOUNT_DELETED",
       adminId: options.adminId || null,
-      client: dbClient,
+      client: tx,
       metadata: {
         bankAccountId: id,
         bankName: existing.bankName,
+        nickname: existing.nickname,
         currency: existing.currency,
       },
     });
 
-    return { action: "DELETED" };
+    return { action: "DELETED" as const };
+  };
+
+  if (typeof dbClient.$transaction === "function") {
+    return await dbClient.$transaction(runPermanentDelete);
   }
-
-  const archived = await updateBankAccount(
-    id,
-    {
-      isArchived: true,
-      isEnabled: false,
-      isDefault: false,
-      adminId: options.adminId,
-    },
-    dbClient
-  );
-
-  return { action: "ARCHIVED", account: archived };
+  return await runPermanentDelete(dbClient);
 }
 
 /**
@@ -835,13 +1008,17 @@ export async function getStudentBankInstructions(
           fallbackCurr = normalizeBankCurrency(settings.bankCurrency);
         } catch {}
       }
+      const legacyAccNum = settings.bankAccountNumber?.trim() || null;
+      const legacyIban = settings.bankIban?.trim() || null;
       chosen = {
         id: "legacy-default",
         nickname: settings.bankName?.trim() || "Primary Bank Account",
         bankName: settings.bankName.trim(),
         accountTitle: settings.bankAccountTitle.trim(),
-        accountNumber: settings.bankAccountNumber?.trim() || null,
-        iban: settings.bankIban?.trim() || null,
+        accountNumber: legacyAccNum,
+        maskedAccountNumber: maskBankIdentifier(legacyAccNum),
+        iban: legacyIban,
+        maskedIban: maskBankIdentifier(legacyIban, { isIban: true }),
         swiftCode: settings.bankSwiftCode?.trim() || null,
         raastId: settings.bankRaastId?.trim() || null,
         routingNumber: null,
@@ -851,8 +1028,11 @@ export async function getStudentBankInstructions(
         currencyVerified: Boolean(settings.bankCurrencyVerified),
         isEnabled: true,
         isDefault: true,
+        isDefaultForCurrency: true,
         isArchived: false,
         displayOrder: 0,
+        referencedAttemptsCount: 0,
+        canDelete: false,
         isLegacyFallback: true,
       };
     }
