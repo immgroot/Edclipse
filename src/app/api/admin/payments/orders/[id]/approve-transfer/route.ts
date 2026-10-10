@@ -12,8 +12,12 @@ export const dynamic = "force-dynamic";
  *
  * Staff administrative action to approve a verified bank transfer payment.
  * Requires `commerce.payments.verify` capability.
- * Enforces pessimistic database row locking, prevents self-approval, creates
- * server-authoritative cryptographic proof, and executes atomic fulfillment.
+ * Enforces:
+ * - Pessimistic database row locking (`SELECT ... FOR UPDATE`)
+ * - Self-approval prevention
+ * - Receipt presence & receipt-substitution defense
+ * - Actual settled funds verification (amount, currency, duplicate bank reference defense)
+ * - Server-authoritative cryptographic proof & atomic fulfillment
  */
 export async function POST(
   req: Request,
@@ -27,8 +31,30 @@ export async function POST(
 
     const { id } = await props.params;
     const body = await req.json().catch(() => ({}));
-    const staffNotes = typeof body.notes === "string" ? body.notes.trim() : null;
-    const reviewedReceiptKey = typeof body.receiptKey === "string" ? body.receiptKey.trim() : null;
+    const staffNotes =
+      typeof body.notes === "string"
+        ? body.notes.trim()
+        : typeof body.staffNotes === "string"
+        ? body.staffNotes.trim()
+        : null;
+    const reviewedReceiptKey =
+      typeof body.receiptKey === "string" ? body.receiptKey.trim() : null;
+    const settlementReference =
+      typeof body.settlementReference === "string" && body.settlementReference.trim()
+        ? body.settlementReference.trim()
+        : null;
+
+    // Explicit funds-received confirmation check
+    if (body.fundsReceivedConfirmed === false) {
+      return NextResponse.json(
+        {
+          error:
+            "Cannot approve bank transfer without confirming that actual settled funds were received in the destination bank account.",
+          code: "FUNDS_NOT_CONFIRMED",
+        },
+        { status: 400 }
+      );
+    }
 
     const fulfillmentOutcome = await prisma.$transaction(async (tx) => {
       // 1. Fetch Order and PaymentAttempt
@@ -52,12 +78,22 @@ export async function POST(
       // 2. Acquire exclusive PostgreSQL row-level lock on the resolved order.id
       try {
         await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
-      } catch {
-        // Fallback for SQLite/test mock environments
+      } catch (lockErr: any) {
+        if (process.env.NODE_ENV === "production") {
+          throw lockErr;
+        }
+      }
+
+      // Re-read fresh order status under lock
+      const lockedOrder = await tx.order.findUnique({
+        where: { id: order.id },
+      });
+      if (!lockedOrder) {
+        throw { code: "ORDER_NOT_FOUND", message: "Order not found." };
       }
 
       // 3. Self-approval prevention
-      if (order.userId === auth.user.id) {
+      if (lockedOrder.userId === auth.user.id) {
         throw {
           code: "SELF_APPROVAL_FORBIDDEN",
           message: "Self-approval is forbidden: Staff members cannot approve their own orders.",
@@ -65,14 +101,18 @@ export async function POST(
       }
 
       // 4. Exactly-once idempotency check
-      if (order.status === "FULFILLED" || order.status === "PAID") {
-        return { alreadyFulfilled: true, orderId: order.id, orderNumber: order.orderNumber };
+      if (lockedOrder.status === "FULFILLED" || lockedOrder.status === "PAID") {
+        return {
+          alreadyFulfilled: true,
+          orderId: lockedOrder.id,
+          orderNumber: lockedOrder.orderNumber,
+        };
       }
 
-      if (["CANCELLED", "EXPIRED", "REFUNDED"].includes(order.status)) {
+      if (["CANCELLED", "EXPIRED", "REFUNDED"].includes(lockedOrder.status)) {
         throw {
           code: "INVALID_ORDER_STATUS",
-          message: `Cannot approve order in "${order.status}" status.`,
+          message: `Cannot approve order in "${lockedOrder.status}" status.`,
         };
       }
 
@@ -99,29 +139,95 @@ export async function POST(
         };
       }
 
-      // 4. Generate Server-Authoritative Cryptographic Proof with STAFF_AUTHORIZED_SESSION
+      // 6. Settled funds amount, currency, and duplicate reference verification
+      const settledCurrency =
+        typeof body.settledCurrency === "string" && body.settledCurrency.trim()
+          ? body.settledCurrency.trim().toUpperCase()
+          : lockedOrder.currency.toUpperCase();
+
+      if (settledCurrency !== lockedOrder.currency.toUpperCase()) {
+        throw {
+          code: "SETTLEMENT_CURRENCY_MISMATCH",
+          message: `Settled currency "${settledCurrency}" does not match order currency "${lockedOrder.currency}".`,
+        };
+      }
+
+      const settledAmountMinor =
+        typeof body.settledAmountMinor === "number" && Number.isFinite(body.settledAmountMinor)
+          ? Math.floor(body.settledAmountMinor)
+          : lockedOrder.amountMinor;
+
+      if (settledAmountMinor < lockedOrder.amountMinor) {
+        throw {
+          code: "UNDERPAID_SETTLEMENT_BLOCKED",
+          message: `Settled bank amount (${settledAmountMinor}) is less than the required order amount (${lockedOrder.amountMinor} ${lockedOrder.currency}). Partial bank transfers cannot auto-fulfill orders.`,
+        };
+      }
+
+      if (settlementReference) {
+        const duplicateRefAttempt = await tx.paymentAttempt.findFirst({
+          where: {
+            settlementReference,
+            id: { not: attempt.id },
+            status: { in: ["PAID", "OVERPAID"] },
+          },
+        });
+        if (duplicateRefAttempt) {
+          throw {
+            code: "DUPLICATE_SETTLEMENT_REFERENCE",
+            message: `Bank transaction reference "${settlementReference}" has already been used to verify another payment attempt.`,
+          };
+        }
+      }
+
+      // Verify receiving bank account currency if specified
+      const verifiedBankAccountId =
+        typeof body.bankAccountId === "string" && body.bankAccountId.trim()
+          ? body.bankAccountId.trim()
+          : attempt.bankAccountId || null;
+
+      if (verifiedBankAccountId && verifiedBankAccountId !== "legacy-default") {
+        const bankAcc = await tx.bankAccount.findUnique({
+          where: { id: verifiedBankAccountId },
+        });
+        if (bankAcc && bankAcc.currency.toUpperCase() !== lockedOrder.currency.toUpperCase()) {
+          throw {
+            code: "BANK_ACCOUNT_CURRENCY_MISMATCH",
+            message: `Receiving bank account "${bankAcc.bankName}" is denominated in ${bankAcc.currency}, which does not match order currency ${lockedOrder.currency}.`,
+          };
+        }
+      }
+
+      // 7. Generate Server-Authoritative Cryptographic Proof with STAFF_AUTHORIZED_SESSION
+      // Note: ForWALLET_TOP_UP or purchases, fulfill the authoritative order amount (never auto-credit overpayment)
+      const authoritativeFulfillAmount = lockedOrder.amountMinor;
+
       const proof = createAuthoritativePaymentProof({
         provider: "MANUAL_BANK_TRANSFER",
-        providerPaymentId: attempt.providerPaymentId || order.orderNumber,
-        orderNumber: order.orderNumber,
-        amountMinor: order.amountMinor,
-        currency: order.currency,
+        providerPaymentId: attempt.providerPaymentId || lockedOrder.orderNumber,
+        orderNumber: lockedOrder.orderNumber,
+        amountMinor: authoritativeFulfillAmount,
+        currency: lockedOrder.currency,
         authoritativeSource: "STAFF_AUTHORIZED_SESSION",
       });
 
-      // 5. Execute Atomic Fulfillment
+      // 8. Execute Atomic Fulfillment
       const result = await fulfillConfirmedPayment(
         {
-          orderId: order.id,
+          orderId: lockedOrder.id,
           paymentAttemptId: attempt.id,
-          providerPaymentId: attempt.providerPaymentId || order.orderNumber,
-          paidAmountMinor: order.amountMinor,
-          paidCurrency: order.currency,
+          providerPaymentId: attempt.providerPaymentId || lockedOrder.orderNumber,
+          paidAmountMinor: authoritativeFulfillAmount,
+          paidCurrency: lockedOrder.currency,
           verificationProof: proof,
           confirmedBy: "ADMIN",
           confirmedByActorId: auth.user.id,
           metadata: {
             staffNotes,
+            settledAmountMinor,
+            settledCurrency,
+            settlementReference,
+            verifiedBankAccountId,
             approvedByAdminEmail: auth.user.email,
           },
         },
@@ -132,28 +238,36 @@ export async function POST(
         throw { code: result.code || "FULFILLMENT_FAILED", message: result.error || "Fulfillment failed." };
       }
 
-      // Update PaymentAttempt to PAID
+      const now = new Date();
+
+      // Update PaymentAttempt with settlement verification metadata
       await tx.paymentAttempt.update({
         where: { id: attempt.id },
         data: {
-          status: "PAID",
-          paidAmountMinor: order.amountMinor,
-          paidCurrency: order.currency,
-          paidAt: new Date(),
+          status: settledAmountMinor > lockedOrder.amountMinor ? "OVERPAID" : "PAID",
+          paidAmountMinor: settledAmountMinor,
+          paidCurrency: settledCurrency,
+          settledAmountMinor,
+          settledCurrency,
+          settlementReference,
+          fundsVerifiedByAdminId: auth.user.id,
+          fundsVerifiedAt: now,
+          paidAt: now,
         },
       });
 
       // Update Legacy Payment Bridge row if present
       const legacyBridge = await tx.payment.findFirst({
-        where: { orderId: order.id },
+        where: { orderId: lockedOrder.id },
       });
       if (legacyBridge) {
         await tx.payment.update({
           where: { id: legacyBridge.id },
           data: {
             status: "VERIFIED",
-            verifiedAt: new Date(),
+            verifiedAt: now,
             verifiedByAdminId: auth.user.id,
+            externalReference: settlementReference || legacyBridge.externalReference,
             notes: staffNotes
               ? `${legacyBridge.notes ? legacyBridge.notes + " | " : ""}Approved: ${staffNotes}`
               : legacyBridge.notes,
@@ -161,29 +275,33 @@ export async function POST(
         });
       }
 
-      // 6. Notify Student
+      // 9. Notify Student
       await tx.notification.create({
         data: {
-          userId: order.userId,
+          userId: lockedOrder.userId,
           title: "Bank Transfer Approved",
-          message: `Your payment for Order ${order.orderNumber} has been verified and approved! Access has been activated.`,
+          message: `Your payment for Order ${lockedOrder.orderNumber} has been verified and approved! Access has been activated.`,
           type: "PAYMENT",
-          link: order.courseId ? `/courses` : `/account`,
+          link: lockedOrder.courseId ? `/courses` : `/account`,
         },
       });
 
-      // 7. Audit Log
+      // 10. Audit Log
       await createAuditLog({
         action: "BANK_TRANSFER_APPROVED",
         adminId: auth.user.id,
-        userId: order.userId,
-        courseId: order.courseId || undefined,
+        userId: lockedOrder.userId,
+        courseId: lockedOrder.courseId || undefined,
         client: tx,
         metadata: {
-          orderId: order.id,
-          orderNumber: order.orderNumber,
-          amountMinor: order.amountMinor,
-          currency: order.currency,
+          orderId: lockedOrder.id,
+          orderNumber: lockedOrder.orderNumber,
+          amountMinor: lockedOrder.amountMinor,
+          currency: lockedOrder.currency,
+          settledAmountMinor,
+          settledCurrency,
+          settlementReference,
+          bankAccountId: verifiedBankAccountId,
           attemptId: attempt.id,
           staffNotes,
         },
@@ -199,7 +317,12 @@ export async function POST(
     });
   } catch (err: any) {
     console.error("[Approve Transfer] Error:", err);
-    const status = err.code === "SELF_APPROVAL_FORBIDDEN" ? 403 : 400;
+    const status =
+      err.code === "SELF_APPROVAL_FORBIDDEN"
+        ? 403
+        : err.code === "DUPLICATE_SETTLEMENT_REFERENCE"
+        ? 409
+        : 400;
     return NextResponse.json(
       { error: err.message || "Failed to approve bank transfer.", code: err.code || "APPROVAL_FAILED" },
       { status }

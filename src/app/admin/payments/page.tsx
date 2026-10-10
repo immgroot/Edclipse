@@ -148,12 +148,43 @@ export default function AdminPaymentsPage() {
   const [ticketInstructions, setTicketInstructions] = useState("");
   const [discordSupportUrl, setDiscordSupportUrl] = useState("");
 
+  // Payments 5.2: Multi-Currency Bank Accounts State
+  const [bankAccountsList, setBankAccountsList] = useState<any[]>([]);
+  const [isBankAccountModalOpen, setIsBankAccountModalOpen] = useState(false);
+  const [editingBankAccount, setEditingBankAccount] = useState<any | null>(null);
+  const [bankAccNickname, setBankAccNickname] = useState("");
+  const [bankAccInstitution, setBankAccInstitution] = useState("");
+  const [bankAccPayeeTitle, setBankAccPayeeTitle] = useState("");
+  const [bankAccNumField, setBankAccNumField] = useState("");
+  const [bankAccIbanField, setBankAccIbanField] = useState("");
+  const [bankAccSwiftField, setBankAccSwiftField] = useState("");
+  const [bankAccRaastField, setBankAccRaastField] = useState("");
+  const [bankAccRoutingField, setBankAccRoutingField] = useState("");
+  const [bankAccLocalMethod, setBankAccLocalMethod] = useState("");
+  const [bankAccCurrency, setBankAccCurrency] = useState<"USD" | "PKR" | "INR">("PKR");
+  const [bankAccCustomInstructions, setBankAccCustomInstructions] = useState("");
+  const [bankAccCurrencyVerified, setBankAccCurrencyVerified] = useState(true);
+  const [bankAccIsDefault, setBankAccIsDefault] = useState(false);
+  const [bankAccIsEnabled, setBankAccIsEnabled] = useState(false);
+  const [isSavingBankAccount, setIsSavingBankAccount] = useState(false);
+  const [bankAccountModalError, setBankAccountModalError] = useState("");
+
+  // Payments 5.2: Pricing Mode & FX Conversion State
+  const [pricingMode, setPricingMode] = useState<"MANUAL" | "AUTO_FX">("MANUAL");
+  const [fxRatePKR, setFxRatePKR] = useState("278.50");
+  const [fxRateINR, setFxRateINR] = useState("84.00");
+  const [fxMaxAgeMinutes, setFxMaxAgeMinutes] = useState("1440");
+  const [fxRoundingMode, setFxRoundingMode] = useState<"NEAREST_UNIT" | "EXACT_MINOR" | "PSYCHOLOGICAL_99">("NEAREST_UNIT");
+  const [fxRatesUpdatedAt, setFxRatesUpdatedAt] = useState<string | null>(null);
+
   // Bank Transfer Queue State
   const [bankOrders, setBankOrders] = useState<any[]>([]);
   const [bankQueueCount, setBankQueueCount] = useState(0);
   const [previewReceiptModal, setPreviewReceiptModal] = useState<any | null>(null);
   const [approveTransferModal, setApproveTransferModal] = useState<any | null>(null);
   const [approveStaffNotes, setApproveStaffNotes] = useState("");
+  const [approveSettlementRef, setApproveSettlementRef] = useState("");
+  const [approveFundsConfirmed, setApproveFundsConfirmed] = useState(true);
   const [isApprovingTransfer, setIsApprovingTransfer] = useState(false);
   const [approveTransferError, setApproveTransferError] = useState("");
   const [rejectTransferModal, setRejectTransferModal] = useState<any | null>(null);
@@ -546,7 +577,7 @@ export default function AdminPaymentsPage() {
     try {
       setIsLoadingRails(true);
       setRailSaveError("");
-      const res = await fetch("/api/admin/payments/config");
+      const res = await fetch("/api/admin/payments/config", { cache: "no-store" });
       const data = await res.json();
       if (res.ok) {
         setRailConfig(data);
@@ -559,6 +590,25 @@ export default function AdminPaymentsPage() {
           setBankSwift(data.bankTransfer.bankSwiftCode || "");
           setBankRaast(data.bankTransfer.bankRaastId || "");
           setBankInstructions(data.bankTransfer.paymentInstructions || "");
+          if (Array.isArray(data.bankTransfer.bankAccounts)) {
+            setBankAccountsList(data.bankTransfer.bankAccounts);
+          }
+        }
+        if (data.pricing) {
+          setPricingMode(data.pricing.pricingMode === "AUTO_FX" ? "AUTO_FX" : "MANUAL");
+          if (typeof data.pricing.fxRatePKR === "number") {
+            setFxRatePKR(String(data.pricing.fxRatePKR));
+          }
+          if (typeof data.pricing.fxRateINR === "number") {
+            setFxRateINR(String(data.pricing.fxRateINR));
+          }
+          if (typeof data.pricing.fxMaxAgeMinutes === "number") {
+            setFxMaxAgeMinutes(String(data.pricing.fxMaxAgeMinutes));
+          }
+          if (data.pricing.fxRoundingMode) {
+            setFxRoundingMode(data.pricing.fxRoundingMode);
+          }
+          setFxRatesUpdatedAt(data.pricing.fxRatesUpdatedAt || null);
         }
         if (data.supportFallback) {
           setTicketInstructions(data.supportFallback.paymentTicketInstructions || "");
@@ -595,12 +645,17 @@ export default function AdminPaymentsPage() {
           paymentInstructions: bankInstructions,
           paymentTicketInstructions: ticketInstructions,
           discordSupportUrl,
+          pricingMode,
+          fxRatePKR: fxRatePKR ? Number(fxRatePKR) : null,
+          fxRateINR: fxRateINR ? Number(fxRateINR) : null,
+          fxMaxAgeMinutes: fxMaxAgeMinutes ? Number(fxMaxAgeMinutes) : 1440,
+          fxRoundingMode,
         }),
       });
 
       const data = await res.json();
       if (res.ok) {
-        setRailSaveSuccess("Payment rail configuration saved successfully!");
+        setRailSaveSuccess("Payment rail & pricing configuration saved successfully!");
         setTimeout(() => setRailSaveSuccess(""), 4000);
         loadRailConfig();
       } else {
@@ -610,6 +665,178 @@ export default function AdminPaymentsPage() {
       setRailSaveError("Network error saving configuration.");
     } finally {
       setIsSavingRails(false);
+    }
+  };
+
+  const openAddBankAccountModal = () => {
+    setEditingBankAccount(null);
+    setBankAccNickname("");
+    setBankAccInstitution("");
+    setBankAccPayeeTitle("");
+    setBankAccNumField("");
+    setBankAccIbanField("");
+    setBankAccSwiftField("");
+    setBankAccRaastField("");
+    setBankAccRoutingField("");
+    setBankAccLocalMethod("");
+    setBankAccCurrency("PKR");
+    setBankAccCustomInstructions("");
+    setBankAccCurrencyVerified(true);
+    setBankAccIsDefault(false);
+    setBankAccIsEnabled(false); // Disabled by default
+    setBankAccountModalError("");
+    setIsBankAccountModalOpen(true);
+  };
+
+  const openEditBankAccountModal = (acc: any) => {
+    setEditingBankAccount(acc);
+    setBankAccNickname(acc.nickname || "");
+    setBankAccInstitution(acc.bankName || "");
+    setBankAccPayeeTitle(acc.accountTitle || "");
+    setBankAccNumField(acc.accountNumber || "");
+    setBankAccIbanField(acc.iban || "");
+    setBankAccSwiftField(acc.swiftCode || "");
+    setBankAccRaastField(acc.raastId || "");
+    setBankAccRoutingField(acc.routingNumber || "");
+    setBankAccLocalMethod(acc.localMethod || "");
+    setBankAccCurrency(acc.currency || "PKR");
+    setBankAccCustomInstructions(acc.instructions || "");
+    setBankAccCurrencyVerified(Boolean(acc.currencyVerified));
+    setBankAccIsDefault(Boolean(acc.isDefault));
+    setBankAccIsEnabled(Boolean(acc.isEnabled));
+    setBankAccountModalError("");
+    setIsBankAccountModalOpen(true);
+  };
+
+  const handleSaveBankAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setIsSavingBankAccount(true);
+      setBankAccountModalError("");
+
+      const payload = {
+        nickname: bankAccNickname.trim() || null,
+        bankName: bankAccInstitution.trim(),
+        accountTitle: bankAccPayeeTitle.trim(),
+        accountNumber: bankAccNumField.trim() || null,
+        iban: bankAccIbanField.trim() || null,
+        swiftCode: bankAccSwiftField.trim() || null,
+        raastId: bankAccRaastField.trim() || null,
+        routingNumber: bankAccRoutingField.trim() || null,
+        localMethod: bankAccLocalMethod.trim() || null,
+        currency: bankAccCurrency,
+        instructions: bankAccCustomInstructions.trim() || null,
+        currencyVerified: bankAccCurrencyVerified,
+        isDefault: bankAccIsDefault,
+        isEnabled: editingBankAccount ? bankAccIsEnabled : false, // New accounts strictly disabled by default
+      };
+
+      const url = editingBankAccount
+        ? `/api/admin/payments/bank-accounts/${editingBankAccount.id}`
+        : "/api/admin/payments/bank-accounts";
+      const method = editingBankAccount ? "PATCH" : "POST";
+
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setIsBankAccountModalOpen(false);
+        setEditingBankAccount(null);
+        setActionNotice({
+          type: "success",
+          text: data.message || "Bank account saved successfully.",
+        });
+        await loadRailConfig();
+      } else {
+        setBankAccountModalError(data.error || "Failed to save bank account.");
+      }
+    } catch {
+      setBankAccountModalError("Network error saving bank account.");
+    } finally {
+      setIsSavingBankAccount(false);
+    }
+  };
+
+  const handleToggleBankAccountEnabled = async (acc: any) => {
+    try {
+      const res = await fetch(`/api/admin/payments/bank-accounts/${acc.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          isEnabled: !acc.isEnabled,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setActionNotice({
+          type: "success",
+          text: `${acc.nickname || acc.bankName} (${acc.currency}) is now ${
+            !acc.isEnabled ? "enabled" : "disabled"
+          }.`,
+        });
+        await loadRailConfig();
+      } else {
+        setActionNotice({
+          type: "error",
+          text: data.error || "Failed to toggle bank account status.",
+        });
+      }
+    } catch {
+      setActionNotice({ type: "error", text: "Network error toggling bank account." });
+    }
+  };
+
+  const handleSetDefaultBankAccount = async (acc: any) => {
+    try {
+      const res = await fetch(`/api/admin/payments/bank-accounts/${acc.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          isDefault: true,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setActionNotice({
+          type: "success",
+          text: `${acc.nickname || acc.bankName} set as default for ${acc.currency}.`,
+        });
+        await loadRailConfig();
+      } else {
+        setActionNotice({
+          type: "error",
+          text: data.error || "Failed to set default bank account.",
+        });
+      }
+    } catch {
+      setActionNotice({ type: "error", text: "Network error setting default account." });
+    }
+  };
+
+  const handleArchiveBankAccount = async (acc: any) => {
+    try {
+      const res = await fetch(`/api/admin/payments/bank-accounts/${acc.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setActionNotice({
+          type: "success",
+          text: `${acc.nickname || acc.bankName} (${acc.currency}) has been archived.`,
+        });
+        await loadRailConfig();
+      } else {
+        setActionNotice({
+          type: "error",
+          text: data.error || "Failed to archive bank account.",
+        });
+      }
+    } catch {
+      setActionNotice({ type: "error", text: "Network error archiving bank account." });
     }
   };
 
@@ -625,6 +852,10 @@ export default function AdminPaymentsPage() {
 
   const handleApproveTransfer = async () => {
     if (!approveTransferModal || isApprovingTransfer) return;
+    if (!approveFundsConfirmed) {
+      setApproveTransferError("You must confirm that the actual settled funds were received in the destination bank account before approving.");
+      return;
+    }
     try {
       setIsApprovingTransfer(true);
       setApproveTransferError("");
@@ -633,6 +864,10 @@ export default function AdminPaymentsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           staffNotes: approveStaffNotes.trim() || undefined,
+          settlementReference: approveSettlementRef.trim() || undefined,
+          fundsReceivedConfirmed: approveFundsConfirmed,
+          settledAmountMinor: approveTransferModal.amountMinor,
+          settledCurrency: approveTransferModal.currency,
           receiptKey: approveTransferModal.latestAttempt?.receiptKey || undefined,
         }),
       });
@@ -644,6 +879,8 @@ export default function AdminPaymentsPage() {
         });
         setApproveTransferModal(null);
         setApproveStaffNotes("");
+        setApproveSettlementRef("");
+        setApproveFundsConfirmed(true);
         await loadData(activePanel);
       } else {
         setApproveTransferError(data.error || "Failed to approve bank transfer.");
@@ -1120,7 +1357,168 @@ export default function AdminPaymentsPage() {
               </div>
             </div>
 
-            {/* Editable Bank Transfer Form */}
+            {/* Priority 1: Multi-Currency Bank Accounts (USD, PKR, INR) */}
+            <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+                <div>
+                  <h4 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-emerald-400" />
+                    <span>Receiving Bank Accounts (USD / PKR / INR)</span>
+                  </h4>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Add unlimited bank accounts per currency. New accounts default to disabled until verified and explicitly enabled.
+                  </p>
+                </div>
+
+                {canEditRails && (
+                  <button
+                    type="button"
+                    onClick={openAddBankAccountModal}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-lg shadow-emerald-600/20 flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Bank Account</span>
+                  </button>
+                )}
+              </div>
+
+              {bankAccountsList.filter((a) => !a.isArchived).length === 0 ? (
+                <div className="p-6 rounded-xl border border-dashed border-zinc-800 bg-zinc-950/50 text-center space-y-2">
+                  <Building2 className="w-6 h-6 text-zinc-500 mx-auto" />
+                  <p className="text-xs font-semibold text-zinc-300">
+                    No Dedicated Multi-Currency Bank Accounts Configured
+                  </p>
+                  <p className="text-[11px] text-zinc-500 max-w-md mx-auto">
+                    Click &ldquo;Add Bank Account&rdquo; above to configure USD, PKR, or INR receiving accounts. Students will only see enabled accounts matching their order currency.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {bankAccountsList
+                    .filter((a) => !a.isArchived)
+                    .map((acct) => (
+                      <div
+                        key={acct.id}
+                        className={`p-4 rounded-xl border transition-all space-y-3 ${
+                          acct.isEnabled
+                            ? "border-emerald-500/30 bg-emerald-950/10"
+                            : "border-zinc-800 bg-zinc-950/70 opacity-85"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                                {acct.currency}
+                              </span>
+                              <span className="text-xs font-bold text-zinc-100">
+                                {acct.nickname}
+                              </span>
+                              {acct.isDefaultForCurrency && (
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                  Default ({acct.currency})
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-zinc-400 mt-1">
+                              {acct.bankName} &bull; {acct.accountTitle}
+                            </p>
+                          </div>
+
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                              acct.isEnabled
+                                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                                : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                            }`}
+                          >
+                            {acct.isEnabled ? "Enabled" : "Disabled"}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-[11px] bg-zinc-900/70 border border-zinc-800/80 rounded-lg p-2.5 font-mono">
+                          {acct.accountNumber && (
+                            <div>
+                              <span className="text-zinc-500 block text-[9px] uppercase">Acct #</span>
+                              <span className="text-zinc-200">{acct.accountNumber}</span>
+                            </div>
+                          )}
+                          {acct.iban && (
+                            <div className="col-span-2">
+                              <span className="text-zinc-500 block text-[9px] uppercase">IBAN</span>
+                              <span className="text-zinc-200 break-all">{acct.iban}</span>
+                            </div>
+                          )}
+                          {acct.swiftBic && (
+                            <div>
+                              <span className="text-zinc-500 block text-[9px] uppercase">SWIFT/BIC</span>
+                              <span className="text-zinc-200">{acct.swiftBic}</span>
+                            </div>
+                          )}
+                          {acct.routingOrSortCode && (
+                            <div>
+                              <span className="text-zinc-500 block text-[9px] uppercase">Routing / IFSC</span>
+                              <span className="text-zinc-200">{acct.routingOrSortCode}</span>
+                            </div>
+                          )}
+                          {acct.raastOrFastPaymentAlias && (
+                            <div className="col-span-2">
+                              <span className="text-zinc-500 block text-[9px] uppercase">Fast Payment / Raast / UPI</span>
+                              <span className="text-zinc-200">{acct.raastOrFastPaymentAlias}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {canEditRails && (
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/80 text-[11px]">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleBankAccountEnabled(acct)}
+                                className={`px-2.5 py-1 rounded-lg font-semibold border transition-colors cursor-pointer ${
+                                  acct.isEnabled
+                                    ? "bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border-zinc-700"
+                                    : "bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border-emerald-500/40"
+                                }`}
+                              >
+                                {acct.isEnabled ? "Disable" : "Enable"}
+                              </button>
+                              {!acct.isDefaultForCurrency && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetDefaultBankAccount(acct)}
+                                  className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 transition-colors cursor-pointer"
+                                >
+                                  Set Default
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditBankAccountModal(acct)}
+                                className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 transition-colors cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleArchiveBankAccount(acct)}
+                                className="px-2.5 py-1 rounded-lg bg-rose-950/40 hover:bg-rose-900/50 text-rose-300 border border-rose-800/40 transition-colors cursor-pointer"
+                              >
+                                Archive
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+
+            {/* Editable Bank Transfer & Pricing Form */}
             <form onSubmit={handleSaveRailConfig} className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-6 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
                 <div>
@@ -1129,7 +1527,7 @@ export default function AdminPaymentsPage() {
                     <span>Bank Transfer Rail & Instructions</span>
                   </h4>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    Toggle checkout visibility and specify official institutional banking credentials.
+                    Toggle checkout visibility and specify fallback banking credentials &amp; regional pricing rules.
                   </p>
                 </div>
 
@@ -1164,7 +1562,7 @@ export default function AdminPaymentsPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                 <div>
-                  <label className="block text-zinc-400 font-medium mb-1.5">Bank / Institution Name</label>
+                  <label className="block text-zinc-400 font-medium mb-1.5">Fallback Bank / Institution Name</label>
                   <input
                     type="text"
                     value={bankName}
@@ -1176,7 +1574,7 @@ export default function AdminPaymentsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-zinc-400 font-medium mb-1.5">Account Title / Payee</label>
+                  <label className="block text-zinc-400 font-medium mb-1.5">Fallback Account Title / Payee</label>
                   <input
                     type="text"
                     value={bankTitle}
@@ -1188,7 +1586,7 @@ export default function AdminPaymentsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-zinc-400 font-medium mb-1.5">Account Number</label>
+                  <label className="block text-zinc-400 font-medium mb-1.5">Fallback Account Number</label>
                   <input
                     type="text"
                     value={bankAccNumber}
@@ -1200,7 +1598,7 @@ export default function AdminPaymentsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-zinc-400 font-medium mb-1.5">IBAN (International)</label>
+                  <label className="block text-zinc-400 font-medium mb-1.5">Fallback IBAN (International)</label>
                   <input
                     type="text"
                     value={bankIban}
@@ -1281,6 +1679,89 @@ export default function AdminPaymentsPage() {
                     />
                   </div>
                 </div>
+              </div>
+
+              {/* Priority 2: Pricing Controls (Manual Pricing vs Automatic FX Conversion) */}
+              <div className="space-y-4 pt-4 border-t border-zinc-800 text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h5 className="text-xs font-bold text-zinc-100">
+                      Regional Pricing Mode (Manual vs Automatic Currency Conversion)
+                    </h5>
+                    <p className="text-[11px] text-zinc-400">
+                      Manual Pricing is the default and preserves configured USD/PKR/INR catalog prices. Existing created orders are never modified.
+                    </p>
+                  </div>
+                  <select
+                    value={pricingMode}
+                    onChange={(e) => setPricingMode(e.target.value as "MANUAL" | "AUTO_FX")}
+                    disabled={!canEditRails}
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs font-bold text-zinc-100 focus:border-emerald-500"
+                  >
+                    <option value="MANUAL">Manual Pricing (Default)</option>
+                    <option value="AUTO_FX">Automatic Currency Conversion (AUTO_FX)</option>
+                  </select>
+                </div>
+
+                {pricingMode === "AUTO_FX" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 p-4 rounded-xl bg-zinc-950/80 border border-zinc-800">
+                    <div>
+                      <label className="block text-zinc-400 font-medium mb-1">
+                        1 USD to PKR Rate
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={fxRatePKR}
+                        onChange={(e) => setFxRatePKR(e.target.value)}
+                        disabled={!canEditRails}
+                        placeholder="e.g. 278.50"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-zinc-400 font-medium mb-1">
+                        1 USD to INR Rate
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={fxRateINR}
+                        onChange={(e) => setFxRateINR(e.target.value)}
+                        disabled={!canEditRails}
+                        placeholder="e.g. 84.00"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-zinc-400 font-medium mb-1">
+                        Max Rate Age (Minutes)
+                      </label>
+                      <input
+                        type="number"
+                        value={fxMaxAgeMinutes}
+                        onChange={(e) => setFxMaxAgeMinutes(e.target.value)}
+                        disabled={!canEditRails}
+                        placeholder="1440"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-zinc-400 font-medium mb-1">
+                        Rounding Mode
+                      </label>
+                      <select
+                        value={fxRoundingMode}
+                        onChange={(e) => setFxRoundingMode(e.target.value as any)}
+                        disabled={!canEditRails}
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-zinc-100"
+                      >
+                        <option value="WHOLE_MAJOR">Nearest Whole Unit</option>
+                        <option value="EXACT_MINOR">Exact Minor Unit</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Submit Buttons */}
@@ -1525,6 +2006,11 @@ export default function AdminPaymentsPage() {
                           <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-purple-500/10 text-purple-300 border border-purple-500/30">
                             Bank Transfer
                           </span>
+                          {latest?.bankAccountSnapshot?.nickname && (
+                            <span className="block text-[10px] text-zinc-400 font-mono mt-1">
+                              {latest.bankAccountSnapshot.nickname} ({latest.bankAccountSnapshot.currency})
+                            </span>
+                          )}
                         </td>
 
                         {/* Receipt Proof */}
@@ -1591,6 +2077,8 @@ export default function AdminPaymentsPage() {
                                     onClick={() => {
                                       setApproveTransferModal(bo);
                                       setApproveStaffNotes("");
+                                      setApproveSettlementRef("");
+                                      setApproveFundsConfirmed(false);
                                       setApproveTransferError("");
                                     }}
                                     disabled={isApprovingTransfer}
@@ -2894,7 +3382,7 @@ export default function AdminPaymentsPage() {
         >
           <div className="p-6 space-y-4 text-xs">
             <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 space-y-1">
-              <span className="font-bold block">Authoritative Verification</span>
+              <span className="font-bold block">Authoritative Settlement Verification</span>
               <p>
                 Approving this transfer will atomically fulfill order{" "}
                 <strong className="underline">{approveTransferModal.orderNumber}</strong>, activate course/membership entitlements, and generate a tamper-evident audit record.
@@ -2911,9 +3399,30 @@ export default function AdminPaymentsPage() {
                 <span className="font-medium">{approveTransferModal.productTitle}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Amount:</span>
+                <span className="text-zinc-500">Order Amount:</span>
                 <span className="font-mono font-bold text-emerald-400">{approveTransferModal.amountFormatted}</span>
               </div>
+              {approveTransferModal.latestAttempt?.bankAccountSnapshot?.nickname && (
+                <div className="flex justify-between pt-1 border-t border-zinc-800/80">
+                  <span className="text-zinc-500">Selected Receiving Account:</span>
+                  <span className="font-mono font-semibold text-indigo-300">
+                    {approveTransferModal.latestAttempt.bankAccountSnapshot.nickname} ({approveTransferModal.latestAttempt.bankAccountSnapshot.currency})
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-zinc-400 font-medium mb-1.5">
+                Bank Statement / Settlement Reference (Optional)
+              </label>
+              <input
+                type="text"
+                value={approveSettlementRef}
+                onChange={(e) => setApproveSettlementRef(e.target.value)}
+                placeholder="e.g. RAAST-99887766 or UTR/Wire ID (checked for duplicates)"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 transition-colors"
+              />
             </div>
 
             <div>
@@ -2928,6 +3437,20 @@ export default function AdminPaymentsPage() {
                 rows={2}
               />
             </div>
+
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={approveFundsConfirmed}
+                onChange={(e) => setApproveFundsConfirmed(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded text-emerald-500 bg-zinc-900 border-zinc-700"
+              />
+              <span className="text-[11px] text-zinc-300 leading-relaxed">
+                I have verified the official bank statement and confirm that{" "}
+                <strong className="text-emerald-400">{approveTransferModal.amountFormatted}</strong>{" "}
+                has actually settled in our receiving bank account (a screenshot alone is not sufficient).
+              </span>
+            </label>
 
             {approveTransferError && (
               <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
@@ -2946,7 +3469,7 @@ export default function AdminPaymentsPage() {
               <button
                 type="button"
                 onClick={handleApproveTransfer}
-                disabled={isApprovingTransfer}
+                disabled={isApprovingTransfer || !approveFundsConfirmed}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
               >
                 {isApprovingTransfer ? "Approving & Fulfilling..." : "Confirm Approval"}
@@ -3017,6 +3540,233 @@ export default function AdminPaymentsPage() {
                 className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-lg transition-all cursor-pointer disabled:opacity-50"
               >
                 {isRejectingTransfer ? "Rejecting..." : "Reject Transfer"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Add / Edit Bank Account Modal */}
+      {isBankAccountModalOpen && (
+        <Modal
+          isOpen={isBankAccountModalOpen}
+          onClose={() => setIsBankAccountModalOpen(false)}
+          title={editingBankAccount ? "Edit Receiving Bank Account" : "Add Receiving Bank Account"}
+          maxWidth="max-w-lg"
+        >
+          <form onSubmit={handleSaveBankAccount} className="p-6 space-y-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-zinc-400 font-medium mb-1">
+                  Account Nickname <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={bankAccNickname}
+                  onChange={(e) => setBankAccNickname(e.target.value)}
+                  placeholder="e.g. Meezan PKR Primary"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-zinc-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 font-medium mb-1">
+                  Settlement Currency <span className="text-rose-400">*</span>
+                </label>
+                <select
+                  value={bankAccCurrency}
+                  onChange={(e) => setBankAccCurrency(e.target.value as "USD" | "PKR" | "INR")}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 font-mono font-bold text-zinc-100"
+                >
+                  <option value="PKR">PKR (Pakistani Rupee)</option>
+                  <option value="USD">USD (US Dollar)</option>
+                  <option value="INR">INR (Indian Rupee)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 font-medium mb-1">
+                  Bank / Institution Name <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={bankAccInstitution}
+                  onChange={(e) => setBankAccInstitution(e.target.value)}
+                  placeholder="e.g. Meezan Bank / Mercury / HDFC"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-zinc-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 font-medium mb-1">
+                  Account Holder / Title <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={bankAccPayeeTitle}
+                  onChange={(e) => setBankAccPayeeTitle(e.target.value)}
+                  placeholder="e.g. Edclipse Pvt Ltd"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-zinc-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 font-medium mb-1">
+                  Account Number
+                </label>
+                <input
+                  type="text"
+                  value={bankAccNumField}
+                  onChange={(e) => setBankAccNumField(e.target.value)}
+                  placeholder="Account number"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 font-medium mb-1">
+                  IBAN
+                </label>
+                <input
+                  type="text"
+                  value={bankAccIbanField}
+                  onChange={(e) => setBankAccIbanField(e.target.value)}
+                  placeholder="e.g. PK36MEZN..."
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 font-medium mb-1">
+                  SWIFT / BIC Code
+                </label>
+                <input
+                  type="text"
+                  value={bankAccSwiftField}
+                  onChange={(e) => setBankAccSwiftField(e.target.value)}
+                  placeholder="Optional"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 font-medium mb-1">
+                  Routing / Sort / IFSC Code
+                </label>
+                <input
+                  type="text"
+                  value={bankAccRoutingField}
+                  onChange={(e) => setBankAccRoutingField(e.target.value)}
+                  placeholder="ACH Routing or IFSC"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 font-medium mb-1">
+                  Local Rail / Branch Code
+                </label>
+                <input
+                  type="text"
+                  value={bankAccLocalMethod}
+                  onChange={(e) => setBankAccLocalMethod(e.target.value)}
+                  placeholder="e.g. Raast / UPI / ACH"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-zinc-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 font-medium mb-1">
+                  Raast / UPI / Fast Payment Alias
+                </label>
+                <input
+                  type="text"
+                  value={bankAccRaastField}
+                  onChange={(e) => setBankAccRaastField(e.target.value)}
+                  placeholder="Optional alias"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-zinc-400 font-medium mb-1">
+                Account-Specific Student Instructions
+              </label>
+              <textarea
+                rows={2}
+                value={bankAccCustomInstructions}
+                onChange={(e) => setBankAccCustomInstructions(e.target.value)}
+                placeholder="Transfer instructions specific to this account..."
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-zinc-100"
+              />
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-zinc-800">
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={bankAccCurrencyVerified}
+                  onChange={(e) => setBankAccCurrencyVerified(e.target.checked)}
+                  className="w-4 h-4 rounded text-emerald-500 bg-zinc-900 border-zinc-700"
+                />
+                <span className="text-zinc-200 font-medium">
+                  I verify this account natively accepts <strong>{bankAccCurrency}</strong> settlements
+                </span>
+              </label>
+
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={bankAccIsDefault}
+                  onChange={(e) => setBankAccIsDefault(e.target.checked)}
+                  className="w-4 h-4 rounded text-emerald-500 bg-zinc-900 border-zinc-700"
+                />
+                <span className="text-zinc-300">
+                  Set as default account for {bankAccCurrency}
+                </span>
+              </label>
+
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={bankAccIsEnabled}
+                  onChange={(e) => setBankAccIsEnabled(e.target.checked)}
+                  className="w-4 h-4 rounded text-emerald-500 bg-zinc-900 border-zinc-700"
+                />
+                <span className="text-zinc-300">
+                  Enable account for student checkout (New accounts default to disabled)
+                </span>
+              </label>
+            </div>
+
+            {bankAccountModalError && (
+              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
+                {bankAccountModalError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setIsBankAccountModalOpen(false)}
+                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingBankAccount}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-lg cursor-pointer disabled:opacity-50"
+              >
+                {isSavingBankAccount
+                  ? "Saving..."
+                  : editingBankAccount
+                  ? "Save Changes"
+                  : "Create Bank Account"}
               </button>
             </div>
           </form>

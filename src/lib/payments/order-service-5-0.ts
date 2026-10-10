@@ -101,6 +101,8 @@ export async function createPaymentAttempt(
     providerPaymentId,
     quoteExpiresInMinutes,
     providerMetadata,
+    bankAccountId,
+    bankAccountSnapshot,
   } = input;
 
   const order = await client.order.findUnique({
@@ -141,6 +143,15 @@ export async function createPaymentAttempt(
     ? sanitizePayloadToString(providerMetadata)
     : null;
 
+  const safeBankSnapshot = bankAccountSnapshot
+    ? typeof bankAccountSnapshot === "string"
+      ? bankAccountSnapshot
+      : sanitizePayloadToString(bankAccountSnapshot)
+    : null;
+
+  const resolvedBankAccountId =
+    bankAccountId && bankAccountId !== "legacy-default" ? bankAccountId : null;
+
   // 2. Safe concurrent attemptNumber allocation with optimistic retry
   let attempt: any = null;
   let retries = 3;
@@ -165,6 +176,8 @@ export async function createPaymentAttempt(
           amountMinor: Math.floor(amountMinor),
           currency: currency.toUpperCase(),
           providerMetadata: safeMetadata,
+          bankAccountId: resolvedBankAccountId,
+          bankAccountSnapshot: safeBankSnapshot,
           quoteExpiresAt,
         },
       });

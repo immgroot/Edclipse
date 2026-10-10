@@ -100,6 +100,8 @@ export interface CreatePaymentAttemptInput {
   providerPaymentId?: string;
   quoteExpiresInMinutes?: number;
   providerMetadata?: Record<string, any>;
+  bankAccountId?: string | null;
+  bankAccountSnapshot?: string | Record<string, any> | null;
 }
 
 /**
@@ -119,6 +121,7 @@ export interface PaymentIntent {
   description: string;
   method: PaymentMethod;
   provider: PaymentProvider;
+  bankAccountId?: string | null;
   returnUrl?: string;
   cancelUrl?: string;
   metadata?: Record<string, any>;
@@ -133,6 +136,8 @@ export interface PaymentCreationResult {
   providerPaymentId?: string;
   redirectUrl?: string;
   instructions?: Record<string, any>; // e.g., bank transfer details, crypto addresses
+  bankAccountId?: string | null;
+  bankAccountSnapshot?: Record<string, any> | null;
   error?: string;
   code?: string;
 }

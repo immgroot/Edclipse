@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth-server";
 import { isPlatformStaffRole } from "@/lib/types";
-import { resolveItemPriceForRegion } from "@/lib/payments/regional";
+import { resolveItemPriceForRegion, getFxPricingConfig } from "@/lib/payments/regional";
 import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +18,8 @@ export async function GET() {
       });
       pricingRegion = u?.pricingRegion || null;
     }
+
+    await getFxPricingConfig();
 
     const tiers = await prisma.membershipTier.findMany({
       where: { isActive: true },

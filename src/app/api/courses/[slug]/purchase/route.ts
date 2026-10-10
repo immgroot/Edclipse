@@ -6,7 +6,7 @@ import {
   getUserCourseEntitlementStatus,
 } from "@/lib/auth-server";
 import { debitUserWallet, getUserWalletBalance } from "@/lib/wallet";
-import { resolveItemPriceForRegion } from "@/lib/payments/regional";
+import { resolveAuthoritativeItemPrice } from "@/lib/payments/regional";
 import { requireFeature } from "@/lib/features/service";
 
 export async function POST(
@@ -68,13 +68,23 @@ export async function POST(
       // Body is optional
     }
 
-    const priceRes = resolveItemPriceForRegion({
+    const priceRes = await resolveAuthoritativeItemPrice({
       pricingRegion: userRecord?.pricingRegion || "GLOBAL",
       basePriceMinor: course.priceMinor,
       baseCurrency: course.currency || "USD",
       pricePKRMinor: course.pricePKRMinor,
       priceINRMinor: course.priceINRMinor,
     });
+
+    if (priceRes.fxError) {
+      return NextResponse.json(
+        {
+          error: priceRes.fxError,
+          code: "FX_RATE_UNAVAILABLE",
+        },
+        { status: 503 }
+      );
+    }
 
     const effectivePrice = priceRes.effectivePriceMinor;
 
