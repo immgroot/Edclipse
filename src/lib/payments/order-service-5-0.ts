@@ -95,11 +95,20 @@ export async function createPaymentAttempt(
   const {
     orderId,
     method,
+    subMethod,
     provider,
     amountMinor,
     currency,
+    baseAmountMinor,
+    baseCurrency,
+    settlementAmountMinor,
+    settlementCurrency,
+    fxRateMicros,
+    fxRateSource,
+    fxRoundingMode,
     providerPaymentId,
     quoteExpiresInMinutes,
+    quoteExpiresAt: explicitQuoteExpiresAt,
     providerMetadata,
     bankAccountId,
     bankAccountSnapshot,
@@ -135,7 +144,9 @@ export async function createPaymentAttempt(
   }
 
   const now = new Date();
-  const quoteExpiresAt = quoteExpiresInMinutes
+  const quoteExpiresAt = explicitQuoteExpiresAt
+    ? new Date(explicitQuoteExpiresAt)
+    : quoteExpiresInMinutes
     ? new Date(now.getTime() + quoteExpiresInMinutes * 60 * 1000)
     : null;
 
@@ -170,11 +181,23 @@ export async function createPaymentAttempt(
           orderId,
           attemptNumber,
           method,
+          subMethod: subMethod || null,
           provider,
           providerPaymentId: providerPaymentId || null,
           status: "PENDING",
           amountMinor: Math.floor(amountMinor),
           currency: currency.toUpperCase(),
+          baseAmountMinor:
+            typeof baseAmountMinor === "number" ? Math.floor(baseAmountMinor) : Math.floor(amountMinor),
+          baseCurrency: (baseCurrency || currency).toUpperCase(),
+          settlementAmountMinor:
+            typeof settlementAmountMinor === "number"
+              ? Math.floor(settlementAmountMinor)
+              : Math.floor(amountMinor),
+          settlementCurrency: (settlementCurrency || currency).toUpperCase(),
+          fxRateMicros: typeof fxRateMicros === "number" ? Math.floor(fxRateMicros) : null,
+          fxRateSource: fxRateSource || null,
+          fxRoundingMode: fxRoundingMode || null,
           providerMetadata: safeMetadata,
           bankAccountId: resolvedBankAccountId,
           bankAccountSnapshot: safeBankSnapshot,

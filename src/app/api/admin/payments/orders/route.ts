@@ -105,6 +105,14 @@ export async function GET(req: Request) {
         }
       } catch {}
 
+      const expectedSettlementCurrency = (
+        latestAttempt?.settlementCurrency ||
+        o.settlementCurrency ||
+        o.currency
+      ).toUpperCase();
+      const expectedSettlementAmountMinor =
+        latestAttempt?.settlementAmountMinor ?? o.settlementAmountMinor ?? o.amountMinor;
+
       return {
         id: o.id,
         orderNumber: o.orderNumber,
@@ -113,6 +121,14 @@ export async function GET(req: Request) {
         amountMinor: o.amountMinor,
         currency: o.currency,
         amountFormatted: formatMoney({ amountMinor: o.amountMinor, currency: o.currency, showFree: false }),
+        settlementAmountMinor: expectedSettlementAmountMinor,
+        settlementCurrency: expectedSettlementCurrency,
+        settlementAmountFormatted: formatMoney({
+          amountMinor: expectedSettlementAmountMinor,
+          currency: expectedSettlementCurrency,
+          showFree: false,
+        }),
+        subMethod: latestAttempt?.subMethod || null,
         productTitle: o.productTitleSnapshot || o.course?.title || o.tier?.name || o.offer?.name || o.purpose,
         pricingRegion: o.pricingRegion,
         regionalRuleSnapshot: o.regionalRuleSnapshot,
@@ -125,10 +141,22 @@ export async function GET(req: Request) {
               id: latestAttempt.id,
               attemptNumber: latestAttempt.attemptNumber,
               method: latestAttempt.method,
+              subMethod: latestAttempt.subMethod,
               provider: latestAttempt.provider,
               status: latestAttempt.status,
               bankAccountId: latestAttempt.bankAccountId,
               bankAccountSnapshot: parsedBankSnapshot,
+              settlementAmountMinor: latestAttempt.settlementAmountMinor ?? o.amountMinor,
+              settlementCurrency: latestAttempt.settlementCurrency || o.currency,
+              settlementAmountFormatted: formatMoney({
+                amountMinor: latestAttempt.settlementAmountMinor ?? o.amountMinor,
+                currency: latestAttempt.settlementCurrency || o.currency,
+                showFree: false,
+              }),
+              fxRateMicros: latestAttempt.fxRateMicros,
+              fxRateSource: latestAttempt.fxRateSource,
+              fxRoundingMode: latestAttempt.fxRoundingMode,
+              quoteExpiresAt: latestAttempt.quoteExpiresAt,
               settledAmountMinor: latestAttempt.settledAmountMinor,
               settledCurrency: latestAttempt.settledCurrency,
               settlementReference: latestAttempt.settlementReference,

@@ -82,8 +82,26 @@ export async function POST(
       );
     }
 
+    // Enforce FX quote expiry for cross-currency settlements when uploading an initial receipt
+    if (
+      bankAttempt.status === "AWAITING_PAYMENT" &&
+      bankAttempt.quoteExpiresAt &&
+      new Date() > bankAttempt.quoteExpiresAt &&
+      bankAttempt.settlementCurrency &&
+      bankAttempt.settlementCurrency.toUpperCase() !== order.currency.toUpperCase()
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "The currency conversion quote for this payment attempt has expired. Please refresh your payment attempt to lock a current exchange rate before uploading your receipt.",
+          code: "FX_QUOTE_EXPIRED",
+        },
+        { status: 409 }
+      );
+    }
+
     const formData = await req.formData();
-    const file = formData.get("file") as File | null;
+    const file = (formData.get("file") || formData.get("receipt")) as File | null;
     const studentNotes = (formData.get("notes") as string) || null;
 
     if (!file) {
@@ -187,6 +205,7 @@ export async function POST(
       success: true,
       message: "Receipt uploaded successfully. Order is now under review.",
       receiptUrl,
+      receiptKey: saved.receiptKey,
       status: "UNDER_REVIEW",
     });
   } catch (err: any) {

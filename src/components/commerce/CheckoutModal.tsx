@@ -38,8 +38,23 @@ export interface CheckoutItem {
   offerId?: string;
 }
 
+interface SettlementQuoteInfo {
+  baseAmountMinor: number;
+  baseCurrency: string;
+  baseFormatted: string;
+  settlementAmountMinor: number;
+  settlementCurrency: string;
+  settlementFormatted: string;
+  fxRate: number;
+  fxRateMicros: number;
+  fxRateSource: string;
+  fxRoundingMode: string;
+  quoteExpiresAt: string;
+}
+
 interface BankInstructions {
   bankAccountId?: string | null;
+  subMethod?: string | null;
   nickname?: string | null;
   bankName: string;
   accountTitle: string;
@@ -50,6 +65,11 @@ interface BankInstructions {
   routingNumber?: string | null;
   localMethod?: string | null;
   currency?: string;
+  baseAmountMinor?: number;
+  baseCurrency?: string;
+  settlementAmountMinor?: number;
+  settlementCurrency?: string;
+  settlementQuote?: SettlementQuoteInfo | null;
   paymentReference: string;
   narrativeInstructions: string;
 }
@@ -68,6 +88,28 @@ export interface BankAccountOption {
   currency: string;
   instructions: string | null;
   isDefault: boolean;
+  subMethod?: string;
+  settlementQuote?: SettlementQuoteInfo | null;
+}
+
+export interface MethodCatalogItem {
+  key: string;
+  label: string;
+  shortLabel: string;
+  category: "WALLET" | "ONLINE_GATEWAY" | "MANUAL_TRANSFER" | "TELEGRAM_STARS" | "SUPPORT_TICKET";
+  legacyMethod: "WALLET" | "CARD" | "CRYPTO" | "BANK_TRANSFER" | "TELEGRAM_STARS" | "DISCORD_TICKET";
+  currencyScope: string;
+  description: string;
+  adminStatus: "AVAILABLE" | "COMING_SOON" | "UNDER_MAINTENANCE" | "CURRENTLY_UNAVAILABLE" | "HIDDEN";
+  effectiveStatus: "AVAILABLE" | "COMING_SOON" | "UNDER_MAINTENANCE" | "CURRENTLY_UNAVAILABLE" | "HIDDEN";
+  isReady: boolean;
+  isSelectable: boolean;
+  isVisibleToStudent: boolean;
+  isHidden: boolean;
+  publicMessage: string;
+  readinessReason: string;
+  eligibleAccountsCount?: number;
+  settlementQuote?: SettlementQuoteInfo | null;
 }
 
 export interface PaymentRailConfig {
@@ -79,6 +121,8 @@ export interface PaymentRailConfig {
   description: string;
   environment?: string;
   status?: string;
+  availabilityStatus?: string;
+  publicMessage?: string;
   bankAccounts?: BankAccountOption[];
 }
 
@@ -108,9 +152,12 @@ export function CheckoutModal({
   onAddFunds,
 }: CheckoutModalProps) {
   const [selectedMethod, setSelectedMethod] = useState<"WALLET" | "BANK_TRANSFER" | "CARD" | "CRYPTO" | null>(null);
+  const [selectedSubMethod, setSelectedSubMethod] = useState<string | null>(null);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigResponse | null>(null);
+  const [methodCatalog, setMethodCatalog] = useState<MethodCatalogItem[]>([]);
   const [eligibleBankAccounts, setEligibleBankAccounts] = useState<BankAccountOption[]>([]);
   const [selectedBankAccountId, setSelectedBankAccountId] = useState<string>("");
+  const [activeSettlementQuote, setActiveSettlementQuote] = useState<SettlementQuoteInfo | null>(null);
   const [discordSupportUrl, setDiscordSupportUrl] = useState("https://discord.gg/edclipse");
   const [isInitializing, setIsInitializing] = useState(false);
   const [initError, setInitError] = useState("");
@@ -151,8 +198,11 @@ export function CheckoutModal({
   useEffect(() => {
     if (isOpen && item) {
       setSelectedMethod(null);
+      setSelectedSubMethod(null);
+      setMethodCatalog([]);
       setEligibleBankAccounts([]);
       setSelectedBankAccountId("");
+      setActiveSettlementQuote(null);
       setInitError("");
       setOrder(null);
       setHasNoOperationalMethods(false);
@@ -219,20 +269,30 @@ export function CheckoutModal({
 
       // Step 1: Retrieve eligible operational methods BEFORE initiating payable orders
       const currencyQuery = item.currency ? `&currency=${encodeURIComponent(item.currency)}` : "";
-      const configRes = await fetch(`/api/checkout/config?purpose=${item.purpose}${currencyQuery}`, {
-        cache: "no-store",
-      })
+      const amountQuery = typeof item.priceMinor === "number" ? `&amountMinor=${item.priceMinor}` : "";
+      const configRes = await fetch(
+        `/api/checkout/config?purpose=${item.purpose}${currencyQuery}${amountQuery}`,
+        { cache: "no-store" }
+      )
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
 
       if (configRes?.methods) {
         setPaymentConfig(configRes.methods);
       }
-      if (Array.isArray(configRes?.bankAccounts)) {
-        setEligibleBankAccounts(configRes.bankAccounts);
+      if (Array.isArray(configRes?.methodCatalog)) {
+        setMethodCatalog(configRes.methodCatalog);
+      }
+      const configBanks = Array.isArray(configRes?.settlementBankAccounts)
+        ? configRes.settlementBankAccounts
+        : Array.isArray(configRes?.bankAccounts)
+        ? configRes.bankAccounts
+        : [];
+      if (configBanks.length > 0) {
+        setEligibleBankAccounts(configBanks);
         const defAcc =
-          configRes.bankAccounts.find((a: BankAccountOption) => a.isDefault) ||
-          configRes.bankAccounts[0];
+          configBanks.find((a: BankAccountOption) => a.isDefault) ||
+          configBanks[0];
         if (defAcc) {
           setSelectedBankAccountId(defAcc.id);
         }
@@ -294,11 +354,19 @@ export function CheckoutModal({
       }
 
       setOrder(data.order);
-      if (Array.isArray(data.order?.eligibleBankAccounts)) {
-        setEligibleBankAccounts(data.order.eligibleBankAccounts);
+      if (Array.isArray(data.order?.methodCatalog) && data.order.methodCatalog.length > 0) {
+        setMethodCatalog(data.order.methodCatalog);
+      }
+      const orderBanks = Array.isArray(data.order?.settlementBankAccounts)
+        ? data.order.settlementBankAccounts
+        : Array.isArray(data.order?.eligibleBankAccounts)
+        ? data.order.eligibleBankAccounts
+        : [];
+      if (orderBanks.length > 0) {
+        setEligibleBankAccounts(orderBanks);
         const defAcc =
-          data.order.eligibleBankAccounts.find((a: BankAccountOption) => a.isDefault) ||
-          data.order.eligibleBankAccounts[0];
+          orderBanks.find((a: BankAccountOption) => a.isDefault) ||
+          orderBanks[0];
         if (defAcc) {
           setSelectedBankAccountId(defAcc.id);
         }
@@ -306,6 +374,9 @@ export function CheckoutModal({
       if (data.order?.activeAttempt) {
         if (data.order.activeAttempt.method === "BANK_TRANSFER") {
           setSelectedMethod("BANK_TRANSFER");
+          if (data.order.activeAttempt.subMethod) {
+            setSelectedSubMethod(data.order.activeAttempt.subMethod);
+          }
           if (data.order.activeAttempt.bankAccountId) {
             setSelectedBankAccountId(data.order.activeAttempt.bankAccountId);
           }
@@ -331,17 +402,27 @@ export function CheckoutModal({
     }
   };
 
-  const handleSelectBankTransfer = async (explicitBankAccountId?: string) => {
+  const handleSelectBankTransfer = async (explicitBankAccountId?: string, subMethodKey?: string) => {
     if (isSubmitting || isCreatingAttempt) return;
     setSelectedMethod("BANK_TRANSFER");
+    if (subMethodKey) {
+      setSelectedSubMethod(subMethodKey);
+    }
     if (!order) return;
 
-    const targetBankId =
-      typeof explicitBankAccountId === "string"
+    let targetBankId =
+      typeof explicitBankAccountId === "string" && explicitBankAccountId
         ? explicitBankAccountId
         : selectedBankAccountId || undefined;
 
-    if (typeof explicitBankAccountId === "string") {
+    if (!explicitBankAccountId && subMethodKey) {
+      const matchingAccounts = eligibleBankAccounts.filter((a) => a.subMethod === subMethodKey);
+      const preferred = matchingAccounts.find((a) => a.isDefault) || matchingAccounts[0];
+      if (preferred) {
+        targetBankId = preferred.id;
+        setSelectedBankAccountId(preferred.id);
+      }
+    } else if (typeof explicitBankAccountId === "string" && explicitBankAccountId) {
       setSelectedBankAccountId(explicitBankAccountId);
     }
 
@@ -357,6 +438,7 @@ export function CheckoutModal({
           orderId: order.id,
           method: "BANK_TRANSFER",
           bankAccountId: targetBankId,
+          subMethod: subMethodKey || selectedSubMethod || undefined,
         }),
       });
 
@@ -364,6 +446,18 @@ export function CheckoutModal({
       if (!res.ok) {
         setUploadError(data.error || "Failed to initiate bank transfer.");
         return;
+      }
+
+      if (data.attempt?.settlementQuote) {
+        setActiveSettlementQuote(data.attempt.settlementQuote);
+      } else if (data.attempt?.instructions?.settlementQuote) {
+        setActiveSettlementQuote(data.attempt.instructions.settlementQuote);
+      } else {
+        setActiveSettlementQuote(null);
+      }
+
+      if (data.attempt?.subMethod) {
+        setSelectedSubMethod(data.attempt.subMethod);
       }
 
       if (data.attempt?.instructions) {
@@ -680,11 +774,23 @@ export function CheckoutModal({
               const isCryptoEnabled = !paymentConfig || paymentConfig.CRYPTO?.enabled !== false;
               const isCryptoOperational = paymentConfig ? Boolean(paymentConfig.CRYPTO?.available) : true;
 
+              const visibleCatalog = methodCatalog.filter(
+                (m) =>
+                  m.isVisibleToStudent &&
+                  m.effectiveStatus !== "HIDDEN" &&
+                  m.category !== "SUPPORT_TICKET" &&
+                  (item.purpose !== "WALLET_TOP_UP" || m.category !== "WALLET")
+              );
+
+              const selectableCatalogCount = visibleCatalog.filter((m) => m.isSelectable).length;
+
               const totalActiveRails =
-                (isWalletAllowed ? 1 : 0) +
-                (isCardEnabled && isCardOperational ? 1 : 0) +
-                (isBankEnabled && isBankOperational ? 1 : 0) +
-                (isCryptoEnabled && isCryptoOperational ? 1 : 0);
+                visibleCatalog.length > 0
+                  ? selectableCatalogCount
+                  : (isWalletAllowed ? 1 : 0) +
+                    (isCardEnabled && isCardOperational ? 1 : 0) +
+                    (isBankEnabled && isBankOperational ? 1 : 0) +
+                    (isCryptoEnabled && isCryptoOperational ? 1 : 0);
 
               if (hasNoOperationalMethods || totalActiveRails === 0) {
                 return (
@@ -730,8 +836,56 @@ export function CheckoutModal({
                 );
               }
 
+              const renderStatusBadge = (m: MethodCatalogItem) => {
+                if (m.effectiveStatus === "AVAILABLE") {
+                  if (m.category === "WALLET") {
+                    return (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                        Account Balance
+                      </span>
+                    );
+                  }
+                  if (m.category === "ONLINE_GATEWAY") {
+                    return (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                        Instant Automated
+                      </span>
+                    );
+                  }
+                  return (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      Available ({m.currencyScope})
+                    </span>
+                  );
+                }
+                if (m.effectiveStatus === "COMING_SOON") {
+                  return (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30">
+                      Coming Soon
+                    </span>
+                  );
+                }
+                if (m.effectiveStatus === "UNDER_MAINTENANCE") {
+                  return (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      Under Maintenance
+                    </span>
+                  );
+                }
+                return (
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-zinc-800 text-zinc-400 border border-zinc-700">
+                    Unavailable
+                  </span>
+                );
+              };
+
+              const walletItems = visibleCatalog.filter((m) => m.category === "WALLET");
+              const onlineGateways = visibleCatalog.filter((m) => m.category === "ONLINE_GATEWAY");
+              const manualTransfers = visibleCatalog.filter((m) => m.category === "MANUAL_TRANSFER");
+              const telegramStarsItems = visibleCatalog.filter((m) => m.category === "TELEGRAM_STARS");
+
               return (
-                <div className="space-y-3">
+                <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold uppercase tracking-wider text-gray-400">
                       Select Payment Method
@@ -741,126 +895,273 @@ export function CheckoutModal({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {/* Option 1: Edclipse Wallet */}
-                    {isWalletAllowed && (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedMethod("WALLET")}
-                        className="flex flex-col items-start p-4 rounded-xl border border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-purple-500/50 transition-all text-left group"
-                      >
-                        <div className="w-10 h-10 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                          <Wallet className="w-5 h-5" />
+                  {visibleCatalog.length > 0 ? (
+                    <div className="space-y-4 max-h-[55vh] overflow-y-auto pr-1">
+                      {/* Group 1: Edclipse Wallet */}
+                      {walletItems.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-purple-400 flex items-center gap-1.5">
+                            <Wallet className="w-3.5 h-3.5" />
+                            <span>Edclipse Account Balance</span>
+                          </div>
+                          <div className="grid grid-cols-1 gap-2.5">
+                            {walletItems.map((m) => (
+                              <button
+                                key={m.key}
+                                type="button"
+                                disabled={!m.isSelectable}
+                                onClick={() => setSelectedMethod("WALLET")}
+                                className={`flex flex-col items-start p-3.5 rounded-xl border transition-all text-left group ${
+                                  !m.isSelectable
+                                    ? "border-gray-800/50 bg-gray-900/20 opacity-60 cursor-not-allowed"
+                                    : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-purple-500/50 cursor-pointer"
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 w-full justify-between">
+                                  <span className="font-semibold text-white text-sm">{m.label}</span>
+                                  {renderStatusBadge(m)}
+                                </div>
+                                <span className="text-xs text-gray-400 mt-1">
+                                  {!m.isSelectable
+                                    ? m.publicMessage
+                                    : typeof userWalletBalanceMinor === "number"
+                                    ? `Available Balance: ${formatMoney({ amountMinor: userWalletBalanceMinor, currency: item.currency })}`
+                                    : m.description}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5 w-full justify-between">
-                          <span className="font-semibold text-white text-sm">Edclipse Wallet</span>
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                            Account Balance
+                      )}
+
+                      {/* Group 2: Manual Bank & Local Transfers (PKR / USD / INR) */}
+                      {manualTransfers.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                            <Building2 className="w-3.5 h-3.5" />
+                            <span>Direct Bank & Local Transfers (Staff-Verified)</span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {manualTransfers.map((m) => (
+                              <button
+                                key={m.key}
+                                type="button"
+                                disabled={!m.isSelectable}
+                                onClick={() => handleSelectBankTransfer(undefined, m.key)}
+                                className={`flex flex-col items-start p-3.5 rounded-xl border transition-all text-left group ${
+                                  !m.isSelectable
+                                    ? "border-gray-800/50 bg-gray-900/20 opacity-60 cursor-not-allowed"
+                                    : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-emerald-500/50 cursor-pointer"
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5 w-full justify-between">
+                                  <span className="font-semibold text-white text-xs sm:text-sm truncate">{m.shortLabel || m.label}</span>
+                                  {renderStatusBadge(m)}
+                                </div>
+                                {m.isSelectable && m.settlementQuote ? (
+                                  <div className="mt-1.5 w-full rounded-lg bg-emerald-950/30 border border-emerald-500/20 px-2.5 py-1.5 text-[11px]">
+                                    <div className="flex items-center justify-between text-emerald-300 font-bold font-mono">
+                                      <span>Payable in {m.settlementQuote.settlementCurrency}:</span>
+                                      <span>{m.settlementQuote.settlementFormatted}</span>
+                                    </div>
+                                    <div className="text-[10px] text-zinc-400 mt-0.5">
+                                      Rate: 1 {m.settlementQuote.baseCurrency} = {m.settlementQuote.fxRate} {m.settlementQuote.settlementCurrency}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-[11px] text-gray-400 mt-1 leading-relaxed">
+                                    {m.isSelectable ? m.description : m.publicMessage}
+                                  </span>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Group 3: Online Automated Gateways */}
+                      {onlineGateways.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+                            <CreditCard className="w-3.5 h-3.5" />
+                            <span>Online Payment Gateways</span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {onlineGateways.map((m) => (
+                              <button
+                                key={m.key}
+                                type="button"
+                                disabled={!m.isSelectable}
+                                onClick={() => {
+                                  if (m.legacyMethod === "CARD") handleSelectCard();
+                                  else if (m.legacyMethod === "CRYPTO") handleSelectCrypto();
+                                }}
+                                className={`flex flex-col items-start p-3.5 rounded-xl border transition-all text-left group ${
+                                  !m.isSelectable
+                                    ? "border-gray-800/50 bg-gray-900/20 opacity-60 cursor-not-allowed"
+                                    : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-blue-500/50 cursor-pointer"
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5 w-full justify-between">
+                                  <span className="font-semibold text-white text-xs sm:text-sm truncate">{m.shortLabel || m.label}</span>
+                                  {renderStatusBadge(m)}
+                                </div>
+                                <span className="text-[11px] text-gray-400 mt-1 leading-relaxed">
+                                  {m.isSelectable ? m.description : m.publicMessage}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Group 4: Telegram Stars (XTR) */}
+                      {telegramStarsItems.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                            <Coins className="w-3.5 h-3.5" />
+                            <span>Telegram Mini-App / Bot Payments (XTR)</span>
+                          </div>
+                          <div className="grid grid-cols-1 gap-2">
+                            {telegramStarsItems.map((m) => (
+                              <button
+                                key={m.key}
+                                type="button"
+                                disabled={!m.isSelectable}
+                                className="flex flex-col items-start p-3 rounded-xl border border-gray-800/50 bg-gray-900/20 opacity-60 cursor-not-allowed text-left"
+                              >
+                                <div className="flex items-center gap-1.5 w-full justify-between">
+                                  <span className="font-semibold text-white text-xs sm:text-sm">{m.label}</span>
+                                  {renderStatusBadge(m)}
+                                </div>
+                                <span className="text-[11px] text-gray-400 mt-1">
+                                  {m.publicMessage || m.description}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    /* Fallback legacy grid if methodCatalog is empty */
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {isWalletAllowed && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedMethod("WALLET")}
+                          className="flex flex-col items-start p-4 rounded-xl border border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-purple-500/50 transition-all text-left group"
+                        >
+                          <div className="w-10 h-10 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                            <Wallet className="w-5 h-5" />
+                          </div>
+                          <div className="flex items-center gap-1.5 w-full justify-between">
+                            <span className="font-semibold text-white text-sm">Edclipse Wallet</span>
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                              Account Balance
+                            </span>
+                          </div>
+                          <span className="text-xs text-gray-400 mt-1">
+                            {typeof userWalletBalanceMinor === "number"
+                              ? `Balance: ${formatMoney({ amountMinor: userWalletBalanceMinor, currency: item.currency })}`
+                              : "Instant checkout from balance"}
                           </span>
-                        </div>
-                        <span className="text-xs text-gray-400 mt-1">
-                          {typeof userWalletBalanceMinor === "number"
-                            ? `Balance: ${formatMoney({ amountMinor: userWalletBalanceMinor, currency: item.currency })}`
-                            : "Instant checkout from balance"}
-                        </span>
-                      </button>
-                    )}
+                        </button>
+                      )}
 
-                    {/* Option 2: Credit / Debit Card (Safepay) */}
-                    {isCardEnabled && (
-                      <button
-                        type="button"
-                        onClick={handleSelectCard}
-                        disabled={!isCardOperational}
-                        className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left group ${
-                          !isCardOperational
-                            ? "border-gray-800/50 bg-gray-900/20 opacity-50 cursor-not-allowed"
-                            : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-blue-500/50"
-                        }`}
-                      >
-                        <div className="w-10 h-10 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                          <CreditCard className="w-5 h-5" />
-                        </div>
-                        <div className="flex items-center gap-1.5 w-full justify-between">
-                          <span className="font-semibold text-white text-sm">Credit / Debit Card</span>
-                          {isCardOperational ? (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                              Instant Automated
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Unavailable</span>
-                          )}
-                        </div>
-                        <span className="text-xs text-gray-400 mt-1">
-                          Visa, Mastercard, PayPak via Safepay
-                        </span>
-                      </button>
-                    )}
+                      {isCardEnabled && (
+                        <button
+                          type="button"
+                          onClick={handleSelectCard}
+                          disabled={!isCardOperational}
+                          className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left group ${
+                            !isCardOperational
+                              ? "border-gray-800/50 bg-gray-900/20 opacity-50 cursor-not-allowed"
+                              : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-blue-500/50"
+                          }`}
+                        >
+                          <div className="w-10 h-10 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                            <CreditCard className="w-5 h-5" />
+                          </div>
+                          <div className="flex items-center gap-1.5 w-full justify-between">
+                            <span className="font-semibold text-white text-sm">Credit / Debit Card</span>
+                            {isCardOperational ? (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                                Instant Automated
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Unavailable</span>
+                            )}
+                          </div>
+                          <span className="text-xs text-gray-400 mt-1">
+                            Visa, Mastercard, PayPak via Safepay
+                          </span>
+                        </button>
+                      )}
 
-                    {/* Option 3: Bank Transfer */}
-                    {isBankEnabled && (
-                      <button
-                        type="button"
-                        onClick={() => handleSelectBankTransfer()}
-                        disabled={!isBankOperational}
-                        className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left group ${
-                          !isBankOperational
-                            ? "border-gray-800/50 bg-gray-900/20 opacity-50 cursor-not-allowed"
-                            : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-emerald-500/50"
-                        }`}
-                      >
-                        <div className="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                          <Building2 className="w-5 h-5" />
-                        </div>
-                        <div className="flex items-center gap-1.5 w-full justify-between">
-                          <span className="font-semibold text-white text-sm">Bank Transfer</span>
-                          {isBankOperational ? (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                              Manual Staff Review
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Unavailable</span>
-                          )}
-                        </div>
-                        <span className="text-xs text-gray-400 mt-1">
-                          {eligibleBankAccounts.length > 1
-                            ? `${eligibleBankAccounts.length} ${order?.currency || item.currency} bank accounts available`
-                            : "Wire, Raast, IBAN + receipt upload"}
-                        </span>
-                      </button>
-                    )}
+                      {isBankEnabled && (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectBankTransfer()}
+                          disabled={!isBankOperational}
+                          className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left group ${
+                            !isBankOperational
+                              ? "border-gray-800/50 bg-gray-900/20 opacity-50 cursor-not-allowed"
+                              : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-emerald-500/50"
+                          }`}
+                        >
+                          <div className="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                            <Building2 className="w-5 h-5" />
+                          </div>
+                          <div className="flex items-center gap-1.5 w-full justify-between">
+                            <span className="font-semibold text-white text-sm">Bank Transfer</span>
+                            {isBankOperational ? (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                Manual Staff Review
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Unavailable</span>
+                            )}
+                          </div>
+                          <span className="text-xs text-gray-400 mt-1">
+                            {eligibleBankAccounts.length > 1
+                              ? `${eligibleBankAccounts.length} bank accounts available`
+                              : "Wire, Raast, IBAN + receipt upload"}
+                          </span>
+                        </button>
+                      )}
 
-                    {/* Option 4: Cryptocurrency (NOWPayments) */}
-                    {isCryptoEnabled && (
-                      <button
-                        type="button"
-                        onClick={handleSelectCrypto}
-                        disabled={!isCryptoOperational}
-                        className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left group ${
-                          !isCryptoOperational
-                            ? "border-gray-800/50 bg-gray-900/20 opacity-50 cursor-not-allowed"
-                            : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-amber-500/50"
-                        }`}
-                      >
-                        <div className="w-10 h-10 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                          <Coins className="w-5 h-5" />
-                        </div>
-                        <div className="flex items-center gap-1.5 w-full justify-between">
-                          <span className="font-semibold text-white text-sm">Cryptocurrency</span>
-                          {isCryptoOperational ? (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                              Instant Automated
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Unavailable</span>
-                          )}
-                        </div>
-                        <span className="text-xs text-gray-400 mt-1">
-                          BTC, ETH, USDT, SOL via NOWPayments
-                        </span>
-                      </button>
-                    )}
-                  </div>
+                      {isCryptoEnabled && (
+                        <button
+                          type="button"
+                          onClick={handleSelectCrypto}
+                          disabled={!isCryptoOperational}
+                          className={`flex flex-col items-start p-4 rounded-xl border transition-all text-left group ${
+                            !isCryptoOperational
+                              ? "border-gray-800/50 bg-gray-900/20 opacity-50 cursor-not-allowed"
+                              : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-amber-500/50"
+                          }`}
+                        >
+                          <div className="w-10 h-10 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                            <Coins className="w-5 h-5" />
+                          </div>
+                          <div className="flex items-center gap-1.5 w-full justify-between">
+                            <span className="font-semibold text-white text-sm">Cryptocurrency</span>
+                            {isCryptoOperational ? (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                Instant Automated
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Unavailable</span>
+                            )}
+                          </div>
+                          <span className="text-xs text-gray-400 mt-1">
+                            BTC, ETH, USDT, SOL via NOWPayments
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   {/* Insufficient Wallet Shortfall & Direct Recovery Callout in Method Selection */}
                   {isWalletAllowed && !hasSufficientWallet && (
@@ -1058,165 +1359,207 @@ export function CheckoutModal({
             )}
 
             {/* Step 2B: Bank Transfer View */}
-            {selectedMethod === "BANK_TRANSFER" && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-emerald-400">
-                    <Building2 className="w-4 h-4" />
-                    <span>Direct Bank Transfer Instructions</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMethod(null)}
-                    className="text-xs text-gray-400 hover:text-gray-200 underline"
-                  >
-                    Change Method
-                  </button>
-                </div>
+            {selectedMethod === "BANK_TRANSFER" && (() => {
+              const displayedQuote = activeSettlementQuote || bankInstructions?.settlementQuote || null;
+              const filteredAccounts = selectedSubMethod
+                ? eligibleBankAccounts.filter((a) => !a.subMethod || a.subMethod === selectedSubMethod)
+                : eligibleBankAccounts;
+              const accountsToShow = filteredAccounts.length > 0 ? filteredAccounts : eligibleBankAccounts;
 
-                {/* Receiving Bank Account Selector (when multiple accounts exist for order currency) */}
-                {!uploadSuccess && eligibleBankAccounts.length > 1 && (
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 block">
-                      Select Receiving Bank Account ({order?.currency || item.currency})
-                    </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {eligibleBankAccounts.map((acc) => {
-                        const isSelected =
-                          selectedBankAccountId === acc.id ||
-                          bankInstructions?.bankAccountId === acc.id;
-                        return (
-                          <button
-                            key={acc.id}
-                            type="button"
-                            disabled={isCreatingAttempt}
-                            onClick={() => handleSelectBankTransfer(acc.id)}
-                            className={`p-3 rounded-xl border text-left transition-all text-xs cursor-pointer ${
-                              isSelected
-                                ? "border-emerald-500 bg-emerald-500/15 text-white shadow-sm"
-                                : "border-gray-800 bg-gray-900/60 text-gray-300 hover:border-gray-700"
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold truncate">
-                                {acc.nickname || acc.bankName}
+              return (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-emerald-400">
+                      <Building2 className="w-4 h-4" />
+                      <span>Direct Bank & Local Transfer Instructions</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMethod(null);
+                        setSelectedSubMethod(null);
+                      }}
+                      className="text-xs text-gray-400 hover:text-gray-200 underline cursor-pointer"
+                    >
+                      Change Method
+                    </button>
+                  </div>
+
+                  {/* Cross-Currency Settlement Quote Banner (e.g. USD Order -> PKR Bank Account) */}
+                  {displayedQuote && (
+                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/25 p-3.5 space-y-2 text-xs">
+                      <div className="flex items-center justify-between border-b border-emerald-500/20 pb-2">
+                        <span className="font-bold text-emerald-300 uppercase tracking-wider text-[10px]">
+                          Locked Settlement Currency Conversion ({displayedQuote.baseCurrency} &rarr; {displayedQuote.settlementCurrency})
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-mono text-[10px] font-bold">
+                          1 {displayedQuote.baseCurrency} = {displayedQuote.fxRate} {displayedQuote.settlementCurrency}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 pt-0.5">
+                        <div>
+                          <span className="text-[10px] text-zinc-400 block uppercase">Order Price ({displayedQuote.baseCurrency})</span>
+                          <span className="font-mono font-bold text-zinc-200 text-sm">{displayedQuote.baseFormatted}</span>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-[10px] text-emerald-300 block uppercase font-semibold">
+                            Exact Amount to Transfer ({displayedQuote.settlementCurrency})
+                          </span>
+                          <span className="font-mono font-extrabold text-emerald-300 text-base">
+                            {displayedQuote.settlementFormatted}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-1 border-t border-emerald-500/15">
+                        <span>Source: {displayedQuote.fxRateSource} ({displayedQuote.fxRoundingMode})</span>
+                        <span>Quote Lock Expires: {new Date(displayedQuote.quoteExpiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Receiving Bank Account Selector (when multiple accounts exist) */}
+                  {!uploadSuccess && accountsToShow.length > 1 && (
+                    <div className="space-y-2">
+                      <label className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 block">
+                        Select Receiving Account
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {accountsToShow.map((acc) => {
+                          const isSelected =
+                            selectedBankAccountId === acc.id ||
+                            bankInstructions?.bankAccountId === acc.id;
+                          return (
+                            <button
+                              key={acc.id}
+                              type="button"
+                              disabled={isCreatingAttempt}
+                              onClick={() => handleSelectBankTransfer(acc.id, acc.subMethod || selectedSubMethod || undefined)}
+                              className={`p-3 rounded-xl border text-left transition-all text-xs cursor-pointer ${
+                                isSelected
+                                  ? "border-emerald-500 bg-emerald-500/15 text-white shadow-sm"
+                                  : "border-gray-800 bg-gray-900/60 text-gray-300 hover:border-gray-700"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold truncate">
+                                  {acc.nickname || acc.bankName}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">
+                                  {acc.currency}
+                                </span>
+                              </div>
+                              <span className="text-[11px] text-gray-400 block truncate mt-0.5">
+                                {acc.bankName} • {acc.accountTitle}
                               </span>
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">
-                                {acc.currency}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {isCreatingAttempt ? (
+                    <div className="py-6 flex items-center justify-center text-gray-400 gap-2">
+                      <RefreshCw className="w-5 h-5 animate-spin text-emerald-400" />
+                      <span className="text-xs">Fetching bank account details...</span>
+                    </div>
+                  ) : bankInstructions ? (
+                    <>
+                      {/* Bank Details Card */}
+                      <div className="rounded-xl border border-emerald-500/20 bg-emerald-950/10 p-4 space-y-3 text-xs">
+                        <div className="flex items-center justify-between border-b border-emerald-500/15 pb-2">
+                          <span className="font-bold text-emerald-300">
+                            {bankInstructions.nickname || bankInstructions.bankName}
+                          </span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            {bankInstructions.currency || order?.currency || item.currency} Account
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-gray-300">
+                          <div>
+                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Bank / Provider Name</span>
+                            <span className="font-semibold text-white">{bankInstructions.bankName}</span>
+                          </div>
+                          <div>
+                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Account Title</span>
+                            <span className="font-semibold text-white">{bankInstructions.accountTitle}</span>
+                          </div>
+                          {bankInstructions.accountNumber && (
+                            <div className="col-span-2">
+                              <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Account / Mobile Wallet Number</span>
+                              <span className="font-mono font-bold text-emerald-300 text-sm select-all">
+                                {bankInstructions.accountNumber}
                               </span>
                             </div>
-                            <span className="text-[11px] text-gray-400 block truncate mt-0.5">
-                              {acc.bankName} • {acc.accountTitle}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {isCreatingAttempt ? (
-                  <div className="py-6 flex items-center justify-center text-gray-400 gap-2">
-                    <RefreshCw className="w-5 h-5 animate-spin text-emerald-400" />
-                    <span className="text-xs">Fetching bank account details...</span>
-                  </div>
-                ) : bankInstructions ? (
-                  <>
-                    {/* Bank Details Card */}
-                    <div className="rounded-xl border border-emerald-500/20 bg-emerald-950/10 p-4 space-y-3 text-xs">
-                      <div className="flex items-center justify-between border-b border-emerald-500/15 pb-2">
-                        <span className="font-bold text-emerald-300">
-                          {bankInstructions.nickname || bankInstructions.bankName}
-                        </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                          {bankInstructions.currency || order?.currency || item.currency} Account
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 text-gray-300">
-                        <div>
-                          <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Bank Name</span>
-                          <span className="font-semibold text-white">{bankInstructions.bankName}</span>
-                        </div>
-                        <div>
-                          <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Account Title</span>
-                          <span className="font-semibold text-white">{bankInstructions.accountTitle}</span>
-                        </div>
-                        {bankInstructions.accountNumber && (
-                          <div className="col-span-2">
-                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Account Number</span>
-                            <span className="font-mono font-bold text-emerald-300 text-sm select-all">
-                              {bankInstructions.accountNumber}
-                            </span>
-                          </div>
-                        )}
-                        {bankInstructions.iban && (
-                          <div className="col-span-2">
-                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">IBAN</span>
-                            <span className="font-mono text-gray-200 select-all">{bankInstructions.iban}</span>
-                          </div>
-                        )}
-                        {bankInstructions.swiftCode && (
-                          <div>
-                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">SWIFT / BIC</span>
-                            <span className="font-mono text-gray-200 select-all">{bankInstructions.swiftCode}</span>
-                          </div>
-                        )}
-                        {bankInstructions.routingNumber && (
-                          <div>
-                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Routing / IFSC / UPI</span>
-                            <span className="font-mono text-gray-200 select-all">{bankInstructions.routingNumber}</span>
-                          </div>
-                        )}
-                        {bankInstructions.raastId && (
-                          <div>
-                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Raast ID</span>
-                            <span className="font-mono text-emerald-300 select-all">{bankInstructions.raastId}</span>
-                          </div>
-                        )}
-                        {bankInstructions.localMethod && (
-                          <div>
-                            <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Transfer Method</span>
-                            <span className="font-mono text-gray-200">{bankInstructions.localMethod}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      {bankInstructions.narrativeInstructions && (
-                        <div className="text-[11px] text-gray-300 bg-gray-900/40 rounded-lg p-2.5 border border-gray-800">
-                          {bankInstructions.narrativeInstructions}
-                        </div>
-                      )}
-
-                      {/* Authoritative Reference Card with Copy Button */}
-                      <div className="mt-3 pt-3 border-t border-emerald-500/20 flex items-center justify-between bg-gray-900/60 p-2.5 rounded-lg">
-                        <div>
-                          <span className="text-[10px] uppercase font-bold text-purple-400 block">
-                            Required Transfer Reference / Narration:
-                          </span>
-                          <span className="font-mono font-extrabold text-sm text-white">
-                            {bankInstructions.paymentReference}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={copyReference}
-                          className="py-1.5 px-3 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 text-purple-300 border border-purple-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all"
-                        >
-                          {copiedRef ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 text-emerald-400" />
-                              <span className="text-emerald-400">Copied!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>Copy Ref</span>
-                            </>
                           )}
-                        </button>
+                          {bankInstructions.iban && (
+                            <div className="col-span-2">
+                              <span className="text-gray-500 block uppercase tracking-wider text-[10px]">IBAN</span>
+                              <span className="font-mono text-gray-200 select-all">{bankInstructions.iban}</span>
+                            </div>
+                          )}
+                          {bankInstructions.swiftCode && (
+                            <div>
+                              <span className="text-gray-500 block uppercase tracking-wider text-[10px]">SWIFT / BIC</span>
+                              <span className="font-mono text-gray-200 select-all">{bankInstructions.swiftCode}</span>
+                            </div>
+                          )}
+                          {bankInstructions.routingNumber && (
+                            <div>
+                              <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Routing / IFSC / UPI</span>
+                              <span className="font-mono text-gray-200 select-all">{bankInstructions.routingNumber}</span>
+                            </div>
+                          )}
+                          {bankInstructions.raastId && (
+                            <div>
+                              <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Raast ID</span>
+                              <span className="font-mono text-emerald-300 select-all">{bankInstructions.raastId}</span>
+                            </div>
+                          )}
+                          {bankInstructions.localMethod && (
+                            <div>
+                              <span className="text-gray-500 block uppercase tracking-wider text-[10px]">Transfer Method</span>
+                              <span className="font-mono text-gray-200">{bankInstructions.localMethod}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {bankInstructions.narrativeInstructions && (
+                          <div className="text-[11px] text-gray-300 bg-gray-900/40 rounded-lg p-2.5 border border-gray-800">
+                            {bankInstructions.narrativeInstructions}
+                          </div>
+                        )}
+
+                        {/* Authoritative Reference Card with Copy Button */}
+                        <div className="mt-3 pt-3 border-t border-emerald-500/20 flex items-center justify-between bg-gray-900/60 p-2.5 rounded-lg">
+                          <div>
+                            <span className="text-[10px] uppercase font-bold text-purple-400 block">
+                              Required Transfer Reference / Narration:
+                            </span>
+                            <span className="font-mono font-extrabold text-sm text-white">
+                              {bankInstructions.paymentReference}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={copyReference}
+                            className="py-1.5 px-3 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 text-purple-300 border border-purple-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all"
+                          >
+                            {copiedRef ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                <span className="text-emerald-400">Copied!</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>Copy Ref</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
-                    </div>
 
                     {/* Receipt Submission Form or Review Status */}
                     {uploadSuccess ? (
@@ -1310,10 +1653,11 @@ export function CheckoutModal({
                         </button>
                       </form>
                     )}
-                  </>
-                ) : null}
-              </div>
-            )}
+                    </>
+                  ) : null}
+                </div>
+              );
+            })()}
 
             {/* Step 2C: Safepay Card Checkout View */}
             {selectedMethod === "CARD" && (

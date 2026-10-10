@@ -11,43 +11,125 @@ import {
   isBankTransferOperational,
   getEligibleBankAccountsForCurrency,
 } from "../bank-config";
+import {
+  CatalogMethodKey,
+  classifyBankAccountSubMethod,
+  evaluatePaymentMethodsCatalog,
+} from "../availability";
+import { formatMoney } from "../regional";
 
 /**
  * ============================================================================
- * EDCLIPSE PAYMENTS 5.2 — MANUAL BANK TRANSFER ADAPTER (MULTI-ACCOUNT)
+ * EDCLIPSE PAYMENTS 5.3 — MANUAL BANK & LOCAL TRANSFER ADAPTER
  * ============================================================================
  *
  * Implements the standard PaymentProviderAdapter contract for direct manual
- * bank wire, IBAN, UPI, ACH, and Raast transfers across USD, PKR, and INR.
- * Enforces currency-matching bank account selection and creates an immutable
- * bank account snapshot on every payment attempt.
+ * bank wire, IBAN, UPI, ACH, Raast, JazzCash, Easypaisa, and SadaPay transfers
+ * across USD, PKR, and INR:
+ * - Enforces granular method+currency availability controls (AVAILABLE,
+ *   COMING_SOON, UNDER_MAINTENANCE, CURRENTLY_UNAVAILABLE, HIDDEN).
+ * - Supports same-currency settlement (PKR->PKR, USD->USD, INR->INR) AND
+ *   server-validated cross-currency settlement for USD-priced orders into
+ *   verified PKR/INR local receiving accounts.
+ * - Creates an immutable bank account & FX quote snapshot on every attempt.
  */
 export class ManualBankTransferAdapter implements PaymentProviderAdapter {
   readonly providerName = "MANUAL_BANK_TRANSFER" as const;
   readonly supportedMethods = ["BANK_TRANSFER"] as const;
 
-  /**
-   * Generates bank transfer payment instructions, validates selected bank account
-   * eligibility for the order currency, and returns an immutable snapshot.
-   */
   async createPayment(intent: PaymentIntent, dbClient: any = prisma): Promise<PaymentCreationResult> {
     const orderCurrency = (intent.currency || "USD").toUpperCase();
-    const isOperational = await isBankTransferOperational(orderCurrency, dbClient);
-    if (!isOperational) {
+    const requestedBankAccountId =
+      intent.bankAccountId || (intent.metadata?.bankAccountId as string | undefined);
+    const requestedSubMethod =
+      (intent.subMethod || (intent.metadata?.subMethod as string | undefined)) as
+        | CatalogMethodKey
+        | undefined;
+
+    const evalRes = await evaluatePaymentMethodsCatalog(
+      {
+        purpose: intent.purpose,
+        baseCurrency: orderCurrency,
+        baseAmountMinor: intent.amountMinor,
+        manualPricePKRMinor:
+          typeof intent.metadata?.manualPricePKRMinor === "number"
+            ? intent.metadata.manualPricePKRMinor
+            : null,
+        manualPriceINRMinor:
+          typeof intent.metadata?.manualPriceINRMinor === "number"
+            ? intent.metadata.manualPriceINRMinor
+            : null,
+      },
+      dbClient
+    );
+
+    if (!evalRes.bankConfig.bankTransferEnabled) {
       return {
         success: false,
         status: "FAILED",
-        error: `Manual Bank Transfer is currently unavailable for ${orderCurrency}. Please select another payment method.`,
+        error: `Manual Bank Transfer is currently disabled. Please select another payment method.`,
         code: "BANK_TRANSFER_DISABLED",
       };
     }
 
-    const requestedBankAccountId =
-      intent.bankAccountId || (intent.metadata?.bankAccountId as string | undefined);
+    // If a specific subMethod was requested, verify its availability status first
+    if (requestedSubMethod) {
+      const subMethodEntry = evalRes.catalog.find((m) => m.methodKey === requestedSubMethod);
+      if (subMethodEntry && !subMethodEntry.available) {
+        const statusCode =
+          subMethodEntry.effectiveStatus === "UNDER_MAINTENANCE"
+            ? "METHOD_UNDER_MAINTENANCE"
+            : subMethodEntry.effectiveStatus === "COMING_SOON"
+            ? "METHOD_COMING_SOON"
+            : "METHOD_NOT_AVAILABLE";
+        return {
+          success: false,
+          status: "FAILED",
+          error: subMethodEntry.publicMessage || `${subMethodEntry.displayName} is not available.`,
+          code: statusCode,
+        };
+      }
+    }
+
+    // Resolve the target bank account from settlementBankAccounts (which includes both
+    // direct currency-matched accounts and valid cross-currency settlement accounts for USD orders)
+    const eligibleSettlementAccounts = evalRes.settlementBankAccounts;
+
+    let chosenAccount = eligibleSettlementAccounts[0];
 
     if (requestedBankAccountId && requestedBankAccountId !== "legacy-default") {
-      const eligibleForCurrency = await getEligibleBankAccountsForCurrency(orderCurrency, dbClient);
-      const matched = eligibleForCurrency.find((a) => a.id === requestedBankAccountId);
+      // Check if the account exists in DB to provide an accurate error if its subMethod is disabled or currency mismatches
+      const allAccounts = await getEligibleBankAccountsForCurrency(undefined, dbClient);
+      const rawAcc = allAccounts.find((a) => a.id === requestedBankAccountId);
+      if (rawAcc) {
+        const accSubMethod = classifyBankAccountSubMethod(rawAcc);
+        const subMethodEntry = evalRes.catalog.find((m) => m.methodKey === accSubMethod);
+        if (subMethodEntry && !subMethodEntry.available) {
+          // If it's unavailable because of a non-USD base order trying to use a different currency account
+          if (orderCurrency !== "USD" && rawAcc.currency.toUpperCase() !== orderCurrency) {
+            return {
+              success: false,
+              status: "FAILED",
+              error: `Selected bank account is denominated in ${rawAcc.currency}, which does not match order currency ${orderCurrency}.`,
+              code: "INVALID_BANK_ACCOUNT_SELECTION",
+            };
+          }
+          const statusCode =
+            subMethodEntry.effectiveStatus === "UNDER_MAINTENANCE"
+              ? "METHOD_UNDER_MAINTENANCE"
+              : subMethodEntry.effectiveStatus === "COMING_SOON"
+              ? "METHOD_COMING_SOON"
+              : "METHOD_NOT_AVAILABLE";
+          return {
+            success: false,
+            status: "FAILED",
+            error: subMethodEntry.publicMessage || `${subMethodEntry.displayName} is not available.`,
+            code: statusCode,
+          };
+        }
+      }
+
+      const matched = eligibleSettlementAccounts.find((a) => a.id === requestedBankAccountId);
       if (!matched) {
         return {
           success: false,
@@ -56,13 +138,52 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
           code: "INVALID_BANK_ACCOUNT_SELECTION",
         };
       }
+      chosenAccount = matched;
+    } else if (requestedSubMethod) {
+      const subMatched = eligibleSettlementAccounts.filter(
+        (a) => a.subMethodKey === requestedSubMethod
+      );
+      if (subMatched.length === 0) {
+        return {
+          success: false,
+          status: "FAILED",
+          error: `No eligible receiving account is currently active for ${requestedSubMethod}.`,
+          code: "METHOD_NOT_AVAILABLE",
+        };
+      }
+      chosenAccount = subMatched.find((a) => a.isDefault) || subMatched[0];
+    } else {
+      // Prefer direct same-currency account if available; otherwise use default settlement account (e.g. PKR for USD order)
+      const sameCurrAccounts = eligibleSettlementAccounts.filter(
+        (a) => a.currency.toUpperCase() === orderCurrency
+      );
+      if (sameCurrAccounts.length > 0) {
+        chosenAccount = sameCurrAccounts.find((a) => a.isDefault) || sameCurrAccounts[0];
+      } else if (eligibleSettlementAccounts.length > 0) {
+        chosenAccount =
+          eligibleSettlementAccounts.find((a) => a.isDefault) || eligibleSettlementAccounts[0];
+      }
     }
 
+    if (!chosenAccount) {
+      // Legacy fallback check when zero BankAccount rows exist and legacy SiteSetting is configured
+      const isLegacyOp = await isBankTransferOperational(orderCurrency, dbClient);
+      if (!isLegacyOp) {
+        return {
+          success: false,
+          status: "FAILED",
+          error: `Manual Bank Transfer is currently unavailable for ${orderCurrency}. Please select another payment method.`,
+          code: "BANK_TRANSFER_DISABLED",
+        };
+      }
+    }
+
+    const targetAccountCurrency = chosenAccount ? chosenAccount.currency : orderCurrency;
     const instructions = await getStudentBankInstructions(
       intent.orderNumber,
       {
-        currency: orderCurrency,
-        bankAccountId: requestedBankAccountId || undefined,
+        currency: targetAccountCurrency,
+        bankAccountId: chosenAccount?.id || requestedBankAccountId || undefined,
       },
       dbClient
     );
@@ -76,8 +197,36 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
       };
     }
 
+    const quote = chosenAccount?.settlementQuote || {
+      isCrossCurrency: false,
+      baseAmountMinor: intent.amountMinor,
+      baseCurrency: orderCurrency,
+      formattedBaseAmount: formatMoney({ amountMinor: intent.amountMinor, currency: orderCurrency }),
+      settlementAmountMinor: intent.amountMinor,
+      settlementCurrency: instructions.currency,
+      formattedSettlementAmount: formatMoney({
+        amountMinor: intent.amountMinor,
+        currency: instructions.currency,
+      }),
+      fxRate: 1,
+      fxRateMicros: 1_000_000,
+      fxRateSource: "SAME_CURRENCY",
+      fxRoundingMode: "EXACT_MINOR" as const,
+      quoteExpiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    };
+
+    const resolvedSubMethod: CatalogMethodKey =
+      chosenAccount?.subMethodKey ||
+      classifyBankAccountSubMethod({
+        currency: instructions.currency,
+        localMethod: instructions.localMethod,
+        bankName: instructions.bankName,
+        nickname: instructions.nickname,
+      });
+
     const instructionSnapshot = {
       bankAccountId: instructions.bankAccountId || null,
+      subMethod: resolvedSubMethod,
       nickname: instructions.nickname || null,
       bankName: instructions.bankName,
       accountTitle: instructions.accountTitle,
@@ -88,7 +237,19 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
       routingNumber: instructions.routingNumber || null,
       localMethod: instructions.localMethod || null,
       currency: instructions.currency,
-      amountMinor: intent.amountMinor,
+      amountMinor: quote.settlementAmountMinor,
+      baseAmountMinor: quote.baseAmountMinor,
+      baseCurrency: quote.baseCurrency,
+       formattedBaseAmount: quote.formattedBaseAmount,
+      settlementAmountMinor: quote.settlementAmountMinor,
+      settlementCurrency: quote.settlementCurrency,
+      formattedSettlementAmount: quote.formattedSettlementAmount,
+      isCrossCurrency: quote.isCrossCurrency,
+      fxRate: quote.fxRate,
+      fxRateMicros: quote.fxRateMicros,
+      fxRateSource: quote.fxRateSource,
+      fxRoundingMode: quote.fxRoundingMode,
+      quoteExpiresAt: quote.quoteExpiresAt,
       paymentReference: intent.orderNumber,
       narrativeInstructions: instructions.instructions,
       snapshottedAt: new Date().toISOString(),
@@ -98,12 +259,14 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
       success: true,
       status: "AWAITING_PAYMENT",
       providerPaymentId: intent.orderNumber,
+      subMethod: resolvedSubMethod,
       bankAccountId:
         instructions.bankAccountId && instructions.bankAccountId !== "legacy-default"
           ? instructions.bankAccountId
           : null,
       bankAccountSnapshot: instructionSnapshot,
       instructions: instructionSnapshot,
+      settlementQuote: quote,
     };
   }
 

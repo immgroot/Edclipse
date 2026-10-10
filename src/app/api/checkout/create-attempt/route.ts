@@ -8,10 +8,21 @@ import { safepayAdapter } from "@/lib/payments/adapters/safepay";
 import { nowpaymentsAdapter } from "@/lib/payments/adapters/nowpayments";
 import { telegramStarsAdapter } from "@/lib/payments/adapters/telegram-stars";
 import { debitUserWallet, getUserWalletBalance } from "@/lib/wallet";
-import { PaymentMethod, PaymentProvider } from "@/lib/payments/types-5-0";
+import { PaymentMethod } from "@/lib/payments/types-5-0";
 import { sanitizePayloadToString } from "@/lib/payments/sanitizer";
+import {
+  evaluatePaymentMethodsCatalog,
+  PaymentMethodKey,
+} from "@/lib/payments/availability";
 
 export const dynamic = "force-dynamic";
+
+function mapAvailabilityStatusToErrorCode(status: string): string {
+  if (status === "COMING_SOON") return "METHOD_COMING_SOON";
+  if (status === "UNDER_MAINTENANCE") return "METHOD_UNDER_MAINTENANCE";
+  if (status === "HIDDEN") return "METHOD_HIDDEN";
+  return "METHOD_UNAVAILABLE";
+}
 
 /**
  * POST /api/checkout/create-attempt
@@ -19,8 +30,8 @@ export const dynamic = "force-dynamic";
  * Initiates a PaymentAttempt on an existing pending Order for the student's chosen payment method:
  * - "WALLET": Instant internal atomic wallet debit + fulfillment
  * - "BANK_TRANSFER": Generates official bank instructions for the selected (or default)
- *   currency-matched bank account, snapshots the bank account immutably, and transitions
- *   attempt to AWAITING_PAYMENT
+ *   eligible bank account (including cross-currency USD->PKR settlement when applicable),
+ *   snapshots the bank account + FX quote immutably, and transitions attempt to AWAITING_PAYMENT
  * - "CARD": Creates a Safepay checkout session and returns redirectUrl
  * - "CRYPTO": Creates a NOWPayments invoice and returns redirectUrl
  * - "TELEGRAM_STARS": Disabled by default unless Telegram Bot / Mini App is configured
@@ -34,10 +45,11 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { orderId, method, bankAccountId } = body as {
+    const { orderId, method, bankAccountId, subMethod } = body as {
       orderId?: string;
       method?: PaymentMethod;
       bankAccountId?: string;
+      subMethod?: PaymentMethodKey;
     };
 
     if (!orderId || !method) {
@@ -99,6 +111,13 @@ export async function POST(req: Request) {
       );
     }
 
+    // Evaluate Payment 5.3 method availability catalog for this order
+    const catalogEval = await evaluatePaymentMethodsCatalog({
+      purpose: order.purpose as any,
+      baseCurrency: order.currency,
+      baseAmountMinor: order.amountMinor,
+    });
+
     // ========================================================================
     // PATH A: INTERNAL WALLET PAYMENT ("WALLET")
     // ========================================================================
@@ -106,6 +125,18 @@ export async function POST(req: Request) {
       if (order.purpose === "WALLET_TOP_UP") {
         return NextResponse.json(
           { error: "Cannot pay for a wallet top-up using wallet balance.", code: "INVALID_METHOD_FOR_PURPOSE" },
+          { status: 400 }
+        );
+      }
+
+      const walletCatalogEntry = catalogEval.catalog.find((m) => m.key === "WALLET_USD");
+      if (walletCatalogEntry && walletCatalogEntry.effectiveStatus !== "AVAILABLE") {
+        return NextResponse.json(
+          {
+            error: walletCatalogEntry.publicMessage || "Edclipse Wallet is currently unavailable.",
+            code: mapAvailabilityStatusToErrorCode(walletCatalogEntry.effectiveStatus),
+            availabilityStatus: walletCatalogEntry.effectiveStatus,
+          },
           { status: 400 }
         );
       }
@@ -150,9 +181,12 @@ export async function POST(req: Request) {
           {
             orderId: order.id,
             method: "WALLET",
+            subMethod: "WALLET_USD",
             provider: "EDCLIPSE_WALLET",
             amountMinor: order.amountMinor,
             currency: order.currency,
+            settlementAmountMinor: order.amountMinor,
+            settlementCurrency: order.currency,
             providerPaymentId: `WAL-${order.orderNumber}-${Date.now()}`,
           },
           tx
@@ -200,14 +234,38 @@ export async function POST(req: Request) {
     // PATH B: MANUAL BANK TRANSFER ("BANK_TRANSFER")
     // ========================================================================
     if (method === "BANK_TRANSFER") {
+      // If a specific subMethod was requested, enforce its availability status immediately
+      let resolvedBankAccountId = bankAccountId || null;
+      if (subMethod) {
+        const subMethodEntry = catalogEval.catalog.find((m) => m.key === subMethod);
+        if (subMethodEntry && subMethodEntry.effectiveStatus !== "AVAILABLE") {
+          return NextResponse.json(
+            {
+              error: subMethodEntry.publicMessage || `${subMethodEntry.label} is not currently available.`,
+              code: mapAvailabilityStatusToErrorCode(subMethodEntry.effectiveStatus),
+              availabilityStatus: subMethodEntry.effectiveStatus,
+            },
+            { status: 400 }
+          );
+        }
+        if (!resolvedBankAccountId) {
+          const matchingAcc =
+            catalogEval.settlementBankAccounts.find((b) => b.subMethod === subMethod && b.isDefault) ||
+            catalogEval.settlementBankAccounts.find((b) => b.subMethod === subMethod);
+          if (matchingAcc) {
+            resolvedBankAccountId = matchingAcc.id;
+          }
+        }
+      }
+
       // Check if an active bank transfer attempt already exists on this order with the same bankAccountId
       const existingBankAttempt = order.paymentAttempts.find(
         (a) =>
           a.method === "BANK_TRANSFER" &&
           ["PENDING", "AWAITING_PAYMENT", "UNDER_REVIEW"].includes(a.status) &&
-          (!bankAccountId ||
-            bankAccountId === "legacy-default" ||
-            a.bankAccountId === bankAccountId)
+          (!resolvedBankAccountId ||
+            resolvedBankAccountId === "legacy-default" ||
+            a.bankAccountId === resolvedBankAccountId)
       );
 
       // If an attempt is already UNDER_REVIEW (receipt uploaded), return its snapshotted instructions
@@ -226,7 +284,10 @@ export async function POST(req: Request) {
             id: existingBankAttempt.id,
             attemptNumber: existingBankAttempt.attemptNumber,
             status: existingBankAttempt.status,
+            subMethod: existingBankAttempt.subMethod,
             bankAccountId: existingBankAttempt.bankAccountId,
+            settlementAmountMinor: existingBankAttempt.settlementAmountMinor,
+            settlementCurrency: existingBankAttempt.settlementCurrency,
             receiptUrl: existingBankAttempt.receiptUrl,
             instructions: snapshottedInstructions,
           },
@@ -247,7 +308,7 @@ export async function POST(req: Request) {
         description: order.productTitleSnapshot || order.orderNumber,
         method: "BANK_TRANSFER",
         provider: "MANUAL_BANK_TRANSFER",
-        bankAccountId: bankAccountId || null,
+        bankAccountId: resolvedBankAccountId,
       });
 
       if (!adapterResult.success) {
@@ -262,13 +323,29 @@ export async function POST(req: Request) {
         ? sanitizePayloadToString(adapterResult.bankAccountSnapshot)
         : null;
 
+      const settlementQuote = adapterResult.settlementQuote || null;
+      const settlementAmountMinor = settlementQuote ? settlementQuote.settlementAmountMinor : order.amountMinor;
+      const settlementCurrency = settlementQuote ? settlementQuote.settlementCurrency : order.currency;
+      const fxRateMicros = settlementQuote ? settlementQuote.fxRateMicros : null;
+      const fxRateSource = settlementQuote ? settlementQuote.fxRateSource : null;
+      const fxRoundingMode = settlementQuote ? settlementQuote.fxRoundingMode : null;
+      const quoteExpiresAt = settlementQuote ? new Date(settlementQuote.quoteExpiresAt) : null;
+      const resolvedSubMethod = adapterResult.subMethod || subMethod || null;
+
       if (!attempt) {
         attempt = await createPaymentAttempt({
           orderId: order.id,
           method: "BANK_TRANSFER",
+          subMethod: resolvedSubMethod,
           provider: "MANUAL_BANK_TRANSFER",
           amountMinor: order.amountMinor,
           currency: order.currency,
+          settlementAmountMinor,
+          settlementCurrency,
+          fxRateMicros,
+          fxRateSource,
+          fxRoundingMode,
+          quoteExpiresAt,
           providerPaymentId: `${order.orderNumber}-BT-${(order.paymentAttempts[0]?.attemptNumber || 0) + 1}`,
           bankAccountId: adapterResult.bankAccountId || null,
           bankAccountSnapshot: snapshotJson,
@@ -276,6 +353,16 @@ export async function POST(req: Request) {
             bankName: adapterResult.instructions?.bankName,
             nickname: adapterResult.instructions?.nickname,
             bankAccountId: adapterResult.bankAccountId || null,
+            subMethod: resolvedSubMethod,
+            baseAmountMinor: order.amountMinor,
+            baseCurrency: order.currency,
+            settlementAmountMinor,
+            settlementCurrency,
+            fxRate: settlementQuote?.fxRate || null,
+            fxRateMicros,
+            fxRateSource,
+            fxRoundingMode,
+            quoteExpiresAt: settlementQuote?.quoteExpiresAt || null,
             currency: order.currency,
             paymentReference: order.orderNumber,
           },
@@ -290,18 +377,48 @@ export async function POST(req: Request) {
         attempt = await prisma.paymentAttempt.update({
           where: { id: attempt.id },
           data: {
+            subMethod: resolvedSubMethod,
             bankAccountId: adapterResult.bankAccountId || null,
             bankAccountSnapshot: snapshotJson,
+            settlementAmountMinor,
+            settlementCurrency,
+            fxRateMicros,
+            fxRateSource,
+            fxRoundingMode,
+            quoteExpiresAt,
             providerMetadata: sanitizePayloadToString({
               bankName: adapterResult.instructions?.bankName,
               nickname: adapterResult.instructions?.nickname,
               bankAccountId: adapterResult.bankAccountId || null,
+              subMethod: resolvedSubMethod,
+              baseAmountMinor: order.amountMinor,
+              baseCurrency: order.currency,
+              settlementAmountMinor,
+              settlementCurrency,
+              fxRate: settlementQuote?.fxRate || null,
+              fxRateMicros,
+              fxRateSource,
+              fxRoundingMode,
+              quoteExpiresAt: settlementQuote?.quoteExpiresAt || null,
               currency: order.currency,
               paymentReference: order.orderNumber,
             }),
           },
         });
       }
+
+      // Snapshot settlement quote details onto the Order without mutating order.amountMinor or order.currency
+      await prisma.order.update({
+        where: { id: order.id },
+        data: {
+          settlementAmountMinor,
+          settlementCurrency,
+          fxRateMicros,
+          fxRateSource,
+          fxRoundingMode,
+          quoteExpiresAt,
+        },
+      });
 
       return NextResponse.json({
         success: true,
@@ -310,7 +427,11 @@ export async function POST(req: Request) {
           id: attempt.id,
           attemptNumber: attempt.attemptNumber,
           status: attempt.status,
+          subMethod: attempt.subMethod,
           bankAccountId: attempt.bankAccountId,
+          settlementAmountMinor: attempt.settlementAmountMinor,
+          settlementCurrency: attempt.settlementCurrency,
+          settlementQuote,
           receiptUrl: attempt.receiptUrl,
           instructions: adapterResult.instructions,
         },
@@ -321,6 +442,18 @@ export async function POST(req: Request) {
     // PATH C: SAFEPAY CARD CHECKOUT ("CARD")
     // ========================================================================
     if (method === "CARD") {
+      const cardEntry = catalogEval.catalog.find((m) => m.key === "CARD_SAFEPAY");
+      if (cardEntry && cardEntry.effectiveStatus !== "AVAILABLE") {
+        return NextResponse.json(
+          {
+            error: cardEntry.publicMessage || "Card payments are currently unavailable.",
+            code: mapAvailabilityStatusToErrorCode(cardEntry.effectiveStatus),
+            availabilityStatus: cardEntry.effectiveStatus,
+          },
+          { status: 400 }
+        );
+      }
+
       const nextAttemptNumber = (order.paymentAttempts[0]?.attemptNumber || 0) + 1;
       const origin = new URL(req.url).origin;
       const returnUrl = `${origin}/account?order=${encodeURIComponent(order.orderNumber)}&status=return`;
@@ -354,9 +487,12 @@ export async function POST(req: Request) {
       const attempt = await createPaymentAttempt({
         orderId: order.id,
         method: "CARD",
+        subMethod: "CARD_SAFEPAY",
         provider: "SAFEPAY",
         amountMinor: order.amountMinor,
         currency: order.currency,
+        settlementAmountMinor: order.amountMinor,
+        settlementCurrency: order.currency,
         providerPaymentId: adapterResult.providerPaymentId,
         quoteExpiresInMinutes: 30,
         providerMetadata: {
@@ -389,6 +525,18 @@ export async function POST(req: Request) {
     // PATH D: NOWPAYMENTS CRYPTO CHECKOUT ("CRYPTO")
     // ========================================================================
     if (method === "CRYPTO") {
+      const cryptoEntry = catalogEval.catalog.find((m) => m.key === "CRYPTO_NOWPAYMENTS");
+      if (cryptoEntry && cryptoEntry.effectiveStatus !== "AVAILABLE") {
+        return NextResponse.json(
+          {
+            error: cryptoEntry.publicMessage || "Cryptocurrency payments are currently unavailable.",
+            code: mapAvailabilityStatusToErrorCode(cryptoEntry.effectiveStatus),
+            availabilityStatus: cryptoEntry.effectiveStatus,
+          },
+          { status: 400 }
+        );
+      }
+
       const nextAttemptNumber = (order.paymentAttempts[0]?.attemptNumber || 0) + 1;
       const origin = new URL(req.url).origin;
       const returnUrl = `${origin}/account?order=${encodeURIComponent(order.orderNumber)}&status=crypto_return`;
@@ -422,9 +570,12 @@ export async function POST(req: Request) {
       const attempt = await createPaymentAttempt({
         orderId: order.id,
         method: "CRYPTO",
+        subMethod: "CRYPTO_NOWPAYMENTS",
         provider: "NOWPAYMENTS",
         amountMinor: order.amountMinor,
         currency: order.currency,
+        settlementAmountMinor: order.amountMinor,
+        settlementCurrency: order.currency,
         providerPaymentId: adapterResult.providerPaymentId,
         quoteExpiresInMinutes: 20,
         providerMetadata: {
@@ -457,6 +608,18 @@ export async function POST(req: Request) {
     // PATH E: TELEGRAM STARS ("TELEGRAM_STARS" — OFF BY DEFAULT)
     // ========================================================================
     if (method === "TELEGRAM_STARS") {
+      const tgEntry = catalogEval.catalog.find((m) => m.key === "TELEGRAM_STARS_XTR");
+      if (tgEntry && tgEntry.effectiveStatus !== "AVAILABLE") {
+        return NextResponse.json(
+          {
+            error: tgEntry.publicMessage || "Telegram Stars payments are coming soon.",
+            code: mapAvailabilityStatusToErrorCode(tgEntry.effectiveStatus),
+            availabilityStatus: tgEntry.effectiveStatus,
+          },
+          { status: 400 }
+        );
+      }
+
       const nextAttemptNumber = (order.paymentAttempts[0]?.attemptNumber || 0) + 1;
       const adapterResult = await telegramStarsAdapter.createPayment({
         orderId: order.id,
@@ -484,9 +647,12 @@ export async function POST(req: Request) {
       const attempt = await createPaymentAttempt({
         orderId: order.id,
         method: "TELEGRAM_STARS",
+        subMethod: "TELEGRAM_STARS_XTR",
         provider: "TELEGRAM",
         amountMinor: order.amountMinor,
         currency: order.currency,
+        settlementAmountMinor: adapterResult.instructions?.starsAmount || order.amountMinor,
+        settlementCurrency: "XTR",
         providerPaymentId: adapterResult.providerPaymentId,
         quoteExpiresInMinutes: 15,
         providerMetadata: adapterResult.instructions,
