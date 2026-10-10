@@ -52,7 +52,94 @@ export async function GET(
     });
 
     if (!payment) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+      const orderRecord = await prisma.order.findFirst({
+        where: {
+          OR: [
+            { id },
+            { orderNumber: id },
+          ],
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+          course: {
+            select: {
+              id: true,
+              title: true,
+              slug: true,
+            },
+          },
+          tier: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+          paymentAttempts: {
+            orderBy: { attemptNumber: "desc" },
+          },
+        },
+      });
+
+      if (!orderRecord) {
+        return NextResponse.json({ error: "Order not found" }, { status: 404 });
+      }
+
+      // IDOR Protection: Student can only view their own order; Admins can view if they hold capability
+      if (orderRecord.userId !== user.id) {
+        if (!isPlatformStaffRole(user.role)) {
+          return NextResponse.json(
+            { error: "Forbidden: You do not have permission to view this order." },
+            { status: 403 }
+          );
+        }
+        const hasCap = await hasStaffCapability40(user.id, "commerce.payments.detail.view");
+        if (!hasCap) {
+          return NextResponse.json(
+            { error: "Forbidden: Missing required capability commerce.payments.detail.view" },
+            { status: 403 }
+          );
+        }
+      }
+
+      const latestAttempt = orderRecord.paymentAttempts[0];
+      const isReceipt = ["PAID", "FULFILLED"].includes(orderRecord.status);
+      const siteSetting = await prisma.siteSetting.findUnique({ where: { id: "default" } });
+
+      return NextResponse.json({
+        order: {
+          id: orderRecord.id,
+          orderNumber: orderRecord.orderNumber,
+          isVerifiedReceipt: isReceipt,
+          documentTitle: isReceipt ? "PAYMENT RECEIPT" : "PAYMENT REQUEST / ORDER CONFIRMATION",
+          status: orderRecord.status,
+          studentName: orderRecord.user?.name || "Student",
+          studentEmail: orderRecord.user?.email || "",
+          planName: orderRecord.productTitleSnapshot || orderRecord.course?.title || orderRecord.tier?.name || orderRecord.purpose.replace(/_/g, " "),
+          amountMinor: orderRecord.amountMinor,
+          amountFormatted: `$${(orderRecord.amountMinor / 100).toFixed(2)}`,
+          currency: orderRecord.currency,
+          paymentMethod: latestAttempt?.method || "PENDING",
+          durationDays: null,
+          courseAllowance: null,
+          loyaltyBonus: null,
+          externalReference: latestAttempt?.providerPaymentId || orderRecord.orderNumber,
+          notes: null,
+          rejectionReason: null,
+          createdAt: orderRecord.createdAt,
+          verifiedAt: orderRecord.paidAt,
+          rejectedAt: null,
+          subscriptionPeriod: null,
+        },
+        discordSupportUrl: siteSetting?.discordSupportUrl || "https://discord.gg/edclipse",
+        paymentInstructions: siteSetting?.paymentInstructions || "Complete your external payment and open an Edclipse Discord payment ticket.",
+        paymentTicketInstructions: siteSetting?.paymentTicketInstructions || "Send your Order ID and attach your payment receipt in the Discord ticket.",
+      });
     }
 
     // IDOR Protection: Student can only view their own order; Admins can view if they hold capability

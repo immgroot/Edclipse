@@ -29,7 +29,7 @@ export async function GET() {
     purpose: "WALLET_TOP_UP",
   };
 
-  const [balance, transactions, topups, eras, siteSetting] = await Promise.all([
+  const [balance, transactions, topups, directOrders, eras, siteSetting] = await Promise.all([
     getUserWalletBalance(user.id),
     getUserWalletTransactions(user.id, 50, activeEra ? { eraId: activeEra.id } : undefined),
     prisma.payment.findMany({
@@ -47,6 +47,20 @@ export async function GET() {
         createdAt: true,
         verifiedAt: true,
       },
+    }),
+    prisma.order.findMany({
+      where: {
+        userId: user.id,
+        purpose: "WALLET_TOP_UP",
+      },
+      include: {
+        paymentAttempts: {
+          orderBy: { attemptNumber: "desc" },
+          take: 1,
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 20,
     }),
     prisma.walletEra.findMany({
       where: { userId: user.id },
@@ -66,8 +80,31 @@ export async function GET() {
     }),
   ]);
 
-  const pendingTopup = topups.find((t) =>
-    ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"].includes(t.status)
+  const existingOrderNumbers = new Set(topups.map((t) => t.orderNumber).filter(Boolean));
+  const combinedTopups = [...topups];
+
+  for (const d of directOrders) {
+    if (!existingOrderNumbers.has(d.orderNumber)) {
+      const latestAttempt = d.paymentAttempts[0];
+      const status = latestAttempt?.status === "UNDER_REVIEW" ? "UNDER_REVIEW" : d.status;
+      combinedTopups.push({
+        id: d.id,
+        orderNumber: d.orderNumber,
+        amountMinor: d.amountMinor,
+        currency: d.currency,
+        status,
+        notes: null,
+        rejectionReason: null,
+        createdAt: d.createdAt,
+        verifiedAt: d.paidAt,
+      });
+    }
+  }
+
+  combinedTopups.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  const pendingTopup = combinedTopups.find((t) =>
+    ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW", "PENDING"].includes(t.status)
   ) || null;
 
   const subData = await getUserSubscriptionAndAllowance(user.id);
@@ -91,7 +128,7 @@ export async function GET() {
           amountFormatted: formatMoney({ amountMinor: pendingTopup.amountMinor, currency: pendingTopup.currency, showFree: false }),
         }
       : null,
-    topupHistory: topups.map((t) => ({
+    topupHistory: combinedTopups.map((t) => ({
       ...t,
       amountFormatted: formatMoney({ amountMinor: t.amountMinor, currency: t.currency, showFree: false }),
     })),
