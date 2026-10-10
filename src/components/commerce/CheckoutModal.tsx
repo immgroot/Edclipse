@@ -155,13 +155,21 @@ export function CheckoutModal({
   const handleAddFunds = () => {
     if (!item) return;
     const shortfallMinor = Math.max(0, item.priceMinor - (userWalletBalanceMinor || 0));
+    const isCardOp = Boolean(paymentConfig?.CARD?.available);
+    const isBankOp = Boolean(paymentConfig?.BANK_TRANSFER?.available);
+    const isCryptoOp = Boolean(paymentConfig?.CRYPTO?.available);
+    const hasExternalOp = isCardOp || isBankOp || isCryptoOp;
+    const preferredPathway = hasExternalOp ? "AUTOMATED" : "MANUAL_DISCORD";
+    const currentPath = typeof window !== "undefined" ? window.location.pathname : "/subscribe";
+
     try {
       sessionStorage.setItem(
         "edclipse_pending_checkout",
         JSON.stringify({
           item,
           shortfallMinor,
-          returnUrl: typeof window !== "undefined" ? window.location.pathname : "/subscribe",
+          returnUrl: currentPath,
+          preferredPathway,
           timestamp: Date.now(),
         })
       );
@@ -172,9 +180,8 @@ export function CheckoutModal({
       return;
     }
 
-    const targetSlug = item.tierId || item.courseSlug || "";
-    const currentPath = typeof window !== "undefined" ? window.location.pathname : "/subscribe";
-    window.location.href = `/wallet?needed=${shortfallMinor}&plan=${encodeURIComponent(targetSlug)}&returnUrl=${encodeURIComponent(currentPath)}`;
+    const targetSlug = item.tierId || item.courseSlug || item.courseId || "";
+    window.location.href = `/wallet?needed=${shortfallMinor}&plan=${encodeURIComponent(targetSlug)}&returnUrl=${encodeURIComponent(currentPath)}&pathway=${preferredPathway}`;
   };
 
   const initializeOrder = async () => {
@@ -203,13 +210,21 @@ export function CheckoutModal({
       const isBankOperational = Boolean(configRes?.methods?.BANK_TRANSFER?.available);
       const isCryptoOperational = Boolean(configRes?.methods?.CRYPTO?.available);
       const hasOperationalExternal = isCardOperational || isBankOperational || isCryptoOperational;
-      const isWalletAllowed = item.purpose !== "WALLET_TOP_UP";
+      const isWalletAllowed =
+        item.purpose !== "WALLET_TOP_UP" && configRes?.methods?.WALLET?.available !== false;
       const hasSufficientWallet =
         typeof userWalletBalanceMinor === "number" && userWalletBalanceMinor >= item.priceMinor;
 
-      // Invariant: Do NOT create an order simply to show a no-methods-available message
+      // Invariant: Do NOT create an unpaid order simply to show a no-methods-available message
+      // or merely to display the Add Funds recovery option when wallet balance is insufficient.
       if (!hasOperationalExternal && (!isWalletAllowed || !hasSufficientWallet)) {
-        setHasNoOperationalMethods(true);
+        if (!isWalletAllowed) {
+          setHasNoOperationalMethods(true);
+        } else {
+          // Membership or course purchase with insufficient wallet balance and zero external rails:
+          // Surface the Wallet shortfall & Add Funds recovery view without creating an unpaid order.
+          setSelectedMethod("WALLET");
+        }
         setIsInitializing(false);
         return;
       }
@@ -231,7 +246,11 @@ export function CheckoutModal({
       const data = await orderRes.json();
       if (!orderRes.ok) {
         if (data.code === "NO_PAYMENT_METHODS_AVAILABLE") {
-          setHasNoOperationalMethods(true);
+          if (!isWalletAllowed) {
+            setHasNoOperationalMethods(true);
+          } else {
+            setSelectedMethod("WALLET");
+          }
           return;
         }
         setInitError(data.error || "Failed to initialize checkout.");
@@ -468,6 +487,9 @@ export function CheckoutModal({
       }
 
       setWalletSuccess(true);
+      try {
+        sessionStorage.removeItem("edclipse_pending_checkout");
+      } catch {}
       if (onSuccess) {
         onSuccess(data);
       }
@@ -777,6 +799,46 @@ export function CheckoutModal({
                     )}
                   </div>
 
+                  {/* Insufficient Wallet Shortfall & Direct Recovery Callout in Method Selection */}
+                  {isWalletAllowed && !hasSufficientWallet && (
+                    <div className="mt-2 rounded-xl border border-amber-500/30 bg-amber-950/20 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5 font-semibold text-amber-300">
+                          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                          <span>
+                            Wallet Shortfall:{" "}
+                            <strong className="font-mono font-bold">
+                              {formatMoney({
+                                amountMinor: Math.max(0, item.priceMinor - (userWalletBalanceMinor || 0)),
+                                currency: item.currency,
+                              })}
+                            </strong>
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-400">
+                          Fund your wallet via{" "}
+                          {isCardOperational || isBankOperational || isCryptoOperational
+                            ? "online top-up or manual Discord ticket"
+                            : "our manual Discord funding workflow"}{" "}
+                          and return right here to complete your order.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleAddFunds}
+                        className="px-3.5 py-2 rounded-lg font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                      >
+                        <PlusCircle className="w-3.5 h-3.5" />
+                        <span>
+                          Add Funds ({formatMoney({
+                            amountMinor: Math.max(0, item.priceMinor - (userWalletBalanceMinor || 0)),
+                            currency: item.currency,
+                          })})
+                        </span>
+                      </button>
+                    </div>
+                  )}
+
                   {/* Manual Discord Fallback Footer */}
                   <div className="mt-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3 flex items-center justify-between text-xs text-zinc-400">
                     <div className="flex items-center gap-2">
@@ -818,9 +880,7 @@ export function CheckoutModal({
                   <div className="flex justify-between">
                     <span className="text-gray-400">Current Balance:</span>
                     <span className="font-semibold text-white">
-                      {typeof userWalletBalanceMinor === "number"
-                        ? formatMoney({ amountMinor: userWalletBalanceMinor, currency: item.currency })
-                        : "N/A"}
+                      {formatMoney({ amountMinor: userWalletBalanceMinor ?? 0, currency: item.currency })}
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -910,7 +970,14 @@ export function CheckoutModal({
                         const isBankOp = paymentConfig ? Boolean(paymentConfig.BANK_TRANSFER?.available) : false;
                         const isCryptoOp = paymentConfig ? Boolean(paymentConfig.CRYPTO?.available) : false;
                         const hasOtherMethods = isCardOp || isBankOp || isCryptoOp;
-                        if (!hasOtherMethods) return null;
+                        if (!hasOtherMethods) {
+                          return (
+                            <div className="rounded-lg border border-zinc-800/80 bg-zinc-900/50 p-2.5 text-[11px] text-zinc-400 leading-relaxed">
+                              Automated external payment gateways are currently offline. Clicking{" "}
+                              <strong className="text-zinc-200">Add Funds</strong> opens the wallet&apos;s manual Discord funding workflow while saving this purchase so you can return and confirm once credited.
+                            </div>
+                          );
+                        }
                         return (
                           <button
                             type="button"

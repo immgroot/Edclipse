@@ -214,7 +214,16 @@ export default function WalletPage() {
         setWalletBalanceFormatted(wData.walletBalanceFormatted || "$0.00");
         if (wData.currency) {
           setWalletCurrency(wData.currency);
-          if (wData.currency === "PKR") {
+          const regCfg = getRegionalConfig(wData.currency);
+          const searchParams =
+            typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+          const neededParam = searchParams?.get("needed");
+          const neededMinorVal = neededParam ? parseInt(neededParam, 10) : NaN;
+          if (!isNaN(neededMinorVal) && neededMinorVal > 0) {
+            const neededUnits = Math.max(regCfg.min, Math.ceil(neededMinorVal / 100));
+            setTopUpAmountUnits(neededUnits);
+            setCustomAmountStr(neededUnits.toString());
+          } else if (wData.currency === "PKR") {
             setTopUpAmountUnits(1000);
             setCustomAmountStr("1000");
           } else if (wData.currency === "INR") {
@@ -253,6 +262,9 @@ export default function WalletPage() {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.item) {
             setSavedCheckout(parsed);
+            if (parsed.preferredPathway === "MANUAL_DISCORD") {
+              setTopUpPathway("MANUAL_DISCORD");
+            }
           }
         }
       }
@@ -266,10 +278,14 @@ export default function WalletPage() {
       const neededStr = params.get("needed");
       const plan = params.get("plan");
       const returnUrl = params.get("returnUrl");
+      const pathwayParam = params.get("pathway");
+      if (pathwayParam === "MANUAL_DISCORD") {
+        setTopUpPathway("MANUAL_DISCORD");
+      }
       if (neededStr) {
         const neededMinor = parseInt(neededStr, 10);
         if (!isNaN(neededMinor) && neededMinor > 0) {
-          const neededUnits = Math.ceil(neededMinor / 100);
+          const neededUnits = Math.max(currentRegionalConfig.min, Math.ceil(neededMinor / 100));
           setTopUpAmountUnits(neededUnits);
           setCustomAmountStr(neededUnits.toString());
           setFundingContext({
@@ -560,9 +576,15 @@ export default function WalletPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    const neededUnits = Math.ceil(Math.max(0, savedCheckout.item.priceMinor - walletBalanceMinor) / 100);
+                    const neededUnits = Math.max(
+                      currentRegionalConfig.min,
+                      Math.ceil(Math.max(0, savedCheckout.item.priceMinor - walletBalanceMinor) / 100)
+                    );
                     setTopUpAmountUnits(neededUnits);
                     setCustomAmountStr(neededUnits.toString());
+                    if (!hasOperationalExternalRails) {
+                      setTopUpPathway("MANUAL_DISCORD");
+                    }
                     setShowTopUpModal(true);
                   }}
                   disabled={Boolean(pendingTopup)}
@@ -1042,6 +1064,31 @@ export default function WalletPage() {
             <p className="text-xs text-zinc-400 leading-relaxed">
               Select or enter the amount you would like to add. A manual payment order will be created for administrative verification.
             </p>
+
+            {/* Preserved Checkout Context Callout inside Top-Up Modal */}
+            {(savedCheckout || fundingContext) && (
+              <div className="p-3 rounded-xl bg-violet-950/30 border border-violet-500/30 text-xs space-y-1">
+                <div className="flex items-center justify-between font-semibold text-violet-300">
+                  <span className="flex items-center gap-1.5">
+                    <Zap className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                    <span>Funding for: {savedCheckout?.item.title || fundingContext?.planName || "Order"}</span>
+                  </span>
+                  <span className="font-mono text-amber-300">
+                    Shortfall:{" "}
+                    {formatMoney({
+                      amountMinor: Math.max(
+                        0,
+                        (savedCheckout?.item.priceMinor ?? fundingContext?.neededMinor ?? 0) - walletBalanceMinor
+                      ),
+                      currency: savedCheckout?.item.currency || walletCurrency,
+                    })}
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-400">
+                  Your purchase context is saved. Once your top-up is credited, you can return and confirm your order.
+                </p>
+              </div>
+            )}
 
             {/* Presets */}
             <div className="space-y-2">

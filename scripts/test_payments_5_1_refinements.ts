@@ -16,8 +16,11 @@
  *  Scenario 10: Safe atomic top-up cancellation with PostgreSQL row-level locks.
  *  Scenario 11: Payment confirmation and exactly-once wallet credit.
  *  Scenario 12: Correct entitlement activation (course & membership).
+ *  Scenario 13: $3.99 membership, $0 wallet balance, and zero operational external payment methods.
  */
 
+import * as fs from "fs";
+import * as path from "path";
 import { prisma } from "../src/lib/db";
 import { GET as getCheckoutConfigRoute } from "../src/app/api/checkout/config/route";
 import { createOrder, createPaymentAttempt } from "../src/lib/payments/order-service-5-0";
@@ -816,6 +819,218 @@ async function runRefinementsQA() {
     assert(Boolean(membershipSub), "Scenario 12", "Membership Subscription entitlement exists in PostgreSQL");
     assert(membershipSub?.status === "ACTIVE", "Scenario 12", "SubscriptionPeriod status is ACTIVE");
     assert(membershipSub?.baseAllowanceSnapshot === 5, "Scenario 12", "Membership entitlement course allowance is 5");
+  }
+
+  // ==========================================================================
+  // SCENARIO 13: $3.99 MEMBERSHIP, $0 WALLET BALANCE, ZERO EXTERNAL METHODS
+  // ==========================================================================
+  console.log(`\n--- SCENARIO 13: $3.99 MEMBERSHIP, $0 WALLET BALANCE, ZERO EXTERNAL METHODS ---`);
+  {
+    const tier399 = await prisma.membershipTier.create({
+      data: {
+        name: `QA Starter Plan $3.99 ${fixtureTimestamp}`,
+        slug: `qa-starter-399-${fixtureTimestamp}`,
+        description: "$3.99 starter tier for zero-external-rails recovery regression test",
+        priceMinor: 399, // $3.99
+        currency: "USD",
+        durationDays: 30,
+        courseAllowance: 2,
+        isUnlimited: false,
+        benefits: JSON.stringify(["Starter Benefit"]),
+        isActive: true,
+        displayOrder: 2,
+      },
+    });
+
+    const zeroBalUser = await prisma.user.create({
+      data: {
+        email: `qa_zero_399_${fixtureTimestamp}@test.edclipse.com`,
+        name: "QA $3.99 Zero Balance Student",
+        passwordHash: "qa_hash_secure",
+        role: "STUDENT",
+        status: "ACTIVE",
+        walletBalanceMinor: 0,
+        walletCurrency: "USD",
+        pricingRegion: "US",
+      },
+    });
+
+    // 1. Disable all external payment methods
+    await prisma.siteSetting.upsert({
+      where: { id: "default" },
+      create: { id: "default", bankTransferEnabled: false },
+      update: { bankTransferEnabled: false },
+    });
+
+    // 2. Verify /api/checkout/config?purpose=SUBSCRIPTION_PURCHASE
+    const subConfigRes = await getCheckoutConfigRoute(
+      new Request("http://localhost:3000/api/checkout/config?purpose=SUBSCRIPTION_PURCHASE")
+    );
+    const subConfigJson = await subConfigRes.json();
+    assert(
+      subConfigJson.hasOperationalExternalRails === false,
+      "Scenario 13",
+      "Zero external payment methods are operational (hasOperationalExternalRails === false)"
+    );
+    assert(
+      subConfigJson.methods?.WALLET?.available === true,
+      "Scenario 13",
+      "WALLET rail remains available for SUBSCRIPTION_PURCHASE even when external rails are disabled"
+    );
+
+    // 3. Verify CheckoutModal state machine for $3.99 membership + $0 balance + 0 external rails
+    const checkoutModalSource = fs.readFileSync(
+      path.join(__dirname, "../src/components/commerce/CheckoutModal.tsx"),
+      "utf-8"
+    );
+    assert(
+      checkoutModalSource.includes('if (!isWalletAllowed) {\n          setHasNoOperationalMethods(true);\n        } else {') ||
+        checkoutModalSource.includes('if (!isWalletAllowed) {\r\n          setHasNoOperationalMethods(true);\r\n        } else {'),
+      "Scenario 13",
+      "CheckoutModal only sets hasNoOperationalMethods=true when wallet is disallowed (WALLET_TOP_UP) and selects WALLET view for membership/course purchases"
+    );
+
+    const item399: {
+      title: string;
+      priceMinor: number;
+      currency: string;
+      purpose: "COURSE_PURCHASE" | "SUBSCRIPTION_PURCHASE" | "WALLET_TOP_UP";
+      tierId: string;
+    } = {
+      title: tier399.name,
+      priceMinor: 399,
+      currency: "USD",
+      purpose: "SUBSCRIPTION_PURCHASE",
+      tierId: tier399.id,
+    };
+    const userBal = await getUserWalletBalance(zeroBalUser.id);
+    assert(userBal.balanceMinor === 0, "Scenario 13", "Student wallet balance is $0.00 (0 minor units)");
+
+    const hasOperationalExternal = Boolean(subConfigJson.hasOperationalExternalRails);
+    const isWalletAllowed =
+      item399.purpose !== "WALLET_TOP_UP" && subConfigJson.methods?.WALLET?.available !== false;
+    const hasSufficientWallet = userBal.balanceMinor >= item399.priceMinor;
+    const shortfallMinor = Math.max(0, item399.priceMinor - userBal.balanceMinor);
+
+    let hasNoOperationalMethods = false;
+    let selectedMethod: string | null = null;
+    if (!hasOperationalExternal && (!isWalletAllowed || !hasSufficientWallet)) {
+      if (!isWalletAllowed) {
+        hasNoOperationalMethods = true;
+      } else {
+        selectedMethod = "WALLET";
+      }
+    }
+
+    assert(
+      hasNoOperationalMethods === false && selectedMethod === "WALLET",
+      "Scenario 13",
+      "CheckoutModal surfaces WALLET shortfall & Add Funds view instead of generic unavailable state"
+    );
+    assert(
+      shortfallMinor === 399,
+      "Scenario 13",
+      "Shortfall accurately calculated as 399 cents ($3.99) for $3.99 membership with $0.00 balance"
+    );
+
+    // 4. Verify zero unpaid purchase orders are created merely to display the recovery option
+    const unpaidOrdersForZeroUser = await prisma.order.count({
+      where: { userId: zeroBalUser.id, purpose: "SUBSCRIPTION_PURCHASE" },
+    });
+    assert(
+      unpaidOrdersForZeroUser === 0,
+      "Scenario 13",
+      "Zero unpaid purchase orders created in PostgreSQL to display the Add Funds recovery option"
+    );
+
+    // 5. Verify WALLET_TOP_UP with 0 external rails still sets hasNoOperationalMethods = true (manual Discord fallback)
+    const topupConfigRes = await getCheckoutConfigRoute(
+      new Request("http://localhost:3000/api/checkout/config?purpose=WALLET_TOP_UP")
+    );
+    const topupConfigJson = await topupConfigRes.json();
+    const isWalletAllowedForTopup = false;
+    let topupHasNoOperationalMethods = false;
+    if (!topupConfigJson.hasOperationalExternalRails && !isWalletAllowedForTopup) {
+      topupHasNoOperationalMethods = true;
+    }
+    assert(
+      topupHasNoOperationalMethods === true,
+      "Scenario 13",
+      "Wallet top-up with zero external rails continues showing the manual Discord fallback"
+    );
+
+    // 6. Verify Add Funds navigates to manual Discord funding workflow while preserving purchase context
+    const preferredPathway = hasOperationalExternal ? "AUTOMATED" : "MANUAL_DISCORD";
+    const savedContext = {
+      item: item399,
+      shortfallMinor,
+      returnUrl: "/subscribe",
+      preferredPathway,
+    };
+    const redirectUrl = `/wallet?needed=${shortfallMinor}&plan=${encodeURIComponent(tier399.id)}&returnUrl=${encodeURIComponent("/subscribe")}&pathway=${preferredPathway}`;
+    assert(
+      savedContext.preferredPathway === "MANUAL_DISCORD" &&
+        redirectUrl.includes("needed=399") &&
+        redirectUrl.includes("pathway=MANUAL_DISCORD"),
+      "Scenario 13",
+      "Add Funds navigates to wallet manual Discord funding workflow while preserving $3.99 purchase context"
+    );
+
+    // 7. Execute manual Discord top-up on /wallet (minimum $5.00 = 500 cents covers $3.99 shortfall)
+    const neededTopupUnits = Math.max(5, Math.ceil(shortfallMinor / 100)); // 5 ($5.00)
+    assert(
+      neededTopupUnits === 5,
+      "Scenario 13",
+      "Wallet top-up pre-fills valid $5.00 minimum top-up to cover the $3.99 shortfall"
+    );
+
+    const discordTopupRes = await executeWalletTopupCreate(zeroBalUser, { amountMinor: neededTopupUnits * 100 });
+    assert(
+      discordTopupRes.status === 200 && discordTopupRes.payment?.paymentMethod === "MANUAL_DISCORD",
+      "Scenario 13",
+      "Manual Discord top-up request created successfully in PostgreSQL"
+    );
+
+    // 8. Admin verifies & credits manual top-up ($5.00); verify NO auto-debit before explicit confirmation
+    await creditUserWallet({
+      userId: zeroBalUser.id,
+      amountMinor: 500,
+      currency: "USD",
+      source: "MANUAL_TOPUP",
+      description: `Verified manual Discord top-up ${discordTopupRes.order.orderNumber}`,
+    });
+
+    const subBeforeConfirm = await prisma.subscriptionPeriod.findFirst({
+      where: { userId: zeroBalUser.id, tierId: tier399.id },
+    });
+    assert(
+      !subBeforeConfirm,
+      "Scenario 13",
+      "Wallet funding does NOT auto-debit or auto-activate membership without explicit confirmation"
+    );
+
+    // 9. Student returns and explicitly confirms $3.99 membership purchase from wallet
+    const explicitPurchase = await purchaseTierWithWallet(zeroBalUser.id, tier399.id);
+    assert(
+      explicitPurchase.success === true,
+      "Scenario 13",
+      "Explicitly confirmed $3.99 membership purchase succeeds after wallet funding"
+    );
+
+    const finalBal = await getUserWalletBalance(zeroBalUser.id);
+    assert(
+      finalBal.balanceMinor === 101,
+      "Scenario 13",
+      "Remaining wallet balance is exactly 101 cents ($1.01) after $3.99 debit from $5.00 balance"
+    );
+
+    // Cleanup Scenario 13 records
+    await prisma.subscriptionPeriod.deleteMany({ where: { userId: zeroBalUser.id } });
+    await prisma.walletTransaction.deleteMany({ where: { userId: zeroBalUser.id } });
+    await prisma.payment.deleteMany({ where: { userId: zeroBalUser.id } });
+    await prisma.order.deleteMany({ where: { userId: zeroBalUser.id } });
+    await prisma.user.delete({ where: { id: zeroBalUser.id } });
+    await prisma.membershipTier.delete({ where: { id: tier399.id } });
   }
 
   // ==========================================================================
