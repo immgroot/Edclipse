@@ -126,19 +126,35 @@ export async function POST(req: Request) {
         };
       }
 
-      // Acquire pessimistic row-level locks on target records
+      // Acquire pessimistic row-level locks on target records (Order first, then Payment)
+      // Strict locking: genuine database locking, deadlock, and timeout errors must propagate
+      // and abort the transaction. Fallback is restricted strictly to non-PostgreSQL unit test dialects.
       if (targetOrder) {
         try {
           await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${targetOrder.id} FOR UPDATE`;
-        } catch {
-          // Fallback for non-PostgreSQL/mock environments
+        } catch (lockErr: any) {
+          const isTestMock =
+            process.env.NODE_ENV === "test" &&
+            (String(lockErr?.message || "").includes("sqlite") ||
+              String(lockErr?.message || "").includes("SQLite") ||
+              String(lockErr?.message || "").includes("syntax error"));
+          if (!isTestMock) {
+            throw lockErr;
+          }
         }
       }
       if (targetPayment) {
         try {
           await tx.$queryRaw`SELECT id FROM "Payment" WHERE id = ${targetPayment.id} FOR UPDATE`;
-        } catch {
-          // Fallback
+        } catch (lockErr: any) {
+          const isTestMock =
+            process.env.NODE_ENV === "test" &&
+            (String(lockErr?.message || "").includes("sqlite") ||
+              String(lockErr?.message || "").includes("SQLite") ||
+              String(lockErr?.message || "").includes("syntax error"));
+          if (!isTestMock) {
+            throw lockErr;
+          }
         }
       }
 

@@ -445,72 +445,98 @@ async function runVerification() {
     console.log("\n--- SUITE 7: ATOMIC TOP-UP CANCELLATION & RACE DEFENSE ---");
 
     // Helper implementing the exact atomic cancellation transaction from /api/wallet/topup/cancel
-    async function executeWalletTopUpCancel(user: { id: string; email: string }, targetOrderId?: string) {
-      return await prisma.$transaction(async (tx) => {
-        let targetOrder: any = null;
-        let targetPayment: any = null;
+    async function executeWalletTopUpCancel(
+      user: { id: string; email: string },
+      targetOrderId?: string,
+      simulateLockFailure: boolean = false
+    ): Promise<any> {
+      try {
+        return await prisma.$transaction(async (tx) => {
+          let targetOrder: any = null;
+          let targetPayment: any = null;
 
-        if (targetOrderId && typeof targetOrderId === "string") {
-          targetOrder = await tx.order.findFirst({
-            where: { OR: [{ id: targetOrderId }, { orderNumber: targetOrderId }] },
-          });
-          targetPayment = await tx.payment.findFirst({
-            where: { OR: [{ id: targetOrderId }, { orderNumber: targetOrderId }] },
-          });
-        } else {
-          targetOrder = await tx.order.findFirst({
-            where: { userId: user.id, purpose: "WALLET_TOP_UP", status: "PENDING" },
-            orderBy: { createdAt: "desc" },
-          });
-          targetPayment = await tx.payment.findFirst({
-            where: {
-              userId: user.id,
-              purpose: "WALLET_TOP_UP",
-              status: { in: ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"] },
-            },
-            orderBy: { createdAt: "desc" },
-          });
-        }
+          if (targetOrderId && typeof targetOrderId === "string") {
+            targetOrder = await tx.order.findFirst({
+              where: { OR: [{ id: targetOrderId }, { orderNumber: targetOrderId }] },
+            });
+            targetPayment = await tx.payment.findFirst({
+              where: { OR: [{ id: targetOrderId }, { orderNumber: targetOrderId }] },
+            });
+          } else {
+            targetOrder = await tx.order.findFirst({
+              where: { userId: user.id, purpose: "WALLET_TOP_UP", status: { in: ["PENDING", "PROCESSING"] } },
+              orderBy: { createdAt: "desc" },
+            });
+            targetPayment = await tx.payment.findFirst({
+              where: {
+                userId: user.id,
+                purpose: "WALLET_TOP_UP",
+                status: { in: ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW"] },
+              },
+              orderBy: { createdAt: "desc" },
+            });
+          }
 
-        if (targetOrder && !targetPayment) {
-          targetPayment = await tx.payment.findFirst({
-            where: { OR: [{ orderId: targetOrder.id }, { orderNumber: targetOrder.orderNumber }] },
-          });
-        }
-        if (targetPayment && !targetOrder && targetPayment.orderNumber) {
-          targetOrder = await tx.order.findFirst({
-            where: {
-              OR: [
-                ...(targetPayment.orderId ? [{ id: targetPayment.orderId }] : []),
-                { orderNumber: targetPayment.orderNumber },
-              ],
-            },
-          });
-        }
+          if (targetOrder && !targetPayment) {
+            targetPayment = await tx.payment.findFirst({
+              where: { OR: [{ orderId: targetOrder.id }, { orderNumber: targetOrder.orderNumber }] },
+            });
+          }
+          if (targetPayment && !targetOrder && targetPayment.orderNumber) {
+            targetOrder = await tx.order.findFirst({
+              where: {
+                OR: [
+                  ...(targetPayment.orderId ? [{ id: targetPayment.orderId }] : []),
+                  { orderNumber: targetPayment.orderNumber },
+                ],
+              },
+            });
+          }
 
-        if (!targetOrder && !targetPayment) {
-          return { status: 404, error: "No active pending wallet top-up request found to cancel." };
-        }
+          if (!targetOrder && !targetPayment) {
+            return { status: 404, error: "No active pending wallet top-up request found to cancel." };
+          }
 
-        // Ownership enforcement
-        if (targetOrder && targetOrder.userId !== user.id) {
-          return { status: 403, error: "Unauthorized: You do not own this order." };
-        }
-        if (targetPayment && targetPayment.userId !== user.id) {
-          return { status: 403, error: "Unauthorized: You do not own this payment record." };
-        }
+          // Ownership enforcement
+          if (targetOrder && targetOrder.userId !== user.id) {
+            return { status: 403, error: "Unauthorized: You do not own this order." };
+          }
+          if (targetPayment && targetPayment.userId !== user.id) {
+            return { status: 403, error: "Unauthorized: You do not own this payment record." };
+          }
 
-        // Row-level lock acquisition
-        if (targetOrder) {
-          try {
-            await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${targetOrder.id} FOR UPDATE`;
-          } catch {}
-        }
-        if (targetPayment) {
-          try {
-            await tx.$queryRaw`SELECT id FROM "Payment" WHERE id = ${targetPayment.id} FOR UPDATE`;
-          } catch {}
-        }
+          // Row-level lock acquisition (strict error propagation)
+          if (targetOrder) {
+            try {
+              if (simulateLockFailure) {
+                throw new Error("simulated lock acquisition failure / timeout");
+              }
+              await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${targetOrder.id} FOR UPDATE`;
+            } catch (lockErr: any) {
+              const isTestMock =
+                process.env.NODE_ENV === "test" &&
+                (String(lockErr?.message || "").includes("sqlite") ||
+                  String(lockErr?.message || "").includes("SQLite") ||
+                  String(lockErr?.message || "").includes("syntax error"));
+              if (!isTestMock) {
+                throw lockErr;
+              }
+            }
+          }
+          if (targetPayment) {
+            try {
+              await tx.$queryRaw`SELECT id FROM "Payment" WHERE id = ${targetPayment.id} FOR UPDATE`;
+            } catch (lockErr: any) {
+              const isTestMock =
+                process.env.NODE_ENV === "test" &&
+                (String(lockErr?.message || "").includes("sqlite") ||
+                  String(lockErr?.message || "").includes("SQLite") ||
+                  String(lockErr?.message || "").includes("syntax error"));
+              if (!isTestMock) {
+                throw lockErr;
+              }
+            }
+          }
 
         const lockedOrder = targetOrder
           ? await tx.order.findUnique({ where: { id: targetOrder.id }, include: { paymentAttempts: true } })
@@ -575,6 +601,9 @@ async function runVerification() {
 
         return { status: 200, success: true, order: updatedOrder, payment: updatedPayment };
       });
+      } catch (err: any) {
+        return { status: 500, error: err.message || "Locking error occurred", lockFailure: true };
+      }
     }
 
     // Allocate an open payment attempt to direct50Order to test attempt cancellation
@@ -671,6 +700,67 @@ async function runVerification() {
       "SUITE 7",
       "Fulfillment strictly rejects CANCELLED orders"
     );
+
+    // TEST 6: Simulated row-lock failure cannot cancel an order or change payment records (atomic rollback)
+    const lockTestOrder = await createOrder({
+      userId: studentUser.id,
+      purpose: "WALLET_TOP_UP",
+      amountMinor: 3500,
+      currency: "USD",
+      pricingRegion: "GLOBAL",
+    });
+
+    const lockTestPayment = await prisma.payment.create({
+      data: {
+        userId: studentUser.id,
+        orderId: lockTestOrder.id,
+        orderNumber: lockTestOrder.orderNumber,
+        amountMinor: lockTestOrder.amountMinor,
+        currency: lockTestOrder.currency,
+        pricingRegion: lockTestOrder.pricingRegion,
+        purpose: "WALLET_TOP_UP",
+        status: "AWAITING_PAYMENT",
+        paymentMethod: "BANK_TRANSFER",
+        externalReference: lockTestOrder.orderNumber,
+      },
+    });
+
+    // Execute cancellation with simulated lock failure
+    const lockFailureOutcome = await executeWalletTopUpCancel(
+      studentUser,
+      lockTestOrder.id,
+      true // simulateLockFailure
+    );
+
+    assert(
+      lockFailureOutcome.status === 500 && lockFailureOutcome.lockFailure === true,
+      "SUITE 7",
+      "Simulated row-lock failure propagates and causes transaction to fail closed"
+    );
+
+    // Verify order in PostgreSQL was NOT modified (remains PENDING)
+    const orderAfterLockFailure = await prisma.order.findUnique({
+      where: { id: lockTestOrder.id },
+    });
+    assert(
+      orderAfterLockFailure?.status === "PENDING",
+      "SUITE 7",
+      "Order status remains strictly PENDING in PostgreSQL after lock failure (rolled back)"
+    );
+
+    // Verify payment in PostgreSQL was NOT modified (remains AWAITING_PAYMENT)
+    const paymentAfterLockFailure = await prisma.payment.findUnique({
+      where: { id: lockTestPayment.id },
+    });
+    assert(
+      paymentAfterLockFailure?.status === "AWAITING_PAYMENT",
+      "SUITE 7",
+      "Payment status remains strictly AWAITING_PAYMENT in PostgreSQL after lock failure (rolled back)"
+    );
+
+    // Clean up temporary test fixtures
+    await prisma.payment.delete({ where: { id: lockTestPayment.id } });
+    await prisma.order.delete({ where: { id: lockTestOrder.id } });
 
     // ------------------------------------------------------------------------
     // SUITE 8: TEARDOWN & SYNTHETIC DATA CLEANUP
