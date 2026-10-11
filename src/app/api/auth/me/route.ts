@@ -64,6 +64,9 @@ export async function GET() {
         referredByCode: user.referredByCode,
         loyaltyPoints: user.loyaltyPoints || 0,
         walletBalanceMinor: user.walletBalanceMinor || 0,
+        walletCurrency: (user as any).walletCurrency || "USD",
+        pricingRegion: (user as any).pricingRegion || "GLOBAL",
+        registrationCountry: (user as any).detectedRegistrationCountry || (user as any).registrationCountry || null,
         mfaEnabled: Boolean((user as any).mfaEnabled),
         devicePolicy: (user as any).devicePolicy || "SINGLE_DEVICE",
         // Authoritative top-level membership and subscription state

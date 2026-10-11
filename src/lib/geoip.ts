@@ -265,6 +265,19 @@ export function detectPricingRegionFromHeaders(headersOrReq: Request | Headers |
   detectedCountry: string | null;
   pricingRegion: PricingRegion;
 } {
+  const getHeader = (name: string): string | null => {
+    if (!headersOrReq) return null;
+    if ("headers" in headersOrReq && headersOrReq.headers && typeof (headersOrReq.headers as any).get === "function") {
+      return (headersOrReq.headers as Headers).get(name);
+    }
+    if ("get" in headersOrReq && typeof (headersOrReq as any).get === "function") {
+      return (headersOrReq as Headers).get(name);
+    }
+    const val = (headersOrReq as Record<string, string | string[] | undefined>)[name.toLowerCase()];
+    if (Array.isArray(val)) return val[0] || null;
+    return val || null;
+  };
+
   const clientIp = getTrustedClientIp(headersOrReq);
   const geo = resolveGeoLocation(clientIp);
 
@@ -275,10 +288,26 @@ export function detectPricingRegionFromHeaders(headersOrReq: Request | Headers |
     };
   }
 
+  // Optional Cloudflare proxy fallback ONLY when explicitly enabled in server env AND accompanied by cf-ray
+  if (process.env.TRUST_CLOUDFLARE_GEO_HEADERS === "true") {
+    const cfRay = getHeader("cf-ray");
+    const cfCountry = getHeader("cf-ipcountry");
+    if (cfRay && cfCountry) {
+      const normalized = normalizeCountryCode(cfCountry);
+      if (normalized && normalized !== "XX" && normalized !== "T1") {
+        return {
+          detectedCountry: normalized,
+          pricingRegion: resolvePricingRegionFromCountry(normalized),
+        };
+      }
+    }
+  }
+
   // Safe authoritative default: unverified client cannot claim PK/IN regional discount
   return {
     detectedCountry: null,
     pricingRegion: "GLOBAL",
   };
 }
+
 

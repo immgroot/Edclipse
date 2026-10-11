@@ -4,7 +4,13 @@ import { prisma } from "@/lib/db";
 import { requireActiveUser, checkCourseEntitlement } from "@/lib/auth-server";
 import { resolveCourseAccess } from "@/lib/course-access-resolver";
 import { extractBunnyVideoId } from "@/lib/video-providers";
-import { resolveItemPriceForRegion } from "@/lib/payments/regional";
+import {
+  getFxPricingConfig,
+  isValidCheckoutCurrency,
+  regionToDefaultCurrency,
+  resolveAllCurrencyPricesForItem,
+} from "@/lib/payments/regional";
+import { detectPricingRegionFromHeaders, resolvePricingRegionFromCountry } from "@/lib/geoip";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -22,51 +28,85 @@ export async function GET(
   const { slug } = await params;
 
   try {
-    const course = await prisma.course.findUnique({
-      where: { slug },
-      include: {
-        accessRules: {
-          include: { tier: true },
-        },
-        courseTags: {
-          include: { tag: true },
-        },
-        sections: {
-          where: {
-            status: {
-              equals: "PUBLISHED",
-              mode: "insensitive",
+    const url = new URL(req.url);
+    const queryCurrency = url.searchParams.get("currency")?.trim().toUpperCase();
+    const cookieHeader = req.headers.get("cookie") || "";
+    const cookieMatch = cookieHeader.match(/(?:^|;\s*)edclipse_currency=([A-Za-z]{3})/);
+    const cookieCurrency = cookieMatch ? cookieMatch[1].toUpperCase() : null;
+
+    let detectedRegion = (user as any).pricingRegion || "GLOBAL";
+    if (!detectedRegion || detectedRegion === "GLOBAL") {
+      const regCountry = (user as any).detectedRegistrationCountry || (user as any).registrationCountry;
+      if (regCountry) {
+        detectedRegion = resolvePricingRegionFromCountry(regCountry);
+      } else {
+        const headerGeo = detectPricingRegionFromHeaders(req);
+        detectedRegion = headerGeo.pricingRegion;
+      }
+    }
+    const defaultCurrency = regionToDefaultCurrency(detectedRegion);
+    const selectedCurrency = isValidCheckoutCurrency(queryCurrency)
+      ? queryCurrency
+      : isValidCheckoutCurrency(cookieCurrency)
+      ? cookieCurrency
+      : defaultCurrency;
+
+    const [course, fxConfig] = await Promise.all([
+      prisma.course.findUnique({
+        where: { slug },
+        include: {
+          accessRules: {
+            include: { tier: true },
+          },
+          courseTags: {
+            include: { tag: true },
+          },
+          sections: {
+            where: {
+              status: {
+                equals: "PUBLISHED",
+                mode: "insensitive",
+              },
             },
-          },
-          orderBy: {
-            sortOrder: "asc",
-          },
-          include: {
-            lectures: {
-              where: {
-                status: {
-                  equals: "PUBLISHED",
-                  mode: "insensitive",
+            orderBy: {
+              sortOrder: "asc",
+            },
+            include: {
+              lectures: {
+                where: {
+                  status: {
+                    equals: "PUBLISHED",
+                    mode: "insensitive",
+                  },
+                },
+                orderBy: {
+                  sortOrder: "asc",
+                },
+                include: {
+                  attachments: true,
                 },
               },
-              orderBy: {
-                sortOrder: "asc",
-              },
-              include: {
-                attachments: true,
-              },
             },
           },
         },
-      },
-    });
+      }),
+      getFxPricingConfig(),
+    ]);
 
     if (!course || course.status?.toUpperCase() !== "PUBLISHED") {
       return NextResponse.json({ error: "Course not found" }, { status: 404 });
     }
 
+    const currencyOptions = resolveAllCurrencyPricesForItem({
+      basePriceMinor: course.priceMinor,
+      baseCurrency: course.currency || "USD",
+      pricePKRMinor: (course as any).pricePKRMinor,
+      priceINRMinor: (course as any).priceINRMinor,
+      fxConfig,
+    });
+
     // Server-authoritative access & commercial resolution
-    const access = await resolveCourseAccess(user.id, course.id, user.role);
+    const access = await resolveCourseAccess(user.id, course.id, user.role, selectedCurrency);
     const entitlementResult = await checkCourseEntitlement(user.id, course.id, user.role);
     const isEnrolled = access.hasAccess;
     const canEnrollFree = access.canEnrollFree;
@@ -242,6 +282,9 @@ export async function GET(
           currency: access.currency,
           formattedPrice: access.formattedPrice,
           pricingRegion: access.pricingRegion,
+          defaultCurrency,
+          selectedCurrency: access.currency || selectedCurrency,
+          currencyOptions,
           isRegionalOverride: access.isRegionalOverride,
           accessDurationDays: course.accessDurationDays,
           isEnrolled,

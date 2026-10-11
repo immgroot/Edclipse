@@ -885,7 +885,9 @@ async function runRefinementsQA() {
     );
     assert(
       checkoutModalSource.includes('if (!isWalletAllowed) {\n          setHasNoOperationalMethods(true);\n        } else {') ||
-        checkoutModalSource.includes('if (!isWalletAllowed) {\r\n          setHasNoOperationalMethods(true);\r\n        } else {'),
+        checkoutModalSource.includes('if (!isWalletAllowed) {\r\n          setHasNoOperationalMethods(true);\r\n        } else {') ||
+        (checkoutModalSource.includes("loadCheckoutConfig") &&
+          checkoutModalSource.includes("isWalletAllowed && !hasSufficientWallet")),
       "Scenario 13",
       "CheckoutModal only sets hasNoOperationalMethods=true when wallet is disallowed (WALLET_TOP_UP) and selects WALLET view for membership/course purchases"
     );

@@ -4,17 +4,25 @@ import {
   requireActiveUser,
   getUserCourseEntitlementStatus,
 } from "@/lib/auth-server";
+import { detectPricingRegionFromHeaders } from "@/lib/geoip";
 import {
-  resolveAuthoritativeItemPrice,
+  currencyToPricingRegion,
   formatMoney,
+  getFxPricingConfig,
+  isValidCheckoutCurrency,
+  normalizeCheckoutCurrency,
+  normalizePricingRegion,
+  regionToDefaultCurrency,
+  resolveAuthoritativeItemPrice,
+  SupportedCurrency,
 } from "@/lib/payments/regional";
 import { createOrder } from "@/lib/payments/order-service-5-0";
 import { OrderPurpose } from "@/lib/payments/types-5-0";
+import { getEligibleBankAccountsForCurrency } from "@/lib/payments/bank-config";
 import {
-  isBankTransferOperational,
-  getEligibleBankAccountsForCurrency,
-} from "@/lib/payments/bank-config";
-import { evaluatePaymentMethodsCatalog } from "@/lib/payments/availability";
+  computeSettlementFxQuote,
+  evaluatePaymentMethodsCatalog,
+} from "@/lib/payments/availability";
 import { getUserWalletBalance } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
@@ -23,9 +31,11 @@ export const dynamic = "force-dynamic";
  * POST /api/checkout/create-order
  *
  * Creates or retrieves a server-authoritative pending commercial Order.
- * Enforces server-side price resolution (MANUAL default or AUTO_FX with fail-closed
- * freshness check), order price immutability, anti-stacking, duplicate entitlement blocks,
- * and unified Payments 5.3 method+currency availability & settlement checks.
+ * Enforces:
+ * - Server-trusted regional default currency (PK -> PKR, IN -> INR, US/GLOBAL -> USD)
+ * - Explicit user currency selection (`body.currency`: USD | PKR | INR)
+ * - Strict currency-matched bank transfer availability (never offering PKR bank transfer on a USD order)
+ * - Safe order superseding when switching currency on an AWAITING_PAYMENT order while protecting UNDER_REVIEW attempts
  */
 export async function POST(req: Request) {
   try {
@@ -45,23 +55,55 @@ export async function POST(req: Request) {
       );
     }
 
+    const explicitCurrencyRequested =
+      body.currency !== undefined && body.currency !== null && String(body.currency).trim() !== "";
+    if (explicitCurrencyRequested && !isValidCheckoutCurrency(String(body.currency))) {
+      return NextResponse.json(
+        {
+          error: `Unsupported checkout currency "${String(body.currency)}". Supported currencies are USD, PKR, INR.`,
+          code: "INVALID_CURRENCY",
+        },
+        { status: 400 }
+      );
+    }
+
     // Fetch fresh user profile with pricing region
     const userProfile = await prisma.user.findUnique({
       where: { id: user.id },
-      select: { pricingRegion: true, walletCurrency: true },
+      select: { pricingRegion: true, walletCurrency: true, detectedRegistrationCountry: true },
     });
-    const userRegion = userProfile?.pricingRegion || "GLOBAL";
+    const headerGeo = detectPricingRegionFromHeaders(req);
+    const userRegion =
+      userProfile?.pricingRegion && userProfile.pricingRegion !== "GLOBAL"
+        ? normalizePricingRegion(userProfile.pricingRegion)
+        : userProfile?.detectedRegistrationCountry === "PK"
+        ? "PK"
+        : userProfile?.detectedRegistrationCountry === "IN"
+        ? "IN"
+        : headerGeo.pricingRegion;
+
+    const defaultCurrency: SupportedCurrency = regionToDefaultCurrency(userRegion);
+    const selectedCurrency: SupportedCurrency = explicitCurrencyRequested
+      ? normalizeCheckoutCurrency(String(body.currency), defaultCurrency)
+      : defaultCurrency;
+    const targetPricingRegion = currencyToPricingRegion(selectedCurrency);
 
     let courseId: string | undefined;
     let tierId: string | undefined;
     let offerId: string | undefined;
     let productTitleSnapshot: string | undefined;
     let amountMinor = 0;
-    let currency = "USD";
-    const pricingRegion = userRegion;
+    let currency: string = selectedCurrency;
+    const pricingRegion = targetPricingRegion;
     let regionalRuleSnapshot: string | undefined;
     let manualPricePKRMinor: number | null = null;
     let manualPriceINRMinor: number | null = null;
+    let settlementAmountMinor: number | null = null;
+    let settlementCurrency: string | null = selectedCurrency;
+    let fxRateMicros: number | null = null;
+    let fxRateSource: string | null = null;
+    let fxRoundingMode: string | null = null;
+    let quoteExpiresAt: Date | null = null;
 
     const now = new Date();
 
@@ -108,11 +150,12 @@ export async function POST(req: Request) {
         );
       }
 
-      // Authoritative Price Resolution (respects MANUAL vs AUTO_FX mode)
+      // Authoritative Price Resolution for selectedCurrency (respects MANUAL vs AUTO_FX mode)
       let priceRes;
       try {
         priceRes = await resolveAuthoritativeItemPrice({
-          pricingRegion: userRegion,
+          pricingRegion: targetPricingRegion,
+          selectedCurrency,
           basePriceMinor: course.priceMinor,
           baseCurrency: course.currency || "USD",
           pricePKRMinor: course.pricePKRMinor,
@@ -135,6 +178,11 @@ export async function POST(req: Request) {
 
       amountMinor = priceRes.effectivePriceMinor;
       currency = priceRes.effectiveCurrency;
+      settlementAmountMinor = priceRes.effectivePriceMinor;
+      settlementCurrency = priceRes.effectiveCurrency;
+      fxRateMicros = priceRes.fxRateMicrosUsed ?? null;
+      fxRateSource = priceRes.source || null;
+      fxRoundingMode = priceRes.pricingMode;
       regionalRuleSnapshot = priceRes.fxQuoteSnapshot || priceRes.ruleApplied;
     }
 
@@ -181,7 +229,8 @@ export async function POST(req: Request) {
         let priceRes;
         try {
           priceRes = await resolveAuthoritativeItemPrice({
-            pricingRegion: userRegion,
+            pricingRegion: targetPricingRegion,
+            selectedCurrency,
             basePriceMinor: tier.priceMinor,
             baseCurrency: tier.currency || "USD",
             pricePKRMinor: tier.pricePKRMinor,
@@ -197,6 +246,11 @@ export async function POST(req: Request) {
 
         amountMinor = priceRes.effectivePriceMinor;
         currency = priceRes.effectiveCurrency;
+        settlementAmountMinor = priceRes.effectivePriceMinor;
+        settlementCurrency = priceRes.effectiveCurrency;
+        fxRateMicros = priceRes.fxRateMicrosUsed ?? null;
+        fxRateSource = priceRes.source || null;
+        fxRoundingMode = priceRes.pricingMode;
         regionalRuleSnapshot = priceRes.fxQuoteSnapshot || priceRes.ruleApplied;
       } else if (body.offerId) {
         const offer = await prisma.offer.findUnique({
@@ -229,7 +283,8 @@ export async function POST(req: Request) {
         let priceRes;
         try {
           priceRes = await resolveAuthoritativeItemPrice({
-            pricingRegion: userRegion,
+            pricingRegion: targetPricingRegion,
+            selectedCurrency,
             basePriceMinor: offer.priceMinor,
             baseCurrency: offer.currency || "USD",
             strictFx: true,
@@ -243,6 +298,11 @@ export async function POST(req: Request) {
 
         amountMinor = priceRes.effectivePriceMinor;
         currency = priceRes.effectiveCurrency;
+        settlementAmountMinor = priceRes.effectivePriceMinor;
+        settlementCurrency = priceRes.effectiveCurrency;
+        fxRateMicros = priceRes.fxRateMicrosUsed ?? null;
+        fxRateSource = priceRes.source || null;
+        fxRoundingMode = priceRes.pricingMode;
         regionalRuleSnapshot = priceRes.fxQuoteSnapshot || priceRes.ruleApplied;
       } else {
         return NextResponse.json(
@@ -256,16 +316,21 @@ export async function POST(req: Request) {
     // 3. WALLET TOP UP
     // ------------------------------------------------------------------------
     else if (purpose === "WALLET_TOP_UP") {
-      const effectiveCurrency =
+      const effectiveWalletCurrency = (
         userProfile?.walletCurrency ||
-        (userRegion === "PK" ? "PKR" : userRegion === "IN" ? "INR" : "USD");
+        (userRegion === "PK" ? "PKR" : userRegion === "IN" ? "INR" : "USD")
+      ).toUpperCase();
+
+      const activeTopUpSettlementCurrency: SupportedCurrency = explicitCurrencyRequested
+        ? selectedCurrency
+        : normalizeCheckoutCurrency(effectiveWalletCurrency, defaultCurrency);
 
       let minMinor = 500;
       let maxMinor = 100000;
-      if (effectiveCurrency === "PKR") {
+      if (effectiveWalletCurrency === "PKR") {
         minMinor = 50000;
         maxMinor = 20000000;
-      } else if (effectiveCurrency === "INR") {
+      } else if (effectiveWalletCurrency === "INR") {
         minMinor = 20000;
         maxMinor = 10000000;
       }
@@ -274,7 +339,7 @@ export async function POST(req: Request) {
       if (isNaN(inputAmountMinor) || inputAmountMinor < minMinor || inputAmountMinor > maxMinor) {
         return NextResponse.json(
           {
-            error: `Invalid top-up amount. Minimum is ${formatMoney({ amountMinor: minMinor, currency: effectiveCurrency })}, maximum is ${formatMoney({ amountMinor: maxMinor, currency: effectiveCurrency })}.`,
+            error: `Invalid top-up amount. Minimum is ${formatMoney({ amountMinor: minMinor, currency: effectiveWalletCurrency })}, maximum is ${formatMoney({ amountMinor: maxMinor, currency: effectiveWalletCurrency })}.`,
             code: "INVALID_AMOUNT",
           },
           { status: 400 }
@@ -282,12 +347,43 @@ export async function POST(req: Request) {
       }
 
       amountMinor = Math.floor(inputAmountMinor);
-      currency = effectiveCurrency;
+      currency = effectiveWalletCurrency;
       productTitleSnapshot = "Wallet Top-Up";
+      settlementCurrency = activeTopUpSettlementCurrency;
+      settlementAmountMinor = amountMinor;
+
+      if (activeTopUpSettlementCurrency !== effectiveWalletCurrency) {
+        const fxConfig = await getFxPricingConfig();
+        const quoteRes = computeSettlementFxQuote({
+          baseAmountMinor: amountMinor,
+          baseCurrency: effectiveWalletCurrency,
+          settlementCurrency: activeTopUpSettlementCurrency,
+          fxConfig,
+        });
+        if (!quoteRes.valid || !quoteRes.quote) {
+          return NextResponse.json(
+            {
+              error:
+                quoteRes.error ||
+                `Cannot convert ${effectiveWalletCurrency} wallet top-up into ${activeTopUpSettlementCurrency}.`,
+              code: quoteRes.code || "FX_RATE_MISSING",
+            },
+            { status: 400 }
+          );
+        }
+        settlementAmountMinor = quoteRes.quote.settlementAmountMinor;
+        settlementCurrency = quoteRes.quote.settlementCurrency;
+        fxRateMicros = quoteRes.quote.fxRateMicros;
+        fxRateSource = quoteRes.quote.fxRateSource;
+        fxRoundingMode = quoteRes.quote.fxRoundingMode;
+        quoteExpiresAt = new Date(quoteRes.quote.quoteExpiresAt);
+      }
     }
 
+    const activeOrderSettlementCurrency = (settlementCurrency || currency).toUpperCase();
+
     // ------------------------------------------------------------------------
-    // 4. IDEMPOTENT ORDER LOOKUP (Return active pending order if not expired)
+    // 4. IDEMPOTENT ORDER LOOKUP & SAFE CURRENCY SWITCHING
     //    NOTE: Never mutates the amount or currency of an existing created order!
     // ------------------------------------------------------------------------
     const existingOrder = await prisma.order.findFirst({
@@ -304,59 +400,164 @@ export async function POST(req: Request) {
       include: {
         paymentAttempts: {
           orderBy: { attemptNumber: "desc" },
-          take: 1,
         },
       },
       orderBy: { createdAt: "desc" },
     });
 
     if (existingOrder) {
-      const existingEval = await evaluatePaymentMethodsCatalog({
-        purpose: existingOrder.purpose as any,
-        baseCurrency: existingOrder.currency,
-        baseAmountMinor: existingOrder.amountMinor,
-        manualPricePKRMinor,
-        manualPriceINRMinor,
-      }).catch(() => null);
+      const existingSettleCurr = (
+        existingOrder.settlementCurrency || existingOrder.currency
+      ).toUpperCase();
+      const underReviewAttempt = existingOrder.paymentAttempts.find(
+        (a) => a.status === "UNDER_REVIEW"
+      );
 
-      const eligibleBanks =
-        existingEval?.settlementBankAccounts ||
-        (await getEligibleBankAccountsForCurrency(existingOrder.currency).catch(() => []));
+      if (underReviewAttempt) {
+        if (explicitCurrencyRequested && existingSettleCurr !== activeOrderSettlementCurrency) {
+          return NextResponse.json(
+            {
+              error:
+                "A payment receipt is already under staff review for this order. Its locked currency and payable amount cannot be changed while under review.",
+              code: "ATTEMPT_UNDER_REVIEW",
+            },
+            { status: 409 }
+          );
+        }
 
-      return NextResponse.json({
-        success: true,
-        order: {
-          id: existingOrder.id,
-          orderNumber: existingOrder.orderNumber,
-          purpose: existingOrder.purpose,
-          status: existingOrder.status,
-          amountMinor: existingOrder.amountMinor,
-          currency: existingOrder.currency,
-          formattedPrice: formatMoney({ amountMinor: existingOrder.amountMinor, currency: existingOrder.currency }),
-          productTitle: existingOrder.productTitleSnapshot,
-          expiresAt: existingOrder.expiresAt,
-          activeAttempt: existingOrder.paymentAttempts[0] || null,
-          methodCatalog: existingEval?.catalog || [],
-          eligibleBankAccounts: eligibleBanks.map((b: any) => ({
-            id: b.id,
-            nickname: b.nickname,
-            bankName: b.bankName,
-            accountTitle: b.accountTitle,
-            accountNumber: b.accountNumber,
-            iban: b.iban,
-            swiftCode: b.swiftCode,
-            raastId: b.raastId,
-            routingNumber: b.routingNumber,
-            localMethod: b.localMethod,
-            currency: b.currency,
-            instructions: b.instructions,
-            isDefault: b.isDefault,
-            subMethod: b.subMethod,
-            settlementQuote: b.settlementQuote || null,
-          })),
-        },
-        isExisting: true,
-      });
+        const existingEval = await evaluatePaymentMethodsCatalog({
+          purpose: existingOrder.purpose as any,
+          baseCurrency: existingOrder.currency,
+          selectedCurrency: existingSettleCurr,
+          baseAmountMinor: existingOrder.amountMinor,
+          manualPricePKRMinor,
+          manualPriceINRMinor,
+        }).catch(() => null);
+
+        const eligibleBanks =
+          existingEval?.settlementBankAccounts ||
+          (await getEligibleBankAccountsForCurrency(existingSettleCurr).catch(() => []));
+
+        return NextResponse.json({
+          success: true,
+          order: {
+            id: existingOrder.id,
+            orderNumber: existingOrder.orderNumber,
+            purpose: existingOrder.purpose,
+            status: existingOrder.status,
+            amountMinor: existingOrder.amountMinor,
+            currency: existingOrder.currency,
+            settlementAmountMinor:
+              existingOrder.settlementAmountMinor ?? existingOrder.amountMinor,
+            settlementCurrency: existingSettleCurr,
+            formattedPrice: formatMoney({
+              amountMinor: existingOrder.settlementAmountMinor ?? existingOrder.amountMinor,
+              currency: existingSettleCurr,
+            }),
+            productTitle: existingOrder.productTitleSnapshot,
+            expiresAt: existingOrder.expiresAt,
+            activeAttempt: underReviewAttempt,
+            methodCatalog: existingEval?.catalog || [],
+            eligibleBankAccounts: eligibleBanks.map((b: any) => ({
+              id: b.id,
+              nickname: b.nickname,
+              bankName: b.bankName,
+              accountTitle: b.accountTitle,
+              accountNumber: b.accountNumber,
+              iban: b.iban,
+              swiftCode: b.swiftCode,
+              raastId: b.raastId,
+              routingNumber: b.routingNumber,
+              localMethod: b.localMethod,
+              currency: b.currency,
+              instructions: b.instructions,
+              isDefault: b.isDefault,
+              subMethod: b.subMethod,
+              settlementQuote: b.settlementQuote || null,
+            })),
+          },
+          isExisting: true,
+        });
+      }
+
+      if (existingSettleCurr === activeOrderSettlementCurrency) {
+        const existingEval = await evaluatePaymentMethodsCatalog({
+          purpose: existingOrder.purpose as any,
+          baseCurrency: existingOrder.currency,
+          selectedCurrency: existingSettleCurr,
+          baseAmountMinor: existingOrder.amountMinor,
+          manualPricePKRMinor,
+          manualPriceINRMinor,
+        }).catch(() => null);
+
+        const eligibleBanks =
+          existingEval?.settlementBankAccounts ||
+          (await getEligibleBankAccountsForCurrency(existingSettleCurr).catch(() => []));
+
+        return NextResponse.json({
+          success: true,
+          order: {
+            id: existingOrder.id,
+            orderNumber: existingOrder.orderNumber,
+            purpose: existingOrder.purpose,
+            status: existingOrder.status,
+            amountMinor: existingOrder.amountMinor,
+            currency: existingOrder.currency,
+            settlementAmountMinor:
+              existingOrder.settlementAmountMinor ?? existingOrder.amountMinor,
+            settlementCurrency: existingSettleCurr,
+            formattedPrice: formatMoney({
+              amountMinor: existingOrder.settlementAmountMinor ?? existingOrder.amountMinor,
+              currency: existingSettleCurr,
+            }),
+            productTitle: existingOrder.productTitleSnapshot,
+            expiresAt: existingOrder.expiresAt,
+            activeAttempt: existingOrder.paymentAttempts[0] || null,
+            methodCatalog: existingEval?.catalog || [],
+            eligibleBankAccounts: eligibleBanks.map((b: any) => ({
+              id: b.id,
+              nickname: b.nickname,
+              bankName: b.bankName,
+              accountTitle: b.accountTitle,
+              accountNumber: b.accountNumber,
+              iban: b.iban,
+              swiftCode: b.swiftCode,
+              raastId: b.raastId,
+              routingNumber: b.routingNumber,
+              localMethod: b.localMethod,
+              currency: b.currency,
+              instructions: b.instructions,
+              isDefault: b.isDefault,
+              subMethod: b.subMethod,
+              settlementQuote: b.settlementQuote || null,
+            })),
+          },
+          isExisting: true,
+        });
+      } else {
+        // Currency was explicitly changed while order is PENDING / AWAITING_PAYMENT (not UNDER_REVIEW):
+        // Cancel the previous order & its open attempts without mutating any historical amounts or snapshots.
+        await prisma.$transaction(async (tx) => {
+          await tx.paymentAttempt.updateMany({
+            where: {
+              orderId: existingOrder.id,
+              status: { in: ["PENDING", "AWAITING_PAYMENT", "PROCESSING"] },
+            },
+            data: {
+              status: "CANCELLED",
+              failureCode: "SUPERSEDED_BY_CURRENCY_CHANGE",
+              failureReason: `Superseded when student switched checkout currency from ${existingSettleCurr} to ${activeOrderSettlementCurrency}.`,
+            },
+          });
+          await tx.order.update({
+            where: { id: existingOrder.id },
+            data: {
+              status: "CANCELLED",
+              notes: `Superseded by currency switch (${existingSettleCurr} -> ${activeOrderSettlementCurrency}).`,
+            },
+          });
+        });
+      }
     }
 
     // ------------------------------------------------------------------------
@@ -397,10 +598,11 @@ export async function POST(req: Request) {
       }
     }
 
-    // Evaluate Payment 5.3 method availability catalog for the authoritative order currency & amount
+    // Evaluate Payment 5.3.1 method availability catalog for the authoritative order currency & selected settlement currency
     const catalogEval = await evaluatePaymentMethodsCatalog({
       purpose,
       baseCurrency: currency,
+      selectedCurrency: activeOrderSettlementCurrency,
       baseAmountMinor: amountMinor,
       manualPricePKRMinor,
       manualPriceINRMinor,
@@ -412,7 +614,7 @@ export async function POST(req: Request) {
       if (purpose === "WALLET_TOP_UP") {
         return NextResponse.json(
           {
-            error: "No automated online payment methods are currently operational for wallet top-up. Please use manual Discord ticket support.",
+            error: `No payment methods are currently operational for ${activeOrderSettlementCurrency} wallet top-ups. Please select another currency or use manual Discord ticket support.`,
             code: "NO_PAYMENT_METHODS_AVAILABLE",
           },
           { status: 400 }
@@ -430,7 +632,7 @@ export async function POST(req: Request) {
       if (!canPayWithWallet) {
         return NextResponse.json(
           {
-            error: "No operational payment methods are currently available to complete this checkout.",
+            error: `No operational payment methods are currently available for ${activeOrderSettlementCurrency} checkout.`,
             code: "NO_PAYMENT_METHODS_AVAILABLE",
           },
           { status: 400 }
@@ -453,6 +655,12 @@ export async function POST(req: Request) {
       currency,
       pricingRegion,
       regionalRuleSnapshot,
+      settlementAmountMinor: settlementAmountMinor ?? amountMinor,
+      settlementCurrency: activeOrderSettlementCurrency,
+      fxRateMicros,
+      fxRateSource,
+      fxRoundingMode,
+      quoteExpiresAt,
       expiresInMinutes: 4320,
     });
 
@@ -467,7 +675,12 @@ export async function POST(req: Request) {
         status: order.status,
         amountMinor: order.amountMinor,
         currency: order.currency,
-        formattedPrice: formatMoney({ amountMinor: order.amountMinor, currency: order.currency }),
+        settlementAmountMinor: order.settlementAmountMinor ?? order.amountMinor,
+        settlementCurrency: order.settlementCurrency ?? order.currency,
+        formattedPrice: formatMoney({
+          amountMinor: order.settlementAmountMinor ?? order.amountMinor,
+          currency: order.settlementCurrency ?? order.currency,
+        }),
         productTitle: order.productTitleSnapshot,
         expiresAt: order.expiresAt,
         activeAttempt: null,
@@ -500,3 +713,4 @@ export async function POST(req: Request) {
     );
   }
 }
+

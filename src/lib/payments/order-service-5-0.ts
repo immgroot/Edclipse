@@ -34,6 +34,12 @@ export async function createOrder(
     currency = "USD",
     pricingRegion = "GLOBAL",
     regionalRuleSnapshot,
+    settlementAmountMinor,
+    settlementCurrency,
+    fxRateMicros,
+    fxRateSource,
+    fxRoundingMode,
+    quoteExpiresAt,
     notes,
     expiresInMinutes = 30,
   } = input;
@@ -45,6 +51,11 @@ export async function createOrder(
   const orderNumber = generateOrderNumber("EDC-ORD");
   const now = new Date();
   const expiresAt = new Date(now.getTime() + expiresInMinutes * 60 * 1000);
+  const resolvedQuoteExpiresAt = quoteExpiresAt
+    ? typeof quoteExpiresAt === "string"
+      ? new Date(quoteExpiresAt)
+      : quoteExpiresAt
+    : null;
 
   const order = await client.order.create({
     data: {
@@ -60,6 +71,21 @@ export async function createOrder(
       currency: currency.toUpperCase(),
       pricingRegion,
       regionalRuleSnapshot: regionalRuleSnapshot || null,
+      ...(settlementAmountMinor !== undefined
+        ? {
+            settlementAmountMinor:
+              settlementAmountMinor !== null ? Math.floor(settlementAmountMinor) : null,
+          }
+        : {}),
+      ...(settlementCurrency !== undefined
+        ? {
+            settlementCurrency: settlementCurrency ? settlementCurrency.toUpperCase() : null,
+          }
+        : {}),
+      ...(fxRateMicros !== undefined ? { fxRateMicros: fxRateMicros ?? null } : {}),
+      ...(fxRateSource !== undefined ? { fxRateSource: fxRateSource ?? null } : {}),
+      ...(fxRoundingMode !== undefined ? { fxRoundingMode: fxRoundingMode ?? null } : {}),
+      ...(quoteExpiresAt !== undefined ? { quoteExpiresAt: resolvedQuoteExpiresAt } : {}),
       notes: notes || null,
       expiresAt,
     },

@@ -545,8 +545,9 @@ export async function fulfillConfirmedPayment(
     };
   };
 
+  const ownsTransaction = typeof client.$transaction === "function";
   const executeFulfillment = async () => {
-    if (typeof client.$transaction === "function") {
+    if (ownsTransaction) {
       return await client.$transaction(runFulfillment);
     } else {
       return await runFulfillment(client);
@@ -554,8 +555,8 @@ export async function fulfillConfirmedPayment(
   };
 
   return await executeFulfillment().then(async (result: FulfillmentResult) => {
-    // Post-transaction: sync user subscription cache if membership purchase
-    if (result.success && result.subscriptionPeriodId) {
+    // Post-transaction: sync user subscription cache if membership purchase and transaction has committed
+    if (ownsTransaction && result.success && result.subscriptionPeriodId) {
       try {
         const order = await prisma.order.findUnique({
           where: { id: result.orderId },

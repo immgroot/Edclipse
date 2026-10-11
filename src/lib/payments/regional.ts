@@ -759,72 +759,186 @@ export function resolveItemPriceForRegion(params: {
   }
 
   // MANUAL PRICING MODE (Strict Default)
-  if (
-    region === "PK" &&
-    typeof params.pricePKRMinor === "number" &&
-    params.pricePKRMinor > 0
-  ) {
-    const pkrMinor = Math.round(params.pricePKRMinor);
-    return {
-      region: "PK",
-      pricingRegion: "PK",
-      countryCode: "PK",
-      basePriceMinor,
-      baseCurrency,
-      effectivePriceMinor: pkrMinor,
-      amountMinor: pkrMinor,
-      effectiveCurrency: "PKR",
-      currency: "PKR",
-      currencySymbol: "Rs",
-      isRegionalOverride: true,
-      ruleApplied: "REGIONAL_OVERRIDE_PK",
-      source: "PK_OVERRIDE",
-      formattedPrice: formatMoney({
+  if (region === "PK") {
+    if (typeof params.pricePKRMinor === "number" && params.pricePKRMinor > 0) {
+      const pkrMinor = Math.round(params.pricePKRMinor);
+      return {
+        region: "PK",
+        pricingRegion: "PK",
+        countryCode: "PK",
+        basePriceMinor,
+        baseCurrency,
+        effectivePriceMinor: pkrMinor,
         amountMinor: pkrMinor,
+        effectiveCurrency: "PKR",
         currency: "PKR",
-        showFree: pkrMinor <= 0,
-      }),
-      pricingMode: mode,
-      fxRateUsed: null,
-      fxProvider: null,
-      fxRatesUpdatedAt: null,
-      fxQuoteSnapshot: null,
-      fxError: null,
-    };
+        currencySymbol: "Rs",
+        isRegionalOverride: true,
+        ruleApplied: "REGIONAL_OVERRIDE_PK",
+        source: "PK_OVERRIDE",
+        formattedPrice: formatMoney({
+          amountMinor: pkrMinor,
+          currency: "PKR",
+          showFree: pkrMinor <= 0,
+        }),
+        pricingMode: mode,
+        fxRateUsed: null,
+        fxProvider: null,
+        fxRatesUpdatedAt: null,
+        fxQuoteSnapshot: null,
+        fxError: null,
+      };
+    }
+
+    if (basePriceMinor > 0 && baseCurrency === "USD") {
+      const check = validateFxRateFreshness(fxConfig, "PKR");
+      if (check.valid && check.rate && check.rateMicros) {
+        const convertedMinor = applyFxRounding(
+          basePriceMinor,
+          check.rate,
+          fxConfig.fxRoundingMode,
+          check.rateMicros
+        );
+        const updatedIso = fxConfig.fxRatesUpdatedAt
+          ? new Date(fxConfig.fxRatesUpdatedAt).toISOString()
+          : null;
+        return {
+          region: "PK",
+          pricingRegion: "PK",
+          countryCode: "PK",
+          basePriceMinor,
+          baseCurrency,
+          effectivePriceMinor: convertedMinor,
+          amountMinor: convertedMinor,
+          effectiveCurrency: "PKR",
+          currency: "PKR",
+          currencySymbol: "Rs",
+          isRegionalOverride: true,
+          ruleApplied: `ADMIN_FX_PKR_RATE_${check.rate}`,
+          source: "ADMIN_CONFIGURED_FX_PKR",
+          formattedPrice: formatMoney({
+            amountMinor: convertedMinor,
+            currency: "PKR",
+            showFree: convertedMinor <= 0,
+          }),
+          pricingMode: mode,
+          fxRateUsed: check.rate,
+          fxRateMicrosUsed: Number(check.rateMicros),
+          fxProvider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
+          fxRatesUpdatedAt: updatedIso,
+          fxQuoteSnapshot: JSON.stringify({
+            mode,
+            conversionType: "ADMIN_CONFIGURED_FIXED_POINT_RATE",
+            baseCurrency: "USD",
+            basePriceMinor,
+            targetCurrency: "PKR",
+            convertedPriceMinor: convertedMinor,
+            rate: check.rate,
+            rateMicros: Number(check.rateMicros),
+            provider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
+            updatedAt: updatedIso,
+            roundingMode: fxConfig.fxRoundingMode,
+          }),
+          fxError: null,
+        };
+      } else if (params.strictFx) {
+        const errText = check.error || "Neither a manual PKR regional price nor a valid admin-configured PKR FX rate is available.";
+        const errCode =
+          check.code || (errText.includes("stale") ? "FX_RATE_STALE" : "FX_RATE_MISSING");
+        throw new Error(`${errCode}: ${errText}`);
+      }
+    }
   }
 
-  if (
-    region === "IN" &&
-    typeof params.priceINRMinor === "number" &&
-    params.priceINRMinor > 0
-  ) {
-    const inrMinor = Math.round(params.priceINRMinor);
-    return {
-      region: "IN",
-      pricingRegion: "IN",
-      countryCode: "IN",
-      basePriceMinor,
-      baseCurrency,
-      effectivePriceMinor: inrMinor,
-      amountMinor: inrMinor,
-      effectiveCurrency: "INR",
-      currency: "INR",
-      currencySymbol: "₹",
-      isRegionalOverride: true,
-      ruleApplied: "REGIONAL_OVERRIDE_IN",
-      source: "IN_OVERRIDE",
-      formattedPrice: formatMoney({
+  if (region === "IN") {
+    if (typeof params.priceINRMinor === "number" && params.priceINRMinor > 0) {
+      const inrMinor = Math.round(params.priceINRMinor);
+      return {
+        region: "IN",
+        pricingRegion: "IN",
+        countryCode: "IN",
+        basePriceMinor,
+        baseCurrency,
+        effectivePriceMinor: inrMinor,
         amountMinor: inrMinor,
+        effectiveCurrency: "INR",
         currency: "INR",
-        showFree: inrMinor <= 0,
-      }),
-      pricingMode: mode,
-      fxRateUsed: null,
-      fxProvider: null,
-      fxRatesUpdatedAt: null,
-      fxQuoteSnapshot: null,
-      fxError: null,
-    };
+        currencySymbol: "₹",
+        isRegionalOverride: true,
+        ruleApplied: "REGIONAL_OVERRIDE_IN",
+        source: "IN_OVERRIDE",
+        formattedPrice: formatMoney({
+          amountMinor: inrMinor,
+          currency: "INR",
+          showFree: inrMinor <= 0,
+        }),
+        pricingMode: mode,
+        fxRateUsed: null,
+        fxProvider: null,
+        fxRatesUpdatedAt: null,
+        fxQuoteSnapshot: null,
+        fxError: null,
+      };
+    }
+
+    if (basePriceMinor > 0 && baseCurrency === "USD") {
+      const check = validateFxRateFreshness(fxConfig, "INR");
+      if (check.valid && check.rate && check.rateMicros) {
+        const convertedMinor = applyFxRounding(
+          basePriceMinor,
+          check.rate,
+          fxConfig.fxRoundingMode,
+          check.rateMicros
+        );
+        const updatedIso = fxConfig.fxRatesUpdatedAt
+          ? new Date(fxConfig.fxRatesUpdatedAt).toISOString()
+          : null;
+        return {
+          region: "IN",
+          pricingRegion: "IN",
+          countryCode: "IN",
+          basePriceMinor,
+          baseCurrency,
+          effectivePriceMinor: convertedMinor,
+          amountMinor: convertedMinor,
+          effectiveCurrency: "INR",
+          currency: "INR",
+          currencySymbol: "₹",
+          isRegionalOverride: true,
+          ruleApplied: `ADMIN_FX_INR_RATE_${check.rate}`,
+          source: "ADMIN_CONFIGURED_FX_INR",
+          formattedPrice: formatMoney({
+            amountMinor: convertedMinor,
+            currency: "INR",
+            showFree: convertedMinor <= 0,
+          }),
+          pricingMode: mode,
+          fxRateUsed: check.rate,
+          fxRateMicrosUsed: Number(check.rateMicros),
+          fxProvider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
+          fxRatesUpdatedAt: updatedIso,
+          fxQuoteSnapshot: JSON.stringify({
+            mode,
+            conversionType: "ADMIN_CONFIGURED_FIXED_POINT_RATE",
+            baseCurrency: "USD",
+            basePriceMinor,
+            targetCurrency: "INR",
+            convertedPriceMinor: convertedMinor,
+            rate: check.rate,
+            rateMicros: Number(check.rateMicros),
+            provider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
+            updatedAt: updatedIso,
+            roundingMode: fxConfig.fxRoundingMode,
+          }),
+          fxError: null,
+        };
+      } else if (params.strictFx) {
+        const errText = check.error || "Neither a manual INR regional price nor a valid admin-configured INR FX rate is available.";
+        const errCode =
+          check.code || (errText.includes("stale") ? "FX_RATE_STALE" : "FX_RATE_MISSING");
+        throw new Error(`${errCode}: ${errText}`);
+      }
+    }
   }
 
   const fallbackCurrency: SupportedCurrency =
@@ -862,8 +976,180 @@ export function resolveItemPriceForRegion(params: {
   };
 }
 
+export const SUPPORTED_CHECKOUT_CURRENCIES: readonly SupportedCurrency[] = [
+  "USD",
+  "PKR",
+  "INR",
+] as const;
+
+export function isValidCheckoutCurrency(input?: string | null): input is SupportedCurrency {
+  if (!input || typeof input !== "string") return false;
+  const upper = input.trim().toUpperCase();
+  return upper === "USD" || upper === "PKR" || upper === "INR";
+}
+
+export function normalizeCheckoutCurrency(
+  input?: string | null,
+  fallback: SupportedCurrency = "USD"
+): SupportedCurrency {
+  if (isValidCheckoutCurrency(input)) {
+    return input.trim().toUpperCase() as SupportedCurrency;
+  }
+  return fallback;
+}
+
+export function regionToDefaultCurrency(region?: string | null): SupportedCurrency {
+  const norm = normalizePricingRegion(region);
+  if (norm === "PK") return "PKR";
+  if (norm === "IN") return "INR";
+  return "USD";
+}
+
+export function currencyToPricingRegion(currency?: string | null): PricingRegion {
+  if (!currency) return "GLOBAL";
+  const upper = currency.trim().toUpperCase();
+  if (upper === "PKR") return "PK";
+  if (upper === "INR") return "IN";
+  return "GLOBAL";
+}
+
+export interface CurrencyPriceOption {
+  currency: SupportedCurrency;
+  currencySymbol: string;
+  amountMinor: number | null;
+  priceMinor: number | null;
+  formattedPrice: string | null;
+  available: boolean;
+  source: string;
+  pricingMode: PricingMode;
+  isRegionalOverride: boolean;
+  fxRateUsed: number | null;
+  fxError: string | null;
+  errorCode: string | null;
+}
+
+export function resolveAllCurrencyPricesForItem(params: {
+  basePriceMinor: number;
+  baseCurrency?: string | null;
+  pricePKRMinor?: number | null;
+  priceINRMinor?: number | null;
+  fxConfig?: FxPricingConfig;
+}): Record<SupportedCurrency, CurrencyPriceOption> {
+  const fxConfig = params.fxConfig || cachedFxPricingConfig;
+  const baseMinor = Math.max(0, Math.round(params.basePriceMinor || 0));
+  const mode: PricingMode = fxConfig.pricingMode === "AUTO_FX" ? "AUTO_FX" : "MANUAL";
+
+  // 1. USD (Base)
+  const usdOption: CurrencyPriceOption = {
+    currency: "USD",
+    currencySymbol: "$",
+    amountMinor: baseMinor,
+    priceMinor: baseMinor,
+    formattedPrice: formatMoney({
+      amountMinor: baseMinor,
+      currency: "USD",
+      showFree: baseMinor === 0,
+    }),
+    available: true,
+    source: baseMinor === 0 ? "FREE" : "BASE_USD",
+    pricingMode: mode,
+    isRegionalOverride: false,
+    fxRateUsed: null,
+    fxError: null,
+    errorCode: null,
+  };
+
+  // Helper to resolve PKR or INR
+  const buildRegionalOption = (
+    targetCurrency: "PKR" | "INR",
+    targetRegion: "PK" | "IN"
+  ): CurrencyPriceOption => {
+    if (baseMinor === 0) {
+      return {
+        currency: targetCurrency,
+        currencySymbol: getCurrencySymbol(targetCurrency),
+        amountMinor: 0,
+        priceMinor: 0,
+        formattedPrice: "Free",
+        available: true,
+        source: "FREE",
+        pricingMode: mode,
+        isRegionalOverride: false,
+        fxRateUsed: null,
+        fxError: null,
+        errorCode: null,
+      };
+    }
+
+    try {
+      const snap = resolveItemPriceForRegion({
+        ...params,
+        pricingRegion: targetRegion,
+        fxConfig,
+        strictFx: true,
+      });
+      if (snap.effectiveCurrency === targetCurrency) {
+        return {
+          currency: targetCurrency,
+          currencySymbol: getCurrencySymbol(targetCurrency),
+          amountMinor: snap.effectivePriceMinor,
+          priceMinor: snap.effectivePriceMinor,
+          formattedPrice: snap.formattedPrice,
+          available: true,
+          source: snap.source,
+          pricingMode: snap.pricingMode,
+          isRegionalOverride: snap.isRegionalOverride,
+          fxRateUsed: snap.fxRateUsed ?? null,
+          fxError: null,
+          errorCode: null,
+        };
+      }
+    } catch (err: any) {
+      const msg = err?.message || `No valid ${targetCurrency} price or FX rate configured.`;
+      const match = msg.match(/^(FX_[A-Z_]+):/);
+      const code = match ? match[1] : "FX_RATE_MISSING";
+      return {
+        currency: targetCurrency,
+        currencySymbol: getCurrencySymbol(targetCurrency),
+        amountMinor: null,
+        priceMinor: null,
+        formattedPrice: null,
+        available: false,
+        source: "UNAVAILABLE",
+        pricingMode: mode,
+        isRegionalOverride: false,
+        fxRateUsed: null,
+        fxError: msg,
+        errorCode: code,
+      };
+    }
+
+    return {
+      currency: targetCurrency,
+      currencySymbol: getCurrencySymbol(targetCurrency),
+      amountMinor: null,
+      priceMinor: null,
+      formattedPrice: null,
+      available: false,
+      source: "UNAVAILABLE",
+      pricingMode: mode,
+      isRegionalOverride: false,
+      fxRateUsed: null,
+      fxError: `No valid ${targetCurrency} price or FX rate configured.`,
+      errorCode: "FX_RATE_MISSING",
+    };
+  };
+
+  return {
+    USD: usdOption,
+    PKR: buildRegionalOption("PKR", "PK"),
+    INR: buildRegionalOption("INR", "IN"),
+  };
+}
+
 export async function resolveAuthoritativeItemPrice(params: {
   pricingRegion?: string | null;
+  selectedCurrency?: string | null;
   basePriceMinor: number;
   baseCurrency?: string | null;
   pricePKRMinor?: number | null;
@@ -871,8 +1157,12 @@ export async function resolveAuthoritativeItemPrice(params: {
   strictFx?: boolean;
 }): Promise<RegionalPriceSnapshot> {
   const fxConfig = await getFxPricingConfig();
+  const effectiveRegion = isValidCheckoutCurrency(params.selectedCurrency)
+    ? currencyToPricingRegion(params.selectedCurrency)
+    : params.pricingRegion;
   return resolveItemPriceForRegion({
     ...params,
+    pricingRegion: effectiveRegion,
     fxConfig,
   });
 }
@@ -889,3 +1179,4 @@ export function calculateRegionalPriceSnapshot(params: {
     baseCurrency: params.baseCurrency,
   });
 }
+

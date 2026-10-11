@@ -54,6 +54,7 @@ export function CourseOverviewClient({
   user: SessionUser | null;
 }) {
   const [course, setCourse] = useState<CourseData | null>(null);
+  const [selectedCurrency, setSelectedCurrency] = useState<"USD" | "PKR" | "INR">("USD");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
@@ -260,61 +261,81 @@ export function CourseOverviewClient({
     }
   };
 
-  useEffect(() => {
-    async function loadCourse() {
-      try {
-        const [courseRes, walletRes] = await Promise.all([
-          fetch(`/api/courses/${slug}`, { cache: "no-store" }),
-          fetch("/api/wallet", { cache: "no-store" }).catch(() => null),
-        ]);
+  const fetchCourseDetails = async (currencyOverride?: "USD" | "PKR" | "INR") => {
+    try {
+      const courseUrl = currencyOverride
+        ? `/api/courses/${slug}?currency=${encodeURIComponent(currencyOverride)}`
+        : `/api/courses/${slug}`;
+      const [courseRes, walletRes] = await Promise.all([
+        fetch(courseUrl, { cache: "no-store" }),
+        fetch("/api/wallet", { cache: "no-store" }).catch(() => null),
+      ]);
 
-        if (!courseRes.ok) {
-          setError("Course not found or unavailable.");
-          setIsLoading(false);
-          return;
-        }
-        const data = await courseRes.json();
-        setCourse(data.course);
+      if (!courseRes.ok) {
+        setError("Course not found or unavailable.");
+        setIsLoading(false);
+        return;
+      }
+      const data = await courseRes.json();
+      setCourse(data.course);
+      const resolvedCurr = String(
+        data.course?.selectedCurrency || data.course?.currency || "USD"
+      ).toUpperCase();
+      if (resolvedCurr === "USD" || resolvedCurr === "PKR" || resolvedCurr === "INR") {
+        setSelectedCurrency(resolvedCurr);
+      }
 
-        if (walletRes && walletRes.ok) {
-          const wData = await walletRes.json();
-          const bal = typeof wData.walletBalanceMinor === "number" ? wData.walletBalanceMinor : null;
-          setWalletBalanceMinor(bal);
+      if (walletRes && walletRes.ok) {
+        const wData = await walletRes.json();
+        const bal = typeof wData.walletBalanceMinor === "number" ? wData.walletBalanceMinor : null;
+        setWalletBalanceMinor(bal);
 
-          if (typeof window !== "undefined" && bal !== null && data.course) {
-            try {
-              const raw = sessionStorage.getItem("edclipse_pending_checkout");
-              if (raw) {
-                const parsed = JSON.parse(raw);
-                if (
-                  parsed &&
-                  parsed.item &&
-                  parsed.item.purpose === "COURSE_PURCHASE" &&
-                  (parsed.item.courseSlug === slug || parsed.item.courseId === data.course.id) &&
-                  bal >= (data.course.priceMinor ?? 0)
-                ) {
-                  setResumableCourseCheckout(true);
-                }
+        if (typeof window !== "undefined" && bal !== null && data.course) {
+          try {
+            const raw = sessionStorage.getItem("edclipse_pending_checkout");
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (
+                parsed &&
+                parsed.item &&
+                parsed.item.purpose === "COURSE_PURCHASE" &&
+                (parsed.item.courseSlug === slug || parsed.item.courseId === data.course.id) &&
+                bal >= (data.course.priceMinor ?? 0)
+              ) {
+                setResumableCourseCheckout(true);
               }
-            } catch {
-              // ignore
             }
+          } catch {
+            // ignore
           }
         }
-
-        // Open all sections by default
-        const initialOpen: Record<string, boolean> = {};
-        data.course.sections?.forEach((s: any) => {
-          initialOpen[s.id] = true;
-        });
-        setOpenSections(initialOpen);
-      } catch {
-        setError("Failed to load course details.");
-      } finally {
-        setIsLoading(false);
       }
+
+      // Open all sections by default
+      const initialOpen: Record<string, boolean> = {};
+      data.course.sections?.forEach((s: any) => {
+        initialOpen[s.id] = true;
+      });
+      setOpenSections(initialOpen);
+    } catch {
+      setError("Failed to load course details.");
+    } finally {
+      setIsLoading(false);
     }
-    loadCourse();
+  };
+
+  const handleCourseCurrencyChange = async (nextCurr: "USD" | "PKR" | "INR") => {
+    setSelectedCurrency(nextCurr);
+    try {
+      if (typeof document !== "undefined") {
+        document.cookie = `edclipse_currency=${nextCurr}; path=/; max-age=31536000; SameSite=Lax`;
+      }
+    } catch {}
+    await fetchCourseDetails(nextCurr);
+  };
+
+  useEffect(() => {
+    fetchCourseDetails();
     loadReviews();
   }, [slug]);
 
@@ -558,7 +579,7 @@ export function CourseOverviewClient({
               ) : (
                 <div className="space-y-4">
                   {/* Access Duration & Regional Price */}
-                  <div className="p-3 bg-zinc-900/90 border border-zinc-800 rounded-xl space-y-2">
+                  <div className="p-3 bg-zinc-900/90 border border-zinc-800 rounded-xl space-y-2.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-zinc-400">Access Duration</span>
                       <span className="text-xs font-semibold text-zinc-200">
@@ -580,6 +601,27 @@ export function CourseOverviewClient({
                         size="md"
                       />
                     </div>
+                    {!((course as any).isFree || course.priceMinor === 0) && (
+                      <div className="flex items-center justify-between pt-2 border-t border-zinc-800/80">
+                        <span className="text-[11px] text-zinc-500">Currency</span>
+                        <div className="inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-950 p-0.5 gap-0.5">
+                          {(["PKR", "USD", "INR"] as const).map((curr) => (
+                            <button
+                              key={curr}
+                              type="button"
+                              onClick={() => handleCourseCurrencyChange(curr)}
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
+                                selectedCurrency === curr
+                                  ? "bg-violet-600 text-white"
+                                  : "text-zinc-400 hover:text-zinc-200"
+                              }`}
+                            >
+                              {curr}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {enrollError && (
@@ -1266,9 +1308,14 @@ export function CourseOverviewClient({
             title: course.title,
             priceMinor: course.priceMinor ?? 0,
             currency: course.currency || "USD",
+            formattedPrice: (course as any).formattedPrice,
             purpose: "COURSE_PURCHASE",
             courseId: course.id,
             courseSlug: course.slug,
+          }}
+          selectedCurrency={selectedCurrency}
+          onCurrencyChange={(nextCurr) => {
+            handleCourseCurrencyChange(nextCurr);
           }}
           userWalletBalanceMinor={walletBalanceMinor}
           onSuccess={() => {

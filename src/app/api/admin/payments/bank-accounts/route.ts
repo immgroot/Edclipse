@@ -14,14 +14,18 @@ export const dynamic = "force-dynamic";
  * Lists all configured bank accounts (including archived accounts when requested)
  * for Admin -> Payments -> Rails & Configuration.
  */
-export async function GET(req: Request) {
+export async function GET(): Promise<NextResponse>;
+export async function GET(req: Request): Promise<NextResponse>;
+export async function GET(req?: Request): Promise<NextResponse> {
   try {
     const auth = await requireStaffCapability40("commerce.payments.view");
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
-    const { searchParams } = new URL(req.url);
+    const { searchParams } = req?.url
+      ? new URL(req.url)
+      : new URL("http://localhost/api/admin/payments/bank-accounts");
     const includeArchived = searchParams.get("includeArchived") !== "false";
     const currency = searchParams.get("currency") || undefined;
     const status = searchParams.get("status") || undefined;

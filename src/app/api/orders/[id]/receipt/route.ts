@@ -82,13 +82,11 @@ export async function POST(
       );
     }
 
-    // Enforce FX quote expiry for cross-currency settlements when uploading an initial receipt
+    // Enforce FX quote expiry when uploading an initial receipt for an AWAITING_PAYMENT attempt
     if (
       bankAttempt.status === "AWAITING_PAYMENT" &&
       bankAttempt.quoteExpiresAt &&
-      new Date() > bankAttempt.quoteExpiresAt &&
-      bankAttempt.settlementCurrency &&
-      bankAttempt.settlementCurrency.toUpperCase() !== order.currency.toUpperCase()
+      new Date() > bankAttempt.quoteExpiresAt
     ) {
       return NextResponse.json(
         {

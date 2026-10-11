@@ -389,27 +389,27 @@ async function runTests() {
     // 3. Course Checkout ($29.99 USD)
     setActiveSessionCookie(usdStudentToken);
 
-    const topupCfgWithoutCurrRes = await getCheckoutConfig(
-      new Request("http://localhost:3000/api/checkout/config?purpose=WALLET_TOP_UP")
-    );
-    const topupCfgWithoutCurr = await topupCfgWithoutCurrRes.json();
-
     const topupCfgWithUsdRes = await getCheckoutConfig(
       new Request("http://localhost:3000/api/checkout/config?purpose=WALLET_TOP_UP&currency=USD&amountMinor=2000")
     );
     const topupCfgWithUsd = await topupCfgWithUsdRes.json();
 
+    const topupCfgWithPkrRes = await getCheckoutConfig(
+      new Request("http://localhost:3000/api/checkout/config?purpose=WALLET_TOP_UP&walletCurrency=USD&currency=PKR&amountMinor=2000")
+    );
+    const topupCfgWithPkr = await topupCfgWithPkrRes.json();
+
     assert(
-      topupCfgWithoutCurr.hasOperationalExternalRails === true &&
-        topupCfgWithUsd.hasOperationalExternalRails === true &&
-        topupCfgWithUsd.methods?.BANK_TRANSFER?.available === true,
-      "ROOT-CAUSE FIX: /api/checkout/config?purpose=WALLET_TOP_UP&currency=USD matches pre-checkout check and never shows 'No Automated Payment Methods Currently Available' when PKR bank transfer is operational"
+      topupCfgWithUsd.methods?.BANK_TRANSFER?.available === false &&
+        topupCfgWithPkr.hasOperationalExternalRails === true &&
+        topupCfgWithPkr.methods?.BANK_TRANSFER?.available === true,
+      "Payments 5.3.1: USD checkout never offers PKR bank transfer, while selecting currency=PKR enables PKR bank transfer with USD->PKR quote"
     );
 
-    const pkrMethodInTopup = (topupCfgWithUsd.methodCatalog || []).find(
+    const pkrMethodInTopup = (topupCfgWithPkr.methodCatalog || []).find(
       (m: any) => m.key === "BANK_TRANSFER_PKR"
     );
-    const jazzMethodInTopup = (topupCfgWithUsd.methodCatalog || []).find(
+    const jazzMethodInTopup = (topupCfgWithPkr.methodCatalog || []).find(
       (m: any) => m.key === "JAZZCASH_PKR"
     );
     assert(
@@ -419,7 +419,7 @@ async function runTests() {
         pkrMethodInTopup?.settlementQuote?.baseCurrency === "USD" &&
         pkrMethodInTopup?.settlementQuote?.settlementAmountMinor === 557000 &&
         pkrMethodInTopup?.settlementQuote?.settlementCurrency === "PKR",
-      "BANK_TRANSFER_PKR is AVAILABLE for $20.00 USD top-up with exact USD->PKR quote (Rs 5,570.00 @ 278.50)"
+      "BANK_TRANSFER_PKR is AVAILABLE for $20.00 USD top-up (when currency=PKR selected) with exact USD->PKR quote (Rs 5,570.00 @ 278.50)"
     );
     assert(
       jazzMethodInTopup?.effectiveStatus === "AVAILABLE" &&
@@ -428,9 +428,9 @@ async function runTests() {
       "JAZZCASH_PKR is AVAILABLE as a distinct local PKR method with exact USD->PKR quote"
     );
 
-    // Check Membership ($3.99 USD) and Course ($29.99 USD) config
+    // Check Membership ($3.99 USD -> Rs 1,111.00 PKR) config when currency=PKR is selected
     const subCfgRes = await getCheckoutConfig(
-      new Request("http://localhost:3000/api/checkout/config?purpose=SUBSCRIPTION_PURCHASE&currency=USD&amountMinor=399")
+      new Request("http://localhost:3000/api/checkout/config?purpose=SUBSCRIPTION_PURCHASE&currency=PKR&amountMinor=399")
     );
     const subCfgJson = await subCfgRes.json();
     const subPkrMethod = (subCfgJson.methodCatalog || []).find((m: any) => m.key === "BANK_TRANSFER_PKR");
@@ -439,7 +439,7 @@ async function runTests() {
         subPkrMethod?.isSelectable === true &&
         subPkrMethod?.settlementQuote?.settlementCurrency === "PKR" &&
         subPkrMethod?.settlementQuote?.settlementAmountMinor === 111100,
-      "Membership ($3.99 USD) offers BANK_TRANSFER_PKR with server-validated PKR quote (Rs 1,111.00)"
+      "Membership ($3.99 USD with currency=PKR) offers BANK_TRANSFER_PKR with server-validated PKR quote (Rs 1,111.00)"
     );
 
     // =========================================================================
@@ -447,20 +447,21 @@ async function runTests() {
     // =========================================================================
     console.log("\n--- Section 3: End-to-End USD -> PKR Settlement & Staff Verification ---");
 
-    // Student creates a $20.00 USD Wallet Top-Up order
+    // Student creates a $20.00 USD Wallet Top-Up order with PKR settlement currency
     const topupOrderRes = await createOrderRoute(
       new NextRequest("http://localhost:3000/api/checkout/create-order", {
         method: "POST",
         body: JSON.stringify({
           purpose: "WALLET_TOP_UP",
           amountMinor: 2000,
+          currency: "PKR",
         }),
       })
     );
     const topupOrderJson = await topupOrderRes.json();
     assert(
       topupOrderRes.status === 200 && topupOrderJson.order?.currency === "USD" && topupOrderJson.order?.amountMinor === 2000,
-      "Created $20.00 USD WALLET_TOP_UP order when only PKR bank accounts are enabled"
+      "Created $20.00 USD WALLET_TOP_UP order settled in PKR when PKR bank accounts are enabled"
     );
     const topupOrderId = topupOrderJson.order.id;
     createdOrderIds.push(topupOrderId);
@@ -590,7 +591,7 @@ async function runTests() {
     // =========================================================================
     console.log("\n--- Section 4: Scheduled Maintenance Windows & In-Flight Payment Survival ---");
 
-    // First, student initiates a Course Purchase order ($29.99 USD) and creates a BANK_TRANSFER_PKR attempt BEFORE maintenance
+    // First, student initiates a Course Purchase order ($29.99 USD / Rs 4,500 PKR) and creates a BANK_TRANSFER_PKR attempt BEFORE maintenance
     setActiveSessionCookie(usdStudentToken);
     const courseOrderRes = await createOrderRoute(
       new NextRequest("http://localhost:3000/api/checkout/create-order", {
@@ -598,6 +599,7 @@ async function runTests() {
         body: JSON.stringify({
           purpose: "COURSE_PURCHASE",
           courseId,
+          currency: "PKR",
         }),
       })
     );
@@ -675,6 +677,7 @@ async function runTests() {
         body: JSON.stringify({
           purpose: "SUBSCRIPTION_PURCHASE",
           tierId,
+          currency: "PKR",
         }),
       })
     );
@@ -865,14 +868,19 @@ async function runTests() {
       fxRatesUpdatedAt: new Date(),
     });
 
-    const missingFxTopupCfgRes = await getCheckoutConfig(
-      new Request("http://localhost:3000/api/checkout/config?purpose=WALLET_TOP_UP&currency=USD&amountMinor=2000")
+    const missingFxTopupCfgPkrRes = await getCheckoutConfig(
+      new Request("http://localhost:3000/api/checkout/config?purpose=WALLET_TOP_UP&walletCurrency=USD&currency=PKR&amountMinor=2000")
     );
-    const missingFxTopupCfg = await missingFxTopupCfgRes.json();
-    const missingFxPkrMethod = (missingFxTopupCfg.methodCatalog || []).find(
+    const missingFxTopupCfgPkr = await missingFxTopupCfgPkrRes.json();
+    const missingFxPkrMethod = (missingFxTopupCfgPkr.methodCatalog || []).find(
       (m: any) => m.key === "BANK_TRANSFER_PKR"
     );
-    const missingFxInrMethod = (missingFxTopupCfg.methodCatalog || []).find(
+
+    const missingFxTopupCfgInrRes = await getCheckoutConfig(
+      new Request("http://localhost:3000/api/checkout/config?purpose=WALLET_TOP_UP&walletCurrency=USD&currency=INR&amountMinor=2000")
+    );
+    const missingFxTopupCfgInr = await missingFxTopupCfgInrRes.json();
+    const missingFxInrMethod = (missingFxTopupCfgInr.methodCatalog || []).find(
       (m: any) => m.key === "BANK_TRANSFER_INR"
     );
     assert(
@@ -886,7 +894,7 @@ async function runTests() {
       "Missing FX rate marks cross-currency methods CURRENTLY_UNAVAILABLE (FX_RATE_MISSING) and never substitutes fallback rates"
     );
 
-    // Create a USD top-up order while FX is temporarily valid, then remove FX and verify create-attempt rejects with FX_RATE_MISSING
+    // Create a USD top-up order settled in PKR while FX is temporarily valid, then remove FX and verify create-attempt rejects with FX_RATE_MISSING
     await updateFxPricingConfig({
       fxRatePKR: 280.0,
       fxRatesUpdatedAt: new Date(),
@@ -897,6 +905,7 @@ async function runTests() {
         body: JSON.stringify({
           purpose: "WALLET_TOP_UP",
           amountMinor: 2500,
+          currency: "PKR",
         }),
       })
     );
@@ -957,6 +966,7 @@ async function runTests() {
         body: JSON.stringify({
           purpose: "COURSE_PURCHASE",
           courseId,
+          currency: "PKR",
         }),
       })
     );
@@ -1010,7 +1020,7 @@ async function runTests() {
     });
 
     const staleCfgRes = await getCheckoutConfig(
-      new Request("http://localhost:3000/api/checkout/config?purpose=WALLET_TOP_UP&currency=USD&amountMinor=2500")
+      new Request("http://localhost:3000/api/checkout/config?purpose=WALLET_TOP_UP&walletCurrency=USD&currency=PKR&amountMinor=2500")
     );
     const staleCfgJson = await staleCfgRes.json();
     const stalePkrMethod = (staleCfgJson.methodCatalog || []).find(

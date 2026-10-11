@@ -601,6 +601,8 @@ export async function evaluatePaymentMethodsCatalog(
   context: {
     purpose?: "COURSE_PURCHASE" | "SUBSCRIPTION_PURCHASE" | "WALLET_TOP_UP";
     baseCurrency?: string;
+    selectedCurrency?: string;
+    includeAllCurrencies?: boolean;
     baseAmountMinor?: number;
     manualPricePKRMinor?: number | null;
     manualPriceINRMinor?: number | null;
@@ -636,6 +638,8 @@ export async function evaluatePaymentMethodsCatalog(
   const now = context.now || new Date();
   const purpose = context.purpose || "COURSE_PURCHASE";
   const baseCurrency = (context.baseCurrency || "USD").trim().toUpperCase();
+  const activeCheckoutCurrency = (context.selectedCurrency || baseCurrency).trim().toUpperCase();
+  const includeAllCurrencies = Boolean(context.includeAllCurrencies);
   const baseAmountMinor = Math.max(0, Math.round(context.baseAmountMinor ?? 1000));
 
   const [bankConfig, fxConfig, storedRows] = await Promise.all([
@@ -656,7 +660,7 @@ export async function evaluatePaymentMethodsCatalog(
     () => [] as BankAccountRecord[]
   );
   const directBankAccounts = allEligibleBankAccounts.filter(
-    (b) => b.currency.toUpperCase() === baseCurrency
+    (b) => b.currency.toUpperCase() === activeCheckoutCurrency
   );
 
   const safepayConfigured = isSafepayConfigured();
@@ -700,6 +704,7 @@ export async function evaluatePaymentMethodsCatalog(
     let isBackendReady = false;
     let readinessCode = "READY";
     let readinessReason = "Operational and verified.";
+    let isCurrencyMismatchedForCheckout = false;
     let methodAccounts: Array<
       BankAccountRecord & {
         subMethod: CatalogMethodKey;
@@ -764,7 +769,12 @@ export async function evaluatePaymentMethodsCatalog(
         (acc) => classifyBankAccountSubMethod(acc) === def.methodKey
       );
 
-      if (!bankConfig.bankTransferEnabled) {
+      if (!includeAllCurrencies && targetCurr !== activeCheckoutCurrency) {
+        isBackendReady = false;
+        isCurrencyMismatchedForCheckout = true;
+        readinessCode = "CURRENCY_MISMATCH";
+        readinessReason = `${def.displayName} is only available when ${targetCurr} is the selected checkout currency (active currency: ${activeCheckoutCurrency}).`;
+      } else if (!bankConfig.bankTransferEnabled) {
         isBackendReady = false;
         readinessCode = "MASTER_BANK_RAIL_DISABLED";
         readinessReason = "Global Bank Transfer rail kill-switch is currently disabled.";
@@ -872,7 +882,7 @@ export async function evaluatePaymentMethodsCatalog(
     } else {
       if (isBackendReady) {
         effectiveStatus = "AVAILABLE";
-      } else if (isFxConfigFailure) {
+      } else if (isFxConfigFailure || isCurrencyMismatchedForCheckout) {
         effectiveStatus = "CURRENTLY_UNAVAILABLE";
       } else {
         if (
@@ -900,9 +910,11 @@ export async function evaluatePaymentMethodsCatalog(
       effectiveStatus = "AVAILABLE";
     }
 
-    const available = effectiveStatus === "AVAILABLE" && isBackendReady;
+    const available =
+      effectiveStatus === "AVAILABLE" && isBackendReady && !isCurrencyMismatchedForCheckout;
     const visibleInCheckout =
       effectiveStatus !== "HIDDEN" &&
+      !isCurrencyMismatchedForCheckout &&
       !(def.methodKey === "WALLET_USD" && purpose === "WALLET_TOP_UP");
 
     if (available && methodAccounts.length > 0) {
@@ -921,9 +933,10 @@ export async function evaluatePaymentMethodsCatalog(
         ? def.defaultPublicMessage
         : `${def.displayName} is coming soon.`;
     } else if (effectiveStatus === "CURRENTLY_UNAVAILABLE" && !customMessage) {
-      publicMessage = isFxConfigFailure
-        ? readinessReason
-        : `${def.displayName} is currently unavailable.`;
+      publicMessage =
+        isFxConfigFailure || isCurrencyMismatchedForCheckout
+          ? readinessReason
+          : `${def.displayName} is currently unavailable.`;
     }
 
     evaluated.push({
@@ -1028,7 +1041,11 @@ export async function updatePaymentMethodAvailability(
       ? def.currency
       : "USD";
   const currentEval = await evaluatePaymentMethodsCatalog(
-    { baseCurrency: nativeEvalCurrency },
+    {
+      baseCurrency: nativeEvalCurrency,
+      selectedCurrency: nativeEvalCurrency,
+      includeAllCurrencies: true,
+    },
     dbClient
   );
   const currentMethod = currentEval.catalog.find((m) => m.methodKey === def.methodKey)!;
@@ -1191,8 +1208,13 @@ export async function updatePaymentMethodAvailability(
   });
 
   const refreshed = await evaluatePaymentMethodsCatalog(
-    { baseCurrency: nativeEvalCurrency },
+    {
+      baseCurrency: nativeEvalCurrency,
+      selectedCurrency: nativeEvalCurrency,
+      includeAllCurrencies: true,
+    },
     dbClient
   );
   return refreshed.catalog.find((m) => m.methodKey === def.methodKey)!;
 }
+

@@ -91,8 +91,11 @@ export default function WalletPage() {
   const [showTopUpModal, setShowTopUpModal] = useState(false);
   const [topUpPathway, setTopUpPathway] = useState<"AUTOMATED" | "MANUAL_DISCORD">("AUTOMATED");
   const [hasOperationalExternalRails, setHasOperationalExternalRails] = useState(true);
+  const [hasOperationalOnlineGateway, setHasOperationalOnlineGateway] = useState(false);
+  const [hasOperationalManualTransfer, setHasOperationalManualTransfer] = useState(false);
   const [availableTopUpMethods, setAvailableTopUpMethods] = useState<any[]>([]);
   const [walletCurrency, setWalletCurrency] = useState("USD");
+  const [topUpCheckoutCurrency, setTopUpCheckoutCurrency] = useState<"USD" | "PKR" | "INR">("USD");
   const [topUpAmountUnits, setTopUpAmountUnits] = useState<number>(20);
   const [customAmountStr, setCustomAmountStr] = useState<string>("20");
   const [isSubmittingTopUp, setIsSubmittingTopUp] = useState(false);
@@ -244,34 +247,86 @@ export default function WalletPage() {
         if (wData.paymentTicketInstructions) setPaymentTicketInstructions(wData.paymentTicketInstructions);
       }
 
-      const configRes = await fetch(
-        `/api/checkout/config?purpose=WALLET_TOP_UP&currency=${encodeURIComponent(resolvedWalletCurr)}&amountMinor=${resolvedAmountMinor}`,
-        { cache: "no-store" }
-      ).catch(() => null);
-
-      if (configRes && configRes.ok) {
-        const cfgData = await configRes.json();
-        const operational = Boolean(cfgData.hasOperationalExternalRails);
-        setHasOperationalExternalRails(operational);
-        if (Array.isArray(cfgData.methodCatalog)) {
-          setAvailableTopUpMethods(
-            cfgData.methodCatalog.filter(
-              (m: any) =>
-                m.isSelectable &&
-                m.category !== "WALLET" &&
-                m.category !== "SUPPORT_TICKET"
-            )
-          );
-        }
-        if (!operational) {
-          setTopUpPathway("MANUAL_DISCORD");
-        }
-      }
+      await loadTopUpCheckoutConfig(undefined, resolvedWalletCurr, resolvedAmountMinor);
     } catch (err) {
       console.error("Failed to load wallet data:", err);
     } finally {
       setLoading(false);
     }
+  };
+
+  const loadTopUpCheckoutConfig = async (
+    checkoutCurrencyOverride?: "USD" | "PKR" | "INR",
+    baseWalletCurrency?: string,
+    amountMinorOverride?: number
+  ) => {
+    const effectiveBaseWalletCurr = baseWalletCurrency || walletCurrency || "USD";
+    const effectiveAmountMinor =
+      typeof amountMinorOverride === "number"
+        ? amountMinorOverride
+        : Math.round(topUpAmountUnits * 100);
+
+    const params = new URLSearchParams({
+      purpose: "WALLET_TOP_UP",
+      walletCurrency: effectiveBaseWalletCurr,
+      amountMinor: String(effectiveAmountMinor),
+    });
+    if (checkoutCurrencyOverride) {
+      params.set("currency", checkoutCurrencyOverride);
+    }
+
+    const configRes = await fetch(`/api/checkout/config?${params.toString()}`, {
+      cache: "no-store",
+    }).catch(() => null);
+
+    if (configRes && configRes.ok) {
+      const cfgData = await configRes.json();
+      const operational = Boolean(cfgData.hasOperationalExternalRails);
+      const onlineGatewayOp = Boolean(
+        cfgData.methods?.CARD?.available || cfgData.methods?.CRYPTO?.available
+      );
+      const manualTransferOp = Boolean(cfgData.methods?.BANK_TRANSFER?.available);
+
+      setHasOperationalExternalRails(operational);
+      setHasOperationalOnlineGateway(onlineGatewayOp);
+      setHasOperationalManualTransfer(manualTransferOp);
+
+      if (
+        cfgData.selectedCurrency === "USD" ||
+        cfgData.selectedCurrency === "PKR" ||
+        cfgData.selectedCurrency === "INR"
+      ) {
+        setTopUpCheckoutCurrency(cfgData.selectedCurrency);
+      }
+
+      if (Array.isArray(cfgData.methodCatalog)) {
+        setAvailableTopUpMethods(
+          cfgData.methodCatalog.filter(
+            (m: any) =>
+              m.isSelectable &&
+              m.category !== "WALLET" &&
+              m.category !== "SUPPORT_TICKET"
+          )
+        );
+      }
+
+      const searchParams =
+        typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+      if (operational && searchParams?.get("pathway") !== "MANUAL_DISCORD") {
+        setTopUpPathway("AUTOMATED");
+      } else if (!operational) {
+        setTopUpPathway("MANUAL_DISCORD");
+      }
+    }
+  };
+
+  const handleTopUpCurrencyChange = async (curr: "USD" | "PKR" | "INR") => {
+    setTopUpCheckoutCurrency(curr);
+    setTopUpError("");
+    if (typeof document !== "undefined") {
+      document.cookie = `edclipse_currency=${curr}; path=/; max-age=31536000; SameSite=Lax`;
+    }
+    await loadTopUpCheckoutConfig(curr, walletCurrency, Math.round(topUpAmountUnits * 100));
   };
 
   useEffect(() => {
@@ -347,7 +402,7 @@ export default function WalletPage() {
 
   const handleLaunchCheckoutTopUp = () => {
     if (!hasOperationalExternalRails) {
-      setTopUpError("Online checkout payment gateways are currently offline or disabled. Please use the Discord Ticket method.");
+      setTopUpError("No direct bank or online payment methods are currently active for the selected currency. Please switch currency or use the Discord Ticket method.");
       setTopUpPathway("MANUAL_DISCORD");
       return;
     }
@@ -1206,6 +1261,38 @@ export default function WalletPage() {
               </div>
             )}
 
+            {/* Payment Currency Switcher */}
+            <div className="space-y-1.5 pt-1">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
+                  Payment Currency
+                </label>
+                <span className="text-[10px] text-zinc-500">
+                  Credits {walletCurrency} wallet
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+                {(["PKR", "USD", "INR"] as const).map((curr) => {
+                  const activeCurr = topUpCheckoutCurrency || walletCurrency;
+                  const isSelected = activeCurr === curr;
+                  return (
+                    <button
+                      key={curr}
+                      type="button"
+                      onClick={() => handleTopUpCurrencyChange(curr)}
+                      className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        isSelected
+                          ? "bg-violet-600 text-white shadow-sm shadow-violet-600/30"
+                          : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900"
+                      }`}
+                    >
+                      {curr}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Top-Up Pathway Switcher */}
             <div className="space-y-1.5 pt-1">
               <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
@@ -1219,7 +1306,9 @@ export default function WalletPage() {
                       setTopUpPathway("AUTOMATED");
                       setTopUpError("");
                     } else {
-                      setTopUpError("Online payment gateways are currently offline or disabled. Please use Discord Ticket.");
+                      setTopUpError(
+                        "No direct bank or online payment methods are currently active for this currency. Please switch currency or use Discord Ticket."
+                      );
                     }
                   }}
                   className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
@@ -1231,7 +1320,11 @@ export default function WalletPage() {
                   }`}
                 >
                   <Zap className="w-3.5 h-3.5" />
-                  <span>Online Checkout</span>
+                  <span>
+                    {!hasOperationalOnlineGateway && hasOperationalManualTransfer
+                      ? "Bank & Local Transfer"
+                      : "Online Checkout"}
+                  </span>
                   {!hasOperationalExternalRails && (
                     <span className="text-[9px] px-1 rounded bg-zinc-800 text-zinc-400 ml-1">Offline</span>
                   )}
@@ -1260,7 +1353,11 @@ export default function WalletPage() {
                 <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 space-y-2">
                   <span className="font-semibold text-emerald-400 flex items-center gap-1">
                     <Zap className="w-3.5 h-3.5" />
-                    <span>Available In-App Top-Up Methods:</span>
+                    <span>
+                      {!hasOperationalOnlineGateway && hasOperationalManualTransfer
+                        ? "Available Bank & Local Transfer Methods:"
+                        : "Available In-App Top-Up Methods:"}
+                    </span>
                   </span>
                   {availableTopUpMethods.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
@@ -1275,18 +1372,20 @@ export default function WalletPage() {
                     </div>
                   ) : null}
                   <p>
-                    Complete your top-up via verified Bank / Local Transfer (with in-app receipt upload &amp; automatic currency conversion if applicable) or active online gateways. Balance is credited upon payment verification.
+                    {!hasOperationalOnlineGateway && hasOperationalManualTransfer
+                      ? "Complete your top-up via verified Bank / Local Transfer with in-app receipt upload. Balance is credited once our finance team verifies your transfer."
+                      : "Complete your top-up via verified Bank / Local Transfer (with in-app receipt upload) or active online gateways. Balance is credited upon payment verification."}
                   </p>
                 </div>
               ) : (
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-300 space-y-1">
                   <span className="font-semibold flex items-center gap-1">
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Online Payment Rails Offline</span>
+                    <span>Direct Payment Rails Unavailable ({topUpCheckoutCurrency || walletCurrency})</span>
                   </span>
                   <p>
-                    Card, crypto, and direct bank transfer gateways are currently offline or disabled.
-                    Please select the Discord Ticket method to request a manual wallet top-up.
+                    No direct bank transfer or online gateway is currently active for{" "}
+                    <strong>{topUpCheckoutCurrency || walletCurrency}</strong>. Switch your payment currency above or select the Discord Ticket method.
                   </p>
                 </div>
               )
@@ -1313,7 +1412,13 @@ export default function WalletPage() {
                 >
                   <span>
                     {!hasOperationalExternalRails
-                      ? "Online Checkout Inactive"
+                      ? "Direct Transfer Inactive"
+                      : !hasOperationalOnlineGateway && hasOperationalManualTransfer
+                      ? `Continue with Bank / Local Transfer (${formatMoney({
+                          amountMinor: Math.round(topUpAmountUnits * 100),
+                          currency: walletCurrency,
+                          showFree: false,
+                        })})`
                       : `Proceed to Online Checkout (${formatMoney({
                           amountMinor: Math.round(topUpAmountUnits * 100),
                           currency: walletCurrency,
@@ -1444,6 +1549,8 @@ export default function WalletPage() {
         onClose={() => setIsCheckoutOpen(false)}
         item={checkoutItem}
         userWalletBalanceMinor={walletBalanceMinor}
+        selectedCurrency={topUpCheckoutCurrency || (walletCurrency as "USD" | "PKR" | "INR")}
+        onCurrencyChange={(curr) => handleTopUpCurrencyChange(curr)}
         onSuccess={() => {
           fetchWalletData();
           showToast("success", "Wallet funding payment completed! Your balance has been updated.");
