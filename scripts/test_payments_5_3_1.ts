@@ -421,11 +421,34 @@ async function runTests() {
       "GET /api/membership/tiers returns PKR prices by default for Pakistani student"
     );
 
-    // Also verify anonymous visitor with trusted Cloudflare PK headers (when TRUST_CLOUDFLARE_GEO_HEADERS=true)
+    // Verify Cloudflare trust boundary scenarios (PR #11 review resolution)
     setActiveSessionCookie(null);
     const prevTrustCf = process.env.TRUST_CLOUDFLARE_GEO_HEADERS;
+    const prevOriginSecret = process.env.CLOUDFLARE_ORIGIN_SECRET;
+    const testSecret = "test-origin-secret-p531-alpha";
+
     process.env.TRUST_CLOUDFLARE_GEO_HEADERS = "true";
-    const cfPkCfgRes = await getCheckoutConfig(
+    process.env.CLOUDFLARE_ORIGIN_SECRET = testSecret;
+
+    // 1. Spoofed cf-ipcountry WITHOUT cf-ray must NOT be trusted
+    const spoofedNoRayRes = await getCheckoutConfig(
+      new Request(
+        `http://localhost:3000/api/checkout/config?purpose=SUBSCRIPTION_PURCHASE&tierId=${tierWithManualPkrId}`,
+        {
+          headers: {
+            "cf-ipcountry": "PK",
+          },
+        }
+      )
+    );
+    const spoofedNoRayJson = await spoofedNoRayRes.json();
+    assert(
+      spoofedNoRayJson.defaultCurrency === "USD" && spoofedNoRayJson.selectedCurrency === "USD",
+      "Untrusted cf-ipcountry header without cf-ray is ignored and defaults safely to USD"
+    );
+
+    // 2. Spoofed cf-ipcountry + cf-ray WITHOUT origin secret must NOT be trusted (PR #11 core vulnerability fix)
+    const spoofedWithRayNoSecretRes = await getCheckoutConfig(
       new Request(
         `http://localhost:3000/api/checkout/config?purpose=SUBSCRIPTION_PURCHASE&tierId=${tierWithManualPkrId}`,
         {
@@ -436,31 +459,108 @@ async function runTests() {
         }
       )
     );
-    const cfPkCfgJson = await cfPkCfgRes.json();
+    const spoofedWithRayNoSecretJson = await spoofedWithRayNoSecretRes.json();
     assert(
-      cfPkCfgJson.detectedCountry === "PK" &&
-        cfPkCfgJson.defaultCurrency === "PKR" &&
-        cfPkCfgJson.selectedCurrency === "PKR",
-      "Trusted Cloudflare header (cf-ipcountry=PK + cf-ray) resolves defaultCurrency=PKR"
+      spoofedWithRayNoSecretJson.defaultCurrency === "USD" &&
+        spoofedWithRayNoSecretJson.selectedCurrency === "USD" &&
+        spoofedWithRayNoSecretJson.detectedRegion === "GLOBAL",
+      "Direct client sending cf-ipcountry=PK and cf-ray without origin secret is REJECTED and fails closed to USD"
     );
 
-    // Spoofed cf-ipcountry WITHOUT cf-ray must NOT be trusted
-    const spoofedCfRes = await getCheckoutConfig(
+    // 3. Spoofed cf-ipcountry + cf-ray with INVALID origin secret must NOT be trusted
+    const spoofedWrongSecretRes = await getCheckoutConfig(
       new Request(
         `http://localhost:3000/api/checkout/config?purpose=SUBSCRIPTION_PURCHASE&tierId=${tierWithManualPkrId}`,
         {
           headers: {
             "cf-ipcountry": "PK",
+            "cf-ray": "8d1234567890abcd-KHI",
+            "x-origin-secret": "wrong-bogus-secret-value",
           },
         }
       )
     );
-    const spoofedCfJson = await spoofedCfRes.json();
+    const spoofedWrongSecretJson = await spoofedWrongSecretRes.json();
     assert(
-      spoofedCfJson.defaultCurrency === "USD" && spoofedCfJson.selectedCurrency === "USD",
-      "Untrusted cf-ipcountry header without cf-ray is ignored and defaults safely to USD"
+      spoofedWrongSecretJson.defaultCurrency === "USD" &&
+        spoofedWrongSecretJson.selectedCurrency === "USD" &&
+        spoofedWrongSecretJson.detectedRegion === "GLOBAL",
+      "Request with incorrect origin secret is REJECTED and fails closed to USD"
     );
+
+    // 4. Authenticated Cloudflare request with MATCHING origin secret is TRUSTED
+    const trustedWithSecretRes = await getCheckoutConfig(
+      new Request(
+        `http://localhost:3000/api/checkout/config?purpose=SUBSCRIPTION_PURCHASE&tierId=${tierWithManualPkrId}`,
+        {
+          headers: {
+            "cf-ipcountry": "PK",
+            "cf-ray": "8d1234567890abcd-KHI",
+            "x-origin-secret": testSecret,
+          },
+        }
+      )
+    );
+    const trustedWithSecretJson = await trustedWithSecretRes.json();
+    assert(
+      trustedWithSecretJson.detectedCountry === "PK" &&
+        trustedWithSecretJson.defaultCurrency === "PKR" &&
+        trustedWithSecretJson.selectedCurrency === "PKR",
+      "Authenticated Cloudflare request (matching X-Origin-Secret + cf-ray + cf-ipcountry) resolves defaultCurrency=PKR"
+    );
+
+    // 5. When no origin secret is configured: verify Cloudflare IP CIDR network boundary
+    delete process.env.CLOUDFLARE_ORIGIN_SECRET;
+
+    // 5A: Connecting from verified Cloudflare edge IP (172.64.1.100) -> TRUSTED
+    const trustedCfIpRes = await getCheckoutConfig(
+      new Request(
+        `http://localhost:3000/api/checkout/config?purpose=SUBSCRIPTION_PURCHASE&tierId=${tierWithManualPkrId}`,
+        {
+          headers: {
+            "cf-ipcountry": "PK",
+            "cf-ray": "8d1234567890abcd-KHI",
+            "x-real-ip": "172.64.1.100",
+          },
+        }
+      )
+    );
+    const trustedCfIpJson = await trustedCfIpRes.json();
+    assert(
+      trustedCfIpJson.detectedCountry === "PK" &&
+        trustedCfIpJson.defaultCurrency === "PKR" &&
+        trustedCfIpJson.selectedCurrency === "PKR",
+      "Verified Cloudflare IP range (172.64.1.100 in 172.64.0.0/13) with cf-ray resolves defaultCurrency=PKR"
+    );
+
+    // 5B: Connecting from non-Cloudflare public IP (203.0.113.195) -> REJECTED (fails closed)
+    const untrustedIpRes = await getCheckoutConfig(
+      new Request(
+        `http://localhost:3000/api/checkout/config?purpose=SUBSCRIPTION_PURCHASE&tierId=${tierWithManualPkrId}`,
+        {
+          headers: {
+            "cf-ipcountry": "PK",
+            "cf-ray": "8d1234567890abcd-KHI",
+            "x-real-ip": "203.0.113.195",
+          },
+        }
+      )
+    );
+    const untrustedIpJson = await untrustedIpRes.json();
+    assert(
+      untrustedIpJson.defaultCurrency === "USD" &&
+        untrustedIpJson.selectedCurrency === "USD" &&
+        untrustedIpJson.detectedRegion === "GLOBAL",
+      "Non-Cloudflare IP (203.0.113.195) sending cf-ipcountry and cf-ray is REJECTED and fails closed to USD"
+    );
+
+    // Restore environment
     process.env.TRUST_CLOUDFLARE_GEO_HEADERS = prevTrustCf;
+    if (prevOriginSecret !== undefined) {
+      process.env.CLOUDFLARE_ORIGIN_SECRET = prevOriginSecret;
+    } else {
+      delete process.env.CLOUDFLARE_ORIGIN_SECRET;
+    }
 
     // =========================================================================
     // SCENARIO 3: US STUDENT DEFAULT CURRENCY (US -> USD, NEVER OFFER PKR BANK)
@@ -634,6 +734,31 @@ async function runTests() {
         oldUsdOrderInDb?.currency === "USD" &&
         oldUsdOrderInDb?.amountMinor === 2000,
       "Switching currency on AWAITING_PAYMENT order cancels old USD order (preserving its $20.00 snapshot) and creates a new PKR order (Rs 5,500.00)"
+    );
+
+    // Verify WALLET_USD is filtered out on PKR order and direct payment attempt with WALLET is rejected
+    const walletInPkrCatalog = (usSwitchToPkrCfgJson.methodCatalog || []).find((m: any) => m.key === "WALLET_USD");
+    assert(
+      !walletInPkrCatalog && usSwitchToPkrCfgJson.methods?.WALLET?.available === false,
+      "WALLET_USD is filtered out from student methodCatalog and marked unavailable on a PKR checkout"
+    );
+
+    const forceWalletOnPkrOrderRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: usPkrOrderId,
+          method: "WALLET",
+        }),
+      })
+    );
+    const forceWalletOnPkrOrderJson = await forceWalletOnPkrOrderRes.json();
+    assert(
+      forceWalletOnPkrOrderRes.status === 400 &&
+        (forceWalletOnPkrOrderJson.code === "CURRENCY_MISMATCH" ||
+          forceWalletOnPkrOrderJson.code === "WALLET_CURRENCY_MISMATCH" ||
+          forceWalletOnPkrOrderJson.code === "METHOD_UNAVAILABLE"),
+      "Backend blocks using USD wallet balance to pay for a PKR order (cannot bypass currency match)"
     );
 
     // Reject invalid currency codes

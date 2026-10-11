@@ -721,6 +721,11 @@ export async function evaluatePaymentMethodsCatalog(
         isBackendReady = false;
         readinessCode = "NOT_APPLICABLE_FOR_TOPUP";
         readinessReason = "Edclipse Wallet balance cannot be used to fund a wallet top-up.";
+      } else if (!includeAllCurrencies && def.currency !== activeCheckoutCurrency) {
+        isBackendReady = false;
+        isCurrencyMismatchedForCheckout = true;
+        readinessCode = "CURRENCY_MISMATCH";
+        readinessReason = `${def.displayName} is only available when USD is the selected checkout currency (active currency: ${activeCheckoutCurrency}).`;
       } else {
         isBackendReady = true;
         readinessCode = "READY";

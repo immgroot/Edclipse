@@ -218,6 +218,16 @@ export async function POST(req: Request) {
       }
 
       const walletInfo = await getUserWalletBalance(user.id);
+      const userWalletCurrency = (walletInfo.currency || "USD").toUpperCase();
+      if (order.currency.toUpperCase() !== userWalletCurrency) {
+        return NextResponse.json(
+          {
+            error: `Cannot pay for a ${order.currency} order using ${userWalletCurrency} wallet balance.`,
+            code: "WALLET_CURRENCY_MISMATCH",
+          },
+          { status: 400 }
+        );
+      }
       if (walletInfo.walletBalanceMinor < order.amountMinor) {
         return NextResponse.json(
           {

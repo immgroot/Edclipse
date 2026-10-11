@@ -4,10 +4,10 @@ const assert = require("assert");
 const {
   SUPPORTED_REGIONS,
   normalizePricingRegion,
-  detectPricingRegionFromHeaders,
-  formatRegionalPrice,
   resolveItemPriceForRegion,
+  formatRegionalPrice,
 } = require("../src/lib/payments/regional");
+const { detectPricingRegionFromHeaders } = require("../src/lib/geoip");
 
 console.log("=== RUNNING EDCLIPSE FINAL PRE-DEPLOYMENT VERIFICATION ===");
 
