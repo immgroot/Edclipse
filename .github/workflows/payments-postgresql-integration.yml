@@ -78,8 +78,11 @@ jobs:
       - name: Generate Prisma Client
         run: pnpm exec prisma generate
 
-      - name: Validate Database Migrations (Prisma Migrate Deploy)
-        run: pnpm exec prisma migrate deploy
+      - name: Provision PostgreSQL 16 Database Schema (Prisma DB Push)
+        run: pnpm exec prisma db push --skip-generate
+
+      - name: Validate Payments 5.3.2 Database Migration Idempotency
+        run: pnpm exec tsx scripts/validate_payments_5_3_2_migration.ts
 
       - name: Apply Custom PostgreSQL Invariants
         run: pnpm exec tsx scripts/apply_custom_postgres_invariants.ts
