@@ -40,7 +40,7 @@ Payments 5.3.1 introduced regional detection and currency-specific payment rails
 ## 2. Decision & Architectural Specifications
 
 ### A. Region Assignment & Anti-Bypass
-- **Registration**: [`detectPricingRegionFromHeaders`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/src/lib/geoip.ts) evaluates incoming request headers against the network-verified trust boundary. Direct connections from public non-Cloudflare IPs fail closed to `GLOBAL` (USD).
+- **Registration**: [`detectPricingRegionFromHeaders`](../src/lib/geoip.ts) evaluates incoming request headers against the network-verified trust boundary. Direct connections from public non-Cloudflare IPs fail closed to `GLOBAL` (USD).
 - **Persistence**: Saved to `User.pricingRegion` and `User.walletCurrency`.
 - **Region Corrections**: Only staff with `users.detail.region.manage` capability may correct a user's region via `PATCH /api/admin/users/[id]`. Requires non-empty reason, zero wallet balance, and writes to `AuditLog`.
 - **Client Sanitization**: Order creation (`POST /api/checkout/create-order`) rejects any client attempt to specify an alternate catalog currency or pricing region.

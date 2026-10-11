@@ -237,6 +237,22 @@ This document establishes the inviolable architectural, security, and operationa
       - `SUBSCRIPTION_PURCHASE`: Activates exactly ONE membership period, enforces anti-stacking rules, and grants course allowance.
     - Admin UI notices display the authoritative server `message`, never hardcoding subscription text for wallet top-ups or individual course purchases.
 
+43. **Payments 5.3.2 Server-Authoritative Regional Pricing & Cross-Currency Settlement Invariant**:
+    - **Server-Authoritative Catalog Currency**: A student's catalog currency and tier pricing are irrevocably determined by their registered region:
+      - Pakistan (`PK`) &rarr; **PKR** (Core: Rs 400.00, Plus: Rs 699.00, Elite: Rs 1,499.00).
+      - India (`IN`) &rarr; **INR** (Admin-configured tier prices; never invented or guessed).
+      - Global / Other (`GLOBAL`) &rarr; **USD** (Core: $2.49, Plus: $3.99, Elite: $7.49).
+    - **Buyer Surface Hardening**: Student currency selectors are removed across all buyer surfaces (`/subscribe`, `/wallet`, `/courses/[slug]`, `CheckoutModal`).
+    - **Anti-Arbitrage Boundary**: Order creation (`POST /api/checkout/create-order`) strictly rejects client-supplied currency or pricingRegion overrides with `400 CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`.
+    - **Cross-Currency Settlement Engine**: When settling via a bank account in a currency different from the order's locked currency, the engine converts the order's locked base catalog price using server-authoritative fixed-point exchange rates.
+    - **Zero Discount Substitution**: The engine **never** substitutes the destination currency's local discounted catalog price (e.g. Global Elite $7.49 &rarr; PKR converts to Rs 2,086.00 via FX, NOT the local Rs 1,499.00 catalog tier; Pakistan Plus Rs 699.00 &rarr; USD converts to $2.51 via inverse rate, NOT $3.99).
+    - **Safe Financial Arithmetic**: All exchange rates use 64-bit integer micro-units (`1 USD = fxRateMicros / 1,000,000`) and half-up rounding. Intermediate divisions that discard fractional precision are forbidden.
+    - **Quote Lifecycle & Fail-Closed Expiry**: Bank transfer quotes include a time-to-live (`quoteExpiresAt`). Unconfirmed payment attempts past expiration fail closed upon receipt upload with `409 FX_QUOTE_EXPIRED` and require explicit quote refresh (`refreshQuote: true`).
+    - **Under-Review Immutability**: Once payment proof is submitted (`UNDER_REVIEW`), the attempt's locked settlement amounts, exchange rates, and bank snapshots remain strictly immutable.
+    - **Wallet Currency Boundary**: Wallet purchases require an exact currency match between wallet balance and order denomination (`WALLET_CURRENCY_MISMATCH`). Multi-rail wallet top-ups credit exact target units without double conversion.
+    - **Admin FX Governance & Audit History**: Admin panel supports manual mode and auto provider sync (`open.er-api.com`) with per-pair manual overrides (`fxManualOverridePKR`, `fxManualOverrideINR`). Every rate change writes to `FxRateHistory` with actor identity, timestamp, rates, and audit rationale. Missing or stale rates fail closed (`FX_RATE_MISSING`, `FX_RATE_STALE`).
 
-
-
+44. **Total Documentation & Delivery Consistency Invariant**:
+    - **The Golden Rule of Engineering Completion**: A feature is NOT complete until its code, tests, affected UI, API contracts, database documentation, architecture documentation, README, and deployment instructions are 100% consistent.
+    - Every future Edclipse release, security hardening, or UI/UX modernization must update the relevant documentation, API references, runbooks, and automated verification suites in the same pull request.
+    - Documentation must reflect the actual verified implementation, never historical prototypes or obsolete architectures.

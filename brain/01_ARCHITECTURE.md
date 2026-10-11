@@ -1,6 +1,6 @@
-# System Architecture — VAULT LEARN
+# System Architecture — EDCLIPSE
 
-This document details the high-level architectural design, component layers, deployment model, and technology stack of **VAULT LEARN**.
+This document details the high-level architectural design, component layers, deployment model, and technology stack of **EDCLIPSE**.
 
 ---
 
@@ -9,67 +9,42 @@ This document details the high-level architectural design, component layers, dep
 ```mermaid
 flowchart TD
     Client["Client Browser\n(Desktop / Mobile)"]
+    Cloudflare["Cloudflare Edge\n(WAF & Proxy)"]
 
-    subgraph EdgeLayer["Edge / Middleware Layer"]
-        MW["Next.js Edge Middleware\n(src/middleware.ts)"]
-    end
+    subgraph HostServer["Contabo Cloud VPS (Ubuntu 24.04)"]
+        Caddy["Caddy 2.8 Reverse Proxy (:80, :443)\n(Automatic TLS, Zstandard, Proxy Headers)"]
 
-    subgraph AppLayer["Next.js 15 App Router (Node.js Runtime)"]
-        subgraph StudentUI["Student UI Routes"]
-            Dashboard["/ (My Learning)"]
-            CourseOverview["/courses/[slug]"]
-            PlayerPage["/learn/[slug]/[lectureId]"]
-            AccountPage["/account"]
-            SupportPage["/support (Student Support Desk)"]
-            AuthPages["/login, /register, /pending-approval, /invite/accept"]
+        subgraph DockerBridge["Internal Docker Network"]
+            subgraph AppLayer["Next.js 15 Standalone Web Container (:3000)"]
+                MW["Next.js Edge Middleware\n(src/middleware.ts)"]
+                AuthServer["Central Authorization Engine\n(src/lib/auth-server.ts)"]
+                Regional["Payments 5.3.2 Regional & FX Engine\n(src/lib/payments/regional.ts)"]
+                APIs["API Route Handlers (/api/*)"]
+                UI["App Router Pages & Server Components"]
+            end
+
+            subgraph DataLayer["Persistence Layer"]
+                Prisma["Prisma ORM Client (v6.4.1)"]
+                Postgres["PostgreSQL 16 Container (:5432)\n(edclipse_postgres on NVMe Volume)"]
+            end
         end
-
-        subgraph AdminUI["Admin Console Routes"]
-            AdminDash["/admin"]
-            AdminUsers["/admin/users, /admin/users/[id]"]
-            AdminStaff["/admin/platform-team (Staff & Permissions)"]
-            AdminSupport["/admin/support (Support Desk Queue)"]
-            AdminFeatures["/admin/features (Feature Control Center)"]
-            AdminOwnerClaim["/admin/claim-owner (Super Admin Setup)"]
-            AdminCourses["/admin/courses"]
-            AdminContent["/admin/content"]
-            AdminPayments["/admin/payments"]
-        end
-
-        subgraph APILayer["API Route Handlers"]
-            AuthAPIs["/api/auth/* (login, register, me, change-password, invitation)"]
-            StaffAPIs["/api/admin/staff/* (list, invite, permissions)"]
-            OwnerClaimAPIs["/api/admin/owner-claim/* (start, mfa-init, complete, status)"]
-            SupportAPIs["/api/support/* (student tickets), /api/admin/support (staff queue)"]
-            FeatureAPIs["/api/admin/features (flags, circuit breakers)"]
-            CourseAPIs["/api/courses/* (catalog, overview, enroll)"]
-            MediaAPIs["/api/video/*, /api/embed/*, /api/attachments/*"]
-            UserAPIs["/api/progress, /api/notes, /api/bookmarks"]
-            AdminAPIs["/api/admin/* (users, courses, payments, stats)"]
-        end
-
-        AuthServer["Central Authorization Engine\n(src/lib/auth-server.ts)"]
     end
 
-    subgraph DataLayer["Persistence Layer"]
-        Prisma["Prisma ORM Client (v6.19.3)"]
-        Postgres["Neon PostgreSQL Database\n(Serverless with Connection Pooling)"]
+    subgraph VideoCDN["External Video Infrastructure"]
+        Bunny["Bunny Stream Video CDN\n(Signed Embed Tokens & Native Player)"]
     end
 
-    subgraph ExternalSources["External Video / Media Storage"]
-        GDrive["Google Drive Video Storage"]
-        DirectCDN["Direct Video Streams / Uploads"]
-    end
-
-    Client -->|HTTPS Request| MW
-    MW -->|Authorized Route| AppLayer
-    StudentUI --> APILayer
-    AdminUI --> APILayer
-    APILayer --> AuthServer
+    Client -->|HTTPS Traffic| Cloudflare
+    Cloudflare -->|Verified Origin Secret + CIDR| Caddy
+    Caddy -->|Reverse Proxy| MW
+    MW --> UI
+    MW --> APIs
+    APIs --> AuthServer
+    APIs --> Regional
     AuthServer --> Prisma
+    Regional --> Prisma
     Prisma --> Postgres
-    MediaAPIs -->|Stream Proxy (HTTP Range)| GDrive
-    MediaAPIs -->|Stream Proxy| DirectCDN
+    Client -.->|Direct Stream Playback| Bunny
 ```
 
 ---
@@ -78,14 +53,16 @@ flowchart TD
 
 | Layer | Technology | Version | Purpose |
 | :--- | :--- | :--- | :--- |
-| **Framework** | Next.js (App Router) | 15.5.26 | Server-rendered React framework, Edge routing, Server Actions |
-| **UI Library** | React | 19.0.0 | Component rendering, hooks, hydration |
-| **Styling** | Tailwind CSS | 3.4.1 | Utility-first styling with dark theme palette |
-| **Icons** | Lucide React | 0.469.0 | Iconography across student and admin interfaces |
-| **Database** | PostgreSQL (Neon) | PostgreSQL 16 | Serverless relational database with pooling |
-| **ORM** | Prisma | 6.19.3 | Schema management, type-safe queries, migrations |
-| **Auth & Security** | bcryptjs & jose | bcryptjs 2.4.3, jose 5.9.6 | Password hashing & JWT token signing/verification |
-| **Deployment** | Vercel | Production | Serverless hosting with automatic edge routing |
+| **Framework** | Next.js (App Router, Standalone) | 15.1.7 | Server-rendered React framework, Edge routing, Server Actions |
+| **UI Library** | React | 19.0.0 | Component rendering, hooks, concurrent hydration |
+| **Styling** | Tailwind CSS | 3.4.17 | Utility-first styling with dark theme palette |
+| **Icons** | Lucide React | 1.16.0 | Iconography across student and admin interfaces |
+| **Database** | PostgreSQL | 16-alpine | ACID relational database on persistent NVMe volume |
+| **ORM** | Prisma | 6.4.1 | Schema management, type-safe queries, migrations |
+| **Auth & Security** | bcryptjs & jose | bcryptjs 3.0.2, jose 6.0.8 | Password hashing & JWT token signing/verification |
+| **Reverse Proxy** | Caddy | 2.8-alpine | Automatic TLS certificates, HTTP/2, Zstandard compression |
+| **Deployment** | Contabo Cloud VPS | Ubuntu 24.04 | Containerized multi-service Docker Compose stack |
+| **Video CDN** | Bunny Stream | Native | Signed token streaming, responsive delivery |
 
 ---
 
