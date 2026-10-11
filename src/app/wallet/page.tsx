@@ -1261,36 +1261,12 @@ export default function WalletPage() {
               </div>
             )}
 
-            {/* Payment Currency Switcher */}
-            <div className="space-y-1.5 pt-1">
-              <div className="flex items-center justify-between">
-                <label className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider">
-                  Payment Currency
-                </label>
-                <span className="text-[10px] text-zinc-500">
-                  Credits {walletCurrency} wallet
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
-                {(["PKR", "USD", "INR"] as const).map((curr) => {
-                  const activeCurr = topUpCheckoutCurrency || walletCurrency;
-                  const isSelected = activeCurr === curr;
-                  return (
-                    <button
-                      key={curr}
-                      type="button"
-                      onClick={() => handleTopUpCurrencyChange(curr)}
-                      className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        isSelected
-                          ? "bg-violet-600 text-white shadow-sm shadow-violet-600/30"
-                          : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900"
-                      }`}
-                    >
-                      {curr}
-                    </button>
-                  );
-                })}
-              </div>
+            {/* Top-Up Currency Indicator */}
+            <div className="flex items-center justify-between text-xs pt-1">
+              <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Top-Up Currency</span>
+              <span className="font-semibold text-zinc-200 px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 font-mono text-[11px]">
+                {walletCurrency} (Credits {walletCurrency} Wallet)
+              </span>
             </div>
 
             {/* Top-Up Pathway Switcher */}
@@ -1549,8 +1525,7 @@ export default function WalletPage() {
         onClose={() => setIsCheckoutOpen(false)}
         item={checkoutItem}
         userWalletBalanceMinor={walletBalanceMinor}
-        selectedCurrency={topUpCheckoutCurrency || (walletCurrency as "USD" | "PKR" | "INR")}
-        onCurrencyChange={(curr) => handleTopUpCurrencyChange(curr)}
+        selectedCurrency={(walletCurrency as "USD" | "PKR" | "INR") || "USD"}
         onSuccess={() => {
           fetchWalletData();
           showToast("success", "Wallet funding payment completed! Your balance has been updated.");

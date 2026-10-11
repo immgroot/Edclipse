@@ -182,6 +182,15 @@ export default function AdminPaymentsPage() {
   const [fxMaxAgeMinutes, setFxMaxAgeMinutes] = useState("1440");
   const [fxRoundingMode, setFxRoundingMode] = useState<"NEAREST_UNIT" | "EXACT_MINOR" | "PSYCHOLOGICAL_99">("NEAREST_UNIT");
   const [fxRatesUpdatedAt, setFxRatesUpdatedAt] = useState<string | null>(null);
+  const [fxAutoProviderEnabled, setFxAutoProviderEnabled] = useState(false);
+  const [fxAutoProviderUrl, setFxAutoProviderUrl] = useState("https://open.er-api.com/v6/latest/USD");
+  const [fxManualOverridePKR, setFxManualOverridePKR] = useState("");
+  const [fxManualOverrideINR, setFxManualOverrideINR] = useState("");
+  const [fxQuoteDurationMinutes, setFxQuoteDurationMinutes] = useState("15");
+  const [fxRateHistory, setFxRateHistory] = useState<any[]>([]);
+  const [isSyncingRates, setIsSyncingRates] = useState(false);
+  const [fxSyncReason, setFxSyncReason] = useState("");
+  const [previewUsdAmount, setPreviewUsdAmount] = useState("7.49");
 
   // Payments 5.3: Method Availability & Scheduled Maintenance State
   const [methodAvailabilityList, setMethodAvailabilityList] = useState<any[]>([]);
@@ -629,6 +638,26 @@ export default function AdminPaymentsPage() {
             setFxRoundingMode(data.pricing.fxRoundingMode);
           }
           setFxRatesUpdatedAt(data.pricing.fxRatesUpdatedAt || null);
+          setFxAutoProviderEnabled(Boolean(data.pricing.fxAutoProviderEnabled));
+          if (data.pricing.fxAutoProviderUrl) {
+            setFxAutoProviderUrl(data.pricing.fxAutoProviderUrl);
+          }
+          if (typeof data.pricing.fxManualOverridePKR === "number") {
+            setFxManualOverridePKR(String(data.pricing.fxManualOverridePKR));
+          } else {
+            setFxManualOverridePKR("");
+          }
+          if (typeof data.pricing.fxManualOverrideINR === "number") {
+            setFxManualOverrideINR(String(data.pricing.fxManualOverrideINR));
+          } else {
+            setFxManualOverrideINR("");
+          }
+          if (typeof data.pricing.fxQuoteDurationMinutes === "number") {
+            setFxQuoteDurationMinutes(String(data.pricing.fxQuoteDurationMinutes));
+          }
+          if (Array.isArray(data.pricing.rateHistory)) {
+            setFxRateHistory(data.pricing.rateHistory);
+          }
         }
         if (data.supportFallback) {
           setTicketInstructions(data.supportFallback.paymentTicketInstructions || "");
@@ -769,12 +798,19 @@ export default function AdminPaymentsPage() {
           fxRateINR: fxRateINR ? Number(fxRateINR) : null,
           fxMaxAgeMinutes: fxMaxAgeMinutes ? Number(fxMaxAgeMinutes) : 1440,
           fxRoundingMode,
+          fxAutoProviderEnabled,
+          fxAutoProviderUrl,
+          fxManualOverridePKR: fxManualOverridePKR.trim() ? Number(fxManualOverridePKR) : null,
+          fxManualOverrideINR: fxManualOverrideINR.trim() ? Number(fxManualOverrideINR) : null,
+          fxQuoteDurationMinutes: fxQuoteDurationMinutes ? Number(fxQuoteDurationMinutes) : 15,
+          reason: fxSyncReason.trim() || undefined,
         }),
       });
 
       const data = await res.json();
       if (res.ok) {
         setRailSaveSuccess("Payment rail & pricing configuration saved successfully!");
+        setFxSyncReason("");
         setTimeout(() => setRailSaveSuccess(""), 4000);
         loadRailConfig();
       } else {
@@ -784,6 +820,34 @@ export default function AdminPaymentsPage() {
       setRailSaveError("Network error saving configuration.");
     } finally {
       setIsSavingRails(false);
+    }
+  };
+
+  const handleSyncProviderRates = async () => {
+    try {
+      setIsSyncingRates(true);
+      setRailSaveError("");
+      const res = await fetch("/api/admin/payments/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          syncRatesFromProvider: true,
+          reason: fxSyncReason.trim() || "Manual provider sync from admin dashboard",
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setRailSaveSuccess("Exchange rates successfully synced from live provider!");
+        setFxSyncReason("");
+        setTimeout(() => setRailSaveSuccess(""), 4000);
+        await loadRailConfig();
+      } else {
+        setRailSaveError(data.error || "Failed to sync exchange rates from provider.");
+      }
+    } catch {
+      setRailSaveError("Network error syncing exchange rates.");
+    } finally {
+      setIsSyncingRates(false);
     }
   };
 
@@ -2841,87 +2905,281 @@ export default function AdminPaymentsPage() {
                 </div>
               </div>
 
-              {/* Priority 2: Pricing Controls (Manual Pricing vs Admin-Configured FX Rate Conversion) */}
+              {/* Payments 5.3.2: Exchange Rates & Settlement Conversion Controls */}
               <div className="space-y-4 pt-4 border-t border-zinc-800 text-xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
-                    <h5 className="text-xs font-bold text-zinc-100">
-                      Regional Pricing Mode (Manual vs Admin-Configured FX Rate Conversion)
-                    </h5>
-                    <p className="text-[11px] text-zinc-400">
-                      Manual Pricing is the default and preserves configured USD/PKR/INR catalog prices. AUTO_FX converts USD prices using administrator-configured fixed-point exchange rates (not a live market feed). Existing created orders are never modified.
+                    <div className="flex items-center gap-2">
+                      <Coins className="w-4 h-4 text-emerald-400" />
+                      <h5 className="text-xs font-bold text-zinc-100">
+                        Exchange Rates &amp; Cross-Currency Bank Settlement
+                      </h5>
+                    </div>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      Server-authoritative FX engine for catalog and bank settlement conversions. Supports automatic provider sync, per-pair manual overrides, freshness controls, and audit trails.
                     </p>
                   </div>
-                  <select
-                    value={pricingMode}
-                    onChange={(e) => setPricingMode(e.target.value as "MANUAL" | "AUTO_FX")}
-                    disabled={!canEditRails}
-                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs font-bold text-zinc-100 focus:border-emerald-500"
-                  >
-                    <option value="MANUAL">Manual Pricing (Default)</option>
-                    <option value="AUTO_FX">Admin-Configured FX Rate Conversion (AUTO_FX)</option>
-                  </select>
+                  <div className="flex items-center gap-2">
+                    {fxRatesUpdatedAt && (
+                      <span className="text-[10px] text-zinc-400 font-mono px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800">
+                        Updated: {new Date(fxRatesUpdatedAt).toLocaleDateString()} {new Date(fxRatesUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                    )}
+                    <select
+                      value={pricingMode}
+                      onChange={(e) => setPricingMode(e.target.value as "MANUAL" | "AUTO_FX")}
+                      disabled={!canEditRails}
+                      className="bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs font-bold text-zinc-100 focus:border-emerald-500 cursor-pointer"
+                    >
+                      <option value="MANUAL">Manual Pricing (Default)</option>
+                      <option value="AUTO_FX">Admin-Configured FX Rate Conversion (AUTO_FX)</option>
+                    </select>
+                  </div>
                 </div>
 
-                {pricingMode === "AUTO_FX" && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 p-4 rounded-xl bg-zinc-950/80 border border-zinc-800">
-                    <div>
-                      <label className="block text-zinc-400 font-medium mb-1">
-                        1 USD to PKR Rate
-                      </label>
+                {/* Live Provider Mode Card */}
+                <div className="p-4 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
                       <input
-                        type="number"
-                        step="0.01"
-                        value={fxRatePKR}
-                        onChange={(e) => setFxRatePKR(e.target.value)}
+                        type="checkbox"
+                        id="fxAutoProviderCheckbox"
+                        checked={fxAutoProviderEnabled}
+                        onChange={(e) => setFxAutoProviderEnabled(e.target.checked)}
                         disabled={!canEditRails}
-                        placeholder="e.g. 278.50"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                        className="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-zinc-400 font-medium mb-1">
-                        1 USD to INR Rate
+                      <label htmlFor="fxAutoProviderCheckbox" className="font-semibold text-zinc-200 cursor-pointer">
+                        Enable Automatic Live Provider Sync (Open Exchange Rates / open.er-api.com)
                       </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={fxRateINR}
-                        onChange={(e) => setFxRateINR(e.target.value)}
-                        disabled={!canEditRails}
-                        placeholder="e.g. 84.00"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
-                      />
                     </div>
-                    <div>
-                      <label className="block text-zinc-400 font-medium mb-1">
-                        Max Rate Age (Minutes)
-                      </label>
-                      <input
-                        type="number"
-                        value={fxMaxAgeMinutes}
-                        onChange={(e) => setFxMaxAgeMinutes(e.target.value)}
-                        disabled={!canEditRails}
-                        placeholder="1440"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-zinc-400 font-medium mb-1">
-                        Rounding Mode
-                      </label>
-                      <select
-                        value={fxRoundingMode}
-                        onChange={(e) => setFxRoundingMode(e.target.value as any)}
-                        disabled={!canEditRails}
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-zinc-100"
-                      >
-                        <option value="WHOLE_MAJOR">Nearest Whole Unit</option>
-                        <option value="EXACT_MINOR">Exact Minor Unit</option>
-                      </select>
-                    </div>
+                    <button
+                      type="button"
+                      disabled={!canEditRails || isSyncingRates}
+                      onClick={handleSyncProviderRates}
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isSyncingRates ? "animate-spin text-emerald-400" : ""}`} />
+                      <span>{isSyncingRates ? "Syncing Rates..." : "Sync Rates from Provider Now"}</span>
+                    </button>
                   </div>
-                )}
+                  {fxAutoProviderEnabled && (
+                    <div className="pt-2 border-t border-zinc-800/80">
+                      <label className="block text-[11px] text-zinc-400 font-medium mb-1">
+                        Provider Endpoint URL
+                      </label>
+                      <input
+                        type="url"
+                        value={fxAutoProviderUrl}
+                        onChange={(e) => setFxAutoProviderUrl(e.target.value)}
+                        disabled={!canEditRails}
+                        placeholder="https://open.er-api.com/v6/latest/USD"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-xs text-zinc-100"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* FX Rates, Manual Overrides & Policy Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 p-4 rounded-xl bg-zinc-950/80 border border-zinc-800">
+                  <div>
+                    <label className="block text-zinc-400 font-medium mb-1">
+                      1 USD &rarr; PKR Base Rate
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={fxRatePKR}
+                      onChange={(e) => setFxRatePKR(e.target.value)}
+                      disabled={!canEditRails}
+                      placeholder="e.g. 278.50"
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-emerald-400 font-medium mb-1">
+                      USD &rarr; PKR Override
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={fxManualOverridePKR}
+                      onChange={(e) => setFxManualOverridePKR(e.target.value)}
+                      disabled={!canEditRails}
+                      placeholder="Optional override"
+                      className="w-full bg-zinc-900 border border-emerald-500/30 rounded-xl px-3 py-2 font-mono text-emerald-300 placeholder:text-zinc-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-zinc-400 font-medium mb-1">
+                      1 USD &rarr; INR Base Rate
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={fxRateINR}
+                      onChange={(e) => setFxRateINR(e.target.value)}
+                      disabled={!canEditRails}
+                      placeholder="e.g. 84.00"
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-emerald-400 font-medium mb-1">
+                      USD &rarr; INR Override
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={fxManualOverrideINR}
+                      onChange={(e) => setFxManualOverrideINR(e.target.value)}
+                      disabled={!canEditRails}
+                      placeholder="Optional override"
+                      className="w-full bg-zinc-900 border border-emerald-500/30 rounded-xl px-3 py-2 font-mono text-emerald-300 placeholder:text-zinc-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-zinc-400 font-medium mb-1">
+                      Quote Duration (Min)
+                    </label>
+                    <input
+                      type="number"
+                      value={fxQuoteDurationMinutes}
+                      onChange={(e) => setFxQuoteDurationMinutes(e.target.value)}
+                      disabled={!canEditRails}
+                      placeholder="15"
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 font-mono text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-zinc-400 font-medium mb-1">
+                      Rounding Mode
+                    </label>
+                    <select
+                      value={fxRoundingMode}
+                      onChange={(e) => setFxRoundingMode(e.target.value as any)}
+                      disabled={!canEditRails}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-zinc-100 cursor-pointer"
+                    >
+                      <option value="NEAREST_UNIT">Nearest Whole Unit</option>
+                      <option value="EXACT_MINOR">Exact Minor Unit</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Conversion Preview Calculator */}
+                {(() => {
+                  const effectivePkrRate = Number(fxManualOverridePKR.trim() || fxRatePKR || 278.5);
+                  const effectiveInrRate = Number(fxManualOverrideINR.trim() || fxRateINR || 84.0);
+                  const usdVal = parseFloat(previewUsdAmount) || 0;
+                  const convertedPkr = fxRoundingMode === "NEAREST_UNIT" ? Math.round(usdVal * effectivePkrRate) : (usdVal * effectivePkrRate).toFixed(2);
+                  const convertedInr = fxRoundingMode === "NEAREST_UNIT" ? Math.round(usdVal * effectiveInrRate) : (usdVal * effectiveInrRate).toFixed(2);
+
+                  return (
+                    <div className="p-4 rounded-xl bg-gradient-to-r from-zinc-950 to-zinc-900 border border-zinc-800 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-zinc-200">Interactive FX Conversion Preview</span>
+                        <span className="text-[11px] text-zinc-500">Live fixed-point settlement preview</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                        <div>
+                          <label className="block text-zinc-400 text-[11px] mb-1">Input Amount (USD)</label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={previewUsdAmount}
+                            onChange={(e) => setPreviewUsdAmount(e.target.value)}
+                            placeholder="7.49"
+                            className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-1.5 font-mono text-zinc-100 text-sm font-bold"
+                          />
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                          <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">PKR Settlement</span>
+                          <span className="font-mono text-sm font-extrabold text-emerald-400">
+                            Rs {convertedPkr}
+                          </span>
+                          <span className="text-[10px] text-zinc-500 block">@ {effectivePkrRate.toFixed(2)} PKR/USD</span>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                          <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">INR Settlement</span>
+                          <span className="font-mono text-sm font-extrabold text-sky-400">
+                            ₹{convertedInr}
+                          </span>
+                          <span className="text-[10px] text-zinc-500 block">@ {effectiveInrRate.toFixed(2)} INR/USD</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Audit Change Reason */}
+                <div>
+                  <label className="block text-zinc-400 font-medium mb-1">
+                    Audit Note / Reason for Rate Change (Logged to FxRateHistory)
+                  </label>
+                  <input
+                    type="text"
+                    value={fxSyncReason}
+                    onChange={(e) => setFxSyncReason(e.target.value)}
+                    disabled={!canEditRails}
+                    placeholder="e.g. Weekly FX benchmark update or manual spread adjustment"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500"
+                  />
+                </div>
+
+                {/* FxRateHistory Audit Log Table */}
+                <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-zinc-300">Exchange Rate Audit Trail (FxRateHistory)</span>
+                    <span className="text-[11px] text-zinc-500">{fxRateHistory.length} audit records</span>
+                  </div>
+                  {fxRateHistory.length === 0 ? (
+                    <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-center text-zinc-500">
+                      No historical exchange rate updates recorded yet. Rate adjustments will be logged here.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto rounded-xl border border-zinc-800">
+                      <table className="w-full text-left text-zinc-300 border-collapse">
+                        <thead>
+                          <tr className="border-b border-zinc-800 bg-zinc-900/80 text-[10px] font-bold text-zinc-400 uppercase">
+                            <th className="py-2 px-3">Date &amp; Time</th>
+                            <th className="py-2 px-3">Pair</th>
+                            <th className="py-2 px-3">Effective Rate</th>
+                            <th className="py-2 px-3">Source</th>
+                            <th className="py-2 px-3">Admin</th>
+                            <th className="py-2 px-3">Audit Reason</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-zinc-800/60 font-mono text-[11px]">
+                          {fxRateHistory.slice(0, 10).map((h) => (
+                            <tr key={h.id} className="hover:bg-zinc-900/40">
+                              <td className="py-2 px-3 text-zinc-400">
+                                {new Date(h.createdAt).toLocaleDateString()} {new Date(h.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                              </td>
+                              <td className="py-2 px-3 font-bold text-zinc-200">
+                                {h.baseCurrency} / {h.targetCurrency}
+                              </td>
+                              <td className="py-2 px-3 text-emerald-400 font-bold">
+                                {h.rate}
+                              </td>
+                              <td className="py-2 px-3">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-zinc-800 text-zinc-300 border border-zinc-700">
+                                  {h.source}
+                                </span>
+                              </td>
+                              <td className="py-2 px-3 text-zinc-400 truncate max-w-[120px]">
+                                {h.adminId || "SYSTEM"}
+                              </td>
+                              <td className="py-2 px-3 text-zinc-300 font-sans truncate max-w-[200px]">
+                                {h.reason || "—"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Submit Buttons */}

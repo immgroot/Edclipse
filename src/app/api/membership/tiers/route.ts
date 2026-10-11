@@ -60,14 +60,10 @@ export async function GET(req?: Request): Promise<NextResponse> {
         : headerGeo.pricingRegion;
     const defaultCurrency: SupportedCurrency = regionToDefaultCurrency(detectedRegion);
 
-    let selectedCurrency: SupportedCurrency = defaultCurrency;
-    if (currencyParam && isValidCheckoutCurrency(currencyParam)) {
-      selectedCurrency = normalizeCheckoutCurrency(currencyParam, defaultCurrency);
-    } else if (cookieCurrency && isValidCheckoutCurrency(cookieCurrency)) {
-      selectedCurrency = normalizeCheckoutCurrency(cookieCurrency, defaultCurrency);
-    }
-
-    const targetPricingRegion = currencyToPricingRegion(selectedCurrency);
+    // In Payments 5.3.2, membership tier catalog pricing is strictly bound to account pricing region.
+    // Client query parameters and cookies cannot change the user's catalog pricing region.
+    const selectedCurrency: SupportedCurrency = defaultCurrency;
+    const targetPricingRegion = detectedRegion;
     const fxConfig = await getFxPricingConfig();
 
     const tiers = await prisma.membershipTier.findMany({
@@ -119,6 +115,7 @@ export async function GET(req?: Request): Promise<NextResponse> {
     return NextResponse.json({
       success: true,
       detectedRegion,
+      pricingRegion: detectedRegion,
       defaultCurrency,
       selectedCurrency,
       tiers: parsedTiers,

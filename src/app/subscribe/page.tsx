@@ -143,14 +143,11 @@ export default function SubscribePage() {
     shortfallMinor?: number;
   } | null>(null);
 
-  const loadData = async (currencyOverride?: "USD" | "PKR" | "INR") => {
+  const loadData = async () => {
     try {
-      const tiersUrl = currencyOverride
-        ? `/api/membership/tiers?currency=${encodeURIComponent(currencyOverride)}`
-        : "/api/membership/tiers";
       const [meRes, tiersRes, walletRes, settingsRes, compRes] = await Promise.all([
         fetch("/api/auth/me", { cache: "no-store" }),
-        fetch(tiersUrl, { cache: "no-store" }),
+        fetch("/api/membership/tiers", { cache: "no-store" }),
         fetch("/api/wallet", { cache: "no-store" }),
         fetch("/api/settings/public", { cache: "no-store" }),
         fetch("/api/membership-comparison", { cache: "no-store" }).catch(() => null),
@@ -223,16 +220,6 @@ export default function SubscribePage() {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleCurrencyChange = async (nextCurrency: "USD" | "PKR" | "INR") => {
-    setSelectedCurrency(nextCurrency);
-    try {
-      if (typeof document !== "undefined") {
-        document.cookie = `edclipse_currency=${nextCurrency}; path=/; max-age=31536000; SameSite=Lax`;
-      }
-    } catch {}
-    await loadData(nextCurrency);
   };
 
   useEffect(() => {
@@ -614,23 +601,10 @@ export default function SubscribePage() {
               </p>
             </div>
             <div className="flex items-center justify-center sm:justify-end gap-2">
-              <span className="text-xs font-medium text-zinc-400">Display &amp; Checkout Currency:</span>
-              <div className="inline-flex items-center rounded-xl border border-zinc-800 bg-zinc-900/90 p-1 gap-1">
-                {(["PKR", "USD", "INR"] as const).map((curr) => (
-                  <button
-                    key={curr}
-                    type="button"
-                    onClick={() => handleCurrencyChange(curr)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      selectedCurrency === curr
-                        ? "bg-violet-600 text-white shadow-sm"
-                        : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
-                    }`}
-                  >
-                    {curr}
-                  </button>
-                ))}
-              </div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-zinc-800 bg-zinc-900/90 text-xs font-semibold text-zinc-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Regional Pricing ({selectedCurrency})</span>
+              </span>
             </div>
           </div>
 
@@ -1154,13 +1128,10 @@ export default function SubscribePage() {
             : null
         }
         selectedCurrency={selectedCurrency}
-        onCurrencyChange={(nextCurr) => {
-          handleCurrencyChange(nextCurr);
-        }}
         userWalletBalanceMinor={walletBalanceMinor}
         onSuccess={() => {
           setCheckoutTier(null);
-          loadData(selectedCurrency);
+          loadData();
           emitPlatformStateSync("MEMBERSHIP_MUTATED");
         }}
       />

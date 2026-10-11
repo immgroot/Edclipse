@@ -183,6 +183,7 @@ export function CheckoutModal({
   const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [quoteExpiredRequiresRefresh, setQuoteExpiredRequiresRefresh] = useState(false);
+  const [quoteSecondsRemaining, setQuoteSecondsRemaining] = useState<number | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
 
@@ -204,6 +205,25 @@ export function CheckoutModal({
   const [cryptoRedirectUrl, setCryptoRedirectUrl] = useState<string | null>(null);
   const [isPollingCryptoStatus, setIsPollingCryptoStatus] = useState(false);
   const [cryptoSuccess, setCryptoSuccess] = useState(false);
+
+  // Live countdown timer for locked settlement FX quote
+  useEffect(() => {
+    const expiresAt = activeSettlementQuote?.quoteExpiresAt || bankInstructions?.settlementQuote?.quoteExpiresAt;
+    if (!expiresAt) {
+      setQuoteSecondsRemaining(null);
+      return;
+    }
+    const update = () => {
+      const remaining = Math.max(0, Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000));
+      setQuoteSecondsRemaining(remaining);
+      if (remaining === 0) {
+        setQuoteExpiredRequiresRefresh(true);
+      }
+    };
+    update();
+    const interval = setInterval(update, 1000);
+    return () => clearInterval(interval);
+  }, [activeSettlementQuote?.quoteExpiresAt, bankInstructions?.settlementQuote?.quoteExpiresAt]);
 
   // Reset state on open
   useEffect(() => {
@@ -891,79 +911,22 @@ export function CheckoutModal({
             </div>
           </div>
 
-          {/* Payment Currency Switcher (USD | PKR | INR) */}
-          <div className="pt-3 border-t border-gray-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-1.5 text-xs text-zinc-400">
-              <span className="font-semibold text-zinc-300">Payment Currency:</span>
-              {isUnderReviewLocked && (
-                <span className="text-[10px] text-amber-400 font-mono">
-                  (Locked while receipt is under review)
-                </span>
-              )}
-            </div>
-            <div className="inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-950/90 p-1 gap-1">
-              {(["PKR", "USD", "INR"] as const).map((curr) => {
-                const isSelected = activeCurrency === curr;
-                const opt = currencyOptions?.[curr];
-                const isUnavailableFx = opt && opt.available === false;
-                return (
-                  <button
-                    key={curr}
-                    type="button"
-                    disabled={isUnderReviewLocked || isInitializing || isSubmitting}
-                    onClick={() => handleCurrencySwitch(curr)}
-                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 ${
-                      isSelected
-                        ? "bg-purple-600 text-white shadow-sm"
-                        : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/70"
-                    } ${
-                      isUnderReviewLocked || isInitializing || isSubmitting
-                        ? "opacity-50 cursor-not-allowed"
-                        : "cursor-pointer"
-                    }`}
-                    title={
-                      isUnavailableFx
-                        ? opt.fxError || `${curr} pricing requires FX configuration`
-                        : opt?.formattedPrice
-                        ? `Pay in ${curr} (${opt.formattedPrice})`
-                        : `Switch payment currency to ${curr}`
-                    }
-                  >
-                    <span>{curr}</span>
-                    {opt?.available && opt?.formattedPrice && item.purpose !== "WALLET_TOP_UP" && (
-                      <span
-                        className={`text-[10px] font-mono ${
-                          isSelected ? "text-purple-100" : "text-zinc-500"
-                        }`}
-                      >
-                        ({opt.formattedPrice})
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+          {/* Server-Authoritative Catalog Currency Indicator */}
+          <div className="pt-2.5 border-t border-gray-800/80 flex items-center justify-between text-xs text-zinc-400">
+            <span className="text-zinc-400">Catalog Currency:</span>
+            <span className="font-semibold text-zinc-200 px-2.5 py-0.5 rounded-lg bg-zinc-900 border border-zinc-800 font-mono text-[11px]">
+              {effectiveCurrency} (Server-Authoritative)
+            </span>
           </div>
 
-          {/* FX / Regional Price Configuration Warning */}
+          {/* Pricing Configuration Warning */}
           {activePriceOption && activePriceOption.available === false && (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-950/30 p-3 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <span>
-                  {activePriceOption.fxError ||
-                    `Pricing in ${activeCurrency} is temporarily unavailable because exchange rate or regional price is not configured.`}
-                </span>
-              </div>
-              {activeCurrency !== "USD" && (
-                <button
-                  type="button"
-                  onClick={() => handleCurrencySwitch("USD")}
-                  className="px-2.5 py-1 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold text-[11px] shrink-0 cursor-pointer"
-                >
-                  Switch to USD
-                </button>
-              )}
+            <div className="rounded-lg border border-amber-500/30 bg-amber-950/30 p-3 text-xs text-amber-200 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                {activePriceOption.fxError ||
+                  `Pricing in ${effectiveCurrency} is temporarily unavailable because pricing configuration is incomplete.`}
+              </span>
             </div>
           )}
         </div>
@@ -1703,8 +1666,33 @@ export function CheckoutModal({
                       </div>
                       <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-1 border-t border-emerald-500/15">
                         <span>Source: {displayedQuote.fxRateSource} ({displayedQuote.fxRoundingMode})</span>
-                        <span>Quote Lock Expires: {new Date(displayedQuote.quoteExpiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                        <div className="flex items-center gap-1.5 font-mono">
+                          {quoteSecondsRemaining !== null && quoteSecondsRemaining > 0 ? (
+                            <span className="text-emerald-400 font-semibold">
+                              Quote Valid: {Math.floor(quoteSecondsRemaining / 60)}:{(quoteSecondsRemaining % 60).toString().padStart(2, "0")}
+                            </span>
+                          ) : (
+                            <span className="text-amber-400 font-bold">Quote Expired</span>
+                          )}
+                        </div>
                       </div>
+                      {(quoteSecondsRemaining === 0 || quoteExpiredRequiresRefresh) && (
+                        <button
+                          type="button"
+                          disabled={isCreatingAttempt}
+                          onClick={() =>
+                            handleSelectBankTransfer(
+                              selectedBankAccountId || undefined,
+                              selectedSubMethod || undefined,
+                              true
+                            )
+                          }
+                          className="w-full mt-2 py-1.5 px-3 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 border border-amber-500/40 text-amber-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Refresh FX Quote &amp; Lock New Rate</span>
+                        </button>
+                      )}
                     </div>
                   )}
 

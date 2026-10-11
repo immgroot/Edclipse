@@ -45,7 +45,28 @@ export const FX_RATE_MICRO_SCALE = 1_000_000n;
 export const ALLOWED_FX_PROVENANCE_PROVIDERS = [
   "ADMIN_CONFIGURED_RATE",
   "ADMIN_MANUAL_FX",
+  "OPEN_EXCHANGE_RATES",
+  "OPEN_ER_API",
+  "AUTO_PROVIDER",
+  "MANUAL_OVERRIDE",
 ] as const;
+
+export interface SettlementFxQuote {
+  isCrossCurrency: boolean;
+  baseAmountMinor: number;
+  baseCurrency: string;
+  formattedBaseAmount: string;
+  baseFormatted: string;
+  settlementAmountMinor: number;
+  settlementCurrency: "USD" | "PKR" | "INR" | "XTR";
+  formattedSettlementAmount: string;
+  settlementFormatted: string;
+  fxRate: number;
+  fxRateMicros: number;
+  fxRateSource: string;
+  fxRoundingMode: FxRoundingMode;
+  quoteExpiresAt: string;
+}
 
 export function parseFxRateToMicros(
   rateInput: string | number | bigint | null | undefined
@@ -100,6 +121,11 @@ export interface FxPricingConfig {
   fxRatesUpdatedAt: Date | null;
   fxMaxAgeMinutes: number;
   fxRoundingMode: FxRoundingMode;
+  fxAutoProviderEnabled?: boolean;
+  fxAutoProviderUrl?: string | null;
+  fxManualOverridePKR?: boolean;
+  fxManualOverrideINR?: boolean;
+  fxQuoteDurationMinutes?: number;
 }
 
 export interface RegionalPriceSnapshot {
@@ -139,6 +165,11 @@ let cachedFxPricingConfig: FxPricingConfig = {
   fxRatesUpdatedAt: null,
   fxMaxAgeMinutes: 1440,
   fxRoundingMode: "WHOLE_MAJOR",
+  fxAutoProviderEnabled: false,
+  fxAutoProviderUrl: "https://open.er-api.com/v6/latest/USD",
+  fxManualOverridePKR: false,
+  fxManualOverrideINR: false,
+  fxQuoteDurationMinutes: 60,
 };
 
 export function setRuntimeFxPricingConfig(config: Partial<FxPricingConfig>): void {
@@ -166,6 +197,109 @@ export function setRuntimeFxPricingConfig(config: Partial<FxPricingConfig>): voi
     fxRateINRMicros: inrMicros,
     pricingMode: config.pricingMode === "AUTO_FX" ? "AUTO_FX" : "MANUAL",
   };
+}
+
+export async function recordFxRateHistory(params: {
+  baseCurrency?: string;
+  targetCurrency: "PKR" | "INR";
+  rate: number;
+  rateMicros: number;
+  source: string;
+  adminId?: string | null;
+  reason?: string | null;
+  tx?: any;
+}): Promise<void> {
+  const client = params.tx || prisma;
+  try {
+    await client.fxRateHistory.create({
+      data: {
+        baseCurrency: params.baseCurrency || "USD",
+        targetCurrency: params.targetCurrency,
+        rate: params.rate,
+        rateMicros: params.rateMicros,
+        source: params.source,
+        adminId: params.adminId || null,
+        reason: params.reason || null,
+      },
+    });
+  } catch (err) {
+    console.error("[FxRateHistory] Error recording rate history:", err);
+  }
+}
+
+export async function fetchRatesFromAutoProvider(
+  providerUrl = "https://open.er-api.com/v6/latest/USD"
+): Promise<{
+  success: boolean;
+  pkrRate?: number;
+  inrRate?: number;
+  pkrMicros?: number;
+  inrMicros?: number;
+  provider: string;
+  updatedAt: Date;
+  error?: string;
+}> {
+  try {
+    const res = await fetch(providerUrl, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) {
+      return {
+        success: false,
+        provider: "OPEN_ER_API",
+        updatedAt: new Date(),
+        error: `Auto provider returned HTTP ${res.status}: ${res.statusText}`,
+      };
+    }
+    const data = await res.json();
+    if (!data || data.result !== "success" || !data.rates) {
+      return {
+        success: false,
+        provider: "OPEN_ER_API",
+        updatedAt: new Date(),
+        error: data?.error_type || "Invalid response format from auto provider",
+      };
+    }
+    const rawPkr = Number(data.rates.PKR);
+    const rawInr = Number(data.rates.INR);
+    if (!Number.isFinite(rawPkr) || rawPkr <= 0 || !Number.isFinite(rawInr) || rawInr <= 0) {
+      return {
+        success: false,
+        provider: "OPEN_ER_API",
+        updatedAt: new Date(),
+        error: "Rates for PKR and INR must be positive numbers in provider response",
+      };
+    }
+    const pkrMicrosParsed = parseFxRateToMicros(rawPkr);
+    const inrMicrosParsed = parseFxRateToMicros(rawInr);
+    if (!pkrMicrosParsed || !inrMicrosParsed) {
+      return {
+        success: false,
+        provider: "OPEN_ER_API",
+        updatedAt: new Date(),
+        error: "Failed to parse provider rates to fixed-point micros",
+      };
+    }
+    const pkrMicros = Number(pkrMicrosParsed);
+    const inrMicros = Number(inrMicrosParsed);
+    return {
+      success: true,
+      pkrRate: formatMicrosToRateNumber(pkrMicros) ?? rawPkr,
+      inrRate: formatMicrosToRateNumber(inrMicros) ?? rawInr,
+      pkrMicros,
+      inrMicros,
+      provider: "OPEN_ER_API",
+      updatedAt: data.time_last_update_utc ? new Date(data.time_last_update_utc) : new Date(),
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      provider: "OPEN_ER_API",
+      updatedAt: new Date(),
+      error: err?.message || "Failed to fetch from FX rate auto provider",
+    };
+  }
 }
 
 export async function getFxPricingConfig(): Promise<FxPricingConfig> {
@@ -226,6 +360,16 @@ export async function getFxPricingConfig(): Promise<FxPricingConfig> {
           ? setting.fxMaxAgeMinutes
           : 1440,
       fxRoundingMode: rounding,
+      fxAutoProviderEnabled: Boolean(setting.fxAutoProviderEnabled),
+      fxAutoProviderUrl:
+        setting.fxAutoProviderUrl || "https://open.er-api.com/v6/latest/USD",
+      fxManualOverridePKR: Boolean(setting.fxManualOverridePKR),
+      fxManualOverrideINR: Boolean(setting.fxManualOverrideINR),
+      fxQuoteDurationMinutes:
+        typeof setting.fxQuoteDurationMinutes === "number" &&
+        setting.fxQuoteDurationMinutes > 0
+          ? setting.fxQuoteDurationMinutes
+          : 60,
     };
 
     cachedFxPricingConfig = config;
@@ -244,7 +388,13 @@ export async function updateFxPricingConfig(
     fxRatesUpdatedAt: Date | null;
     fxMaxAgeMinutes: number;
     fxRoundingMode: FxRoundingMode;
+    fxAutoProviderEnabled: boolean;
+    fxAutoProviderUrl: string | null;
+    fxManualOverridePKR: boolean;
+    fxManualOverrideINR: boolean;
+    fxQuoteDurationMinutes: number;
     adminId: string | null;
+    reason: string | null;
   }>
 ): Promise<FxPricingConfig> {
   const existing = await getFxPricingConfig();
@@ -256,21 +406,24 @@ export async function updateFxPricingConfig(
       : existing.pricingMode;
 
   let nextPkrMicros = existing.fxRatePKRMicros ?? null;
+  let pkrChanged = false;
   if (updates.fxRatePKR !== undefined) {
     const parsed = parseFxRateToMicros(updates.fxRatePKR);
     nextPkrMicros = parsed ? Number(parsed) : null;
+    pkrChanged = true;
   }
   const nextRatePKR = formatMicrosToRateNumber(nextPkrMicros);
 
   let nextInrMicros = existing.fxRateINRMicros ?? null;
+  let inrChanged = false;
   if (updates.fxRateINR !== undefined) {
     const parsed = parseFxRateToMicros(updates.fxRateINR);
     nextInrMicros = parsed ? Number(parsed) : null;
+    inrChanged = true;
   }
   const nextRateINR = formatMicrosToRateNumber(nextInrMicros);
 
-  const ratesChanged =
-    updates.fxRatePKR !== undefined || updates.fxRateINR !== undefined;
+  const ratesChanged = pkrChanged || inrChanged;
   const nextUpdatedAt =
     updates.fxRatesUpdatedAt !== undefined
       ? updates.fxRatesUpdatedAt
@@ -295,6 +448,32 @@ export async function updateFxPricingConfig(
       ? updates.fxProvider
       : existing.fxProvider || (ratesChanged ? "ADMIN_CONFIGURED_RATE" : null);
 
+  const nextAutoProviderEnabled =
+    updates.fxAutoProviderEnabled !== undefined
+      ? Boolean(updates.fxAutoProviderEnabled)
+      : existing.fxAutoProviderEnabled ?? false;
+
+  const nextAutoProviderUrl =
+    updates.fxAutoProviderUrl !== undefined
+      ? updates.fxAutoProviderUrl
+      : existing.fxAutoProviderUrl ?? "https://open.er-api.com/v6/latest/USD";
+
+  const nextManualOverridePKR =
+    updates.fxManualOverridePKR !== undefined
+      ? Boolean(updates.fxManualOverridePKR)
+      : existing.fxManualOverridePKR ?? false;
+
+  const nextManualOverrideINR =
+    updates.fxManualOverrideINR !== undefined
+      ? Boolean(updates.fxManualOverrideINR)
+      : existing.fxManualOverrideINR ?? false;
+
+  const nextQuoteDuration =
+    updates.fxQuoteDurationMinutes !== undefined &&
+    Number(updates.fxQuoteDurationMinutes) > 0
+      ? Math.round(Number(updates.fxQuoteDurationMinutes))
+      : existing.fxQuoteDurationMinutes ?? 60;
+
   await prisma.siteSetting.upsert({
     where: { id: "default" },
     update: {
@@ -308,6 +487,11 @@ export async function updateFxPricingConfig(
       fxRatesUpdatedAt: nextUpdatedAt,
       fxMaxAgeMinutes: nextMaxAge,
       fxRoundingMode: nextRounding,
+      fxAutoProviderEnabled: nextAutoProviderEnabled,
+      fxAutoProviderUrl: nextAutoProviderUrl,
+      fxManualOverridePKR: nextManualOverridePKR,
+      fxManualOverrideINR: nextManualOverrideINR,
+      fxQuoteDurationMinutes: nextQuoteDuration,
     },
     create: {
       id: "default",
@@ -321,8 +505,38 @@ export async function updateFxPricingConfig(
       fxRatesUpdatedAt: nextUpdatedAt,
       fxMaxAgeMinutes: nextMaxAge,
       fxRoundingMode: nextRounding,
+      fxAutoProviderEnabled: nextAutoProviderEnabled,
+      fxAutoProviderUrl: nextAutoProviderUrl,
+      fxManualOverridePKR: nextManualOverridePKR,
+      fxManualOverrideINR: nextManualOverrideINR,
+      fxQuoteDurationMinutes: nextQuoteDuration,
     },
   });
+
+  // Audit rate changes to FxRateHistory
+  if (pkrChanged && nextRatePKR !== null && nextPkrMicros !== null) {
+    await recordFxRateHistory({
+      baseCurrency: "USD",
+      targetCurrency: "PKR",
+      rate: nextRatePKR,
+      rateMicros: nextPkrMicros,
+      source: nextProvider || "ADMIN_CONFIGURED_RATE",
+      adminId: updates.adminId || null,
+      reason: updates.reason || "Exchange rate updated via admin controls",
+    });
+  }
+
+  if (inrChanged && nextRateINR !== null && nextInrMicros !== null) {
+    await recordFxRateHistory({
+      baseCurrency: "USD",
+      targetCurrency: "INR",
+      rate: nextRateINR,
+      rateMicros: nextInrMicros,
+      source: nextProvider || "ADMIN_CONFIGURED_RATE",
+      adminId: updates.adminId || null,
+      reason: updates.reason || "Exchange rate updated via admin controls",
+    });
+  }
 
   return getFxPricingConfig();
 }
@@ -483,7 +697,8 @@ export function validateFxRateFreshness(
     };
   }
 
-  const provenance = fxConfig.fxProvider ? fxConfig.fxProvider.trim().toUpperCase() : "";
+  const rawProvenance = fxConfig.fxProvider ? fxConfig.fxProvider.trim().toUpperCase() : "";
+  const provenance = rawProvenance || "ADMIN_CONFIGURED_RATE";
   if (
     !provenance ||
     !(ALLOWED_FX_PROVENANCE_PROVIDERS as readonly string[]).includes(provenance)
@@ -577,98 +792,164 @@ export function resolveItemPriceForRegion(params: {
   const mode: PricingMode =
     fxConfig.pricingMode === "AUTO_FX" ? "AUTO_FX" : "MANUAL";
 
-  if (mode === "AUTO_FX" && basePriceMinor > 0 && baseCurrency === "USD") {
-    if (region === "PK") {
-      const check = validateFxRateFreshness(fxConfig, "PKR");
-      if (check.valid && check.rate && check.rateMicros) {
-        const convertedMinor = applyFxRounding(
-          basePriceMinor,
-          check.rate,
-          fxConfig.fxRoundingMode,
-          check.rateMicros
-        );
-        const updatedIso = fxConfig.fxRatesUpdatedAt
-          ? new Date(fxConfig.fxRatesUpdatedAt).toISOString()
-          : null;
-        return {
-          region: "PK",
-          pricingRegion: "PK",
-          countryCode: "PK",
-          basePriceMinor,
-          baseCurrency,
-          effectivePriceMinor: convertedMinor,
-          amountMinor: convertedMinor,
-          effectiveCurrency: "PKR",
-          currency: "PKR",
-          currencySymbol: "Rs",
-          isRegionalOverride: true,
-          ruleApplied: `ADMIN_FX_PKR_RATE_${check.rate}`,
-          source: "ADMIN_CONFIGURED_FX_PKR",
-          formattedPrice: formatMoney({
-            amountMinor: convertedMinor,
-            currency: "PKR",
-            showFree: convertedMinor <= 0,
-          }),
-          pricingMode: "AUTO_FX",
-          fxRateUsed: check.rate,
-          fxRateMicrosUsed: Number(check.rateMicros),
-          fxProvider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
-          fxRatesUpdatedAt: updatedIso,
-          fxQuoteSnapshot: JSON.stringify({
-            mode: "AUTO_FX",
-            conversionType: "ADMIN_CONFIGURED_FIXED_POINT_RATE",
-            baseCurrency: "USD",
-            basePriceMinor,
-            targetCurrency: "PKR",
-            convertedPriceMinor: convertedMinor,
-            rate: check.rate,
-            rateMicros: Number(check.rateMicros),
-            provider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
-            updatedAt: updatedIso,
-            roundingMode: fxConfig.fxRoundingMode,
-          }),
-          fxError: null,
-        };
-      } else {
-        const errText = check.error || "FX rate unavailable for PKR";
-        const errCode =
-          check.code || (errText.includes("stale") ? "FX_RATE_STALE" : "FX_RATE_MISSING");
-        if (params.strictFx) {
-          throw new Error(`${errCode}: ${errText}`);
-        }
-        return {
-          region: "GLOBAL",
-          pricingRegion: "PK",
-          countryCode: "PK",
-          basePriceMinor,
-          baseCurrency,
-          effectivePriceMinor: basePriceMinor,
-          amountMinor: basePriceMinor,
-          effectiveCurrency: "USD",
-          currency: "USD",
-          currencySymbol: "$",
-          isRegionalOverride: false,
-          ruleApplied: "AUTO_FX_UNAVAILABLE_FAIL_CLOSED",
-          source: "AUTO_FX_ERROR",
-          formattedPrice: formatMoney({
-            amountMinor: basePriceMinor,
-            currency: "USD",
-            showFree: false,
-          }),
-          pricingMode: "AUTO_FX",
-          fxRateUsed: null,
-          fxRateMicrosUsed: null,
-          fxProvider: fxConfig.fxProvider,
-          fxRatesUpdatedAt: fxConfig.fxRatesUpdatedAt
-            ? new Date(fxConfig.fxRatesUpdatedAt).toISOString()
-            : null,
-          fxQuoteSnapshot: null,
-          fxError: errText,
-        };
-      }
-    }
+  // 1. Manual regional price overrides take absolute precedence in catalog displays
+  if (region === "PK" && typeof params.pricePKRMinor === "number" && params.pricePKRMinor > 0) {
+    const pkrMinor = Math.round(params.pricePKRMinor);
+    return {
+      region: "PK",
+      pricingRegion: "PK",
+      countryCode: "PK",
+      basePriceMinor,
+      baseCurrency,
+      effectivePriceMinor: pkrMinor,
+      amountMinor: pkrMinor,
+      effectiveCurrency: "PKR",
+      currency: "PKR",
+      currencySymbol: "Rs",
+      isRegionalOverride: true,
+      ruleApplied: "REGIONAL_OVERRIDE_PK",
+      source: "PK_OVERRIDE",
+      formattedPrice: formatMoney({
+        amountMinor: pkrMinor,
+        currency: "PKR",
+        showFree: pkrMinor <= 0,
+      }),
+      pricingMode: mode,
+      fxRateUsed: null,
+      fxProvider: null,
+      fxRatesUpdatedAt: null,
+      fxQuoteSnapshot: null,
+      fxError: null,
+    };
+  }
 
-    if (region === "IN") {
+  if (region === "IN" && typeof params.priceINRMinor === "number" && params.priceINRMinor > 0) {
+    const inrMinor = Math.round(params.priceINRMinor);
+    return {
+      region: "IN",
+      pricingRegion: "IN",
+      countryCode: "IN",
+      basePriceMinor,
+      baseCurrency,
+      effectivePriceMinor: inrMinor,
+      amountMinor: inrMinor,
+      effectiveCurrency: "INR",
+      currency: "INR",
+      currencySymbol: "₹",
+      isRegionalOverride: true,
+      ruleApplied: "REGIONAL_OVERRIDE_IN",
+      source: "IN_OVERRIDE",
+      formattedPrice: formatMoney({
+        amountMinor: inrMinor,
+        currency: "INR",
+        showFree: inrMinor <= 0,
+      }),
+      pricingMode: mode,
+      fxRateUsed: null,
+      fxProvider: null,
+      fxRatesUpdatedAt: null,
+      fxQuoteSnapshot: null,
+      fxError: null,
+    };
+  }
+
+  // 2. PK with no manual override: use admin-configured FX rate if available
+  if (region === "PK" && basePriceMinor > 0 && baseCurrency === "USD") {
+    const check = validateFxRateFreshness(fxConfig, "PKR");
+    if (check.valid && check.rate && check.rateMicros) {
+      const convertedMinor = applyFxRounding(
+        basePriceMinor,
+        check.rate,
+        fxConfig.fxRoundingMode,
+        check.rateMicros
+      );
+      const updatedIso = fxConfig.fxRatesUpdatedAt
+        ? new Date(fxConfig.fxRatesUpdatedAt).toISOString()
+        : null;
+      return {
+        region: "PK",
+        pricingRegion: "PK",
+        countryCode: "PK",
+        basePriceMinor,
+        baseCurrency,
+        effectivePriceMinor: convertedMinor,
+        amountMinor: convertedMinor,
+        effectiveCurrency: "PKR",
+        currency: "PKR",
+        currencySymbol: "Rs",
+        isRegionalOverride: true,
+        ruleApplied: `ADMIN_FX_PKR_RATE_${check.rate}`,
+        source: "ADMIN_CONFIGURED_FX_PKR",
+        formattedPrice: formatMoney({
+          amountMinor: convertedMinor,
+          currency: "PKR",
+          showFree: convertedMinor <= 0,
+        }),
+        pricingMode: mode,
+        fxRateUsed: check.rate,
+        fxRateMicrosUsed: Number(check.rateMicros),
+        fxProvider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
+        fxRatesUpdatedAt: updatedIso,
+        fxQuoteSnapshot: JSON.stringify({
+          mode,
+          conversionType: "ADMIN_CONFIGURED_FIXED_POINT_RATE",
+          baseCurrency: "USD",
+          basePriceMinor,
+          targetCurrency: "PKR",
+          convertedPriceMinor: convertedMinor,
+          rate: check.rate,
+          rateMicros: Number(check.rateMicros),
+          provider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
+          updatedAt: updatedIso,
+          roundingMode: fxConfig.fxRoundingMode,
+        }),
+        fxError: null,
+      };
+    } else {
+      const errText =
+        check.error || "Neither a manual PKR regional price nor a valid admin-configured PKR FX rate is available.";
+      const errCode =
+        check.code || (errText.includes("stale") ? "FX_RATE_STALE" : "FX_RATE_MISSING");
+      if (params.strictFx) {
+        throw new Error(`${errCode}: ${errText}`);
+      }
+      return {
+        region: "GLOBAL",
+        pricingRegion: "PK",
+        countryCode: "PK",
+        basePriceMinor,
+        baseCurrency,
+        effectivePriceMinor: basePriceMinor,
+        amountMinor: basePriceMinor,
+        effectiveCurrency: "USD",
+        currency: "USD",
+        currencySymbol: "$",
+        isRegionalOverride: false,
+        ruleApplied: "AUTO_FX_UNAVAILABLE_FAIL_CLOSED",
+        source: "AUTO_FX_ERROR",
+        formattedPrice: formatMoney({
+          amountMinor: basePriceMinor,
+          currency: "USD",
+          showFree: false,
+        }),
+        pricingMode: mode,
+        fxRateUsed: null,
+        fxRateMicrosUsed: null,
+        fxProvider: fxConfig.fxProvider,
+        fxRatesUpdatedAt: fxConfig.fxRatesUpdatedAt
+          ? new Date(fxConfig.fxRatesUpdatedAt).toISOString()
+          : null,
+        fxQuoteSnapshot: null,
+        fxError: errText,
+      };
+    }
+  }
+
+  // 3. IN with no manual override:
+  // If mode === "AUTO_FX", calculate via INR FX rate
+  // If mode === "MANUAL", do NOT invent INR price; fail closed to USD base price
+  if (region === "IN" && basePriceMinor > 0 && baseCurrency === "USD") {
+    if (mode === "AUTO_FX" || params.strictFx) {
       const check = validateFxRateFreshness(fxConfig, "INR");
       if (check.valid && check.rate && check.rateMicros) {
         const convertedMinor = applyFxRounding(
@@ -699,13 +980,13 @@ export function resolveItemPriceForRegion(params: {
             currency: "INR",
             showFree: convertedMinor <= 0,
           }),
-          pricingMode: "AUTO_FX",
+          pricingMode: mode,
           fxRateUsed: check.rate,
           fxRateMicrosUsed: Number(check.rateMicros),
           fxProvider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
           fxRatesUpdatedAt: updatedIso,
           fxQuoteSnapshot: JSON.stringify({
-            mode: "AUTO_FX",
+            mode,
             conversionType: "ADMIN_CONFIGURED_FIXED_POINT_RATE",
             baseCurrency: "USD",
             basePriceMinor,
@@ -745,8 +1026,9 @@ export function resolveItemPriceForRegion(params: {
             currency: "USD",
             showFree: false,
           }),
-          pricingMode: "AUTO_FX",
+          pricingMode: mode,
           fxRateUsed: null,
+          fxRateMicrosUsed: null,
           fxProvider: fxConfig.fxProvider,
           fxRatesUpdatedAt: fxConfig.fxRatesUpdatedAt
             ? new Date(fxConfig.fxRatesUpdatedAt).toISOString()
@@ -758,189 +1040,7 @@ export function resolveItemPriceForRegion(params: {
     }
   }
 
-  // MANUAL PRICING MODE (Strict Default)
-  if (region === "PK") {
-    if (typeof params.pricePKRMinor === "number" && params.pricePKRMinor > 0) {
-      const pkrMinor = Math.round(params.pricePKRMinor);
-      return {
-        region: "PK",
-        pricingRegion: "PK",
-        countryCode: "PK",
-        basePriceMinor,
-        baseCurrency,
-        effectivePriceMinor: pkrMinor,
-        amountMinor: pkrMinor,
-        effectiveCurrency: "PKR",
-        currency: "PKR",
-        currencySymbol: "Rs",
-        isRegionalOverride: true,
-        ruleApplied: "REGIONAL_OVERRIDE_PK",
-        source: "PK_OVERRIDE",
-        formattedPrice: formatMoney({
-          amountMinor: pkrMinor,
-          currency: "PKR",
-          showFree: pkrMinor <= 0,
-        }),
-        pricingMode: mode,
-        fxRateUsed: null,
-        fxProvider: null,
-        fxRatesUpdatedAt: null,
-        fxQuoteSnapshot: null,
-        fxError: null,
-      };
-    }
-
-    if (basePriceMinor > 0 && baseCurrency === "USD") {
-      const check = validateFxRateFreshness(fxConfig, "PKR");
-      if (check.valid && check.rate && check.rateMicros) {
-        const convertedMinor = applyFxRounding(
-          basePriceMinor,
-          check.rate,
-          fxConfig.fxRoundingMode,
-          check.rateMicros
-        );
-        const updatedIso = fxConfig.fxRatesUpdatedAt
-          ? new Date(fxConfig.fxRatesUpdatedAt).toISOString()
-          : null;
-        return {
-          region: "PK",
-          pricingRegion: "PK",
-          countryCode: "PK",
-          basePriceMinor,
-          baseCurrency,
-          effectivePriceMinor: convertedMinor,
-          amountMinor: convertedMinor,
-          effectiveCurrency: "PKR",
-          currency: "PKR",
-          currencySymbol: "Rs",
-          isRegionalOverride: true,
-          ruleApplied: `ADMIN_FX_PKR_RATE_${check.rate}`,
-          source: "ADMIN_CONFIGURED_FX_PKR",
-          formattedPrice: formatMoney({
-            amountMinor: convertedMinor,
-            currency: "PKR",
-            showFree: convertedMinor <= 0,
-          }),
-          pricingMode: mode,
-          fxRateUsed: check.rate,
-          fxRateMicrosUsed: Number(check.rateMicros),
-          fxProvider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
-          fxRatesUpdatedAt: updatedIso,
-          fxQuoteSnapshot: JSON.stringify({
-            mode,
-            conversionType: "ADMIN_CONFIGURED_FIXED_POINT_RATE",
-            baseCurrency: "USD",
-            basePriceMinor,
-            targetCurrency: "PKR",
-            convertedPriceMinor: convertedMinor,
-            rate: check.rate,
-            rateMicros: Number(check.rateMicros),
-            provider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
-            updatedAt: updatedIso,
-            roundingMode: fxConfig.fxRoundingMode,
-          }),
-          fxError: null,
-        };
-      } else if (params.strictFx) {
-        const errText = check.error || "Neither a manual PKR regional price nor a valid admin-configured PKR FX rate is available.";
-        const errCode =
-          check.code || (errText.includes("stale") ? "FX_RATE_STALE" : "FX_RATE_MISSING");
-        throw new Error(`${errCode}: ${errText}`);
-      }
-    }
-  }
-
-  if (region === "IN") {
-    if (typeof params.priceINRMinor === "number" && params.priceINRMinor > 0) {
-      const inrMinor = Math.round(params.priceINRMinor);
-      return {
-        region: "IN",
-        pricingRegion: "IN",
-        countryCode: "IN",
-        basePriceMinor,
-        baseCurrency,
-        effectivePriceMinor: inrMinor,
-        amountMinor: inrMinor,
-        effectiveCurrency: "INR",
-        currency: "INR",
-        currencySymbol: "₹",
-        isRegionalOverride: true,
-        ruleApplied: "REGIONAL_OVERRIDE_IN",
-        source: "IN_OVERRIDE",
-        formattedPrice: formatMoney({
-          amountMinor: inrMinor,
-          currency: "INR",
-          showFree: inrMinor <= 0,
-        }),
-        pricingMode: mode,
-        fxRateUsed: null,
-        fxProvider: null,
-        fxRatesUpdatedAt: null,
-        fxQuoteSnapshot: null,
-        fxError: null,
-      };
-    }
-
-    if (basePriceMinor > 0 && baseCurrency === "USD") {
-      const check = validateFxRateFreshness(fxConfig, "INR");
-      if (check.valid && check.rate && check.rateMicros) {
-        const convertedMinor = applyFxRounding(
-          basePriceMinor,
-          check.rate,
-          fxConfig.fxRoundingMode,
-          check.rateMicros
-        );
-        const updatedIso = fxConfig.fxRatesUpdatedAt
-          ? new Date(fxConfig.fxRatesUpdatedAt).toISOString()
-          : null;
-        return {
-          region: "IN",
-          pricingRegion: "IN",
-          countryCode: "IN",
-          basePriceMinor,
-          baseCurrency,
-          effectivePriceMinor: convertedMinor,
-          amountMinor: convertedMinor,
-          effectiveCurrency: "INR",
-          currency: "INR",
-          currencySymbol: "₹",
-          isRegionalOverride: true,
-          ruleApplied: `ADMIN_FX_INR_RATE_${check.rate}`,
-          source: "ADMIN_CONFIGURED_FX_INR",
-          formattedPrice: formatMoney({
-            amountMinor: convertedMinor,
-            currency: "INR",
-            showFree: convertedMinor <= 0,
-          }),
-          pricingMode: mode,
-          fxRateUsed: check.rate,
-          fxRateMicrosUsed: Number(check.rateMicros),
-          fxProvider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
-          fxRatesUpdatedAt: updatedIso,
-          fxQuoteSnapshot: JSON.stringify({
-            mode,
-            conversionType: "ADMIN_CONFIGURED_FIXED_POINT_RATE",
-            baseCurrency: "USD",
-            basePriceMinor,
-            targetCurrency: "INR",
-            convertedPriceMinor: convertedMinor,
-            rate: check.rate,
-            rateMicros: Number(check.rateMicros),
-            provider: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
-            updatedAt: updatedIso,
-            roundingMode: fxConfig.fxRoundingMode,
-          }),
-          fxError: null,
-        };
-      } else if (params.strictFx) {
-        const errText = check.error || "Neither a manual INR regional price nor a valid admin-configured INR FX rate is available.";
-        const errCode =
-          check.code || (errText.includes("stale") ? "FX_RATE_STALE" : "FX_RATE_MISSING");
-        throw new Error(`${errCode}: ${errText}`);
-      }
-    }
-  }
-
+  // 4. Fallback to global USD base price
   const fallbackCurrency: SupportedCurrency =
     baseCurrency === "PKR" || baseCurrency === "INR" ? baseCurrency : "USD";
   const isFree = basePriceMinor === 0;
@@ -1157,12 +1257,12 @@ export async function resolveAuthoritativeItemPrice(params: {
   strictFx?: boolean;
 }): Promise<RegionalPriceSnapshot> {
   const fxConfig = await getFxPricingConfig();
-  const effectiveRegion = isValidCheckoutCurrency(params.selectedCurrency)
-    ? currencyToPricingRegion(params.selectedCurrency)
-    : params.pricingRegion;
+  // In Payments 5.3.2, regional catalog pricing is strictly bound to account pricingRegion.
+  // Client selectedCurrency does NOT alter catalog pricing region.
+  const authoritativeRegion = normalizePricingRegion(params.pricingRegion);
   return resolveItemPriceForRegion({
     ...params,
-    pricingRegion: effectiveRegion,
+    pricingRegion: authoritativeRegion,
     fxConfig,
   });
 }
@@ -1178,5 +1278,417 @@ export function calculateRegionalPriceSnapshot(params: {
     basePriceMinor: params.basePriceMinor,
     baseCurrency: params.baseCurrency,
   });
+}
+
+export interface ComputeCrossCurrencyQuoteParams {
+  baseAmountMinor: number;
+  baseCurrency: string;
+  settlementCurrency: string;
+  fxConfig?: Partial<FxPricingConfig> | FxPricingConfig;
+  quoteDurationMinutes?: number;
+  strictFx?: boolean;
+}
+
+export function computeCrossCurrencyQuote(params: ComputeCrossCurrencyQuoteParams): {
+  valid: boolean;
+  quote: SettlementFxQuote | null;
+  code?: string;
+  error?: string;
+} {
+  const baseCurrency = (params.baseCurrency || "USD").trim().toUpperCase();
+  const settlementCurrency = (params.settlementCurrency || "USD").trim().toUpperCase();
+  const baseAmountMinor = Math.max(0, Math.round(params.baseAmountMinor || 0));
+  const rawFxConfig = params.fxConfig || cachedFxPricingConfig;
+  const fxConfig: FxPricingConfig = {
+    ...cachedFxPricingConfig,
+    ...rawFxConfig,
+  };
+  const quoteDurationMinutes =
+    typeof fxConfig.fxQuoteDurationMinutes === "number" && fxConfig.fxQuoteDurationMinutes > 0
+      ? fxConfig.fxQuoteDurationMinutes
+      : params.quoteDurationMinutes ?? 60;
+  const quoteExpiresAt = new Date(Date.now() + quoteDurationMinutes * 60 * 1000).toISOString();
+  const roundingMode: FxRoundingMode = fxConfig.fxRoundingMode || "WHOLE_MAJOR";
+
+  // Validate supported currencies
+  const supported = ["USD", "PKR", "INR"];
+  if (!supported.includes(baseCurrency)) {
+    return {
+      valid: false,
+      quote: null,
+      code: "UNSUPPORTED_BASE_CURRENCY",
+      error: `Unsupported base currency "${baseCurrency}". Orders must be priced in USD, PKR, or INR.`,
+    };
+  }
+  if (!supported.includes(settlementCurrency)) {
+    return {
+      valid: false,
+      quote: null,
+      code: "UNSUPPORTED_SETTLEMENT_CURRENCY",
+      error: `Unsupported settlement currency "${settlementCurrency}". Supported settlement currencies are USD, PKR, and INR.`,
+    };
+  }
+
+  // 1. Same Currency (USD -> USD, PKR -> PKR, INR -> INR)
+  if (baseCurrency === settlementCurrency) {
+    const formatted = formatMoney({ amountMinor: baseAmountMinor, currency: baseCurrency });
+    return {
+      valid: true,
+      quote: {
+        isCrossCurrency: false,
+        baseAmountMinor,
+        baseCurrency,
+        formattedBaseAmount: formatted,
+        baseFormatted: formatted,
+        settlementAmountMinor: baseAmountMinor,
+        settlementCurrency: settlementCurrency as any,
+        formattedSettlementAmount: formatted,
+        settlementFormatted: formatted,
+        fxRate: 1,
+        fxRateMicros: 1_000_000,
+        fxRateSource: "SAME_CURRENCY",
+        fxRoundingMode: "EXACT_MINOR",
+        quoteExpiresAt,
+      },
+    };
+  }
+
+  // Zero base amount handling
+  if (baseAmountMinor === 0) {
+    const baseFmt = formatMoney({ amountMinor: 0, currency: baseCurrency, showFree: true });
+    const settleFmt = formatMoney({ amountMinor: 0, currency: settlementCurrency, showFree: true });
+    return {
+      valid: true,
+      quote: {
+        isCrossCurrency: true,
+        baseAmountMinor: 0,
+        baseCurrency,
+        formattedBaseAmount: baseFmt,
+        baseFormatted: baseFmt,
+        settlementAmountMinor: 0,
+        settlementCurrency: settlementCurrency as any,
+        formattedSettlementAmount: settleFmt,
+        settlementFormatted: settleFmt,
+        fxRate: 1,
+        fxRateMicros: 1_000_000,
+        fxRateSource: "FREE_ORDER",
+        fxRoundingMode: "EXACT_MINOR",
+        quoteExpiresAt,
+      },
+    };
+  }
+
+  // 2. Direct USD -> PKR
+  if (baseCurrency === "USD" && settlementCurrency === "PKR") {
+    const check = validateFxRateFreshness(fxConfig, "PKR");
+    if (!check.valid || !check.rate || !check.rateMicros) {
+      return {
+        valid: false,
+        quote: null,
+        code: check.code || "FX_RATE_MISSING",
+        error: check.error || "Valid configured USD/PKR exchange rate is required for cross-currency settlement.",
+      };
+    }
+    const rateNumber = check.rate;
+    const rateMicros = Number(check.rateMicros);
+    const convertedMinor = applyFxRounding(baseAmountMinor, rateNumber, roundingMode, check.rateMicros);
+    if (convertedMinor <= 0) {
+      return {
+        valid: false,
+        quote: null,
+        code: "FX_CONVERSION_ZERO",
+        error: "Converted PKR settlement amount must be positive.",
+      };
+    }
+    const baseFmt = formatMoney({ amountMinor: baseAmountMinor, currency: "USD" });
+    const settleFmt = formatMoney({ amountMinor: convertedMinor, currency: "PKR" });
+    return {
+      valid: true,
+      quote: {
+        isCrossCurrency: true,
+        baseAmountMinor,
+        baseCurrency: "USD",
+        formattedBaseAmount: baseFmt,
+        baseFormatted: baseFmt,
+        settlementAmountMinor: convertedMinor,
+        settlementCurrency: "PKR",
+        formattedSettlementAmount: settleFmt,
+        settlementFormatted: settleFmt,
+        fxRate: rateNumber,
+        fxRateMicros: rateMicros,
+        fxRateSource: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
+        fxRoundingMode: roundingMode,
+        quoteExpiresAt,
+      },
+    };
+  }
+
+  // 3. Direct USD -> INR
+  if (baseCurrency === "USD" && settlementCurrency === "INR") {
+    const check = validateFxRateFreshness(fxConfig, "INR");
+    if (!check.valid || !check.rate || !check.rateMicros) {
+      return {
+        valid: false,
+        quote: null,
+        code: check.code || "FX_RATE_MISSING",
+        error: check.error || "Valid configured USD/INR exchange rate is required for cross-currency settlement.",
+      };
+    }
+    const rateNumber = check.rate;
+    const rateMicros = Number(check.rateMicros);
+    const convertedMinor = applyFxRounding(baseAmountMinor, rateNumber, roundingMode, check.rateMicros);
+    if (convertedMinor <= 0) {
+      return {
+        valid: false,
+        quote: null,
+        code: "FX_CONVERSION_ZERO",
+        error: "Converted INR settlement amount must be positive.",
+      };
+    }
+    const baseFmt = formatMoney({ amountMinor: baseAmountMinor, currency: "USD" });
+    const settleFmt = formatMoney({ amountMinor: convertedMinor, currency: "INR" });
+    return {
+      valid: true,
+      quote: {
+        isCrossCurrency: true,
+        baseAmountMinor,
+        baseCurrency: "USD",
+        formattedBaseAmount: baseFmt,
+        baseFormatted: baseFmt,
+        settlementAmountMinor: convertedMinor,
+        settlementCurrency: "INR",
+        formattedSettlementAmount: settleFmt,
+        settlementFormatted: settleFmt,
+        fxRate: rateNumber,
+        fxRateMicros: rateMicros,
+        fxRateSource: fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE",
+        fxRoundingMode: roundingMode,
+        quoteExpiresAt,
+      },
+    };
+  }
+
+  // 4. Inverse PKR -> USD
+  if (baseCurrency === "PKR" && settlementCurrency === "USD") {
+    const check = validateFxRateFreshness(fxConfig, "PKR");
+    if (!check.valid || !check.rate || !check.rateMicros) {
+      return {
+        valid: false,
+        quote: null,
+        code: check.code || "FX_RATE_MISSING",
+        error: check.error || "Valid configured USD/PKR exchange rate is required for cross-currency settlement.",
+      };
+    }
+    const pkrMicros = BigInt(check.rateMicros);
+    const settlementMinor = Number((BigInt(baseAmountMinor) * 1_000_000n + pkrMicros / 2n) / pkrMicros);
+    if (settlementMinor <= 0) {
+      return {
+        valid: false,
+        quote: null,
+        code: "FX_CONVERSION_ZERO",
+        error: "Converted USD settlement amount must be positive.",
+      };
+    }
+    const effectiveRateMicros = Number((1_000_000n * 1_000_000n + pkrMicros / 2n) / pkrMicros);
+    const effectiveRate = formatMicrosToRateNumber(effectiveRateMicros) ?? (1 / check.rate);
+    const baseFmt = formatMoney({ amountMinor: baseAmountMinor, currency: "PKR" });
+    const settleFmt = formatMoney({ amountMinor: settlementMinor, currency: "USD" });
+    return {
+      valid: true,
+      quote: {
+        isCrossCurrency: true,
+        baseAmountMinor,
+        baseCurrency: "PKR",
+        formattedBaseAmount: baseFmt,
+        baseFormatted: baseFmt,
+        settlementAmountMinor: settlementMinor,
+        settlementCurrency: "USD",
+        formattedSettlementAmount: settleFmt,
+        settlementFormatted: settleFmt,
+        fxRate: effectiveRate,
+        fxRateMicros: effectiveRateMicros,
+        fxRateSource: `INVERSE_${fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE"}`,
+        fxRoundingMode: "EXACT_MINOR",
+        quoteExpiresAt,
+      },
+    };
+  }
+
+  // 5. Inverse INR -> USD
+  if (baseCurrency === "INR" && settlementCurrency === "USD") {
+    const check = validateFxRateFreshness(fxConfig, "INR");
+    if (!check.valid || !check.rate || !check.rateMicros) {
+      return {
+        valid: false,
+        quote: null,
+        code: check.code || "FX_RATE_MISSING",
+        error: check.error || "Valid configured USD/INR exchange rate is required for cross-currency settlement.",
+      };
+    }
+    const inrMicros = BigInt(check.rateMicros);
+    const settlementMinor = Number((BigInt(baseAmountMinor) * 1_000_000n + inrMicros / 2n) / inrMicros);
+    if (settlementMinor <= 0) {
+      return {
+        valid: false,
+        quote: null,
+        code: "FX_CONVERSION_ZERO",
+        error: "Converted USD settlement amount must be positive.",
+      };
+    }
+    const effectiveRateMicros = Number((1_000_000n * 1_000_000n + inrMicros / 2n) / inrMicros);
+    const effectiveRate = formatMicrosToRateNumber(effectiveRateMicros) ?? (1 / check.rate);
+    const baseFmt = formatMoney({ amountMinor: baseAmountMinor, currency: "INR" });
+    const settleFmt = formatMoney({ amountMinor: settlementMinor, currency: "USD" });
+    return {
+      valid: true,
+      quote: {
+        isCrossCurrency: true,
+        baseAmountMinor,
+        baseCurrency: "INR",
+        formattedBaseAmount: baseFmt,
+        baseFormatted: baseFmt,
+        settlementAmountMinor: settlementMinor,
+        settlementCurrency: "USD",
+        formattedSettlementAmount: settleFmt,
+        settlementFormatted: settleFmt,
+        fxRate: effectiveRate,
+        fxRateMicros: effectiveRateMicros,
+        fxRateSource: `INVERSE_${fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE"}`,
+        fxRoundingMode: "EXACT_MINOR",
+        quoteExpiresAt,
+      },
+    };
+  }
+
+  // 6. Cross PKR -> INR (via USD reference)
+  if (baseCurrency === "PKR" && settlementCurrency === "INR") {
+    const pkrCheck = validateFxRateFreshness(fxConfig, "PKR");
+    if (!pkrCheck.valid || !pkrCheck.rate || !pkrCheck.rateMicros) {
+      return {
+        valid: false,
+        quote: null,
+        code: pkrCheck.code || "FX_RATE_MISSING",
+        error: pkrCheck.error || "Valid configured USD/PKR exchange rate is required for cross-currency settlement.",
+      };
+    }
+    const inrCheck = validateFxRateFreshness(fxConfig, "INR");
+    if (!inrCheck.valid || !inrCheck.rate || !inrCheck.rateMicros) {
+      return {
+        valid: false,
+        quote: null,
+        code: inrCheck.code || "FX_RATE_MISSING",
+        error: inrCheck.error || "Valid configured USD/INR exchange rate is required for cross-currency settlement.",
+      };
+    }
+    const pkrMicros = BigInt(pkrCheck.rateMicros);
+    const inrMicros = BigInt(inrCheck.rateMicros);
+    let settlementMinor: number;
+    if (roundingMode === "EXACT_MINOR") {
+      settlementMinor = Number((BigInt(baseAmountMinor) * inrMicros + pkrMicros / 2n) / pkrMicros);
+    } else {
+      const majorUnits = (BigInt(baseAmountMinor) * inrMicros + pkrMicros * 50n) / (pkrMicros * 100n);
+      settlementMinor = Number(majorUnits * 100n);
+    }
+    if (settlementMinor <= 0) {
+      return {
+        valid: false,
+        quote: null,
+        code: "FX_CONVERSION_ZERO",
+        error: "Converted INR settlement amount must be positive.",
+      };
+    }
+    const effectiveRateMicros = Number((inrMicros * 1_000_000n + pkrMicros / 2n) / pkrMicros);
+    const effectiveRate = formatMicrosToRateNumber(effectiveRateMicros) ?? (inrCheck.rate / pkrCheck.rate);
+    const baseFmt = formatMoney({ amountMinor: baseAmountMinor, currency: "PKR" });
+    const settleFmt = formatMoney({ amountMinor: settlementMinor, currency: "INR" });
+    return {
+      valid: true,
+      quote: {
+        isCrossCurrency: true,
+        baseAmountMinor,
+        baseCurrency: "PKR",
+        formattedBaseAmount: baseFmt,
+        baseFormatted: baseFmt,
+        settlementAmountMinor: settlementMinor,
+        settlementCurrency: "INR",
+        formattedSettlementAmount: settleFmt,
+        settlementFormatted: settleFmt,
+        fxRate: effectiveRate,
+        fxRateMicros: effectiveRateMicros,
+        fxRateSource: "CROSS_USD_REFERENCE",
+        fxRoundingMode: roundingMode,
+        quoteExpiresAt,
+      },
+    };
+  }
+
+  // 7. Cross INR -> PKR (via USD reference)
+  if (baseCurrency === "INR" && settlementCurrency === "PKR") {
+    const inrCheck = validateFxRateFreshness(fxConfig, "INR");
+    if (!inrCheck.valid || !inrCheck.rate || !inrCheck.rateMicros) {
+      return {
+        valid: false,
+        quote: null,
+        code: inrCheck.code || "FX_RATE_MISSING",
+        error: inrCheck.error || "Valid configured USD/INR exchange rate is required for cross-currency settlement.",
+      };
+    }
+    const pkrCheck = validateFxRateFreshness(fxConfig, "PKR");
+    if (!pkrCheck.valid || !pkrCheck.rate || !pkrCheck.rateMicros) {
+      return {
+        valid: false,
+        quote: null,
+        code: pkrCheck.code || "FX_RATE_MISSING",
+        error: pkrCheck.error || "Valid configured USD/PKR exchange rate is required for cross-currency settlement.",
+      };
+    }
+    const inrMicros = BigInt(inrCheck.rateMicros);
+    const pkrMicros = BigInt(pkrCheck.rateMicros);
+    let settlementMinor: number;
+    if (roundingMode === "EXACT_MINOR") {
+      settlementMinor = Number((BigInt(baseAmountMinor) * pkrMicros + inrMicros / 2n) / inrMicros);
+    } else {
+      const majorUnits = (BigInt(baseAmountMinor) * pkrMicros + inrMicros * 50n) / (inrMicros * 100n);
+      settlementMinor = Number(majorUnits * 100n);
+    }
+    if (settlementMinor <= 0) {
+      return {
+        valid: false,
+        quote: null,
+        code: "FX_CONVERSION_ZERO",
+        error: "Converted PKR settlement amount must be positive.",
+      };
+    }
+    const effectiveRateMicros = Number((pkrMicros * 1_000_000n + inrMicros / 2n) / inrMicros);
+    const effectiveRate = formatMicrosToRateNumber(effectiveRateMicros) ?? (pkrCheck.rate / inrCheck.rate);
+    const baseFmt = formatMoney({ amountMinor: baseAmountMinor, currency: "INR" });
+    const settleFmt = formatMoney({ amountMinor: settlementMinor, currency: "PKR" });
+    return {
+      valid: true,
+      quote: {
+        isCrossCurrency: true,
+        baseAmountMinor,
+        baseCurrency: "INR",
+        formattedBaseAmount: baseFmt,
+        baseFormatted: baseFmt,
+        settlementAmountMinor: settlementMinor,
+        settlementCurrency: "PKR",
+        formattedSettlementAmount: settleFmt,
+        settlementFormatted: settleFmt,
+        fxRate: effectiveRate,
+        fxRateMicros: effectiveRateMicros,
+        fxRateSource: "CROSS_USD_REFERENCE",
+        fxRoundingMode: roundingMode,
+        quoteExpiresAt,
+      },
+    };
+  }
+
+  return {
+    valid: false,
+    quote: null,
+    code: "UNSUPPORTED_CURRENCY_PAIR",
+    error: `Unsupported currency pair from ${baseCurrency} to ${settlementCurrency}.`,
+  };
 }
 

@@ -9,6 +9,7 @@ import {
 import {
   getFxPricingConfig,
   updateFxPricingConfig,
+  fetchRatesFromAutoProvider,
 } from "@/lib/payments/regional";
 import {
   getSafepayConfig,
@@ -43,7 +44,7 @@ export async function GET() {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
-    const [bankConfig, bankOperational, pricingConfig, availabilityEval, siteSettings] = await Promise.all([
+    const [bankConfig, bankOperational, pricingConfig, availabilityEval, siteSettings, rateHistory] = await Promise.all([
       getBankTransferConfig(),
       isBankTransferOperational(),
       getFxPricingConfig(),
@@ -61,6 +62,10 @@ export async function GET() {
           discordInviteUrl: true,
           paymentInstructions: true,
         },
+      }),
+      prisma.fxRateHistory.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 20,
       }),
     ]);
 
@@ -82,6 +87,7 @@ export async function GET() {
       },
       bankAccounts: bankConfig.bankAccounts || [],
       pricing: pricingConfig,
+      rateHistory,
       methodAvailability: availabilityEval.catalog,
       automatedRails: {
         WALLET: {
@@ -170,35 +176,101 @@ export async function PUT(req: Request) {
 
     // Update Pricing Mode & FX config if any pricing fields were provided
     let updatedPricingConfig = await getFxPricingConfig();
+
+    let targetRatePKR =
+      body.fxRatePKR !== undefined
+        ? body.fxRatePKR === null || body.fxRatePKR === ""
+          ? null
+          : Number(body.fxRatePKR)
+        : undefined;
+
+    let targetRateINR =
+      body.fxRateINR !== undefined
+        ? body.fxRateINR === null || body.fxRateINR === ""
+          ? null
+          : Number(body.fxRateINR)
+        : undefined;
+
+    let targetProvider = body.fxProvider;
+    if (!targetProvider && (body.fxManualOverridePKR === true || body.fxManualOverrideINR === true)) {
+      targetProvider = "MANUAL_OVERRIDE";
+    }
+
+    if (body.syncRatesFromProvider === true) {
+      const syncRes = await fetchRatesFromAutoProvider(
+        body.fxAutoProviderUrl || updatedPricingConfig.fxAutoProviderUrl || undefined
+      );
+      if (syncRes.success && syncRes.pkrRate && syncRes.inrRate) {
+        const isManualOverridePKR =
+          body.fxManualOverridePKR !== undefined
+            ? Boolean(body.fxManualOverridePKR)
+            : Boolean(updatedPricingConfig.fxManualOverridePKR);
+        const isManualOverrideINR =
+          body.fxManualOverrideINR !== undefined
+            ? Boolean(body.fxManualOverrideINR)
+            : Boolean(updatedPricingConfig.fxManualOverrideINR);
+
+        if (!isManualOverridePKR) {
+          targetRatePKR = syncRes.pkrRate;
+        }
+        if (!isManualOverrideINR) {
+          targetRateINR = syncRes.inrRate;
+        }
+        targetProvider = syncRes.provider;
+      } else {
+        return NextResponse.json(
+          { error: syncRes.error || "Failed to fetch rates from auto provider." },
+          { status: 400 }
+        );
+      }
+    }
+
     if (
       body.pricingMode !== undefined ||
-      body.fxRatePKR !== undefined ||
-      body.fxRateINR !== undefined ||
-      body.fxProvider !== undefined ||
+      targetRatePKR !== undefined ||
+      targetRateINR !== undefined ||
+      targetProvider !== undefined ||
       body.fxMaxAgeMinutes !== undefined ||
-      body.fxRoundingMode !== undefined
+      body.fxRoundingMode !== undefined ||
+      body.fxAutoProviderEnabled !== undefined ||
+      body.fxAutoProviderUrl !== undefined ||
+      body.fxManualOverridePKR !== undefined ||
+      body.fxManualOverrideINR !== undefined ||
+      body.fxQuoteDurationMinutes !== undefined ||
+      body.syncRatesFromProvider === true
     ) {
       updatedPricingConfig = await updateFxPricingConfig({
         pricingMode: body.pricingMode,
-        fxRatePKR:
-          body.fxRatePKR !== undefined
-            ? body.fxRatePKR === null || body.fxRatePKR === ""
-              ? null
-              : Number(body.fxRatePKR)
-            : undefined,
-        fxRateINR:
-          body.fxRateINR !== undefined
-            ? body.fxRateINR === null || body.fxRateINR === ""
-              ? null
-              : Number(body.fxRateINR)
-            : undefined,
-        fxProvider: body.fxProvider,
+        fxRatePKR: targetRatePKR,
+        fxRateINR: targetRateINR,
+        fxProvider: targetProvider,
         fxMaxAgeMinutes:
           body.fxMaxAgeMinutes !== undefined
             ? Number(body.fxMaxAgeMinutes)
             : undefined,
         fxRoundingMode: body.fxRoundingMode,
+        fxAutoProviderEnabled:
+          typeof body.fxAutoProviderEnabled === "boolean"
+            ? body.fxAutoProviderEnabled
+            : undefined,
+        fxAutoProviderUrl:
+          typeof body.fxAutoProviderUrl === "string"
+            ? body.fxAutoProviderUrl
+            : undefined,
+        fxManualOverridePKR:
+          typeof body.fxManualOverridePKR === "boolean"
+            ? body.fxManualOverridePKR
+            : undefined,
+        fxManualOverrideINR:
+          typeof body.fxManualOverrideINR === "boolean"
+            ? body.fxManualOverrideINR
+            : undefined,
+        fxQuoteDurationMinutes:
+          body.fxQuoteDurationMinutes !== undefined
+            ? Number(body.fxQuoteDurationMinutes)
+            : undefined,
         adminId: auth.user.id,
+        reason: body.reason || (body.syncRatesFromProvider ? "Synced from automated FX rate provider" : "Updated via Admin Settings"),
       });
     }
 

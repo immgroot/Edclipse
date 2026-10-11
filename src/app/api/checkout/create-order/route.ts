@@ -55,18 +55,6 @@ export async function POST(req: Request) {
       );
     }
 
-    const explicitCurrencyRequested =
-      body.currency !== undefined && body.currency !== null && String(body.currency).trim() !== "";
-    if (explicitCurrencyRequested && !isValidCheckoutCurrency(String(body.currency))) {
-      return NextResponse.json(
-        {
-          error: `Unsupported checkout currency "${String(body.currency)}". Supported currencies are USD, PKR, INR.`,
-          code: "INVALID_CURRENCY",
-        },
-        { status: 400 }
-      );
-    }
-
     // Fetch fresh user profile with pricing region
     const userProfile = await prisma.user.findUnique({
       where: { id: user.id },
@@ -83,10 +71,38 @@ export async function POST(req: Request) {
         : headerGeo.pricingRegion;
 
     const defaultCurrency: SupportedCurrency = regionToDefaultCurrency(userRegion);
-    const selectedCurrency: SupportedCurrency = explicitCurrencyRequested
-      ? normalizeCheckoutCurrency(String(body.currency), defaultCurrency)
-      : defaultCurrency;
-    const targetPricingRegion = currencyToPricingRegion(selectedCurrency);
+
+    // Hard Security Boundary: Block client currency or region overrides
+    if (
+      body.currency !== undefined &&
+      body.currency !== null &&
+      String(body.currency).trim().toUpperCase() !== defaultCurrency
+    ) {
+      return NextResponse.json(
+        {
+          error: `Client currency override forbidden. Your catalog pricing currency is locked to ${defaultCurrency} based on your verified region (${userRegion}).`,
+          code: "CLIENT_CURRENCY_OVERRIDE_FORBIDDEN",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (
+      body.pricingRegion !== undefined &&
+      body.pricingRegion !== null &&
+      normalizePricingRegion(String(body.pricingRegion)) !== userRegion
+    ) {
+      return NextResponse.json(
+        {
+          error: `Client pricing region override forbidden. Your account pricing region is locked to ${userRegion}.`,
+          code: "CLIENT_CURRENCY_OVERRIDE_FORBIDDEN",
+        },
+        { status: 400 }
+      );
+    }
+
+    const selectedCurrency: SupportedCurrency = defaultCurrency;
+    const targetPricingRegion = userRegion;
 
     let courseId: string | undefined;
     let tierId: string | undefined;
@@ -321,9 +337,10 @@ export async function POST(req: Request) {
         (userRegion === "PK" ? "PKR" : userRegion === "IN" ? "INR" : "USD")
       ).toUpperCase();
 
-      const activeTopUpSettlementCurrency: SupportedCurrency = explicitCurrencyRequested
-        ? selectedCurrency
-        : normalizeCheckoutCurrency(effectiveWalletCurrency, defaultCurrency);
+      const activeTopUpSettlementCurrency: SupportedCurrency = normalizeCheckoutCurrency(
+        effectiveWalletCurrency,
+        defaultCurrency
+      );
 
       let minMinor = 500;
       let maxMinor = 100000;
@@ -414,7 +431,7 @@ export async function POST(req: Request) {
       );
 
       if (underReviewAttempt) {
-        if (explicitCurrencyRequested && existingSettleCurr !== activeOrderSettlementCurrency) {
+        if (existingSettleCurr !== activeOrderSettlementCurrency) {
           return NextResponse.json(
             {
               error:

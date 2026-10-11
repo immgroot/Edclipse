@@ -237,26 +237,14 @@ export async function GET(req?: Request): Promise<NextResponse> {
     const isOrderUnderReview = activeAttempt?.status === "UNDER_REVIEW";
 
     // Resolve active checkout currency:
-    // 1. If existing order is UNDER_REVIEW and no explicit currency query override was requested, lock to order's currency
-    // 2. Else if ?currency=USD|PKR|INR query param was passed, use that
-    // 3. Else if orderId was explicitly passed, use existingOrder's settlementCurrency / currency
-    // 4. Else if edclipse_currency cookie is valid, use that
-    // 5. Else default to region-aware defaultCurrency (PK -> PKR, IN -> INR, US/GLOBAL -> USD)
+    // In Payments 5.3.2, student catalog pricing is server-authoritative and locked to the user's region.
+    // Client query parameters (?currency=...) and cookies cannot switch catalog pricing currency.
     let selectedCurrency: SupportedCurrency = defaultCurrency;
-    if (currencyParam && isValidCheckoutCurrency(currencyParam)) {
-      selectedCurrency = normalizeCheckoutCurrency(currencyParam, defaultCurrency);
-    } else if (isOrderUnderReview && existingOrderRow) {
+    if (existingOrderRow) {
       selectedCurrency = normalizeCheckoutCurrency(
-        existingOrderRow.settlementCurrency || existingOrderRow.currency,
+        existingOrderRow.currency,
         defaultCurrency
       );
-    } else if (orderId && existingOrderRow) {
-      selectedCurrency = normalizeCheckoutCurrency(
-        existingOrderRow.settlementCurrency || existingOrderRow.currency,
-        defaultCurrency
-      );
-    } else if (cookieCurrency && isValidCheckoutCurrency(cookieCurrency)) {
-      selectedCurrency = normalizeCheckoutCurrency(cookieCurrency, defaultCurrency);
     }
 
     const fxConfig = await getFxPricingConfig();
@@ -437,6 +425,7 @@ export async function GET(req?: Request): Promise<NextResponse> {
       success: true,
       detectedCountry,
       detectedRegion,
+      pricingRegion: detectedRegion,
       defaultCurrency,
       selectedCurrency,
       currencyOptions,
