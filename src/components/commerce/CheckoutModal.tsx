@@ -139,6 +139,8 @@ interface CheckoutModalProps {
   onClose: () => void;
   item: CheckoutItem | null;
   userWalletBalanceMinor?: number | null;
+  selectedCurrency?: string;
+  onCurrencyChange?: (currency: "USD" | "PKR" | "INR") => void;
   onSuccess?: (result: any) => void;
   onAddFunds?: (shortfallMinor: number) => void;
 }
@@ -148,9 +150,17 @@ export function CheckoutModal({
   onClose,
   item,
   userWalletBalanceMinor,
+  selectedCurrency: initialSelectedCurrency,
+  onCurrencyChange,
   onSuccess,
   onAddFunds,
 }: CheckoutModalProps) {
+  const [activeCurrency, setActiveCurrency] = useState<"USD" | "PKR" | "INR">("USD");
+  const [currencyOptions, setCurrencyOptions] = useState<Record<string, any> | null>(null);
+  const [activePriceOption, setActivePriceOption] = useState<any>(null);
+  const [resumableOrder, setResumableOrder] = useState<any>(null);
+  const [isUnderReviewLocked, setIsUnderReviewLocked] = useState(false);
+
   const [selectedMethod, setSelectedMethod] = useState<"WALLET" | "BANK_TRANSFER" | "CARD" | "CRYPTO" | null>(null);
   const [selectedSubMethod, setSelectedSubMethod] = useState<string | null>(null);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigResponse | null>(null);
@@ -198,6 +208,18 @@ export function CheckoutModal({
   // Reset state on open
   useEffect(() => {
     if (isOpen && item) {
+      const startCurrUpper = String(initialSelectedCurrency || item.currency || "").toUpperCase();
+      const validStartCurr: "USD" | "PKR" | "INR" | undefined =
+        startCurrUpper === "PKR" || startCurrUpper === "INR" || startCurrUpper === "USD"
+          ? (startCurrUpper as "USD" | "PKR" | "INR")
+          : undefined;
+      if (validStartCurr) {
+        setActiveCurrency(validStartCurr);
+      }
+      setCurrencyOptions(null);
+      setActivePriceOption(null);
+      setResumableOrder(null);
+      setIsUnderReviewLocked(false);
       setSelectedMethod(null);
       setSelectedSubMethod(null);
       setMethodCatalog([]);
@@ -226,13 +248,17 @@ export function CheckoutModal({
       setCryptoRedirectUrl(null);
       setIsPollingCryptoStatus(false);
       setCryptoSuccess(false);
-      initializeOrder();
+      loadCheckoutConfig(validStartCurr);
     }
   }, [isOpen, item]);
 
   const handleAddFunds = () => {
     if (!item) return;
-    const shortfallMinor = Math.max(0, item.priceMinor - (userWalletBalanceMinor || 0));
+    const effectivePriceMinor =
+      activePriceOption?.available && typeof activePriceOption?.priceMinor === "number"
+        ? activePriceOption.priceMinor
+        : item.priceMinor;
+    const shortfallMinor = Math.max(0, effectivePriceMinor - (userWalletBalanceMinor || 0));
     const isCardOp = Boolean(paymentConfig?.CARD?.available);
     const isBankOp = Boolean(paymentConfig?.BANK_TRANSFER?.available);
     const isCryptoOp = Boolean(paymentConfig?.CRYPTO?.available);
@@ -244,7 +270,11 @@ export function CheckoutModal({
       sessionStorage.setItem(
         "edclipse_pending_checkout",
         JSON.stringify({
-          item,
+          item: {
+            ...item,
+            priceMinor: effectivePriceMinor,
+            currency: activeCurrency,
+          },
           shortfallMinor,
           returnUrl: currentPath,
           preferredPathway,
@@ -262,146 +292,208 @@ export function CheckoutModal({
     window.location.href = `/wallet?needed=${shortfallMinor}&plan=${encodeURIComponent(targetSlug)}&returnUrl=${encodeURIComponent(currentPath)}&pathway=${preferredPathway}`;
   };
 
-  const initializeOrder = async () => {
+  /**
+   * Payments 5.3.1 Invariant:
+   * Opening CheckoutModal or switching currencies ONLY queries read-only `/api/checkout/config`.
+   * It NEVER creates an Order or PaymentAttempt until the student explicitly selects a payment method.
+   */
+  const loadCheckoutConfig = async (currencyOverride?: "USD" | "PKR" | "INR") => {
     if (!item) return;
     try {
       setIsInitializing(true);
       setInitError("");
       setHasNoOperationalMethods(false);
 
-      // Step 1: Retrieve eligible operational methods BEFORE initiating payable orders
-      const currencyQuery = item.currency ? `&currency=${encodeURIComponent(item.currency)}` : "";
-      const amountQuery = typeof item.priceMinor === "number" ? `&amountMinor=${item.priceMinor}` : "";
-      const configRes = await fetch(
-        `/api/checkout/config?purpose=${item.purpose}${currencyQuery}${amountQuery}`,
-        { cache: "no-store" }
-      )
+      const params = new URLSearchParams();
+      params.set("purpose", item.purpose);
+      if (currencyOverride) {
+        params.set("currency", currencyOverride);
+      } else if (initialSelectedCurrency) {
+        params.set("currency", initialSelectedCurrency);
+      } else if (item.currency) {
+        params.set("currency", item.currency);
+      }
+      if (typeof item.priceMinor === "number") {
+        params.set("amountMinor", String(item.priceMinor));
+      }
+      if (item.purpose === "WALLET_TOP_UP" && item.currency) {
+        params.set("walletCurrency", item.currency);
+      }
+      if (item.courseId) params.set("courseId", item.courseId);
+      if (item.courseSlug) params.set("courseSlug", item.courseSlug);
+      if (item.tierId) params.set("tierId", item.tierId);
+      if (item.offerId) params.set("offerId", item.offerId);
+
+      const configRes = await fetch(`/api/checkout/config?${params.toString()}`, {
+        cache: "no-store",
+      })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
 
-      if (configRes?.methods) {
+      if (!configRes) {
+        setInitError("Unable to load payment methods. Please check your connection and try again.");
+        return;
+      }
+
+      if (configRes.selectedCurrency) {
+        const resolvedCurr = String(configRes.selectedCurrency).toUpperCase();
+        if (resolvedCurr === "USD" || resolvedCurr === "PKR" || resolvedCurr === "INR") {
+          setActiveCurrency(resolvedCurr);
+        }
+      }
+      if (configRes.currencyOptions) {
+        setCurrencyOptions(configRes.currencyOptions);
+      }
+      if (configRes.activePriceOption) {
+        setActivePriceOption(configRes.activePriceOption);
+      }
+      if (configRes.methods) {
         setPaymentConfig(configRes.methods);
       }
-      if (Array.isArray(configRes?.methodCatalog)) {
+      if (Array.isArray(configRes.methodCatalog)) {
         setMethodCatalog(configRes.methodCatalog);
       }
-      const configBanks = Array.isArray(configRes?.settlementBankAccounts)
+      const configBanks = Array.isArray(configRes.settlementBankAccounts)
         ? configRes.settlementBankAccounts
-        : Array.isArray(configRes?.bankAccounts)
+        : Array.isArray(configRes.bankAccounts)
         ? configRes.bankAccounts
         : [];
+      setEligibleBankAccounts(configBanks);
       if (configBanks.length > 0) {
-        setEligibleBankAccounts(configBanks);
         const defAcc =
-          configBanks.find((a: BankAccountOption) => a.isDefault) ||
-          configBanks[0];
+          configBanks.find((a: BankAccountOption) => a.isDefault) || configBanks[0];
         if (defAcc) {
           setSelectedBankAccountId(defAcc.id);
         }
+      } else {
+        setSelectedBankAccountId("");
       }
-      if (configRes?.discordSupportUrl) {
+      if (configRes.discordSupportUrl) {
         setDiscordSupportUrl(configRes.discordSupportUrl);
       }
 
-      // Check operational availability
-      const isCardOperational = Boolean(configRes?.methods?.CARD?.available);
-      const isBankOperational = Boolean(configRes?.methods?.BANK_TRANSFER?.available);
-      const isCryptoOperational = Boolean(configRes?.methods?.CRYPTO?.available);
-      const hasOperationalExternal = isCardOperational || isBankOperational || isCryptoOperational;
-      const isWalletAllowed =
-        item.purpose !== "WALLET_TOP_UP" && configRes?.methods?.WALLET?.available !== false;
-      const hasSufficientWallet =
-        typeof userWalletBalanceMinor === "number" && userWalletBalanceMinor >= item.priceMinor;
-
-      // Invariant: Do NOT create an unpaid order simply to show a no-methods-available message
-      // or merely to display the Add Funds recovery option when wallet balance is insufficient.
-      if (!hasOperationalExternal && (!isWalletAllowed || !hasSufficientWallet)) {
-        if (!isWalletAllowed) {
-          setHasNoOperationalMethods(true);
-        } else {
-          // Membership or course purchase with insufficient wallet balance and zero external rails:
-          // Surface the Wallet shortfall & Add Funds recovery view without creating an unpaid order.
-          setSelectedMethod("WALLET");
-        }
-        setIsInitializing(false);
-        return;
-      }
-
-      // Step 2: Eligible operational method(s) exist! Now initiate or resume order
-      const orderRes = await fetch("/api/checkout/create-order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          purpose: item.purpose,
-          courseId: item.courseId,
-          courseSlug: item.courseSlug,
-          tierId: item.tierId,
-          offerId: item.offerId,
-          amountMinor: item.priceMinor,
-        }),
-      });
-
-      const data = await orderRes.json();
-      if (!orderRes.ok) {
-        if (data.code === "NO_PAYMENT_METHODS_AVAILABLE") {
-          if (!isWalletAllowed) {
-            setHasNoOperationalMethods(true);
-          } else {
-            setSelectedMethod("WALLET");
+      // Check if an existing in-flight order exists for this item
+      if (configRes.existingOrder) {
+        if (configRes.existingOrder.isUnderReview) {
+          // Receipt already uploaded and under staff review: lock checkout to the review status screen
+          setIsUnderReviewLocked(true);
+          setOrder(configRes.existingOrder);
+          const lockedCurr = String(
+            configRes.existingOrder.settlementCurrency || configRes.existingOrder.currency || "USD"
+          ).toUpperCase();
+          if (lockedCurr === "USD" || lockedCurr === "PKR" || lockedCurr === "INR") {
+            setActiveCurrency(lockedCurr);
           }
-          return;
-        }
-        setInitError(data.error || "Failed to initialize checkout.");
-        return;
-      }
-
-      setOrder(data.order);
-      if (Array.isArray(data.order?.methodCatalog) && data.order.methodCatalog.length > 0) {
-        setMethodCatalog(data.order.methodCatalog);
-      }
-      const orderBanks = Array.isArray(data.order?.settlementBankAccounts)
-        ? data.order.settlementBankAccounts
-        : Array.isArray(data.order?.eligibleBankAccounts)
-        ? data.order.eligibleBankAccounts
-        : [];
-      if (orderBanks.length > 0) {
-        setEligibleBankAccounts(orderBanks);
-        const defAcc =
-          orderBanks.find((a: BankAccountOption) => a.isDefault) ||
-          orderBanks[0];
-        if (defAcc) {
-          setSelectedBankAccountId(defAcc.id);
-        }
-      }
-      if (data.order?.activeAttempt) {
-        if (data.order.activeAttempt.method === "BANK_TRANSFER") {
           setSelectedMethod("BANK_TRANSFER");
-          if (data.order.activeAttempt.subMethod) {
-            setSelectedSubMethod(data.order.activeAttempt.subMethod);
+          if (configRes.existingOrder.activeAttempt?.subMethod) {
+            setSelectedSubMethod(configRes.existingOrder.activeAttempt.subMethod);
           }
-          if (data.order.activeAttempt.bankAccountId) {
-            setSelectedBankAccountId(data.order.activeAttempt.bankAccountId);
+          if (configRes.existingOrder.activeAttempt?.bankAccountId) {
+            setSelectedBankAccountId(configRes.existingOrder.activeAttempt.bankAccountId);
           }
-          if (data.order.activeAttempt.status === "UNDER_REVIEW") {
-            setUploadSuccess(true);
+          if (configRes.existingOrder.activeAttempt?.instructions) {
+            setBankInstructions(configRes.existingOrder.activeAttempt.instructions);
           }
-        } else if (data.order.activeAttempt.method === "CARD") {
-          setSelectedMethod("CARD");
-          if (data.order.status === "FULFILLED" || data.order.status === "PAID") {
-            setCardSuccess(true);
-          }
-        } else if (data.order.activeAttempt.method === "CRYPTO") {
-          setSelectedMethod("CRYPTO");
-          if (data.order.status === "FULFILLED" || data.order.status === "PAID") {
-            setCryptoSuccess(true);
-          }
+          setUploadSuccess(true);
+        } else {
+          // Order exists in PENDING or AWAITING_PAYMENT (no receipt uploaded yet):
+          // Keep student on Payment Method Selection first so they are never trapped!
+          setIsUnderReviewLocked(false);
+          setResumableOrder(configRes.existingOrder);
         }
+      } else {
+        setIsUnderReviewLocked(false);
+        setResumableOrder(null);
       }
     } catch {
-      setInitError("Network error. Please try again.");
+      setInitError("Network error while loading checkout options. Please try again.");
     } finally {
       setIsInitializing(false);
     }
+  };
+
+  const handleCurrencySwitch = async (nextCurrency: "USD" | "PKR" | "INR") => {
+    if (isUnderReviewLocked || isSubmitting || isInitializing || nextCurrency === activeCurrency) {
+      return;
+    }
+    try {
+      if (typeof document !== "undefined") {
+        document.cookie = `edclipse_currency=${nextCurrency}; path=/; max-age=31536000; SameSite=Lax`;
+      }
+    } catch {}
+
+    setActiveCurrency(nextCurrency);
+    setSelectedMethod(null);
+    setSelectedSubMethod(null);
+    setBankInstructions(null);
+    setActiveSettlementQuote(null);
+    setOrder(null);
+    setUploadError("");
+    setCardError("");
+    setCryptoError("");
+    setWalletError("");
+    if (onCurrencyChange) {
+      onCurrencyChange(nextCurrency);
+    }
+    await loadCheckoutConfig(nextCurrency);
+  };
+
+  /**
+   * Ensures an authoritative Order exists for the currently selected currency.
+   * Called ONLY when the student explicitly initiates a payment method.
+   */
+  const ensureOrderCreated = async (): Promise<{ order: any | null; error?: string; code?: string }> => {
+    if (!item) return { order: null, error: "Missing checkout item." };
+    if (
+      order &&
+      String(order.settlementCurrency || order.currency || "").toUpperCase() === activeCurrency
+    ) {
+      return { order };
+    }
+
+    const expectedAmountMinor =
+      item.purpose === "WALLET_TOP_UP"
+        ? item.priceMinor
+        : activePriceOption?.available && typeof activePriceOption?.priceMinor === "number"
+        ? activePriceOption.priceMinor
+        : item.priceMinor;
+
+    const orderRes = await fetch("/api/checkout/create-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        purpose: item.purpose,
+        courseId: item.courseId,
+        courseSlug: item.courseSlug,
+        tierId: item.tierId,
+        offerId: item.offerId,
+        amountMinor: expectedAmountMinor,
+        currency: activeCurrency,
+      }),
+    });
+
+    const data = await orderRes.json();
+    if (!orderRes.ok) {
+      return {
+        order: null,
+        error: data.error || "Failed to initialize checkout order.",
+        code: data.code,
+      };
+    }
+
+    setOrder(data.order);
+    if (Array.isArray(data.order?.methodCatalog) && data.order.methodCatalog.length > 0) {
+      setMethodCatalog(data.order.methodCatalog);
+    }
+    const orderBanks = Array.isArray(data.order?.settlementBankAccounts)
+      ? data.order.settlementBankAccounts
+      : Array.isArray(data.order?.eligibleBankAccounts)
+      ? data.order.eligibleBankAccounts
+      : [];
+    if (orderBanks.length > 0) {
+      setEligibleBankAccounts(orderBanks);
+    }
+    return { order: data.order };
   };
 
   const handleSelectBankTransfer = async (
@@ -414,7 +506,6 @@ export function CheckoutModal({
     if (subMethodKey) {
       setSelectedSubMethod(subMethodKey);
     }
-    if (!order) return;
 
     let targetBankId =
       typeof explicitBankAccountId === "string" && explicitBankAccountId
@@ -438,11 +529,17 @@ export function CheckoutModal({
       setUploadError("");
       setQuoteExpiredRequiresRefresh(false);
 
+      const { order: activeOrder, error: orderErr } = await ensureOrderCreated();
+      if (!activeOrder) {
+        setUploadError(orderErr || "Failed to create order for bank transfer.");
+        return;
+      }
+
       const res = await fetch("/api/checkout/create-attempt", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          orderId: order.id,
+          orderId: activeOrder.id,
           method: "BANK_TRANSFER",
           bankAccountId: targetBankId,
           subMethod: subMethodKey || selectedSubMethod || undefined,
@@ -479,6 +576,7 @@ export function CheckoutModal({
       }
       if (data.attempt?.status === "UNDER_REVIEW") {
         setUploadSuccess(true);
+        setIsUnderReviewLocked(true);
       }
     } catch {
       setUploadError("Failed to initiate bank transfer details.");
@@ -491,18 +589,23 @@ export function CheckoutModal({
   const handleSelectCard = async () => {
     if (isSubmitting || isProcessingCard) return;
     setSelectedMethod("CARD");
-    if (!order) return;
 
     try {
       setIsSubmitting(true);
       setIsProcessingCard(true);
       setCardError("");
 
+      const { order: activeOrder, error: orderErr } = await ensureOrderCreated();
+      if (!activeOrder) {
+        setCardError(orderErr || "Failed to create order for card payment.");
+        return;
+      }
+
       const res = await fetch("/api/checkout/create-attempt", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          orderId: order.id,
+          orderId: activeOrder.id,
           method: "CARD",
         }),
       });
@@ -562,18 +665,23 @@ export function CheckoutModal({
   const handleSelectCrypto = async () => {
     if (isSubmitting || isProcessingCrypto) return;
     setSelectedMethod("CRYPTO");
-    if (!order) return;
 
     try {
       setIsSubmitting(true);
       setIsProcessingCrypto(true);
       setCryptoError("");
 
+      const { order: activeOrder, error: orderErr } = await ensureOrderCreated();
+      if (!activeOrder) {
+        setCryptoError(orderErr || "Failed to create order for cryptocurrency payment.");
+        return;
+      }
+
       const res = await fetch("/api/checkout/create-attempt", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          orderId: order.id,
+          orderId: activeOrder.id,
           method: "CRYPTO",
         }),
       });
@@ -631,17 +739,23 @@ export function CheckoutModal({
   };
 
   const handleWalletPayment = async () => {
-    if (!order || isSubmitting || isProcessingWallet) return;
+    if (isSubmitting || isProcessingWallet) return;
     try {
       setIsSubmitting(true);
       setIsProcessingWallet(true);
       setWalletError("");
 
+      const { order: activeOrder, error: orderErr } = await ensureOrderCreated();
+      if (!activeOrder) {
+        setWalletError(orderErr || "Failed to create order for wallet payment.");
+        return;
+      }
+
       const res = await fetch("/api/checkout/create-attempt", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          orderId: order.id,
+          orderId: activeOrder.id,
           method: "WALLET",
         }),
       });
@@ -724,14 +838,34 @@ export function CheckoutModal({
 
   if (!isOpen || !item) return null;
 
-  const currentPriceFormatted = order?.formattedPrice || item.formattedPrice || formatMoney({ amountMinor: item.priceMinor, currency: item.currency });
-  const hasSufficientWallet = typeof userWalletBalanceMinor === "number" && userWalletBalanceMinor >= (order?.amountMinor || item.priceMinor);
+  const effectivePriceMinor =
+    order?.amountMinor ??
+    (activePriceOption?.available && typeof activePriceOption?.priceMinor === "number"
+      ? activePriceOption.priceMinor
+      : item.priceMinor);
+
+  const effectiveCurrency =
+    order?.settlementCurrency ||
+    order?.currency ||
+    (activePriceOption?.available ? activePriceOption.currency : activeCurrency || item.currency || "USD");
+
+  const currentPriceFormatted =
+    order?.formattedPrice ||
+    (activePriceOption?.available && activePriceOption?.formattedPrice
+      ? activePriceOption.formattedPrice
+      : item.formattedPrice && activeCurrency === item.currency
+      ? item.formattedPrice
+      : formatMoney({ amountMinor: effectivePriceMinor, currency: effectiveCurrency }));
+
+  const hasSufficientWallet =
+    typeof userWalletBalanceMinor === "number" &&
+    userWalletBalanceMinor >= effectivePriceMinor;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Complete Your Purchase" maxWidth="max-w-xl">
       <div className="space-y-6 text-gray-100">
-        {/* Order Summary Header */}
-        <div className="rounded-xl border border-gray-800 bg-gray-900/60 p-4">
+        {/* Order Summary Header + Explicit Currency Switcher */}
+        <div className="rounded-xl border border-gray-800 bg-gray-900/60 p-4 space-y-3.5">
           <div className="flex items-start justify-between gap-4">
             <div>
               <span className="text-xs font-semibold tracking-wider text-purple-400 uppercase">
@@ -750,10 +884,88 @@ export function CheckoutModal({
               )}
             </div>
             <div className="text-right">
-              <span className="text-xs text-gray-400 block">Total Due</span>
+              <span className="text-xs text-gray-400 block">
+                Total Due ({effectiveCurrency})
+              </span>
               <span className="text-xl font-extrabold text-white">{currentPriceFormatted}</span>
             </div>
           </div>
+
+          {/* Payment Currency Switcher (USD | PKR | INR) */}
+          <div className="pt-3 border-t border-gray-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+              <span className="font-semibold text-zinc-300">Payment Currency:</span>
+              {isUnderReviewLocked && (
+                <span className="text-[10px] text-amber-400 font-mono">
+                  (Locked while receipt is under review)
+                </span>
+              )}
+            </div>
+            <div className="inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-950/90 p-1 gap-1">
+              {(["PKR", "USD", "INR"] as const).map((curr) => {
+                const isSelected = activeCurrency === curr;
+                const opt = currencyOptions?.[curr];
+                const isUnavailableFx = opt && opt.available === false;
+                return (
+                  <button
+                    key={curr}
+                    type="button"
+                    disabled={isUnderReviewLocked || isInitializing || isSubmitting}
+                    onClick={() => handleCurrencySwitch(curr)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      isSelected
+                        ? "bg-purple-600 text-white shadow-sm"
+                        : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/70"
+                    } ${
+                      isUnderReviewLocked || isInitializing || isSubmitting
+                        ? "opacity-50 cursor-not-allowed"
+                        : "cursor-pointer"
+                    }`}
+                    title={
+                      isUnavailableFx
+                        ? opt.fxError || `${curr} pricing requires FX configuration`
+                        : opt?.formattedPrice
+                        ? `Pay in ${curr} (${opt.formattedPrice})`
+                        : `Switch payment currency to ${curr}`
+                    }
+                  >
+                    <span>{curr}</span>
+                    {opt?.available && opt?.formattedPrice && item.purpose !== "WALLET_TOP_UP" && (
+                      <span
+                        className={`text-[10px] font-mono ${
+                          isSelected ? "text-purple-100" : "text-zinc-500"
+                        }`}
+                      >
+                        ({opt.formattedPrice})
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* FX / Regional Price Configuration Warning */}
+          {activePriceOption && activePriceOption.available === false && (
+            <div className="rounded-lg border border-amber-500/30 bg-amber-950/30 p-3 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <span>
+                  {activePriceOption.fxError ||
+                    `Pricing in ${activeCurrency} is temporarily unavailable because exchange rate or regional price is not configured.`}
+                </span>
+              </div>
+              {activeCurrency !== "USD" && (
+                <button
+                  type="button"
+                  onClick={() => handleCurrencySwitch("USD")}
+                  className="px-2.5 py-1 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold text-[11px] shrink-0 cursor-pointer"
+                >
+                  Switch to USD
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Initialization Error */}
@@ -806,18 +1018,20 @@ export function CheckoutModal({
                     (isBankEnabled && isBankOperational ? 1 : 0) +
                     (isCryptoEnabled && isCryptoOperational ? 1 : 0);
 
-              if (hasNoOperationalMethods || totalActiveRails === 0) {
+              if ((hasNoOperationalMethods || totalActiveRails === 0) && visibleCatalog.length === 0) {
                 return (
                   <div className="rounded-2xl border border-amber-500/30 bg-amber-950/20 p-6 text-center space-y-4">
                     <div className="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mx-auto">
                       <AlertCircle className="w-6 h-6" />
                     </div>
                     <div className="space-y-1.5">
-                      <h4 className="text-base font-bold text-white">No Automated Payment Methods Currently Available</h4>
+                      <h4 className="text-base font-bold text-white">
+                        No Payment Methods Currently Available in {activeCurrency}
+                      </h4>
                       <p className="text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
                         {item.purpose === "WALLET_TOP_UP"
-                          ? "Online payment rails are currently undergoing maintenance or awaiting configuration. You can easily fund your wallet or complete purchases through our direct Discord payment ticket support."
-                          : "Automated payment checkout is temporarily offline or undergoing maintenance. Our payment support staff is available on Discord to help you complete this order manually."}
+                          ? `Payment methods for ${activeCurrency} are currently undergoing maintenance or awaiting configuration. You can switch payment currency above or fund your wallet via a Discord payment support ticket.`
+                          : `Payment methods for ${activeCurrency} are currently unavailable or undergoing maintenance. You can switch your payment currency above (e.g. PKR or USD) or open a Discord payment ticket.`}
                       </p>
                     </div>
 
@@ -900,9 +1114,68 @@ export function CheckoutModal({
 
               return (
                 <div className="space-y-4">
+                  {/* Resumable In-Flight Bank Transfer Notice (Non-trapping) */}
+                  {resumableOrder?.activeAttempt?.method === "BANK_TRANSFER" &&
+                    resumableOrder.activeAttempt.instructions && (
+                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                        <div className="space-y-0.5">
+                          <div className="font-semibold text-emerald-300 flex items-center gap-1.5">
+                            <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
+                            <span>
+                              Pending Bank Transfer Reference:{" "}
+                              <strong className="font-mono">{resumableOrder.orderNumber}</strong>
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-zinc-400">
+                            Already transferred funds? Resume to upload your payment receipt, or select any method below.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOrder(resumableOrder);
+                            const resCurr = String(
+                              resumableOrder.settlementCurrency || resumableOrder.currency || activeCurrency
+                            ).toUpperCase();
+                            if (resCurr === "USD" || resCurr === "PKR" || resCurr === "INR") {
+                              setActiveCurrency(resCurr);
+                            }
+                            setSelectedMethod("BANK_TRANSFER");
+                            if (resumableOrder.activeAttempt.subMethod) {
+                              setSelectedSubMethod(resumableOrder.activeAttempt.subMethod);
+                            }
+                            if (resumableOrder.activeAttempt.bankAccountId) {
+                              setSelectedBankAccountId(resumableOrder.activeAttempt.bankAccountId);
+                            }
+                            setBankInstructions(resumableOrder.activeAttempt.instructions);
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shrink-0 transition-all cursor-pointer"
+                        >
+                          Resume &amp; Upload Receipt
+                        </button>
+                      </div>
+                    )}
+
+                  {/* Notice when visible methods exist (e.g. Coming Soon in INR) but 0 are currently selectable */}
+                  {totalActiveRails === 0 && (
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3.5 space-y-2 text-xs">
+                      <div className="flex items-start gap-2 text-amber-200">
+                        <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-semibold">
+                            No automated or bank transfer methods are currently active for {activeCurrency}
+                          </p>
+                          <p className="text-[11px] text-zinc-400 mt-0.5">
+                            You can switch your payment currency using the selector above (for example, to PKR or USD) or open a Discord payment support ticket.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-                      Select Payment Method
+                      Select Payment Method ({activeCurrency})
                     </label>
                     <span className="text-[11px] text-zinc-500 font-medium">
                       {totalActiveRails} {totalActiveRails === 1 ? "method" : "methods"} available
@@ -939,7 +1212,7 @@ export function CheckoutModal({
                                   {!m.isSelectable
                                     ? m.publicMessage
                                     : typeof userWalletBalanceMinor === "number"
-                                    ? `Available Balance: ${formatMoney({ amountMinor: userWalletBalanceMinor, currency: item.currency })}`
+                                    ? `Available Balance: ${formatMoney({ amountMinor: userWalletBalanceMinor, currency: effectiveCurrency })}`
                                     : m.description}
                                 </span>
                               </button>
@@ -960,10 +1233,10 @@ export function CheckoutModal({
                               <button
                                 key={m.key}
                                 type="button"
-                                disabled={!m.isSelectable}
+                                disabled={!m.isSelectable || (activePriceOption && activePriceOption.available === false)}
                                 onClick={() => handleSelectBankTransfer(undefined, m.key)}
                                 className={`flex flex-col items-start p-3.5 rounded-xl border transition-all text-left group ${
-                                  !m.isSelectable
+                                  !m.isSelectable || (activePriceOption && activePriceOption.available === false)
                                     ? "border-gray-800/50 bg-gray-900/20 opacity-60 cursor-not-allowed"
                                     : "border-gray-800 bg-gray-900/40 hover:bg-gray-800/60 hover:border-emerald-500/50 cursor-pointer"
                                 }`}
@@ -1077,7 +1350,7 @@ export function CheckoutModal({
                           </div>
                           <span className="text-xs text-gray-400 mt-1">
                             {typeof userWalletBalanceMinor === "number"
-                              ? `Balance: ${formatMoney({ amountMinor: userWalletBalanceMinor, currency: item.currency })}`
+                              ? `Balance: ${formatMoney({ amountMinor: userWalletBalanceMinor, currency: effectiveCurrency })}`
                               : "Instant checkout from balance"}
                           </span>
                         </button>
@@ -1187,16 +1460,18 @@ export function CheckoutModal({
                             Wallet Shortfall:{" "}
                             <strong className="font-mono font-bold">
                               {formatMoney({
-                                amountMinor: Math.max(0, item.priceMinor - (userWalletBalanceMinor || 0)),
-                                currency: item.currency,
+                                amountMinor: Math.max(0, effectivePriceMinor - (userWalletBalanceMinor || 0)),
+                                currency: effectiveCurrency,
                               })}
                             </strong>
                           </span>
                         </div>
                         <p className="text-[11px] text-zinc-400">
                           Fund your wallet via{" "}
-                          {isCardOperational || isBankOperational || isCryptoOperational
-                            ? "online top-up or manual Discord ticket"
+                          {isCardOperational || isCryptoOperational
+                            ? "online gateway, bank transfer, or manual Discord ticket"
+                            : isBankOperational
+                            ? "bank transfer or manual Discord ticket"
                             : "our manual Discord funding workflow"}{" "}
                           and return right here to complete your order.
                         </p>
@@ -1209,8 +1484,8 @@ export function CheckoutModal({
                         <PlusCircle className="w-3.5 h-3.5" />
                         <span>
                           Add Funds ({formatMoney({
-                            amountMinor: Math.max(0, item.priceMinor - (userWalletBalanceMinor || 0)),
-                            currency: item.currency,
+                            amountMinor: Math.max(0, effectivePriceMinor - (userWalletBalanceMinor || 0)),
+                            currency: effectiveCurrency,
                           })})
                         </span>
                       </button>
@@ -1258,7 +1533,7 @@ export function CheckoutModal({
                   <div className="flex justify-between">
                     <span className="text-gray-400">Current Balance:</span>
                     <span className="font-semibold text-white">
-                      {formatMoney({ amountMinor: userWalletBalanceMinor ?? 0, currency: item.currency })}
+                      {formatMoney({ amountMinor: userWalletBalanceMinor ?? 0, currency: effectiveCurrency })}
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -1270,8 +1545,8 @@ export function CheckoutModal({
                       <span>Remaining Balance after Payment:</span>
                       <span className="font-semibold text-emerald-400">
                         {formatMoney({
-                          amountMinor: userWalletBalanceMinor - item.priceMinor,
-                          currency: item.currency,
+                          amountMinor: userWalletBalanceMinor - effectivePriceMinor,
+                          currency: effectiveCurrency,
                         })}
                       </span>
                     </div>
@@ -1321,8 +1596,8 @@ export function CheckoutModal({
                         Remaining amount required:{" "}
                         <strong className="text-amber-300 font-mono font-bold">
                           {formatMoney({
-                            amountMinor: Math.max(0, item.priceMinor - (userWalletBalanceMinor || 0)),
-                            currency: item.currency,
+                            amountMinor: Math.max(0, effectivePriceMinor - (userWalletBalanceMinor || 0)),
+                            currency: effectiveCurrency,
                           })}
                         </strong>
                       </p>
@@ -1337,8 +1612,8 @@ export function CheckoutModal({
                         <PlusCircle className="w-4 h-4" />
                         <span>
                           Add Funds ({formatMoney({
-                            amountMinor: Math.max(0, item.priceMinor - (userWalletBalanceMinor || 0)),
-                            currency: item.currency,
+                            amountMinor: Math.max(0, effectivePriceMinor - (userWalletBalanceMinor || 0)),
+                            currency: effectiveCurrency,
                           })}) & Complete Order
                         </span>
                       </button>
@@ -1351,8 +1626,8 @@ export function CheckoutModal({
                         if (!hasOtherMethods) {
                           return (
                             <div className="rounded-lg border border-zinc-800/80 bg-zinc-900/50 p-2.5 text-[11px] text-zinc-400 leading-relaxed">
-                              Automated external payment gateways are currently offline. Clicking{" "}
-                              <strong className="text-zinc-200">Add Funds</strong> opens the wallet&apos;s manual Discord funding workflow while saving this purchase so you can return and confirm once credited.
+                              External payment methods for {activeCurrency} are currently offline. Clicking{" "}
+                              <strong className="text-zinc-200">Add Funds</strong> opens the wallet funding page while saving this purchase so you can return and confirm once credited.
                             </div>
                           );
                         }
@@ -1387,16 +1662,18 @@ export function CheckoutModal({
                       <Building2 className="w-4 h-4" />
                       <span>Direct Bank & Local Transfer Instructions</span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedMethod(null);
-                        setSelectedSubMethod(null);
-                      }}
-                      className="text-xs text-gray-400 hover:text-gray-200 underline cursor-pointer"
-                    >
-                      Change Method
-                    </button>
+                    {!isUnderReviewLocked && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedMethod(null);
+                          setSelectedSubMethod(null);
+                        }}
+                        className="text-xs text-gray-400 hover:text-gray-200 underline cursor-pointer"
+                      >
+                        Change Method
+                      </button>
+                    )}
                   </div>
 
                   {/* Cross-Currency Settlement Quote Banner (e.g. USD Order -> PKR Bank Account) */}

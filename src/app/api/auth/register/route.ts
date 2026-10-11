@@ -93,6 +93,7 @@ export async function POST(req: Request) {
         referredByCode: referrerUser ? referrerUser.referralCode : null,
         pricingRegion,
         detectedRegistrationCountry: detectedCountry,
+        walletCurrency: pricingRegion === "PK" ? "PKR" : pricingRegion === "IN" ? "INR" : "USD",
       },
     });
 

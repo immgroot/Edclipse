@@ -109,6 +109,7 @@ export default function SubscribePage() {
   const [tiers, setTiers] = useState<MembershipTierOption[]>([]);
   const [walletBalanceMinor, setWalletBalanceMinor] = useState<number>(0);
   const [walletCurrency, setWalletCurrency] = useState<string | null>(null);
+  const [selectedCurrency, setSelectedCurrency] = useState<"USD" | "PKR" | "INR">("USD");
   const [siteSettings, setSiteSettings] = useState<SiteSettingsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [comparisonMatrix, setComparisonMatrix] = useState<{
@@ -142,11 +143,14 @@ export default function SubscribePage() {
     shortfallMinor?: number;
   } | null>(null);
 
-  const loadData = async () => {
+  const loadData = async (currencyOverride?: "USD" | "PKR" | "INR") => {
     try {
+      const tiersUrl = currencyOverride
+        ? `/api/membership/tiers?currency=${encodeURIComponent(currencyOverride)}`
+        : "/api/membership/tiers";
       const [meRes, tiersRes, walletRes, settingsRes, compRes] = await Promise.all([
         fetch("/api/auth/me", { cache: "no-store" }),
-        fetch("/api/membership/tiers", { cache: "no-store" }),
+        fetch(tiersUrl, { cache: "no-store" }),
         fetch("/api/wallet", { cache: "no-store" }),
         fetch("/api/settings/public", { cache: "no-store" }),
         fetch("/api/membership-comparison", { cache: "no-store" }).catch(() => null),
@@ -162,6 +166,12 @@ export default function SubscribePage() {
         const tiersJson = await tiersRes.json();
         loadedTiers = tiersJson.tiers || [];
         setTiers(loadedTiers);
+        const resolvedCurr = String(
+          tiersJson.selectedCurrency || tiersJson.defaultCurrency || loadedTiers[0]?.currency || "USD"
+        ).toUpperCase();
+        if (resolvedCurr === "USD" || resolvedCurr === "PKR" || resolvedCurr === "INR") {
+          setSelectedCurrency(resolvedCurr);
+        }
       }
 
       let currentBal = 0;
@@ -213,6 +223,16 @@ export default function SubscribePage() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleCurrencyChange = async (nextCurrency: "USD" | "PKR" | "INR") => {
+    setSelectedCurrency(nextCurrency);
+    try {
+      if (typeof document !== "undefined") {
+        document.cookie = `edclipse_currency=${nextCurrency}; path=/; max-age=31536000; SameSite=Lax`;
+      }
+    } catch {}
+    await loadData(nextCurrency);
   };
 
   useEffect(() => {
@@ -586,11 +606,32 @@ export default function SubscribePage() {
 
         {/* Dynamic Membership Tiers Grid */}
         <div className="space-y-6">
-          <div className="text-center sm:text-left pb-2 border-b border-zinc-800">
-            <h2 className="text-2xl font-bold text-white">Select Your Membership Plan</h2>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Choose the access tier that matches your learning pace. Plans never auto-renew.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-zinc-800">
+            <div className="text-center sm:text-left">
+              <h2 className="text-2xl font-bold text-white">Select Your Membership Plan</h2>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Choose the access tier that matches your learning pace. Plans never auto-renew.
+              </p>
+            </div>
+            <div className="flex items-center justify-center sm:justify-end gap-2">
+              <span className="text-xs font-medium text-zinc-400">Display &amp; Checkout Currency:</span>
+              <div className="inline-flex items-center rounded-xl border border-zinc-800 bg-zinc-900/90 p-1 gap-1">
+                {(["PKR", "USD", "INR"] as const).map((curr) => (
+                  <button
+                    key={curr}
+                    type="button"
+                    onClick={() => handleCurrencyChange(curr)}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      selectedCurrency === curr
+                        ? "bg-violet-600 text-white shadow-sm"
+                        : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+                    }`}
+                  >
+                    {curr}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {isLoading ? (
@@ -1112,10 +1153,14 @@ export default function SubscribePage() {
               }
             : null
         }
+        selectedCurrency={selectedCurrency}
+        onCurrencyChange={(nextCurr) => {
+          handleCurrencyChange(nextCurr);
+        }}
         userWalletBalanceMinor={walletBalanceMinor}
         onSuccess={() => {
           setCheckoutTier(null);
-          loadData();
+          loadData(selectedCurrency);
           emitPlatformStateSync("MEMBERSHIP_MUTATED");
         }}
       />

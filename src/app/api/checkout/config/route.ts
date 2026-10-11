@@ -1,27 +1,48 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { isBankTransferOperational } from "@/lib/payments/bank-config";
+import { getSession } from "@/lib/auth-server";
+import { detectPricingRegionFromHeaders } from "@/lib/geoip";
 import { getSafepayConfig } from "@/lib/payments/safepay-config";
 import { getNowPaymentsConfig } from "@/lib/payments/nowpayments-config";
 import {
   classifyBankAccountSubMethod,
   evaluatePaymentMethodsCatalog,
 } from "@/lib/payments/availability";
+import {
+  formatMoney,
+  getFxPricingConfig,
+  isValidCheckoutCurrency,
+  normalizeCheckoutCurrency,
+  normalizePricingRegion,
+  regionToDefaultCurrency,
+  resolveAllCurrencyPricesForItem,
+  SupportedCurrency,
+} from "@/lib/payments/regional";
 
 export const dynamic = "force-dynamic";
+
+function extractCookieValue(cookieHeader: string | null | undefined, name: string): string | null {
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === name) {
+      return decodeURIComponent(v.join("=").trim());
+    }
+  }
+  return null;
+}
 
 /**
  * GET /api/checkout/config
  *
  * Publicly safe checkout configuration endpoint for student UI (CheckoutModal & Wallet Top-Up).
- * Uses the unified Payments 5.3 Payment Method Availability & Multi-Currency Settlement Engine:
- * - Evaluates all catalog methods (Wallet, Card, Crypto, PKR Bank, JazzCash, Easypaisa, SadaPay,
- *   USD Bank, INR Bank/UPI, Telegram Stars XTR, Discord Ticket).
- * - Filters out HIDDEN methods while returning COMING_SOON, UNDER_MAINTENANCE, and
- *   CURRENTLY_UNAVAILABLE methods with their public explanations and maintenance windows.
- * - Provides server-validated FX settlement quotes when a USD-priced order is paid via
- *   configured PKR/INR local transfer methods.
- * - Never exposes secret keys, API tokens, or disabled/archived bank details.
+ * Uses the unified Payments 5.3.1 Region-Aware Payment Method Availability & Multi-Currency Engine:
+ * - Resolves authoritative default currency from server-trusted region (PK -> PKR, IN -> INR, US/GLOBAL -> USD).
+ * - Supports explicit user currency selection (`?currency=USD|PKR|INR`) while enforcing strict
+ *   currency-matched bank transfer accounts (never offering PKR bank transfer on a USD checkout).
+ * - Returns multi-currency price options (`currencyOptions.USD`, `currencyOptions.PKR`, `currencyOptions.INR`)
+ *   and read-only in-flight `existingOrder` state without creating any orders or attempts.
  */
 export async function GET(): Promise<NextResponse>;
 export async function GET(req: Request): Promise<NextResponse>;
@@ -34,50 +55,72 @@ export async function GET(req?: Request): Promise<NextResponse> {
       | "SUBSCRIPTION_PURCHASE"
       | "WALLET_TOP_UP";
     const currencyParam = searchParams.get("currency")?.trim().toUpperCase() || undefined;
-    let baseCurrency = currencyParam || "USD";
     const amountMinorParam = Number(searchParams.get("amountMinor") || 0);
     const courseId = searchParams.get("courseId") || undefined;
     const tierId = searchParams.get("tierId") || undefined;
     const offerId = searchParams.get("offerId") || undefined;
     const orderId = searchParams.get("orderId") || undefined;
 
-    let manualPricePKRMinor: number | null = null;
-    let manualPriceINRMinor: number | null = null;
-    let resolvedAmountMinor = amountMinorParam > 0 ? Math.round(amountMinorParam) : 1000;
+    const session = await getSession().catch(() => null);
+    const headerGeo = detectPricingRegionFromHeaders(req || new Headers());
 
-    if (orderId) {
-      const existingOrder = await prisma.order
-        .findFirst({
-          where: { OR: [{ id: orderId }, { orderNumber: orderId }] },
+    let userProfile: {
+      pricingRegion: string | null;
+      walletCurrency: string | null;
+      walletBalanceMinor: number;
+      detectedRegistrationCountry: string | null;
+    } | null = null;
+
+    if (session?.userId) {
+      userProfile = await prisma.user
+        .findUnique({
+          where: { id: session.userId },
           select: {
-            amountMinor: true,
-            currency: true,
-            course: { select: { priceMinor: true, pricePKRMinor: true, priceINRMinor: true } },
-            tier: { select: { priceMinor: true, pricePKRMinor: true, priceINRMinor: true } },
+            pricingRegion: true,
+            walletCurrency: true,
+            walletBalanceMinor: true,
+            detectedRegistrationCountry: true,
           },
         })
         .catch(() => null);
-      if (existingOrder) {
-        if (!amountMinorParam && existingOrder.amountMinor > 0) {
-          resolvedAmountMinor = existingOrder.amountMinor;
-        }
-        if (!currencyParam && existingOrder.currency) {
-          baseCurrency = existingOrder.currency.toUpperCase();
-        }
-        manualPricePKRMinor =
-          existingOrder.course?.pricePKRMinor ?? existingOrder.tier?.pricePKRMinor ?? null;
-        manualPriceINRMinor =
-          existingOrder.course?.priceINRMinor ?? existingOrder.tier?.priceINRMinor ?? null;
-      }
-    } else if (courseId) {
+    }
+
+    const detectedRegion =
+      userProfile?.pricingRegion && userProfile.pricingRegion !== "GLOBAL"
+        ? normalizePricingRegion(userProfile.pricingRegion)
+        : userProfile?.detectedRegistrationCountry === "PK"
+        ? "PK"
+        : userProfile?.detectedRegistrationCountry === "IN"
+        ? "IN"
+        : headerGeo.pricingRegion;
+
+    const detectedCountry =
+      headerGeo.detectedCountry ||
+      userProfile?.detectedRegistrationCountry ||
+      (detectedRegion === "PK" ? "PK" : detectedRegion === "IN" ? "IN" : "US");
+
+    const defaultCurrency: SupportedCurrency = regionToDefaultCurrency(detectedRegion);
+
+    let manualPricePKRMinor: number | null = null;
+    let manualPriceINRMinor: number | null = null;
+    let resolvedAmountMinor = amountMinorParam > 0 ? Math.round(amountMinorParam) : 1000;
+    let itemBaseCurrency = "USD";
+    let resolvedCourseId: string | null = null;
+    let resolvedTierId: string | null = null;
+    let resolvedOfferId: string | null = null;
+
+    // Resolve product details if courseId, tierId, or offerId was passed
+    if (courseId) {
       const course = await prisma.course
         .findFirst({
           where: { OR: [{ id: courseId }, { slug: courseId }] },
-          select: { priceMinor: true, pricePKRMinor: true, priceINRMinor: true },
+          select: { id: true, priceMinor: true, currency: true, pricePKRMinor: true, priceINRMinor: true },
         })
         .catch(() => null);
       if (course) {
-        if (!amountMinorParam && course.priceMinor > 0) resolvedAmountMinor = course.priceMinor;
+        resolvedCourseId = course.id;
+        if (course.priceMinor > 0) resolvedAmountMinor = course.priceMinor;
+        itemBaseCurrency = (course.currency || "USD").toUpperCase();
         manualPricePKRMinor = course.pricePKRMinor ?? null;
         manualPriceINRMinor = course.priceINRMinor ?? null;
       }
@@ -85,24 +128,191 @@ export async function GET(req?: Request): Promise<NextResponse> {
       const tier = await prisma.membershipTier
         .findFirst({
           where: { OR: [{ id: tierId }, { slug: tierId }] },
-          select: { priceMinor: true, pricePKRMinor: true, priceINRMinor: true },
+          select: { id: true, priceMinor: true, currency: true, pricePKRMinor: true, priceINRMinor: true },
         })
         .catch(() => null);
       if (tier) {
-        if (!amountMinorParam && tier.priceMinor > 0) resolvedAmountMinor = tier.priceMinor;
+        resolvedTierId = tier.id;
+        if (tier.priceMinor > 0) resolvedAmountMinor = tier.priceMinor;
+        itemBaseCurrency = (tier.currency || "USD").toUpperCase();
         manualPricePKRMinor = tier.pricePKRMinor ?? null;
         manualPriceINRMinor = tier.priceINRMinor ?? null;
       }
+    } else if (offerId) {
+      const offer = await prisma.offer
+        .findUnique({
+          where: { id: offerId },
+          select: { id: true, priceMinor: true, currency: true },
+        })
+        .catch(() => null);
+      if (offer) {
+        resolvedOfferId = offer.id;
+        if (offer.priceMinor > 0) resolvedAmountMinor = offer.priceMinor;
+        itemBaseCurrency = (offer.currency || "USD").toUpperCase();
+      }
+    } else if (purpose === "WALLET_TOP_UP") {
+      const walletCurrParam = searchParams.get("walletCurrency")?.trim().toUpperCase();
+      if (walletCurrParam && isValidCheckoutCurrency(walletCurrParam)) {
+        itemBaseCurrency = walletCurrParam;
+      } else if (userProfile?.walletCurrency) {
+        itemBaseCurrency = userProfile.walletCurrency.toUpperCase();
+      } else if (currencyParam && isValidCheckoutCurrency(currencyParam)) {
+        itemBaseCurrency = currencyParam;
+      } else {
+        itemBaseCurrency = defaultCurrency;
+      }
     }
+
+    // Read-only lookup for any existing active order (NEVER creates an order on GET!)
+    let existingOrderRow: any = null;
+    const now = new Date();
+    if (orderId) {
+      existingOrderRow = await prisma.order
+        .findFirst({
+          where: {
+            OR: [{ id: orderId }, { orderNumber: orderId }],
+            ...(session?.userId ? { userId: session.userId } : {}),
+          },
+          include: {
+            course: { select: { id: true, priceMinor: true, pricePKRMinor: true, priceINRMinor: true } },
+            tier: { select: { id: true, priceMinor: true, pricePKRMinor: true, priceINRMinor: true } },
+            paymentAttempts: {
+              orderBy: { attemptNumber: "desc" },
+              take: 1,
+            },
+          },
+        })
+        .catch(() => null);
+    } else if (
+      session?.userId &&
+      (resolvedCourseId || resolvedTierId || resolvedOfferId || purpose === "WALLET_TOP_UP")
+    ) {
+      existingOrderRow = await prisma.order
+        .findFirst({
+          where: {
+            userId: session.userId,
+            purpose,
+            ...(purpose !== "WALLET_TOP_UP"
+              ? {
+                  courseId: resolvedCourseId,
+                  tierId: resolvedTierId,
+                  offerId: resolvedOfferId,
+                }
+              : {}),
+            status: { in: ["PENDING", "PROCESSING"] },
+            expiresAt: { gt: now },
+          },
+          include: {
+            course: { select: { id: true, priceMinor: true, pricePKRMinor: true, priceINRMinor: true } },
+            tier: { select: { id: true, priceMinor: true, pricePKRMinor: true, priceINRMinor: true } },
+            paymentAttempts: {
+              orderBy: { attemptNumber: "desc" },
+              take: 1,
+            },
+          },
+          orderBy: { createdAt: "desc" },
+        })
+        .catch(() => null);
+    }
+
+    if (existingOrderRow && orderId) {
+      if (!amountMinorParam && existingOrderRow.amountMinor > 0) {
+        resolvedAmountMinor =
+          existingOrderRow.course?.priceMinor ??
+          existingOrderRow.tier?.priceMinor ??
+          existingOrderRow.amountMinor;
+      }
+      if (manualPricePKRMinor === null) {
+        manualPricePKRMinor =
+          existingOrderRow.course?.pricePKRMinor ?? existingOrderRow.tier?.pricePKRMinor ?? null;
+      }
+      if (manualPriceINRMinor === null) {
+        manualPriceINRMinor =
+          existingOrderRow.course?.priceINRMinor ?? existingOrderRow.tier?.priceINRMinor ?? null;
+      }
+    }
+
+    const cookieCurrency = extractCookieValue(req?.headers?.get("cookie"), "edclipse_currency");
+    const activeAttempt = existingOrderRow?.paymentAttempts?.[0] || null;
+    const isOrderUnderReview = activeAttempt?.status === "UNDER_REVIEW";
+
+    // Resolve active checkout currency:
+    // 1. If existing order is UNDER_REVIEW and no explicit currency query override was requested, lock to order's currency
+    // 2. Else if ?currency=USD|PKR|INR query param was passed, use that
+    // 3. Else if orderId was explicitly passed, use existingOrder's settlementCurrency / currency
+    // 4. Else if edclipse_currency cookie is valid, use that
+    // 5. Else default to region-aware defaultCurrency (PK -> PKR, IN -> INR, US/GLOBAL -> USD)
+    let selectedCurrency: SupportedCurrency = defaultCurrency;
+    if (currencyParam && isValidCheckoutCurrency(currencyParam)) {
+      selectedCurrency = normalizeCheckoutCurrency(currencyParam, defaultCurrency);
+    } else if (isOrderUnderReview && existingOrderRow) {
+      selectedCurrency = normalizeCheckoutCurrency(
+        existingOrderRow.settlementCurrency || existingOrderRow.currency,
+        defaultCurrency
+      );
+    } else if (orderId && existingOrderRow) {
+      selectedCurrency = normalizeCheckoutCurrency(
+        existingOrderRow.settlementCurrency || existingOrderRow.currency,
+        defaultCurrency
+      );
+    } else if (cookieCurrency && isValidCheckoutCurrency(cookieCurrency)) {
+      selectedCurrency = normalizeCheckoutCurrency(cookieCurrency, defaultCurrency);
+    }
+
+    const fxConfig = await getFxPricingConfig();
+    const currencyOptions = resolveAllCurrencyPricesForItem({
+      basePriceMinor: resolvedAmountMinor,
+      baseCurrency: itemBaseCurrency,
+      pricePKRMinor: manualPricePKRMinor,
+      priceINRMinor: manualPriceINRMinor,
+      fxConfig,
+    });
+
+    const isManualRegionalOrder =
+      existingOrderRow &&
+      (String(existingOrderRow.fxRateSource || "").startsWith("MANUAL_") ||
+        String(existingOrderRow.fxRateSource || "").endsWith("_OVERRIDE")) &&
+      (manualPricePKRMinor !== null || manualPriceINRMinor !== null);
+
+    const hasTargetProductOrWalletCurrency = Boolean(
+      amountMinorParam > 0 ||
+        resolvedCourseId ||
+        resolvedTierId ||
+        resolvedOfferId ||
+        existingOrderRow ||
+        (purpose === "WALLET_TOP_UP" && (searchParams.get("walletCurrency") || userProfile?.walletCurrency))
+    );
+
+    const evalBaseCurrency = !hasTargetProductOrWalletCurrency
+      ? selectedCurrency
+      : orderId &&
+        existingOrderRow &&
+        existingOrderRow.currency?.toUpperCase() === selectedCurrency &&
+        !isManualRegionalOrder
+      ? selectedCurrency
+      : itemBaseCurrency;
+    const evalBaseAmountMinor =
+      orderId &&
+      existingOrderRow &&
+      existingOrderRow.currency?.toUpperCase() === selectedCurrency &&
+      !isManualRegionalOrder
+        ? existingOrderRow.amountMinor
+        : resolvedAmountMinor;
+
+    const effectiveUserWalletCurrency =
+      userProfile?.walletCurrency ||
+      (detectedRegion === "PK" ? "PKR" : detectedRegion === "IN" ? "INR" : "USD");
 
     const [evalRes, siteSettings] = await Promise.all([
       evaluatePaymentMethodsCatalog({
         purpose,
-        baseCurrency,
-        baseAmountMinor: resolvedAmountMinor,
+        baseCurrency: evalBaseCurrency,
+        selectedCurrency,
+        userWalletCurrency: session?.userId ? effectiveUserWalletCurrency : undefined,
+        baseAmountMinor: evalBaseAmountMinor,
         manualPricePKRMinor,
         manualPriceINRMinor,
-        productId: courseId || tierId || offerId || null,
+        productId: resolvedCourseId || resolvedTierId || resolvedOfferId || courseId || tierId || offerId || null,
       }),
       prisma.siteSetting.findUnique({
         where: { id: "default" },
@@ -116,7 +326,10 @@ export async function GET(req?: Request): Promise<NextResponse> {
     const safepayConfig = getSafepayConfig();
     const nowpaymentsConfig = getNowPaymentsConfig();
 
-    const walletEntry = evalRes.catalog.find((m) => m.methodKey === "WALLET_USD")!;
+    const walletEntry =
+      evalRes.catalog.find((m) => m.method === "WALLET" && m.currency === selectedCurrency) ||
+      evalRes.catalog.find((m) => m.methodKey === "WALLET_USD") ||
+      evalRes.catalog.find((m) => m.method === "WALLET")!;
     const cardEntry = evalRes.catalog.find((m) => m.methodKey === "CARD_SAFEPAY")!;
     const cryptoEntry = evalRes.catalog.find((m) => m.methodKey === "CRYPTO_NOWPAYMENTS")!;
     const tgEntry = evalRes.catalog.find((m) => m.methodKey === "TELEGRAM_STARS_XTR")!;
@@ -147,24 +360,9 @@ export async function GET(req?: Request): Promise<NextResponse> {
       settlementQuote: acc.settlementQuote || null,
     });
 
-    const sanitizedDirectBankAccounts = evalRes.directBankAccounts
-      .filter((acc) => {
-        const subKey = classifyBankAccountSubMethod(acc);
-        const subEntry = evalRes.catalog.find((m) => m.methodKey === subKey);
-        return subEntry ? subEntry.available : true;
-      })
-      .map(sanitizeBankOption);
-
     const sanitizedSettlementBankAccounts = evalRes.settlementBankAccounts.map(sanitizeBankOption);
-
-    // Primary bankAccounts list: prefer direct currency-matched accounts if present;
-    // otherwise for USD orders, expose eligible cross-currency settlement accounts (e.g. PKR)
-    const primaryBankAccounts =
-      sanitizedDirectBankAccounts.length > 0
-        ? sanitizedDirectBankAccounts
-        : baseCurrency === "USD"
-        ? sanitizedSettlementBankAccounts
-        : [];
+    // Strict currency match: primaryBankAccounts only contains bank accounts matching selectedCurrency
+    const primaryBankAccounts = sanitizedSettlementBankAccounts;
 
     const isBankOp = sanitizedSettlementBankAccounts.length > 0;
 
@@ -184,8 +382,66 @@ export async function GET(req?: Request): Promise<NextResponse> {
       siteSettings?.paymentTicketInstructions ||
       "Open a payment support ticket on our official Discord server to complete your top-up or purchase manually with staff assistance.";
 
+    let existingOrderPayload: any = null;
+    if (existingOrderRow) {
+      let parsedInstructions: any = null;
+      if (activeAttempt?.bankAccountSnapshot) {
+        try {
+          parsedInstructions = JSON.parse(activeAttempt.bankAccountSnapshot);
+        } catch {}
+      }
+      const orderSettleCurr = (
+        existingOrderRow.settlementCurrency ||
+        existingOrderRow.currency ||
+        "USD"
+      ).toUpperCase();
+      const orderSettleMinor =
+        existingOrderRow.settlementAmountMinor ?? existingOrderRow.amountMinor;
+
+      existingOrderPayload = {
+        id: existingOrderRow.id,
+        orderNumber: existingOrderRow.orderNumber,
+        purpose: existingOrderRow.purpose,
+        status: existingOrderRow.status,
+        amountMinor: existingOrderRow.amountMinor,
+        currency: existingOrderRow.currency,
+        settlementAmountMinor: orderSettleMinor,
+        settlementCurrency: orderSettleCurr,
+        formattedPrice: formatMoney({
+          amountMinor: orderSettleMinor,
+          currency: orderSettleCurr,
+        }),
+        productTitle: existingOrderRow.productTitleSnapshot,
+        expiresAt: existingOrderRow.expiresAt,
+        isUnderReview: isOrderUnderReview,
+        activeAttempt: activeAttempt
+          ? {
+              id: activeAttempt.id,
+              attemptNumber: activeAttempt.attemptNumber,
+              method: activeAttempt.method,
+              subMethod: activeAttempt.subMethod,
+              status: activeAttempt.status,
+              bankAccountId: activeAttempt.bankAccountId,
+              settlementAmountMinor:
+                activeAttempt.settlementAmountMinor ?? existingOrderRow.amountMinor,
+              settlementCurrency:
+                activeAttempt.settlementCurrency ?? existingOrderRow.currency,
+              receiptUrl: activeAttempt.receiptUrl,
+              instructions: parsedInstructions,
+            }
+          : null,
+      };
+    }
+
     return NextResponse.json({
       success: true,
+      detectedCountry,
+      detectedRegion,
+      defaultCurrency,
+      selectedCurrency,
+      currencyOptions,
+      activePriceOption: currencyOptions[selectedCurrency],
+      existingOrder: existingOrderPayload,
       methods: {
         WALLET: {
           id: "WALLET",
@@ -256,6 +512,7 @@ export async function GET(req?: Request): Promise<NextResponse> {
       fullMethodCatalog: evalRes.catalog,
       availableMethods,
       bankAccounts: primaryBankAccounts,
+      primaryBankAccounts,
       settlementBankAccounts: sanitizedSettlementBankAccounts,
       pricingMode: evalRes.fxConfig.pricingMode,
       fxConfig: {
@@ -286,3 +543,4 @@ export async function GET(req?: Request): Promise<NextResponse> {
     );
   }
 }
+

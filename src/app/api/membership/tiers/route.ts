@@ -1,25 +1,74 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth-server";
-import { isPlatformStaffRole } from "@/lib/types";
-import { resolveItemPriceForRegion, getFxPricingConfig } from "@/lib/payments/regional";
+import { detectPricingRegionFromHeaders } from "@/lib/geoip";
+import {
+  currencyToPricingRegion,
+  getFxPricingConfig,
+  isValidCheckoutCurrency,
+  normalizeCheckoutCurrency,
+  normalizePricingRegion,
+  regionToDefaultCurrency,
+  resolveAllCurrencyPricesForItem,
+  resolveItemPriceForRegion,
+  SupportedCurrency,
+} from "@/lib/payments/regional";
 import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+function extractCookieValue(cookieHeader: string | null | undefined, name: string): string | null {
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === name) {
+      return decodeURIComponent(v.join("=").trim());
+    }
+  }
+  return null;
+}
+
+export async function GET(): Promise<NextResponse>;
+export async function GET(req: Request): Promise<NextResponse>;
+export async function GET(req?: Request): Promise<NextResponse> {
   try {
-    const session = await getSession();
-    let pricingRegion: string | null = null;
+    const urlObj = req?.url ? new URL(req.url) : new URL("http://localhost/api/membership/tiers");
+    const currencyParam = urlObj.searchParams.get("currency")?.trim().toUpperCase() || undefined;
+    const cookieCurrency = extractCookieValue(req?.headers?.get("cookie"), "edclipse_currency");
+
+    const session = await getSession().catch(() => null);
+    const headerGeo = detectPricingRegionFromHeaders(req || new Headers());
+    let userPricingRegion: string | null = null;
+    let userRegCountry: string | null = null;
     if (session?.userId) {
       const u = await prisma.user.findUnique({
         where: { id: session.userId },
-        select: { pricingRegion: true },
+        select: { pricingRegion: true, detectedRegistrationCountry: true },
       });
-      pricingRegion = u?.pricingRegion || null;
+      userPricingRegion = u?.pricingRegion || null;
+      userRegCountry = u?.detectedRegistrationCountry || null;
     }
 
-    await getFxPricingConfig();
+    const detectedRegion =
+      userPricingRegion && userPricingRegion !== "GLOBAL"
+        ? normalizePricingRegion(userPricingRegion)
+        : userRegCountry === "PK"
+        ? "PK"
+        : userRegCountry === "IN"
+        ? "IN"
+        : headerGeo.pricingRegion;
+    const defaultCurrency: SupportedCurrency = regionToDefaultCurrency(detectedRegion);
+
+    let selectedCurrency: SupportedCurrency = defaultCurrency;
+    if (currencyParam && isValidCheckoutCurrency(currencyParam)) {
+      selectedCurrency = normalizeCheckoutCurrency(currencyParam, defaultCurrency);
+    } else if (cookieCurrency && isValidCheckoutCurrency(cookieCurrency)) {
+      selectedCurrency = normalizeCheckoutCurrency(cookieCurrency, defaultCurrency);
+    }
+
+    const targetPricingRegion = currencyToPricingRegion(selectedCurrency);
+    const fxConfig = await getFxPricingConfig();
 
     const tiers = await prisma.membershipTier.findMany({
       where: { isActive: true },
@@ -35,26 +84,43 @@ export async function GET() {
       }
 
       const priceResolution = resolveItemPriceForRegion({
-        pricingRegion,
+        pricingRegion: targetPricingRegion,
         basePriceMinor: tier.priceMinor,
         baseCurrency: tier.currency,
         pricePKRMinor: tier.pricePKRMinor,
         priceINRMinor: tier.priceINRMinor,
+        fxConfig,
+      });
+
+      const currencyOptions = resolveAllCurrencyPricesForItem({
+        basePriceMinor: tier.priceMinor,
+        baseCurrency: tier.currency,
+        pricePKRMinor: tier.pricePKRMinor,
+        priceINRMinor: tier.priceINRMinor,
+        fxConfig,
       });
 
       return {
         ...tier,
         benefits,
+        basePriceMinor: tier.priceMinor,
+        baseCurrency: tier.currency || "USD",
         priceMinor: priceResolution.effectivePriceMinor,
         currency: priceResolution.effectiveCurrency,
+        effectivePriceMinor: priceResolution.effectivePriceMinor,
+        effectiveCurrency: priceResolution.effectiveCurrency,
         formattedPrice: priceResolution.formattedPrice,
         isRegionalOverride: priceResolution.isRegionalOverride,
         pricingRegion: priceResolution.region,
+        currencyOptions,
       };
     });
 
     return NextResponse.json({
       success: true,
+      detectedRegion,
+      defaultCurrency,
+      selectedCurrency,
       tiers: parsedTiers,
     });
   } catch (err) {

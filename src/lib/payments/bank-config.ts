@@ -44,6 +44,11 @@ export interface BankAccountRecord {
   createdAt?: Date;
   updatedAt?: Date;
   referencedAttemptsCount: number;
+  activeAttemptsCount?: number;
+  completedAttemptsCount?: number;
+  cancelledOrExpiredAttemptsCount?: number;
+  deleteRestrictionReason?: string | null;
+  isReceivingLivePayments?: boolean;
   canDelete: boolean;
   isLegacyFallback?: boolean;
 }
@@ -202,16 +207,52 @@ async function acquireCurrencyDefaultLock(tx: any, currency: SupportedBankCurren
   }
 }
 
-function formatBankAccountRecord(row: any, referencedCount?: number): BankAccountRecord {
+function formatBankAccountRecord(
+  row: any,
+  referencedCount?: number,
+  bankTransferEnabled?: boolean
+): BankAccountRecord {
   const accountNumber = row.accountNumber || null;
   const iban = row.iban || null;
+  const attemptsList: Array<{ status?: string }> = Array.isArray(row.paymentAttempts)
+    ? row.paymentAttempts
+    : [];
+
+  let activeAttemptsCount = 0;
+  let completedAttemptsCount = 0;
+  let cancelledOrExpiredAttemptsCount = 0;
+
+  for (const att of attemptsList) {
+    const st = (att?.status || "").toUpperCase();
+    if (st === "PAID" || st === "OVERPAID") {
+      completedAttemptsCount++;
+    } else if (
+      st === "PENDING" ||
+      st === "AWAITING_PAYMENT" ||
+      st === "PROCESSING" ||
+      st === "UNDER_REVIEW"
+    ) {
+      activeAttemptsCount++;
+    } else {
+      cancelledOrExpiredAttemptsCount++;
+    }
+  }
+
   const refCount =
     typeof referencedCount === "number"
       ? referencedCount
       : typeof row._count?.paymentAttempts === "number"
       ? row._count.paymentAttempts
-      : 0;
+      : attemptsList.length;
+
   const isDefault = Boolean(row.isDefault) && !Boolean(row.isArchived);
+  const isEnabled = Boolean(row.isEnabled) && !Boolean(row.isArchived);
+  const currencyVerified = Boolean(row.currencyVerified);
+
+  const deleteRestrictionReason =
+    refCount > 0
+      ? `Referenced by ${refCount} historical payment attempt(s) (${activeAttemptsCount} active/review, ${completedAttemptsCount} completed, ${cancelledOrExpiredAttemptsCount} cancelled/expired). Permanent deletion is blocked to preserve financial audit records; use Archive instead.`
+      : null;
 
   return {
     id: row.id,
@@ -228,8 +269,8 @@ function formatBankAccountRecord(row: any, referencedCount?: number): BankAccoun
     localMethod: row.localMethod || null,
     currency: (row.currency?.toUpperCase() as SupportedBankCurrency) || "PKR",
     instructions: row.instructions || null,
-    currencyVerified: Boolean(row.currencyVerified),
-    isEnabled: Boolean(row.isEnabled) && !Boolean(row.isArchived),
+    currencyVerified,
+    isEnabled,
     isDefault,
     isDefaultForCurrency: isDefault,
     isArchived: Boolean(row.isArchived),
@@ -239,6 +280,15 @@ function formatBankAccountRecord(row: any, referencedCount?: number): BankAccoun
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     referencedAttemptsCount: refCount,
+    activeAttemptsCount,
+    completedAttemptsCount,
+    cancelledOrExpiredAttemptsCount,
+    deleteRestrictionReason,
+    isReceivingLivePayments:
+      (bankTransferEnabled ?? true) &&
+      isEnabled &&
+      currencyVerified &&
+      hasValidDestinationIdentifier(row),
     canDelete: refCount === 0,
   };
 }
@@ -257,6 +307,16 @@ export async function listBankAccounts(
 ): Promise<BankAccountRecord[]> {
   if (!dbClient.bankAccount) {
     return [];
+  }
+
+  let bankTransferEnabled = false;
+  try {
+    if (dbClient.siteSetting) {
+      const s = await dbClient.siteSetting.findUnique({ where: { id: "default" } });
+      bankTransferEnabled = Boolean(s?.bankTransferEnabled);
+    }
+  } catch {
+    // Ignore
   }
 
   const where: any = {};
@@ -289,6 +349,9 @@ export async function listBankAccounts(
       _count: {
         select: { paymentAttempts: true },
       },
+      paymentAttempts: {
+        select: { status: true },
+      },
     },
     orderBy: [
       { isArchived: "asc" },
@@ -299,7 +362,7 @@ export async function listBankAccounts(
     ],
   });
 
-  return rows.map((r: any) => formatBankAccountRecord(r));
+  return rows.map((r: any) => formatBankAccountRecord(r, undefined, bankTransferEnabled));
 }
 
 /**
@@ -703,6 +766,7 @@ export async function updateBankAccount(
       },
       include: {
         _count: { select: { paymentAttempts: true } },
+        paymentAttempts: { select: { status: true } },
       },
     });
 

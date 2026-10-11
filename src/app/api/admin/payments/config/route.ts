@@ -51,6 +51,7 @@ export async function GET() {
         purpose: "COURSE_PURCHASE",
         baseCurrency: "USD",
         baseAmountMinor: 2000,
+        includeAllCurrencies: true,
       }),
       prisma.siteSetting.findUnique({
         where: { id: "default" },

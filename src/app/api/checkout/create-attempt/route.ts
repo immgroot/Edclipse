@@ -24,6 +24,8 @@ function mapAvailabilityStatusToErrorCode(status: string, readinessCode?: string
   if (status === "COMING_SOON") return "METHOD_COMING_SOON";
   if (status === "UNDER_MAINTENANCE") return "METHOD_UNDER_MAINTENANCE";
   if (status === "HIDDEN") return "METHOD_HIDDEN";
+  if (readinessCode === "CURRENCY_MISMATCH") return "CURRENCY_MISMATCH";
+  if (readinessCode === "WALLET_CURRENCY_MISMATCH") return "WALLET_CURRENCY_MISMATCH";
   if (
     readinessCode &&
     (readinessCode.startsWith("FX_") || readinessCode === "CROSS_CURRENCY_UNSUPPORTED_BASE")
@@ -39,7 +41,7 @@ function mapAvailabilityStatusToErrorCode(status: string, readinessCode?: string
  * Initiates a PaymentAttempt on an existing pending Order for the student's chosen payment method:
  * - "WALLET": Instant internal atomic wallet debit + fulfillment
  * - "BANK_TRANSFER": Generates official bank instructions for the selected (or default)
- *   eligible bank account (including cross-currency USD->PKR settlement when applicable),
+ *   eligible bank account matching the order's checkout/settlement currency,
  *   snapshots the bank account + FX quote immutably, and transitions attempt to AWAITING_PAYMENT
  * - "CARD": Creates a Safepay checkout session and returns redirectUrl
  * - "CRYPTO": Creates a NOWPayments invoice and returns redirectUrl
@@ -140,12 +142,29 @@ export async function POST(req: Request) {
       order.course?.pricePKRMinor ?? order.tier?.pricePKRMinor ?? null;
     const manualPriceINRMinor =
       order.course?.priceINRMinor ?? order.tier?.priceINRMinor ?? null;
+    const activeSettlementCurrency = (
+      order.settlementCurrency || order.currency
+    ).toUpperCase();
 
-    // Evaluate Payment 5.3 method availability catalog for this order
+    const isManualRegionalOrder =
+      (String(order.fxRateSource || "").startsWith("MANUAL_") ||
+        String(order.fxRateSource || "").endsWith("_OVERRIDE")) &&
+      Boolean(order.course?.priceMinor || order.tier?.priceMinor);
+    const evalBaseCurrency = isManualRegionalOrder ? "USD" : order.currency;
+    const evalBaseAmountMinor = isManualRegionalOrder
+      ? order.course?.priceMinor ?? order.tier?.priceMinor ?? order.amountMinor
+      : order.amountMinor;
+
+    const walletInfo = await getUserWalletBalance(user.id);
+    const userWalletCurrency = (walletInfo.currency || "USD").toUpperCase();
+
+    // Evaluate Payment 5.3.1 method availability catalog for this order's settlement currency
     const catalogEval = await evaluatePaymentMethodsCatalog({
       purpose: order.purpose as any,
-      baseCurrency: order.currency,
-      baseAmountMinor: order.amountMinor,
+      baseCurrency: evalBaseCurrency,
+      selectedCurrency: activeSettlementCurrency,
+      userWalletCurrency,
+      baseAmountMinor: evalBaseAmountMinor,
       manualPricePKRMinor,
       manualPriceINRMinor,
       productId: order.courseId || order.tierId || order.offerId || null,
@@ -188,8 +207,12 @@ export async function POST(req: Request) {
         );
       }
 
-      const walletCatalogEntry = catalogEval.catalog.find((m) => m.key === "WALLET_USD");
-      if (walletCatalogEntry && walletCatalogEntry.effectiveStatus !== "AVAILABLE") {
+      const walletCatalogEntry =
+        catalogEval.catalog.find((m) => m.method === "WALLET" && m.currency === order.currency.toUpperCase()) ||
+        catalogEval.catalog.find((m) => m.key === `WALLET_${order.currency.toUpperCase()}`) ||
+        catalogEval.catalog.find((m) => m.method === "WALLET");
+
+      if (walletCatalogEntry && (!walletCatalogEntry.available || walletCatalogEntry.effectiveStatus !== "AVAILABLE")) {
         return NextResponse.json(
           {
             error: walletCatalogEntry.publicMessage || "Edclipse Wallet is currently unavailable.",
@@ -203,7 +226,15 @@ export async function POST(req: Request) {
         );
       }
 
-      const walletInfo = await getUserWalletBalance(user.id);
+      if (order.currency.toUpperCase() !== userWalletCurrency) {
+        return NextResponse.json(
+          {
+            error: `Cannot pay for a ${order.currency} order using ${userWalletCurrency} wallet balance.`,
+            code: "WALLET_CURRENCY_MISMATCH",
+          },
+          { status: 400 }
+        );
+      }
       if (walletInfo.walletBalanceMinor < order.amountMinor) {
         return NextResponse.json(
           {
@@ -243,7 +274,7 @@ export async function POST(req: Request) {
           {
             orderId: order.id,
             method: "WALLET",
-            subMethod: "WALLET_USD",
+            subMethod: walletCatalogEntry?.subMethod || `WALLET_${order.currency.toUpperCase()}`,
             provider: "EDCLIPSE_WALLET",
             amountMinor: order.amountMinor,
             currency: order.currency,
@@ -284,9 +315,15 @@ export async function POST(req: Request) {
         return { alreadyFulfilled: false, attempt, result };
       });
 
+      if ((fulfillment.result as any)?.subscriptionPeriodId) {
+        const { syncUserMembership } = await import("@/lib/subscription-resolver");
+        await syncUserMembership(user.id).catch(() => {});
+      }
+
       return NextResponse.json({
         success: true,
         status: "FULFILLED",
+        orderStatus: "FULFILLED",
         attemptId: fulfillment.attempt?.id,
         fulfillment: fulfillment.result,
       });
@@ -338,6 +375,8 @@ export async function POST(req: Request) {
             status: underReviewAttempt.status,
             subMethod: underReviewAttempt.subMethod,
             bankAccountId: underReviewAttempt.bankAccountId,
+            amountMinor: underReviewAttempt.amountMinor,
+            currency: underReviewAttempt.currency,
             settlementAmountMinor: underReviewAttempt.settlementAmountMinor,
             settlementCurrency: underReviewAttempt.settlementCurrency,
             receiptUrl: underReviewAttempt.receiptUrl,
@@ -346,7 +385,7 @@ export async function POST(req: Request) {
         });
       }
 
-      // 2. Enforce global Bank Transfer kill-switch
+      // 2. Enforce global bank-transfer master kill switch
       if (!catalogEval.bankConfig.bankTransferEnabled) {
         return NextResponse.json(
           {
@@ -360,36 +399,14 @@ export async function POST(req: Request) {
       // 3. Strictly validate subMethod & bankAccountId
       let resolvedBankAccountId = bankAccountId || null;
 
-      if (subMethod) {
-        if (!isValidBankTransferSubMethod(subMethod)) {
-          return NextResponse.json(
-            {
-              error: `Invalid bank transfer subMethod "${String(subMethod)}".`,
-              code: "INVALID_SUB_METHOD",
-            },
-            { status: 400 }
-          );
-        }
-
-        const subMethodEntry = catalogEval.catalog.find((m) => m.key === subMethod);
-        if (!subMethodEntry || !subMethodEntry.available || subMethodEntry.effectiveStatus !== "AVAILABLE") {
-          return NextResponse.json(
-            {
-              error:
-                subMethodEntry?.publicMessage ||
-                subMethodEntry?.readinessReason ||
-                `${subMethodEntry?.label || subMethod} is not currently available.`,
-              code: subMethodEntry
-                ? mapAvailabilityStatusToErrorCode(
-                    subMethodEntry.effectiveStatus,
-                    subMethodEntry.readinessCode
-                  )
-                : "INVALID_SUB_METHOD",
-              availabilityStatus: subMethodEntry?.effectiveStatus || "CURRENTLY_UNAVAILABLE",
-            },
-            { status: 400 }
-          );
-        }
+      if (subMethod && !isValidBankTransferSubMethod(subMethod)) {
+        return NextResponse.json(
+          {
+            error: `Invalid bank transfer subMethod "${String(subMethod)}".`,
+            code: "INVALID_SUB_METHOD",
+          },
+          { status: 400 }
+        );
       }
 
       if (bankAccountId && bankAccountId !== "legacy-default") {
@@ -423,21 +440,18 @@ export async function POST(req: Request) {
           );
         }
 
+        if (rawBankAcc.currency.toUpperCase() !== activeSettlementCurrency) {
+          return NextResponse.json(
+            {
+              error: `Selected bank account is denominated in ${rawBankAcc.currency}, which does not match checkout currency ${activeSettlementCurrency}.`,
+              code: "INVALID_BANK_ACCOUNT_SELECTION",
+            },
+            { status: 400 }
+          );
+        }
+
         const accSubEntry = catalogEval.catalog.find((m) => m.key === accSubMethod);
         if (accSubEntry && (!accSubEntry.available || accSubEntry.effectiveStatus !== "AVAILABLE")) {
-          if (
-            order.currency.toUpperCase() !== "USD" &&
-            rawBankAcc.currency.toUpperCase() !== order.currency.toUpperCase()
-          ) {
-            return NextResponse.json(
-              {
-                error: `Selected bank account is denominated in ${rawBankAcc.currency}, which does not match order currency ${order.currency}.`,
-                code: "INVALID_BANK_ACCOUNT_SELECTION",
-              },
-              { status: 400 }
-            );
-          }
-
           return NextResponse.json(
             {
               error:
@@ -449,6 +463,28 @@ export async function POST(req: Request) {
                 accSubEntry.readinessCode
               ),
               availabilityStatus: accSubEntry.effectiveStatus,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
+      if (subMethod) {
+        const subMethodEntry = catalogEval.catalog.find((m) => m.key === subMethod);
+        if (!subMethodEntry || !subMethodEntry.available || subMethodEntry.effectiveStatus !== "AVAILABLE") {
+          return NextResponse.json(
+            {
+              error:
+                subMethodEntry?.publicMessage ||
+                subMethodEntry?.readinessReason ||
+                `${subMethodEntry?.label || subMethod} is not currently available.`,
+              code: subMethodEntry
+                ? mapAvailabilityStatusToErrorCode(
+                    subMethodEntry.effectiveStatus,
+                    subMethodEntry.readinessCode
+                  )
+                : "INVALID_SUB_METHOD",
+              availabilityStatus: subMethodEntry?.effectiveStatus || "CURRENTLY_UNAVAILABLE",
             },
             { status: 400 }
           );
@@ -577,6 +613,8 @@ export async function POST(req: Request) {
               status: activeBankAttempt.status,
               subMethod: activeBankAttempt.subMethod,
               bankAccountId: activeBankAttempt.bankAccountId,
+              amountMinor: activeBankAttempt.amountMinor,
+              currency: activeBankAttempt.currency,
               settlementAmountMinor: lockedSettleMinor,
               settlementCurrency: lockedSettleCurr,
               settlementQuote: lockedQuote,
@@ -637,6 +675,7 @@ export async function POST(req: Request) {
         metadata: {
           manualPricePKRMinor,
           manualPriceINRMinor,
+          selectedCurrency: activeSettlementCurrency,
           subMethod: subMethod || null,
           bankAccountId: resolvedBankAccountId,
         },
@@ -755,6 +794,8 @@ export async function POST(req: Request) {
           status: attempt.status,
           subMethod: attempt.subMethod,
           bankAccountId: attempt.bankAccountId,
+          amountMinor: attempt.amountMinor,
+          currency: attempt.currency,
           settlementAmountMinor: attempt.settlementAmountMinor,
           settlementCurrency: attempt.settlementCurrency,
           settlementQuote,

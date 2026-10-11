@@ -2366,6 +2366,13 @@ export default function AdminPaymentsPage() {
                       const isRevealed = Boolean(revealedBankAccountIds[acct.id]);
                       const isBeingEdited = isBankAccountEditorOpen && editingBankAccount?.id === acct.id;
                       const refCount = typeof acct.referencedAttemptsCount === "number" ? acct.referencedAttemptsCount : 0;
+                      const activeRefs = typeof acct.activeAttemptsCount === "number" ? acct.activeAttemptsCount : 0;
+                      const completedRefs = typeof acct.completedAttemptsCount === "number" ? acct.completedAttemptsCount : 0;
+                      const cancelledRefs = typeof acct.cancelledOrExpiredAttemptsCount === "number" ? acct.cancelledOrExpiredAttemptsCount : 0;
+                      const isReceivingLive = Boolean(
+                        acct.isReceivingLivePayments ??
+                          (bankEnabled && acct.isEnabled && !acct.isArchived && acct.currencyVerified)
+                      );
                       const canDeleteAccount = refCount === 0;
                       const isConfirmingDelete = confirmDeleteBankAccountId === acct.id;
                       const isBusy = busyBankAccountId === acct.id;
@@ -2422,6 +2429,15 @@ export default function AdminPaymentsPage() {
                                     }`}
                                   >
                                     {acct.currencyVerified ? `Verified ${acct.currency}` : "Unverified Currency"}
+                                  </span>
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[9px] font-semibold border ${
+                                      isReceivingLive
+                                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35"
+                                        : "bg-zinc-900 text-zinc-400 border-zinc-800"
+                                    }`}
+                                  >
+                                    {isReceivingLive ? "Actively Receiving Payments" : "Not Receiving"}
                                   </span>
                                   {isBeingEdited && (
                                     <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-amber-500/20 text-amber-200 border border-amber-500/40">
@@ -2501,27 +2517,35 @@ export default function AdminPaymentsPage() {
                             </div>
 
                             {/* Custom Instructions & Payment Reference Protection Metadata */}
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-zinc-400">
-                              <div className="truncate max-w-md">
-                                {acct.instructions ? (
-                                  <span title={acct.instructions} className="text-zinc-400 italic">
-                                    &ldquo;{acct.instructions}&rdquo;
-                                  </span>
-                                ) : (
-                                  <span className="text-zinc-500">Uses global checkout instructions</span>
-                                )}
+                            <div className="space-y-2 text-[11px] text-zinc-400">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div className="truncate max-w-md">
+                                  {acct.instructions ? (
+                                    <span title={acct.instructions} className="text-zinc-400 italic">
+                                      &ldquo;{acct.instructions}&rdquo;
+                                    </span>
+                                  ) : (
+                                    <span className="text-zinc-500">Uses global checkout instructions</span>
+                                  )}
+                                </div>
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-mono shrink-0 border ${
+                                    refCount > 0
+                                      ? "bg-purple-500/10 text-purple-300 border-purple-500/25"
+                                      : "bg-zinc-900 text-zinc-400 border-zinc-800"
+                                  }`}
+                                >
+                                  {refCount > 0
+                                    ? `Referenced by ${refCount} payment(s) (${activeRefs} active/review, ${completedRefs} completed, ${cancelledRefs} cancelled/expired)`
+                                    : "0 payment references • Deletable"}
+                                </span>
                               </div>
-                              <span
-                                className={`px-2 py-0.5 rounded text-[10px] font-mono shrink-0 border ${
-                                  refCount > 0
-                                    ? "bg-purple-500/10 text-purple-300 border-purple-500/25"
-                                    : "bg-zinc-900 text-zinc-400 border-zinc-800"
-                                }`}
-                              >
-                                {refCount > 0
-                                  ? `Referenced by ${refCount} payment(s) • Snapshot protected`
-                                  : "0 payment references • Deletable"}
-                              </span>
+                              {refCount > 0 && (
+                                <div className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800/80 text-[10px] text-zinc-400 leading-relaxed">
+                                  {acct.deleteRestrictionReason ||
+                                    "Permanent Delete is disabled because historical payment attempt records reference this account's snapshot. Use Archive to retire this account from student checkout while preserving audit history (archived accounts can be Restored into Disabled state at any time)."}
+                                </div>
+                              )}
                             </div>
                           </div>
 

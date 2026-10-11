@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { resolveUserSubscription } from "@/lib/subscription-resolver";
 import { isPlatformStaffRole } from "@/lib/types";
-import { resolveItemPriceForRegion, formatMoney } from "@/lib/payments/regional";
+import { resolveItemPriceForRegion, formatMoney, currencyToPricingRegion, getFxPricingConfig, normalizePricingRegion } from "@/lib/payments/regional";
 
 export type CanonicalAccessSource =
   | "FREE"
@@ -160,7 +160,8 @@ export interface ResolvedCourseAccess {
 export async function resolveCourseAccess(
   userId: string | null | undefined,
   courseId: string,
-  userRole?: string | null
+  userRole?: string | null,
+  selectedCurrency?: string | null
 ): Promise<ResolvedCourseAccess> {
   const now = new Date();
 
@@ -292,10 +293,21 @@ export async function resolveCourseAccess(
         trialCourseLimitSnapshot: true,
         status: true,
         pricingRegion: true,
+        detectedRegistrationCountry: true,
       },
     });
-    userPricingRegion = userRecord?.pricingRegion || "GLOBAL";
+    if (userRecord?.pricingRegion && userRecord.pricingRegion !== "GLOBAL") {
+      userPricingRegion = userRecord.pricingRegion;
+    } else if (userRecord?.detectedRegistrationCountry) {
+      userPricingRegion = normalizePricingRegion(userRecord.detectedRegistrationCountry);
+    }
   }
+
+  if (selectedCurrency) {
+    userPricingRegion = currencyToPricingRegion(selectedCurrency);
+  }
+
+  const fxConfig = await getFxPricingConfig();
 
   const regionalPrice = resolveItemPriceForRegion({
     pricingRegion: userPricingRegion,
@@ -303,6 +315,7 @@ export async function resolveCourseAccess(
     baseCurrency: course.currency || "USD",
     pricePKRMinor: (course as any).pricePKRMinor,
     priceINRMinor: (course as any).priceINRMinor,
+    fxConfig,
   });
 
   // Calculate promotional sale price if applicable
@@ -422,6 +435,7 @@ export async function resolveCourseAccess(
         baseCurrency: t.currency || "USD",
         pricePKRMinor: (t as any).pricePKRMinor,
         priceINRMinor: (t as any).priceINRMinor,
+        fxConfig,
       });
 
       const canUnlock =
