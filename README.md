@@ -153,3 +153,35 @@ node prisma/seed.js
 - **Zero Client-Side Passcode Leaks**: Passcodes are compared strictly server-side inside `src/lib/auth.ts`. Passcode hashes or secrets are never bundled into client JavaScript.
 - **Uniform Error Messages**: Incorrect passcodes return a generic `"Incorrect passcode."` response without disclosing whether student or admin was attempted.
 - **Route & API Guardrails**: Next.js edge middleware (`src/middleware.ts`) and server-side checks guard `/admin` and `/api/admin/*`. Students attempting to access admin routes or APIs are blocked immediately.
+
+---
+
+## 💳 Commercial & Payments Architecture (Payments 5.3.2)
+
+Edclipse incorporates an enterprise-grade commercial billing and settlement architecture:
+
+### 1. Server-Authoritative Regional Pricing & Region Locking
+- **Zero Client Tampering**: Catalog prices and currency denominations are determined exclusively by the student's registered pricing region:
+  - **Pakistan (`PK`)**: Locked to **PKR** (Core: Rs 400.00, Plus: Rs 699.00, Elite: Rs 1,499.00).
+  - **India (`IN`)**: Locked to **INR** (Admin-defined exact minor units, e.g. ₹499.00; never fabricated).
+  - **Global (`GLOBAL`)**: Locked to **USD** (Core: $2.49, Plus: $3.99, Elite: $7.49).
+- **Header Trust Boundary**: Regional detection uses a strict network boundary (Cloudflare verified IP ranges and origin secrets). Direct client header spoofing fails closed to `GLOBAL` (USD).
+- **Currency Switcher Removal**: Client currency selectors are disabled across all buyer surfaces. Orders rejecting client overrides with `400 CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`.
+
+### 2. Cross-Currency Bank Settlement Engine
+- **Decoupled Settlement**: Students may pay using any verified institutional receiving bank account (USD, PKR, INR).
+- **Zero Discount Substitution**: The engine converts the student's locked catalog amount via server-authoritative fixed-point exchange rates. It **never** substitutes the destination country's discounted catalog price:
+  - *Example*: A Global Elite ($7.49 USD) student paying via a Pakistani bank account pays **Rs 2,086.00**, not the local Pakistan tier price of Rs 1,499.00.
+  - *Example*: A Pakistani Plus (Rs 699.00 PKR) student paying via a USD bank account pays **$2.51 USD**, not the global tier price of $3.99.
+- **Integer Micro Math**: All FX calculations use 64-bit integer micros (`1 USD = fxRateMicros / 1,000,000`) with half-up rounding, eliminating floating-point drift.
+
+### 3. Payment Quote Lifecycle & Immutability
+- **TTL Enforced**: Settlement quotes include a configurable time-to-live (`quoteExpiresAt`).
+- **Fail-Closed Receipts**: Attempts past quote expiration are blocked upon receipt upload with `409 FX_QUOTE_EXPIRED` until refreshed via `refreshQuote: true`.
+- **Under-Review Lock**: Once a receipt is submitted (`UNDER_REVIEW`), the attempt and its locked amounts are completely immutable.
+
+### 4. Admin FX Management & Audit History
+- **Dual-Mode Engine**: Operates in Manual Mode (default) or Automated Provider Mode (`open.er-api.com`).
+- **Manual Overrides**: Per-pair overrides (`fxManualOverridePKR`, `fxManualOverrideINR`) take immediate precedence.
+- **Audit Logging**: Every rate change writes to `FxRateHistory` with actor, rate, micros, source, and audit rationale.
+- **Freshness Validation**: Missing or stale exchange rates fail closed (`FX_RATE_MISSING`, `FX_RATE_STALE`).
