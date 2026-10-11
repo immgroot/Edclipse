@@ -368,6 +368,20 @@ export function isCloudflareIp(ip?: string | null): boolean {
 }
 
 /**
+ * Checks whether an IP address is a private, loopback, or local link address.
+ * Public internet addresses (e.g. 203.0.113.195) return false.
+ */
+export function isPrivateOrLoopbackIp(ip?: string | null): boolean {
+  if (!ip) return true; // in local testing or node fetch where socket IP header is omitted
+  const trimmed = ip.trim();
+  if (trimmed === "127.0.0.1" || trimmed === "::1" || trimmed === "localhost") return true;
+  if (trimmed.startsWith("10.") || trimmed.startsWith("192.168.")) return true;
+  if (/^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(trimmed)) return true;
+  if (trimmed.startsWith("fc00:") || trimmed.startsWith("fe80:")) return true;
+  return false;
+}
+
+/**
  * Returns the verified client IP address.
  * If incoming request passed the authenticated proxy trust boundary,
  * trusts CF-Connecting-IP. Otherwise, strictly uses socket remote IP (X-Real-IP).
@@ -404,9 +418,12 @@ export function getVerifiedClientIp(
 
   const cfRay = getHeader("cf-ray");
   const isDirectIpCloudflare = rawClientIp ? isCloudflareIp(rawClientIp) : false;
+  const isPublicNonCloudflareIp = Boolean(
+    rawClientIp && !isPrivateOrLoopbackIp(rawClientIp) && !isDirectIpCloudflare
+  );
 
   let isProxyTrusted = false;
-  if (trustCfEnv) {
+  if (trustCfEnv && !isPublicNonCloudflareIp) {
     if (configuredSecret) {
       if (requestSecret && constantTimeSecretMatch(requestSecret, configuredSecret)) {
         isProxyTrusted = true;
@@ -473,6 +490,9 @@ export function detectPricingRegionFromHeaders(
 
   const rawClientIp = getTrustedClientIp(headersOrReq);
   const isDirectIpCloudflare = rawClientIp ? isCloudflareIp(rawClientIp) : false;
+  const isPublicNonCloudflareIp = Boolean(
+    rawClientIp && !isPrivateOrLoopbackIp(rawClientIp) && !isDirectIpCloudflare
+  );
 
   // Evaluate proxy trust boundary
   const trustCfEnv = process.env.TRUST_CLOUDFLARE_GEO_HEADERS === "true";
@@ -496,7 +516,9 @@ export function detectPricingRegionFromHeaders(
 
   let isProxyTrusted = false;
 
-  if (trustCfEnv && rawProxyCountry) {
+  // Security invariant: If connecting IP is an untrusted public internet IP (not Cloudflare),
+  // NEVER trust proxy headers, even if X-Origin-Secret, cf-ray, or cf-ipcountry are forged!
+  if (trustCfEnv && rawProxyCountry && !isPublicNonCloudflareIp) {
     if (configuredSecret) {
       // Shared Origin Secret (Cryptographic Trust Boundary)
       if (requestSecret && constantTimeSecretMatch(requestSecret, configuredSecret)) {

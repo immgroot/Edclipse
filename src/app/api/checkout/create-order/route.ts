@@ -598,11 +598,15 @@ export async function POST(req: Request) {
       }
     }
 
+    const userWallet = await getUserWalletBalance(user.id);
+    const userWalletCurrency = (userWallet.currency || "USD").toUpperCase();
+
     // Evaluate Payment 5.3.1 method availability catalog for the authoritative order currency & selected settlement currency
     const catalogEval = await evaluatePaymentMethodsCatalog({
       purpose,
       baseCurrency: currency,
       selectedCurrency: activeOrderSettlementCurrency,
+      userWalletCurrency,
       baseAmountMinor: amountMinor,
       manualPricePKRMinor,
       manualPriceINRMinor,
@@ -622,8 +626,6 @@ export async function POST(req: Request) {
       }
 
       // For course or subscription: check if user has sufficient wallet balance to pay directly AND wallet method is operational
-      const userWallet = await getUserWalletBalance(user.id);
-      const userWalletCurrency = (userWallet.currency || "USD").toUpperCase();
       const canPayWithWallet =
         catalogEval.legacyMethods.WALLET.available &&
         userWallet.walletBalanceMinor >= amountMinor &&

@@ -103,6 +103,7 @@ async function runTests() {
   const { POST: createOrderRoute } = await import("../src/app/api/checkout/create-order/route");
   const { POST: createAttemptRoute } = await import("../src/app/api/checkout/create-attempt/route");
   const { POST: uploadReceiptRoute } = await import("../src/app/api/orders/[id]/receipt/route");
+  const { POST: purchaseCourseRoute } = await import("../src/app/api/courses/[slug]/purchase/route");
 
   const runId = Date.now().toString().slice(-6);
   const adminEmail = `admin_p531_${runId}@edclipse.test`;
@@ -119,6 +120,7 @@ async function runTests() {
   let tierWithManualPkrId = "";
   let tierUsdOnlyId = "";
   let courseId = "";
+  let courseSlug = "";
   const createdBankAccountIds: string[] = [];
   const createdOrderIds: string[] = [];
 
@@ -308,6 +310,7 @@ async function runTests() {
       },
     });
     courseId = course.id;
+    courseSlug = course.slug;
 
     // Configure & enable ONLY ONE PKR bank account (0 USD bank accounts, 0 INR bank accounts)
     setActiveSessionCookie(adminToken);
@@ -552,6 +555,29 @@ async function runTests() {
         untrustedIpJson.selectedCurrency === "USD" &&
         untrustedIpJson.detectedRegion === "GLOBAL",
       "Non-Cloudflare IP (203.0.113.195) sending cf-ipcountry and cf-ray is REJECTED and fails closed to USD"
+    );
+
+    // 5C: Non-Cloudflare public IP (203.0.113.195) sending MATCHING origin secret is STILL REJECTED!
+    process.env.CLOUDFLARE_ORIGIN_SECRET = testSecret;
+    const attackerWithSecretRes = await getCheckoutConfig(
+      new Request(
+        `http://localhost:3000/api/checkout/config?purpose=SUBSCRIPTION_PURCHASE&tierId=${tierWithManualPkrId}`,
+        {
+          headers: {
+            "cf-ipcountry": "PK",
+            "cf-ray": "8d1234567890abcd-KHI",
+            "x-real-ip": "203.0.113.195",
+            "x-origin-secret": testSecret,
+          },
+        }
+      )
+    );
+    const attackerWithSecretJson = await attackerWithSecretRes.json();
+    assert(
+      attackerWithSecretJson.defaultCurrency === "USD" &&
+        attackerWithSecretJson.selectedCurrency === "USD" &&
+        attackerWithSecretJson.detectedRegion === "GLOBAL",
+      "Public non-Cloudflare IP (203.0.113.195) sending matching X-Origin-Secret is REJECTED because network path is not Cloudflare"
     );
 
     // Restore environment
@@ -1087,6 +1113,390 @@ async function runTests() {
     assert(
       usWalletAttemptRes.status === 200 && usWalletAttemptJson.orderStatus === "FULFILLED",
       "Disabling sole PKR bank account does NOT break funded USD wallet membership purchases"
+    );
+
+    // =========================================================================
+    // SCENARIO 9: REGIONAL WALLET PURCHASES (PKR, INR, USD) & CURRENCY ISOLATION
+    // =========================================================================
+    console.log("\n--- Scenario 9: Regional Wallet Purchases (PKR, INR, USD) & Strict Currency Isolation ---");
+
+    // 1. Pakistani Student with legitimate PKR Wallet balance:
+    // Fund pkStudent with 500,000 paise (Rs 5,000.00 PKR)
+    await prisma.user.update({
+      where: { id: pkStudentId },
+      data: { walletBalanceMinor: 500000, walletCurrency: "PKR" },
+    });
+    setActiveSessionCookie(pkToken);
+
+    // Verify GET /api/checkout/config shows WALLET as available with WALLET_PKR in methodCatalog
+    const pkWalletCfgRes = await getCheckoutConfig(
+      new Request(
+        `http://localhost:3000/api/checkout/config?purpose=SUBSCRIPTION_PURCHASE&tierId=${tierWithManualPkrId}`
+      )
+    );
+    const pkWalletCfgJson = await pkWalletCfgRes.json();
+    const pkrWalletEntry = (pkWalletCfgJson.methodCatalog || []).find((m: any) => m.key === "WALLET_PKR");
+    assert(
+      pkWalletCfgJson.methods?.WALLET?.available === true &&
+        pkrWalletEntry &&
+        pkrWalletEntry.isSelectable === true,
+      "Pakistani student with PKR wallet balance sees WALLET available and WALLET_PKR selectable on PKR checkout"
+    );
+
+    // Create PKR order for subscription
+    const pkWalletSubOrderRes = await createOrderRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-order", {
+        method: "POST",
+        body: JSON.stringify({
+          purpose: "SUBSCRIPTION_PURCHASE",
+          tierId: tierWithManualPkrId,
+        }),
+      })
+    );
+    const pkWalletSubOrderJson = await pkWalletSubOrderRes.json();
+    const pkWalletSubOrderId = pkWalletSubOrderJson.order.id;
+    createdOrderIds.push(pkWalletSubOrderId);
+
+    // Execute wallet payment for PKR order
+    const pkWalletAttemptRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: pkWalletSubOrderId,
+          method: "WALLET",
+        }),
+      })
+    );
+    const pkWalletAttemptJson = await pkWalletAttemptRes.json();
+    assert(
+      pkWalletAttemptRes.status === 200 && pkWalletAttemptJson.orderStatus === "FULFILLED",
+      "Pakistani student successfully completes PKR subscription purchase using legitimate PKR wallet balance"
+    );
+
+    // Verify DB state for PKR wallet purchase:
+    const updatedPkUser = await prisma.user.findUnique({ where: { id: pkStudentId } });
+    assert(
+      updatedPkUser?.walletBalanceMinor === 390000, // 500000 - 110000 = 390000
+      "PKR wallet balance decremented exactly by Rs 1,100 (390,000 minor units remaining)"
+    );
+
+    // 2. Indian Student with legitimate INR Wallet balance:
+    // Fund inStudent with 200,000 paise (₹2,000.00 INR)
+    await prisma.user.update({
+      where: { id: inStudentId },
+      data: { walletBalanceMinor: 200000, walletCurrency: "INR" },
+    });
+    setActiveSessionCookie(inToken);
+
+    // Verify GET /api/checkout/config shows WALLET as available with WALLET_INR in methodCatalog
+    const inWalletCfgRes = await getCheckoutConfig(
+      new Request(
+        `http://localhost:3000/api/checkout/config?purpose=SUBSCRIPTION_PURCHASE&tierId=${tierWithManualPkrId}`
+      )
+    );
+    const inWalletCfgJson = await inWalletCfgRes.json();
+    const inrWalletEntry = (inWalletCfgJson.methodCatalog || []).find((m: any) => m.key === "WALLET_INR");
+    assert(
+      inWalletCfgJson.methods?.WALLET?.available === true &&
+        inrWalletEntry &&
+        inrWalletEntry.isSelectable === true,
+      "Indian student with INR wallet balance sees WALLET available and WALLET_INR selectable on INR checkout"
+    );
+
+    // Create INR order for subscription
+    const inSubOrderRes = await createOrderRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-order", {
+        method: "POST",
+        body: JSON.stringify({
+          purpose: "SUBSCRIPTION_PURCHASE",
+          tierId: tierWithManualPkrId,
+          currency: "INR",
+        }),
+      })
+    );
+    const inSubOrderJson = await inSubOrderRes.json();
+    const inSubOrderId = inSubOrderJson.order.id;
+    createdOrderIds.push(inSubOrderId);
+
+    // Execute wallet payment for INR order
+    const inWalletAttemptRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: inSubOrderId,
+          method: "WALLET",
+        }),
+      })
+    );
+    const inWalletAttemptJson = await inWalletAttemptRes.json();
+    assert(
+      inWalletAttemptRes.status === 200 && inWalletAttemptJson.orderStatus === "FULFILLED",
+      "Indian student successfully completes INR subscription purchase using legitimate INR wallet balance"
+    );
+
+    const updatedInUser = await prisma.user.findUnique({ where: { id: inStudentId } });
+    assert(
+      updatedInUser?.walletBalanceMinor === 165100, // 200000 - 34900 = 165100
+      "INR wallet balance decremented exactly by ₹349.00 (165,100 minor units remaining)"
+    );
+
+    // 3. Currency Isolation & Incompatible Wallet Combinations:
+    // Re-enable pkrBankId and add temporary enabled USD bank account so operational rails exist for USD orders:
+    setActiveSessionCookie(adminToken);
+    await patchAdminBankAccount(
+      new NextRequest(`http://localhost:3000/api/admin/payments/bank-accounts/${pkrBankId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isEnabled: true }),
+      }),
+      { params: Promise.resolve({ id: pkrBankId }) }
+    );
+
+    const tempUsdBankRes = await postAdminBankAccount(
+      new NextRequest("http://localhost:3000/api/admin/payments/bank-accounts", {
+        method: "POST",
+        body: JSON.stringify({
+          nickname: "Chase USD Temporary Rail",
+          bankName: "JPMorgan Chase",
+          accountTitle: "Edclipse Inc",
+          accountNumber: "9876543210",
+          currency: "USD",
+          currencyVerified: true,
+        }),
+      })
+    );
+    const tempUsdBankJson = await tempUsdBankRes.json();
+    const tempUsdBankId = tempUsdBankJson.bankAccount?.id || tempUsdBankJson.account?.id;
+    if (tempUsdBankId) {
+      createdBankAccountIds.push(tempUsdBankId);
+      await patchAdminBankAccount(
+        new NextRequest(`http://localhost:3000/api/admin/payments/bank-accounts/${tempUsdBankId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ isEnabled: true, currencyVerified: true }),
+        }),
+        { params: Promise.resolve({ id: tempUsdBankId }) }
+      );
+    }
+
+    // A) PKR Student (PKR wallet) creates their own USD course order & attempts to pay with WALLET -> REJECTED
+    setActiveSessionCookie(pkToken);
+    const pkUsdCourseOrderRes = await createOrderRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-order", {
+        method: "POST",
+        body: JSON.stringify({
+          purpose: "COURSE_PURCHASE",
+          courseId,
+          currency: "USD",
+        }),
+      })
+    );
+    const pkUsdCourseOrderJson = await pkUsdCourseOrderRes.json();
+    const pkUsdCourseOrderId = pkUsdCourseOrderJson.order?.id;
+    if (pkUsdCourseOrderId) createdOrderIds.push(pkUsdCourseOrderId);
+
+    const pkPayUsdOrderRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: pkUsdCourseOrderId,
+          method: "WALLET",
+        }),
+      })
+    );
+    const pkPayUsdOrderJson = await pkPayUsdOrderRes.json();
+    assert(
+      pkPayUsdOrderRes.status === 400 &&
+        (pkPayUsdOrderJson.code === "WALLET_CURRENCY_MISMATCH" || pkPayUsdOrderJson.code === "CURRENCY_MISMATCH"),
+      "PKR wallet holder cannot pay for USD order (rejected with WALLET_CURRENCY_MISMATCH)"
+    );
+
+    // Incompatible wallet currency on direct instant course purchase:
+    // Temporarily set pkStudent pricingRegion to GLOBAL (evaluates in USD) -> instant purchase rejected!
+    await prisma.user.update({
+      where: { id: pkStudentId },
+      data: { pricingRegion: "GLOBAL" },
+    });
+    const pkInstantUsdPurchaseRes = await purchaseCourseRoute(
+      new NextRequest(`http://localhost:3000/api/courses/${courseSlug}/purchase`, {
+        method: "POST",
+      }),
+      { params: Promise.resolve({ slug: courseSlug }) }
+    );
+    const pkInstantUsdPurchaseJson = await pkInstantUsdPurchaseRes.json();
+    assert(
+      pkInstantUsdPurchaseRes.status === 400 &&
+        pkInstantUsdPurchaseJson.code === "WALLET_CURRENCY_MISMATCH",
+      "Direct instant course purchase rejected when wallet currency (PKR) mismatches item pricing (USD)"
+    );
+    await prisma.user.update({
+      where: { id: pkStudentId },
+      data: { pricingRegion: "PK" },
+    });
+
+    // B) Indian Student (INR wallet) creates their own PKR course order & attempts to pay with WALLET -> REJECTED
+    setActiveSessionCookie(inToken);
+    const inPkrCourseOrderRes = await createOrderRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-order", {
+        method: "POST",
+        body: JSON.stringify({
+          purpose: "COURSE_PURCHASE",
+          courseId,
+          currency: "PKR",
+        }),
+      })
+    );
+    const inPkrCourseOrderJson = await inPkrCourseOrderRes.json();
+    const inPkrCourseOrderId = inPkrCourseOrderJson.order.id;
+    createdOrderIds.push(inPkrCourseOrderId);
+
+    const inPayPkrOrderRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: inPkrCourseOrderId,
+          method: "WALLET",
+        }),
+      })
+    );
+    const inPayPkrOrderJson = await inPayPkrOrderRes.json();
+    assert(
+      inPayPkrOrderRes.status === 400 &&
+        (inPayPkrOrderJson.code === "WALLET_CURRENCY_MISMATCH" || inPayPkrOrderJson.code === "CURRENCY_MISMATCH"),
+      "INR wallet holder cannot pay for PKR order (rejected with WALLET_CURRENCY_MISMATCH)"
+    );
+
+    // C) US Student (USD wallet) creates their own PKR course order & attempts to pay with WALLET -> REJECTED
+    setActiveSessionCookie(usToken);
+    const usPkrCourseOrderRes = await createOrderRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-order", {
+        method: "POST",
+        body: JSON.stringify({
+          purpose: "COURSE_PURCHASE",
+          courseId,
+          currency: "PKR",
+        }),
+      })
+    );
+    const usPkrCourseOrderJson = await usPkrCourseOrderRes.json();
+    const usPkrCourseOrderId = usPkrCourseOrderJson.order.id;
+    createdOrderIds.push(usPkrCourseOrderId);
+
+    const usPayPkrOrderRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: usPkrCourseOrderId,
+          method: "WALLET",
+        }),
+      })
+    );
+    const usPayPkrOrderJson = await usPayPkrOrderRes.json();
+    assert(
+      usPayPkrOrderRes.status === 400 &&
+        (usPayPkrOrderJson.code === "WALLET_CURRENCY_MISMATCH" || usPayPkrOrderJson.code === "CURRENCY_MISMATCH"),
+      "USD wallet holder cannot pay for PKR order (rejected with WALLET_CURRENCY_MISMATCH)"
+    );
+
+    // D) US Student (USD wallet) creates their own USD course order & pays with matching WALLET -> SUCCESS
+    const usUsdCourseOrderRes = await createOrderRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-order", {
+        method: "POST",
+        body: JSON.stringify({
+          purpose: "COURSE_PURCHASE",
+          courseId,
+          currency: "USD",
+        }),
+      })
+    );
+    const usUsdCourseOrderJson = await usUsdCourseOrderRes.json();
+    const usUsdCourseOrderId = usUsdCourseOrderJson.order.id;
+    createdOrderIds.push(usUsdCourseOrderId);
+
+    const usPayUsdOrderRes = await createAttemptRoute(
+      new NextRequest("http://localhost:3000/api/checkout/create-attempt", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: usUsdCourseOrderId,
+          method: "WALLET",
+        }),
+      })
+    );
+    const usPayUsdOrderJson = await usPayUsdOrderRes.json();
+    assert(
+      usPayUsdOrderRes.status === 200 && usPayUsdOrderJson.orderStatus === "FULFILLED",
+      "US student successfully completes USD course purchase using legitimate USD wallet balance"
+    );
+
+    // =========================================================================
+    // SCENARIO 10: CADDY CONFIGURATION VALIDATION & NETWORK PATH INTEGRITY
+    // =========================================================================
+    console.log("\n--- Scenario 10: Caddy Configuration Validation & Network Path Integrity ---");
+
+    const fs = await import("fs");
+    const path = await import("path");
+    const { isPrivateOrLoopbackIp } = await import("../src/lib/geoip");
+
+    // 1. Validate IP Classifier
+    assert(
+      isPrivateOrLoopbackIp("127.0.0.1") === true &&
+        isPrivateOrLoopbackIp("::1") === true &&
+        isPrivateOrLoopbackIp("10.0.0.1") === true &&
+        isPrivateOrLoopbackIp("192.168.1.50") === true &&
+        isPrivateOrLoopbackIp("172.16.0.1") === true &&
+        isPrivateOrLoopbackIp("203.0.113.195") === false &&
+        isPrivateOrLoopbackIp("8.8.8.8") === false,
+      "isPrivateOrLoopbackIp correctly identifies loopback/private IPs and rejects public internet IPs"
+    );
+
+    // 2. Validate Caddyfile and Deployment Documentation
+    const caddyfilePath = path.join(process.cwd(), "Caddyfile");
+    const caddyDocPath = path.join(process.cwd(), "docs", "DEPLOYMENT_GEOIP_TRUST_BOUNDARY.md");
+
+    assert(fs.existsSync(caddyfilePath), "Production Caddyfile exists in project root");
+    assert(fs.existsSync(caddyDocPath), "Deployment GeoIP documentation exists");
+
+    const caddyfileContent = fs.readFileSync(caddyfilePath, "utf-8");
+    const caddyDocContent = fs.readFileSync(caddyDocPath, "utf-8");
+
+    const validateCaddyContent = (content: string, sourceName: string): boolean => {
+      const lines = content.split("\n");
+      let insideReverseProxy = false;
+      let allInside = true;
+      let hasRealIp = false;
+      let hasForwardedFor = false;
+      let hasForwardedProto = false;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (line.startsWith("#")) continue;
+
+        if (line.includes("reverse_proxy") && line.includes("{")) {
+          insideReverseProxy = true;
+        } else if (insideReverseProxy && line === "}") {
+          insideReverseProxy = false;
+        }
+
+        if (line.startsWith("header_up")) {
+          if (!insideReverseProxy) {
+            allInside = false;
+            console.error(`Invalid header_up outside reverse_proxy in ${sourceName} at line ${i + 1}: ${line}`);
+          }
+          if (line.includes("X-Real-IP")) hasRealIp = true;
+          if (line.includes("X-Forwarded-For")) hasForwardedFor = true;
+          if (line.includes("X-Forwarded-Proto")) hasForwardedProto = true;
+        }
+      }
+
+      return allInside && hasRealIp && hasForwardedFor && hasForwardedProto;
+    };
+
+    assert(
+      validateCaddyContent(caddyfileContent, "Caddyfile"),
+      "Production Caddyfile strictly contains all header_up directives inside reverse_proxy { ... } with X-Real-IP sanitization"
+    );
+
+    assert(
+      validateCaddyContent(caddyDocContent, "DEPLOYMENT_GEOIP_TRUST_BOUNDARY.md"),
+      "Documentation Caddyfile snippet strictly contains all header_up directives inside reverse_proxy { ... } with X-Real-IP sanitization"
     );
   } finally {
     try {

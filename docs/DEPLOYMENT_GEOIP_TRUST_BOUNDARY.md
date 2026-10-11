@@ -68,20 +68,30 @@ On the Contabo VPS, Caddy terminates incoming HTTPS traffic and forwards request
 To ensure that direct connections cannot bypass header sanitization, configure Caddy to set `X-Real-IP` to `{remote_host}` and strip incoming untrusted headers from direct clients if Cloudflare is strictly required:
 
 ```caddyfile
-edclipse.com {
-    encode zstd gzip
-
-    # Preserve genuine connecting socket remote host
-    header_up X-Real-IP {remote_host}
-    header_up X-Forwarded-For {remote_host}
-    header_up X-Forwarded-Proto {scheme}
-
-    # Reverse proxy to Next.js
+edclipse.com, www.edclipse.com {
+    # 1. Reverse Proxy to Next.js Application Container
     reverse_proxy localhost:3000 {
+        # Strict Header Sanitization & Upstream Preservation
         header_up Host {host}
         header_up X-Real-IP {remote_host}
         header_up X-Forwarded-For {remote_host}
         header_up X-Forwarded-Proto {scheme}
+
+        # WebSocket support
+        header_up Connection {>Connection}
+        header_up Upgrade {>Upgrade}
+    }
+
+    # 2. Modern Compression
+    encode zstd gzip
+
+    # 3. Production Security Headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
     }
 }
 ```

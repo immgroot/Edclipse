@@ -299,11 +299,16 @@ export async function GET(req?: Request): Promise<NextResponse> {
         ? existingOrderRow.amountMinor
         : resolvedAmountMinor;
 
+    const effectiveUserWalletCurrency =
+      userProfile?.walletCurrency ||
+      (detectedRegion === "PK" ? "PKR" : detectedRegion === "IN" ? "INR" : "USD");
+
     const [evalRes, siteSettings] = await Promise.all([
       evaluatePaymentMethodsCatalog({
         purpose,
         baseCurrency: evalBaseCurrency,
         selectedCurrency,
+        userWalletCurrency: session?.userId ? effectiveUserWalletCurrency : undefined,
         baseAmountMinor: evalBaseAmountMinor,
         manualPricePKRMinor,
         manualPriceINRMinor,
@@ -321,7 +326,10 @@ export async function GET(req?: Request): Promise<NextResponse> {
     const safepayConfig = getSafepayConfig();
     const nowpaymentsConfig = getNowPaymentsConfig();
 
-    const walletEntry = evalRes.catalog.find((m) => m.methodKey === "WALLET_USD")!;
+    const walletEntry =
+      evalRes.catalog.find((m) => m.method === "WALLET" && m.currency === selectedCurrency) ||
+      evalRes.catalog.find((m) => m.methodKey === "WALLET_USD") ||
+      evalRes.catalog.find((m) => m.method === "WALLET")!;
     const cardEntry = evalRes.catalog.find((m) => m.methodKey === "CARD_SAFEPAY")!;
     const cryptoEntry = evalRes.catalog.find((m) => m.methodKey === "CRYPTO_NOWPAYMENTS")!;
     const tgEntry = evalRes.catalog.find((m) => m.methodKey === "TELEGRAM_STARS_XTR")!;

@@ -68,6 +68,8 @@ export type PaymentMethodCategory =
 
 export type CatalogMethodKey =
   | "WALLET_USD"
+  | "WALLET_PKR"
+  | "WALLET_INR"
   | "CARD_SAFEPAY"
   | "CRYPTO_NOWPAYMENTS"
   | "BANK_TRANSFER_USD"
@@ -127,9 +129,35 @@ export const PAYMENT_METHOD_CATALOG: readonly CatalogMethodDefinition[] = [
     shortLabel: "Wallet Balance",
     category: "WALLET",
     defaultAdminStatus: "AVAILABLE",
-    defaultPublicMessage: "Pay instantly using your pre-funded Edclipse Wallet balance.",
+    defaultPublicMessage: "Pay instantly using your pre-funded USD Edclipse Wallet balance.",
     description: "Instant internal USD wallet ledger balance for memberships and courses.",
     displayOrder: 10,
+  },
+  {
+    methodKey: "WALLET_PKR",
+    method: "WALLET",
+    subMethod: "WALLET_PKR",
+    currency: "PKR",
+    displayName: "Edclipse Wallet",
+    shortLabel: "Wallet Balance",
+    category: "WALLET",
+    defaultAdminStatus: "AVAILABLE",
+    defaultPublicMessage: "Pay instantly using your pre-funded PKR Edclipse Wallet balance.",
+    description: "Instant internal PKR wallet ledger balance for memberships and courses.",
+    displayOrder: 11,
+  },
+  {
+    methodKey: "WALLET_INR",
+    method: "WALLET",
+    subMethod: "WALLET_INR",
+    currency: "INR",
+    displayName: "Edclipse Wallet",
+    shortLabel: "Wallet Balance",
+    category: "WALLET",
+    defaultAdminStatus: "AVAILABLE",
+    defaultPublicMessage: "Pay instantly using your pre-funded INR Edclipse Wallet balance.",
+    description: "Instant internal INR wallet ledger balance for memberships and courses.",
+    displayOrder: 12,
   },
   {
     methodKey: "CARD_SAFEPAY",
@@ -607,6 +635,7 @@ export async function evaluatePaymentMethodsCatalog(
     manualPricePKRMinor?: number | null;
     manualPriceINRMinor?: number | null;
     productId?: string | null;
+    userWalletCurrency?: string;
     now?: Date;
   } = {},
   dbClient: any = prisma
@@ -716,7 +745,7 @@ export async function evaluatePaymentMethodsCatalog(
     let starsPriceConfig: TelegramStarsPriceConfig | null = null;
     let starsQuote: EvaluatedMethodAvailability["starsQuote"] = null;
 
-    if (def.methodKey === "WALLET_USD") {
+    if (def.method === "WALLET") {
       if (purpose === "WALLET_TOP_UP") {
         isBackendReady = false;
         readinessCode = "NOT_APPLICABLE_FOR_TOPUP";
@@ -725,11 +754,19 @@ export async function evaluatePaymentMethodsCatalog(
         isBackendReady = false;
         isCurrencyMismatchedForCheckout = true;
         readinessCode = "CURRENCY_MISMATCH";
-        readinessReason = `${def.displayName} is only available when USD is the selected checkout currency (active currency: ${activeCheckoutCurrency}).`;
+        readinessReason = `${def.displayName} (${def.currency}) is only available when ${def.currency} is the selected checkout currency (active currency: ${activeCheckoutCurrency}).`;
+      } else if (
+        context.userWalletCurrency &&
+        context.userWalletCurrency.toUpperCase() !== def.currency
+      ) {
+        isBackendReady = false;
+        isCurrencyMismatchedForCheckout = true;
+        readinessCode = "WALLET_CURRENCY_MISMATCH";
+        readinessReason = `Your wallet balance is in ${context.userWalletCurrency.toUpperCase()}, but active checkout is priced in ${activeCheckoutCurrency}.`;
       } else {
         isBackendReady = true;
         readinessCode = "READY";
-        readinessReason = "Internal Edclipse Wallet ledger is operational.";
+        readinessReason = `Internal ${def.currency} Edclipse Wallet ledger is operational.`;
       }
     } else if (def.methodKey === "CARD_SAFEPAY") {
       if (safepayOperational) {
@@ -920,7 +957,7 @@ export async function evaluatePaymentMethodsCatalog(
     const visibleInCheckout =
       effectiveStatus !== "HIDDEN" &&
       !isCurrencyMismatchedForCheckout &&
-      !(def.methodKey === "WALLET_USD" && purpose === "WALLET_TOP_UP");
+      !(def.method === "WALLET" && purpose === "WALLET_TOP_UP");
 
     if (available && methodAccounts.length > 0) {
       allSettlementAccounts.push(...methodAccounts);
@@ -985,7 +1022,10 @@ export async function evaluatePaymentMethodsCatalog(
 
   evaluated.sort((a, b) => a.displayOrder - b.displayOrder);
 
-  const walletAvail = Boolean(evaluated.find((m) => m.methodKey === "WALLET_USD")?.available);
+  const activeWalletEntry =
+    evaluated.find((m) => m.method === "WALLET" && m.currency === activeCheckoutCurrency) ||
+    evaluated.find((m) => m.methodKey === "WALLET_USD");
+  const walletAvail = Boolean(activeWalletEntry?.available);
   const cardAvail = Boolean(evaluated.find((m) => m.methodKey === "CARD_SAFEPAY")?.available);
   const cryptoAvail = Boolean(
     evaluated.find((m) => m.methodKey === "CRYPTO_NOWPAYMENTS")?.available

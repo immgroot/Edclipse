@@ -103,6 +103,16 @@ export async function POST(
     }
 
     const wallet = await getUserWalletBalance(user.id);
+    const userWalletCurrency = (wallet.currency || "USD").toUpperCase();
+    if (userWalletCurrency !== priceRes.effectiveCurrency.toUpperCase()) {
+      return NextResponse.json(
+        {
+          error: `Cannot purchase course priced in ${priceRes.effectiveCurrency} using ${userWalletCurrency} wallet balance.`,
+          code: "WALLET_CURRENCY_MISMATCH",
+        },
+        { status: 400 }
+      );
+    }
     if (wallet.walletBalanceMinor < effectivePrice) {
       const neededFormatted = `${priceRes.currencySymbol}${((effectivePrice - wallet.walletBalanceMinor) / 100).toFixed(2)}`;
       return NextResponse.json(
