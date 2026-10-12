@@ -137,12 +137,22 @@ export async function creditUserWallet(params: {
   const effectiveAdminId = adminId || createdByAdminId || null;
 
   const execute = async (client: any) => {
+    // 1. Pessimistic row-level lock on User record
+    const userRows = await client.$queryRaw<Array<{
+      id: string;
+      walletBalanceMinor: number;
+      walletCurrency: string | null;
+      pricingRegion: string | null;
+    }>>`
+      SELECT id, "walletBalanceMinor", "walletCurrency", "pricingRegion"
+      FROM "User"
+      WHERE id = ${userId}
+      FOR UPDATE
+    `;
+    const u = userRows && userRows.length > 0 ? userRows[0] : null;
+
     let effectiveCurrency = params.currency;
     if (!effectiveCurrency) {
-      const u = await client.user.findUnique({
-        where: { id: userId },
-        select: { walletCurrency: true, pricingRegion: true },
-      });
       effectiveCurrency =
         u?.walletCurrency ||
         (u?.pricingRegion === "PK" ? "PKR" : u?.pricingRegion === "IN" ? "INR" : "USD");
@@ -241,10 +251,20 @@ export async function debitUserWallet(params: {
   const effectiveAdminId = adminId || createdByAdminId || null;
 
   const execute = async (client: any) => {
-    const user = await client.user.findUnique({
-      where: { id: userId },
-      select: { walletBalanceMinor: true, walletCurrency: true, pricingRegion: true },
-    });
+    // 1. Pessimistic row-level lock on User record to guarantee serializability and prevent race conditions
+    const userRows = await client.$queryRaw<Array<{
+      id: string;
+      walletBalanceMinor: number;
+      walletCurrency: string | null;
+      pricingRegion: string | null;
+    }>>`
+      SELECT id, "walletBalanceMinor", "walletCurrency", "pricingRegion"
+      FROM "User"
+      WHERE id = ${userId}
+      FOR UPDATE
+    `;
+
+    const user = userRows && userRows.length > 0 ? userRows[0] : null;
 
     const userCurrency =
       user?.walletCurrency ||
@@ -258,10 +278,12 @@ export async function debitUserWallet(params: {
       );
     }
 
-    if (!user || user.walletBalanceMinor < amountMinor) {
+    const debitAmount = Math.floor(amountMinor);
+
+    if (!user || user.walletBalanceMinor < debitAmount) {
       const current = user?.walletBalanceMinor || 0;
       const currentFmt = formatMoney({ amountMinor: current, currency: targetCurrency, showFree: false });
-      const neededFmt = formatMoney({ amountMinor, currency: targetCurrency, showFree: false });
+      const neededFmt = formatMoney({ amountMinor: debitAmount, currency: targetCurrency, showFree: false });
       throw new Error(
         `INSUFFICIENT_WALLET_BALANCE: Available: ${currentFmt}, Required: ${neededFmt}`
       );
@@ -272,7 +294,7 @@ export async function debitUserWallet(params: {
     const transaction = await client.walletTransaction.create({
       data: {
         userId,
-        amountMinor: -Math.floor(amountMinor),
+        amountMinor: -debitAmount,
         currency: targetCurrency,
         type,
         status: "COMPLETED",
@@ -285,24 +307,31 @@ export async function debitUserWallet(params: {
       },
     });
 
-    const updatedUser = await client.user.update({
-      where: { id: userId },
-      data: {
-        walletBalanceMinor: { decrement: Math.floor(amountMinor) },
-      },
-      select: { walletBalanceMinor: true },
-    });
+    // 2. Enforce atomic conditional decrement to guarantee balance cannot go below zero
+    const updateCount = await client.$executeRaw`
+      UPDATE "User"
+      SET "walletBalanceMinor" = "walletBalanceMinor" - ${debitAmount}
+      WHERE id = ${userId} AND "walletBalanceMinor" >= ${debitAmount}
+    `;
+
+    if (updateCount === 0) {
+      throw new Error(
+        `INSUFFICIENT_WALLET_BALANCE: Concurrency conflict or insufficient balance during wallet debit.`
+      );
+    }
+
+    const newBalanceMinor = user.walletBalanceMinor - debitAmount;
 
     await createAuditLog({
       action: "WALLET_DEBITED",
       userId,
       adminId: effectiveAdminId,
       metadata: {
-        amountMinor: Math.floor(amountMinor),
+        amountMinor: debitAmount,
         type,
         referenceId,
         paymentId,
-        newBalanceMinor: updatedUser.walletBalanceMinor,
+        newBalanceMinor,
         description,
       },
       client,
@@ -311,7 +340,7 @@ export async function debitUserWallet(params: {
     return {
       id: transaction.id,
       transaction,
-      newBalanceMinor: updatedUser.walletBalanceMinor,
+      newBalanceMinor,
     };
   };
 

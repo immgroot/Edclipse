@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "./db";
 import { createAuditLog } from "./auth-server";
+import { getJwtSecret } from "./auth-secrets";
 
 /**
  * Generates a high-entropy 256-bit cryptographic token.
@@ -117,21 +118,18 @@ export function maskEmail(email: string | null | undefined): string {
   return `${prefix}***@${domain}`;
 }
 
-const STATUS_TOKEN_SECRET = new TextEncoder().encode(
-  process.env.SESSION_SECRET || "default-secret-change-in-production-vault-learn-key-32c"
-);
-
 export async function signStatusToken(userId: string, email: string): Promise<string> {
   return await new SignJWT({ userId, email, purpose: "account_status" })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(STATUS_TOKEN_SECRET);
+    .sign(getJwtSecret());
 }
 
 export async function verifyStatusToken(token: string): Promise<{ userId: string; email: string } | null> {
+  const secret = getJwtSecret();
   try {
-    const { payload } = await jwtVerify(token, STATUS_TOKEN_SECRET);
+    const { payload } = await jwtVerify(token, secret);
     if (!payload.userId || payload.purpose !== "account_status") return null;
     return { userId: payload.userId as string, email: (payload.email as string) || "" };
   } catch {

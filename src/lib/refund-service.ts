@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { syncUserMembership } from "@/lib/subscription-resolver";
 import { formatMoney } from "@/lib/payments/regional";
+import { getOrCreateActiveWalletEra } from "@/lib/wallet";
 
 export interface RefundOptions {
   paymentId: string;
@@ -105,6 +106,11 @@ export async function executeRefund(options: RefundOptions): Promise<RefundResul
   const shouldDebitWalletForTopUp = isTopUp;
 
   return await prisma.$transaction(async (tx) => {
+    // 0. Pessimistic row-level lock on User to prevent concurrent double-spending during refund
+    if (userId) {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+    }
+
     // 1. Update Payment status to REFUNDED
     const updatedPayment = await tx.payment.update({
       where: { id: payment.id },
@@ -120,6 +126,8 @@ export async function executeRefund(options: RefundOptions): Promise<RefundResul
     let walletRestored = false;
     // 2. Handle Wallet Adjustments
     if (userId && shouldCreditWallet && payment.amountMinor > 0) {
+      const activeEra = await getOrCreateActiveWalletEra(userId, tx);
+
       await tx.user.update({
         where: { id: userId },
         data: {
@@ -138,17 +146,24 @@ export async function executeRefund(options: RefundOptions): Promise<RefundResul
           referenceId: payment.orderNumber || payment.id,
           paymentId: payment.id,
           description: `Refund for purchase ${payment.orderNumber || payment.id}: ${reason.trim()}`,
+          walletEraId: activeEra?.id || null,
         },
       });
       walletRestored = true;
     } else if (userId && shouldDebitWalletForTopUp && payment.amountMinor > 0) {
-      // Top-up reversal: remove credited funds
-      await tx.user.update({
+      // Top-up reversal: verify balance under lock
+      const lockedUser = await tx.user.findUnique({
         where: { id: userId },
-        data: {
-          walletBalanceMinor: { decrement: payment.amountMinor },
-        },
+        select: { walletBalanceMinor: true },
       });
+      const curBal = lockedUser?.walletBalanceMinor || 0;
+      if (curBal < payment.amountMinor) {
+        throw new Error(
+          `INSUFFICIENT_WALLET_BALANCE_TO_REVERSE: Cannot refund top-up; user has already spent these wallet funds (current balance: ${formatMoney(curBal, payment.currency || "USD")}).`
+        );
+      }
+
+      const activeEra = await getOrCreateActiveWalletEra(userId, tx);
 
       await tx.walletTransaction.create({
         data: {
@@ -161,8 +176,20 @@ export async function executeRefund(options: RefundOptions): Promise<RefundResul
           referenceId: payment.orderNumber || payment.id,
           paymentId: payment.id,
           description: `Reversal of top-up ${payment.orderNumber || payment.id}: ${reason.trim()}`,
+          walletEraId: activeEra?.id || null,
         },
       });
+
+      // Enforce atomic conditional decrement to guarantee balance cannot go below zero
+      const updateCount = await tx.$executeRaw`
+        UPDATE "User"
+        SET "walletBalanceMinor" = "walletBalanceMinor" - ${payment.amountMinor}
+        WHERE id = ${userId} AND "walletBalanceMinor" >= ${payment.amountMinor}
+      `;
+
+      if (updateCount === 0) {
+        throw new Error("INSUFFICIENT_WALLET_BALANCE_TO_REVERSE: Concurrency conflict detected during top-up reversal.");
+      }
     }
 
     // 3. Revoke Subscription Periods if applicable

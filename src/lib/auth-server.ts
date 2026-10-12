@@ -5,11 +5,9 @@ import { prisma } from "./db";
 import { SessionUser, UserRole, AccountStatus, isSuperAdmin } from "./types";
 import { resolveItemPriceForRegion } from "./payments/regional";
 import { resolveCourseAccess } from "./course-access-resolver";
+import { getJwtSecret } from "./auth-secrets";
 
 export const SESSION_COOKIE_NAME = "private_lms_session";
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.SESSION_SECRET || "default-secret-change-in-production-vault-learn-key-32c"
-);
 
 /**
  * Hashes a plaintext password using bcrypt
@@ -42,15 +40,16 @@ export async function signSessionToken(payload: SessionUser): Promise<string> {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("30d")
-    .sign(JWT_SECRET);
+    .sign(getJwtSecret());
 }
 
 /**
  * Verifies a JWT session token string
  */
 export async function verifySessionToken(token: string): Promise<SessionUser | null> {
+  const secret = getJwtSecret();
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const { payload } = await jwtVerify(token, secret);
     if (!payload.userId || !payload.role) return null;
     return {
       userId: payload.userId as string,

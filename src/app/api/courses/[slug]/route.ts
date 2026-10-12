@@ -9,6 +9,7 @@ import {
   isValidCheckoutCurrency,
   regionToDefaultCurrency,
   resolveAllCurrencyPricesForItem,
+  resolveItemPriceForRegion,
 } from "@/lib/payments/regional";
 import { detectPricingRegionFromHeaders, resolvePricingRegionFromCountry } from "@/lib/geoip";
 
@@ -20,9 +21,8 @@ export async function GET(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { user, error } = await requireActiveUser();
-  if (error || !user) {
-    const status = error === "ACCOUNT_PENDING" ? 403 : 401;
-    return NextResponse.json({ error: error || "Unauthorized" }, { status });
+  if (error === "ACCOUNT_PENDING" || error === "ACCOUNT_SUSPENDED" || error === "ACCOUNT_REJECTED") {
+    return NextResponse.json({ error: `Account status restriction: ${error}` }, { status: 403 });
   }
 
   const { slug } = await params;
@@ -34,9 +34,9 @@ export async function GET(
     const cookieMatch = cookieHeader.match(/(?:^|;\s*)edclipse_currency=([A-Za-z]{3})/);
     const cookieCurrency = cookieMatch ? cookieMatch[1].toUpperCase() : null;
 
-    let detectedRegion = (user as any).pricingRegion || "GLOBAL";
+    let detectedRegion = (user as any)?.pricingRegion || "GLOBAL";
     if (!detectedRegion || detectedRegion === "GLOBAL") {
-      const regCountry = (user as any).detectedRegistrationCountry || (user as any).registrationCountry;
+      const regCountry = (user as any)?.detectedRegistrationCountry || (user as any)?.registrationCountry;
       if (regCountry) {
         detectedRegion = resolvePricingRegionFromCountry(regCountry);
       } else {
@@ -102,9 +102,51 @@ export async function GET(
       fxConfig,
     });
 
+    const priceResolution = resolveItemPriceForRegion({
+      pricingRegion: detectedRegion,
+      basePriceMinor: course.priceMinor,
+      baseCurrency: course.currency,
+      pricePKRMinor: (course as any).pricePKRMinor,
+      priceINRMinor: (course as any).priceINRMinor,
+    });
+    const isCourseFree =
+      (course.priceMinor === 0 && !(course as any).pricePKRMinor && !(course as any).priceINRMinor) ||
+      priceResolution.effectivePriceMinor === 0;
+
     // Server-authoritative access & commercial resolution
-    const access = await resolveCourseAccess(user.id, course.id, user.role, selectedCurrency);
-    const entitlementResult = await checkCourseEntitlement(user.id, course.id, user.role);
+    const access = user
+      ? await resolveCourseAccess(user.id, course.id, user.role, selectedCurrency)
+      : {
+          hasAccess: false,
+          accessType: "NONE" as const,
+          isEnrolled: false,
+          canEnrollFree: isCourseFree,
+          canUseAllowance: false,
+          canStartTrial: false,
+          canPurchase: !isCourseFree,
+          effectivePriceMinor: priceResolution.effectivePriceMinor,
+          effectiveCurrency: priceResolution.effectiveCurrency,
+          formattedPrice: priceResolution.formattedPrice,
+          pricingRegion: priceResolution.region,
+          isRegionalOverride: priceResolution.isRegionalOverride,
+          reason: isCourseFree ? "Course is free to enroll" : "Enrollment requires course purchase or membership plan",
+          isFree: isCourseFree,
+          accessSource: "NONE" as const,
+          accessExpiresAt: null,
+          canonical: null,
+          membershipOptions: [],
+          allowanceCost: 1,
+          allowanceRemaining: 0,
+          isUnlimited: false,
+          currency: priceResolution.effectiveCurrency,
+          trialDurationDays: (course as any).trialDurationDays || 3,
+          trialDurationValue: (course as any).trialDurationDays || 3,
+          trialDurationUnit: "DAYS",
+        };
+
+    const entitlementResult = user ? await checkCourseEntitlement(user.id, course.id, user.role) : null;
+    const isPlatformStaff = user ? isPlatformStaffRole(user.role) : false;
+    const isEntitled = Boolean(user && (access.hasAccess || isPlatformStaff || entitlementResult?.hasAccess));
     const isEnrolled = access.hasAccess;
     const canEnrollFree = access.canEnrollFree;
     const canUseAllowance = access.canUseAllowance;
@@ -112,7 +154,7 @@ export async function GET(
 
     // Get student progress for this course's lectures if enrolled
     const lectureIds = course.sections.flatMap((s) => s.lectures.map((l) => l.id));
-    const userProgress = isEnrolled
+    const userProgress = isEnrolled && user
       ? await prisma.progress.findMany({
           where: {
             userId: user.id,
@@ -124,7 +166,7 @@ export async function GET(
     const progressMap = new Map(userProgress.map((p) => [p.lectureId, p]));
 
     // Get user bookmarks for this course
-    const bookmarks = isEnrolled
+    const bookmarks = isEnrolled && user
       ? await prisma.bookmark.findMany({
           where: {
             userId: user.id,
@@ -166,27 +208,40 @@ export async function GET(
           };
         }
 
-        // If NOT enrolled: Do NOT expose playable video URLs or attachment endpoints!
+        // If NOT entitled (guests or un-enrolled students):
+        // Strictly do NOT expose private Bunny video IDs, playback URLs,
+        // internal video metadata, signed tokens, or private attachment links!
         let maskedVideoUrl = "";
         let maskedEmbedUrl = "";
         let safeAttachments: any[] = [];
+        let returnedBunnyVideoId: string | null = null;
+        let returnedBunnyLibraryId: string | null = null;
+        let returnedVideoMetadata: string | null = null;
+        let returnedVideoProvider: string | null = null;
+        let returnedDefaultProvider: "bunny-embed" | null = null;
+        let returnedHasBunnySource = false;
 
-        // Detect authoritative video source availability (Bunny Stream exclusive)
-        let bId = (lecture as any).bunnyVideoId;
-        if (!bId && lecture.videoProvider === "bunny") {
-          const extracted = extractBunnyVideoId(lecture.videoUrl);
-          bId = extracted?.videoId || (lecture.videoUrl.includes("mediadelivery.net") ? lecture.videoUrl : null);
-        }
-        if (!bId && lecture.videoMetadata) {
-          try {
-            const parsed = JSON.parse(lecture.videoMetadata);
-            bId = parsed.bunnyVideoId || parsed.bunny?.videoId || (parsed.provider === "bunny" ? parsed.videoId : null);
-          } catch {}
-        }
-        const hasBunnySource = Boolean(bId);
-        const defaultProvider: "bunny-embed" | null = hasBunnySource ? "bunny-embed" : null;
+        if (isEntitled && user) {
+          // Detect authoritative video source availability (Bunny Stream exclusive)
+          let bId = (lecture as any).bunnyVideoId;
+          if (!bId && lecture.videoProvider === "bunny") {
+            const extracted = extractBunnyVideoId(lecture.videoUrl);
+            bId = extracted?.videoId || (lecture.videoUrl.includes("mediadelivery.net") ? lecture.videoUrl : null);
+          }
+          if (!bId && lecture.videoMetadata) {
+            try {
+              const parsed = JSON.parse(lecture.videoMetadata);
+              bId = parsed.bunnyVideoId || parsed.bunny?.videoId || (parsed.provider === "bunny" ? parsed.videoId : null);
+            } catch {}
+          }
+          const hasBunnySource = Boolean(bId);
+          returnedHasBunnySource = hasBunnySource;
+          returnedDefaultProvider = hasBunnySource ? "bunny-embed" : null;
+          returnedBunnyVideoId = bId || null;
+          returnedBunnyLibraryId = (lecture as any).bunnyLibraryId || null;
+          returnedVideoMetadata = lecture.videoMetadata;
+          returnedVideoProvider = lecture.videoProvider;
 
-        if (isEnrolled) {
           const isDirectStream = lecture.videoProvider === "direct";
           maskedVideoUrl =
             !isPlatformStaffRole(user.role) && isDirectStream
@@ -205,14 +260,15 @@ export async function GET(
           sectionId: lecture.sectionId,
           title: lecture.title,
           description: lecture.description,
-          videoProvider: lecture.videoProvider,
+          videoProvider: returnedVideoProvider,
           videoUrl: maskedVideoUrl,
           embedUrl: maskedEmbedUrl,
-          videoMetadata: isEnrolled ? lecture.videoMetadata : null,
-          hasBunnySource,
+          videoMetadata: returnedVideoMetadata,
+          hasBunnySource: returnedHasBunnySource,
           hasGoogleSource: false,
-          defaultProvider,
-          bunnyVideoId: bId || null,
+          defaultProvider: returnedDefaultProvider,
+          bunnyVideoId: returnedBunnyVideoId,
+          bunnyLibraryId: returnedBunnyLibraryId,
           googleDriveId: null,
           duration: lecture.duration,
           sortOrder: lecture.sortOrder,
@@ -302,13 +358,13 @@ export async function GET(
           freeCourseAllowance: access.allowanceRemaining,
           isUnlimitedFreeCourses: access.isUnlimited,
           trialEligible: access.canStartTrial,
-          trialUsed: Boolean(user.trialUsed),
+          trialUsed: Boolean(user?.trialUsed),
           trialDurationDays: access.trialDurationDays,
           trialDurationValue: access.trialDurationValue ?? access.trialDurationDays,
           trialDurationUnit: access.trialDurationUnit || "DAYS",
-          isTrialActive: isEnrolled && entitlementResult.enrollment?.enrollmentType === "TRIAL",
-          trialExpiresAt: user.trialExpiresAt ? user.trialExpiresAt.toISOString() : null,
-          entitlement: entitlementResult.enrollment
+          isTrialActive: isEnrolled && entitlementResult?.enrollment?.enrollmentType === "TRIAL",
+          trialExpiresAt: user?.trialExpiresAt ? user.trialExpiresAt.toISOString() : null,
+          entitlement: entitlementResult?.enrollment
             ? {
                 enrollmentType: entitlementResult.enrollment.enrollmentType,
                 expiresAt: entitlementResult.enrollment.expiresAt

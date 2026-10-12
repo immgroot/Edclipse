@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Play,
   Clock,
@@ -53,6 +54,7 @@ export function CourseOverviewClient({
   slug: string;
   user: SessionUser | null;
 }) {
+  const router = useRouter();
   const [course, setCourse] = useState<CourseData | null>(null);
   const [selectedCurrency, setSelectedCurrency] = useState<"USD" | "PKR" | "INR">("USD");
   const [isLoading, setIsLoading] = useState(true);
@@ -206,6 +208,10 @@ export function CourseOverviewClient({
   };
 
   const handleEnroll = (action?: "enroll_free" | "enroll_membership" | "redeem_allowance") => {
+    if (!user) {
+      router.push(`/login?from=${encodeURIComponent(`/courses/${slug}`)}`);
+      return;
+    }
     if (action === "redeem_allowance") {
       setIsAllowanceModalOpen(true);
     } else {
@@ -712,7 +718,13 @@ export function CourseOverviewClient({
                         {/* Buy Course Button / Unified Multi-Rail Checkout */}
                         <button
                           type="button"
-                          onClick={() => setIsPurchaseModalOpen(true)}
+                          onClick={() => {
+                            if (!user) {
+                              router.push(`/login?from=${encodeURIComponent(`/courses/${slug}`)}`);
+                              return;
+                            }
+                            setIsPurchaseModalOpen(true);
+                          }}
                           disabled={isPurchasingWithWallet || isEnrolling}
                           className="w-full py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 active:scale-[0.98] disabled:opacity-50 text-white font-bold text-xs rounded-xl border border-zinc-700 shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                         >
@@ -730,7 +742,13 @@ export function CourseOverviewClient({
                         {(course as any).trialEligible ? (
                           <button
                             type="button"
-                            onClick={() => setIsTrialModalOpen(true)}
+                            onClick={() => {
+                              if (!user) {
+                                router.push(`/login?from=${encodeURIComponent(`/courses/${slug}`)}`);
+                                return;
+                              }
+                              setIsTrialModalOpen(true);
+                            }}
                             disabled={isActivatingTrial || isEnrolling || isPurchasingWithWallet}
                             className="w-full py-2.5 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-[0.98] disabled:opacity-50 text-zinc-950 font-bold text-xs rounded-xl shadow-md shadow-amber-500/10 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                           >

@@ -1,10 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { jwtVerify } from "jose/jwt/verify";
+import { getJwtSecret } from "@/lib/auth-secrets";
 
 const SESSION_COOKIE_NAME = "private_lms_session";
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.SESSION_SECRET || "default-secret-change-in-production-vault-learn-key-32c"
-);
 
 interface SessionPayload {
   userId: string;
@@ -37,8 +35,10 @@ async function getSessionFromRequest(req: NextRequest): Promise<SessionPayload |
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
 
+  // Authoritative JWT secret resolution: fails closed if SESSION_SECRET is misconfigured
+  const secret = getJwtSecret();
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const { payload } = await jwtVerify(token, secret);
     if (!payload.userId || !payload.role) return null;
     return {
       userId: payload.userId as string,
@@ -54,32 +54,70 @@ async function getSessionFromRequest(req: NextRequest): Promise<SessionPayload |
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  // Ignore static assets, api/auth routes, and next internals
+  // 1. Static assets, Next.js internals, favicons
   if (
     pathname.startsWith("/_next") ||
-    pathname.startsWith("/api/auth") ||
-    pathname === "/api/health" ||
-    pathname.startsWith("/api/admin/owner-claim") ||
     pathname === "/favicon.ico" ||
     pathname.includes(".")
   ) {
     return NextResponse.next();
   }
 
-  // Public unauthenticated pages
-  if (
+  // 2. PRIORITY 1: Payment Gateway Webhook Ingestion Routes
+  // Must be accessible without student login session.
+  // Handler routes (/api/webhooks/nowpayments and /api/webhooks/safepay) enforce
+  // HMAC cryptographic signatures, timestamps, replay protection, and idempotency.
+  if (pathname.startsWith("/api/webhooks/")) {
+    return NextResponse.next();
+  }
+
+  // 3. PRIORITY 2: Public API Endpoints
+  // Explicit whitelist for unauthenticated access (discovery, public settings, catalog search)
+  // Strict pattern matching prevents unintentional exposure of protected nested endpoints.
+  const isExactCourseDetail = /^\/api\/courses\/[a-zA-Z0-9_\-]+$/.test(pathname);
+  const isCourseReviewsGet = req.method === "GET" && /^\/api\/courses\/[a-zA-Z0-9_\-]+\/reviews$/.test(pathname);
+  const isPublicCourseApi =
+    pathname === "/api/courses" ||
+    pathname === "/api/courses/search" ||
+    isExactCourseDetail ||
+    isCourseReviewsGet;
+
+  const isPublicApi =
+    pathname === "/api/health" ||
+    pathname.startsWith("/api/auth/") ||
+    pathname === "/api/contact" ||
+    pathname === "/api/faq" ||
+    pathname === "/api/settings" ||
+    pathname === "/api/membership-comparison" ||
+    pathname === "/api/membership/tiers" ||
+    pathname.startsWith("/api/admin/owner-claim") ||
+    isPublicCourseApi;
+
+  if (isPublicApi) {
+    return NextResponse.next();
+  }
+
+  // 4. PRIORITY 2: Public Pages (Marketing, Curriculum Catalog, Course Detail, Info, Legal)
+  const isExactCoursePage = /^\/courses\/[a-zA-Z0-9_\-]+$/.test(pathname);
+  const isPublicPage =
+    pathname === "/" ||
+    pathname === "/courses" ||
+    isExactCoursePage ||
+    pathname === "/subscribe" ||
+    pathname === "/faq" ||
+    pathname === "/contact" ||
+    pathname === "/terms" ||
+    pathname === "/privacy" ||
+    pathname === "/copyright" ||
     pathname === "/pending-approval" ||
     pathname === "/account-status" ||
     pathname === "/verify-email" ||
     pathname === "/admin/claim-owner" ||
-    pathname.startsWith("/invite")
-  ) {
-    return NextResponse.next();
-  }
+    pathname.startsWith("/invite");
 
   const session = await getSessionFromRequest(req);
 
-  // 1. Login & Register page routing
+  // 5. Login & Register page routing
   if (pathname === "/login" || pathname === "/register") {
     if (session) {
       if (session.status === "PENDING") {
@@ -93,7 +131,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 2. Admin API endpoints
+  // 6. Admin API endpoints
   if (pathname.startsWith("/api/admin")) {
     if (!session || !isStaffRole(session.role)) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
@@ -101,7 +139,12 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 3. Admin Pages
+  // 7. Public Pages: allow through without requiring authentication (e.g. /admin/claim-owner, /, /courses, etc.)
+  if (isPublicPage) {
+    return NextResponse.next();
+  }
+
+  // 8. Admin Pages
   if (pathname.startsWith("/admin")) {
     if (!session) {
       const loginUrl = new URL("/login", req.url);
@@ -120,7 +163,7 @@ export async function middleware(req: NextRequest) {
     });
   }
 
-  // 4. Protected Student Routes & APIs
+  // 9. Protected Student Routes & APIs
   if (!session) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -132,6 +175,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // 10. Student Status Enforcement
   // If student is not ACTIVE (e.g. PENDING, UNVERIFIED, SUSPENDED, REJECTED), block from protected student routes
   if (session.status !== "ACTIVE" && !isStaffRole(session.role)) {
     if (pathname.startsWith("/api/")) {
@@ -148,12 +192,6 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
     "/((?!_next/static|_next/image|favicon.ico).*)",
   ],
 };

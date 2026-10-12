@@ -5,6 +5,7 @@ on:
     branches:
       - "main"
       - "feat/payments-*"
+      - "feat/edclipse-*"
   pull_request:
     branches:
       - "main"
@@ -89,6 +90,9 @@ jobs:
 
       - name: Run Payments 5.3.2 Cross-Currency Integration Suite
         run: pnpm exec tsx scripts/test_payments_5_3_2.ts
+
+      - name: Run Edclipse 7.0 Phase 1 Security & Concurrency Test Suite
+        run: pnpm exec tsx scripts/test_edclipse_7_0_phase_1.ts
 
       - name: Run Real PostgreSQL 16 Wallet Atomicity Tests
         run: pnpm exec tsx scripts/test_wallet_real_postgres_integration.ts
