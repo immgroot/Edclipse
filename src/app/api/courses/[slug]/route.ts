@@ -145,6 +145,8 @@ export async function GET(
         };
 
     const entitlementResult = user ? await checkCourseEntitlement(user.id, course.id, user.role) : null;
+    const isPlatformStaff = user ? isPlatformStaffRole(user.role) : false;
+    const isEntitled = Boolean(user && (access.hasAccess || isPlatformStaff || entitlementResult?.hasAccess));
     const isEnrolled = access.hasAccess;
     const canEnrollFree = access.canEnrollFree;
     const canUseAllowance = access.canUseAllowance;
@@ -206,27 +208,40 @@ export async function GET(
           };
         }
 
-        // If NOT enrolled: Do NOT expose playable video URLs or attachment endpoints!
+        // If NOT entitled (guests or un-enrolled students):
+        // Strictly do NOT expose private Bunny video IDs, playback URLs,
+        // internal video metadata, signed tokens, or private attachment links!
         let maskedVideoUrl = "";
         let maskedEmbedUrl = "";
         let safeAttachments: any[] = [];
+        let returnedBunnyVideoId: string | null = null;
+        let returnedBunnyLibraryId: string | null = null;
+        let returnedVideoMetadata: string | null = null;
+        let returnedVideoProvider: string | null = null;
+        let returnedDefaultProvider: "bunny-embed" | null = null;
+        let returnedHasBunnySource = false;
 
-        // Detect authoritative video source availability (Bunny Stream exclusive)
-        let bId = (lecture as any).bunnyVideoId;
-        if (!bId && lecture.videoProvider === "bunny") {
-          const extracted = extractBunnyVideoId(lecture.videoUrl);
-          bId = extracted?.videoId || (lecture.videoUrl.includes("mediadelivery.net") ? lecture.videoUrl : null);
-        }
-        if (!bId && lecture.videoMetadata) {
-          try {
-            const parsed = JSON.parse(lecture.videoMetadata);
-            bId = parsed.bunnyVideoId || parsed.bunny?.videoId || (parsed.provider === "bunny" ? parsed.videoId : null);
-          } catch {}
-        }
-        const hasBunnySource = Boolean(bId);
-        const defaultProvider: "bunny-embed" | null = hasBunnySource ? "bunny-embed" : null;
+        if (isEntitled && user) {
+          // Detect authoritative video source availability (Bunny Stream exclusive)
+          let bId = (lecture as any).bunnyVideoId;
+          if (!bId && lecture.videoProvider === "bunny") {
+            const extracted = extractBunnyVideoId(lecture.videoUrl);
+            bId = extracted?.videoId || (lecture.videoUrl.includes("mediadelivery.net") ? lecture.videoUrl : null);
+          }
+          if (!bId && lecture.videoMetadata) {
+            try {
+              const parsed = JSON.parse(lecture.videoMetadata);
+              bId = parsed.bunnyVideoId || parsed.bunny?.videoId || (parsed.provider === "bunny" ? parsed.videoId : null);
+            } catch {}
+          }
+          const hasBunnySource = Boolean(bId);
+          returnedHasBunnySource = hasBunnySource;
+          returnedDefaultProvider = hasBunnySource ? "bunny-embed" : null;
+          returnedBunnyVideoId = bId || null;
+          returnedBunnyLibraryId = (lecture as any).bunnyLibraryId || null;
+          returnedVideoMetadata = lecture.videoMetadata;
+          returnedVideoProvider = lecture.videoProvider;
 
-        if (isEnrolled && user) {
           const isDirectStream = lecture.videoProvider === "direct";
           maskedVideoUrl =
             !isPlatformStaffRole(user.role) && isDirectStream
@@ -245,14 +260,15 @@ export async function GET(
           sectionId: lecture.sectionId,
           title: lecture.title,
           description: lecture.description,
-          videoProvider: lecture.videoProvider,
+          videoProvider: returnedVideoProvider,
           videoUrl: maskedVideoUrl,
           embedUrl: maskedEmbedUrl,
-          videoMetadata: isEnrolled ? lecture.videoMetadata : null,
-          hasBunnySource,
+          videoMetadata: returnedVideoMetadata,
+          hasBunnySource: returnedHasBunnySource,
           hasGoogleSource: false,
-          defaultProvider,
-          bunnyVideoId: bId || null,
+          defaultProvider: returnedDefaultProvider,
+          bunnyVideoId: returnedBunnyVideoId,
+          bunnyLibraryId: returnedBunnyLibraryId,
           googleDriveId: null,
           duration: lecture.duration,
           sortOrder: lecture.sortOrder,

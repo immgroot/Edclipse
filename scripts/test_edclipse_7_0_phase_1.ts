@@ -434,6 +434,33 @@ async function runTestSuite() {
     );
   }
 
+  // 3.4b Strict Explicit Course Subroute Policy in Middleware
+  const publicCourseReviewsRes = await simulateMiddleware("/api/courses/foundations-of-software-security/reviews", "GET");
+  assert(
+    publicCourseReviewsRes.status === 200 && !publicCourseReviewsRes.headers.get("location"),
+    "Middleware permits public GET /api/courses/[slug]/reviews without authentication"
+  );
+
+  const protectedCourseSubroutes = [
+    { path: "/api/courses/foundations-of-software-security/reviews", method: "POST" },
+    { path: "/api/courses/foundations-of-software-security/enroll", method: "POST" },
+    { path: "/api/courses/foundations-of-software-security/enroll", method: "GET" },
+    { path: "/api/courses/foundations-of-software-security/purchase", method: "POST" },
+    { path: "/api/courses/foundations-of-software-security/purchase", method: "GET" },
+    { path: "/api/courses/foundations-of-software-security/trial", method: "POST" },
+    { path: "/api/courses/foundations-of-software-security/trial", method: "GET" },
+    { path: "/api/courses/foundations-of-software-security/manage", method: "GET" },
+    { path: "/api/courses/foundations-of-software-security/admin-edit", method: "GET" },
+  ];
+
+  for (const { path: subPath, method } of protectedCourseSubroutes) {
+    const res = await simulateMiddleware(subPath, method);
+    assert(
+      res.status === 401,
+      `Middleware strictly blocks unauthenticated ${method} ${subPath} with 401 Unauthorized`
+    );
+  }
+
   // 3.5 Non-active (PENDING) student status restriction
   const pendingToken = await signSessionToken({
     userId: "usr_pending_student",
@@ -637,6 +664,290 @@ async function runTestSuite() {
       refundServiceCode.includes("walletEraId: activeEra?.id || null"),
       "refund-service.ts populates walletEraId from getOrCreateActiveWalletEra"
     );
+  }
+
+  // ============================================================================
+  // TEST SUITE 5: COURSE DETAILS & PRIVATE METADATA EXPOSURE HARDENING
+  // ============================================================================
+  console.log("\n--- TEST SUITE 5: COURSE DETAILS & PRIVATE METADATA EXPOSURE HARDENING ---");
+
+  // 5.1 Static Code Invariant Checks on src/app/api/courses/[slug]/route.ts
+  const courseSlugCode = fs.readFileSync(path.resolve(__dirname, "../src/app/api/courses/[slug]/route.ts"), "utf-8");
+  assert(
+    courseSlugCode.includes("const isEntitled = Boolean(user && (access.hasAccess || isPlatformStaff || entitlementResult?.hasAccess));"),
+    "route.ts evaluates strict course entitlement (access, platform staff, or entitlementResult)"
+  );
+  assert(
+    courseSlugCode.includes("bunnyVideoId: returnedBunnyVideoId") &&
+    courseSlugCode.includes("returnedBunnyVideoId = bId || null;"),
+    "route.ts returns bunnyVideoId conditionally only when isEntitled is true"
+  );
+  assert(
+    courseSlugCode.includes("attachments: safeAttachments") &&
+    courseSlugCode.includes("safeAttachments = lecture.attachments.map"),
+    "route.ts returns attachments conditionally only when isEntitled is true"
+  );
+  assert(
+    courseSlugCode.includes("videoMetadata: returnedVideoMetadata") &&
+    courseSlugCode.includes("returnedVideoMetadata = lecture.videoMetadata;"),
+    "route.ts returns videoMetadata conditionally only when isEntitled is true"
+  );
+
+  // 5.2 Live Database Multi-Persona Verification (Guest, Unenrolled, Enrolled, Staff)
+  const testCourseSlug = `qa-sec-hardening-${Date.now()}`;
+  const testCourseTitle = "Hardened Security Architecture";
+  const rawBunnyVideoId = "b-vid-secret-bunny-778899";
+  const rawBunnyPlaybackUrl = "https://iframe.mediadelivery.net/play/123/b-vid-secret-bunny-778899";
+  const rawMetadata = JSON.stringify({ bunnyVideoId: rawBunnyVideoId, libraryId: "lib-vault-999" });
+  const rawAttachmentUrl = "https://storage.edclipse.test/confidential_source_bundle.zip";
+
+  let createdCourse: any = null;
+  let unenrolledStudentUser: any = null;
+  let enrolledStudentUser: any = null;
+  let staffAdminUser: any = null;
+
+  try {
+    createdCourse = await prisma.course.create({
+      data: {
+        title: testCourseTitle,
+        slug: testCourseSlug,
+        description: "Public course description preview.",
+        status: "PUBLISHED",
+        priceMinor: 500,
+        currency: "USD",
+        sections: {
+          create: [
+            {
+              title: "Module 1: Kernel Defense",
+              description: "Public section overview.",
+              sortOrder: 1,
+              status: "PUBLISHED",
+              lectures: {
+                create: [
+                  {
+                    title: "Lecture 1: Memory Safety",
+                    description: "Public lecture overview.",
+                    videoProvider: "bunny",
+                    videoUrl: rawBunnyPlaybackUrl,
+                    videoMetadata: rawMetadata,
+                    bunnyVideoId: rawBunnyVideoId,
+                    bunnyLibraryId: "lib-vault-999",
+                    duration: 480,
+                    sortOrder: 1,
+                    status: "PUBLISHED",
+                    attachments: {
+                      create: [
+                        {
+                          title: "Exploit PoC.zip",
+                          fileUrl: rawAttachmentUrl,
+                          fileType: "zip",
+                          fileSize: "1.2 MB",
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      include: {
+        sections: {
+          include: {
+            lectures: {
+              include: {
+                attachments: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const testLectureId = createdCourse.sections[0].lectures[0].id;
+    const testAttachmentId = createdCourse.sections[0].lectures[0].attachments[0].id;
+
+    // Create user personas
+    const runTimestamp = Date.now();
+    unenrolledStudentUser = await prisma.user.create({
+      data: {
+        id: `usr_unenrolled_${runTimestamp}`,
+        email: `unenrolled_${runTimestamp}@edclipse.test`,
+        passwordHash: "hash_test_123",
+        role: "STUDENT",
+        status: "ACTIVE",
+        sessionVersion: 1,
+      },
+    });
+
+    enrolledStudentUser = await prisma.user.create({
+      data: {
+        id: `usr_enrolled_${runTimestamp}`,
+        email: `enrolled_${runTimestamp}@edclipse.test`,
+        passwordHash: "hash_test_123",
+        role: "STUDENT",
+        status: "ACTIVE",
+        sessionVersion: 1,
+      },
+    });
+
+    await prisma.enrollment.create({
+      data: {
+        userId: enrolledStudentUser.id,
+        courseId: createdCourse.id,
+        enrollmentType: "PAID",
+        status: "ACTIVE",
+        isUnlimited: true,
+        consumesFreeSlot: false,
+      },
+    });
+
+    staffAdminUser = await prisma.user.create({
+      data: {
+        id: `usr_staff_admin_${runTimestamp}`,
+        email: `staff_admin_${runTimestamp}@edclipse.test`,
+        passwordHash: "hash_test_123",
+        role: "ADMIN",
+        status: "ACTIVE",
+        sessionVersion: 1,
+      },
+    });
+
+    const unenrolledToken = await signSessionToken({
+      userId: unenrolledStudentUser.id,
+      email: unenrolledStudentUser.email,
+      role: "STUDENT",
+      status: "ACTIVE",
+      sessionVersion: 1,
+      name: "Unenrolled Student",
+    });
+
+    const enrolledToken = await signSessionToken({
+      userId: enrolledStudentUser.id,
+      email: enrolledStudentUser.email,
+      role: "STUDENT",
+      status: "ACTIVE",
+      sessionVersion: 1,
+      name: "Enrolled Student",
+    });
+
+    const staffToken = await signSessionToken({
+      userId: staffAdminUser.id,
+      email: staffAdminUser.email,
+      role: "ADMIN",
+      status: "ACTIVE",
+      sessionVersion: 1,
+      name: "Platform Admin",
+    });
+
+    const { GET: handleGetCourse } = await import("../src/app/api/courses/[slug]/route");
+
+    // ------------------------------------------------------------------------
+    // Persona 1: Guest (Unauthenticated Visitor)
+    // ------------------------------------------------------------------------
+    setActiveSessionToken(null);
+    const guestReq = new Request(`http://localhost:3000/api/courses/${testCourseSlug}`);
+    const guestRes = await handleGetCourse(guestReq, { params: Promise.resolve({ slug: testCourseSlug }) });
+    assert(guestRes.status === 200, "Guest fetch of public course returns 200 OK");
+    const guestData = await guestRes.json();
+    assert(guestData.course?.title === testCourseTitle, "Guest receives public course title");
+    assert(guestData.course?.isEnrolled === false, "Guest course.isEnrolled is false");
+
+    const guestLecture = guestData.course?.sections?.[0]?.lectures?.[0];
+    assert(guestLecture !== undefined, "Guest receives published curriculum preview structure");
+    assert(guestLecture.title === "Lecture 1: Memory Safety", "Guest receives published lecture title");
+    assert(guestLecture.duration === 480, "Guest receives published lecture duration");
+    assert(guestLecture.bunnyVideoId === null, "[SECURITY] Guest bunnyVideoId is strictly null");
+    assert(guestLecture.videoUrl === "", "[SECURITY] Guest videoUrl is strictly empty string");
+    assert(guestLecture.embedUrl === "", "[SECURITY] Guest embedUrl is strictly empty string");
+    assert(guestLecture.videoMetadata === null, "[SECURITY] Guest videoMetadata is strictly null");
+    assert(guestLecture.videoProvider === null, "[SECURITY] Guest videoProvider is strictly null");
+    assert(guestLecture.hasBunnySource === false, "[SECURITY] Guest hasBunnySource is strictly false");
+    assert(guestLecture.defaultProvider === null, "[SECURITY] Guest defaultProvider is strictly null");
+    assert(Array.isArray(guestLecture.attachments) && guestLecture.attachments.length === 0, "[SECURITY] Guest attachments array is empty");
+
+    // ------------------------------------------------------------------------
+    // Persona 2: Authenticated Unenrolled Student
+    // ------------------------------------------------------------------------
+    setActiveSessionToken(unenrolledToken);
+    const unenrolledReq = new Request(`http://localhost:3000/api/courses/${testCourseSlug}`);
+    const unenrolledRes = await handleGetCourse(unenrolledReq, { params: Promise.resolve({ slug: testCourseSlug }) });
+    assert(unenrolledRes.status === 200, "Unenrolled student fetch of course returns 200 OK");
+    const unenrolledData = await unenrolledRes.json();
+    assert(unenrolledData.course?.isEnrolled === false, "Unenrolled student course.isEnrolled is false");
+
+    const unenrolledLecture = unenrolledData.course?.sections?.[0]?.lectures?.[0];
+    assert(unenrolledLecture.bunnyVideoId === null, "[SECURITY] Unenrolled student bunnyVideoId is strictly null");
+    assert(unenrolledLecture.videoUrl === "", "[SECURITY] Unenrolled student videoUrl is strictly empty string");
+    assert(unenrolledLecture.embedUrl === "", "[SECURITY] Unenrolled student embedUrl is strictly empty string");
+    assert(unenrolledLecture.videoMetadata === null, "[SECURITY] Unenrolled student videoMetadata is strictly null");
+    assert(unenrolledLecture.videoProvider === null, "[SECURITY] Unenrolled student videoProvider is strictly null");
+    assert(unenrolledLecture.hasBunnySource === false, "[SECURITY] Unenrolled student hasBunnySource is strictly false");
+    assert(unenrolledLecture.defaultProvider === null, "[SECURITY] Unenrolled student defaultProvider is strictly null");
+    assert(Array.isArray(unenrolledLecture.attachments) && unenrolledLecture.attachments.length === 0, "[SECURITY] Unenrolled student attachments array is empty");
+
+    // ------------------------------------------------------------------------
+    // Persona 3: Enrolled Student
+    // ------------------------------------------------------------------------
+    setActiveSessionToken(enrolledToken);
+    const enrolledReq = new Request(`http://localhost:3000/api/courses/${testCourseSlug}`);
+    const enrolledRes = await handleGetCourse(enrolledReq, { params: Promise.resolve({ slug: testCourseSlug }) });
+    assert(enrolledRes.status === 200, "Enrolled student fetch of course returns 200 OK");
+    const enrolledData = await enrolledRes.json();
+    assert(enrolledData.course?.isEnrolled === true, "Enrolled student course.isEnrolled is true");
+
+    const enrolledLecture = enrolledData.course?.sections?.[0]?.lectures?.[0];
+    assert(enrolledLecture.bunnyVideoId === rawBunnyVideoId, "Enrolled student receives authentic bunnyVideoId");
+    assert(enrolledLecture.embedUrl === `/api/embed/${testLectureId}`, "Enrolled student receives protected embedUrl");
+    assert(enrolledLecture.videoMetadata === rawMetadata, "Enrolled student receives videoMetadata");
+    assert(enrolledLecture.videoProvider === "bunny", "Enrolled student receives videoProvider");
+    assert(enrolledLecture.hasBunnySource === true, "Enrolled student receives hasBunnySource true");
+    assert(enrolledLecture.defaultProvider === "bunny-embed", "Enrolled student receives defaultProvider bunny-embed");
+    assert(
+      Array.isArray(enrolledLecture.attachments) &&
+      enrolledLecture.attachments.length === 1 &&
+      enrolledLecture.attachments[0].fileUrl === `/api/attachments/${testAttachmentId}`,
+      "Enrolled student receives protected attachment endpoint"
+    );
+
+    // ------------------------------------------------------------------------
+    // Persona 4: Authorized Staff / Admin
+    // ------------------------------------------------------------------------
+    setActiveSessionToken(staffToken);
+    const staffReq = new Request(`http://localhost:3000/api/courses/${testCourseSlug}`);
+    const staffRes = await handleGetCourse(staffReq, { params: Promise.resolve({ slug: testCourseSlug }) });
+    assert(staffRes.status === 200, "Staff admin fetch of course returns 200 OK");
+    const staffData = await staffRes.json();
+
+    const staffLecture = staffData.course?.sections?.[0]?.lectures?.[0];
+    assert(staffLecture.bunnyVideoId === rawBunnyVideoId, "Staff admin receives authentic bunnyVideoId via preview entitlement");
+    assert(staffLecture.embedUrl === `/api/embed/${testLectureId}`, "Staff admin receives protected embedUrl");
+    assert(staffLecture.attachments.length === 1, "Staff admin receives attachments");
+
+  } catch (err: any) {
+    console.error("Test Suite 5 live database verification error:", err);
+    assert(false, `Test Suite 5 execution failed: ${err?.message || err}`);
+  } finally {
+    setActiveSessionToken(null);
+    if (createdCourse) {
+      try {
+        await prisma.attachment.deleteMany({ where: { lecture: { section: { courseId: createdCourse.id } } } });
+        await prisma.lecture.deleteMany({ where: { section: { courseId: createdCourse.id } } });
+        await prisma.section.deleteMany({ where: { courseId: createdCourse.id } });
+        await prisma.enrollment.deleteMany({ where: { courseId: createdCourse.id } });
+        await prisma.course.delete({ where: { id: createdCourse.id } });
+      } catch {}
+    }
+    if (unenrolledStudentUser) {
+      try { await prisma.user.delete({ where: { id: unenrolledStudentUser.id } }); } catch {}
+    }
+    if (enrolledStudentUser) {
+      try { await prisma.user.delete({ where: { id: enrolledStudentUser.id } }); } catch {}
+    }
+    if (staffAdminUser) {
+      try { await prisma.user.delete({ where: { id: staffAdminUser.id } }); } catch {}
+    }
   }
 
   // Restore environment variables

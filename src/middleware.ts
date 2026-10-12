@@ -73,32 +73,36 @@ export async function middleware(req: NextRequest) {
 
   // 3. PRIORITY 2: Public API Endpoints
   // Explicit whitelist for unauthenticated access (discovery, public settings, catalog search)
+  // Strict pattern matching prevents unintentional exposure of protected nested endpoints.
+  const isExactCourseDetail = /^\/api\/courses\/[a-zA-Z0-9_\-]+$/.test(pathname);
+  const isCourseReviewsGet = req.method === "GET" && /^\/api\/courses\/[a-zA-Z0-9_\-]+\/reviews$/.test(pathname);
+  const isPublicCourseApi =
+    pathname === "/api/courses" ||
+    pathname === "/api/courses/search" ||
+    isExactCourseDetail ||
+    isCourseReviewsGet;
+
   const isPublicApi =
     pathname === "/api/health" ||
     pathname.startsWith("/api/auth/") ||
     pathname === "/api/contact" ||
     pathname === "/api/faq" ||
     pathname === "/api/settings" ||
-    pathname.startsWith("/api/settings/") ||
     pathname === "/api/membership-comparison" ||
-    pathname === "/api/courses/search" ||
-    pathname === "/api/courses" ||
-    (pathname.startsWith("/api/courses/") &&
-      !pathname.endsWith("/enroll") &&
-      !pathname.endsWith("/purchase") &&
-      !pathname.endsWith("/trial")) ||
     pathname === "/api/membership/tiers" ||
-    pathname.startsWith("/api/admin/owner-claim");
+    pathname.startsWith("/api/admin/owner-claim") ||
+    isPublicCourseApi;
 
   if (isPublicApi) {
     return NextResponse.next();
   }
 
   // 4. PRIORITY 2: Public Pages (Marketing, Curriculum Catalog, Course Detail, Info, Legal)
+  const isExactCoursePage = /^\/courses\/[a-zA-Z0-9_\-]+$/.test(pathname);
   const isPublicPage =
     pathname === "/" ||
     pathname === "/courses" ||
-    (pathname.startsWith("/courses/") && !pathname.startsWith("/courses/manage")) ||
+    isExactCoursePage ||
     pathname === "/subscribe" ||
     pathname === "/faq" ||
     pathname === "/contact" ||
