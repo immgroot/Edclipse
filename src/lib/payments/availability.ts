@@ -14,6 +14,7 @@ import {
   formatMoney,
   getFxPricingConfig,
   validateFxRateFreshness,
+  computeCrossCurrencyQuote,
 } from "./regional";
 import {
   getSafepayConfig,
@@ -423,7 +424,7 @@ export function isValidTimezone(tz?: string | null): boolean {
 export function computeSettlementFxQuote(params: {
   baseAmountMinor: number;
   baseCurrency: string;
-  settlementCurrency: "USD" | "PKR" | "INR";
+  settlementCurrency: "USD" | "PKR" | "INR" | string;
   fxConfig: FxPricingConfig;
   manualRegionalPriceMinor?: number | null;
   quoteDurationMinutes?: number;
@@ -433,159 +434,13 @@ export function computeSettlementFxQuote(params: {
   code?: string;
   error?: string;
 } {
-  const baseCurrency = (params.baseCurrency || "USD").trim().toUpperCase();
-  const settlementCurrency = params.settlementCurrency;
-  const baseAmountMinor = Math.max(0, Math.round(params.baseAmountMinor || 0));
-  const quoteDurationMinutes = params.quoteDurationMinutes ?? 60;
-  const quoteExpiresAt = new Date(Date.now() + quoteDurationMinutes * 60 * 1000).toISOString();
-
-  // 1. Same-currency settlement (USD -> USD, PKR -> PKR, INR -> INR)
-  if (baseCurrency === settlementCurrency) {
-    const formatted = formatMoney({ amountMinor: baseAmountMinor, currency: baseCurrency });
-    return {
-      valid: true,
-      quote: {
-        isCrossCurrency: false,
-        baseAmountMinor,
-        baseCurrency,
-        formattedBaseAmount: formatted,
-        baseFormatted: formatted,
-        settlementAmountMinor: baseAmountMinor,
-        settlementCurrency,
-        formattedSettlementAmount: formatted,
-        settlementFormatted: formatted,
-        fxRate: 1,
-        fxRateMicros: 1_000_000,
-        fxRateSource: "SAME_CURRENCY",
-        fxRoundingMode: "EXACT_MINOR",
-        quoteExpiresAt,
-      },
-    };
-  }
-
-  // 2. Non-USD base order cannot settle into a different currency (e.g. PKR order -> USD bank is forbidden)
-  if (baseCurrency !== "USD") {
-    return {
-      valid: false,
-      quote: null,
-      code: "CROSS_CURRENCY_UNSUPPORTED_BASE",
-      error: `Orders priced in ${baseCurrency} can only be settled via ${baseCurrency} receiving accounts.`,
-    };
-  }
-
-  if (settlementCurrency !== "PKR" && settlementCurrency !== "INR") {
-    return {
-      valid: false,
-      quote: null,
-      code: "UNSUPPORTED_SETTLEMENT_CURRENCY",
-      error: `Unsupported settlement currency "${settlementCurrency}".`,
-    };
-  }
-
-  const fxConfig = params.fxConfig;
-
-  // 3. If MANUAL pricing mode is active and the item has an explicit manual regional price for the settlement currency,
-  //    honor that exact manual regional price as the authoritative local settlement amount!
-  if (
-    fxConfig.pricingMode === "MANUAL" &&
-    typeof params.manualRegionalPriceMinor === "number" &&
-    Number.isFinite(params.manualRegionalPriceMinor) &&
-    params.manualRegionalPriceMinor > 0
-  ) {
-    const settlementMinor = Math.round(params.manualRegionalPriceMinor);
-    const effectiveRateMicros =
-      baseAmountMinor > 0
-        ? Math.round((settlementMinor * 1_000_000) / baseAmountMinor)
-        : 1_000_000;
-    const effectiveRate = formatMicrosToRateNumber(effectiveRateMicros) ?? 1;
-    const baseFmt = formatMoney({ amountMinor: baseAmountMinor, currency: "USD" });
-    const settleFmt = formatMoney({
-      amountMinor: settlementMinor,
-      currency: settlementCurrency,
-    });
-
-    return {
-      valid: true,
-      quote: {
-        isCrossCurrency: true,
-        baseAmountMinor,
-        baseCurrency: "USD",
-        formattedBaseAmount: baseFmt,
-        baseFormatted: baseFmt,
-        settlementAmountMinor: settlementMinor,
-        settlementCurrency,
-        formattedSettlementAmount: settleFmt,
-        settlementFormatted: settleFmt,
-        fxRate: effectiveRate,
-        fxRateMicros: effectiveRateMicros,
-        fxRateSource:
-          settlementCurrency === "PKR"
-            ? "MANUAL_REGIONAL_PRICE_PKR"
-            : "MANUAL_REGIONAL_PRICE_INR",
-        fxRoundingMode: "WHOLE_MAJOR",
-        quoteExpiresAt,
-      },
-    };
-  }
-
-  // 4. Otherwise, strictly require a valid, fresh admin-configured FX conversion rate.
-  //    Never fall back to hard-coded or illustrative exchange rates in live checkout.
-  const fxCheck = validateFxRateFreshness(fxConfig, settlementCurrency);
-  if (!fxCheck.valid || !fxCheck.rate || !fxCheck.rateMicros) {
-    return {
-      valid: false,
-      quote: null,
-      code: fxCheck.code || "FX_RATE_MISSING",
-      error:
-        fxCheck.error ||
-        `Cross-currency settlement from ${baseCurrency} to ${settlementCurrency} requires an explicit manual regional price or a valid, fresh configured exchange rate.`,
-    };
-  }
-
-  const activeRateMicros = fxCheck.rateMicros;
-  const activeRateSource = fxConfig.fxProvider || "ADMIN_CONFIGURED_RATE";
-  const rateNumber = fxCheck.rate;
-  const roundingMode: FxRoundingMode = fxConfig.fxRoundingMode || "WHOLE_MAJOR";
-
-  const convertedMinor =
-    baseAmountMinor > 0
-      ? applyFxRounding(baseAmountMinor, rateNumber, roundingMode, activeRateMicros)
-      : 0;
-
-  if (baseAmountMinor > 0 && convertedMinor <= 0) {
-    return {
-      valid: false,
-      quote: null,
-      code: "FX_CONVERSION_ZERO",
-      error: `Converted ${settlementCurrency} amount must be positive.`,
-    };
-  }
-
-  const baseFmt = formatMoney({ amountMinor: baseAmountMinor, currency: "USD" });
-  const settleFmt = formatMoney({
-    amountMinor: convertedMinor,
-    currency: settlementCurrency,
+  return computeCrossCurrencyQuote({
+    baseAmountMinor: params.baseAmountMinor,
+    baseCurrency: params.baseCurrency,
+    settlementCurrency: params.settlementCurrency,
+    fxConfig: params.fxConfig,
+    quoteDurationMinutes: params.quoteDurationMinutes,
   });
-
-  return {
-    valid: true,
-    quote: {
-      isCrossCurrency: true,
-      baseAmountMinor,
-      baseCurrency: "USD",
-      formattedBaseAmount: baseFmt,
-      baseFormatted: baseFmt,
-      settlementAmountMinor: convertedMinor,
-      settlementCurrency,
-      formattedSettlementAmount: settleFmt,
-      settlementFormatted: settleFmt,
-      fxRate: rateNumber,
-      fxRateMicros: Number(activeRateMicros),
-      fxRateSource: activeRateSource,
-      fxRoundingMode: roundingMode,
-      quoteExpiresAt,
-    },
-  };
 }
 
 /**
@@ -811,12 +666,7 @@ export async function evaluatePaymentMethodsCatalog(
         (acc) => classifyBankAccountSubMethod(acc) === def.methodKey
       );
 
-      if (!includeAllCurrencies && targetCurr !== activeCheckoutCurrency) {
-        isBackendReady = false;
-        isCurrencyMismatchedForCheckout = true;
-        readinessCode = "CURRENCY_MISMATCH";
-        readinessReason = `${def.displayName} is only available when ${targetCurr} is the selected checkout currency (active currency: ${activeCheckoutCurrency}).`;
-      } else if (!bankConfig.bankTransferEnabled) {
+      if (!bankConfig.bankTransferEnabled) {
         isBackendReady = false;
         readinessCode = "MASTER_BANK_RAIL_DISABLED";
         readinessReason = "Global Bank Transfer rail kill-switch is currently disabled.";
@@ -829,20 +679,13 @@ export async function evaluatePaymentMethodsCatalog(
             ? "No enabled, currency-verified INR receiving bank/UPI account is configured."
             : `No enabled, currency-verified receiving account is configured for ${def.displayName}.`;
       } else {
-        // Compute settlement quote for baseCurrency -> targetCurr
-        const manualOverride =
-          targetCurr === "PKR"
-            ? context.manualPricePKRMinor
-            : targetCurr === "INR"
-            ? context.manualPriceINRMinor
-            : null;
-
+        // In Payments 5.3.2, cross-currency bank settlement strictly converts
+        // the authoritative catalog price using server-validated exchange rates.
         const quoteRes = computeSettlementFxQuote({
           baseAmountMinor,
           baseCurrency,
           settlementCurrency: targetCurr,
           fxConfig,
-          manualRegionalPriceMinor: manualOverride,
         });
 
         if (!quoteRes.valid || !quoteRes.quote) {

@@ -38,6 +38,87 @@ async function main() {
     },
   });
 
+  // 2b. Create / Update Standard Membership Tiers (Core, Plus, Elite)
+  const standardTiers = [
+    {
+      slug: "core",
+      name: "Core",
+      description: "Essential access to selected foundational courses and community resources.",
+      priceMinor: 249, // $2.49
+      currency: "USD",
+      pricePKRMinor: 40000, // PKR 400.00
+      priceINRMinor: null, // Admin-defined, never invent
+      durationDays: 30,
+      courseAllowance: 2,
+      isUnlimited: false,
+      accessMode: "SELECTED_COURSE_RULES",
+      benefits: JSON.stringify(["2 Course Enrollments / Month", "Standard Video Streaming", "Community Discussion Access"]),
+      displayOrder: 1,
+      isActive: true,
+      isFeatured: false,
+      badgeText: null,
+    },
+    {
+      slug: "plus",
+      name: "Plus",
+      description: "Expanded learning path with higher allowance and premium course selections.",
+      priceMinor: 399, // $3.99
+      currency: "USD",
+      pricePKRMinor: 69900, // PKR 699.00
+      priceINRMinor: null,
+      durationDays: 30,
+      courseAllowance: 5,
+      isUnlimited: false,
+      accessMode: "SELECTED_COURSE_RULES",
+      benefits: JSON.stringify(["5 Course Enrollments / Month", "Full HD 1080p Streaming", "Priority Q&A Responses", "Downloadable Exercise Files"]),
+      displayOrder: 2,
+      isActive: true,
+      isFeatured: true,
+      badgeText: "POPULAR",
+    },
+    {
+      slug: "elite",
+      name: "Elite",
+      description: "Ultimate all-access membership unlocking all published courses with zero limits.",
+      priceMinor: 749, // $7.49
+      currency: "USD",
+      pricePKRMinor: 149900, // PKR 1,499.00
+      priceINRMinor: null,
+      durationDays: 30,
+      courseAllowance: 999,
+      isUnlimited: true,
+      accessMode: "ALL_PUBLISHED_COURSES_INCLUDED",
+      benefits: JSON.stringify(["Unlimited All-Access to All Published Courses", "Full HD 1080p Streaming", "VIP 24/7 Priority Support", "Official Certificate of Completion"]),
+      displayOrder: 3,
+      isActive: true,
+      isFeatured: false,
+      badgeText: "BEST VALUE",
+    },
+  ];
+
+  for (const tierData of standardTiers) {
+    await prisma.membershipTier.upsert({
+      where: { slug: tierData.slug },
+      update: {
+        name: tierData.name,
+        description: tierData.description,
+        priceMinor: tierData.priceMinor,
+        currency: tierData.currency,
+        pricePKRMinor: tierData.pricePKRMinor,
+        durationDays: tierData.durationDays,
+        courseAllowance: tierData.courseAllowance,
+        isUnlimited: tierData.isUnlimited,
+        accessMode: tierData.accessMode,
+        benefits: tierData.benefits,
+        displayOrder: tierData.displayOrder,
+        isActive: tierData.isActive,
+        isFeatured: tierData.isFeatured,
+        badgeText: tierData.badgeText,
+      },
+      create: tierData,
+    });
+  }
+
   // 3. Create Sample Course: Complete Ethical Hacking
   const existingCourse = await prisma.course.findUnique({
     where: { slug: "ethical-hacking" },

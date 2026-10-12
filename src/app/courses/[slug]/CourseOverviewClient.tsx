@@ -261,13 +261,10 @@ export function CourseOverviewClient({
     }
   };
 
-  const fetchCourseDetails = async (currencyOverride?: "USD" | "PKR" | "INR") => {
+  const fetchCourseDetails = async () => {
     try {
-      const courseUrl = currencyOverride
-        ? `/api/courses/${slug}?currency=${encodeURIComponent(currencyOverride)}`
-        : `/api/courses/${slug}`;
       const [courseRes, walletRes] = await Promise.all([
-        fetch(courseUrl, { cache: "no-store" }),
+        fetch(`/api/courses/${slug}`, { cache: "no-store" }),
         fetch("/api/wallet", { cache: "no-store" }).catch(() => null),
       ]);
 
@@ -322,16 +319,6 @@ export function CourseOverviewClient({
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleCourseCurrencyChange = async (nextCurr: "USD" | "PKR" | "INR") => {
-    setSelectedCurrency(nextCurr);
-    try {
-      if (typeof document !== "undefined") {
-        document.cookie = `edclipse_currency=${nextCurr}; path=/; max-age=31536000; SameSite=Lax`;
-      }
-    } catch {}
-    await fetchCourseDetails(nextCurr);
   };
 
   useEffect(() => {
@@ -601,27 +588,6 @@ export function CourseOverviewClient({
                         size="md"
                       />
                     </div>
-                    {!((course as any).isFree || course.priceMinor === 0) && (
-                      <div className="flex items-center justify-between pt-2 border-t border-zinc-800/80">
-                        <span className="text-[11px] text-zinc-500">Currency</span>
-                        <div className="inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-950 p-0.5 gap-0.5">
-                          {(["PKR", "USD", "INR"] as const).map((curr) => (
-                            <button
-                              key={curr}
-                              type="button"
-                              onClick={() => handleCourseCurrencyChange(curr)}
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
-                                selectedCurrency === curr
-                                  ? "bg-violet-600 text-white"
-                                  : "text-zinc-400 hover:text-zinc-200"
-                              }`}
-                            >
-                              {curr}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
                   </div>
 
                   {enrollError && (
@@ -1314,9 +1280,6 @@ export function CourseOverviewClient({
             courseSlug: course.slug,
           }}
           selectedCurrency={selectedCurrency}
-          onCurrencyChange={(nextCurr) => {
-            handleCourseCurrencyChange(nextCurr);
-          }}
           userWalletBalanceMinor={walletBalanceMinor}
           onSuccess={() => {
             if (typeof window !== "undefined") {

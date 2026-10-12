@@ -45,11 +45,8 @@ export async function GET(
       }
     }
     const defaultCurrency = regionToDefaultCurrency(detectedRegion);
-    const selectedCurrency = isValidCheckoutCurrency(queryCurrency)
-      ? queryCurrency
-      : isValidCheckoutCurrency(cookieCurrency)
-      ? cookieCurrency
-      : defaultCurrency;
+    // In Payments 5.3.2, course catalog pricing strictly follows authoritative user region
+    const selectedCurrency = defaultCurrency;
 
     const [course, fxConfig] = await Promise.all([
       prisma.course.findUnique({

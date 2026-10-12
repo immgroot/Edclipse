@@ -440,16 +440,6 @@ export async function POST(req: Request) {
           );
         }
 
-        if (rawBankAcc.currency.toUpperCase() !== activeSettlementCurrency) {
-          return NextResponse.json(
-            {
-              error: `Selected bank account is denominated in ${rawBankAcc.currency}, which does not match checkout currency ${activeSettlementCurrency}.`,
-              code: "INVALID_BANK_ACCOUNT_SELECTION",
-            },
-            { status: 400 }
-          );
-        }
-
         const accSubEntry = catalogEval.catalog.find((m) => m.key === accSubMethod);
         if (accSubEntry && (!accSubEntry.available || accSubEntry.effectiveStatus !== "AVAILABLE")) {
           return NextResponse.json(
@@ -799,6 +789,7 @@ export async function POST(req: Request) {
           settlementAmountMinor: attempt.settlementAmountMinor,
           settlementCurrency: attempt.settlementCurrency,
           settlementQuote,
+          quoteExpiresAt: attempt.quoteExpiresAt || settlementQuote?.quoteExpiresAt || null,
           receiptUrl: attempt.receiptUrl,
           instructions: adapterResult.instructions,
         },

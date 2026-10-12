@@ -319,7 +319,28 @@ model SiteSetting {
   fxRatesUpdatedAt          DateTime?
   fxMaxAgeMinutes           Int       @default(1440)
   fxRoundingMode            String    @default("NEAREST_UNIT") // "WHOLE_MAJOR" | "NEAREST_UNIT" | "EXACT_MINOR"
+  // Payments 5.3.2: FX Configuration, Provider Automation & Multi-Currency Overrides
+  fxAutoProviderEnabled     Boolean   @default(false)
+  fxAutoProviderUrl         String?   @default("https://open.er-api.com/v6/latest/USD")
+  fxManualOverridePKR       Boolean   @default(false)
+  fxManualOverrideINR       Boolean   @default(false)
+  fxQuoteDurationMinutes    Int       @default(60)
   updatedAt                 DateTime  @updatedAt
+}
+
+model FxRateHistory {
+  id             String    @id @default(cuid())
+  baseCurrency   String    @default("USD")
+  targetCurrency String    // "PKR" | "INR"
+  rate           Float
+  rateMicros     Int
+  source         String    // "ADMIN_MANUAL", "OPEN_EXCHANGE_RATES", "MANUAL_OVERRIDE", etc.
+  adminId        String?
+  reason         String?
+  createdAt      DateTime  @default(now())
+
+  @@index([targetCurrency])
+  @@index([createdAt])
 }
 
 model Enrollment {

@@ -1,155 +1,222 @@
-# VAULT LEARN — Private Learning Management System
+# EDCLIPSE — Premium Learning Platform
 
-A private, modern learning management platform designed for personal use and study partners, inspired by the high-utility experience of platforms like Udemy, with a dedicated dark-first design system and zero public clutter.
-
----
-
-## 🌟 Key Highlights
-
-- **Private Passcode Access**:
-  - No usernames, no emails, no public registration.
-  - Simply enter **STUDENT_PASSCODE** or **ADMIN_PASSCODE**.
-  - Secure server-side validation with zero role leakage on incorrect passcode.
-  - HTTP-only, SameSite secure cookie sessions (using JOSE JWT).
-- **Abstract Video Architecture**:
-  - **Google Drive**: Seamless embedding and preview link handling (paste any Google Drive view link, sharing link, or file ID).
-  - **Direct Stream / CDN**: Built-in HTML5 player for direct MP4/WebM/HLS files.
-  - **Cloudflare R2 & Bunny Stream**: Native support for modern private storage providers.
-  - **YouTube & Vimeo**: Privacy-enhanced player embeds.
-- **Server-Side Progress & Resume Engine**:
-  - Remembers the exact second where the student stopped watching.
-  - Interactive **"Continue from MM:SS"** resume prompt with **[Resume]** and **[Start from beginning]**.
-  - Automatic completion tracking at 90% watch time.
-  - Seamless **Next / Previous Lecture** navigation with automatic cross-section transitions.
-  - Optional **"Autoplay next lecture"** setting.
-- **Unified Admin Content Manager**:
-  - Fast single-screen curriculum editor: create, edit, reorder, and organize sections and lectures without endless page navigation.
-  - Drag-and-drop reordering for both sections and lectures using `@dnd-kit`.
-  - Move lectures between sections with a single click.
-  - Support for **Draft**, **Published**, and **Archived** states.
-  - Strict confirmation dialogs preventing accidental deletions.
-- **Study Tools**:
-  - **Lecture Notes**: Write personal notes with optional video timestamps (e.g. `07:42`); clicking a timestamp jumps directly to that moment in the video.
-  - **Bookmarks**: Star key lectures for quick revision in the dedicated Bookmarks view.
-  - **Study Materials**: Download attached lecture resources (PDFs, cheat sheets, code archives).
-- **Admin Dashboard & Analytics**:
-  - Live counts: Total Courses, Sections, Lectures, and Total Content Duration (e.g. `15h 03m`).
-  - Real student activity feed and per-course progress tracking (percentage completed, last active timestamp, and last watched lecture).
+**EDCLIPSE** ("Premium learning. Within reach.") is a private, security-hardened learning management platform designed for serious learners, cohorts, and study partners. It couples a modern dark-first design system with an enterprise-grade commercial engine, server-authoritative regional pricing, and multi-rail cross-currency bank settlements.
 
 ---
 
-## 🚀 Quick Start (Local Development)
+## 🌟 Key Platform Highlights
 
-### 1. Requirements
-- Node.js 18+ (tested on Node v24)
-- npm or pnpm
+- **Private Onboarding & Identity Verification**:
+  - 3-stage lifecycle: `UNVERIFIED` &rarr; `PENDING` &rarr; `ACTIVE`.
+  - Self-registration requires email verification using single-use, 24-hour cryptographically hashed tokens.
+  - Explicit administrator review and approval required before learners can access courses or media.
+- **Enterprise Authentication & Session Security**:
+  - Secure HTTP-only, SameSite encrypted cookies powered by JOSE JWT.
+  - Single active session per learner with instantaneous displacement detection (`sessionVersion` increments).
+  - Trusted device fingerprinting, session revocation, and security audit log.
+- **Dynamic Membership Tiers & Subscriptions**:
+  - Tiered membership catalog (Core, Plus, Elite) offering monthly/annual billing periods and course allowances.
+  - Authoritative entitlement resolution prevents subscription stacking and accurately tracks allowance consumption.
+- **Server-Authoritative Regional Catalog Pricing**:
+  - Accounts are irrevocably bound to their regional pricing denomination at registration:
+    - **Pakistan (`PK`)**: Locked to **PKR** (Core: Rs 400.00, Plus: Rs 699.00, Elite: Rs 1,499.00).
+    - **India (`IN`)**: Locked to **INR** (Admin-configured tier prices; never fabricated).
+    - **Global / Other (`GLOBAL`)**: Locked to **USD** (Core: $2.49, Plus: $3.99, Elite: $7.49).
+  - Network-verified GeoIP trust boundary fails closed to `GLOBAL` (USD) against direct client header spoofing.
+  - Client currency toggles are disabled across all buyer surfaces; order creation rejects client currency overrides (`400 CLIENT_CURRENCY_OVERRIDE_FORBIDDEN`).
+- **Payments 5.3.2 Cross-Currency Bank Settlement Engine**:
+  - Decoupled settlement enables students to pay into any verified receiving bank account (USD, PKR, INR).
+  - Converts base order prices via server-authoritative fixed-point exchange rates without substituting destination country discount prices (e.g. Global Elite $7.49 &rarr; PKR converts to Rs 2,086.00, NOT the local discount of Rs 1,499.00).
+  - 64-bit integer micro arithmetic (`1 USD = fxRateMicros / 1,000,000`) with half-up rounding prevents floating-point drift.
+  - Configurable quote time-to-live (`quoteExpiresAt`); expired quotes fail closed upon receipt upload (`409 FX_QUOTE_EXPIRED`) and require re-quoting.
+  - Immutable attempts under staff review (`UNDER_REVIEW`).
+- **Currency-Denominated Internal Wallets**:
+  - Strict currency matching between wallet balance and order denomination (`WALLET_CURRENCY_MISMATCH`).
+  - Multi-rail top-ups credit exact target currency units without double conversion.
+  - Append-only double-entry ledger (`WalletTransaction`, `WalletEra`) with balance integrity validation.
+- **Bunny Stream Video CDN Architecture**:
+  - Production video delivery powered exclusively by Bunny Stream with signed token authentication.
+  - Pure native HTML5 player integration with fullscreen, picture-in-picture, subtitle tracks, and playback speed adjustment.
+  - Dynamic anti-piracy video watermarking displaying student ID and email.
+- **Capability-Based Staff RBAC**:
+  - Hierarchical staff management (`OWNER`, `SUPER_ADMIN`, `ADMIN`, `MODERATOR`, `SUPPORT_LEAD`, `SUPPORT_AGENT`, `BILLING_ADMIN`).
+  - Granular capability checks (`commerce.payments.manage`, `users.detail.region.manage`, `content.curriculum.edit`).
+- **Real-Time Support Desk**:
+  - Integrated student support system with Server-Sent Events (SSE) and adaptive polling.
+  - Private image attachments with magic-byte validation and automated 5-hour post-resolution disk purge.
 
-### 2. Install Dependencies
+---
+
+## 🛠️ Technology Stack
+
+| Layer | Technology | Version | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Framework** | Next.js (App Router, Standalone) | 15.1.7 | Server-side rendering, API routes, edge middleware |
+| **UI Library** | React | 19.0.0 | Concurrent React component tree |
+| **Language** | TypeScript | 5.7.3 | Static type safety and strict type checks |
+| **Styling** | Tailwind CSS | 3.4.17 | Dark-first design system and layout |
+| **Database** | PostgreSQL | 16-alpine | ACID transactional persistence on persistent NVMe volume |
+| **ORM** | Prisma Client | 6.4.1 | Schema migrations, type-safe queries, relation modeling |
+| **Reverse Proxy** | Caddy | 2.8-alpine | Automatic TLS certificates, HTTP/2, Zstandard compression |
+| **Containerization**| Docker Compose | v2+ | Multi-container orchestration (Caddy, Next.js, PostgreSQL) |
+| **Video CDN** | Bunny Stream | Native | Signed token streaming, responsive delivery |
+| **Session Security**| JOSE | 6.0.8 | Stateless encrypted JWT session cookies |
+
+---
+
+## 🚀 Development Quick Start
+
+### 1. Prerequisites
+- **Node.js**: v22+ (tested on Node v22 and v24)
+- **Package Manager**: `pnpm` (v10+) or `npm`
+- **Database**: PostgreSQL 16 (local installation or Docker container)
+
+### 2. Clone & Install Dependencies
 ```bash
+git clone https://github.com/immgroot/Edclipse.git
+cd Edclipse
 pnpm install
-# or
-npm install
 ```
 
-### 3. Environment Variables
-Create a `.env` file (copied from `.env.example`):
+### 3. Environment Configuration
+Copy the development environment template:
+```bash
+cp .env.example .env.local
+```
+
+Ensure the following variables are configured (using your local development credentials):
 ```env
-DATABASE_URL="file:./dev.db"
-SESSION_SECRET="c8e6f1a9b2d4e7f3a5c1e9b8d2a6f4e1c7b5a3e9d8f2a1b4c6e7f8a9b0c1d2e3"
+# Application
+NODE_ENV="development"
+PORT=3000
+NEXT_PUBLIC_APP_NAME="EDCLIPSE"
+SESSION_SECRET="your_secure_random_session_secret_at_least_32_chars"
+NEXTAUTH_SECRET="your_secure_random_nextauth_secret_at_least_32_chars"
 
-# Passcodes
-STUDENT_PASSCODE="student123"
-ADMIN_PASSCODE="admin123"
+# Database (PostgreSQL 16)
+DATABASE_URL="postgresql://edclipse_dev:password@localhost:5432/edclipse_dev?schema=public"
 
-# App Branding
-NEXT_PUBLIC_APP_NAME="VAULT LEARN"
+# GeoIP & Trust Boundary
+TRUST_CLOUDFLARE_GEO_HEADERS="false"
+CLOUDFLARE_ORIGIN_SECRET="your_development_origin_secret"
+
+# Email Delivery (Resend)
+RESEND_API_KEY="re_placeholder_api_key"
+EMAIL_FROM="Edclipse <onboarding@resend.dev>"
+
+# Bunny Stream Video CDN
+BUNNY_STREAM_LIBRARY_ID="your_library_id"
+BUNNY_STREAM_API_KEY="your_api_key"
+BUNNY_STREAM_TOKEN_KEY="your_token_key"
+BUNNY_STREAM_PULL_ZONE="video.edclipse.com"
 ```
 
 ### 4. Database Setup & Seeding
 ```bash
-# Push Prisma schema to SQLite
+# Push Prisma schema to local database
 pnpm exec prisma db push
 
-# Seed sample courses & realistic progress data
+# Seed membership tiers, course catalog, and exchange rate defaults
 node prisma/seed.js
 ```
 
-### 5. Run the Application
+### 5. Start Development Server
 ```bash
 pnpm run dev
-# or for production mode:
-pnpm run build
-pnpm run start
 ```
 Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 
-- Enter **`student123`** to access the Student Learning Dashboard.
-- Enter **`admin123`** to access the Admin Console.
-
 ---
 
-## ☁️ Deployment Guide (Vercel & Neon PostgreSQL)
+## 🧪 Testing & Verification Suites
 
-The project is preconfigured for zero-friction deployment to **Vercel** with a **Neon PostgreSQL** database.
+Edclipse contains comprehensive automated test batteries verifying payments, wallet concurrency, row locks, and permissions against PostgreSQL 16:
 
-### 1. Database Setup with Neon
-1. Log in to [Neon Console](https://console.neon.tech/) and select your PostgreSQL database project.
-2. Under **Connection Details**, copy your pooled connection string (starts with `postgresql://...` and includes `?sslmode=require`).
-
-### 2. Push Schema to Neon Database
-Run this command from your terminal (or local environment with your Neon `DATABASE_URL` set):
 ```bash
-npx prisma db push
-```
-*(Optional) If you want to populate your Neon database with the initial course and progress structure, run:*
-```bash
-node prisma/seed.js
-```
+# Run Payments 5.3.2 Cross-Currency Integration Suite (67 assertions)
+npx tsx scripts/test_payments_5_3_2.ts
 
-### 3. Deploy to Vercel
-1. Push your repository to GitHub / GitLab / Bitbucket.
-2. In [Vercel Dashboard](https://vercel.com/), click **Add New** -> **Project** and import your repository.
-3. Configure **Environment Variables** in Vercel:
-   - `DATABASE_URL`: `postgresql://...` (your Neon connection string)
-   - `SESSION_SECRET`: A secure random string (minimum 32 characters)
-   - `STUDENT_PASSCODE`: Your private student passcode
-   - `ADMIN_PASSCODE`: Your private admin passcode
-   - `NEXT_PUBLIC_APP_NAME`: `VAULT LEARN`
-4. **Build & Development Settings**:
-   - Framework Preset: **Next.js**
-   - Build Command: `prisma generate && next build` (or leave default, as configured in `package.json`)
-   - Output Directory: `.next` (default)
-5. Click **Deploy**. Vercel will install dependencies, generate the Prisma Client, compile all pages, and launch the production application.
+# Run Real PostgreSQL 16 Wallet Atomicity Suite (45 assertions)
+npx tsx scripts/test_wallet_real_postgres_integration.ts
+
+# Run Payment Methods & Bank Top-Up Suite (48 assertions)
+npx tsx scripts/test_payment_methods_and_topup.ts
+
+# Run Core Payments Real PostgreSQL Integration Suite (66 assertions)
+npx tsx scripts/test_payments_real_postgres_integration.ts
+
+# Run Payments 5.1 QA Scenarios Battery (66 assertions)
+npx tsx scripts/test_payments_5_1_refinements.ts
+
+# Run TypeScript Static Type Check (0 errors required)
+npx tsc --noEmit
+
+# Run Next.js Production Build Validation
+npm run build
+```
 
 ---
 
-## 📹 Adding Google Drive Videos
+## 🏗️ Production Architecture & Deployment
 
-1. In your Google Drive, right-click the video file and select **Share** -> Change general access to **"Anyone with the link can view"**.
-2. Copy the sharing link (e.g. `https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs/view?usp=sharing`).
-3. In the Admin Content Manager:
-   - Click **+ Add Lecture**.
-   - Select **Video Provider**: `Google Drive`.
-   - Paste the link into **Video URL**.
-   - Enter title, duration, and click **Save Lecture**.
-4. The system automatically parses the Drive File ID and creates the responsive preview embed.
+Edclipse runs in production on a dedicated **Contabo Cloud VPS** running Ubuntu 24.04, orchestrated via Docker Compose:
 
----
+```mermaid
+flowchart TD
+    Client["Student / Staff Browser"]
+    Cloudflare["Cloudflare Edge (WAF & Proxy)"]
+    
+    subgraph ContaboVPS["Contabo VPS (Host)"]
+        Caddy["Caddy Reverse Proxy (:80, :443)\n(Automatic TLS, Zstandard, Proxy Headers)"]
+        
+        subgraph DockerNetwork["Internal Docker Bridge Network"]
+            App["Next.js 15 Standalone Container (:3000)\n(edclipse_web)"]
+            DB["PostgreSQL 16 Container (:5432)\n(edclipse_postgres)"]
+            Volume["Persistent NVMe Volume\n(/var/lib/postgresql/data)"]
+        end
+    end
 
-## ⌨️ Player Keyboard Shortcuts
+    Bunny["Bunny Stream CDN\n(Signed Video Deliveries)"]
 
-| Key | Action |
-|---|---|
-| `Space` | Play / Pause |
-| `←` (Left Arrow) | Seek backward 5 seconds |
-| `→` (Right Arrow) | Seek forward 5 seconds |
-| `F` | Toggle Fullscreen |
-| `M` | Mute / Unmute audio |
+    Client -->|HTTPS Traffic| Cloudflare
+    Cloudflare -->|Validated Origin Secret + CIDR| Caddy
+    Caddy -->|Internal Reverse Proxy| App
+    App -->|Database Connection Pool| DB
+    DB --> Volume
+    App -.->|Signed Embed Tokens| Bunny
+    Client -->|Stream Playback| Bunny
+```
+
+### Production Stack Components:
+1. **`caddy` (`caddy:2.8-alpine`)**: Handles automatic TLS certificate management, forwards real client IP headers, and terminates public traffic.
+2. **`web` (`Dockerfile` &rarr; `edclipse_web`)**: Next.js 15 standalone multi-stage container running Node 22 with non-privileged user `nextjs`.
+3. **`db` (`postgres:16-alpine` &rarr; `edclipse_postgres`)**: PostgreSQL 16 engine tuned for NVMe SSD storage with memory allocations (`shared_buffers=512MB`, `work_mem=4MB`, `maintenance_work_mem=128MB`).
+4. **Bunny Stream**: CDN delivery for high-bitrate video streaming with token signing.
 
 ---
 
 ## 🔒 Security Architecture
 
-- **Zero Client-Side Passcode Leaks**: Passcodes are compared strictly server-side inside `src/lib/auth.ts`. Passcode hashes or secrets are never bundled into client JavaScript.
-- **Uniform Error Messages**: Incorrect passcodes return a generic `"Incorrect passcode."` response without disclosing whether student or admin was attempted.
-- **Route & API Guardrails**: Next.js edge middleware (`src/middleware.ts`) and server-side checks guard `/admin` and `/api/admin/*`. Students attempting to access admin routes or APIs are blocked immediately.
+- **Zero-Trust Server Authorization**: Route authorization checks (`src/lib/auth-server.ts`) execute server-side on every request; no authorization decisions rely on frontend state.
+- **Financial Row-Level Locks**: Checkout, wallet debits, and balance updates acquire PostgreSQL row locks (`SELECT ... FOR UPDATE`) inside database transactions to eliminate concurrent double-spending.
+- **Network-Verified Trust Boundary**: GeoIP headers are trusted only when incoming requests match configured origin secrets or arrive from verified Cloudflare CIDR blocks. Client spoofing fails closed to `GLOBAL` (USD).
+- **Magic-Byte Upload Validation**: Receipt uploads and support attachments validate binary magic bytes on the server before writing files to private storage.
+- **Audit Trails**: Critical mutations (admin approvals, suspensions, permanent account deletions, rate overrides) write immutable records to `AuditLog`, `AccountAction`, and `FxRateHistory`.
+
+---
+
+## 💾 Backup & Disaster Recovery
+
+- **Automated Database Backups**: Executed via `scripts/backup_db.sh` using `pg_dump` with gzip compression and SHA-256 verification.
+- **Restoration Validation**: `scripts/restore_db.sh` provides transactional backup restoration verification.
+- **Zero-Data-Loss Migration Policy**: Production schema updates execute via additive migrations (`npx prisma migrate deploy`), guaranteeing zero data loss on live financial ledgers.
+
+---
+
+## 📚 Key Architectural Documentation
+
+- **Payments 5.3.2 ADR**: [`docs/ADR_PAYMENTS_5_3_2_CROSS_CURRENCY_SETTLEMENT.md`](docs/ADR_PAYMENTS_5_3_2_CROSS_CURRENCY_SETTLEMENT.md)
+- **Payments 5.3.2 API Reference**: [`docs/PAYMENTS_5_3_2_API_DOCUMENTATION.md`](docs/PAYMENTS_5_3_2_API_DOCUMENTATION.md)
+- **GeoIP Trust Boundary Guide**: [`docs/DEPLOYMENT_GEOIP_TRUST_BOUNDARY.md`](docs/DEPLOYMENT_GEOIP_TRUST_BOUNDARY.md)
+- **Master Architectural Rules**: [`brain/00_MASTER_RULES.md`](brain/00_MASTER_RULES.md)
+- **PowerShell Execution Rules**: [`POWERSHELL_NONINTERACTIVE_EXECUTION_RULES.md`](POWERSHELL_NONINTERACTIVE_EXECUTION_RULES.md)

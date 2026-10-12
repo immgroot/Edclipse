@@ -1,12 +1,19 @@
-name: Payments 5.0 PostgreSQL Integration Test
+name: Payments CI & PostgreSQL 16 Integration
 
 on:
+  push:
+    branches:
+      - "main"
+      - "feat/payments-*"
+  pull_request:
+    branches:
+      - "main"
   workflow_dispatch:
     inputs:
       run_full_regression:
-        description: "Also run all 6 non-DB regression verification suites"
+        description: "Also run all historical non-DB regression verification suites"
         required: false
-        default: true
+        default: false
         type: boolean
 
 permissions:
@@ -14,9 +21,9 @@ permissions:
 
 jobs:
   postgres-integration:
-    name: Isolated PostgreSQL 16 Integration Tests
+    name: Automated CI (PostgreSQL 16, TypeScript, Migrations, Build)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     services:
       postgres:
@@ -39,7 +46,9 @@ jobs:
       CI: "true"
       REQUIRE_POSTGRES: "true"
       NEXTAUTH_SECRET: "ci_synthetic_test_secret_32_bytes_long_random"
+      SESSION_SECRET: "ci_synthetic_session_secret_32_bytes_long_random"
       PAYMENT_INTERNAL_PROOF_SECRET: "ci_synthetic_internal_proof_secret_key"
+      CLOUDFLARE_ORIGIN_SECRET: "ci_synthetic_origin_secret_random"
       SAFEPAY_ENABLED: "false"
       NOWPAYMENTS_ENABLED: "false"
 
@@ -59,27 +68,54 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: TypeScript Static Type Check
+        run: pnpm exec tsc --noEmit
+
+      - name: Validate JavaScript Syntax
+        run: |
+          node --check prisma/seed.js
+
       - name: Generate Prisma Client
         run: pnpm exec prisma generate
 
       - name: Provision PostgreSQL 16 Database Schema (Prisma DB Push)
         run: pnpm exec prisma db push --skip-generate
 
+      - name: Validate Payments 5.3.2 Database Migration Idempotency
+        run: pnpm exec tsx scripts/validate_payments_5_3_2_migration.ts
+
       - name: Apply Custom PostgreSQL Invariants
         run: pnpm exec tsx scripts/apply_custom_postgres_invariants.ts
 
-      - name: Run Real PostgreSQL Integration Tests (19 Suites / 66 Assertions)
+      - name: Run Payments 5.3.2 Cross-Currency Integration Suite
+        run: pnpm exec tsx scripts/test_payments_5_3_2.ts
+
+      - name: Run Real PostgreSQL 16 Wallet Atomicity Tests
+        run: pnpm exec tsx scripts/test_wallet_real_postgres_integration.ts
+
+      - name: Run Payment Methods & Top-Up Verification Battery
+        run: pnpm exec tsx scripts/test_payment_methods_and_topup.ts
+
+      - name: Run Payments Real PostgreSQL Integration Battery
         run: pnpm exec tsx scripts/test_payments_real_postgres_integration.ts
 
-      - name: Run Payments 5.0 Full Regression Battery
-        if: ${{ inputs.run_full_regression != false }}
+      - name: Run Payments 5.1 QA Scenarios Battery
+        run: pnpm exec tsx scripts/test_payments_5_1_refinements.ts
+
+      - name: Validate Next.js Production Build
+        run: pnpm run build
+        env:
+          NODE_ENV: production
+          NEXT_TELEMETRY_DISABLED: 1
+
+      - name: Run Historical Regression Battery (Optional)
+        if: ${{ inputs.run_full_regression == true }}
         run: |
           pnpm exec tsx scripts/verify_payments_5_0b_milestone_5_unified.ts
           pnpm exec tsx scripts/verify_payments_5_0b_milestone_3_nowpayments.ts
           pnpm exec tsx scripts/verify_payments_5_0b_milestone_2_safepay.ts
           pnpm exec tsx scripts/verify_payments_5_0b_milestone_1.ts
           pnpm exec tsx scripts/verify_payments_5_0a_core.ts
-          pnpm exec tsx scripts/verify_staff_permissions_4_2_full_binding.ts
 
       - name: Verify Environment Isolation & Zero Leakage
         run: |

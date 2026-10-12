@@ -14,10 +14,11 @@ import {
 import {
   CatalogMethodKey,
   classifyBankAccountSubMethod,
+  computeSettlementFxQuote,
   evaluatePaymentMethodsCatalog,
   isValidBankTransferSubMethod,
 } from "../availability";
-import { formatMoney } from "../regional";
+import { formatMoney, getFxPricingConfig } from "../regional";
 
 function resolveUnavailableMethodErrorCode(entry: {
   effectiveStatus: string;
@@ -117,17 +118,6 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
         if (!orderSettlementCurrency && orderWithProduct.settlementCurrency) {
           orderSettlementCurrency = orderWithProduct.settlementCurrency;
         }
-        if (
-          (String(orderWithProduct.fxRateSource || "").startsWith("MANUAL_") ||
-            String(orderWithProduct.fxRateSource || "").endsWith("_OVERRIDE")) &&
-          (orderWithProduct.course?.priceMinor || orderWithProduct.tier?.priceMinor)
-        ) {
-          evalBaseCurrency = "USD";
-          evalBaseAmountMinor =
-            orderWithProduct.course?.priceMinor ??
-            orderWithProduct.tier?.priceMinor ??
-            intent.amountMinor;
-        }
       }
     }
 
@@ -198,7 +188,7 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
       }
     }
 
-    // 4. Resolve the target bank account from settlementBankAccounts (already filtered to activeSettlementCurrency)
+    // 4. Resolve the target bank account from settlementBankAccounts (or eligible verified accounts)
     let chosenAccount = eligibleSettlementAccounts[0];
 
     if (requestedBankAccountId && requestedBankAccountId !== "legacy-default") {
@@ -208,15 +198,6 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
           success: false,
           status: "FAILED",
           error: `Selected bank account is not available, disabled, archived, or currency-unverified.`,
-          code: "INVALID_BANK_ACCOUNT_SELECTION",
-        };
-      }
-
-      if (rawAcc.currency.toUpperCase() !== activeSettlementCurrency) {
-        return {
-          success: false,
-          status: "FAILED",
-          error: `Selected bank account is denominated in ${rawAcc.currency}, which does not match checkout currency ${activeSettlementCurrency}.`,
           code: "INVALID_BANK_ACCOUNT_SELECTION",
         };
       }
@@ -242,15 +223,32 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
       }
 
       const matched = eligibleSettlementAccounts.find((a) => a.id === requestedBankAccountId);
-      if (!matched) {
-        return {
-          success: false,
-          status: "FAILED",
-          error: `Selected bank account is not available for ${activeSettlementCurrency} settlements.`,
-          code: "INVALID_BANK_ACCOUNT_SELECTION",
+      if (matched) {
+        chosenAccount = matched;
+      } else {
+        // Cross-currency quote resolution for requested verified account
+        const fxConfig = await getFxPricingConfig();
+        const quoteRes = computeSettlementFxQuote({
+          baseAmountMinor: evalBaseAmountMinor,
+          baseCurrency: evalBaseCurrency,
+          settlementCurrency: rawAcc.currency as any,
+          fxConfig,
+        });
+        if (!quoteRes.valid || !quoteRes.quote) {
+          return {
+            success: false,
+            status: "FAILED",
+            error: quoteRes.error || `Selected bank account is not available for ${rawAcc.currency} settlements.`,
+            code: quoteRes.code || "INVALID_BANK_ACCOUNT_SELECTION",
+          };
+        }
+        chosenAccount = {
+          ...rawAcc,
+          subMethod: accSubMethod,
+          subMethodKey: accSubMethod,
+          settlementQuote: quoteRes.quote,
         };
       }
-      chosenAccount = matched;
     } else if (requestedSubMethod) {
       const subMatched = eligibleSettlementAccounts.filter(
         (a) => a.subMethodKey === requestedSubMethod
@@ -270,6 +268,8 @@ export class ManualBankTransferAdapter implements PaymentProviderAdapter {
       );
       if (sameCurrAccounts.length > 0) {
         chosenAccount = sameCurrAccounts.find((a) => a.isDefault) || sameCurrAccounts[0];
+      } else if (eligibleSettlementAccounts.length > 0) {
+        chosenAccount = eligibleSettlementAccounts.find((a) => a.isDefault) || eligibleSettlementAccounts[0];
       } else {
         chosenAccount = undefined as any;
       }
