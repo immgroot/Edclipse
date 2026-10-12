@@ -248,9 +248,19 @@ export async function POST(req: Request) {
       }
 
       const fulfillment = await prisma.$transaction(async (tx) => {
-        try {
-          await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
-        } catch {}
+        // 1. Deterministic lock ordering: pessimistic row-level lock on User first
+        const lockedUser = await tx.$queryRaw<Array<{ id: string; walletBalanceMinor: number }>>`
+          SELECT id, "walletBalanceMinor" FROM "User" WHERE id = ${user.id} FOR UPDATE
+        `;
+        if (!lockedUser || lockedUser.length === 0) {
+          throw new Error("USER_NOT_FOUND: User no longer exists.");
+        }
+        if (lockedUser[0].walletBalanceMinor < order.amountMinor) {
+          throw new Error("INSUFFICIENT_WALLET_BALANCE: Insufficient funds in wallet.");
+        }
+
+        // 2. Pessimistic row-level lock on Order (lock failures throw, never swallowed)
+        await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
 
         const freshOrder = await tx.order.findUnique({ where: { id: order.id } });
         if (!freshOrder) {

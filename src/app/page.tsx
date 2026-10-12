@@ -15,19 +15,28 @@ export const dynamic = "force-dynamic";
 export default async function DiscoveryHomePage() {
   const session = await getSession();
 
-  // 1. Private Platform Enforcement: Unauthenticated visitors redirected to /login
-  if (!session) {
-    redirect("/login");
-  }
-
-  // 2. Account Status Check: Non-active students (PENDING, UNVERIFIED, SUSPENDED, REJECTED) redirected to /account-status
-  if (!isPlatformStaffRole(session.role)) {
+  // 1. Account Status Check: Non-active students (PENDING, UNVERIFIED, SUSPENDED, REJECTED) redirected to /account-status
+  if (session && !isPlatformStaffRole(session.role)) {
     if (session.status !== "ACTIVE") {
       redirect("/account-status");
     }
   }
 
-  // 3. Problem #1 Fix: Hydrate server-authoritative subscription & profile context
+  // 2. Unauthenticated Marketing Storefront for guest visitors
+  if (!session) {
+    const homepageConfig = await getAuthoritativeHomepageConfig();
+    return (
+      <div className="min-h-screen flex flex-col bg-[#09090b]">
+        <Navbar user={null} />
+        <main className="flex-1 max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-8">
+          <DiscoveryStorefront user={null} config={homepageConfig} />
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  // 3. Hydrate server-authoritative subscription & profile context for authenticated students
   // Resolves actual database state before render to eliminate wrong-content flash
   const [subState, dbUser, enrollments] = await Promise.all([
     resolveUserSubscription(session.userId),

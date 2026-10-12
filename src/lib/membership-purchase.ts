@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { generateOrderNumber } from "@/lib/order-utils";
 import { resolveItemPriceForRegion, formatMoney } from "@/lib/payments/regional";
+import { getOrCreateActiveWalletEra } from "@/lib/wallet";
 
 export interface PurchaseOfferResult {
   success: boolean;
@@ -278,6 +279,7 @@ export async function purchaseOfferWithWallet(
 
       // Record Wallet Transaction if funds spent
       if (requiredMinor > 0) {
+        const activeEra = await getOrCreateActiveWalletEra(user.id, tx);
         await tx.walletTransaction.create({
           data: {
             userId: user.id,
@@ -289,8 +291,19 @@ export async function purchaseOfferWithWallet(
             referenceId: receiptNumber,
             paymentId: payment.id,
             description: `Purchased membership: ${offer.name} (${receiptNumber})`,
+            walletEraId: activeEra?.id || null,
           },
         });
+
+        // Enforce atomic conditional decrement to guarantee balance cannot go below zero
+        const updateCount = await tx.$executeRaw`
+          UPDATE "User"
+          SET "walletBalanceMinor" = "walletBalanceMinor" - ${requiredMinor}
+          WHERE id = ${user.id} AND "walletBalanceMinor" >= ${requiredMinor}
+        `;
+        if (updateCount === 0) {
+          throw new Error("INSUFFICIENT_FUNDS_RACE: Concurrency conflict during membership wallet debit.");
+        }
       }
 
       // Create Subscription Period with benefit snapshots
@@ -314,17 +327,13 @@ export async function purchaseOfferWithWallet(
         },
       });
 
-      // Update User Membership, Balance Debit, Allowance, and Loyalty Points in single atomic step
+      // Update User Membership, Allowance, and Loyalty Points in single atomic step
       const userUpdateData: any = {
         membershipType: "NORMAL",
         membershipStartedAt: now,
         membershipExpiresAt: expiresAt,
         freeCourseAllowance: totalAllowance,
       };
-
-      if (requiredMinor > 0) {
-        userUpdateData.walletBalanceMinor = { decrement: requiredMinor };
-      }
 
       if (offer.bonusLoyaltyPoints > 0) {
         userUpdateData.loyaltyPoints = { increment: offer.bonusLoyaltyPoints };
