@@ -20,12 +20,20 @@ All notable architectural, security, financial, and performance changes to the *
   - Enforced formal retirement of legacy Google Drive video provider with HTTP 410 Gone (`PROVIDER_RETIRED`).
 - **Player.js PostMessage Integration & Graceful Token Recovery (`src/components/player/VideoPlayer.tsx`)**:
   - Bound `iframeRef` and implemented bidirectional Player.js `window.postMessage` communication with Bunny Stream iframe.
+  - Replaced substring origin checks with exact trusted origin validation (`TRUSTED_BUNNY_PLAYER_ORIGINS`: `https://iframe.mediadelivery.net` and `https://player.mediadelivery.net`).
+  - Added strict iframe window identity check (`event.source === iframeRef.current.contentWindow`) to reject messages from unrelated windows or stale iframes.
+  - Targeted postMessage commands to exact `event.origin` rather than insecure wildcard `*`.
   - Handled `ready` event to automatically seek to `savedPosition` for seamless playback resume.
   - Handled `timeupdate` events to track student progress and enforce one-way 90% auto-completion.
   - Handled `ended` event to mark lecture completed and advance autoplay to the next lecture.
   - Added graceful token expiration recovery overlay with single-click "Refresh Player" button to renew signed playback without losing student state.
+- **Fail-Closed Playback & Timing-Safe Verification (`src/lib/bunny.ts`, `src/lib/video-delivery.ts`)**:
+  - Removed regular string comparison fallback in `verifyBunnyEmbedToken`; enforced 64-char hex validation, finite expiration, and exclusive `crypto.timingSafeEqual`.
+  - Enforced fail-closed behavior across all Bunny token generators: missing `BUNNY_STREAM_TOKEN_AUTH_KEY` returns `isSigned: false` and empty URLs.
+  - Configured `resolveSecurePlaybackAuth` to return HTTP 500 (`STREAM_SIGNING_NOT_CONFIGURED`) when signing keys are absent, prohibiting unsigned playback (`UNSIGNED_PLAYBACK_PROHIBITED`).
+  - Sanitized direct provider URLs to reject unsafe protocols (`javascript:`, `data:`, `file:`) with HTTP 400 (`UNSAFE_DIRECT_URL`).
 - **Automated Phase 3 Regression & Integration Test Suite (`scripts/test_edclipse_7_0_phase_3.ts`, `scripts/run_phase3_qa.ps1`)**:
-  - 78 automated test assertions covering cryptographic signing, persona authorization matrix, direct CDN offloading, token probe tamper resistance, Player.js contracts, and financial invariants.
+  - 123 automated test assertions covering cryptographic signing, negative token format validation, fail-closed signing, persona authorization matrix, direct CDN offloading, token probe tamper resistance, Player.js contracts, forged message rejection, and financial invariants.
 
 #### Changed
 - **Zero Next.js Application Server Proxying & Direct CDN Delivery**:

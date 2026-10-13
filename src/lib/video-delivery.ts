@@ -238,7 +238,26 @@ export async function resolveSecurePlaybackAuth(
   }));
 
   // 8. Generate Provider-Specific Playback Delivery Credentials
-  if (hasBunny && bunnyId) {
+  if (lecture.videoProvider === "bunny" || (hasBunny && bunnyId)) {
+    if (!bunnyId) {
+      return {
+        authorized: false,
+        status: 500,
+        error: "Bunny video ID could not be resolved for this lecture.",
+        code: "INVALID_BUNNY_CONFIGURATION",
+      };
+    }
+
+    // Fail closed: Require active Bunny token configuration
+    if (!isBunnyTokenConfigured()) {
+      return {
+        authorized: false,
+        status: 500,
+        error: "Secure playback configuration unavailable: BUNNY_STREAM_TOKEN_AUTH_KEY is not configured.",
+        code: "STREAM_SIGNING_NOT_CONFIGURED",
+      };
+    }
+
     // Generate signed Bunny Stream Embed URL
     const signedEmbed = generateBunnySignedEmbedUrl(bunnyLib, bunnyId, {
       expiresAt,
@@ -246,6 +265,15 @@ export async function resolveSecurePlaybackAuth(
       preload: true,
       responsive: true,
     });
+
+    if (!signedEmbed.isSigned || !signedEmbed.url) {
+      return {
+        authorized: false,
+        status: 500,
+        error: signedEmbed.error || "Failed to generate signed Bunny embed URL.",
+        code: "STREAM_SIGNING_FAILED",
+      };
+    }
 
     // Generate signed Bunny CDN HLS Stream URL (Directory Token V2)
     const signedHls = generateBunnySignedHlsUrl(cdnHostname, bunnyId, {
@@ -258,12 +286,13 @@ export async function resolveSecurePlaybackAuth(
       expiresAt,
     });
 
-    const qualities: Record<string, string> = {
-      "1080p": generateBunnySignedDirectUrl(cdnHostname, bunnyId, "1080", { expiresAt }).url,
-      "720p": generateBunnySignedDirectUrl(cdnHostname, bunnyId, "720", { expiresAt }).url,
-      "480p": generateBunnySignedDirectUrl(cdnHostname, bunnyId, "480", { expiresAt }).url,
-      "360p": generateBunnySignedDirectUrl(cdnHostname, bunnyId, "360", { expiresAt }).url,
-    };
+    const qualities: Record<string, string> = {};
+    for (const res of ["1080", "720", "480", "360"]) {
+      const qResult = generateBunnySignedDirectUrl(cdnHostname, bunnyId, res, { expiresAt });
+      if (qResult.isSigned && qResult.url) {
+        qualities[`${res}p`] = qResult.url;
+      }
+    }
 
     return {
       authorized: true,
@@ -282,12 +311,12 @@ export async function resolveSecurePlaybackAuth(
         videoId: bunnyId,
         libraryId: bunnyLib,
         embedUrl: signedEmbed.url,
-        hlsUrl: signedHls.url,
-        directUrl: signedDirect.url,
+        hlsUrl: signedHls.isSigned ? signedHls.url : null,
+        directUrl: signedDirect.isSigned ? signedDirect.url : null,
         qualities,
         expiresAt,
         expiresInSeconds,
-        isSigned: signedEmbed.isSigned,
+        isSigned: true,
         duration: lecture.duration,
         captions,
       },
@@ -367,39 +396,53 @@ export async function resolveSecurePlaybackAuth(
     };
   }
 
-  if (!lecture.videoUrl) {
+  if (lecture.videoProvider === "direct") {
+    const rawUrl = (lecture.videoUrl || "").trim();
+    if (
+      !rawUrl ||
+      (!rawUrl.startsWith("https://") &&
+        !rawUrl.startsWith("http://") &&
+        !rawUrl.startsWith("/"))
+    ) {
+      return {
+        authorized: false,
+        status: 400,
+        error: "Invalid or unsafe direct video URL.",
+        code: "UNSAFE_DIRECT_URL",
+      };
+    }
+
     return {
-      authorized: false,
-      status: 404,
-      error: "No video configured for this lecture.",
-      code: "NO_VIDEO_CONFIGURED",
+      authorized: true,
+      status: 200,
+      lecture: {
+        id: lecture.id,
+        title: lecture.title,
+        duration: lecture.duration,
+        courseId: lecture.section.courseId,
+        courseSlug: lecture.section.course.slug,
+        courseTitle: lecture.section.course.title,
+        isStaffPreview,
+      },
+      playback: {
+        provider: "direct",
+        videoId: lecture.id,
+        libraryId: null,
+        embedUrl: rawUrl,
+        directUrl: rawUrl,
+        expiresAt,
+        expiresInSeconds,
+        isSigned: false,
+        duration: lecture.duration,
+        captions,
+      },
     };
   }
 
-  // Direct video URL fallback
   return {
-    authorized: true,
-    status: 200,
-    lecture: {
-      id: lecture.id,
-      title: lecture.title,
-      duration: lecture.duration,
-      courseId: lecture.section.courseId,
-      courseSlug: lecture.section.course.slug,
-      courseTitle: lecture.section.course.title,
-      isStaffPreview,
-    },
-    playback: {
-      provider: "direct",
-      videoId: lecture.id,
-      libraryId: null,
-      embedUrl: lecture.videoUrl,
-      directUrl: lecture.videoUrl,
-      expiresAt,
-      expiresInSeconds,
-      isSigned: false,
-      duration: lecture.duration,
-      captions,
-    },
+    authorized: false,
+    status: 400,
+    error: `Unsupported or unconfigured video provider: ${lecture.videoProvider || "none"}`,
+    code: "UNSUPPORTED_PROVIDER",
   };
 }

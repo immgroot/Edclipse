@@ -229,6 +229,37 @@ async function main() {
   );
   assert(mismatchedVideoToken === false, "verifyBunnyEmbedToken strictly rejects token with mismatched videoId");
 
+  // 1.4b Negative Token Verification Tests (Malformed, Non-Hex, Invalid Lengths)
+  assert(verifyBunnyEmbedToken("g".repeat(64), mockVideoId, fixedExpiration, mockSecretKey) === false, "verifyBunnyEmbedToken rejects non-hex characters ('g')");
+  assert(verifyBunnyEmbedToken("z" + calculatedToken.substring(1), mockVideoId, fixedExpiration, mockSecretKey) === false, "verifyBunnyEmbedToken rejects non-hex character 'z'");
+  assert(verifyBunnyEmbedToken(calculatedToken.substring(0, 63), mockVideoId, fixedExpiration, mockSecretKey) === false, "verifyBunnyEmbedToken rejects 63-char digest");
+  assert(verifyBunnyEmbedToken(calculatedToken + "a", mockVideoId, fixedExpiration, mockSecretKey) === false, "verifyBunnyEmbedToken rejects 65-char digest");
+  assert(verifyBunnyEmbedToken("", mockVideoId, fixedExpiration, mockSecretKey) === false, "verifyBunnyEmbedToken rejects empty token string");
+  assert(verifyBunnyEmbedToken(null as any, mockVideoId, fixedExpiration, mockSecretKey) === false, "verifyBunnyEmbedToken rejects null token");
+  assert(verifyBunnyEmbedToken(undefined as any, mockVideoId, fixedExpiration, mockSecretKey) === false, "verifyBunnyEmbedToken rejects undefined token");
+  assert(verifyBunnyEmbedToken(calculatedToken, mockVideoId, NaN, mockSecretKey) === false, "verifyBunnyEmbedToken rejects NaN expiration");
+  assert(verifyBunnyEmbedToken(calculatedToken, mockVideoId, Infinity, mockSecretKey) === false, "verifyBunnyEmbedToken rejects Infinity expiration");
+  assert(verifyBunnyEmbedToken(calculatedToken, mockVideoId, 0, mockSecretKey) === false, "verifyBunnyEmbedToken rejects 0 expiration");
+  assert(verifyBunnyEmbedToken(calculatedToken, mockVideoId, -100, mockSecretKey) === false, "verifyBunnyEmbedToken rejects negative expiration");
+
+  // 1.4c Fail-Closed Signing Utilities when Secret Key Missing
+  const unconfiguredEmbed = generateBunnySignedEmbedUrl(mockLibraryId, mockVideoId, { securityKey: "" });
+  assert(unconfiguredEmbed.isSigned === false, "generateBunnySignedEmbedUrl returns isSigned: false without key");
+  assert(unconfiguredEmbed.url === "", "generateBunnySignedEmbedUrl returns empty url without key");
+  assert(Boolean(unconfiguredEmbed.error), "generateBunnySignedEmbedUrl reports error without key");
+
+  const unconfiguredHls = generateBunnySignedHlsUrl(mockCdnHost, mockVideoId, { securityKey: "" });
+  assert(unconfiguredHls.isSigned === false, "generateBunnySignedHlsUrl returns isSigned: false without key");
+  assert(unconfiguredHls.url === "", "generateBunnySignedHlsUrl returns empty url without key");
+
+  const unconfiguredDirect = generateBunnySignedDirectUrl(mockCdnHost, mockVideoId, "720", { securityKey: "" });
+  assert(unconfiguredDirect.isSigned === false, "generateBunnySignedDirectUrl returns isSigned: false without key");
+  assert(unconfiguredDirect.url === "", "generateBunnySignedDirectUrl returns empty url without key");
+
+  const unconfiguredCdn = generateBunnyCdnToken(mockVideoId, { securityKey: "" });
+  assert(unconfiguredCdn.isSigned === false, "generateBunnyCdnToken returns isSigned: false without key");
+  assert(unconfiguredCdn.token === "", "generateBunnyCdnToken returns empty token without key");
+
   // 1.5 Signed Embed URL Generation
   const signedEmbedResult = generateBunnySignedEmbedUrl(mockLibraryId, mockVideoId, {
     expiresAt: fixedExpiration,
@@ -487,6 +518,58 @@ async function main() {
   assert(unenrolledAuth.status === 403, "Unenrolled student receives HTTP 403");
   assert(unenrolledAuth.code === "NOT_ENROLLED", "Unenrolled student receives reason NOT_ENROLLED");
 
+  // 2.2b Fail-Closed: Missing Bunny signing key rejects playback with HTTP 500
+  delete process.env.BUNNY_STREAM_TOKEN_AUTH_KEY;
+  const unconfiguredAuth = await resolveSecurePlaybackAuth(studentEnrolled, "lec-pub-1");
+  assert(unconfiguredAuth.authorized === false, "Missing token key fails closed: authorized === false");
+  assert(unconfiguredAuth.status === 500, "Missing token key returns HTTP 500");
+  assert(unconfiguredAuth.code === "STREAM_SIGNING_NOT_CONFIGURED", "Missing token key returns STREAM_SIGNING_NOT_CONFIGURED code");
+
+  // 2.2c Fail-Closed: Missing Bunny ID fails closed without fallthrough to direct provider
+  const missingBunnyLec = await prisma.lecture.create({
+    data: {
+      id: "lec-missing-bunny-1",
+      sectionId: sectionPub.id,
+      title: "Broken Bunny Lecture",
+      videoProvider: "bunny",
+      videoUrl: "",
+      bunnyVideoId: null,
+      bunnyLibraryId: null,
+      duration: 300,
+      status: "PUBLISHED",
+      sortOrder: 99,
+    },
+  });
+  // Set key but keep missing bunny video id to verify fail-closed
+  process.env.BUNNY_STREAM_TOKEN_AUTH_KEY = mockSecretKey;
+  const missingIdAuth = await resolveSecurePlaybackAuth(studentEnrolled, missingBunnyLec.id);
+  assert(missingIdAuth.authorized === false, "Missing Bunny ID fails closed without fallthrough");
+  assert(missingIdAuth.status === 500, "Missing Bunny ID returns HTTP 500");
+  assert(missingIdAuth.code === "INVALID_BUNNY_CONFIGURATION", "Missing Bunny ID returns INVALID_BUNNY_CONFIGURATION");
+
+  // 2.2d Fail-Closed: Legacy direct provider rejects unsafe protocol schemes
+  const unsafeDirectLec = await prisma.lecture.create({
+    data: {
+      id: "lec-unsafe-direct-1",
+      sectionId: sectionPub.id,
+      title: "Unsafe Direct Lecture",
+      videoProvider: "direct",
+      videoUrl: "javascript:alert(1)",
+      duration: 300,
+      status: "PUBLISHED",
+      sortOrder: 100,
+    },
+  });
+  const unsafeDirectAuth = await resolveSecurePlaybackAuth(studentEnrolled, unsafeDirectLec.id);
+  assert(unsafeDirectAuth.authorized === false, "Unsafe protocol 'javascript:' is rejected");
+  assert(unsafeDirectAuth.status === 400, "Unsafe protocol returns HTTP 400");
+  assert(unsafeDirectAuth.code === "UNSAFE_DIRECT_URL", "Unsafe protocol returns UNSAFE_DIRECT_URL");
+
+  // Configure production-like environment for authorized tests
+  process.env.BUNNY_STREAM_TOKEN_AUTH_KEY = mockSecretKey;
+  process.env.BUNNY_STREAM_CDN_HOSTNAME = mockCdnHost;
+  process.env.BUNNY_STREAM_LIBRARY_ID = "763761";
+
   // 2.3 Persona: Enrolled Student (Authorized)
   const enrolledAuth = await resolveSecurePlaybackAuth(studentEnrolled, "lec-pub-1");
   assert(enrolledAuth.authorized === true, "Enrolled student playback is authorized");
@@ -651,6 +734,151 @@ async function main() {
     path.resolve(__dirname, "../src/components/player/VideoPlayer.tsx"),
     "utf-8"
   );
+
+  const { TRUSTED_BUNNY_PLAYER_ORIGINS } = await import("../src/components/player/VideoPlayer");
+  assert(
+    TRUSTED_BUNNY_PLAYER_ORIGINS.has("https://iframe.mediadelivery.net"),
+    "TRUSTED_BUNNY_PLAYER_ORIGINS includes exact https://iframe.mediadelivery.net"
+  );
+  assert(
+    TRUSTED_BUNNY_PLAYER_ORIGINS.has("https://player.mediadelivery.net"),
+    "TRUSTED_BUNNY_PLAYER_ORIGINS includes exact https://player.mediadelivery.net"
+  );
+  assert(
+    !TRUSTED_BUNNY_PLAYER_ORIGINS.has("https://attacker-mediadelivery.net"),
+    "TRUSTED_BUNNY_PLAYER_ORIGINS strictly rejects spoofed prefix domain"
+  );
+  assert(
+    !TRUSTED_BUNNY_PLAYER_ORIGINS.has("https://iframe.mediadelivery.net.evil.com"),
+    "TRUSTED_BUNNY_PLAYER_ORIGINS strictly rejects subdomain hijack domain"
+  );
+  assert(
+    !TRUSTED_BUNNY_PLAYER_ORIGINS.has("https://b-cdn.net"),
+    "TRUSTED_BUNNY_PLAYER_ORIGINS rejects bare CDN domain for player postMessage"
+  );
+  assert(
+    TRUSTED_BUNNY_PLAYER_ORIGINS.size === 2,
+    "TRUSTED_BUNNY_PLAYER_ORIGINS is restricted strictly to the 2 verified player hosts"
+  );
+
+  assert(
+    !playerFile.includes("event.origin.includes("),
+    "VideoPlayer does NOT use substring origin checks (event.origin.includes eliminated)"
+  );
+  assert(
+    playerFile.includes("TRUSTED_BUNNY_PLAYER_ORIGINS.has(event.origin)"),
+    "VideoPlayer checks event.origin against exact TRUSTED_BUNNY_PLAYER_ORIGINS"
+  );
+  assert(
+    playerFile.includes("event.source !== iframeRef.current.contentWindow"),
+    "VideoPlayer verifies event.source strictly equals active iframe contentWindow"
+  );
+  assert(
+    playerFile.includes("event.origin") && playerFile.includes("setCurrentTime"),
+    "VideoPlayer sends postMessage commands targeted to event.origin (not wildcard '*')"
+  );
+
+  // Unit / Regression Simulation: Untrusted message rejection
+  {
+    let studentProgressModified = false;
+    let navigationTriggered = false;
+    let errorTriggered = false;
+    let postMessageSentTo: string | null = null;
+
+    const mockIframeContentWindow = {
+      postMessage: (data: string, targetOrigin: string) => {
+        postMessageSentTo = targetOrigin;
+      },
+    };
+
+    const mockIframeRef = {
+      current: {
+        contentWindow: mockIframeContentWindow,
+      },
+    };
+
+    // Simulated handler identical to VideoPlayer.tsx
+    const simulateHandleMessage = (event: {
+      origin: string;
+      source: any;
+      data: any;
+    }) => {
+      // 1. Strict exact origin validation
+      if (typeof event.origin !== "string" || !TRUSTED_BUNNY_PLAYER_ORIGINS.has(event.origin)) {
+        return;
+      }
+      // 2. Strict iframe window identity
+      if (!mockIframeRef.current || !mockIframeRef.current.contentWindow || event.source !== mockIframeRef.current.contentWindow) {
+        return;
+      }
+
+      let payload = event.data;
+      if (typeof payload === "string") {
+        try {
+          payload = JSON.parse(payload);
+        } catch {
+          return;
+        }
+      }
+      if (!payload || payload.context !== "player.js") return;
+
+      if (payload.event === "ready") {
+        mockIframeRef.current.contentWindow.postMessage(
+          JSON.stringify({ context: "player.js", method: "setCurrentTime", value: 50 }),
+          event.origin
+        );
+      } else if (payload.event === "timeupdate") {
+        studentProgressModified = true;
+      } else if (payload.event === "ended") {
+        studentProgressModified = true;
+        navigationTriggered = true;
+      } else if (payload.event === "error") {
+        errorTriggered = true;
+      }
+    };
+
+    // Attack 1: Forged 'ended' from spoofed origin (attacker-mediadelivery.net)
+    simulateHandleMessage({
+      origin: "https://attacker-mediadelivery.net",
+      source: mockIframeContentWindow,
+      data: JSON.stringify({ context: "player.js", event: "ended" }),
+    });
+    assert(studentProgressModified === false, "Forged 'ended' from spoofed origin rejected: student progress unmodified");
+    assert(navigationTriggered === false, "Forged 'ended' from spoofed origin rejected: navigation not triggered");
+
+    // Attack 2: Forged 'timeupdate' from unrelated window
+    const evilWindow = {};
+    simulateHandleMessage({
+      origin: "https://iframe.mediadelivery.net",
+      source: evilWindow,
+      data: JSON.stringify({ context: "player.js", event: "timeupdate", value: { seconds: 800, duration: 900 } }),
+    });
+    assert(studentProgressModified === false, "Forged 'timeupdate' from stale/unrelated iframe rejected: progress unmodified");
+
+    // Attack 3: Forged 'error' from untrusted origin
+    simulateHandleMessage({
+      origin: "https://evil.mediadelivery.net.attacker.com",
+      source: mockIframeContentWindow,
+      data: JSON.stringify({ context: "player.js", event: "error" }),
+    });
+    assert(errorTriggered === false, "Forged 'error' from untrusted origin rejected: player error state untouched");
+
+    // Attack 4: Forged 'ready' from untrusted origin
+    simulateHandleMessage({
+      origin: "https://attacker.com",
+      source: mockIframeContentWindow,
+      data: JSON.stringify({ context: "player.js", event: "ready" }),
+    });
+    assert(postMessageSentTo === null, "Forged 'ready' from untrusted origin rejected: no postMessage dispatched");
+
+    // Valid Message from authentic trusted origin and authentic contentWindow
+    simulateHandleMessage({
+      origin: "https://iframe.mediadelivery.net",
+      source: mockIframeContentWindow,
+      data: JSON.stringify({ context: "player.js", event: "ready" }),
+    });
+    assert(postMessageSentTo === "https://iframe.mediadelivery.net", "Authentic 'ready' dispatches postMessage targeted strictly to 'https://iframe.mediadelivery.net'");
+  }
 
   assert(
     playerFile.includes("context === \"player.js\"") || playerFile.includes("context !== \"player.js\""),

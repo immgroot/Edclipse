@@ -43,13 +43,23 @@ Before issuing any signed embed URL or CDN stream redirect, the application exec
 
 ### 4. Player.js PostMessage Integration & Client Recovery (`src/components/player/VideoPlayer.tsx`)
 - Bound `iframeRef` and implemented bidirectional Player.js protocol communication (`postMessage`).
+- **Exact Trusted Origin Matching**: Enforces strict origin matching against `TRUSTED_BUNNY_PLAYER_ORIGINS` (`https://iframe.mediadelivery.net` and `https://player.mediadelivery.net`). Substring matching (`.includes()`) has been completely eliminated to prevent origin spoofing.
+- **Iframe Identity Verification**: Verifies `event.source === iframeRef.current.contentWindow` to reject messages from stale or unrelated iframes and prevent forged progress or navigation events.
+- **Targeted PostMessage Commands**: Dispatches `setCurrentTime` commands targeted to `event.origin` rather than the insecure wildcard `*`.
 - Listens for `ready` event and dispatches `setCurrentTime` to automatically restore the student's `savedPosition`.
 - Listens for `timeupdate` events to report watched progress to `/api/progress` and enforce the one-way 90% auto-completion rule.
 - Listens for `ended` event to mark completion and trigger autoplay next.
 - Provides a graceful token expiration overlay with a single-click "Refresh Player" button to renew signed playback without disrupting student progress.
 
+### 5. Fail-Closed Signing Policy & Timing-Safe Token Verification (`src/lib/bunny.ts`, `src/lib/video-delivery.ts`)
+- **Exclusive TimingSafeEqual**: Removed insecure string comparison fallback in `verifyBunnyEmbedToken`. Validates 64-char hex format and finite expiration, strictly enforcing 32-byte digest length with exclusive `crypto.timingSafeEqual`.
+- **Fail-Closed Execution**: If `BUNNY_STREAM_TOKEN_AUTH_KEY` is unconfigured, playback authorization returns HTTP 500 (`STREAM_SIGNING_NOT_CONFIGURED`) and never falls back to unsigned streams.
+- **Unsigned Stream Prohibition**: `/api/embed/[lectureId]` and `/api/video/[lectureId]` return HTTP 500 (`UNSIGNED_PLAYBACK_PROHIBITED`) if signed URL generation fails.
+- **Legacy Direct URL Scheme Sanitization**: Direct video provider URLs must start with `http://`, `https://`, or `/`. Unsafe schemes (`javascript:`, `data:`, `file:`) are rejected with HTTP 400 (`UNSAFE_DIRECT_URL`).
+
 ## Consequences & Verification
 - 0 bytes of video media streamed through the Next.js application server.
-- 0 unauthenticated or unenrolled accesses permitted.
-- 100% test pass rate across 78 Phase 3 automated test assertions (`scripts/test_edclipse_7_0_phase_3.ts`).
-- 100% test pass rate across existing Phase 1 (129), Phase 2 (127), and Payments 5.3.2 (67) test suites (401/401 total).
+- 0 unauthenticated, unenrolled, or unsigned accesses permitted.
+- 100% test pass rate across 123 Phase 3 automated test assertions (`scripts/test_edclipse_7_0_phase_3.ts`).
+- 100% test pass rate across existing Phase 1 (129), Phase 2 (127), and Payments 5.3.2 (67) test suites (446/446 total).
+- **Outstanding Release Prerequisite**: Live Bunny Stream API integration smoke verification remains an outstanding prerequisite prior to opening production traffic.

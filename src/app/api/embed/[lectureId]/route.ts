@@ -65,6 +65,17 @@ export async function GET(
 
     const { playback } = authResult;
 
+    // Fail closed: Prohibit unsigned playback for Bunny Stream
+    if (playback.provider === "bunny" && (!playback.isSigned || !playback.embedUrl)) {
+      return NextResponse.json(
+        {
+          error: "Unsigned playback prohibited for Bunny Stream.",
+          code: "UNSIGNED_PLAYBACK_PROHIBITED",
+        },
+        { status: 500 }
+      );
+    }
+
     // If client requested JSON metadata
     if (wantsJson) {
       return NextResponse.json({

@@ -28,6 +28,11 @@ import { VideoWatermark } from "@/components/player/VideoWatermark";
 
 export type PlayerEngineType = "bunny-embed" | "custom-html5";
 
+export const TRUSTED_BUNNY_PLAYER_ORIGINS: ReadonlySet<string> = new Set([
+  "https://iframe.mediadelivery.net",
+  "https://player.mediadelivery.net",
+]);
+
 interface VideoPlayerProps {
   provider: VideoProvider;
   videoUrl: string;
@@ -270,16 +275,24 @@ export function VideoPlayer({
     [lectureId, videoDuration, isCompleted, onProgressUpdate]
   );
 
+  // Memoize canonical embed URL for Bunny Stream player
+  const canonicalBunnyEmbedUrl = useMemo(() => {
+    return embedUrl || resolved.embedUrl || `/api/embed/${lectureId}?provider=bunny`;
+  }, [embedUrl, resolved.embedUrl, lectureId]);
+
   // Player.js postMessage integration for Bunny Stream embedded player
   useEffect(() => {
     if (playerEngine !== "bunny-embed" && provider !== "bunny") return;
 
     const handleMessage = (event: MessageEvent) => {
-      if (
-        typeof event.origin === "string" &&
-        !event.origin.includes("mediadelivery.net") &&
-        !event.origin.includes("b-cdn.net")
-      ) {
+      // 1. Strict exact origin validation (reject substrings and untrusted domains)
+      if (typeof event.origin !== "string" || !TRUSTED_BUNNY_PLAYER_ORIGINS.has(event.origin)) {
+        return;
+      }
+
+      // 2. Strict iframe window identity: event.source must strictly equal active iframe's contentWindow
+      // Rejects messages from stale, unmounted, or unrelated iframes / windows
+      if (!iframeRef.current || !iframeRef.current.contentWindow || event.source !== iframeRef.current.contentWindow) {
         return;
       }
 
@@ -296,7 +309,7 @@ export function VideoPlayer({
         if (!payload || payload.context !== "player.js") return;
 
         if (payload.event === "ready") {
-          // If student has saved resume position, command iframe to seek
+          // If student has saved resume position, command iframe to seek using exact targetOrigin
           if (savedPosition > 10 && iframeRef.current?.contentWindow) {
             iframeRef.current.contentWindow.postMessage(
               JSON.stringify({
@@ -304,7 +317,7 @@ export function VideoPlayer({
                 method: "setCurrentTime",
                 value: savedPosition,
               }),
-              "*"
+              event.origin
             );
           }
         } else if (payload.event === "timeupdate") {
@@ -690,9 +703,6 @@ export function VideoPlayer({
 
   // Bunny Stream: Pure native player without watermark, fullscreen island, or fake controls
   if (provider === "bunny" || playerEngine === "bunny-embed") {
-    const canonicalBunnyEmbedUrl =
-      resolved.embedUrl || `/api/embed/${lectureId}?provider=bunny`;
-
     return (
       <div className="relative w-full aspect-video overflow-hidden rounded-xl bg-black">
         {hasError ? (

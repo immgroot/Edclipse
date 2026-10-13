@@ -290,11 +290,27 @@ If catastrophic storage loss occurs and written Founder authorization is obtaine
    - `BUNNY_STREAM_CDN_HOST`: Edge pull zone hostname (e.g., `vz-763761.b-cdn.net`)
    - `BUNNY_STREAM_TOKEN_EXPIRATION_SECONDS`: Optional override (defaults to 14,400 seconds / 4 hours)
 
+### Fail-Closed Signing & Player Message Security Invariants:
+- **Fail-Closed Execution**: If `BUNNY_STREAM_TOKEN_AUTH_KEY` is missing or invalid, playback resolution immediately fails closed with HTTP 500 (`STREAM_SIGNING_NOT_CONFIGURED`). The system strictly prohibits emitting unsigned paid-course playback URLs (`UNSIGNED_PLAYBACK_PROHIBITED`).
+- **Timing-Safe Digest Verification**: Token verification in `verifyBunnyEmbedToken` enforces strict 64-char hex format, finite future expiration, 32-byte digest length, and uses `crypto.timingSafeEqual` exclusively without string fallbacks.
+- **Strict Player Origin Matching**: `VideoPlayer.tsx` restricts Player.js message processing strictly to verified player hosts (`TRUSTED_BUNNY_PLAYER_ORIGINS`: `https://iframe.mediadelivery.net` and `https://player.mediadelivery.net`). Substring matching is prohibited.
+- **Iframe Identity Verification**: `event.source` must strictly match the active iframe's `contentWindow` to reject messages from unrelated windows or stale iframes. All `postMessage` commands target the verified origin rather than `*`.
+
+### Outstanding Pre-Deployment Release Prerequisite:
+> [!WARNING]
+> **MANDATORY LIVE INTEGRATION VERIFICATION PREREQUISITE**:
+> Local automated regression test suites run against mock cryptographic fixtures and isolated PostgreSQL 16 databases. **Live Bunny Stream API and CDN playback verification** (fetching an actual encrypted HLS stream and embedding via live Bunny player tokens) has not been run against live production infrastructure due to the isolation of the development environment.
+> **Before enabling Phase 3 in production:**
+> 1. Verify `BUNNY_STREAM_TOKEN_AUTH_KEY` matches the production Bunny dashboard URL Token Authentication Key.
+> 2. Perform end-to-end playback smoke test on a test student account on staging or within the maintenance window.
+> 3. Verify that the video plays smoothly without 403 Forbidden errors and that seeking, resume, and 90% auto-completion register accurately.
+
 ### Operational Validation:
 - Verify that `/api/video/[lectureId]` returns an HTTP 307 redirect directly to the signed CDN URL rather than proxying video bytes.
 - Verify that unauthenticated requests to `/api/video/[lectureId]` and `/api/embed/[lectureId]` receive HTTP 401.
 - Verify that unenrolled requests receive HTTP 403 (`NOT_ENROLLED`).
 - Verify that draft lectures return HTTP 404 to students and HTTP 200/307 to staff admins.
 - Verify that iframe embeds recover gracefully via the "Refresh Player" overlay upon token expiration.
+
 
 

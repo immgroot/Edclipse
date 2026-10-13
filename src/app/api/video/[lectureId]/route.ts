@@ -94,6 +94,17 @@ export async function GET(
       return NextResponse.json({ error: "Stream unavailable" }, { status: 404 });
     }
 
+    // Fail closed: Prohibit unsigned playback for Bunny Stream
+    if (playback.provider === "bunny" && (!playback.isSigned || !targetStreamUrl)) {
+      return NextResponse.json(
+        {
+          error: "Unsigned playback prohibited for Bunny Stream.",
+          code: "UNSIGNED_PLAYBACK_PROHIBITED",
+        },
+        { status: 500 }
+      );
+    }
+
     // Redirect client directly to Bunny CDN edge with signed credentials.
     // Offloads all media transfer, seek byte-ranges, and bandwidth from Next.js server.
     return NextResponse.redirect(targetStreamUrl, 307);

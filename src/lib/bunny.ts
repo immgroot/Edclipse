@@ -301,6 +301,8 @@ export function generateBunnyEmbedToken(
 
 /**
  * Verifies whether a given embed token matches the expected signature and has not expired.
+ * Uses crypto.timingSafeEqual exclusively after strictly validating token format and digest length.
+ * Rejects malformed hex, invalid digest length, expired, and tampered tokens.
  */
 export function verifyBunnyEmbedToken(
   token: string,
@@ -310,26 +312,41 @@ export function verifyBunnyEmbedToken(
 ): boolean {
   if (!token || !videoId || !expirationTimestamp) return false;
 
-  // Check expiration first
+  // Strict format validation: must be exact 64-character hexadecimal digest
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/i.test(token.trim())) {
+    return false;
+  }
+
+  // Strict timestamp validation
+  if (typeof expirationTimestamp !== "number" || !Number.isFinite(expirationTimestamp)) {
+    return false;
+  }
+
   const now = Math.floor(Date.now() / 1000);
   if (expirationTimestamp < now) return false;
 
   const expectedToken = generateBunnyEmbedToken(videoId, expirationTimestamp, securityKey);
-  if (!expectedToken) return false;
-
-  try {
-    return crypto.timingSafeEqual(
-      Buffer.from(token, "hex"),
-      Buffer.from(expectedToken, "hex")
-    );
-  } catch {
-    return token.toLowerCase() === expectedToken.toLowerCase();
+  if (!expectedToken || expectedToken.length !== 64 || !/^[a-f0-9]{64}$/i.test(expectedToken)) {
+    return false;
   }
+
+  const cleanToken = token.trim();
+  const tokenBuf = Buffer.from(cleanToken, "hex");
+  const expectedBuf = Buffer.from(expectedToken, "hex");
+
+  // Validate exact 32-byte (256-bit) buffer length before timing-safe comparison
+  if (tokenBuf.length !== 32 || expectedBuf.length !== 32) {
+    return false;
+  }
+
+  // Exclusive timing-safe comparison — zero regular string comparison fallback
+  return crypto.timingSafeEqual(tokenBuf, expectedBuf);
 }
 
 /**
  * Generates official signed Bunny Stream iframe embed URL.
  * Format: https://iframe.mediadelivery.net/embed/{libraryId}/{videoId}?token={token}&expires={expires}&...
+ * Fails closed: Never produces an unsigned playback URL if signing key is unavailable.
  */
 export function generateBunnySignedEmbedUrl(
   libraryId: string,
@@ -347,6 +364,7 @@ export function generateBunnySignedEmbedUrl(
   token?: string;
   expires: number;
   isSigned: boolean;
+  error?: string;
 } {
   const {
     expiresInSeconds = DEFAULT_PLAYBACK_TOKEN_EXPIRATION_SECONDS,
@@ -358,7 +376,26 @@ export function generateBunnySignedEmbedUrl(
 
   const expires = options.expiresAt || Math.floor(Date.now() / 1000) + expiresInSeconds;
   const key = (securityKey !== undefined ? securityKey : getBunnyTokenAuthKey()).trim();
-  const isSigned = Boolean(key);
+
+  // Fail closed: if signing key is not configured, NEVER issue an unsigned playback URL
+  if (!key) {
+    return {
+      url: "",
+      expires,
+      isSigned: false,
+      error: "BUNNY_STREAM_TOKEN_AUTH_KEY is not configured.",
+    };
+  }
+
+  const token = generateBunnyEmbedToken(videoId, expires, key);
+  if (!token) {
+    return {
+      url: "",
+      expires,
+      isSigned: false,
+      error: "Failed to generate embed token.",
+    };
+  }
 
   const baseParams = [
     `autoplay=${autoplay ? "true" : "false"}`,
@@ -366,19 +403,14 @@ export function generateBunnySignedEmbedUrl(
     `responsive=${responsive ? "true" : "false"}`,
   ];
 
-  if (isSigned) {
-    const token = generateBunnyEmbedToken(videoId, expires, key);
-    const url = `https://iframe.mediadelivery.net/embed/${encodeURIComponent(libraryId)}/${encodeURIComponent(videoId)}?token=${token}&expires=${expires}&${baseParams.join("&")}`;
-    return { url, token, expires, isSigned: true };
-  }
-
-  const url = `https://iframe.mediadelivery.net/embed/${encodeURIComponent(libraryId)}/${encodeURIComponent(videoId)}?${baseParams.join("&")}`;
-  return { url, expires, isSigned: false };
+  const url = `https://iframe.mediadelivery.net/embed/${encodeURIComponent(libraryId)}/${encodeURIComponent(videoId)}?token=${token}&expires=${expires}&${baseParams.join("&")}`;
+  return { url, token, expires, isSigned: true };
 }
 
 /**
  * Generates official BunnyCDN Advanced Token Authentication V2 (HMAC-SHA256)
  * with directory token (token_path) scoping for HLS playback and segment cascading.
+ * Fails closed if signing key is not configured.
  */
 export function generateBunnyCdnToken(
   videoId: string,
@@ -394,6 +426,7 @@ export function generateBunnyCdnToken(
   tokenPath: string;
   urlData: string;
   isSigned: boolean;
+  error?: string;
 } {
   const {
     expiresInSeconds = DEFAULT_PLAYBACK_TOKEN_EXPIRATION_SECONDS,
@@ -410,8 +443,9 @@ export function generateBunnyCdnToken(
       token: "",
       expires,
       tokenPath,
-      urlData: `token_path=${encodeURIComponent(tokenPath)}`,
+      urlData: "",
       isSigned: false,
+      error: "BUNNY_STREAM_TOKEN_AUTH_KEY is not configured.",
     };
   }
 
@@ -445,6 +479,7 @@ export function generateBunnyCdnToken(
 /**
  * Generates official signed Bunny Stream direct HLS playlist URL.
  * Scoped with directory token so child chunk segments inherit authorization.
+ * Fails closed if signing key is not configured.
  */
 export function generateBunnySignedHlsUrl(
   cdnHostname: string,
@@ -460,15 +495,17 @@ export function generateBunnySignedHlsUrl(
   url: string;
   expires: number;
   isSigned: boolean;
+  error?: string;
 } {
   const host = cdnHostname.replace(/^https?:\/\//, "").replace(/\/+$/, "");
   const auth = generateBunnyCdnToken(videoId, options);
 
-  if (!auth.isSigned) {
+  if (!auth.isSigned || !auth.token) {
     return {
-      url: `https://${host}/${encodeURIComponent(videoId)}/playlist.m3u8`,
+      url: "",
       expires: auth.expires,
       isSigned: false,
+      error: auth.error || "Bunny CDN token generation failed.",
     };
   }
 
@@ -489,6 +526,7 @@ export function generateBunnySignedHlsUrl(
 
 /**
  * Generates official signed Bunny Stream direct MP4 fallback URL.
+ * Fails closed if signing key is not configured.
  */
 export function generateBunnySignedDirectUrl(
   cdnHostname: string,
@@ -503,6 +541,7 @@ export function generateBunnySignedDirectUrl(
   url: string;
   expires: number;
   isSigned: boolean;
+  error?: string;
 } {
   const host = cdnHostname.replace(/^https?:\/\//, "").replace(/\/+$/, "");
   const auth = generateBunnyCdnToken(videoId, options);
@@ -510,11 +549,12 @@ export function generateBunnySignedDirectUrl(
   const cleanRes = resolution.replace(/[^0-9]/g, "") || "720";
   const fileName = `play_${cleanRes}p.mp4`;
 
-  if (!auth.isSigned) {
+  if (!auth.isSigned || !auth.token) {
     return {
-      url: `https://${host}/${encodeURIComponent(videoId)}/${fileName}`,
+      url: "",
       expires: auth.expires,
       isSigned: false,
+      error: auth.error || "Bunny CDN token generation failed.",
     };
   }
 
