@@ -169,6 +169,8 @@ async function main() {
     getBunnyPublicConfig,
     generateBunnyEmbedToken,
     verifyBunnyEmbedToken,
+    verifyBunnyCdnToken,
+    isValidBunnyVideoId,
     generateBunnySignedEmbedUrl,
     generateBunnyCdnToken,
     generateBunnySignedHlsUrl,
@@ -242,6 +244,33 @@ async function main() {
   assert(verifyBunnyEmbedToken(calculatedToken, mockVideoId, 0, mockSecretKey) === false, "verifyBunnyEmbedToken rejects 0 expiration");
   assert(verifyBunnyEmbedToken(calculatedToken, mockVideoId, -100, mockSecretKey) === false, "verifyBunnyEmbedToken rejects negative expiration");
 
+  // 1.4b-2 Strict Video GUID Validation & LectureId Non-Fallback Proofs
+  assert(isValidBunnyVideoId(mockVideoId) === true, "isValidBunnyVideoId accepts authentic 36-char GUID");
+  assert(isValidBunnyVideoId("lec-pub-1") === false, "isValidBunnyVideoId strictly rejects Edclipse lectureId");
+  assert(isValidBunnyVideoId("invalid-guid") === false, "isValidBunnyVideoId strictly rejects malformed string");
+  assert(isValidBunnyVideoId("") === false, "isValidBunnyVideoId strictly rejects empty string");
+  assert(isValidBunnyVideoId(null) === false, "isValidBunnyVideoId strictly rejects null");
+  assert(isValidBunnyVideoId(undefined) === false, "isValidBunnyVideoId strictly rejects undefined");
+  assert(isValidBunnyVideoId("12345678-1234-1234-1234-12345678901Z") === false, "isValidBunnyVideoId rejects non-hex characters");
+  assert(isValidBunnyVideoId("12345678-1234-1234-1234-12345678901") === false, "isValidBunnyVideoId rejects short GUID");
+
+  assert(generateBunnyEmbedToken("lec-pub-1", fixedExpiration, mockSecretKey) === "", "generateBunnyEmbedToken fails closed with empty string for lectureId");
+  assert(generateBunnyEmbedToken("malformed-id", fixedExpiration, mockSecretKey) === "", "generateBunnyEmbedToken fails closed for malformed id");
+  assert(verifyBunnyEmbedToken(calculatedToken, "lec-pub-1", fixedExpiration, mockSecretKey) === false, "verifyBunnyEmbedToken strictly rejects lectureId");
+  assert(verifyBunnyEmbedToken(calculatedToken, "malformed-id", fixedExpiration, mockSecretKey) === false, "verifyBunnyEmbedToken strictly rejects malformed videoId");
+
+  const nonGuidEmbedResult = generateBunnySignedEmbedUrl(mockLibraryId, "lec-pub-1", { securityKey: mockSecretKey });
+  assert(nonGuidEmbedResult.isSigned === false, "generateBunnySignedEmbedUrl returns isSigned: false for non-GUID videoId");
+  assert(nonGuidEmbedResult.url === "", "generateBunnySignedEmbedUrl returns empty url for non-GUID videoId");
+
+  const nonGuidCdnResult = generateBunnyCdnToken("lec-pub-1", { securityKey: mockSecretKey });
+  assert(nonGuidCdnResult.isSigned === false, "generateBunnyCdnToken returns isSigned: false for non-GUID videoId");
+
+  assert(
+    verifyBunnyCdnToken("HS256-" + "a".repeat(43), "lec-pub-1", fixedExpiration, { securityKey: mockSecretKey }) === false,
+    "verifyBunnyCdnToken strictly rejects non-GUID videoId"
+  );
+
   // 1.4c Fail-Closed Signing Utilities when Secret Key Missing
   const unconfiguredEmbed = generateBunnySignedEmbedUrl(mockLibraryId, mockVideoId, { securityKey: "" });
   assert(unconfiguredEmbed.isSigned === false, "generateBunnySignedEmbedUrl returns isSigned: false without key");
@@ -282,7 +311,36 @@ async function main() {
   assert(cdnTokenResult.token.startsWith("HS256-"), "BunnyCDN V2 token begins with HS256- prefix");
   assert(cdnTokenResult.tokenPath === `/${mockVideoId}/`, "Directory token path covers parent `/${mockVideoId}/`");
 
-  // 1.7 Signed HLS URL Generation
+  // 1.6b CDN Advanced Token Verification (HMAC-SHA256 V2)
+  const isCdnAuthentic = verifyBunnyCdnToken(cdnTokenResult.token, mockVideoId, fixedExpiration, {
+    securityKey: mockSecretKey,
+  });
+  assert(isCdnAuthentic === true, "verifyBunnyCdnToken accepts authentic V2 token with valid future expiration");
+
+  const isCdnExpired = verifyBunnyCdnToken(cdnTokenResult.token, mockVideoId, pastExpiration, {
+    securityKey: mockSecretKey,
+  });
+  assert(isCdnExpired === false, "verifyBunnyCdnToken strictly rejects expired timestamp");
+
+  const tamperedCdnToken = cdnTokenResult.token.substring(0, cdnTokenResult.token.length - 1) + "X";
+  const isCdnTampered = verifyBunnyCdnToken(tamperedCdnToken, mockVideoId, fixedExpiration, {
+    securityKey: mockSecretKey,
+  });
+  assert(isCdnTampered === false, "verifyBunnyCdnToken strictly rejects tampered signature digest");
+
+  const mismatchedCdnVideo = verifyBunnyCdnToken(
+    cdnTokenResult.token,
+    "different-video-id",
+    fixedExpiration,
+    { securityKey: mockSecretKey }
+  );
+  assert(mismatchedCdnVideo === false, "verifyBunnyCdnToken strictly rejects token with mismatched videoId");
+  assert(
+    verifyBunnyCdnToken("not-hs256-token", mockVideoId, fixedExpiration, { securityKey: mockSecretKey }) === false,
+    "verifyBunnyCdnToken rejects tokens not starting with HS256-"
+  );
+
+  // 1.7 Signed HLS URL Generation (Query Parameter Format)
   const signedHlsResult = generateBunnySignedHlsUrl(mockCdnHost, mockVideoId, {
     expiresAt: fixedExpiration,
     securityKey: mockSecretKey,
@@ -295,6 +353,19 @@ async function main() {
   assert(
     signedHlsResult.url.includes(`token_path=%2F${mockVideoId}%2F`),
     "Signed HLS URL includes directory token_path parameter for child TS segment cascading"
+  );
+
+  // 1.7b HLS Segment Cascading (Path-Based Prefix Format: /bcdn_token=...)
+  const pathHlsResult = generateBunnySignedHlsUrl(mockCdnHost, mockVideoId, {
+    expiresAt: fixedExpiration,
+    securityKey: mockSecretKey,
+    usePathFormat: true,
+  });
+  assert(pathHlsResult.isSigned === true, "generateBunnySignedHlsUrl with usePathFormat produces signed URL");
+  assert(
+    pathHlsResult.url.includes(`/bcdn_token=${cdnTokenResult.token}`) &&
+      pathHlsResult.url.includes(`/${mockVideoId}/playlist.m3u8`),
+    "Path-based HLS URL incorporates directory prefix token to cascade across all child TS segment requests without query dropping"
   );
 
   // 1.8 Multi-Quality Direct MP4 URLs
@@ -547,6 +618,44 @@ async function main() {
   assert(missingIdAuth.status === 500, "Missing Bunny ID returns HTTP 500");
   assert(missingIdAuth.code === "INVALID_BUNNY_CONFIGURATION", "Missing Bunny ID returns INVALID_BUNNY_CONFIGURATION");
 
+  // 2.2c-2 Fail-Closed: Malformed Bunny video GUID fails closed
+  const malformedBunnyLec = await prisma.lecture.create({
+    data: {
+      id: "lec-malformed-bunny-1",
+      sectionId: sectionPub.id,
+      title: "Malformed Bunny Lecture",
+      videoProvider: "bunny",
+      videoUrl: "https://player.mediadelivery.net/embed/763761/not-a-valid-guid",
+      bunnyVideoId: "not-a-valid-guid",
+      bunnyLibraryId: "763761",
+      duration: 300,
+      status: "PUBLISHED",
+      sortOrder: 100,
+    },
+  });
+  const malformedIdAuth = await resolveSecurePlaybackAuth(studentEnrolled, malformedBunnyLec.id);
+  assert(malformedIdAuth.authorized === false, "Malformed Bunny GUID fails closed in resolveSecurePlaybackAuth");
+  assert(malformedIdAuth.status === 500, "Malformed Bunny GUID returns HTTP 500");
+  assert(malformedIdAuth.code === "INVALID_BUNNY_CONFIGURATION", "Malformed Bunny GUID returns INVALID_BUNNY_CONFIGURATION");
+
+  const emptyStringBunnyLec = await prisma.lecture.create({
+    data: {
+      id: "lec-empty-bunny-1",
+      sectionId: sectionPub.id,
+      title: "Empty String Bunny Lecture",
+      videoProvider: "bunny",
+      videoUrl: "",
+      bunnyVideoId: "",
+      bunnyLibraryId: "763761",
+      duration: 300,
+      status: "PUBLISHED",
+      sortOrder: 101,
+    },
+  });
+  const emptyStringAuth = await resolveSecurePlaybackAuth(studentEnrolled, emptyStringBunnyLec.id);
+  assert(emptyStringAuth.authorized === false, "Empty string Bunny GUID fails closed in resolveSecurePlaybackAuth");
+  assert(emptyStringAuth.status === 500, "Empty string Bunny GUID returns HTTP 500");
+
   // 2.2d Fail-Closed: Legacy direct provider rejects unsafe protocol schemes
   const unsafeDirectLec = await prisma.lecture.create({
     data: {
@@ -677,53 +786,496 @@ async function main() {
 
   setActiveSessionToken(enrolledJwt);
 
-  // Probe with expired token
-  const expiredProbeReq = new NextRequest(
+  const authenticEmbedToken = generateBunnyEmbedToken(mockVideoId, fixedExpiration, mockSecretKey);
+  const buggyLectureIdToken = crypto
+    .createHash("sha256")
+    .update(`${mockSecretKey}lec-pub-1${fixedExpiration}`)
+    .digest("hex");
+  const authenticCdnToken = cdnTokenResult.token;
+  const mismatchedGuid = "99999999-8888-7777-6666-555555555555";
+  const mismatchedGuidToken = generateBunnyEmbedToken(mismatchedGuid, fixedExpiration, mockSecretKey);
+
+  // -------------------------------------------------------------------------
+  // 4.1 Embed Route Token Probes (/api/embed/[lectureId])
+  // -------------------------------------------------------------------------
+
+  // 4.1a Valid Token Probe using Authorized Bunny Video ID (HTTP 307 Redirect)
+  const validEmbedProbeReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-pub-1?token=${authenticEmbedToken}&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const validEmbedProbeRes = await getEmbedRoute(validEmbedProbeReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(validEmbedProbeRes.status === 307, "Embed probe with authentic Bunny video ID token returns HTTP 307 redirect");
+  assert(
+    Boolean(validEmbedProbeRes.headers.get("location")?.includes("iframe.mediadelivery.net")),
+    "Embed probe redirect targets official Bunny iframe player"
+  );
+
+  // 4.1b Valid Token Probe with format=json (HTTP 200 JSON Metadata)
+  const validEmbedJsonReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-pub-1?token=${authenticEmbedToken}&expires=${fixedExpiration}&format=json`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const validEmbedJsonRes = await getEmbedRoute(validEmbedJsonReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(validEmbedJsonRes.status === 200, "Embed probe with format=json returns HTTP 200");
+  const validEmbedJsonData = await validEmbedJsonRes.json();
+  assert(validEmbedJsonData.success === true, "Embed probe returns success: true");
+  assert(validEmbedJsonData.playback?.videoId === mockVideoId, "Embed probe returns playback metadata for Bunny videoId");
+
+  // 4.1c STRICT REJECTION of Token Signed with Edclipse lectureId (Proves Bug Fix)
+  const buggyEmbedReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-pub-1?token=${buggyLectureIdToken}&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const buggyEmbedRes = await getEmbedRoute(buggyEmbedReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(buggyEmbedRes.status === 403, "Embed probe with token signed for Edclipse lectureId is strictly rejected (HTTP 403)");
+  const buggyEmbedJson = await buggyEmbedRes.json();
+  assert(
+    buggyEmbedJson.code === "INVALID_TOKEN_SIGNATURE",
+    "Embed probe returns INVALID_TOKEN_SIGNATURE when token was signed for lectureId instead of bunnyVideoId"
+  );
+
+  // 4.1c-2 STRICT REJECTION of Token Signed with Mismatched Bunny Video GUID
+  const mismatchedEmbedReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-pub-1?token=${mismatchedGuidToken}&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const mismatchedEmbedRes = await getEmbedRoute(mismatchedEmbedReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(mismatchedEmbedRes.status === 403, "Embed probe with token signed for a different Bunny video GUID is strictly rejected (HTTP 403)");
+  const mismatchedEmbedJson = await mismatchedEmbedRes.json();
+  assert(
+    mismatchedEmbedJson.code === "INVALID_TOKEN_SIGNATURE",
+    "Mismatched GUID embed probe returns code INVALID_TOKEN_SIGNATURE"
+  );
+
+  // 4.1d Expired Token Probe (HTTP 403 TOKEN_EXPIRED)
+  const expiredEmbedReq = new NextRequest(
     `http://localhost:3000/api/embed/lec-pub-1?token=${expiredToken}&expires=${pastExpiration}`,
     { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
   );
-  const expiredProbeRes = await getEmbedRoute(expiredProbeReq, {
+  const expiredEmbedRes = await getEmbedRoute(expiredEmbedReq, {
     params: Promise.resolve({ lectureId: "lec-pub-1" }),
   });
-  assert(expiredProbeRes.status === 403, "Probe with expired token returns HTTP 403");
-  const expiredJson = await expiredProbeRes.json();
-  assert(expiredJson.code === "TOKEN_EXPIRED", "Probe with expired token returns code TOKEN_EXPIRED");
+  assert(expiredEmbedRes.status === 403, "Embed probe with expired token returns HTTP 403");
+  const expiredEmbedJson = await expiredEmbedRes.json();
+  assert(expiredEmbedJson.code === "TOKEN_EXPIRED", "Embed probe returns code TOKEN_EXPIRED");
 
-  // Probe with invalid signature
-  const invalidSigReq = new NextRequest(
-    `http://localhost:3000/api/embed/lec-pub-1?token=${"f".repeat(64)}&expires=${fixedExpiration}`,
+  // 4.1e Tampered Signature Probe (HTTP 403 INVALID_TOKEN_SIGNATURE)
+  const tamperedEmbedReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-pub-1?token=${tamperedToken}&expires=${fixedExpiration}`,
     { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
   );
-  const invalidSigRes = await getEmbedRoute(invalidSigReq, {
+  const tamperedEmbedRes = await getEmbedRoute(tamperedEmbedReq, {
     params: Promise.resolve({ lectureId: "lec-pub-1" }),
   });
-  assert(invalidSigRes.status === 403, "Probe with invalid signature returns HTTP 403");
-  const invalidSigJson = await invalidSigRes.json();
-  assert(invalidSigJson.code === "INVALID_TOKEN_SIGNATURE", "Probe with invalid signature returns code INVALID_TOKEN_SIGNATURE");
+  assert(tamperedEmbedRes.status === 403, "Embed probe with tampered signature returns HTTP 403");
+  const tamperedEmbedJson = await tamperedEmbedRes.json();
+  assert(tamperedEmbedJson.code === "INVALID_TOKEN_SIGNATURE", "Embed probe returns code INVALID_TOKEN_SIGNATURE");
 
-  // Authentic enrolled embed redirect
-  const validEmbedReq = new NextRequest(
+  // 4.1f Malformed Token Probes: Non-hex and Invalid Lengths (HTTP 403 INVALID_TOKEN_SIGNATURE)
+  const malformedNonHexEmbedReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-pub-1?token=${"g".repeat(64)}&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const malformedNonHexEmbedRes = await getEmbedRoute(malformedNonHexEmbedReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(malformedNonHexEmbedRes.status === 403, "Embed probe with non-hex token returns HTTP 403");
+  const malformedNonHexEmbedJson = await malformedNonHexEmbedRes.json();
+  assert(malformedNonHexEmbedJson.code === "INVALID_TOKEN_SIGNATURE", "Embed probe returns INVALID_TOKEN_SIGNATURE for non-hex");
+
+  const malformedShortEmbedReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-pub-1?token=deadbeef&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const malformedShortEmbedRes = await getEmbedRoute(malformedShortEmbedReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(malformedShortEmbedRes.status === 403, "Embed probe with short token length returns HTTP 403");
+
+  // 4.1g Malformed Non-Numeric / NaN Expiration Probe (HTTP 403 TOKEN_EXPIRED)
+  const nanExpEmbedReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-pub-1?token=${authenticEmbedToken}&expires=not-a-number`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const nanExpEmbedRes = await getEmbedRoute(nanExpEmbedReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(nanExpEmbedRes.status === 403, "Embed probe with non-numeric expiration returns HTTP 403");
+  const nanExpEmbedJson = await nanExpEmbedRes.json();
+  assert(nanExpEmbedJson.code === "TOKEN_EXPIRED", "Embed probe returns code TOKEN_EXPIRED for non-numeric expiration");
+
+  // 4.1h Missing One Probe Parameter: token without expires (HTTP 400 INVALID_PROBE_REQUEST)
+  const missingExpEmbedReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-pub-1?token=${authenticEmbedToken}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const missingExpEmbedRes = await getEmbedRoute(missingExpEmbedReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(missingExpEmbedRes.status === 400, "Embed probe missing 'expires' parameter returns HTTP 400");
+  const missingExpEmbedJson = await missingExpEmbedRes.json();
+  assert(missingExpEmbedJson.code === "INVALID_PROBE_REQUEST", "Embed probe returns code INVALID_PROBE_REQUEST");
+
+  // 4.1i Missing One Probe Parameter: expires without token (HTTP 400 INVALID_PROBE_REQUEST)
+  const missingTokenEmbedReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-pub-1?expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const missingTokenEmbedRes = await getEmbedRoute(missingTokenEmbedReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(missingTokenEmbedRes.status === 400, "Embed probe missing 'token' parameter returns HTTP 400");
+  const missingTokenEmbedJson = await missingTokenEmbedRes.json();
+  assert(missingTokenEmbedJson.code === "INVALID_PROBE_REQUEST", "Embed probe returns code INVALID_PROBE_REQUEST");
+
+  // 4.1j Missing Probe Parameters: Standard Playback Request (HTTP 307 Signed Redirect)
+  const standardEmbedReq = new NextRequest(
     `http://localhost:3000/api/embed/lec-pub-1`,
     { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
   );
-  const validEmbedRes = await getEmbedRoute(validEmbedReq, {
+  const standardEmbedRes = await getEmbedRoute(standardEmbedReq, {
     params: Promise.resolve({ lectureId: "lec-pub-1" }),
   });
-  assert(validEmbedRes.status === 307, "Authentic enrolled embed returns HTTP 307 redirect");
+  assert(standardEmbedRes.status === 307, "Standard embed request (no probe params) returns HTTP 307 redirect");
   assert(
-    Boolean(validEmbedRes.headers.get("location")?.includes("iframe.mediadelivery.net")),
-    "Redirect target points to Bunny iframe player"
+    Boolean(standardEmbedRes.headers.get("location")?.includes("iframe.mediadelivery.net")),
+    "Standard embed request redirects directly to Bunny iframe player"
   );
 
+  // -------------------------------------------------------------------------
+  // 4.2 Video Route Token Probes (/api/video/[lectureId])
+  // -------------------------------------------------------------------------
+
+  // 4.2a Valid Token Probe using Authorized Bunny Video ID - Embed Token (HTTP 307 Redirect)
+  const validVideoProbeReq = new NextRequest(
+    `http://localhost:3000/api/video/lec-pub-1?token=${authenticEmbedToken}&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const validVideoProbeRes = await getVideoRoute(validVideoProbeReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(validVideoProbeRes.status === 307, "Video probe with authentic Bunny video ID token returns HTTP 307 redirect");
+  assert(
+    Boolean(validVideoProbeRes.headers.get("location")?.includes(mockCdnHost)),
+    "Video probe redirect targets Bunny CDN hostname"
+  );
+
+  // 4.2b Valid Token Probe using CDN Token HS256- (HTTP 307 Redirect)
+  const validVideoCdnProbeReq = new NextRequest(
+    `http://localhost:3000/api/video/lec-pub-1?token=${authenticCdnToken}&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const validVideoCdnProbeRes = await getVideoRoute(validVideoCdnProbeReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(validVideoCdnProbeRes.status === 307, "Video probe with authentic CDN token (HS256-) returns HTTP 307 redirect");
+
+  // 4.2c Valid Token Probe with format=json (HTTP 200 JSON Metadata)
+  const validVideoJsonReq = new NextRequest(
+    `http://localhost:3000/api/video/lec-pub-1?token=${authenticEmbedToken}&expires=${fixedExpiration}&format=json`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const validVideoJsonRes = await getVideoRoute(validVideoJsonReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(validVideoJsonRes.status === 200, "Video probe with format=json returns HTTP 200");
+  const validVideoJsonData = await validVideoJsonRes.json();
+  assert(validVideoJsonData.success === true, "Video probe returns success: true");
+  assert(validVideoJsonData.playback?.videoId === mockVideoId, "Video probe returns playback metadata for Bunny videoId");
+
+  // 4.2d STRICT REJECTION of Token Signed with Edclipse lectureId on Video Route
+  const buggyVideoReq = new NextRequest(
+    `http://localhost:3000/api/video/lec-pub-1?token=${buggyLectureIdToken}&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const buggyVideoRes = await getVideoRoute(buggyVideoReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(buggyVideoRes.status === 403, "Video probe with token signed for Edclipse lectureId is strictly rejected (HTTP 403)");
+  const buggyVideoJson = await buggyVideoRes.json();
+  assert(
+    buggyVideoJson.code === "INVALID_TOKEN_SIGNATURE",
+    "Video probe returns code INVALID_TOKEN_SIGNATURE for lectureId token"
+  );
+
+  // 4.2d-2 STRICT REJECTION of Token Signed with Mismatched Bunny Video GUID on Video Route
+  const mismatchedVideoReq = new NextRequest(
+    `http://localhost:3000/api/video/lec-pub-1?token=${mismatchedGuidToken}&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const mismatchedVideoRes = await getVideoRoute(mismatchedVideoReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(mismatchedVideoRes.status === 403, "Video probe with token signed for a different Bunny video GUID is strictly rejected (HTTP 403)");
+  const mismatchedVideoJson = await mismatchedVideoRes.json();
+  assert(
+    mismatchedVideoJson.code === "INVALID_TOKEN_SIGNATURE",
+    "Mismatched GUID video probe returns code INVALID_TOKEN_SIGNATURE"
+  );
+
+  // 4.2e Expired Token on Video Route (HTTP 403 TOKEN_EXPIRED)
+  const expiredVideoReq = new NextRequest(
+    `http://localhost:3000/api/video/lec-pub-1?token=${expiredToken}&expires=${pastExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const expiredVideoRes = await getVideoRoute(expiredVideoReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(expiredVideoRes.status === 403, "Video probe with expired token returns HTTP 403");
+  const expiredVideoJson = await expiredVideoRes.json();
+  assert(expiredVideoJson.code === "TOKEN_EXPIRED", "Video probe returns code TOKEN_EXPIRED");
+
+  // 4.2f Tampered Signature on Video Route (HTTP 403 INVALID_TOKEN_SIGNATURE)
+  const tamperedVideoReq = new NextRequest(
+    `http://localhost:3000/api/video/lec-pub-1?token=${tamperedToken}&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const tamperedVideoRes = await getVideoRoute(tamperedVideoReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(tamperedVideoRes.status === 403, "Video probe with tampered signature returns HTTP 403");
+  const tamperedVideoJson = await tamperedVideoRes.json();
+  assert(tamperedVideoJson.code === "INVALID_TOKEN_SIGNATURE", "Video probe returns code INVALID_TOKEN_SIGNATURE");
+
+  // 4.2g Malformed Token on Video Route (HTTP 403 INVALID_TOKEN_SIGNATURE)
+  const malformedVideoReq = new NextRequest(
+    `http://localhost:3000/api/video/lec-pub-1?token=bad-format-token&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const malformedVideoRes = await getVideoRoute(malformedVideoReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(malformedVideoRes.status === 403, "Video probe with malformed token returns HTTP 403");
+
+  // 4.2h Missing One Parameter on Video Route (HTTP 400 INVALID_PROBE_REQUEST)
+  const missingExpVideoReq = new NextRequest(
+    `http://localhost:3000/api/video/lec-pub-1?token=${authenticEmbedToken}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const missingExpVideoRes = await getVideoRoute(missingExpVideoReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(missingExpVideoRes.status === 400, "Video probe missing 'expires' parameter returns HTTP 400");
+  const missingExpVideoJson = await missingExpVideoRes.json();
+  assert(missingExpVideoJson.code === "INVALID_PROBE_REQUEST", "Video probe returns code INVALID_PROBE_REQUEST");
+
+  const missingTokenVideoReq = new NextRequest(
+    `http://localhost:3000/api/video/lec-pub-1?expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const missingTokenVideoRes = await getVideoRoute(missingTokenVideoReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(missingTokenVideoRes.status === 400, "Video probe missing 'token' parameter returns HTTP 400");
+  const missingTokenVideoJson = await missingTokenVideoRes.json();
+  assert(missingTokenVideoJson.code === "INVALID_PROBE_REQUEST", "Video probe returns code INVALID_PROBE_REQUEST");
+
+  // 4.2i Missing Probe Parameters: Standard Video Request (HTTP 307 Signed Redirect)
+  const standardVideoReq = new NextRequest(
+    `http://localhost:3000/api/video/lec-pub-1`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const standardVideoRes = await getVideoRoute(standardVideoReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(standardVideoRes.status === 307, "Standard video request (no probe params) returns HTTP 307 redirect");
+  assert(
+    Boolean(standardVideoRes.headers.get("location")?.includes(mockCdnHost)),
+    "Standard video request redirects directly to Bunny CDN edge"
+  );
+
+  // 4.2j Fail-Closed: Missing and Malformed Bunny Video IDs in Route Handlers
+  const missingEmbedRouteRes = await getEmbedRoute(
+    new NextRequest("http://localhost:3000/api/embed/lec-missing-bunny-1", {
+      headers: { cookie: `private_lms_session=${enrolledJwt}` },
+    }),
+    { params: Promise.resolve({ lectureId: "lec-missing-bunny-1" }) }
+  );
+  assert(missingEmbedRouteRes.status === 500, "Embed route with missing Bunny video ID fails closed (HTTP 500)");
+
+  const malformedEmbedRouteRes = await getEmbedRoute(
+    new NextRequest("http://localhost:3000/api/embed/lec-malformed-bunny-1", {
+      headers: { cookie: `private_lms_session=${enrolledJwt}` },
+    }),
+    { params: Promise.resolve({ lectureId: "lec-malformed-bunny-1" }) }
+  );
+  assert(malformedEmbedRouteRes.status === 500, "Embed route with malformed Bunny video ID fails closed (HTTP 500)");
+
+  const missingVideoRouteRes = await getVideoRoute(
+    new NextRequest("http://localhost:3000/api/video/lec-missing-bunny-1", {
+      headers: { cookie: `private_lms_session=${enrolledJwt}` },
+    }),
+    { params: Promise.resolve({ lectureId: "lec-missing-bunny-1" }) }
+  );
+  assert(missingVideoRouteRes.status === 500, "Video route with missing Bunny video ID fails closed (HTTP 500)");
+
+  const malformedVideoRouteRes = await getVideoRoute(
+    new NextRequest("http://localhost:3000/api/video/lec-malformed-bunny-1", {
+      headers: { cookie: `private_lms_session=${enrolledJwt}` },
+    }),
+    { params: Promise.resolve({ lectureId: "lec-malformed-bunny-1" }) }
+  );
+  assert(malformedVideoRouteRes.status === 500, "Video route with malformed Bunny video ID fails closed (HTTP 500)");
+
+  // 4.2k Non-Bunny Provider Token Probe Rejection (HTTP 400 PROVIDER_NOT_SUPPORTED)
+  const ytLecture = await prisma.lecture.create({
+    data: {
+      id: "lec-yt-probe-test-1",
+      sectionId: sectionPub.id,
+      title: "YouTube Video Lesson",
+      videoProvider: "youtube",
+      videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      duration: 212,
+      status: "PUBLISHED",
+      sortOrder: 102,
+    },
+  });
+  const ytProbeRes = await getEmbedRoute(
+    new NextRequest(`http://localhost:3000/api/embed/${ytLecture.id}?token=${authenticEmbedToken}&expires=${fixedExpiration}`, {
+      headers: { cookie: `private_lms_session=${enrolledJwt}` },
+    }),
+    { params: Promise.resolve({ lectureId: ytLecture.id }) }
+  );
+  assert(ytProbeRes.status === 400, "Embed probe on non-Bunny provider returns HTTP 400");
+  const ytProbeJson = await ytProbeRes.json();
+  assert(ytProbeJson.code === "PROVIDER_NOT_SUPPORTED", "Non-Bunny provider probe returns PROVIDER_NOT_SUPPORTED");
+
+  const ytVideoProbeRes = await getVideoRoute(
+    new NextRequest(`http://localhost:3000/api/video/${ytLecture.id}?token=${authenticEmbedToken}&expires=${fixedExpiration}`, {
+      headers: { cookie: `private_lms_session=${enrolledJwt}` },
+    }),
+    { params: Promise.resolve({ lectureId: ytLecture.id }) }
+  );
+  assert(ytVideoProbeRes.status === 400, "Video probe on non-Bunny provider returns HTTP 400");
+  const ytVideoProbeJson = await ytVideoProbeRes.json();
+  assert(ytVideoProbeJson.code === "PROVIDER_NOT_SUPPORTED", "Non-Bunny provider video probe returns PROVIDER_NOT_SUPPORTED");
+
+  // -------------------------------------------------------------------------
+  // 4.3 Evaluation Ordering & Persona Entitlement Isolation
+  // Proves authentication and entitlement are strictly verified BEFORE probe checks.
+  // Proves signed playback URLs are NEVER leaked to unauthorized users even with valid tokens!
+  // -------------------------------------------------------------------------
+
+  // 4.3a Guest User with Valid Token: strictly rejected with HTTP 401 Unauthorized
   setActiveSessionToken("");
+  const guestValidEmbedReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-pub-1?token=${authenticEmbedToken}&expires=${fixedExpiration}`
+  );
+  const guestValidEmbedRes = await getEmbedRoute(guestValidEmbedReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(guestValidEmbedRes.status === 401, "Guest with valid token is strictly rejected from /api/embed (HTTP 401)");
+  assert(guestValidEmbedRes.headers.get("location") === null, "Guest is NEVER redirected to signed embed URL");
 
-  // Test verifyBunnyEmbedToken tamper protection
-  const validTokenNow = generateBunnyEmbedToken("lec-pub-1", fixedExpiration, mockSecretKey);
-  const probeTamperedValid = verifyBunnyEmbedToken("deadbeef".repeat(8), "lec-pub-1", fixedExpiration, mockSecretKey);
-  assert(probeTamperedValid === false, "Altered 64-char hex token fails cryptographic verification");
+  const guestValidVideoReq = new NextRequest(
+    `http://localhost:3000/api/video/lec-pub-1?token=${authenticEmbedToken}&expires=${fixedExpiration}`
+  );
+  const guestValidVideoRes = await getVideoRoute(guestValidVideoReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(guestValidVideoRes.status === 401, "Guest with valid token is strictly rejected from /api/video (HTTP 401)");
+  assert(guestValidVideoRes.headers.get("location") === null, "Guest is NEVER redirected to signed video URL");
 
-  const probeAuthenticValid = verifyBunnyEmbedToken(validTokenNow, "lec-pub-1", fixedExpiration, mockSecretKey);
-  assert(probeAuthenticValid === true, "Authentic 64-char hex token succeeds cryptographic verification");
+  // 4.3b Unenrolled Student with Valid Token: strictly rejected with HTTP 403 NOT_ENROLLED
+  const unenrolledSession = await prisma.userSession.create({
+    data: {
+      userId: studentUnenrolled.id,
+      sessionToken: "session-token-unenrolled-12345",
+      expiresAt: new Date(Date.now() + 86400000),
+      ipAddress: "127.0.0.1",
+      userAgent: "agent",
+    },
+  });
+  const unenrolledJwt = await signSessionToken({
+    userId: studentUnenrolled.id,
+    email: studentUnenrolled.email,
+    name: studentUnenrolled.name,
+    role: studentUnenrolled.role as any,
+    status: studentUnenrolled.status as any,
+    sessionVersion: studentUnenrolled.sessionVersion,
+    sessionId: unenrolledSession.id,
+    sessionToken: unenrolledSession.sessionToken,
+  });
+  setActiveSessionToken(unenrolledJwt);
+
+  const unenrolledValidEmbedReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-pub-1?token=${authenticEmbedToken}&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${unenrolledJwt}` } }
+  );
+  const unenrolledValidEmbedRes = await getEmbedRoute(unenrolledValidEmbedReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(unenrolledValidEmbedRes.status === 403, "Unenrolled student with valid token is rejected from /api/embed (HTTP 403)");
+  const unenrolledEmbedJson = await unenrolledValidEmbedRes.json();
+  assert(unenrolledEmbedJson.reason === "NOT_ENROLLED", "Unenrolled student receives reason NOT_ENROLLED");
+  assert(unenrolledValidEmbedRes.headers.get("location") === null, "Unenrolled student is NEVER redirected to signed URL");
+
+  const unenrolledValidVideoReq = new NextRequest(
+    `http://localhost:3000/api/video/lec-pub-1?token=${authenticEmbedToken}&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${unenrolledJwt}` } }
+  );
+  const unenrolledValidVideoRes = await getVideoRoute(unenrolledValidVideoReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(unenrolledValidVideoRes.status === 403, "Unenrolled student with valid token is rejected from /api/video (HTTP 403)");
+  const unenrolledVideoJson = await unenrolledValidVideoRes.json();
+  assert(unenrolledVideoJson.reason === "NOT_ENROLLED", "Unenrolled student receives reason NOT_ENROLLED");
+  assert(unenrolledValidVideoRes.headers.get("location") === null, "Unenrolled student is NEVER redirected to signed URL");
+
+  // 4.3c Suspended Student with Valid Token: strictly rejected with HTTP 403 ACCOUNT_SUSPENDED
+  const suspendedSession = await prisma.userSession.create({
+    data: {
+      userId: studentSuspended.id,
+      sessionToken: "session-token-suspended-12345",
+      expiresAt: new Date(Date.now() + 86400000),
+      ipAddress: "127.0.0.1",
+      userAgent: "agent",
+    },
+  });
+  const suspendedJwt = await signSessionToken({
+    userId: studentSuspended.id,
+    email: studentSuspended.email,
+    name: studentSuspended.name,
+    role: studentSuspended.role as any,
+    status: studentSuspended.status as any,
+    sessionVersion: studentSuspended.sessionVersion,
+    sessionId: suspendedSession.id,
+    sessionToken: suspendedSession.sessionToken,
+  });
+  setActiveSessionToken(suspendedJwt);
+
+  const suspendedValidEmbedReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-pub-1?token=${authenticEmbedToken}&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${suspendedJwt}` } }
+  );
+  const suspendedValidEmbedRes = await getEmbedRoute(suspendedValidEmbedReq, {
+    params: Promise.resolve({ lectureId: "lec-pub-1" }),
+  });
+  assert(suspendedValidEmbedRes.status === 403, "Suspended student with valid token is rejected (HTTP 403)");
+  const suspendedEmbedJson = await suspendedValidEmbedRes.json();
+  assert(suspendedEmbedJson.error === "Your account has been suspended.", "Suspended student receives suspension error");
+
+  // 4.3d Draft Lecture Access with Valid Token: non-staff enrolled student blocked (HTTP 404)
+  setActiveSessionToken(enrolledJwt);
+  const draftValidEmbedReq = new NextRequest(
+    `http://localhost:3000/api/embed/lec-draft-1?token=${authenticEmbedToken}&expires=${fixedExpiration}`,
+    { headers: { cookie: `private_lms_session=${enrolledJwt}` } }
+  );
+  const draftValidEmbedRes = await getEmbedRoute(draftValidEmbedReq, {
+    params: Promise.resolve({ lectureId: "lec-draft-1" }),
+  });
+  assert(draftValidEmbedRes.status === 404, "Enrolled non-staff student requesting draft lecture receives HTTP 404");
+
+  setActiveSessionToken("");
 
   // =========================================================================
   // GATE 5: PLAYER.JS POSTMESSAGE & STUDENT EXPERIENCE PRESERVATION

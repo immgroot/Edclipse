@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireActiveUser } from "@/lib/auth-server";
 import { resolveSecurePlaybackAuth } from "@/lib/video-delivery";
-import { verifyBunnyEmbedToken } from "@/lib/bunny";
+import { verifyBunnyEmbedToken, isValidBunnyVideoId } from "@/lib/bunny";
 
 export const dynamic = "force-dynamic";
 
@@ -29,27 +29,6 @@ export async function GET(
   const acceptHeader = req.headers.get("accept") || "";
   const wantsJson = requestedFormat === "json" || acceptHeader.includes("application/json");
 
-  // Optional: Explicit token verification probe (testing/tamper checking)
-  const probeToken = urlObj.searchParams.get("token");
-  const probeExpires = urlObj.searchParams.get("expires");
-  if (probeToken && probeExpires) {
-    const expNum = parseInt(probeExpires, 10);
-    const now = Math.floor(Date.now() / 1000);
-    if (isNaN(expNum) || expNum < now) {
-      return NextResponse.json(
-        { error: "Playback token expired", code: "TOKEN_EXPIRED" },
-        { status: 403 }
-      );
-    }
-    const isValid = verifyBunnyEmbedToken(probeToken, lectureId, expNum);
-    if (!isValid) {
-      return NextResponse.json(
-        { error: "Invalid playback token signature", code: "INVALID_TOKEN_SIGNATURE" },
-        { status: 403 }
-      );
-    }
-  }
-
   try {
     const authResult = await resolveSecurePlaybackAuth(user, lectureId);
 
@@ -64,6 +43,60 @@ export async function GET(
     }
 
     const { playback } = authResult;
+
+    // Fail closed: Bunny playback requires a valid authorized Bunny video GUID
+    if (playback.provider === "bunny") {
+      if (!playback.videoId || !isValidBunnyVideoId(playback.videoId)) {
+        return NextResponse.json(
+          {
+            error: "Invalid or missing Bunny video GUID.",
+            code: "INVALID_BUNNY_VIDEO_ID",
+          },
+          { status: 500 }
+        );
+      }
+    }
+
+    // Optional: Explicit token verification probe (testing/tamper checking)
+    // Strictly evaluated AFTER session authentication and course entitlement validation
+    const probeToken = urlObj.searchParams.get("token");
+    const probeExpires = urlObj.searchParams.get("expires");
+    if (probeToken || probeExpires) {
+      if (playback.provider !== "bunny") {
+        return NextResponse.json(
+          {
+            error: "Token verification is only applicable to Bunny Stream playback.",
+            code: "PROVIDER_NOT_SUPPORTED",
+          },
+          { status: 400 }
+        );
+      }
+      if (!probeToken || !probeExpires) {
+        return NextResponse.json(
+          {
+            error: "Both token and expires parameters are required for probe verification.",
+            code: "INVALID_PROBE_REQUEST",
+          },
+          { status: 400 }
+        );
+      }
+      const expNum = parseInt(probeExpires, 10);
+      const now = Math.floor(Date.now() / 1000);
+      if (isNaN(expNum) || !Number.isFinite(expNum) || expNum < now) {
+        return NextResponse.json(
+          { error: "Playback token expired", code: "TOKEN_EXPIRED" },
+          { status: 403 }
+        );
+      }
+      // Never fall back to Edclipse lectureId; strictly use authorized Bunny videoId
+      const isValid = verifyBunnyEmbedToken(probeToken, playback.videoId, expNum);
+      if (!isValid) {
+        return NextResponse.json(
+          { error: "Invalid playback token signature", code: "INVALID_TOKEN_SIGNATURE" },
+          { status: 403 }
+        );
+      }
+    }
 
     // Fail closed: Prohibit unsigned playback for Bunny Stream
     if (playback.provider === "bunny" && (!playback.isSigned || !playback.embedUrl)) {

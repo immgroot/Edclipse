@@ -8,6 +8,7 @@ import {
   generateBunnySignedHlsUrl,
   generateBunnySignedDirectUrl,
   isBunnyTokenConfigured,
+  isValidBunnyVideoId,
   DEFAULT_PLAYBACK_TOKEN_EXPIRATION_SECONDS,
 } from "@/lib/bunny";
 
@@ -239,11 +240,11 @@ export async function resolveSecurePlaybackAuth(
 
   // 8. Generate Provider-Specific Playback Delivery Credentials
   if (lecture.videoProvider === "bunny" || (hasBunny && bunnyId)) {
-    if (!bunnyId) {
+    if (!bunnyId || !isValidBunnyVideoId(bunnyId)) {
       return {
         authorized: false,
         status: 500,
-        error: "Bunny video ID could not be resolved for this lecture.",
+        error: "Bunny video GUID is invalid or could not be resolved for this lecture.",
         code: "INVALID_BUNNY_CONFIGURATION",
       };
     }

@@ -282,6 +282,20 @@ export function getBunnyTokenAuthKey(): string {
 export const DEFAULT_PLAYBACK_TOKEN_EXPIRATION_SECONDS = 14400;
 
 /**
+ * Strict regex for Bunny Stream video GUID (UUID format: 8-4-4-4-12 hex).
+ */
+export const BUNNY_VIDEO_GUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Validates whether a given video identifier matches the official Bunny Stream video GUID format.
+ * Prevents internal Edclipse database IDs (e.g. lectureId) from being used as Bunny video IDs.
+ */
+export function isValidBunnyVideoId(videoId: string | null | undefined): boolean {
+  if (!videoId || typeof videoId !== "string") return false;
+  return BUNNY_VIDEO_GUID_REGEX.test(videoId.trim());
+}
+
+/**
  * Generates official Bunny Stream Embed View Token.
  * Formula: SHA256_HEX(SecurityKey + VideoID + ExpirationTimestamp)
  *
@@ -293,6 +307,7 @@ export function generateBunnyEmbedToken(
   expirationTimestamp: number,
   securityKey?: string
 ): string {
+  if (!isValidBunnyVideoId(videoId)) return "";
   const key = (securityKey !== undefined ? securityKey : getBunnyTokenAuthKey()).trim();
   if (!key) return "";
   const hashString = `${key}${videoId}${expirationTimestamp}`;
@@ -311,6 +326,11 @@ export function verifyBunnyEmbedToken(
   securityKey?: string
 ): boolean {
   if (!token || !videoId || !expirationTimestamp) return false;
+
+  // Strict Bunny video GUID validation: reject non-GUID identifiers (e.g. internal lectureId)
+  if (!isValidBunnyVideoId(videoId)) {
+    return false;
+  }
 
   // Strict format validation: must be exact 64-character hexadecimal digest
   if (typeof token !== "string" || !/^[a-f0-9]{64}$/i.test(token.trim())) {
@@ -387,6 +407,15 @@ export function generateBunnySignedEmbedUrl(
     };
   }
 
+  if (!isValidBunnyVideoId(videoId)) {
+    return {
+      url: "",
+      expires,
+      isSigned: false,
+      error: "Invalid Bunny video GUID.",
+    };
+  }
+
   const token = generateBunnyEmbedToken(videoId, expires, key);
   if (!token) {
     return {
@@ -449,6 +478,17 @@ export function generateBunnyCdnToken(
     };
   }
 
+  if (!isValidBunnyVideoId(videoId)) {
+    return {
+      token: "",
+      expires,
+      tokenPath,
+      urlData: "",
+      isSigned: false,
+      error: "Invalid Bunny video GUID.",
+    };
+  }
+
   const parameters: Record<string, string> = { token_path: tokenPath };
   const sortedEntries = Object.entries(parameters).sort(([a], [b]) => a.localeCompare(b));
   const signingData = sortedEntries.map(([k, v]) => `${k}=${v}`).join("&");
@@ -474,6 +514,61 @@ export function generateBunnyCdnToken(
       .replace(/=+$/, "");
 
   return { token, expires, tokenPath, urlData, isSigned: true };
+}
+
+/**
+ * Verifies whether a given BunnyCDN V2 token matches the expected signature and has not expired.
+ * Uses crypto.timingSafeEqual exclusively after format and length validation.
+ * Rejects malformed, expired, and tampered tokens.
+ */
+export function verifyBunnyCdnToken(
+  token: string,
+  videoId: string,
+  expirationTimestamp: number,
+  options: {
+    securityKey?: string;
+    userIp?: string;
+  } = {}
+): boolean {
+  if (!token || !videoId || !expirationTimestamp) return false;
+
+  // Strict format validation: must be a string starting with HS256- followed by 43-50 base64url characters
+  if (typeof token !== "string" || !/^HS256-[a-zA-Z0-9_-]{43,50}$/.test(token.trim())) {
+    return false;
+  }
+
+  // Strict Bunny video GUID validation: reject non-GUID identifiers
+  if (!isValidBunnyVideoId(videoId)) {
+    return false;
+  }
+
+  // Strict timestamp validation
+  if (typeof expirationTimestamp !== "number" || !Number.isFinite(expirationTimestamp)) {
+    return false;
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  if (expirationTimestamp < now) return false;
+
+  const expected = generateBunnyCdnToken(videoId, {
+    expiresAt: expirationTimestamp,
+    securityKey: options.securityKey,
+    userIp: options.userIp,
+  });
+
+  if (!expected.isSigned || !expected.token) {
+    return false;
+  }
+
+  const cleanToken = token.trim();
+  const tokenBuf = Buffer.from(cleanToken);
+  const expectedBuf = Buffer.from(expected.token);
+
+  if (tokenBuf.length !== expectedBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(tokenBuf, expectedBuf);
 }
 
 /**
