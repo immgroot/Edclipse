@@ -575,6 +575,7 @@ export function verifyBunnyCdnToken(
  * Generates official signed Bunny Stream direct HLS playlist URL.
  * Scoped with directory token so child chunk segments inherit authorization.
  * Fails closed if signing key is not configured.
+ * Defaults to Bunny's documented path-based directory token format (/bcdn_token=...).
  */
 export function generateBunnySignedHlsUrl(
   cdnHostname: string,
@@ -592,6 +593,7 @@ export function generateBunnySignedHlsUrl(
   isSigned: boolean;
   error?: string;
 } {
+  const { usePathFormat = true } = options;
   const host = cdnHostname.replace(/^https?:\/\//, "").replace(/\/+$/, "");
   const auth = generateBunnyCdnToken(videoId, options);
 
@@ -604,7 +606,7 @@ export function generateBunnySignedHlsUrl(
     };
   }
 
-  if (options.usePathFormat) {
+  if (usePathFormat) {
     return {
       url: `https://${host}/bcdn_token=${auth.token}&token_path=${encodeURIComponent(auth.tokenPath)}&expires=${auth.expires}/${encodeURIComponent(videoId)}/playlist.m3u8`,
       expires: auth.expires,

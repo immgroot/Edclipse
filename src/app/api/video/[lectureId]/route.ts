@@ -62,7 +62,7 @@ export async function GET(
 
     // Optional: Explicit token verification probe (testing/tamper checking)
     // Strictly evaluated AFTER session authentication and course entitlement validation
-    const probeToken = urlObj.searchParams.get("token");
+    const probeToken = urlObj.searchParams.get("token") || urlObj.searchParams.get("bcdn_token");
     const probeExpires = urlObj.searchParams.get("expires");
     if (probeToken || probeExpires) {
       if (playback.provider !== "bunny") {

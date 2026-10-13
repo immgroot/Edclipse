@@ -704,7 +704,7 @@ export function VideoPlayer({
   // Bunny Stream: Pure native player without watermark, fullscreen island, or fake controls
   if (provider === "bunny" || playerEngine === "bunny-embed") {
     return (
-      <div className="relative w-full aspect-video overflow-hidden rounded-xl bg-black">
+      <div ref={containerRef} className="relative w-full aspect-video overflow-hidden rounded-xl bg-black">
         {hasError ? (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center bg-zinc-950/95 border border-zinc-800 rounded-xl select-none">
             <AlertCircle className="w-10 h-10 text-amber-400 mb-3" />
@@ -733,7 +733,7 @@ export function VideoPlayer({
           src={canonicalBunnyEmbedUrl}
           loading="lazy"
           className="absolute inset-0 h-full w-full border-0"
-          allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen *"
           allowFullScreen
           title={lectureTitle}
         />

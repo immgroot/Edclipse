@@ -340,22 +340,26 @@ async function main() {
     "verifyBunnyCdnToken rejects tokens not starting with HS256-"
   );
 
-  // 1.7 Signed HLS URL Generation (Query Parameter Format)
+  // 1.7 Signed HLS URL Generation (Documented Directory Path-Prefix Format by Default)
   const signedHlsResult = generateBunnySignedHlsUrl(mockCdnHost, mockVideoId, {
     expiresAt: fixedExpiration,
     securityKey: mockSecretKey,
   });
   assert(signedHlsResult.isSigned === true, "generateBunnySignedHlsUrl marks result as isSigned: true");
   assert(
-    signedHlsResult.url.includes(`https://${mockCdnHost}/${mockVideoId}/playlist.m3u8`),
-    "Signed HLS URL targets official playlist.m3u8"
+    signedHlsResult.url.startsWith(`https://${mockCdnHost}/bcdn_token=${cdnTokenResult.token}`),
+    "Signed HLS URL defaults to Bunny's documented path-based directory token prefix"
+  );
+  assert(
+    signedHlsResult.url.endsWith(`/${mockVideoId}/playlist.m3u8`),
+    "Signed HLS URL targets official playlist.m3u8 with valid video GUID path"
   );
   assert(
     signedHlsResult.url.includes(`token_path=%2F${mockVideoId}%2F`),
     "Signed HLS URL includes directory token_path parameter for child TS segment cascading"
   );
 
-  // 1.7b HLS Segment Cascading (Path-Based Prefix Format: /bcdn_token=...)
+  // 1.7b Explicit usePathFormat: true Parity
   const pathHlsResult = generateBunnySignedHlsUrl(mockCdnHost, mockVideoId, {
     expiresAt: fixedExpiration,
     securityKey: mockSecretKey,
@@ -363,9 +367,84 @@ async function main() {
   });
   assert(pathHlsResult.isSigned === true, "generateBunnySignedHlsUrl with usePathFormat produces signed URL");
   assert(
-    pathHlsResult.url.includes(`/bcdn_token=${cdnTokenResult.token}`) &&
-      pathHlsResult.url.includes(`/${mockVideoId}/playlist.m3u8`),
-    "Path-based HLS URL incorporates directory prefix token to cascade across all child TS segment requests without query dropping"
+    pathHlsResult.url === signedHlsResult.url,
+    "Explicit usePathFormat: true produces identical URL to default path-based format"
+  );
+
+  // 1.7c HLS Relative Child Manifest & Video Segment Authorization Inheritance Proof
+  const resolvedChildPlaylist = new URL("720p/video.m3u8", signedHlsResult.url).href;
+  assert(
+    resolvedChildPlaylist.includes(`/bcdn_token=${cdnTokenResult.token}`),
+    "Child variant playlist (720p/video.m3u8) preserves /bcdn_token= prefix via relative path resolution"
+  );
+  assert(
+    resolvedChildPlaylist.includes(`/${mockVideoId}/720p/video.m3u8`),
+    "Child variant playlist preserves video GUID directory scope under token_path"
+  );
+
+  const resolvedSegment = new URL("video0.ts", resolvedChildPlaylist).href;
+  assert(
+    resolvedSegment.includes(`/bcdn_token=${cdnTokenResult.token}`),
+    "Transport stream chunk (video0.ts) preserves /bcdn_token= prefix via relative path resolution"
+  );
+  assert(
+    resolvedSegment.includes(`/${mockVideoId}/720p/video0.ts`),
+    "Transport stream chunk resolves to correct directory path under signed token_path"
+  );
+
+  // 1.7d Legacy Query Parameter Format (Explicit opt-out with usePathFormat: false)
+  const queryHlsResult = generateBunnySignedHlsUrl(mockCdnHost, mockVideoId, {
+    expiresAt: fixedExpiration,
+    securityKey: mockSecretKey,
+    usePathFormat: false,
+  });
+  assert(queryHlsResult.isSigned === true, "generateBunnySignedHlsUrl with usePathFormat: false produces signed URL");
+  assert(
+    queryHlsResult.url.includes(`https://${mockCdnHost}/${mockVideoId}/playlist.m3u8?token=`),
+    "Query format correctly places token in query parameter when usePathFormat: false is explicitly set"
+  );
+  const droppedQueryChild = new URL("720p/video.m3u8", queryHlsResult.url).href;
+  assert(
+    !droppedQueryChild.includes("token="),
+    "Query parameter format drops token on relative child resolution, proving why path format is required"
+  );
+
+  // 1.7e Token Path Scope Invariant: GUID Mismatch Rejection
+  const otherVideoId = "99999999-8888-7777-6666-555555555555";
+  assert(
+    verifyBunnyCdnToken(cdnTokenResult.token, otherVideoId, fixedExpiration, { securityKey: mockSecretKey }) === false,
+    "verifyBunnyCdnToken rejects token when evaluated against mismatched video GUID"
+  );
+
+  // 1.7f Malformed GUID & Path Traversal Fail-Closed Protection
+  const malformedGuidHls = generateBunnySignedHlsUrl(mockCdnHost, "../../traversal", {
+    expiresAt: fixedExpiration,
+    securityKey: mockSecretKey,
+  });
+  assert(malformedGuidHls.isSigned === false, "generateBunnySignedHlsUrl rejects path traversal attempt");
+  assert(malformedGuidHls.url === "", "generateBunnySignedHlsUrl returns empty URL for malformed GUID");
+
+  const malformedGuidToken = generateBunnyCdnToken("not-a-valid-guid", {
+    expiresAt: fixedExpiration,
+    securityKey: mockSecretKey,
+  });
+  assert(malformedGuidToken.isSigned === false, "generateBunnyCdnToken rejects non-UUID video ID");
+  assert(malformedGuidToken.token === "", "generateBunnyCdnToken returns empty token for non-UUID video ID");
+
+  // 1.7g Expiration Boundary Verification for CDN Token
+  assert(
+    verifyBunnyCdnToken(cdnTokenResult.token, mockVideoId, pastExpiration, { securityKey: mockSecretKey }) === false,
+    "verifyBunnyCdnToken rejects expired timestamp"
+  );
+  assert(
+    verifyBunnyCdnToken(cdnTokenResult.token, mockVideoId, Number.NaN, { securityKey: mockSecretKey }) === false,
+    "verifyBunnyCdnToken rejects NaN expiration"
+  );
+
+  // 1.7h Verification Scope Notice: Signing logic verified locally; edge enforcement remains OFF in Bunny
+  assert(
+    Boolean(signedHlsResult.url && signedHlsResult.isSigned),
+    "Local cryptographic signing validated; edge enforcement is subject to Bunny dashboard configuration"
   );
 
   // 1.8 Multi-Quality Direct MP4 URLs

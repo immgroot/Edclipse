@@ -276,10 +276,11 @@ export async function resolveSecurePlaybackAuth(
       };
     }
 
-    // Generate signed Bunny CDN HLS Stream URL (Directory Token V2)
+    // Generate signed Bunny CDN HLS Stream URL (Directory Token V2 Path Format for Segment Inheritance)
     const signedHls = generateBunnySignedHlsUrl(cdnHostname, bunnyId, {
       expiresAt,
       userIp: options.userIp,
+      usePathFormat: true,
     });
 
     // Generate signed direct MP4 fallbacks (e.g. 720p, 1080p, 480p)
