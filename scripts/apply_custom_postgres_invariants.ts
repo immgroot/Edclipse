@@ -102,7 +102,7 @@ async function main() {
   console.log("  ✓ Partial unique index ensured on \"WalletEra\" (\"userId\") WHERE \"closedAt\" IS NULL");
 
   // 2. Query PostgreSQL catalog to verify index existence, table, uniqueness, column, and predicate
-  console.log("\n[2/2] Validating PostgreSQL catalog in pg_indexes...");
+  console.log("\n[2/3] Validating PostgreSQL catalog in pg_indexes...");
   const indexes: any = await prisma.$queryRaw`
     SELECT tablename, indexname, indexdef
     FROM pg_indexes
@@ -142,6 +142,32 @@ async function main() {
   console.log(`    Indexed Column: "userId"`);
   console.log(`    Predicate: WHERE "closedAt" IS NULL`);
   console.log(`    Definition: ${indexRecord.indexdef}`);
+
+  // 3. Phase 1 Non-Negative Wallet Balance Check Constraint
+  console.log("\n[3/3] Applying Phase 1 user_wallet_balance_non_negative check constraint...");
+  await prisma.$executeRawUnsafe(`
+    DO $$
+    BEGIN
+        IF NOT EXISTS (
+            SELECT 1 FROM pg_constraint WHERE conname = 'user_wallet_balance_non_negative'
+        ) THEN
+            ALTER TABLE "User"
+                ADD CONSTRAINT user_wallet_balance_non_negative
+                CHECK ("walletBalanceMinor" >= 0);
+        END IF;
+    END $$;
+  `);
+
+  const walletConstraint: any = await prisma.$queryRaw`
+    SELECT conname
+    FROM pg_constraint
+    WHERE conname = 'user_wallet_balance_non_negative'
+      AND connamespace = 'public'::regnamespace;
+  `;
+  if (!walletConstraint || walletConstraint.length === 0) {
+    throw new Error("CRITICAL: Constraint 'user_wallet_balance_non_negative' was not found in pg_constraint catalog!");
+  }
+  console.log("  ✓ Confirmed constraint in pg_constraint catalog: user_wallet_balance_non_negative");
 
   console.log("\n====================================================================");
   console.log("CUSTOM POSTGRESQL INVARIANTS SUCCESSFULLY ENFORCED & VERIFIED");

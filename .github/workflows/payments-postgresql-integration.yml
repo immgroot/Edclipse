@@ -97,6 +97,9 @@ jobs:
       - name: Run Edclipse 7.0 Phase 2 Database & Performance Optimization Test Suite
         run: pnpm exec tsx scripts/test_edclipse_7_0_phase_2.ts
 
+      - name: Verify PostgreSQL 16 Index Validity & FK Coverage
+        run: pnpm exec tsx scripts/verify_phase2_indexes.ts
+
       - name: Run Real PostgreSQL 16 Wallet Atomicity Tests
         run: pnpm exec tsx scripts/test_wallet_real_postgres_integration.ts
 

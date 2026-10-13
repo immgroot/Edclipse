@@ -2,19 +2,26 @@
 -- EDCLIPSE 7.0 — PHASE 2: DATABASE & PERFORMANCE OPTIMIZATION
 -- Migration: 20261013120000_edclipse_7_0_phase_2_performance_indexes
 -- ============================================================================
--- Additive, non-destructive index migration covering all 32 previously
--- unindexed foreign keys and high-impact composite query-path indexes.
+-- Additive, non-destructive index migration defining 45 B-Tree indexes:
+-- 29 single-column foreign-key indexes + 16 multi-column composite query indexes
+-- (3 composites have foreign keys as leading columns, covering 32 previously
+-- unindexed foreign keys and achieving 100% foreign-key index coverage: 93/93).
 --
--- OPERATIONAL NOTE FOR LARGE PRODUCTION TABLES:
+-- OPERATIONAL NOTE FOR PRODUCTION DEPLOYMENTS:
 -- Prisma Migrate wraps migration files in a transaction block, where PostgreSQL
--- does not permit CREATE INDEX CONCURRENTLY. Because every statement below uses
--- CREATE INDEX IF NOT EXISTS with Prisma's canonical index names, operators on
--- high-traffic / large-table deployments may optionally pre-create these
--- indexes online outside a transaction prior to running `prisma migrate deploy`
--- using:
---   CREATE INDEX CONCURRENTLY IF NOT EXISTS "<IndexName>" ON "<Table>"(...);
--- When `prisma migrate deploy` subsequently runs this migration, PostgreSQL
--- will detect the pre-built indexes and complete in <5ms as a no-op.
+-- does not permit CREATE INDEX CONCURRENTLY. Each statement below executes with
+-- strict safety timeouts:
+--   SET lock_timeout = '5s';
+--   SET statement_timeout = '30s';
+-- On high-traffic deployments where write locks must be avoided entirely,
+-- operators may optionally pre-create and validate all 45 indexes online
+-- outside a transaction prior to running `prisma migrate deploy` using:
+--   pnpm exec tsx scripts/deploy_phase2_indexes_concurrently.ts
+-- The helper script handles PostgreSQL non-transactional requirements, cleans
+-- up any invalid indexes from interrupted builds, and verifies index validity.
+-- When `prisma migrate deploy` subsequently runs, PostgreSQL will detect the
+-- pre-built valid indexes via CREATE INDEX IF NOT EXISTS and complete quickly
+-- as catalog metadata checks without rebuilding them.
 -- ============================================================================
 
 SET lock_timeout = '5s';

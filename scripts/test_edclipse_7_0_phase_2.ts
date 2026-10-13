@@ -247,6 +247,49 @@ async function main() {
     assert(indexSet.has(idxName), `PostgreSQL index "${idxName}" exists in pg_indexes`);
   }
 
+  // Strict validity check: verify indisvalid and indisready in pg_index
+  const indexValidityRows = await prisma.$queryRawUnsafe<
+    Array<{ index_name: string; is_valid: boolean; is_ready: boolean }>
+  >(`
+    SELECT
+      c.relname AS index_name,
+      i.indisvalid AS is_valid,
+      i.indisready AS is_ready
+    FROM pg_index i
+    JOIN pg_class c ON c.oid = i.indexrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public';
+  `);
+  const validityMap = new Map<string, { isValid: boolean; isReady: boolean }>();
+  for (const row of indexValidityRows) {
+    validityMap.set(row.index_name, { isValid: row.is_valid, isReady: row.is_ready });
+  }
+
+  for (const idxName of requiredPhase2Indexes) {
+    const meta = validityMap.get(idxName);
+    assert(meta !== undefined && meta.isValid && meta.isReady, `Index "${idxName}" is VALID and READY (indisvalid=true, indisready=true)`);
+  }
+
+  const invalidIndexes = indexValidityRows.filter((r) => !r.is_valid);
+  assert(
+    invalidIndexes.length === 0,
+    `Zero invalid indexes exist in PostgreSQL public schema (invalid count: ${invalidIndexes.length})`
+  );
+
+  // Financial & Data Invariant Preservation: Verify wallet non-negative balance check constraint
+  const walletConstraints = await prisma.$queryRawUnsafe<
+    Array<{ conname: string }>
+  >(`
+    SELECT conname
+    FROM pg_constraint
+    WHERE conname = 'user_wallet_balance_non_negative'
+      AND connamespace = 'public'::regnamespace;
+  `);
+  assert(
+    walletConstraints.length > 0,
+    'Phase 1 financial invariant "user_wallet_balance_non_negative" check constraint is active and enforced'
+  );
+
   // =========================================================================
   // GATE 2: AUTHENTICATION QUERY OPTIMIZATION & SESSION ROW LOCKING
   // =========================================================================

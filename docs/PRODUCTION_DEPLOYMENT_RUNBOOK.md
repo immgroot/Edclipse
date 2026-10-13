@@ -108,30 +108,47 @@ docker compose -f docker-compose.prod.yml build web
 
 ### Step 3: Apply Database Migrations & Performance Indexes Safely
 
-#### A. Edclipse 7.0 Phase 2 — Online Index Creation (`CREATE INDEX CONCURRENTLY`)
-Migration `20261013120000_edclipse_7_0_phase_2_performance_indexes` adds 42 missing foreign-key and composite B-Tree indexes using `CREATE INDEX IF NOT EXISTS` wrapped with `SET lock_timeout = '5s';`.
+#### A. Edclipse 7.0 Phase 2 — Database Performance Indexes Rollout Strategy
+Migration `20261013120000_edclipse_7_0_phase_2_performance_indexes` defines **45 B-Tree indexes** (29 single-column foreign-key indexes + 16 multi-column composite query indexes, covering 32 previously unindexed foreign keys and achieving 100% foreign-key index coverage: 93/93).
+Every statement executes with strict safety timeouts:
+```sql
+SET lock_timeout = '5s';
+SET statement_timeout = '30s';
+```
 
-Because Prisma runs migration files inside a transaction block (where PostgreSQL prohibits `CONCURRENTLY`), standard `CREATE INDEX` acquires a `SHARE` lock on the target table (permitting concurrent `SELECT` reads while blocking `INSERT`/`UPDATE`/`DELETE` writes during the index build).
-- On small-to-medium tables (`< 100,000` rows), all 42 indexes build in `< 250ms` total.
-- **Recommended Zero-Write-Lock Pre-Build for High-Volume Tables**: Before running `prisma migrate deploy`, operators can pre-build the indexes online without blocking writes by executing `CREATE INDEX CONCURRENTLY IF NOT EXISTS` directly in `psql` (outside a transaction block):
-  ```bash
-  # Generate and run CONCURRENTLY statements outside a transaction block
-  sed 's/CREATE INDEX IF NOT EXISTS/CREATE INDEX CONCURRENTLY IF NOT EXISTS/g' \
-    prisma/migrations/20261013120000_edclipse_7_0_phase_2_performance_indexes/migration.sql \
-    | grep -v "lock_timeout" \
-    | docker exec -i edclipse_postgres psql -U edclipse_admin -d edclipse_prod
-  ```
-  Once the indexes exist in `pg_class`, Step 3B (`npx prisma migrate deploy`) sees `IF NOT EXISTS`, skips index rebuilding as a `< 10ms` no-op, and cleanly records the migration in `_prisma_migrations`.
+##### Standard Deployment (Default — Transactional, Atomic):
+Prisma Migrate runs migration files inside a PostgreSQL transaction block (`BEGIN ... COMMIT`). Standard `CREATE INDEX IF NOT EXISTS` acquires a `SHARE` lock on the target table:
+- Concurrent `SELECT` reads continue uninterrupted.
+- Concurrent writes (`INSERT`, `UPDATE`, `DELETE`) are briefly paused during index creation.
+- On production tables (< 50,000 rows), all 45 indexes build in a few seconds total during the maintenance window.
+- If any lock cannot be acquired within 5 seconds, PostgreSQL aborts and rolls back the migration cleanly, leaving no orphaned or broken indexes.
+
+##### Optional High-Traffic Zero-Write-Lock Pre-Build:
+On live, high-traffic deployments where even a momentary write lock must be eliminated, operators can pre-build and validate all 45 indexes online outside a transaction block using the idempotent rollout helper:
+```bash
+docker compose -f docker-compose.prod.yml run --rm migrate npx tsx scripts/deploy_phase2_indexes_concurrently.ts
+```
+**Why use the helper script instead of raw SQL or `sed`?**
+- `CREATE INDEX CONCURRENTLY` cannot run inside a transaction block.
+- If a concurrent index build fails or times out, PostgreSQL leaves behind an **INVALID index** (`indisvalid = false` in `pg_index`). An invalid index degrades write throughput and is never used for queries. Crucially, subsequent `CREATE INDEX IF NOT EXISTS` commands will see the relation exists and skip creation, leaving the broken index indefinitely!
+- The helper script audits `pg_index`, automatically drops broken invalid indexes with `DROP INDEX CONCURRENTLY`, builds missing indexes via `CREATE INDEX CONCURRENTLY`, and verifies that `indisvalid = true` and `indisready = true` for all 45 indexes.
+- When `prisma migrate deploy` subsequently runs (Step 3B), PostgreSQL detects the existing valid indexes via `CREATE INDEX IF NOT EXISTS` and completes quickly as catalog metadata checks without rebuilding them.
 
 #### B. Run `prisma migrate deploy`
+Execute the Prisma migration deploy command to apply pending migrations and record migration history in `_prisma_migrations`:
 ```bash
 docker compose -f docker-compose.prod.yml run --rm migrate npx prisma migrate deploy
 ```
 
-#### C. PostgreSQL Lock Queue Mechanics & Precautions
-- **Lock-Timeout Enforcement**: Phase 1 (`20261013000000_payments_wallet_non_negative_balance_constraint`) and Phase 2 (`20261013120000_edclipse_7_0_phase_2_performance_indexes`) explicitly set `SET lock_timeout = '5s';` at the start of the migration and reset `SET lock_timeout = DEFAULT;` upon completion.
-- If a concurrent long-running query holds a conflicting lock on a table, the migration will abort cleanly after 5 seconds rather than queuing behind the query and blocking subsequent `SELECT` traffic in PostgreSQL's lock queue.
-- **No Unrealistic Lock Guarantees**: Lock acquisition times depend on live connection activity. Never assume or guarantee sub-5ms lock acquisition in production; schedule DDL changes during low-traffic windows.
+#### C. Post-Migration Index & Invariant Verification
+Immediately verify that all 45 indexes are valid, 100% of foreign keys are indexed, and financial invariants remain intact:
+```bash
+docker compose -f docker-compose.prod.yml run --rm migrate npx tsx scripts/verify_phase2_indexes.ts
+```
+
+#### D. PostgreSQL Lock Queue Mechanics & Precautions
+- **Lock-Timeout Enforcement**: Phase 1 (`20261013000000_payments_wallet_non_negative_balance_constraint`) and Phase 2 (`20261013120000_edclipse_7_0_phase_2_performance_indexes`) explicitly set `SET lock_timeout = '5s';` to guarantee the migration never queues indefinitely behind long-running client transactions.
+- **Realistic Timing Guarantees**: Migration execution time depends on table cardinality, disk I/O, and current connection activity. Never assume or promise sub-5ms completion times; deploy during off-peak hours and monitor connection pools during execution.
 
 ### Step 4: Swap Application Container (Maintenance Window)
 Replace the running web container with the newly built image:

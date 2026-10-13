@@ -314,7 +314,10 @@ Explicit join table creating many-to-many relationship between courses and tags.
   ```
 
 #### 2.14.2 100% Foreign Key & Composite B-Tree Index Coverage (`20261013120000_edclipse_7_0_phase_2_performance_indexes`)
-All 93 foreign keys in the `public` schema are backed by B-Tree indexes (`0` unindexed foreign keys), alongside high-selectivity composite indexes for hot query paths:
+Migration `20261013120000_edclipse_7_0_phase_2_performance_indexes` defines **45 B-Tree indexes** (29 single-column FK indexes + 16 multi-column composite query indexes, covering 32 previously unindexed foreign keys and achieving 100% FK index coverage: 93/93).
+- **Execution & Locks**: Executes under `SET lock_timeout = '5s';` and `SET statement_timeout = '30s';`.
+- **Zero-Write-Lock Online Rollout**: High-traffic production deployments may pre-run `scripts/deploy_phase2_indexes_concurrently.ts` outside a transaction block. The script actively cleans up invalid indexes (`indisvalid = false`), creates missing indexes via `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, and asserts `indisvalid = true` before running `prisma migrate deploy`.
+- **Stand-Alone Verification**: Post-deployment verification is automated via `scripts/verify_phase2_indexes.ts`.
 
 | Model | Added Indexes (`prisma/schema.prisma`) | Query Path / Operational Purpose |
 | :--- | :--- | :--- |
