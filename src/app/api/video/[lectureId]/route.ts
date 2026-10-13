@@ -1,8 +1,7 @@
-import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { requireActiveUser, checkLectureEntitlement } from "@/lib/auth-server";
-import { requireFeature } from "@/lib/features/service";
+import { requireActiveUser } from "@/lib/auth-server";
+import { resolveSecurePlaybackAuth } from "@/lib/video-delivery";
+import { verifyBunnyEmbedToken } from "@/lib/bunny";
 
 export const dynamic = "force-dynamic";
 
@@ -10,9 +9,6 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ lectureId: string }> }
 ) {
-  const bunnyGate = await requireFeature("feature.bunny_stream");
-  if (!bunnyGate.allowed) return bunnyGate.response;
-
   const { user, error: authError } = await requireActiveUser();
   if (authError || !user) {
     if (authError === "ACCOUNT_PENDING") {
@@ -28,123 +24,81 @@ export async function GET(
   }
 
   const { lectureId } = await params;
+  const urlObj = new URL(req.url);
+  const requestedQuality = urlObj.searchParams.get("quality");
+  const requestedFormat = urlObj.searchParams.get("format");
+  const acceptHeader = req.headers.get("accept") || "";
+  const wantsJson = requestedFormat === "json" || acceptHeader.includes("application/json");
 
-  try {
-    const lecture = await prisma.lecture.findUnique({
-      where: { id: lectureId },
-      include: {
-        section: {
-          include: {
-            course: true,
-          },
-        },
-      },
-    });
-
-    if (!lecture) {
-      return NextResponse.json({ error: "Lecture not found" }, { status: 404 });
-    }
-
-    // Security: Strict course entitlement check
-    const entitlement = await checkLectureEntitlement(user.id, lectureId, user.role);
-    if (!entitlement.hasAccess) {
+  // Optional: Explicit token verification probe (testing/tamper checking)
+  const probeToken = urlObj.searchParams.get("token");
+  const probeExpires = urlObj.searchParams.get("expires");
+  if (probeToken && probeExpires) {
+    const expNum = parseInt(probeExpires, 10);
+    const now = Math.floor(Date.now() / 1000);
+    if (isNaN(expNum) || expNum < now) {
       return NextResponse.json(
-        {
-          error: "Course enrollment required",
-          reason: entitlement.reason || "NOT_ENROLLED",
-        },
+        { error: "Playback token expired", code: "TOKEN_EXPIRED" },
         { status: 403 }
       );
     }
-
-    // Security: Student cannot access unpublished courses, sections, or lectures
-    if (!isPlatformStaffRole(user.role)) {
-      const isLecturePub = lecture.status?.toUpperCase() === "PUBLISHED";
-      const isSectionPub = lecture.section.status?.toUpperCase() === "PUBLISHED";
-      const isCoursePub = lecture.section.course.status?.toUpperCase() === "PUBLISHED";
-
-      if (!isLecturePub || !isSectionPub || !isCoursePub) {
-        return NextResponse.json({ error: "Lecture not available" }, { status: 404 });
-      }
-    }
-
-    const urlObj = new URL(req.url);
-    const requestedQuality = urlObj.searchParams.get("quality");
-
-    let sourceUrl = lecture.videoUrl;
-    let effectiveProvider = lecture.videoProvider;
-
-    // Check if videoMetadata specifies quality renditions
-    if (requestedQuality && requestedQuality !== "auto" && lecture.videoMetadata) {
-      try {
-        const meta = JSON.parse(lecture.videoMetadata);
-        if (meta.qualities && meta.qualities[requestedQuality]) {
-          sourceUrl = meta.qualities[requestedQuality];
-          effectiveProvider = "direct";
-        }
-      } catch {
-        // Fallback to primary sourceUrl
-      }
-    }
-
-    if (!sourceUrl) {
-      return NextResponse.json({ error: "No video configured" }, { status: 404 });
-    }
-
-    // Google Drive course video playback has been completely retired
-    if (effectiveProvider === "google-drive" || sourceUrl.includes("drive.google.com")) {
+    const isValid = verifyBunnyEmbedToken(probeToken, lectureId, expNum);
+    if (!isValid) {
       return NextResponse.json(
-        { error: "Google Drive course video playback has been retired. Bunny Stream is the exclusive course-video provider." },
-        { status: 410 }
+        { error: "Invalid playback token signature", code: "INVALID_TOKEN_SIGNATURE" },
+        { status: 403 }
+      );
+    }
+  }
+
+  try {
+    const authResult = await resolveSecurePlaybackAuth(user, lectureId, {
+      quality: requestedQuality,
+    });
+
+    if (!authResult.authorized || !authResult.playback) {
+      return NextResponse.json(
+        {
+          error: authResult.error || "Playback access denied.",
+          reason: authResult.code,
+        },
+        { status: authResult.status || 403 }
       );
     }
 
-    // 2. Prepare request with client's Range header for video seeking
-    const clientRange = req.headers.get("range");
-    const fetchHeaders: Record<string, string> = {};
-    if (clientRange) {
-      fetchHeaders["Range"] = clientRange;
+    const { playback } = authResult;
+
+    // 1. If client requested JSON metadata (Player API / token refresh)
+    if (wantsJson) {
+      return NextResponse.json({
+        success: true,
+        lecture: authResult.lecture,
+        playback,
+      });
     }
 
-    // Stream directly from target source without buffering huge video in memory
-    const remoteRes = await fetch(sourceUrl, {
-      method: "GET",
-      headers: fetchHeaders,
-    });
+    // 2. Direct Media Stream Delivery via CDN (Zero Next.js Proxy Load)
+    // Select requested rendition if specified, otherwise default to HLS or direct stream
+    let targetStreamUrl = playback.hlsUrl || playback.directUrl || playback.embedUrl;
 
-    if (!remoteRes.ok && remoteRes.status !== 206) {
-      console.error(`Upstream video stream error from ${sourceUrl}: ${remoteRes.status} ${remoteRes.statusText}`);
-      return NextResponse.json(
-        { error: "Video source currently unreachable or permissions restricted" },
-        { status: 502 }
-      );
+    if (
+      requestedQuality &&
+      requestedQuality !== "auto" &&
+      playback.qualities &&
+      playback.qualities[requestedQuality]
+    ) {
+      targetStreamUrl = playback.qualities[requestedQuality];
     }
 
-    const responseHeaders = new Headers();
-    responseHeaders.set("Content-Type", remoteRes.headers.get("content-type") || "video/mp4");
-    responseHeaders.set("Accept-Ranges", "bytes");
-    responseHeaders.set("Content-Disposition", "inline");
-    responseHeaders.set("Cache-Control", "private, no-cache, no-store, max-age=0, must-revalidate");
-    responseHeaders.set("X-Content-Type-Options", "nosniff");
-
-    const contentRange = remoteRes.headers.get("content-range");
-    if (contentRange) {
-      responseHeaders.set("Content-Range", contentRange);
+    if (!targetStreamUrl) {
+      return NextResponse.json({ error: "Stream unavailable" }, { status: 404 });
     }
 
-    const contentLength = remoteRes.headers.get("content-length");
-    if (contentLength) {
-      responseHeaders.set("Content-Length", contentLength);
-    }
-
-    const status = remoteRes.status === 206 ? 206 : 200;
-
-    return new NextResponse(remoteRes.body, {
-      status,
-      headers: responseHeaders,
-    });
+    // Redirect client directly to Bunny CDN edge with signed credentials.
+    // Offloads all media transfer, seek byte-ranges, and bandwidth from Next.js server.
+    return NextResponse.redirect(targetStreamUrl, 307);
   } catch (error) {
-    console.error("Video proxy streaming error:", error);
-    return NextResponse.json({ error: "Internal video streaming error" }, { status: 500 });
+    console.error("Video stream authorization error:", error);
+    return NextResponse.json({ error: "Internal video delivery error" }, { status: 500 });
   }
 }

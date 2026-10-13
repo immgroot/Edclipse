@@ -34,10 +34,14 @@
   - Strict currency matching between wallet balance and order denomination (`WALLET_CURRENCY_MISMATCH`).
   - Multi-rail top-ups credit exact target currency units without double conversion.
   - Append-only double-entry ledger (`WalletTransaction`, `WalletEra`) with balance integrity validation.
-- **Bunny Stream Video CDN Architecture**:
-  - Production video delivery powered exclusively by Bunny Stream with signed token authentication.
-  - Pure native HTML5 player integration with fullscreen, picture-in-picture, subtitle tracks, and playback speed adjustment.
-  - Dynamic anti-piracy video watermarking displaying student ID and email.
+- **Bunny Stream Video CDN Architecture & Direct Edge Offloading (Edclipse 7.0 Phase 3)**:
+  - Production video delivery powered exclusively by Bunny Stream with official cryptographic token authentication (SHA-256 Embed View tokens and HMAC-SHA256 Token Auth V2 directory tokens).
+  - Cascading directory token paths (`token_path=/{videoId}/`) authorize adaptive HLS playlists and child `.ts` segments seamlessly.
+  - Zero application-server streaming: Next.js media chunk buffering eliminated in favor of direct HTTP 307 CDN edge redirects, eliminating Node.js socket exhaustion.
+  - Server-authoritative 5-point playback authorization (active session, account standing, published lifecycle, course entitlement, and staff preview capabilities).
+  - Bidirectional Player.js `window.postMessage` bridge for iframe playback resume, watched progress tracking, and one-way 90% auto-completion.
+  - Graceful token expiration recovery overlay with single-click player refresh.
+  - Pure native HTML5 player integration with fullscreen, subtitle tracks, quality switching, and anti-piracy video watermarking.
 - **Capability-Based Staff RBAC**:
   - Hierarchical staff management (`OWNER`, `SUPER_ADMIN`, `ADMIN`, `MODERATOR`, `SUPPORT_LEAD`, `SUPPORT_AGENT`, `BILLING_ADMIN`).
   - Granular capability checks (`commerce.payments.manage`, `users.detail.region.manage`, `content.curriculum.edit`).

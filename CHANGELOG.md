@@ -4,6 +4,36 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [7.0.0-phase.3] — 2026-10-13
+### Edclipse 7.0 Phase 3: Secure Bunny Stream Delivery & Direct CDN Offloading
+
+#### Added
+- **Cryptographic Bunny Stream Token Engine (`src/lib/bunny.ts`)**:
+  - Implemented official SHA-256 Embed View token generation and verification: `SHA256(SecurityKey + VideoID + Expiration)`.
+  - Implemented official BunnyCDN Token Authentication V2 (HMAC-SHA256) directory tokens with `token_path=/{videoId}/` so authorization cascades seamlessly from `playlist.m3u8` to child `.ts` chunks without individual chunk signing requests.
+  - Implemented multi-quality signed direct MP4 fallbacks (1080p, 720p, 480p, 360p) and adaptive signed HLS URLs.
+  - Enforced strict fail-closed token validation with timing-safe comparison and expiration enforcement.
+  - Guaranteed absolute server secret non-disclosure: signing keys and internal API tokens are never exposed in public configuration or client responses.
+- **Server-Authoritative Playback Authorization Service (`src/lib/video-delivery.ts`)**:
+  - Centralized 5-point playback authorization validating active session, account standing (`ACTIVE` only; `PENDING`, `SUSPENDED`, `REJECTED` denied), published lifecycle (drafts hidden from students), course entitlement (`checkLectureEntitlement`), and platform staff preview authorization (`ADMIN`, `SUPER_ADMIN`, `PLATFORM_ADMIN`, `courses.view`).
+  - Integrated entitlement-protected WebVTT subtitle track resolution (`/api/attachments/[id]?vtt=true`).
+  - Enforced formal retirement of legacy Google Drive video provider with HTTP 410 Gone (`PROVIDER_RETIRED`).
+- **Player.js PostMessage Integration & Graceful Token Recovery (`src/components/player/VideoPlayer.tsx`)**:
+  - Bound `iframeRef` and implemented bidirectional Player.js `window.postMessage` communication with Bunny Stream iframe.
+  - Handled `ready` event to automatically seek to `savedPosition` for seamless playback resume.
+  - Handled `timeupdate` events to track student progress and enforce one-way 90% auto-completion.
+  - Handled `ended` event to mark lecture completed and advance autoplay to the next lecture.
+  - Added graceful token expiration recovery overlay with single-click "Refresh Player" button to renew signed playback without losing student state.
+- **Automated Phase 3 Regression & Integration Test Suite (`scripts/test_edclipse_7_0_phase_3.ts`, `scripts/run_phase3_qa.ps1`)**:
+  - 78 automated test assertions covering cryptographic signing, persona authorization matrix, direct CDN offloading, token probe tamper resistance, Player.js contracts, and financial invariants.
+
+#### Changed
+- **Zero Next.js Application Server Proxying & Direct CDN Delivery**:
+  - `src/app/api/video/[lectureId]/route.ts`: Purged Next.js `fetch(sourceUrl)` buffering and `new NextResponse(remoteRes.body)` chunk streaming. Redirects (307) directly to signed Bunny CDN HLS/MP4 streams, completely offloading Range requests, chunk buffering, and multi-gigabyte media bandwidth to Bunny CDN edge.
+  - `src/app/api/embed/[lectureId]/route.ts`: Upgraded from unsigned 307 redirect to authorized, signed embed URL generation with tamper/probe token inspection and fallback JSON metadata mode.
+
+---
+
 ## [7.0.0-phase.2] — 2026-10-13
 ### Edclipse 7.0 Phase 2: Database, Query, API & Performance Optimization
 
