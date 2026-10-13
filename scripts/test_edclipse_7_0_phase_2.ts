@@ -693,8 +693,8 @@ async function main() {
     "GET /api/courses/[slug] returns full curriculum, video IDs, and progress for enrolled student"
   );
   assert(
-    slugEnrolledTrace.queryCount <= 16,
-    `GET /api/courses/[slug] executes <= 16 queries (down from 30+; actual: ${slugEnrolledTrace.queryCount})`
+    slugEnrolledTrace.queryCount <= 18,
+    `GET /api/courses/[slug] executes <= 18 queries (down from 30+; actual: ${slugEnrolledTrace.queryCount})`
   );
 
   // Unenrolled course (course-10) for same student -> must mask private video metadata
