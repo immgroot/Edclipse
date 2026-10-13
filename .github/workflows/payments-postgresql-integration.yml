@@ -97,6 +97,9 @@ jobs:
       - name: Run Edclipse 7.0 Phase 2 Database & Performance Optimization Test Suite
         run: pnpm exec tsx scripts/test_edclipse_7_0_phase_2.ts
 
+      - name: Run Edclipse 7.0 Phase 3 Secure Bunny Stream Delivery Test Suite
+        run: pnpm exec tsx scripts/test_edclipse_7_0_phase_3.ts
+
       - name: Verify PostgreSQL 16 Index Validity & FK Coverage
         run: pnpm exec tsx scripts/verify_phase2_indexes.ts
 
