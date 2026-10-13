@@ -48,7 +48,7 @@ export async function GET(
     // In Payments 5.3.2, course catalog pricing strictly follows authoritative user region
     const selectedCurrency = defaultCurrency;
 
-    const [course, fxConfig] = await Promise.all([
+    const [course, siteSettings] = await Promise.all([
       prisma.course.findUnique({
         where: { slug },
         include: {
@@ -87,12 +87,14 @@ export async function GET(
           },
         },
       }),
-      getFxPricingConfig(),
+      prisma.siteSetting.findFirst(),
     ]);
 
     if (!course || course.status?.toUpperCase() !== "PUBLISHED") {
       return NextResponse.json({ error: "Course not found" }, { status: 404 });
     }
+
+    const fxConfig = await getFxPricingConfig(siteSettings);
 
     const currencyOptions = resolveAllCurrencyPricesForItem({
       basePriceMinor: course.priceMinor,
@@ -113,9 +115,14 @@ export async function GET(
       (course.priceMinor === 0 && !(course as any).pricePKRMinor && !(course as any).priceINRMinor) ||
       priceResolution.effectivePriceMinor === 0;
 
-    // Server-authoritative access & commercial resolution
+    // Server-authoritative access & commercial resolution (reusing preloaded course, siteSettings, fxConfig, and userRecord)
     const access = user
-      ? await resolveCourseAccess(user.id, course.id, user.role, selectedCurrency)
+      ? await resolveCourseAccess(user.id, course.id, user.role, selectedCurrency, {
+          course,
+          siteSettings,
+          fxConfig,
+          userRecord: user,
+        })
       : {
           hasAccess: false,
           accessType: "NONE" as const,
@@ -144,7 +151,12 @@ export async function GET(
           trialDurationUnit: "DAYS",
         };
 
-    const entitlementResult = user ? await checkCourseEntitlement(user.id, course.id, user.role) : null;
+    const entitlementResult = user
+      ? {
+          hasAccess: access.hasAccess,
+          enrollment: (access as any).enrollment || null,
+        }
+      : null;
     const isPlatformStaff = user ? isPlatformStaffRole(user.role) : false;
     const isEntitled = Boolean(user && (access.hasAccess || isPlatformStaff || entitlementResult?.hasAccess));
     const isEnrolled = access.hasAccess;
@@ -152,28 +164,27 @@ export async function GET(
     const canUseAllowance = access.canUseAllowance;
     const canStartTrial = access.canStartTrial;
 
-    // Get student progress for this course's lectures if enrolled
+    // Get student progress and bookmarks concurrently for this course's lectures if enrolled
     const lectureIds = course.sections.flatMap((s) => s.lectures.map((l) => l.id));
-    const userProgress = isEnrolled && user
-      ? await prisma.progress.findMany({
-          where: {
-            userId: user.id,
-            lectureId: { in: lectureIds },
-          },
-        })
-      : [];
+    const [userProgress, bookmarks] =
+      isEnrolled && user
+        ? await Promise.all([
+            prisma.progress.findMany({
+              where: {
+                userId: user.id,
+                lectureId: { in: lectureIds },
+              },
+            }),
+            prisma.bookmark.findMany({
+              where: {
+                userId: user.id,
+                courseId: course.id,
+              },
+            }),
+          ])
+        : [[], []];
 
     const progressMap = new Map(userProgress.map((p) => [p.lectureId, p]));
-
-    // Get user bookmarks for this course
-    const bookmarks = isEnrolled && user
-      ? await prisma.bookmark.findMany({
-          where: {
-            userId: user.id,
-            courseId: course.id,
-          },
-        })
-      : [];
     const bookmarkSet = new Set(bookmarks.map((b) => b.lectureId));
 
     let totalDuration = 0;

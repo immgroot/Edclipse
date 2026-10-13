@@ -60,9 +60,9 @@ node ./node_modules/next/dist/bin/next build
 
 ## 4. Verification Checkpoints for Release
 
-Before any production deployment to Vercel:
-- [x] All 142 lectures verified intact in Neon PostgreSQL.
+Before any production deployment to the Contabo Cloud VPS (`docker-compose.prod.yml`):
+- [x] All lectures and curriculum records verified intact in PostgreSQL 16.
 - [x] Zero database drop or reset commands executed.
 - [x] `tsc --noEmit` exits with 0 errors.
-- [x] `next build` compiles all 25 routes successfully.
-- [x] Verification test suites report 100% pass rate.
+- [x] `next build` compiles all routes successfully.
+- [x] Payments 5.3.2, Edclipse 7.0 Phase 1, Edclipse 7.0 Phase 2, and Entitlement 4.0 verification suites report 100% pass rate.

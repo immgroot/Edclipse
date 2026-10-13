@@ -97,7 +97,7 @@ Script: `scripts/verify_membership_and_registration_fixes.js`
 
 ```text
 ============================================================
-VAULT LEARN / EDCLIPSE: BUG FIX VERIFICATION TEST SUITE
+EDCLIPSE: BUG FIX VERIFICATION TEST SUITE
 Testing Registration (R1-R6) & Membership (M1-M10)
 ============================================================
 

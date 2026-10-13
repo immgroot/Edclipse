@@ -60,16 +60,35 @@ export async function loadUserContext40(
   const branchCode = options.previewBranch || user.staffBranch?.code || null;
   const isTrueOwner = isTruePlatformOwner(user);
 
-  // Load durable DB role permissions for effectiveRole
-  let dbRoleRows: Array<{ permission: string; enabled: boolean }> = [];
-  try {
-    dbRoleRows = await prisma.rolePermission.findMany({
-      where: { role: effectiveRole },
-      select: { permission: true, enabled: true },
-    });
-  } catch {
-    // Database unavailable or during unit mock executions
-  }
+  const shouldLoadOverrides = Boolean(!user.superAdminClaimedAt || options.previewRole);
+
+  // Load durable DB role permissions, overrides, active temporary grants, and team memberships in parallel
+  const [dbRoleRows, rawOverrides, rawGrants, rawTeams] = await Promise.all([
+    prisma.rolePermission
+      .findMany({
+        where: { role: effectiveRole },
+        select: { permission: true, enabled: true },
+      })
+      .catch(() => [] as Array<{ permission: string; enabled: boolean }>),
+    shouldLoadOverrides
+      ? prisma.staffPermissionOverride.findMany({
+          where: { userId },
+          select: { permission: true, effect: true },
+        })
+      : Promise.resolve([] as Array<{ permission: string; effect: string }>),
+    prisma.temporaryPermissionGrant.findMany({
+      where: {
+        userId,
+        status: "ACTIVE",
+        expiresAt: { gt: now },
+      },
+      select: { permission: true, expiresAt: true, reason: true },
+    }),
+    prisma.staffTeamMembership.findMany({
+      where: { userId },
+      select: { team: { select: { code: true } } },
+    }),
+  ]);
 
   let roleCapabilities: string[] | undefined = undefined;
   if (dbRoleRows.length > 0) {
@@ -94,14 +113,9 @@ export async function loadUserContext40(
     }
   }
 
-  // If previewing or not owner, load durable DB overrides
+  // If previewing or not owner, evaluate durable DB overrides
   const overrides: Record<string, "ALLOW" | "DENY" | "DEFAULT"> = {};
-  if (!user.superAdminClaimedAt || options.previewRole) {
-    const rawOverrides = await prisma.staffPermissionOverride.findMany({
-      where: { userId },
-      select: { permission: true, effect: true },
-    });
-
+  if (shouldLoadOverrides) {
     const legacyMap: Record<string, "ALLOW" | "DENY" | "DEFAULT"> = {};
     for (const ov of rawOverrides) {
       if (ov.effect === "ALLOW" || ov.effect === "DENY" || ov.effect === "DEFAULT") {
@@ -121,27 +135,11 @@ export async function loadUserContext40(
     }
   }
 
-  // Active temporary permission grants
-  const rawGrants = await prisma.temporaryPermissionGrant.findMany({
-    where: {
-      userId,
-      status: "ACTIVE",
-      expiresAt: { gt: now },
-    },
-    select: { permission: true, expiresAt: true, reason: true },
-  });
-
   const temporaryGrants = rawGrants.map((g) => ({
     capabilityId: g.permission,
     expiresAt: g.expiresAt,
     reason: g.reason,
   }));
-
-  // Staff team memberships (never grant permissions; tracked for auditing)
-  const rawTeams = await prisma.staffTeamMembership.findMany({
-    where: { userId },
-    select: { team: { select: { code: true } } },
-  });
 
   const teamMemberships = rawTeams.map((t) => ({ teamCode: t.team.code }));
 

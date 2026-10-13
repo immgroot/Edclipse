@@ -29,7 +29,7 @@ export async function GET() {
     purpose: "WALLET_TOP_UP",
   };
 
-  const [balance, transactions, topups, directOrders, eras, siteSetting] = await Promise.all([
+  const [balance, transactions, topups, directOrders, eras, siteSetting, subData] = await Promise.all([
     getUserWalletBalance(user.id),
     getUserWalletTransactions(user.id, 50, activeEra ? { eraId: activeEra.id } : undefined),
     prisma.payment.findMany({
@@ -78,6 +78,7 @@ export async function GET() {
     prisma.siteSetting.findUnique({
       where: { id: "default" },
     }),
+    getUserSubscriptionAndAllowance(user.id, user),
   ]);
 
   const existingOrderNumbers = new Set(topups.map((t) => t.orderNumber).filter(Boolean));
@@ -107,7 +108,6 @@ export async function GET() {
     ["AWAITING_PAYMENT", "SUBMITTED", "UNDER_REVIEW", "PENDING"].includes(t.status)
   ) || null;
 
-  const subData = await getUserSubscriptionAndAllowance(user.id);
   const membership = subData?.membership || checkMembershipActive(user);
   const planName = subData?.activeSubscription?.tier?.name || (membership.isUnlimited ? "Lifetime Unlimited" : null);
 

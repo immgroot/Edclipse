@@ -17,7 +17,7 @@ sequenceDiagram
     participant AuthAPI as /api/auth/register
     participant VerifyAPI as /api/auth/verify-email
     participant UsersAPI as /api/admin/users/[id]
-    participant DB as PostgreSQL (Neon)
+    participant DB as PostgreSQL 16
 
     Student->>Frontend: Registers on /register
     Frontend->>AuthAPI: POST /api/auth/register
@@ -56,7 +56,7 @@ sequenceDiagram
     participant CoursePage as /courses/[slug]
     participant TrialAPI as /api/courses/[slug]/trial
     participant AuthEngine as authorizeLessonAccess()
-    participant DB as PostgreSQL (Neon)
+    participant DB as PostgreSQL 16
 
     Student->>CoursePage: Views course details (Free Tier)
     CoursePage->>TrialAPI: POST /api/courses/[slug]/trial
@@ -94,7 +94,7 @@ sequenceDiagram
     participant DeviceA as Work Computer
     participant DeviceB as Home Laptop
     participant Server as Next.js Server
-    participant DB as PostgreSQL (Neon)
+    participant DB as PostgreSQL 16
 
     Note over Student, DeviceA: Student logs in at Work
     Student->>DeviceA: Signs in on /login
@@ -134,7 +134,7 @@ sequenceDiagram
     participant SubAPI as /api/subscriptions/purchase
     participant CoursePage as /courses/[slug]
     participant EnrollAPI as /api/courses/[slug]/enroll
-    participant DB as PostgreSQL (Neon)
+    participant DB as PostgreSQL 16
 
     Student->>Checkout: Purchases Welcome Offer ($5.99) with Wallet / Gateway
     Checkout->>SubAPI: POST /api/subscriptions/purchase

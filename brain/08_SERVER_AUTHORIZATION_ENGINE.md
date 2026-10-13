@@ -1,25 +1,27 @@
-# Server Authorization Engine — VAULT LEARN
+# Server Authorization Engine — EDCLIPSE
 
-This document details the centralized server-side authorization engine (`src/lib/auth-server.ts`), its methods, error codes, and security enforcement pipelines in **VAULT LEARN**.
+This document details the centralized server-side authorization engine (`src/lib/auth-server.ts`), its methods, error codes, and security enforcement pipelines in **EDCLIPSE**.
 
 ---
 
-## 1. Engine Architecture
+## 1. Engine Architecture & Phase 2 Single-Pass Optimization
 
 All server routes and actions depend on `src/lib/auth-server.ts` for authentication, session verification, status enforcement, and entitlement checks.
+- **Single-Pass Session Validation (`Edclipse 7.0 Phase 2`)**: `validateServerSession` loads `UserSession` with `include: { user: true }` in a single joined query. `requireAuthenticatedUser()` reuses that preloaded `User` row directly, reducing authentication overhead from 3 SQL queries to 2 SQL queries per request while preserving `sessionVersion`, revocation, and account status enforcement.
+- **Direct Entitlement Fast-Path (`Edclipse 7.0 Phase 2`)**: `checkCourseEntitlement(userId, courseId)` checks for an active permanent or future-dated non-membership enrollment in 1 indexed query (`Enrollment_userId_courseId_key`) before falling back to `resolveCourseAccess`, and forwards any preloaded enrollment/user records so zero duplicate queries occur.
 
 ```mermaid
 flowchart TD
     Req[Incoming API Request] --> AuthCheck["requireAuthenticatedUser()"]
     AuthCheck -->|Cookie missing or invalid| Err401["401 UNAUTHENTICATED"]
     AuthCheck -->|sessionVersion mismatch| ErrExp["401 SESSION_EXPIRED"]
-    AuthCheck -->|User found| StatusCheck["requireActiveUser()"]
+    AuthCheck -->|User joined via validateServerSession| StatusCheck["requireActiveUser()"]
     StatusCheck -->|status == PENDING| ErrPend["403 ACCOUNT_PENDING"]
     StatusCheck -->|status == SUSPENDED| ErrSusp["403 ACCOUNT_SUSPENDED"]
     StatusCheck -->|status == REJECTED| ErrRej["403 ACCOUNT_REJECTED"]
     StatusCheck -->|status == ACTIVE| EntCheck["checkCourseEntitlement() / checkLectureEntitlement()"]
-    EntCheck -->|Role == ADMIN| Grant["ACCESS GRANTED (Universal Bypass)"]
-    EntCheck -->|Valid Enrollment| Grant
+    EntCheck -->|Platform Staff Role| Grant["ACCESS GRANTED (Staff Preview)"]
+    EntCheck -->|Valid Enrollment / Tier Access| Grant
     EntCheck -->|No Enrollment / Expired| Err403["403 FORBIDDEN"]
 ```
 

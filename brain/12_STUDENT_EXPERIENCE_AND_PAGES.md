@@ -1,6 +1,6 @@
-# Student Experience & Frontend Pages — VAULT LEARN
+# Student Experience & Frontend Pages — EDCLIPSE
 
-This document details the student-facing user interface, page routes, client components, and UX behaviors in **VAULT LEARN**.
+This document details the student-facing user interface, page routes, client components, and UX behaviors in **EDCLIPSE**.
 
 ---
 
@@ -146,7 +146,7 @@ This document details the student-facing user interface, page routes, client com
 - Comprehensive disclosure of data handling practices:
   - Account data, active sessions, and trusted device tracking (IP, User-Agent, device family).
   - Anti-piracy forensic watermarking notice.
-  - Third-party sub-processors: Bunny Stream (video CDN), Neon (PostgreSQL), Resend (transactional email), Cloudflare (DNS/DDoS).
+  - Third-party sub-processors: Bunny Stream (video CDN), Contabo Cloud VPS (PostgreSQL 16), Resend (transactional email), Cloudflare (DNS/DDoS).
   - Explicit commitment: Zero sale of student PII.
   - Student rights: Right to account review, export, and permanent deletion.
 

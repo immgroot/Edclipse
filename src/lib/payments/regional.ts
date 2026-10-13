@@ -302,11 +302,14 @@ export async function fetchRatesFromAutoProvider(
   }
 }
 
-export async function getFxPricingConfig(): Promise<FxPricingConfig> {
+export async function getFxPricingConfig(preloadedSetting?: any): Promise<FxPricingConfig> {
   try {
-    const setting = await prisma.siteSetting.findUnique({
-      where: { id: "default" },
-    });
+    const setting =
+      preloadedSetting !== undefined
+        ? preloadedSetting
+        : await prisma.siteSetting.findUnique({
+            where: { id: "default" },
+          });
     if (!setting) {
       return cachedFxPricingConfig;
     }

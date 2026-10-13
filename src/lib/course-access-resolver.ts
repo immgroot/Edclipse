@@ -105,6 +105,7 @@ export interface ResolvedCourseAccess {
   accessType: "ADMIN" | "ACTIVE_ENROLLMENT" | "MEMBERSHIP" | "TRIAL" | "FREE_COURSE" | "NONE";
   accessSource: CanonicalAccessSource;
   isEnrolled: boolean;
+  enrollment?: any;
   enrollmentStatus?: string;
   enrollmentExpiresAt?: Date | null;
   accessExpiresAt?: Date | null;
@@ -161,25 +162,61 @@ export async function resolveCourseAccess(
   userId: string | null | undefined,
   courseId: string,
   userRole?: string | null,
-  selectedCurrency?: string | null
+  selectedCurrency?: string | null,
+  preloaded?: {
+    course?: any;
+    siteSettings?: any;
+    fxConfig?: any;
+    userRecord?: any;
+    enrollment?: any;
+  }
 ): Promise<ResolvedCourseAccess> {
   const now = new Date();
 
-  // 1. Fetch Course with Access Rules and Tier Metadata
-  const [course, siteSettings, activeTiers] = await Promise.all([
-    prisma.course.findUnique({
-      where: { id: courseId },
-      include: {
-        accessRules: {
-          include: { tier: true },
-        },
-      },
-    }),
-    prisma.siteSetting.findFirst(),
+  // 1. Fetch Course with Access Rules, Tier Metadata, Site Settings, and User Record in parallel (skipping any preloaded items)
+  const [course, siteSettings, activeTiers, preloadedUserRecord] = await Promise.all([
+    preloaded?.course
+      ? Promise.resolve(preloaded.course)
+      : prisma.course.findUnique({
+          where: { id: courseId },
+          include: {
+            accessRules: {
+              include: { tier: true },
+            },
+          },
+        }),
+    preloaded?.siteSettings !== undefined
+      ? Promise.resolve(preloaded.siteSettings)
+      : prisma.siteSetting.findFirst(),
     prisma.membershipTier.findMany({
       where: { isActive: true },
       orderBy: [{ displayOrder: "asc" }, { priceMinor: "asc" }],
     }),
+    preloaded?.userRecord !== undefined
+      ? Promise.resolve(preloaded.userRecord)
+      : userId
+      ? prisma.user.findUnique({
+          where: { id: userId },
+          select: {
+            id: true,
+            trialUsed: true,
+            trialCourseId: true,
+            trialStartedAt: true,
+            trialExpiresAt: true,
+            trialStatus: true,
+            trialCourseLimitOverride: true,
+            trialDurationDaysOverride: true,
+            trialDurationValueOverride: true,
+            trialDurationUnitOverride: true,
+            trialDurationValueSnapshot: true,
+            trialDurationUnitSnapshot: true,
+            trialCourseLimitSnapshot: true,
+            status: true,
+            pricingRegion: true,
+            detectedRegistrationCountry: true,
+          },
+        })
+      : Promise.resolve(null),
   ]);
 
   if (!course) {
@@ -266,39 +303,18 @@ export async function resolveCourseAccess(
       : trialDurationValue * 24 * 60 * 60 * 1000;
 
   // Check if course is inherently free (priceMinor === 0 OR freeTierRule marked isIncluded)
-  const freeTierRule = course.accessRules.find((r) => r.tierId === null);
+  const freeTierRule = course.accessRules.find((r: any) => r.tierId === null);
   const isCourseFree = course.priceMinor === 0 || freeTierRule?.isIncluded === true;
   const courseTrialEligible = !isCourseFree && (freeTierRule?.isTrialEligible ?? true);
 
   // 3. Resolve Viewer Pricing Region and Regional Price
   let userPricingRegion = "GLOBAL";
-  let userRecord: any = null;
+  const userRecord: any = preloadedUserRecord;
 
-  if (userId) {
-    userRecord = await prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        trialUsed: true,
-        trialCourseId: true,
-        trialStartedAt: true,
-        trialExpiresAt: true,
-        trialStatus: true,
-        trialCourseLimitOverride: true,
-        trialDurationDaysOverride: true,
-        trialDurationValueOverride: true,
-        trialDurationUnitOverride: true,
-        trialDurationValueSnapshot: true,
-        trialDurationUnitSnapshot: true,
-        trialCourseLimitSnapshot: true,
-        status: true,
-        pricingRegion: true,
-        detectedRegistrationCountry: true,
-      },
-    });
-    if (userRecord?.pricingRegion && userRecord.pricingRegion !== "GLOBAL") {
+  if (userRecord) {
+    if (userRecord.pricingRegion && userRecord.pricingRegion !== "GLOBAL") {
       userPricingRegion = userRecord.pricingRegion;
-    } else if (userRecord?.detectedRegistrationCountry) {
+    } else if (userRecord.detectedRegistrationCountry) {
       userPricingRegion = normalizePricingRegion(userRecord.detectedRegistrationCountry);
     }
   }
@@ -307,7 +323,7 @@ export async function resolveCourseAccess(
     userPricingRegion = currencyToPricingRegion(selectedCurrency);
   }
 
-  const fxConfig = await getFxPricingConfig();
+  const fxConfig = preloaded?.fxConfig || (await getFxPricingConfig(siteSettings));
 
   const regionalPrice = resolveItemPriceForRegion({
     pricingRegion: userPricingRegion,
@@ -401,7 +417,7 @@ export async function resolveCourseAccess(
         relationship = "ALL_ACCESS";
         explanation = `All published courses included with ${t.name}`;
       } else if (t.accessMode === "SELECTED_COURSE_RULES") {
-        const rule = course.accessRules.find((r) => r.tierId === t.id);
+        const rule = course.accessRules.find((r: any) => r.tierId === t.id);
         if (rule?.isIncluded) {
           relationship = "DIRECT_INCLUDED";
           explanation = `Included directly with ${t.name}`;
@@ -415,7 +431,7 @@ export async function resolveCourseAccess(
         }
       } else if (t.accessMode === "UNLIMITED_ALLOWANCE") {
         // Mode 3: Catalog-wide allowance eligibility unless explicitly excluded
-        const rule = course.accessRules.find((r) => r.tierId === t.id);
+        const rule = course.accessRules.find((r: any) => r.tierId === t.id);
         if (rule?.isIncluded) {
           relationship = "DIRECT_INCLUDED";
           explanation = `Included directly with ${t.name}`;
@@ -665,29 +681,31 @@ export async function resolveCourseAccess(
     };
   }
 
-  // 6. RESOLVE ACTIVE SUBSCRIPTION STATE (Section 2, 5, 8)
-  const subState = await resolveUserSubscription(userId);
+  // 6 & 7. RESOLVE ACTIVE SUBSCRIPTION STATE & EXISTING ENROLLMENT IN PARALLEL (Section 2, 4, 5, 8, 9, 46)
+  const [subState, enrollment] = await Promise.all([
+    resolveUserSubscription(userId),
+    preloaded?.enrollment !== undefined
+      ? Promise.resolve(preloaded.enrollment)
+      : prisma.enrollment.findUnique({
+          where: {
+            userId_courseId: {
+              userId,
+              courseId: course.id,
+            },
+          },
+          include: {
+            payment: {
+              select: {
+                id: true,
+                durationDaysSnapshot: true,
+                createdAt: true,
+                status: true,
+              },
+            },
+          },
+        }),
+  ]);
   const membershipOptions = buildMembershipOptions(subState);
-
-  // 7. CHECK EXISTING ENROLLMENT / GRANTS (Section 2, 4, 8, 9, 46)
-  const enrollment = await prisma.enrollment.findUnique({
-    where: {
-      userId_courseId: {
-        userId,
-        courseId: course.id,
-      },
-    },
-    include: {
-      payment: {
-        select: {
-          id: true,
-          durationDaysSnapshot: true,
-          createdAt: true,
-          status: true,
-        },
-      },
-    },
-  });
 
   // Evaluate enrollment validity strictly based on why access was granted:
   let isEnrollmentActive = false;
@@ -855,6 +873,7 @@ export async function resolveCourseAccess(
         accessType,
         accessSource: canonicalSource,
         isEnrolled: true,
+        enrollment,
         enrollmentStatus: "ACTIVE",
         enrollmentExpiresAt: activeAccessExpiry || enrollment.expiresAt,
         accessExpiresAt: activeAccessExpiry || enrollment.expiresAt,
@@ -966,6 +985,7 @@ export async function resolveCourseAccess(
       accessType: "TRIAL",
       accessSource: "TRIAL",
       isEnrolled: true,
+      enrollment,
       enrollmentStatus: "ACTIVE",
       enrollmentExpiresAt: userRecord?.trialExpiresAt,
       accessExpiresAt: userRecord?.trialExpiresAt,
@@ -1020,7 +1040,7 @@ export async function resolveCourseAccess(
       }
     } else if (tierMode === "SELECTED_COURSE_RULES") {
       // Mode 1: Access is defined strictly per course via CourseAccessRule (FAIL CLOSED)
-      const tierRule = course.accessRules.find((r) => r.tierId === subState.tierId);
+      const tierRule = course.accessRules.find((r: any) => r.tierId === subState.tierId);
       if (tierRule) {
         if (tierRule.isIncluded) {
           isIncludedInActiveTier = true;
@@ -1033,7 +1053,7 @@ export async function resolveCourseAccess(
     } else if (tierMode === "UNLIMITED_ALLOWANCE") {
       // Mode 3: Credit-Based Catalog Selection
       // General catalog eligibility; check for explicit exclusion rule
-      const tierRule = course.accessRules.find((r) => r.tierId === subState.tierId);
+      const tierRule = course.accessRules.find((r: any) => r.tierId === subState.tierId);
       if (tierRule?.isIncluded) {
         isIncludedInActiveTier = true;
         activeTierAccessSource = "MEMBERSHIP_DIRECT";
@@ -1102,6 +1122,7 @@ export async function resolveCourseAccess(
       accessType: "MEMBERSHIP",
       accessSource: activeTierAccessSource,
       isEnrolled: true,
+      enrollment,
       enrollmentStatus: "ACTIVE",
       enrollmentExpiresAt: subState.expiresAt,
       accessExpiresAt: subState.expiresAt,
@@ -1283,6 +1304,7 @@ export async function resolveCourseAccess(
     accessType: "NONE",
     accessSource: null,
     isEnrolled: false,
+    enrollment,
     enrollmentStatus: enrollment?.status,
     enrollmentExpiresAt: enrollment?.expiresAt || null,
     accessExpiresAt: null,

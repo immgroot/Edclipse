@@ -1,6 +1,6 @@
 # Database Schema Specification — EDCLIPSE
 
-This document details the relational data model for **EDCLIPSE** ("Premium learning. Within reach."), implemented in Prisma ORM (`prisma/schema.prisma`) targeting PostgreSQL on Neon.
+This document details the relational data model for **EDCLIPSE** ("Premium learning. Within reach."), implemented in Prisma ORM (`prisma/schema.prisma`) targeting PostgreSQL 16 on Contabo Cloud VPS (Docker Compose).
 
 ---
 
@@ -303,5 +303,48 @@ Explicit join table creating many-to-many relationship between courses and tags.
 - **Constraints**: `@@id([courseId, tagId])` (composite primary key enforcing zero duplicate assignments).
 - **Indexes**: `@@index([courseId])`, `@@index([tagId])`.
 
+---
 
+### 2.14 Edclipse 7.0 Phase 1 & Phase 2 Engine Constraints & Index Architecture
 
+#### 2.14.1 Non-Negative Wallet Balance Check Constraint (`20261013000000_payments_wallet_non_negative_balance_constraint`)
+- Enforces at the PostgreSQL 16 storage engine level that no user wallet balance can ever drop below zero:
+  ```sql
+  ALTER TABLE "User" ADD CONSTRAINT "user_wallet_balance_non_negative" CHECK ("walletBalanceMinor" >= 0);
+  ```
+
+#### 2.14.2 100% Foreign Key & Composite B-Tree Index Coverage (`20261013120000_edclipse_7_0_phase_2_performance_indexes`)
+All 93 foreign keys in the `public` schema are backed by B-Tree indexes (`0` unindexed foreign keys), alongside high-selectivity composite indexes for hot query paths:
+
+| Model | Added Indexes (`prisma/schema.prisma`) | Query Path / Operational Purpose |
+| :--- | :--- | :--- |
+| `User` | `@@index([status, createdAt])`, `@@index([role, status])`, `@@index([staffBranchId])`, `@@index([staffDepartmentId])`, `@@index([staffRoleId])`, `@@index([managerId])` | Admin user filtering/sorting (`status`, `role`) & staff hierarchy FK joins |
+| `Course` | `@@index([status, sortOrder])`, `@@index([category, status, sortOrder])` | Database-level catalog pagination & category filtering (`WHERE status = 'PUBLISHED' ORDER BY sortOrder ASC, id ASC`) |
+| `Section` | `@@index([courseId, status, sortOrder])` | Ordered curriculum section loading per course |
+| `Lecture` | `@@index([sectionId, status, sortOrder])` | Ordered curriculum lecture loading per section |
+| `Attachment` | `@@index([lectureId])` | Lecture attachment lookup & cascade delete |
+| `Enrollment` | `@@index([userId, status, expiresAt])`, `@@index([courseId, status])`, `@@index([paymentId])`, `@@index([subscriptionPeriodId])` | Active student entitlement checks, course enrollment counts, & FK joins |
+| `Progress` | `@@index([userId, lastWatchedAt])`, `@@index([userId, completed])`, `@@index([lectureId])` | Resume-learning lookup, completion counting, & lecture cascade delete |
+| `Bookmark` | `@@index([userId, courseId])`, `@@index([courseId])`, `@@index([lectureId])` | Course-scoped student bookmark lookup & FK joins |
+| `Note` | `@@index([userId, courseId])`, `@@index([userId, lectureId])`, `@@index([courseId])`, `@@index([lectureId])` | Course/lecture student notes lookup & FK joins |
+| `Payment` | `@@index([userId, status, createdAt])`, `@@index([courseId])`, `@@index([offerId])`, `@@index([tierId])`, `@@index([verifiedByAdminId])` | Student payment history, verification joins, & account deletion `ON DELETE SET NULL` |
+| `SubscriptionPeriod` | `@@index([offerId])`, `@@index([tierId])`, `@@index([paymentId])` | Subscription offer/tier/payment FK joins |
+| `PaymentAttempt` | `@@index([bankAccountId])`, `@@index([reviewedByAdminId])` | Bank settlement & staff verification FK joins |
+| `ManualPaymentSubmission` | `@@index([reviewedByAdminId])` | Manual payment review FK join |
+| `AuditLog` | `@@index([userId, createdAt])`, `@@index([courseId])` | User audit timeline & course audit lookup |
+| `PlatformInvitation` | `@@index([invitedByAdminId])`, `@@index([acceptedByUserId])`, `@@index([staffRoleId])`, `@@index([branchId])`, `@@index([departmentId])` | Staff invitation lifecycle FK joins |
+| `SupportConversation` | `@@index([relatedOrderId])`, `@@index([relatedPaymentId])`, `@@index([relatedCourseId])`, `@@index([resolvedByStaffId])` | Support ticket commerce/course context FK joins |
+| `SupportMessage` | `@@index([senderId])` | Staff/user message sender FK join |
+| `SupportAttachment` | `@@index([uploadedByUserId])` | Attachment uploader FK join |
+| `FeatureDefinition` | `@@index([updatedByAdminId])` | Feature flag audit FK join |
+| `FeatureOverride` | `@@index([createdByAdminId])` | Beta override creator FK join |
+| `ContactSubmission` | `@@index([userId])` | Student contact submission history & FK join |
+| `CourseReview` | `@@index([userId])` | Student review lookup & cascade delete |
+| `CourseRequest` | `@@index([reviewedByAdminId])` | Course request moderation FK join |
+| `StaffDepartment` | `@@index([headUserId])` | Department head FK join |
+| `StaffTeam` | `@@index([leadUserId])` | Team lead FK join |
+| `StaffPermissionOverride` | `@@index([createdByAdminId])` | Permission override audit FK join |
+| `TemporaryPermissionGrant` | `@@index([grantedByAdminId])`, `@@index([revokedByAdminId])` | Temporary permission lifecycle FK joins |
+| `StaffActivityLog` | `@@index([targetUserId])` | Staff activity target user lookup |
+| `OrderStatusHistory` | `@@index([actorUserId])` | Order transition actor lookup |
+| `PaymentStatusHistory` | `@@index([actorUserId])` | Payment transition actor lookup |

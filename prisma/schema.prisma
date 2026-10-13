@@ -136,6 +136,11 @@ model User {
   savedSupportViews      SavedSupportView[]
   ledTeams               StaffTeam[]                @relation("TeamLead")
   isBreakGlassEligible   Boolean                    @default(false)
+
+  @@index([staffBranchId])
+  @@index([staffRoleId])
+  @@index([role, status])
+  @@index([status, createdAt])
 }
 
 model Course {
@@ -178,6 +183,8 @@ model Course {
   trackCourses       TrackCourse[]
 
   @@index([categoryId])
+  @@index([status, sortOrder])
+  @@index([status, category])
 }
 
 model Section {
@@ -192,6 +199,8 @@ model Section {
   updatedAt   DateTime  @updatedAt
 
   lectures    Lecture[]
+
+  @@index([courseId, status, sortOrder])
 }
 
 model Lecture {
@@ -217,6 +226,8 @@ model Lecture {
   notes         Note[]
   bookmarks     Bookmark[]
   attachments   Attachment[]
+
+  @@index([sectionId, status, sortOrder])
 }
 
 model Progress {
@@ -231,6 +242,8 @@ model Progress {
   lastWatchedAt   DateTime @default(now())
 
   @@unique([userId, lectureId])
+  @@index([lectureId])
+  @@index([userId, lastWatchedAt])
 }
 
 model Note {
@@ -245,6 +258,10 @@ model Note {
   timestamp Float?   // In seconds (optional video timestamp)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+  @@index([lectureId])
+  @@index([courseId])
 }
 
 model Bookmark {
@@ -258,6 +275,9 @@ model Bookmark {
   createdAt DateTime @default(now())
 
   @@unique([userId, lectureId])
+  @@index([userId, courseId])
+  @@index([lectureId])
+  @@index([courseId])
 }
 
 model Attachment {
@@ -269,6 +289,8 @@ model Attachment {
   fileType  String   // "pdf", "zip", "code", "image", "doc", "link"
   fileSize  String?
   createdAt DateTime @default(now())
+
+  @@index([lectureId])
 }
 
 model SiteSetting {
@@ -368,9 +390,11 @@ model Enrollment {
 
   @@unique([userId, courseId])
   @@index([userId])
+  @@index([userId, status])
   @@index([courseId])
   @@index([status])
   @@index([subscriptionPeriodId])
+  @@index([paymentId])
 }
 
 model Payment {
@@ -437,6 +461,9 @@ model Payment {
   paymentAttempt        PaymentAttempt?      @relation(fields: [paymentAttemptId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+  @@index([courseId])
+  @@index([offerId])
+  @@index([tierId])
   @@index([status])
   @@index([purpose])
   @@index([orderNumber])
@@ -486,6 +513,9 @@ model Order {
   webhookEvents         PaymentWebhookEvent[]
 
   @@index([userId])
+  @@index([courseId])
+  @@index([tierId])
+  @@index([offerId])
   @@index([status])
   @@index([purpose])
   @@index([orderNumber])
@@ -645,6 +675,8 @@ model WalletTransaction {
   updatedAt          DateTime  @updatedAt
 
   @@index([userId])
+  @@index([userId, createdAt])
+  @@index([paymentId])
   @@index([type])
   @@index([status])
   @@index([createdAt])
@@ -835,6 +867,10 @@ model SubscriptionPeriod {
   rewardRedemptions      RewardRedemption[]
 
   @@index([userId])
+  @@index([userId, status, expiresAt])
+  @@index([offerId])
+  @@index([tierId])
+  @@index([paymentId])
   @@index([status])
   @@index([expiresAt])
 }
@@ -873,6 +909,7 @@ model Referral {
   @@index([referrerId])
   @@index([referralCode])
   @@index([status])
+  @@index([paymentId])
 }
 
 model Reward {
@@ -922,6 +959,7 @@ model RewardRedemption {
 
   @@index([userId])
   @@index([rewardId])
+  @@index([subscriptionPeriodId])
   @@index([status])
   @@index([createdAt])
 }
@@ -950,6 +988,8 @@ model Notification {
   updatedAt   DateTime  @updatedAt
 
   @@index([userId])
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
   @@index([isRead])
   @@index([createdAt])
 }
@@ -1048,6 +1088,7 @@ model PlatformInvitation {
   @@index([email])
   @@index([tokenHash])
   @@index([status])
+  @@index([invitedByAdminId])
 }
 
 // ------------------------------------------------------------------------------
@@ -1111,6 +1152,7 @@ model StaffTeam {
   savedViews  SavedSupportView[]    @relation("TeamSavedViews")
 
   @@index([branchId])
+  @@index([teamLeadId])
 }
 
 model StaffTeamMembership {
@@ -1145,6 +1187,8 @@ model TemporaryPermissionGrant {
   updatedAt    DateTime  @updatedAt
 
   @@index([userId, status])
+  @@index([grantorId])
+  @@index([revokedById])
   @@index([expiresAt])
 }
 
@@ -1165,6 +1209,7 @@ model PermissionRequest {
   updatedAt       DateTime  @updatedAt
 
   @@index([userId, status])
+  @@index([reviewedById])
   @@index([status])
 }
 
@@ -1184,6 +1229,7 @@ model StaffDelegation {
   updatedAt    DateTime  @updatedAt
 
   @@index([delegateId, status])
+  @@index([delegatorId])
   @@index([expiresAt])
 }
 
@@ -1216,6 +1262,8 @@ model SensitiveActionApproval {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
+  @@index([requesterId])
+  @@index([approverId])
   @@index([status])
 }
 
@@ -1288,6 +1336,7 @@ model SupportConversation {
   attachments           SupportAttachment[]
 
   @@index([userId])
+  @@index([userId, updatedAt])
   @@index([assignedToStaffId])
   @@index([teamId])
   @@index([status])
@@ -1310,6 +1359,7 @@ model SupportMessage {
   attachments    SupportAttachment[]
 
   @@index([conversationId])
+  @@index([conversationId, isInternalNote, createdAt])
   @@index([senderId])
   @@index([createdAt])
 }

@@ -1,4 +1,4 @@
-# Security Audit — EDCLIPSE (formerly VAULT LEARN)
+# Security Audit — EDCLIPSE
 **Date**: September 2026  
 **Auditor**: Antigravity Core Security & Engineering  
 **Scope**: Full application inspection across authentication, authorization, session management, media streaming, admin privileges, input validation, and database operations.

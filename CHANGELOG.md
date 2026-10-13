@@ -1,0 +1,75 @@
+# Changelog — EDCLIPSE
+
+All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
+
+---
+
+## [7.0.0-phase.2] — 2026-10-13
+### Edclipse 7.0 Phase 2: Database, Query, API & Performance Optimization
+
+#### Added
+- **100% Foreign Key & Composite B-Tree Index Coverage (`20261013120000_edclipse_7_0_phase_2_performance_indexes`)**:
+  - Audited all relational foreign keys and hot filter/sort query paths across `prisma/schema.prisma`.
+  - Added 42 B-Tree indexes (all 32 previously unindexed foreign keys + 10 high-selectivity composite indexes) with `SET lock_timeout = '5s';` protection.
+  - Verified 0 unindexed foreign keys remain in the PostgreSQL 16 `public` schema (`93/93` foreign keys indexed).
+- **Lightweight Enrolled Course Counter (`countUserEnrolledCourses`)**:
+  - Added `countUserEnrolledCourses(userId, preloadedUser, preloadedActiveSubscription)` in `src/lib/auth-server.ts` so `/api/auth/me` computes `enrolledCourseCount` via targeted `COUNT(*)` queries instead of hydrating the full course catalog and lecture tree.
+- **Automated Phase 2 Verification & Benchmark Suites**:
+  - Added `scripts/test_edclipse_7_0_phase_2.ts` (80 assertions verifying index catalog coverage, DB-level pagination, tie-breaker ordering, narrow projections, single-pass auth, concurrent `createServerSession` row locking, one-way progress upsert, and admin user payload sanitization).
+  - Added `scripts/benchmark_phase2.ts` measuring SQL query counts, SQL execution times, wall-clock latencies, payload sizes, heap deltas, and PostgreSQL 16 `EXPLAIN (ANALYZE, BUFFERS)` plans across Small and Large datasets.
+
+#### Changed
+- **Database-Level Course Catalog Pagination & N+1 Elimination (`src/lib/auth-server.ts`, `src/app/api/courses/route.ts`, `src/app/api/auth/me/route.ts`)**:
+  - Pushed `skip` and `take` pagination directly to PostgreSQL in `getPaginatedUserCourseEntitlements` and `getUserCourseEntitlements` with deterministic tie-breaker ordering (`[{ sortOrder: "asc" }, { id: "asc" }]`).
+  - Replaced `lectures: true` in catalog queries with narrow column projections (`select: { id: true, title: true, duration: true, sortOrder: true, status: true }`), eliminating multi-megabyte `Lecture.description` and `Lecture.videoMetadata` transfers on catalog pages.
+  - Scoped `Enrollment` and `Progress` queries to the current page's course IDs (`courseId: { in: pageCourseIds }`) and pre-grouped `lastWatched` lectures in an $O(1)$ `Map<courseId, Progress>` lookup.
+  - Reduced `GET /api/auth/me` from **19 SQL queries (64.33ms)** to **5 SQL queries (2.62ms)** (**-95.9% latency**).
+  - Reduced `GET /api/courses?page=1&limit=12` wall-clock latency from **73.99ms to 13.64ms** (**-81.6%**) and SQL execution time from **26ms to 2ms** (**-92.3%**).
+- **Single-Pass Authentication & Transactional Session Locking (`src/lib/session.ts`, `src/lib/auth-server.ts`)**:
+  - `validateServerSession` now loads `include: { user: true }` in a single join, and `requireAuthenticatedUser` reuses `val.session.user` directly, reducing authentication from **3 SQL queries to 2 SQL queries** per request while preserving `sessionVersion`, revocation, and account status checks.
+  - `createServerSession` now executes inside `prisma.$transaction` with `SELECT id, "devicePolicy" FROM "User" WHERE id = ${userId} FOR UPDATE` row-level locking to serialize concurrent logins and prevent active session count races.
+- **Course Detail, Progress, Wallet, Notifications & Admin Users API Optimization**:
+  - `GET /api/courses/[slug]`: Reused `resolveCourseAccess` with preloaded `course`, `siteSettings`, `fxConfig`, and `userRecord`, eliminated the duplicate `checkCourseEntitlement` call, and parallelized `progress.findMany` + `bookmark.findMany`, reducing queries from **30 to 14** (**-53.3%**) and latency from **18.11ms to 7.18ms** (**-60.4%**).
+  - `POST /api/progress`: Added direct active enrollment fast-path in `checkCourseEntitlement` (**10 -> 1 query**) and enforced the one-way `completed: true` invariant directly inside a single `prisma.progress.upsert` without a pre-read `findUnique`, reducing queries from **15 to 6** (**-60%**).
+  - `GET /api/wallet`: Moved `getUserSubscriptionAndAllowance(user.id, user)` into the main `Promise.all` batch and forwarded preloaded user context (**16 -> 12-13 queries**).
+  - `GET /api/notifications`: Parallelized `notification.findMany` and `notification.count` in `Promise.all` (**5 -> 4 queries**).
+  - `GET /api/admin/users` & `loadUserContext40`: Parallelized the 4 RBAC permission queries in `loadUserContext40`, reused `auth.context` via `explainCapability40` across all 4 capability checks in `/api/admin/users` (**31 -> 10 queries**, **-67.7%**), and added explicit safe field projection excluding `passwordHash`, `mfaSecret`, `mfaPendingSecret`, and `mfaRecoveryCodes`.
+- **Production Rollback Safety Policy (`docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`)**:
+  - Explicitly prohibited destructive historical database dump restoration (`restore_db.sh`, `pg_restore --clean`, `DROP SCHEMA public CASCADE`) during routine application rollbacks.
+  - Documented Application-Only Rollback (`edclipse-web:rollback-*` container swap) vs. Restricted Catastrophic Disaster Recovery requiring explicit written Founder authorization.
+
+---
+
+## [7.0.0-phase.1] — 2026-10-12
+### Edclipse 7.0 Phase 1: Security & Financial Integrity Hardening (PR #14)
+
+#### Added
+- **PostgreSQL Non-Negative Wallet Balance Constraint (`20261013000000_payments_wallet_non_negative_balance_constraint`)**:
+  - Enforced `ALTER TABLE "User" ADD CONSTRAINT "user_wallet_balance_non_negative" CHECK ("walletBalanceMinor" >= 0)` with `SET lock_timeout = '5s';`.
+- **Authoritative Session Secret Resolver (`src/lib/session-secret.ts`)**:
+  - Enforced a minimum 32-character `SESSION_SECRET` / `NEXTAUTH_SECRET` requirement that fails closed in production and purged all hardcoded fallback secrets.
+- **Automated Phase 1 Security & Concurrency Test Suite (`scripts/test_edclipse_7_0_phase_1.ts`)**:
+  - 129 assertions covering webhook HMAC verification, middleware route guards, wallet concurrency, secret validation, and guest video metadata masking.
+
+#### Fixed
+- **Webhook Ingress & Middleware Allowlist (`src/middleware.ts`)**:
+  - Allowed external payment webhooks (`/api/webhooks/nowpayments`, `/api/webhooks/safepay`) to reach their route handlers without interactive student session cookies while preserving strict HMAC signature verification and replay protection.
+  - Replaced broad `/api/courses/*` prefix matching with an explicit public endpoint allowlist (`GET /api/courses`, `GET /api/courses/search`, `GET /api/courses/[slug]`, `GET /api/courses/[slug]/reviews`).
+- **Guest & Unenrolled Video Metadata Masking (`src/app/api/courses/[slug]/route.ts`)**:
+  - Strictly masked `bunnyVideoId`, `videoUrl`, `embedUrl`, `videoMetadata`, `videoProvider`, `hasBunnySource`, `defaultProvider`, and `attachments` for unauthenticated guests and unenrolled students.
+- **Wallet Concurrency & Atomic Conditional Decrements (`src/lib/wallet-service.ts`, `src/lib/payments/wallet-ledger.ts`)**:
+  - Enforced `SELECT ... FOR UPDATE` row-level locks, atomic conditional balance decrements, and active `walletEraId` linkage across all wallet debit/credit operations.
+
+---
+
+## [5.3.2] — 2026-10-12
+### Payments 5.3.2: Server-Authoritative Regional Pricing & Cross-Currency Bank Settlement (PR #13)
+
+#### Added
+- **Cross-Currency Bank Settlement Engine (`src/lib/payments/fx.ts`)**:
+  - Enabled students to settle orders into any active bank account (USD, PKR, INR) using 64-bit integer micro exchange rates (`fxRateMicros`) and half-up rounding without substituting destination country discount prices.
+  - Added quote expiration (`quoteExpiresAt`, `409 FX_QUOTE_EXPIRED`) and `UNDER_REVIEW` attempt immutability.
+- **Admin Exchange Rate Governance & Audit History (`20261011120000_payments_5_3_2_fx_controls_and_audit`)**:
+  - Added `FxRateHistory` table and `SiteSetting` FX override controls (`fxAutoProviderEnabled`, `fxManualOverridePKR`, `fxManualOverrideINR`, `fxQuoteDurationMinutes`).
+- **Network-Verified GeoIP Trust Boundary (`src/lib/geo.ts`)**:
+  - Restricted GeoIP header trust to verified Cloudflare CIDRs or matching `CLOUDFLARE_ORIGIN_SECRET`, failing closed to `GLOBAL` (USD) against header spoofing.

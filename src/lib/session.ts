@@ -103,76 +103,91 @@ export async function createServerSession(
   sessionToken: string;
 }> {
   const metadata = parseDeviceMetadata(req);
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { id: true, devicePolicy: true },
-  });
-
-  const devicePolicy = user?.devicePolicy || "SINGLE_DEVICE";
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 days
   const sessionToken = crypto.randomBytes(32).toString("hex");
 
-  // Query currently active sessions (unrevoked and unexpired)
-  const activeSessions = await prisma.userSession.findMany({
-    where: {
-      userId,
-      revokedAt: null,
-      expiresAt: { gt: now },
-    },
-    orderBy: { createdAt: "asc" },
-  });
-
-  if (devicePolicy === "SINGLE_DEVICE") {
-    // Revoke all existing sessions immediately
-    if (activeSessions.length > 0) {
-      await prisma.userSession.updateMany({
-        where: {
-          userId,
-          revokedAt: null,
-        },
-        data: {
-          revokedAt: now,
-          revokeReason: "REPLACED_BY_NEW_LOGIN",
-        },
+  const runSessionCreation = async (db: any) => {
+    let devicePolicy = "SINGLE_DEVICE";
+    if (typeof db.$queryRaw === "function") {
+      const lockedUsers: Array<{ id: string; devicePolicy: string | null }> = await db.$queryRaw`
+        SELECT id, "devicePolicy" FROM "User" WHERE id = ${userId} FOR UPDATE
+      `;
+      devicePolicy = lockedUsers[0]?.devicePolicy || "SINGLE_DEVICE";
+    } else {
+      const user = await db.user.findUnique({
+        where: { id: userId },
+        select: { id: true, devicePolicy: true },
       });
+      devicePolicy = user?.devicePolicy || "SINGLE_DEVICE";
     }
-  } else if (devicePolicy === "TWO_DEVICES") {
-    // If user already has 2 or more active sessions, revoke the oldest active session
-    if (activeSessions.length >= 2) {
-      const oldestSession = activeSessions[0];
-      await prisma.userSession.update({
-        where: { id: oldestSession.id },
-        data: {
-          revokedAt: now,
-          revokeReason: "REPLACED_BY_NEW_LOGIN",
-        },
-      });
+
+    // Query currently active sessions (unrevoked and unexpired)
+    const activeSessions = await db.userSession.findMany({
+      where: {
+        userId,
+        revokedAt: null,
+        expiresAt: { gt: now },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+
+    if (devicePolicy === "SINGLE_DEVICE") {
+      // Revoke all existing sessions immediately
+      if (activeSessions.length > 0) {
+        await db.userSession.updateMany({
+          where: {
+            userId,
+            revokedAt: null,
+          },
+          data: {
+            revokedAt: now,
+            revokeReason: "REPLACED_BY_NEW_LOGIN",
+          },
+        });
+      }
+    } else if (devicePolicy === "TWO_DEVICES") {
+      // If user already has 2 or more active sessions, revoke the oldest active session
+      if (activeSessions.length >= 2) {
+        const oldestSession = activeSessions[0];
+        await db.userSession.update({
+          where: { id: oldestSession.id },
+          data: {
+            revokedAt: now,
+            revokeReason: "REPLACED_BY_NEW_LOGIN",
+          },
+        });
+      }
     }
-  }
 
-  // Create new session record
-  const session = await prisma.userSession.create({
-    data: {
-      sessionToken,
-      userId,
-      browserFamily: metadata.browserFamily,
-      osFamily: metadata.osFamily,
-      deviceCategory: metadata.deviceCategory,
-      countryCode: metadata.countryCode,
-      countryName: metadata.countryName,
-      city: metadata.city,
-      ipAddress: metadata.ipAddress,
-      userAgent: metadata.userAgent,
-      lastSeenAt: now,
-      expiresAt,
-    },
-  });
+    // Create new session record
+    const session = await db.userSession.create({
+      data: {
+        sessionToken,
+        userId,
+        browserFamily: metadata.browserFamily,
+        osFamily: metadata.osFamily,
+        deviceCategory: metadata.deviceCategory,
+        countryCode: metadata.countryCode,
+        countryName: metadata.countryName,
+        city: metadata.city,
+        ipAddress: metadata.ipAddress,
+        userAgent: metadata.userAgent,
+        lastSeenAt: now,
+        expiresAt,
+      },
+    });
 
-  return {
-    sessionId: session.id,
-    sessionToken: session.sessionToken,
+    return {
+      sessionId: session.id,
+      sessionToken: session.sessionToken,
+    };
   };
+
+  if (typeof prisma.$transaction === "function") {
+    return await prisma.$transaction(async (tx) => runSessionCreation(tx));
+  }
+  return await runSessionCreation(prisma);
 }
 
 /**
@@ -201,14 +216,7 @@ export async function validateServerSession(
   const session = await prisma.userSession.findUnique({
     where: { id: sessionId },
     include: {
-      user: {
-        select: {
-          id: true,
-          status: true,
-          sessionVersion: true,
-          devicePolicy: true,
-        },
-      },
+      user: true,
     },
   });
 

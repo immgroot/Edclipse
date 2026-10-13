@@ -124,6 +124,7 @@ export async function requireAuthenticatedUser(): Promise<{
   }
 
   // 1. Server-authoritative UserSession validation
+  let preloadedUser: any = null;
   if (session.sessionId) {
     const { validateServerSession } = await import("./session");
     const val = await validateServerSession(session.sessionId, session.sessionToken);
@@ -140,11 +141,21 @@ export async function requireAuthenticatedUser(): Promise<{
       }
       return { user: null, error: val.error === "SESSION_EXPIRED" ? "SESSION_EXPIRED" : "UNAUTHENTICATED" };
     }
+
+    if (
+      val.session?.user &&
+      val.session.user.id === session.userId &&
+      val.session.user.email !== undefined
+    ) {
+      preloadedUser = val.session.user;
+    }
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-  });
+  const user =
+    preloadedUser ??
+    (await prisma.user.findUnique({
+      where: { id: session.userId },
+    }));
 
   if (!user) {
     return { user: null, error: "NOT_FOUND" };
@@ -265,7 +276,8 @@ export function checkMembershipActive(user: {
 export async function checkCourseEntitlement(
   userId: string,
   courseId: string,
-  userRole?: string
+  userRole?: string,
+  preloadedUser?: any
 ): Promise<{
   hasAccess: boolean;
   reason?: "NOT_ENROLLED" | "EXPIRED" | "REVOKED" | "COURSE_NOT_FOUND";
@@ -276,20 +288,64 @@ export async function checkCourseEntitlement(
     return { hasAccess: true };
   }
 
-  // Canonical server-authoritative evaluation
-  const access = await resolveCourseAccess(userId, courseId, userRole);
-
-  if (access.hasAccess) {
-    const enrollment = await prisma.enrollment.findUnique({
-      where: {
-        userId_courseId: {
-          userId,
-          courseId,
+  // Fast path: check direct active Enrollment via indexed unique constraint (userId_courseId)
+  const now = new Date();
+  const enrollment = await prisma.enrollment.findUnique({
+    where: {
+      userId_courseId: {
+        userId,
+        courseId,
+      },
+    },
+    include: {
+      payment: {
+        select: {
+          id: true,
+          durationDaysSnapshot: true,
+          createdAt: true,
+          status: true,
         },
       },
-    });
+    },
+  });
 
-    return { hasAccess: true, enrollment: enrollment || access.canonical?.access };
+  const isMembershipDerived =
+    enrollment?.enrollmentType === "MEMBERSHIP_ALL_ACCESS" ||
+    enrollment?.enrollmentType === "MEMBERSHIP_DIRECT" ||
+    enrollment?.enrollmentType === "MEMBERSHIP_INCLUDED" ||
+    enrollment?.enrollmentType === "FREE_ALLOWANCE" ||
+    enrollment?.enrollmentType === "MEMBERSHIP_ALLOWANCE" ||
+    Boolean(enrollment?.consumesFreeSlot);
+
+  if (
+    enrollment &&
+    enrollment.status === "ACTIVE" &&
+    !isMembershipDerived &&
+    !enrollment.isTrialEnrollment
+  ) {
+    const hasExplicitFutureExpiry = Boolean(
+      enrollment.expiresAt && new Date(enrollment.expiresAt) > now
+    );
+    const isPermanentGrant =
+      enrollment.isUnlimited ||
+      enrollment.enrollmentType === "FREE_COURSE" ||
+      enrollment.enrollmentType === "FREE" ||
+      enrollment.enrollmentType === "ADMIN_COMPLIMENTARY" ||
+      enrollment.enrollmentType === "ADMIN_FREE";
+
+    if (hasExplicitFutureExpiry || isPermanentGrant) {
+      return { hasAccess: true, enrollment };
+    }
+  }
+
+  // Canonical server-authoritative evaluation for trials, memberships, and complex expiry rules
+  const access = await resolveCourseAccess(userId, courseId, userRole, undefined, {
+    enrollment,
+    ...(preloadedUser ? { userRecord: preloadedUser } : {}),
+  });
+
+  if (access.hasAccess) {
+    return { hasAccess: true, enrollment: enrollment || access.enrollment || access.canonical?.access };
   }
 
   let reason: "NOT_ENROLLED" | "EXPIRED" | "REVOKED" | "COURSE_NOT_FOUND" = "NOT_ENROLLED";
@@ -406,7 +462,8 @@ export async function getUserCourseEntitlementStatus(
 export async function checkLectureEntitlement(
   userId: string,
   lectureId: string,
-  userRole?: string
+  userRole?: string,
+  preloadedUser?: any
 ): Promise<{
   hasAccess: boolean;
   reason?: string;
@@ -429,7 +486,7 @@ export async function checkLectureEntitlement(
     return { hasAccess: false, reason: "LECTURE_NOT_FOUND" };
   }
 
-  const result = await checkCourseEntitlement(userId, lecture.section.courseId, userRole);
+  const result = await checkCourseEntitlement(userId, lecture.section.courseId, userRole, preloadedUser);
   return { ...result, lecture };
 }
 
@@ -560,59 +617,83 @@ export interface UserCourseEntitlement {
   membershipAccessOptions?: any[];
 }
 
-/**
- * Authoritative course entitlement and progress calculator for a single user
- */
-export async function getUserCourseEntitlements(
-  userId: string,
+function buildCourseEntitlementFilter(params: {
+  userId: string;
+  isAdmin: boolean;
+  user: {
+    membershipType?: string | null;
+    membershipExpiresAt?: Date | string | null;
+  };
+  activeSub: any | null;
   options?: {
     includeAllCoursesForAdmin?: boolean;
     search?: string;
     category?: string;
     tag?: string;
-    limit?: number;
-    skip?: number;
     enrolledOnly?: boolean;
-    status?: string;
-    sort?: string;
-  }
-): Promise<UserCourseEntitlement[]> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      role: true,
-      status: true,
-      membershipType: true,
-      membershipExpiresAt: true,
-      pricingRegion: true,
-    },
-  });
+  };
+  now: Date;
+}) {
+  const { userId, isAdmin, user, activeSub, options, now } = params;
+  const courseFilter: any =
+    isAdmin && options?.includeAllCoursesForAdmin
+      ? {}
+      : { status: { equals: "PUBLISHED", mode: "insensitive" as const } };
 
-  if (!user) return [];
-
-  const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN" || user.role === "PLATFORM_ADMIN";
-  const courseFilter: any = isAdmin && options?.includeAllCoursesForAdmin
-    ? {}
-    : { status: { equals: "PUBLISHED", mode: "insensitive" as const } };
+  const andConditions: any[] = [];
 
   if (options?.enrolledOnly) {
-    courseFilter.enrollments = {
-      some: {
+    if (isAdmin || activeSub?.tier?.accessMode === "ALL_PUBLISHED_COURSES_INCLUDED") {
+      // Admin or All-Access subscriber has entitlement to all matching courses
+    } else {
+      const isMembershipSlotExpired = Boolean(
+        user.membershipType !== "UNLIMITED" &&
+          user.membershipExpiresAt &&
+          new Date(user.membershipExpiresAt) <= now
+      );
+      const activeEnrollmentClause: any = {
         userId,
         status: "ACTIVE",
-      },
-    };
+        OR: [
+          { isUnlimited: true },
+          { expiresAt: null },
+          { expiresAt: { gt: now } },
+        ],
+      };
+      if (isMembershipSlotExpired) {
+        activeEnrollmentClause.consumesFreeSlot = false;
+      }
+
+      if (activeSub?.tier?.accessMode === "SELECTED_COURSE_RULES" && activeSub.tierId) {
+        andConditions.push({
+          OR: [
+            { enrollments: { some: activeEnrollmentClause } },
+            {
+              accessRules: {
+                some: {
+                  tierId: activeSub.tierId,
+                  isIncluded: true,
+                },
+              },
+            },
+          ],
+        });
+      } else {
+        courseFilter.enrollments = { some: activeEnrollmentClause };
+      }
+    }
   }
 
   if (options?.search && options.search.trim()) {
     const q = options.search.trim();
-    courseFilter.OR = [
-      { title: { contains: q, mode: "insensitive" } },
-      { description: { contains: q, mode: "insensitive" } },
-      { category: { contains: q, mode: "insensitive" } },
-      { tags: { contains: q, mode: "insensitive" } },
-    ];
+    andConditions.push({
+      OR: [
+        { title: { contains: q, mode: "insensitive" } },
+        { description: { contains: q, mode: "insensitive" } },
+        { category: { contains: q, mode: "insensitive" } },
+        { tags: { contains: q, mode: "insensitive" } },
+      ],
+    });
   }
 
   if (options?.category && options.category !== "ALL") {
@@ -632,11 +713,172 @@ export async function getUserCourseEntitlements(
     };
   }
 
-  const shouldPaginateInPrisma = !options?.status && !options?.sort && !options?.enrolledOnly;
+  if (andConditions.length > 0) {
+    courseFilter.AND = andConditions;
+  }
+
+  return courseFilter;
+}
+
+function buildCourseOrderBy(sort?: string): any[] {
+  if (sort === "title_asc") {
+    return [{ title: "asc" }, { id: "asc" }];
+  }
+  if (sort === "title_desc") {
+    return [{ title: "desc" }, { id: "asc" }];
+  }
+  return [{ sortOrder: "asc" }, { id: "asc" }];
+}
+
+function canUseDatabaseCoursePagination(options?: {
+  status?: string;
+  sort?: string;
+}): boolean {
+  const hasComputedStatusFilter = Boolean(options?.status && options.status !== "ALL");
+  const hasComputedSort = Boolean(
+    options?.sort &&
+      options.sort !== "title_asc" &&
+      options.sort !== "title_desc"
+  );
+  return !hasComputedStatusFilter && !hasComputedSort;
+}
+
+/**
+ * Lightweight database-level count of courses a user currently has active access to.
+ * Avoids loading sections, lectures, and progress records when only the count is needed (e.g. GET /api/auth/me).
+ */
+export async function countUserEnrolledCourses(
+  userId: string,
+  preloadedUser?: {
+    id: string;
+    role: string;
+    membershipType?: string | null;
+    membershipExpiresAt?: Date | string | null;
+  } | null,
+  preloadedActiveSub?: any
+): Promise<number> {
+  const now = new Date();
+  const [user, activeSub] = await Promise.all([
+    preloadedUser
+      ? Promise.resolve(preloadedUser)
+      : prisma.user.findUnique({
+          where: { id: userId },
+          select: {
+            id: true,
+            role: true,
+            membershipType: true,
+            membershipExpiresAt: true,
+          },
+        }),
+    preloadedActiveSub !== undefined
+      ? Promise.resolve(preloadedActiveSub)
+      : prisma.subscriptionPeriod.findFirst({
+          where: {
+            userId,
+            status: "ACTIVE",
+            expiresAt: { gt: now },
+          },
+          include: { tier: true },
+        }),
+  ]);
+
+  if (!user) return 0;
+
+  const isAdmin =
+    user.role === "ADMIN" ||
+    user.role === "SUPER_ADMIN" ||
+    user.role === "PLATFORM_ADMIN";
+
+  const courseFilter = buildCourseEntitlementFilter({
+    userId,
+    isAdmin,
+    user,
+    activeSub,
+    options: { enrolledOnly: true },
+    now,
+  });
+
+  return await prisma.course.count({ where: courseFilter });
+}
+
+/**
+ * Authoritative course entitlement and progress calculator for a single user
+ */
+export async function getUserCourseEntitlements(
+  userId: string,
+  options?: {
+    includeAllCoursesForAdmin?: boolean;
+    search?: string;
+    category?: string;
+    tag?: string;
+    limit?: number;
+    skip?: number;
+    enrolledOnly?: boolean;
+    status?: string;
+    sort?: string;
+    preloadedContext?: {
+      user: any;
+      activeTiers: any[];
+      activeSub: any;
+    };
+  }
+): Promise<UserCourseEntitlement[]> {
+  const now = new Date();
+
+  const [user, activeTiers, activeSub] = options?.preloadedContext
+    ? [
+        options.preloadedContext.user,
+        options.preloadedContext.activeTiers,
+        options.preloadedContext.activeSub,
+      ]
+    : await Promise.all([
+        prisma.user.findUnique({
+          where: { id: userId },
+          select: {
+            id: true,
+            role: true,
+            status: true,
+            membershipType: true,
+            membershipExpiresAt: true,
+            pricingRegion: true,
+          },
+        }),
+        prisma.membershipTier.findMany({
+          where: { isActive: true },
+          orderBy: [{ displayOrder: "asc" }, { priceMinor: "asc" }],
+        }),
+        prisma.subscriptionPeriod.findFirst({
+          where: {
+            userId,
+            status: "ACTIVE",
+            expiresAt: { gt: now },
+          },
+          include: { tier: true },
+        }),
+      ]);
+
+  if (!user) return [];
+
+  const isAdmin =
+    user.role === "ADMIN" ||
+    user.role === "SUPER_ADMIN" ||
+    user.role === "PLATFORM_ADMIN";
+
+  const courseFilter = buildCourseEntitlementFilter({
+    userId,
+    isAdmin,
+    user,
+    activeSub,
+    options,
+    now,
+  });
+
+  const shouldPaginateInPrisma =
+    options?.limit !== undefined && canUseDatabaseCoursePagination(options);
 
   const courses = await prisma.course.findMany({
     where: courseFilter,
-    orderBy: { sortOrder: "asc" },
+    orderBy: buildCourseOrderBy(options?.sort),
     take: shouldPaginateInPrisma ? options?.limit : undefined,
     skip: shouldPaginateInPrisma ? options?.skip : undefined,
     include: {
@@ -648,26 +890,54 @@ export async function getUserCourseEntitlements(
       },
       sections: {
         where: { status: { equals: "PUBLISHED", mode: "insensitive" as const } },
-        orderBy: { sortOrder: "asc" },
-        include: {
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+        select: {
+          id: true,
+          title: true,
+          sortOrder: true,
           lectures: {
             where: { status: { equals: "PUBLISHED", mode: "insensitive" as const } },
-            orderBy: { sortOrder: "asc" },
+            orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+            select: {
+              id: true,
+              title: true,
+              duration: true,
+              sortOrder: true,
+            },
           },
         },
       },
     },
   });
 
-  const now = new Date();
+  if (courses.length === 0) {
+    return [];
+  }
 
-  const [userEnrollments, userProgress, activeTiers, activeSub] = await Promise.all([
+  const courseIds = courses.map((c) => c.id);
+
+  const [userEnrollments, userProgress] = await Promise.all([
     prisma.enrollment.findMany({
-      where: { userId },
+      where: {
+        userId,
+        courseId: { in: courseIds },
+      },
     }),
     prisma.progress.findMany({
-      where: { userId },
-      include: {
+      where: {
+        userId,
+        lecture: {
+          section: {
+            courseId: { in: courseIds },
+          },
+        },
+      },
+      select: {
+        lectureId: true,
+        completed: true,
+        currentPosition: true,
+        duration: true,
+        lastWatchedAt: true,
         lecture: {
           select: {
             id: true,
@@ -685,23 +955,16 @@ export async function getUserCourseEntitlements(
       },
       orderBy: { lastWatchedAt: "desc" },
     }),
-    prisma.membershipTier.findMany({
-      where: { isActive: true },
-      orderBy: [{ displayOrder: "asc" }, { priceMinor: "asc" }],
-    }),
-    prisma.subscriptionPeriod.findFirst({
-      where: {
-        userId,
-        status: "ACTIVE",
-        expiresAt: { gt: now },
-      },
-      include: { tier: true },
-    }),
   ]);
 
   const progressMap = new Map<string, (typeof userProgress)[0]>();
+  const lastWatchedByCourseMap = new Map<string, (typeof userProgress)[0]>();
   for (const p of userProgress) {
     progressMap.set(p.lectureId, p);
+    const cId = p.lecture.section.courseId;
+    if (!lastWatchedByCourseMap.has(cId)) {
+      lastWatchedByCourseMap.set(cId, p);
+    }
   }
 
   const enrollmentMap = new Map<string, (typeof userEnrollments)[0]>();
@@ -713,18 +976,20 @@ export async function getUserCourseEntitlements(
     let totalDuration = 0;
     let totalLectures = 0;
     let completedLectures = 0;
-    const allCourseLectures: { id: string; title: string; sectionTitle: string; duration: number }[] = [];
+    let firstLecture: { id: string; title: string; sectionTitle: string; duration: number } | null = null;
 
     for (const section of course.sections) {
       for (const lecture of section.lectures) {
         totalLectures++;
         totalDuration += lecture.duration || 0;
-        allCourseLectures.push({
-          id: lecture.id,
-          title: lecture.title,
-          sectionTitle: section.title,
-          duration: lecture.duration || 0,
-        });
+        if (!firstLecture) {
+          firstLecture = {
+            id: lecture.id,
+            title: lecture.title,
+            sectionTitle: section.title,
+            duration: lecture.duration || 0,
+          };
+        }
 
         const p = progressMap.get(lecture.id);
         if (p && p.completed) {
@@ -736,9 +1001,7 @@ export async function getUserCourseEntitlements(
     const progressPercentage =
       totalLectures > 0 ? Math.round((completedLectures / totalLectures) * 100) : 0;
 
-    const lastWatchedInCourse = userProgress.find(
-      (p) => p.lecture.section.courseId === course.id
-    );
+    const lastWatchedInCourse = lastWatchedByCourseMap.get(course.id);
 
     let lastWatchedLecture: UserCourseEntitlement["lastWatchedLecture"] = null;
     let lastWatchedAt: Date | null = null;
@@ -752,14 +1015,13 @@ export async function getUserCourseEntitlements(
         currentPosition: lastWatchedInCourse.currentPosition,
         duration: lastWatchedInCourse.duration || lastWatchedInCourse.lecture.duration,
       };
-    } else if (allCourseLectures.length > 0) {
-      const first = allCourseLectures[0];
+    } else if (firstLecture) {
       lastWatchedLecture = {
-        id: first.id,
-        title: first.title,
-        sectionTitle: first.sectionTitle,
+        id: firstLecture.id,
+        title: firstLecture.title,
+        sectionTitle: firstLecture.sectionTitle,
         currentPosition: 0,
-        duration: first.duration,
+        duration: firstLecture.duration,
       };
     }
 
@@ -789,7 +1051,7 @@ export async function getUserCourseEntitlements(
           } else {
             const rule = (course as any).accessRules?.find((r: any) => r.tierId === tier.id);
             if (rule) {
-              if (rule.isIncludedInTier) {
+              if ((rule as any).isIncludedInTier || rule.isIncluded) {
                 relationship = "DIRECT_INCLUDED";
               } else if (rule.isAllowanceEligible) {
                 relationship = "ALLOWANCE_ELIGIBLE";
@@ -848,7 +1110,7 @@ export async function getUserCourseEntitlements(
         expiresAt = activeSub.expiresAt;
       } else if (activeSub.tier.accessMode === "SELECTED_COURSE_RULES") {
         const rule = (course as any).accessRules?.find((r: any) => r.tierId === activeSub.tierId);
-        if (rule?.isIncludedInTier) {
+        if ((rule as any)?.isIncludedInTier || rule?.isIncluded) {
           hasAccess = true;
           accessStatus = "ACTIVE";
           enrollmentType = "MEMBERSHIP_ALL_ACCESS";
@@ -924,7 +1186,7 @@ export async function getUserCourseEntitlements(
   });
 
   let result: UserCourseEntitlement[] = computedCourses;
-  const { status, sort, limit, skip = 0, enrolledOnly } = options || {};
+  const { status, sort, limit, skip = 0 } = options || {};
 
   if (status && status !== "ALL") {
     if (status === "IN_PROGRESS") {
@@ -938,24 +1200,38 @@ export async function getUserCourseEntitlements(
 
   if (sort) {
     if (sort === "title_asc") {
-      result.sort((a: UserCourseEntitlement, b: UserCourseEntitlement) => a.title.localeCompare(b.title));
+      result.sort((a: UserCourseEntitlement, b: UserCourseEntitlement) =>
+        a.title.localeCompare(b.title) || a.id.localeCompare(b.id)
+      );
     } else if (sort === "title_desc") {
-      result.sort((a: UserCourseEntitlement, b: UserCourseEntitlement) => b.title.localeCompare(a.title));
+      result.sort((a: UserCourseEntitlement, b: UserCourseEntitlement) =>
+        b.title.localeCompare(a.title) || a.id.localeCompare(b.id)
+      );
     } else if (sort === "progress_desc") {
-      result.sort((a: UserCourseEntitlement, b: UserCourseEntitlement) => b.progressPercentage - a.progressPercentage);
+      result.sort(
+        (a: UserCourseEntitlement, b: UserCourseEntitlement) =>
+          b.progressPercentage - a.progressPercentage ||
+          (a.sortOrder || 0) - (b.sortOrder || 0) ||
+          a.id.localeCompare(b.id)
+      );
     } else if (sort === "progress_asc") {
-      result.sort((a: UserCourseEntitlement, b: UserCourseEntitlement) => a.progressPercentage - b.progressPercentage);
+      result.sort(
+        (a: UserCourseEntitlement, b: UserCourseEntitlement) =>
+          a.progressPercentage - b.progressPercentage ||
+          (a.sortOrder || 0) - (b.sortOrder || 0) ||
+          a.id.localeCompare(b.id)
+      );
     } else if (sort === "recent") {
       result.sort((a: UserCourseEntitlement, b: UserCourseEntitlement) => {
         const aTime = a.lastWatchedAt ? new Date(a.lastWatchedAt).getTime() : 0;
         const bTime = b.lastWatchedAt ? new Date(b.lastWatchedAt).getTime() : 0;
         if (bTime !== aTime) return bTime - aTime;
-        return (a.sortOrder || 0) - (b.sortOrder || 0);
+        return (a.sortOrder || 0) - (b.sortOrder || 0) || a.id.localeCompare(b.id);
       });
     }
   }
 
-  if (limit !== undefined && (status || sort || enrolledOnly)) {
+  if (limit !== undefined && !shouldPaginateInPrisma) {
     return result.slice(skip, skip + limit);
   }
 
@@ -983,13 +1259,89 @@ export async function getPaginatedUserCourseEntitlements(
     enrolledOnly?: boolean;
     status?: string;
     sort?: string;
+    preloadedUser?: any;
   }
 ): Promise<PaginatedUserCourseEntitlements> {
   const page = Math.max(1, options?.page || 1);
   const limit = options?.limit ? Math.min(Math.max(1, options.limit), 100) : 12;
   const skip = (page - 1) * limit;
 
-  // Retrieve full computed entitlements across library to compute authoritative total
+  if (canUseDatabaseCoursePagination(options)) {
+    const now = new Date();
+    const [user, activeTiers, activeSub] = await Promise.all([
+      options?.preloadedUser
+        ? Promise.resolve(options.preloadedUser)
+        : prisma.user.findUnique({
+            where: { id: userId },
+            select: {
+              id: true,
+              role: true,
+              status: true,
+              membershipType: true,
+              membershipExpiresAt: true,
+              pricingRegion: true,
+            },
+          }),
+      prisma.membershipTier.findMany({
+        where: { isActive: true },
+        orderBy: [{ displayOrder: "asc" }, { priceMinor: "asc" }],
+      }),
+      prisma.subscriptionPeriod.findFirst({
+        where: {
+          userId,
+          status: "ACTIVE",
+          expiresAt: { gt: now },
+        },
+        include: { tier: true },
+      }),
+    ]);
+
+    if (!user) {
+      return { courses: [], total: 0, page, limit, totalPages: 0, hasMore: false };
+    }
+
+    const isAdmin =
+      user.role === "ADMIN" ||
+      user.role === "SUPER_ADMIN" ||
+      user.role === "PLATFORM_ADMIN";
+
+    const courseFilter = buildCourseEntitlementFilter({
+      userId,
+      isAdmin,
+      user,
+      activeSub,
+      options,
+      now,
+    });
+
+    const [total, courses] = await Promise.all([
+      prisma.course.count({ where: courseFilter }),
+      getUserCourseEntitlements(userId, {
+        ...options,
+        limit,
+        skip,
+        preloadedContext: {
+          user,
+          activeTiers,
+          activeSub,
+        },
+      }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+    const hasMore = page < totalPages;
+
+    return {
+      courses,
+      total,
+      page,
+      limit,
+      totalPages,
+      hasMore,
+    };
+  }
+
+  // Fallback for computed progress status filters (IN_PROGRESS, COMPLETED, NOT_STARTED) or progress/recent sorts
   const allMatching = await getUserCourseEntitlements(userId, {
     includeAllCoursesForAdmin: options?.includeAllCoursesForAdmin,
     search: options?.search,
@@ -1019,47 +1371,62 @@ export async function getPaginatedUserCourseEntitlements(
  * Single Authoritative Source of Truth for a student's active subscription,
  * total course allowance, used allowance, and remaining allowance.
  */
-export async function getUserSubscriptionAndAllowance(userId: string) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      role: true,
-      status: true,
-      membershipType: true,
-      membershipStartedAt: true,
-      membershipExpiresAt: true,
-      freeCourseAllowance: true,
-      isUnlimitedFreeCourses: true,
-      loyaltyPoints: true,
-      referralCode: true,
-      referredByCode: true,
-      walletBalanceMinor: true,
-      trialUsed: true,
-      trialCourseId: true,
-      trialStartedAt: true,
-      trialExpiresAt: true,
-      mfaEnabled: true,
-      devicePolicy: true,
-      subscriptionPeriods: {
-        where: { status: "ACTIVE" },
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        include: {
-          tier: {
-            select: { id: true, name: true, slug: true, isUnlimited: true },
+export async function getUserSubscriptionAndAllowance(userId: string, preloadedUser?: any) {
+  let user = preloadedUser;
+  let activeSubscription: any = null;
+
+  if (user && user.id === userId) {
+    activeSubscription = await prisma.subscriptionPeriod.findFirst({
+      where: { userId, status: "ACTIVE" },
+      orderBy: { createdAt: "desc" },
+      include: {
+        tier: true,
+      },
+    });
+  } else {
+    const fetchedUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        status: true,
+        membershipType: true,
+        membershipStartedAt: true,
+        membershipExpiresAt: true,
+        freeCourseAllowance: true,
+        isUnlimitedFreeCourses: true,
+        loyaltyPoints: true,
+        referralCode: true,
+        referredByCode: true,
+        walletBalanceMinor: true,
+        trialUsed: true,
+        trialCourseId: true,
+        trialStartedAt: true,
+        trialExpiresAt: true,
+        mfaEnabled: true,
+        devicePolicy: true,
+        subscriptionPeriods: {
+          where: { status: "ACTIVE" },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          include: {
+            tier: {
+              select: { id: true, name: true, slug: true, isUnlimited: true, accessMode: true },
+            },
           },
         },
       },
-    },
-  });
+    });
+    if (!fetchedUser) return null;
+    user = fetchedUser;
+    activeSubscription = fetchedUser.subscriptionPeriods[0] || null;
+  }
 
   if (!user) return null;
 
   const now = new Date();
-  const activeSubscription = user.subscriptionPeriods[0] || null;
 
   // 1. Authoritative Unlimited Access (Lifetime)
   const isUnlimited = user.membershipType === "UNLIMITED" || Boolean(user.isUnlimitedFreeCourses);
@@ -1107,29 +1474,28 @@ export async function getUserSubscriptionAndAllowance(userId: string) {
     offerNameSnapshot = "Administrative Membership Grant";
   }
 
-  // Count active enrollments that consume free slots
-  const usedEnrollments = await prisma.enrollment.findMany({
-    where: {
-      userId: user.id,
-      status: "ACTIVE",
-      consumesFreeSlot: true,
-      OR: [
-        ...(activeSubId ? [{ subscriptionPeriodId: activeSubId }] : []),
-        { subscriptionPeriodId: null },
-      ],
-    },
-    select: {
-      id: true,
-      courseId: true,
-      subscriptionPeriodId: true,
-      expiresAt: true,
-    },
-  });
-
-  // Filter out any enrollments whose expiration date has already passed
-  const activeUsedCount = usedEnrollments.filter(
-    (e) => !e.expiresAt || new Date(e.expiresAt) > now
-  ).length;
+  // Count active enrollments that consume free slots only when needed
+  const activeUsedCount =
+    isMembershipActive && !isUnlimited
+      ? await prisma.enrollment.count({
+          where: {
+            userId: user.id,
+            status: "ACTIVE",
+            consumesFreeSlot: true,
+            AND: [
+              {
+                OR: [
+                  ...(activeSubId ? [{ subscriptionPeriodId: activeSubId }] : []),
+                  { subscriptionPeriodId: null },
+                ],
+              },
+              {
+                OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+              },
+            ],
+          },
+        })
+      : 0;
 
   const remainingAllowance = !isMembershipActive
     ? 0

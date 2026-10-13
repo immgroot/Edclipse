@@ -111,7 +111,7 @@ EDCLIPSE employs a defense-in-depth security model designed specifically for pri
 3. **Database Security & Secrets Rotation**:
    - Rotate `SESSION_SECRET` in environment variables if secret exposure occurs (instantly expires all sessions).
    - Rotate `RESEND_API_KEY` in Resend dashboard and environment variables.
-   - Update `DATABASE_URL` via Neon console.
+   - Update `DATABASE_URL` in Contabo VPS `.env` configuration.
 
 ---
 

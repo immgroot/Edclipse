@@ -4,7 +4,7 @@
 **Date:** 2026-10-03
 **Deciders:** Core Platform Architecture Team & Lead Systems Engineer
 **Baseline:** Production commit `87a2fe5` on branch `main`
-**Target Environment:** Edclipse Production (OVH / Docker / Next.js / PostgreSQL / Caddy)
+**Target Environment:** Edclipse Production (Contabo Cloud VPS / Docker / Next.js / PostgreSQL 16 / Caddy)
 **Safety Gate:** STOP BEFORE COMMIT / PUSH / DEPLOY (Awaiting Explicit User Instruction)
 
 ---
