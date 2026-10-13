@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import {
   requireAuthenticatedUser,
-  getUserCourseEntitlements,
+  countUserEnrolledCourses,
   getUserSubscriptionAndAllowance,
 } from "@/lib/auth-server";
 import { loadUserContext40 } from "@/lib/permissions/service-4-0";
@@ -35,18 +35,19 @@ export async function GET() {
     );
   }
 
-  const subData = await getUserSubscriptionAndAllowance(authUser.id);
+  const [subData, siteSetting] = await Promise.all([
+    getUserSubscriptionAndAllowance(authUser.id, authUser),
+    prisma.siteSetting.findFirst(),
+  ]);
   if (!subData) {
     return NextResponse.json({ authenticated: false, error: "NOT_FOUND" }, { status: 404 });
   }
 
   const { user, activeSubscription, membership, allowance } = subData;
 
-  // Authoritatively compute active course entitlements
-  const entitlements = await getUserCourseEntitlements(user.id);
-  const enrolledCoursesCount = entitlements.filter((e) => e.hasAccess).length;
+  // Lightweight database-level count of enrolled/accessible courses (avoids loading all sections, lectures, and progress)
+  const enrolledCoursesCount = await countUserEnrolledCourses(user.id, user, activeSubscription);
 
-  const siteSetting = await prisma.siteSetting.findFirst();
   const trialDurationDays = siteSetting?.trialDurationDays ?? 3;
   const trialDurationValue = (siteSetting as any)?.trialDurationValue ?? trialDurationDays;
   const trialDurationUnit = (siteSetting as any)?.trialDurationUnit || "DAYS";

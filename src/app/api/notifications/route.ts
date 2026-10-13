@@ -11,18 +11,19 @@ export async function GET() {
       return NextResponse.json({ notifications: [], unreadCount: 0 });
     }
 
-    const notifications = await prisma.notification.findMany({
-      where: { userId: user.id },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-    });
-
-    const unreadCount = await prisma.notification.count({
-      where: {
-        userId: user.id,
-        isRead: false,
-      },
-    });
+    const [notifications, unreadCount] = await Promise.all([
+      prisma.notification.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+      }),
+      prisma.notification.count({
+        where: {
+          userId: user.id,
+          isRead: false,
+        },
+      }),
+    ]);
 
     return NextResponse.json({
       notifications,

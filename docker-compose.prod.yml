@@ -104,6 +104,30 @@ services:
       retries: 5
       start_period: 10s
 
+  # 4. Dedicated Prisma Migration & Maintenance Service (Tools Profile)
+  # Activated on-demand via: docker compose -f docker-compose.prod.yml run --rm migrate ...
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: deps
+    image: edclipse-migrate:latest
+    container_name: edclipse_migrate
+    profiles:
+      - tools
+    env_file:
+      - .env.production
+    volumes:
+      - ./prisma:/app/prisma:ro
+      - ./scripts:/app/scripts:ro
+    environment:
+      - NODE_ENV=production
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - edclipse-internal
+
 volumes:
   postgres_data:
     name: edclipse_postgres_data

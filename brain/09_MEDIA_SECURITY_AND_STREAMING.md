@@ -1,12 +1,12 @@
-# Media Security & Streaming Proxy — VAULT LEARN
+# Media Security & Streaming Proxy — EDCLIPSE
 
-This document details the video streaming architecture, media obfuscation, HTTP Range forwarding, multi-quality resolution, and secure attachment delivery in **VAULT LEARN**.
+This document details the video streaming architecture, media obfuscation, HTTP Range forwarding, multi-quality resolution, and secure attachment delivery in **EDCLIPSE**.
 
 ---
 
 ## 1. Upstream Storage Privacy
 
-A primary architectural requirement of VAULT LEARN is that raw Google Drive links, bucket keys, and direct video file URLs must **never** be exposed to student clients.
+A primary architectural requirement of EDCLIPSE is that raw Bunny Stream video IDs, Google Drive links, bucket keys, and direct video file URLs must **never** be exposed to unentitled clients.
 
 ### 1.1 Unenrolled Course Masking (`GET /api/courses/[slug]`)
 When a student requests course details:

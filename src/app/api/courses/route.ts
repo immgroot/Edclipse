@@ -22,7 +22,8 @@ export async function GET(req: Request) {
     const tag = searchParams.get("tag")?.trim() || undefined;
     const status = searchParams.get("status")?.trim() || undefined;
     const sort = searchParams.get("sort")?.trim() || undefined;
-    const enrolledOnly = searchParams.get("enrolledOnly") === "true";
+    const enrolledOnly =
+      searchParams.get("enrolledOnly") === "true" || searchParams.get("enrolled") === "true";
     const limitParam = searchParams.get("limit");
     const pageParam = searchParams.get("page");
 
@@ -40,6 +41,7 @@ export async function GET(req: Request) {
         limit,
         page,
         enrolledOnly,
+        preloadedUser: user,
       });
 
       return NextResponse.json(
@@ -94,18 +96,26 @@ export async function GET(req: Request) {
       where.courseTags = { some: { tag: { slug: tag } } };
     }
 
+    const guestOrderBy: any[] =
+      sort === "TITLE" || sort === "title_asc"
+        ? [{ title: "asc" }, { id: "asc" }]
+        : sort === "title_desc"
+        ? [{ title: "desc" }, { id: "asc" }]
+        : [{ sortOrder: "asc" }, { id: "asc" }];
+
     const [total, rawCourses, activeTiers] = await Promise.all([
       prisma.course.count({ where }),
       prisma.course.findMany({
         where,
         skip,
         take: limit,
-        orderBy: sort === "TITLE" ? { title: "asc" } : { sortOrder: "asc" },
+        orderBy: guestOrderBy,
         include: {
           courseTags: { include: { tag: true } },
           sections: {
             where: { status: "PUBLISHED" },
-            include: {
+            select: {
+              id: true,
               lectures: {
                 where: { status: "PUBLISHED" },
                 select: { id: true, duration: true },

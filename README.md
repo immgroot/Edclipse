@@ -130,11 +130,20 @@ Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 
 ## 🧪 Testing & Verification Suites
 
-Edclipse contains comprehensive automated test batteries verifying payments, wallet concurrency, row locks, and permissions against PostgreSQL 16:
+Edclipse contains comprehensive automated test batteries verifying payments, wallet concurrency, row locks, database index coverage, pagination, and permissions against PostgreSQL 16:
 
 ```bash
+# Run Edclipse 7.0 Phase 2 Database & Performance Optimization Suite (80 assertions)
+npx tsx scripts/test_edclipse_7_0_phase_2.ts
+
+# Run Edclipse 7.0 Phase 1 Security & Concurrency Suite (129 assertions)
+npx tsx scripts/test_edclipse_7_0_phase_1.ts
+
 # Run Payments 5.3.2 Cross-Currency Integration Suite (67 assertions)
 npx tsx scripts/test_payments_5_3_2.ts
+
+# Run Entitlement 4.0 Verification Suite (139 assertions)
+npx tsx scripts/verify_entitlement_repair_4_0.ts
 
 # Run Real PostgreSQL 16 Wallet Atomicity Suite (45 assertions)
 npx tsx scripts/test_wallet_real_postgres_integration.ts
@@ -190,33 +199,37 @@ flowchart TD
 ### Production Stack Components:
 1. **`caddy` (`caddy:2.8-alpine`)**: Handles automatic TLS certificate management, forwards real client IP headers, and terminates public traffic.
 2. **`web` (`Dockerfile` &rarr; `edclipse_web`)**: Next.js 15 standalone multi-stage container running Node 22 with non-privileged user `nextjs`.
-3. **`db` (`postgres:16-alpine` &rarr; `edclipse_postgres`)**: PostgreSQL 16 engine tuned for NVMe SSD storage with memory allocations (`shared_buffers=512MB`, `work_mem=4MB`, `maintenance_work_mem=128MB`).
+3. **`db` (`postgres:16-alpine` &rarr; `edclipse_postgres`)**: PostgreSQL 16 engine tuned for NVMe SSD storage with memory allocations (`shared_buffers=512MB`, `work_mem=4MB`, `maintenance_work_mem=128MB`) and 100% B-Tree index coverage across all 93 foreign keys plus composite query paths.
 4. **Bunny Stream**: CDN delivery for high-bitrate video streaming with token signing.
 
 ---
 
-## 🔒 Security Architecture
+## 🔒 Security & Performance Architecture
 
-- **Zero-Trust Server Authorization**: Route authorization checks (`src/lib/auth-server.ts`) execute server-side on every request; no authorization decisions rely on frontend state.
-- **Financial Row-Level Locks**: Checkout, wallet debits, and balance updates acquire PostgreSQL row locks (`SELECT ... FOR UPDATE`) inside database transactions to eliminate concurrent double-spending.
+- **Zero-Trust Server Authorization**: Route authorization checks (`src/lib/auth-server.ts`) execute server-side on every request; single-pass session validation joins `UserSession` and `User` in one query (`requireAuthenticatedUser()`).
+- **Financial & Session Row-Level Locks**: Checkout, wallet debits, balance updates, and single-device session creation acquire PostgreSQL row locks (`SELECT ... FOR UPDATE`) inside database transactions, backed by a database-level `CHECK ("walletBalanceMinor" >= 0)` constraint.
+- **Database-Level Catalog Pagination & Query Efficiency**: Course catalog and enrolled library endpoints (`GET /api/courses`, `getPaginatedUserCourseEntitlements`) push `skip`/`take` pagination and deterministic tie-breaker sorting (`sortOrder ASC, id ASC`) to PostgreSQL with narrow column projection and page-scoped progress/enrollment queries.
 - **Network-Verified Trust Boundary**: GeoIP headers are trusted only when incoming requests match configured origin secrets or arrive from verified Cloudflare CIDR blocks. Client spoofing fails closed to `GLOBAL` (USD).
 - **Magic-Byte Upload Validation**: Receipt uploads and support attachments validate binary magic bytes on the server before writing files to private storage.
 - **Audit Trails**: Critical mutations (admin approvals, suspensions, permanent account deletions, rate overrides) write immutable records to `AuditLog`, `AccountAction`, and `FxRateHistory`.
 
 ---
 
-## 💾 Backup & Disaster Recovery
+## 💾 Backup, Rollback & Disaster Recovery
 
-- **Automated Database Backups**: Executed via `scripts/backup_db.sh` using `pg_dump` with gzip compression and SHA-256 verification.
-- **Restoration Validation**: `scripts/restore_db.sh` provides transactional backup restoration verification.
-- **Zero-Data-Loss Migration Policy**: Production schema updates execute via additive migrations (`npx prisma migrate deploy`), guaranteeing zero data loss on live financial ledgers.
+- **Automated Database Backups**: Executed via `pg_dump -Fc` / `scripts/backup_db.sh` with archive table-of-contents verification.
+- **Application-Only Rollback Policy**: Routine release rollbacks swap only the `edclipse_web` Docker container image (`edclipse-web:rollback-*`) while leaving the live PostgreSQL 16 database untouched. Destructive database snapshot restores (`restore_db.sh`, `pg_restore --clean`, or `DROP SCHEMA public CASCADE`) are strictly prohibited during routine rollbacks to protect live financial transactions.
+- **Zero-Data-Loss Migration Policy**: Production schema updates execute via additive migrations (`npx prisma migrate deploy`) with `SET lock_timeout = '5s';` and online index creation (`CREATE INDEX CONCURRENTLY IF NOT EXISTS`).
 
 ---
 
 ## 📚 Key Architectural Documentation
 
+- **Production Deployment & Rollback Runbook**: [`docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`](docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md)
 - **Payments 5.3.2 ADR**: [`docs/ADR_PAYMENTS_5_3_2_CROSS_CURRENCY_SETTLEMENT.md`](docs/ADR_PAYMENTS_5_3_2_CROSS_CURRENCY_SETTLEMENT.md)
 - **Payments 5.3.2 API Reference**: [`docs/PAYMENTS_5_3_2_API_DOCUMENTATION.md`](docs/PAYMENTS_5_3_2_API_DOCUMENTATION.md)
 - **GeoIP Trust Boundary Guide**: [`docs/DEPLOYMENT_GEOIP_TRUST_BOUNDARY.md`](docs/DEPLOYMENT_GEOIP_TRUST_BOUNDARY.md)
 - **Master Architectural Rules**: [`brain/00_MASTER_RULES.md`](brain/00_MASTER_RULES.md)
-- **PowerShell Execution Rules**: [`POWERSHELL_NONINTERACTIVE_EXECUTION_RULES.md`](POWERSHELL_NONINTERACTIVE_EXECUTION_RULES.md)
+- **Database Schema & Index Specification**: [`brain/02_DATABASE_SCHEMA.md`](brain/02_DATABASE_SCHEMA.md)
+- **Changelog**: [`CHANGELOG.md`](CHANGELOG.md)
+

@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     }
 
     // Security check: Verify user is entitled to this course/lecture
-    const entitlement = await checkLectureEntitlement(user.id, lectureId, user.role);
+    const entitlement = await checkLectureEntitlement(user.id, lectureId, user.role, user);
     if (!entitlement.hasAccess) {
       return NextResponse.json(
         { error: "Course enrollment required", reason: entitlement.reason || "NOT_ENROLLED" },
@@ -37,20 +37,10 @@ export async function POST(req: Request) {
     const pos = Math.max(0, typeof currentPosition === "number" ? currentPosition : 0);
     const dur = Math.max(0, typeof duration === "number" ? duration : 0);
 
-    // Fetch existing progress to enforce strict ONE-WAY completion
-    const existing = await prisma.progress.findUnique({
-      where: {
-        userId_lectureId: {
-          userId: user.id,
-          lectureId,
-        },
-      },
-    });
-
     // One-Way rule: Once a lecture is marked done, it CANNOT be reverted to incomplete.
-    const alreadyCompleted = existing?.completed === true;
-    const isCompleted =
-      alreadyCompleted ||
+    // By only setting `completed: true` in `update` when `isCompletedNow` is true (and omitting `completed` otherwise),
+    // existing `completed: true` rows remain `true` without requiring a separate pre-read `findUnique` query.
+    const isCompletedNow =
       completed === true ||
       (dur > 10 && pos >= dur * 0.9);
 
@@ -64,7 +54,7 @@ export async function POST(req: Request) {
       update: {
         currentPosition: pos,
         ...(dur > 0 ? { duration: dur } : {}),
-        completed: isCompleted,
+        ...(isCompletedNow ? { completed: true } : {}),
         lastWatchedAt: new Date(),
       },
       create: {
@@ -72,7 +62,7 @@ export async function POST(req: Request) {
         lectureId,
         currentPosition: pos,
         duration: dur,
-        completed: isCompleted,
+        completed: isCompletedNow,
         lastWatchedAt: new Date(),
       },
     });
