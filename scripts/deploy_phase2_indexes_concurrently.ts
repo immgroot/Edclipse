@@ -16,8 +16,8 @@ import fs from "fs";
 import path from "path";
 import { PrismaClient } from "@prisma/client";
 
-// Ensure local environment variables are populated
-for (const envFile of [".env.local", ".env"]) {
+// Ensure local and production environment variables are populated
+for (const envFile of [".env.production", ".env.local", ".env"]) {
   const envPath = path.resolve(__dirname, "..", envFile);
   if (fs.existsSync(envPath)) {
     const lines = fs.readFileSync(envPath, "utf-8").split("\n");
@@ -135,12 +135,25 @@ export async function deployPhase2IndexesConcurrently(prismaClient?: PrismaClien
 
     if (indexMeta.length > 0) {
       const meta = indexMeta[0];
+      const targetTableInDef =
+        meta.index_def.toLowerCase().includes(`"${target.table.toLowerCase()}"`) ||
+        meta.index_def.toLowerCase().includes(` ${target.table.toLowerCase()} `) ||
+        meta.index_def.toLowerCase().includes(`.${target.table.toLowerCase()} `);
+      const allColsInDef = target.columns.every((col) =>
+        meta.index_def.includes(col.replace(/"/g, ""))
+      );
+      const definitionMatches = targetTableInDef && allColsInDef;
+
       if (!meta.is_valid) {
         console.warn(`⚠️  ${prefix}: Detected INVALID index from previous run. Cleaning up...`);
         await prisma.$executeRawUnsafe(`DROP INDEX CONCURRENTLY IF EXISTS "${target.name}";`);
         repairedCount++;
+      } else if (!definitionMatches) {
+        console.warn(`⚠️  ${prefix}: Detected index definition MISMATCH (${meta.index_def}). Dropping and rebuilding...`);
+        await prisma.$executeRawUnsafe(`DROP INDEX CONCURRENTLY IF EXISTS "${target.name}";`);
+        repairedCount++;
       } else {
-        console.log(`✓  ${prefix}: Already exists and VALID. Skipping.`);
+        console.log(`✓  ${prefix}: Already exists, definition matches, and VALID. Skipping.`);
         alreadyValidCount++;
         continue;
       }
@@ -153,23 +166,29 @@ export async function deployPhase2IndexesConcurrently(prismaClient?: PrismaClien
     await prisma.$executeRawUnsafe(ddl);
     const durationMs = Date.now() - startTime;
 
-    // 3. Post-creation validity verification
+    // 3. Post-creation validity & definition verification
     const verifyMeta = await prisma.$queryRawUnsafe<
-      Array<{ is_valid: boolean; is_ready: boolean }>
+      Array<{ is_valid: boolean; is_ready: boolean; index_def: string }>
     >(`
       SELECT
         i.indisvalid AS is_valid,
-        i.indisready AS is_ready
+        i.indisready AS is_ready,
+        pg_get_indexdef(i.indexrelid) AS index_def
       FROM pg_index i
       JOIN pg_class c ON c.oid = i.indexrelid
       JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname = 'public' AND c.relname = '${target.name}';
     `);
 
-    if (verifyMeta.length === 0 || !verifyMeta[0].is_valid) {
+    if (verifyMeta.length === 0 || !verifyMeta[0].is_valid || !verifyMeta[0].is_ready) {
       throw new Error(
-        `FATAL: Index "${target.name}" failed verification after creation. is_valid=${verifyMeta[0]?.is_valid}`
+        `FATAL: Index "${target.name}" failed verification after creation. is_valid=${verifyMeta[0]?.is_valid}, is_ready=${verifyMeta[0]?.is_ready}`
       );
+    }
+    const def = verifyMeta[0].index_def;
+    const allColsInDef = target.columns.every((col) => def.includes(col.replace(/"/g, "")));
+    if (!allColsInDef) {
+      throw new Error(`FATAL: Index "${target.name}" created but column definition mismatch. def=${def}`);
     }
 
     console.log(`✓  ${prefix}: Successfully built & verified VALID in ${durationMs}ms`);

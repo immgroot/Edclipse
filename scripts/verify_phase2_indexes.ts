@@ -13,8 +13,8 @@ import path from "path";
 import { PrismaClient } from "@prisma/client";
 import { PHASE_2_INDEX_TARGETS } from "./deploy_phase2_indexes_concurrently";
 
-// Ensure local environment variables are populated
-for (const envFile of [".env.local", ".env"]) {
+// Ensure local and production environment variables are populated
+for (const envFile of [".env.production", ".env.local", ".env"]) {
   const envPath = path.resolve(__dirname, "..", envFile);
   if (fs.existsSync(envPath)) {
     const lines = fs.readFileSync(envPath, "utf-8").split("\n");
@@ -67,11 +67,26 @@ async function verifyIndexes() {
     if (!meta) {
       console.error(`  ❌ MISSING: Index "${target.name}" does NOT exist on "${target.table}"`);
       errors++;
-    } else if (!meta.is_valid || !meta.is_ready) {
+      continue;
+    }
+
+    const targetTableInDef =
+      meta.index_def.toLowerCase().includes(`"${target.table.toLowerCase()}"`) ||
+      meta.index_def.toLowerCase().includes(` ${target.table.toLowerCase()} `) ||
+      meta.index_def.toLowerCase().includes(`.${target.table.toLowerCase()} `);
+    const allColsInDef = target.columns.every((col) =>
+      meta.index_def.includes(col.replace(/"/g, ""))
+    );
+    const definitionMatches = targetTableInDef && allColsInDef;
+
+    if (!meta.is_valid || !meta.is_ready) {
       console.error(`  ❌ INVALID: Index "${target.name}" exists but is NOT valid/ready (is_valid=${meta.is_valid}, is_ready=${meta.is_ready})`);
       errors++;
+    } else if (!definitionMatches) {
+      console.error(`  ❌ MISMATCH: Index "${target.name}" exists but definition does not match expected table/columns. def=${meta.index_def}`);
+      errors++;
     } else {
-      console.log(`  ✓ VALID: "${target.name}" on "${target.table}"`);
+      console.log(`  ✓ VALID & MATCHED: "${target.name}" on "${target.table}"`);
     }
   }
 

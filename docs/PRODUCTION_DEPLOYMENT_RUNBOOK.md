@@ -108,7 +108,7 @@ docker compose -f docker-compose.prod.yml build web
 
 ### Step 3: Apply Database Migrations & Performance Indexes Safely
 
-#### A. Edclipse 7.0 Phase 2 — Database Performance Indexes Rollout Strategy
+#### A. Architecture & Rollout Strategy Overview
 Migration `20261013120000_edclipse_7_0_phase_2_performance_indexes` defines **45 B-Tree indexes** (29 single-column foreign-key indexes + 16 multi-column composite query indexes, covering 32 previously unindexed foreign keys and achieving 100% foreign-key index coverage: 93/93).
 Every statement executes with strict safety timeouts:
 ```sql
@@ -116,39 +116,76 @@ SET lock_timeout = '5s';
 SET statement_timeout = '30s';
 ```
 
-##### Standard Deployment (Default — Transactional, Atomic):
-Prisma Migrate runs migration files inside a PostgreSQL transaction block (`BEGIN ... COMMIT`). Standard `CREATE INDEX IF NOT EXISTS` acquires a `SHARE` lock on the target table:
-- Concurrent `SELECT` reads continue uninterrupted.
-- Concurrent writes (`INSERT`, `UPDATE`, `DELETE`) are briefly paused during index creation.
-- On production tables (< 50,000 rows), all 45 indexes build in a few seconds total during the maintenance window.
-- If any lock cannot be acquired within 5 seconds, PostgreSQL aborts and rolls back the migration cleanly, leaving no orphaned or broken indexes.
+##### Prisma Migrate Transaction Behavior & Lock Mechanics:
+- **Empirical Transaction Verification**: When a migration file contains multiple statements or starts with session configuration statements (e.g. `SET lock_timeout = '5s';`), Prisma Migrate executes the script within a PostgreSQL transaction block (`BEGIN ... COMMIT`).
+- **PostgreSQL Rule**: PostgreSQL prohibits `CREATE INDEX CONCURRENTLY` inside any transaction block (throwing `ERROR: 25001 CREATE INDEX CONCURRENTLY cannot run inside a transaction block`). Therefore, `migration.sql` intentionally utilizes standard transactional `CREATE INDEX IF NOT EXISTS` statements with explicit `lock_timeout = '5s'`.
+- **Lock Behavior**: Standard `CREATE INDEX IF NOT EXISTS` acquires a `SHARE` lock on the target table:
+  - Concurrent `SELECT` reads continue uninterrupted.
+  - Concurrent writes (`INSERT`, `UPDATE`, `DELETE`) are briefly paused during index creation.
+  - On existing production tables (< 50,000 rows), all 45 indexes build in a few seconds total during the scheduled maintenance window.
+  - If any lock cannot be acquired within 5 seconds, PostgreSQL aborts and rolls back the migration cleanly, preventing prolonged lock queues or connection starvation.
+- **Realistic Duration & Downtime Bounds**: Execution time is governed by table cardinality, disk I/O, and current connection traffic. Sub-5ms migration execution and unconditional zero-downtime guarantees are explicitly disclaimed. Deploy during designated off-peak maintenance windows.
 
-##### Optional High-Traffic Zero-Write-Lock Pre-Build:
-On live, high-traffic deployments where even a momentary write lock must be eliminated, operators can pre-build and validate all 45 indexes online outside a transaction block using the idempotent rollout helper:
-```bash
-docker compose -f docker-compose.prod.yml run --rm migrate npx tsx scripts/deploy_phase2_indexes_concurrently.ts
-```
-**Why use the helper script instead of raw SQL or `sed`?**
-- `CREATE INDEX CONCURRENTLY` cannot run inside a transaction block.
-- If a concurrent index build fails or times out, PostgreSQL leaves behind an **INVALID index** (`indisvalid = false` in `pg_index`). An invalid index degrades write throughput and is never used for queries. Crucially, subsequent `CREATE INDEX IF NOT EXISTS` commands will see the relation exists and skip creation, leaving the broken index indefinitely!
-- The helper script audits `pg_index`, automatically drops broken invalid indexes with `DROP INDEX CONCURRENTLY`, builds missing indexes via `CREATE INDEX CONCURRENTLY`, and verifies that `indisvalid = true` and `indisready = true` for all 45 indexes.
-- When `prisma migrate deploy` subsequently runs (Step 3B), PostgreSQL detects the existing valid indexes via `CREATE INDEX IF NOT EXISTS` and completes quickly as catalog metadata checks without rebuilding them.
+---
 
-#### B. Run `prisma migrate deploy`
-Execute the Prisma migration deploy command to apply pending migrations and record migration history in `_prisma_migrations`:
-```bash
-docker compose -f docker-compose.prod.yml run --rm migrate npx prisma migrate deploy
-```
+#### B. Execution Workflows (Choose Workflow 1 or Workflow 2)
 
-#### C. Post-Migration Index & Invariant Verification
-Immediately verify that all 45 indexes are valid, 100% of foreign keys are indexed, and financial invariants remain intact:
-```bash
-docker compose -f docker-compose.prod.yml run --rm migrate npx tsx scripts/verify_phase2_indexes.ts
-```
+##### Workflow 1: Compose-Native `migrate` Service (Recommended Stack Method)
+The production Compose stack (`docker-compose.prod.yml`) defines a dedicated `migrate` service (built from Dockerfile `deps` stage with `profiles: ["tools"]`), providing the Prisma CLI, schema, and Node/tsx runtimes without adding overhead to application boots:
 
-#### D. PostgreSQL Lock Queue Mechanics & Precautions
-- **Lock-Timeout Enforcement**: Phase 1 (`20261013000000_payments_wallet_non_negative_balance_constraint`) and Phase 2 (`20261013120000_edclipse_7_0_phase_2_performance_indexes`) explicitly set `SET lock_timeout = '5s';` to guarantee the migration never queues indefinitely behind long-running client transactions.
-- **Realistic Timing Guarantees**: Migration execution time depends on table cardinality, disk I/O, and current connection activity. Never assume or promise sub-5ms completion times; deploy during off-peak hours and monitor connection pools during execution.
+1. **(Optional Online Pre-Build for Zero Write Locks)**:
+   If operators wish to pre-build all 45 indexes online without table write locks before applying migration history:
+   ```bash
+   docker compose -f docker-compose.prod.yml run --rm migrate npx tsx scripts/deploy_phase2_indexes_concurrently.ts
+   ```
+2. **Apply Migration History**:
+   ```bash
+   docker compose -f docker-compose.prod.yml run --rm migrate npx prisma migrate deploy
+   ```
+3. **Audit Index Definitions, Validity & Schema Integrity**:
+   ```bash
+   docker compose -f docker-compose.prod.yml run --rm migrate npx tsx scripts/verify_phase2_indexes.ts
+   ```
+
+##### Workflow 2: Dedicated Standalone Container `edclipse-prisma-migrate:5.2` (Verified VPS Workflow)
+Directly leverages the existing dedicated image `edclipse-prisma-migrate:5.2` on `edclipse_internal_net`:
+
+1. **(Optional Online Pre-Build for Zero Write Locks)**:
+   ```bash
+   docker run --rm \
+     --network edclipse_internal_net \
+     --env-file .env.production \
+     -v "$PWD/prisma:/app/prisma:ro" \
+     -v "$PWD/scripts:/app/scripts:ro" \
+     edclipse-prisma-migrate:5.2 \
+     node scripts/deploy_phase2_indexes_concurrently.cjs
+   ```
+2. **Apply Migration History**:
+   ```bash
+   docker run --rm \
+     --network edclipse_internal_net \
+     --env-file .env.production \
+     -v "$PWD/prisma:/app/prisma:ro" \
+     edclipse-prisma-migrate:5.2 \
+     ./node_modules/.bin/prisma migrate deploy
+   ```
+3. **Audit Index Definitions, Validity & Schema Integrity**:
+   ```bash
+   docker run --rm \
+     --network edclipse_internal_net \
+     --env-file .env.production \
+     -v "$PWD/prisma:/app/prisma:ro" \
+     -v "$PWD/scripts:/app/scripts:ro" \
+     edclipse-prisma-migrate:5.2 \
+     node scripts/verify_phase2_indexes.cjs
+   ```
+
+#### C. Post-Migration Verification Checklist
+The verification scripts (`scripts/verify_phase2_indexes.ts` and `scripts/verify_phase2_indexes.cjs`) execute a 4-point forensic validation:
+1. **Index Existence & Exact Definitions**: Audits that all 45 indexes exist, `indisvalid = true`, `indisready = true`, and their actual catalog definition (`pg_get_indexdef`) matches the target table and column order.
+2. **Zero Invalid Indexes**: Scans `pg_index` across the public schema for any invalid indexes (`indisvalid = false`) left by prior interrupted runs.
+3. **100% Foreign Key Index Coverage**: Queries `pg_constraint` to confirm all 93 foreign keys have a leading-column index.
+4. **Financial Invariants**: Verifies that constraint `user_wallet_balance_non_negative` is active in `pg_constraint`.
 
 ### Step 4: Swap Application Container (Maintenance Window)
 Replace the running web container with the newly built image:
