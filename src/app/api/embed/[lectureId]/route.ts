@@ -1,8 +1,7 @@
-import { isPlatformStaffRole } from "@/lib/types";
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { requireActiveUser, checkLectureEntitlement } from "@/lib/auth-server";
-import { extractYouTubeId, extractVimeoId, extractBunnyVideoId } from "@/lib/video-providers";
+import { requireActiveUser } from "@/lib/auth-server";
+import { resolveSecurePlaybackAuth } from "@/lib/video-delivery";
+import { verifyBunnyEmbedToken, isValidBunnyVideoId } from "@/lib/bunny";
 
 export const dynamic = "force-dynamic";
 
@@ -25,119 +24,104 @@ export async function GET(
   }
 
   const { lectureId } = await params;
+  const urlObj = new URL(req.url);
+  const requestedFormat = urlObj.searchParams.get("format");
+  const acceptHeader = req.headers.get("accept") || "";
+  const wantsJson = requestedFormat === "json" || acceptHeader.includes("application/json");
 
   try {
-    const lecture = await prisma.lecture.findUnique({
-      where: { id: lectureId },
-      include: {
-        section: {
-          include: {
-            course: true,
-          },
-        },
-      },
-    });
+    const authResult = await resolveSecurePlaybackAuth(user, lectureId);
 
-    if (!lecture) {
-      return NextResponse.json({ error: "Lecture not found" }, { status: 404 });
-    }
-
-    // Security: Strict course entitlement check
-    const entitlement = await checkLectureEntitlement(user.id, lectureId, user.role);
-    if (!entitlement.hasAccess) {
+    if (!authResult.authorized || !authResult.playback) {
       return NextResponse.json(
         {
-          error: "Course enrollment required",
-          reason: entitlement.reason || "NOT_ENROLLED",
+          error: authResult.error || "Playback access denied.",
+          reason: authResult.code,
         },
-        { status: 403 }
+        { status: authResult.status || 403 }
       );
     }
 
-    // Security check for published status
-    if (!isPlatformStaffRole(user.role)) {
-      const isLecturePub = lecture.status?.toUpperCase() === "PUBLISHED";
-      const isSectionPub = lecture.section.status?.toUpperCase() === "PUBLISHED";
-      const isCoursePub = lecture.section.course.status?.toUpperCase() === "PUBLISHED";
+    const { playback } = authResult;
 
-      if (!isLecturePub || !isSectionPub || !isCoursePub) {
-        return NextResponse.json({ error: "Lecture not available" }, { status: 404 });
+    // Fail closed: Bunny playback requires a valid authorized Bunny video GUID
+    if (playback.provider === "bunny") {
+      if (!playback.videoId || !isValidBunnyVideoId(playback.videoId)) {
+        return NextResponse.json(
+          {
+            error: "Invalid or missing Bunny video GUID.",
+            code: "INVALID_BUNNY_VIDEO_ID",
+          },
+          { status: 500 }
+        );
       }
     }
 
-    const { searchParams } = new URL(req.url);
-    const requestedProvider = searchParams.get("provider"); // "bunny"
+    // Optional: Explicit token verification probe (testing/tamper checking)
+    // Strictly evaluated AFTER session authentication and course entitlement validation
+    const probeToken = urlObj.searchParams.get("token");
+    const probeExpires = urlObj.searchParams.get("expires");
+    if (probeToken || probeExpires) {
+      if (playback.provider !== "bunny") {
+        return NextResponse.json(
+          {
+            error: "Token verification is only applicable to Bunny Stream playback.",
+            code: "PROVIDER_NOT_SUPPORTED",
+          },
+          { status: 400 }
+        );
+      }
+      if (!probeToken || !probeExpires) {
+        return NextResponse.json(
+          {
+            error: "Both token and expires parameters are required for probe verification.",
+            code: "INVALID_PROBE_REQUEST",
+          },
+          { status: 400 }
+        );
+      }
+      const expNum = parseInt(probeExpires, 10);
+      const now = Math.floor(Date.now() / 1000);
+      if (isNaN(expNum) || !Number.isFinite(expNum) || expNum < now) {
+        return NextResponse.json(
+          { error: "Playback token expired", code: "TOKEN_EXPIRED" },
+          { status: 403 }
+        );
+      }
+      // Never fall back to Edclipse lectureId; strictly use authorized Bunny videoId
+      const isValid = verifyBunnyEmbedToken(probeToken, playback.videoId, expNum);
+      if (!isValid) {
+        return NextResponse.json(
+          { error: "Invalid playback token signature", code: "INVALID_TOKEN_SIGNATURE" },
+          { status: 403 }
+        );
+      }
+    }
 
-    if (requestedProvider === "google-drive") {
+    // Fail closed: Prohibit unsigned playback for Bunny Stream
+    if (playback.provider === "bunny" && (!playback.isSigned || !playback.embedUrl)) {
       return NextResponse.json(
-        { error: "Google Drive course video playback has been retired. Bunny Stream is the exclusive course-video provider." },
-        { status: 410 }
+        {
+          error: "Unsigned playback prohibited for Bunny Stream.",
+          code: "UNSIGNED_PLAYBACK_PROHIBITED",
+        },
+        { status: 500 }
       );
     }
 
-    const { videoProvider, videoUrl, videoMetadata } = lecture;
-    const lectureAny = lecture as any;
-
-    let bunnyId = lectureAny.bunnyVideoId;
-    let bunnyLib = lectureAny.bunnyLibraryId || process.env.BUNNY_STREAM_LIBRARY_ID || "";
-    if (!bunnyId && videoProvider === "bunny") {
-      const extracted = extractBunnyVideoId(videoUrl);
-      bunnyId = extracted?.videoId || (videoUrl.includes("mediadelivery.net") ? videoUrl : null);
-      if (extracted?.libraryId) bunnyLib = extracted.libraryId;
-    }
-    if (!bunnyId && videoMetadata) {
-      try {
-        const meta = JSON.parse(videoMetadata);
-        bunnyId = meta.bunnyVideoId || meta.bunny?.videoId || (meta.provider === "bunny" ? meta.videoId : null);
-        if (meta.bunnyLibraryId || meta.bunny?.libraryId) bunnyLib = meta.bunnyLibraryId || meta.bunny.libraryId;
-      } catch {}
-    }
-    const hasBunny = Boolean(bunnyId);
-
-    // Resolve provider: default to Bunny (exclusive primary standard)
-    const activeProvider = requestedProvider || (hasBunny ? "bunny" : videoProvider);
-
-    if (activeProvider === "bunny") {
-      if (!hasBunny || !bunnyId) {
-        return NextResponse.json({ error: "Bunny Stream source unavailable for this lecture." }, { status: 404 });
-      }
-      const embedUrl = bunnyLib
-        ? `https://player.mediadelivery.net/embed/${bunnyLib}/${bunnyId}?autoplay=false&preload=true&responsive=true`
-        : `https://player.mediadelivery.net/play/${bunnyId}`;
-      return NextResponse.redirect(embedUrl, 307);
+    // If client requested JSON metadata
+    if (wantsJson) {
+      return NextResponse.json({
+        success: true,
+        lecture: authResult.lecture,
+        playback,
+      });
     }
 
-    if (activeProvider === "google-drive") {
-      return NextResponse.json(
-        { error: "Google Drive course video playback has been retired. Bunny Stream is the exclusive course-video provider." },
-        { status: 410 }
-      );
-    }
-
-    if (activeProvider === "youtube") {
-      const ytId = extractYouTubeId(videoUrl);
-      if (!ytId) {
-        return NextResponse.json({ error: "Invalid YouTube configuration" }, { status: 400 });
-      }
-      return NextResponse.redirect(`https://www.youtube-nocookie.com/embed/${ytId}?rel=0&modestbranding=1`, 307);
-    }
-
-    if (activeProvider === "vimeo") {
-      const vimeoId = extractVimeoId(videoUrl);
-      if (!vimeoId) {
-        return NextResponse.json({ error: "Invalid Vimeo configuration" }, { status: 400 });
-      }
-      return NextResponse.redirect(`https://player.vimeo.com/video/${vimeoId}`, 307);
-    }
-
-    if (!videoUrl) {
-      return NextResponse.json({ error: "No video configured" }, { status: 404 });
-    }
-
-    // Direct stream
-    return NextResponse.redirect(videoUrl, 307);
+    // Default browser iframe delivery: Redirect to signed embed URL
+    return NextResponse.redirect(playback.embedUrl, 307);
   } catch (error) {
-    console.error("Embed route error:", error);
+    console.error("Embed route authorization error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

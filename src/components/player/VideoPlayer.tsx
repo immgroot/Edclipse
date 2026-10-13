@@ -28,6 +28,11 @@ import { VideoWatermark } from "@/components/player/VideoWatermark";
 
 export type PlayerEngineType = "bunny-embed" | "custom-html5";
 
+export const TRUSTED_BUNNY_PLAYER_ORIGINS: ReadonlySet<string> = new Set([
+  "https://iframe.mediadelivery.net",
+  "https://player.mediadelivery.net",
+]);
+
 interface VideoPlayerProps {
   provider: VideoProvider;
   videoUrl: string;
@@ -73,6 +78,7 @@ export function VideoPlayer({
 }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
 
   // Engine mode:
   // - "bunny-embed": Bunny Stream iframe player (Exclusive standard provider)
@@ -268,6 +274,99 @@ export function VideoPlayer({
     },
     [lectureId, videoDuration, isCompleted, onProgressUpdate]
   );
+
+  // Memoize canonical embed URL for Bunny Stream player
+  const canonicalBunnyEmbedUrl = useMemo(() => {
+    return embedUrl || resolved.embedUrl || `/api/embed/${lectureId}?provider=bunny`;
+  }, [embedUrl, resolved.embedUrl, lectureId]);
+
+  // Player.js postMessage integration for Bunny Stream embedded player
+  useEffect(() => {
+    if (playerEngine !== "bunny-embed" && provider !== "bunny") return;
+
+    const handleMessage = (event: MessageEvent) => {
+      // 1. Strict exact origin validation (reject substrings and untrusted domains)
+      if (typeof event.origin !== "string" || !TRUSTED_BUNNY_PLAYER_ORIGINS.has(event.origin)) {
+        return;
+      }
+
+      // 2. Strict iframe window identity: event.source must strictly equal active iframe's contentWindow
+      // Rejects messages from stale, unmounted, or unrelated iframes / windows
+      if (!iframeRef.current || !iframeRef.current.contentWindow || event.source !== iframeRef.current.contentWindow) {
+        return;
+      }
+
+      try {
+        let payload = event.data;
+        if (typeof payload === "string") {
+          try {
+            payload = JSON.parse(payload);
+          } catch {
+            return;
+          }
+        }
+
+        if (!payload || payload.context !== "player.js") return;
+
+        if (payload.event === "ready") {
+          // If student has saved resume position, command iframe to seek using exact targetOrigin
+          if (savedPosition > 10 && iframeRef.current?.contentWindow) {
+            iframeRef.current.contentWindow.postMessage(
+              JSON.stringify({
+                context: "player.js",
+                method: "setCurrentTime",
+                value: savedPosition,
+              }),
+              event.origin
+            );
+          }
+        } else if (payload.event === "timeupdate") {
+          const sec = payload.value?.seconds ?? payload.value?.currentTime ?? 0;
+          const dur = payload.value?.duration ?? videoDuration;
+          if (dur > 0 && (!videoDuration || videoDuration === 0)) {
+            setVideoDuration(dur);
+          }
+          setCurrentTime(sec);
+
+          // Auto-mark completed at 90% (one-way rule)
+          if (dur > 20 && sec >= dur * 0.9 && !isCompleted && !hasTriggeredCompletion) {
+            setIsCompleted(true);
+            setHasTriggeredCompletion(true);
+            saveProgress(sec, dur, true);
+          } else {
+            saveProgress(sec, dur);
+          }
+        } else if (payload.event === "ended") {
+          setIsCompleted(true);
+          setHasTriggeredCompletion(true);
+          saveProgress(videoDuration, videoDuration, true);
+          if (autoplayNext && onNextLecture) {
+            setTimeout(() => {
+              onNextLecture();
+            }, 1500);
+          }
+        } else if (payload.event === "error") {
+          setHasError(true);
+          setErrorMessage("Playback token expired or video unavailable.");
+        }
+      } catch {
+        // Ignore unformatted messages
+      }
+    };
+
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [
+    playerEngine,
+    provider,
+    savedPosition,
+    videoDuration,
+    isCompleted,
+    hasTriggeredCompletion,
+    saveProgress,
+    autoplayNext,
+    onNextLecture,
+  ]);
 
   // Handle resume action
   const handleResume = () => {
@@ -604,16 +703,37 @@ export function VideoPlayer({
 
   // Bunny Stream: Pure native player without watermark, fullscreen island, or fake controls
   if (provider === "bunny" || playerEngine === "bunny-embed") {
-    const canonicalBunnyEmbedUrl =
-      resolved.embedUrl || `/api/embed/${lectureId}?provider=bunny`;
-
     return (
-      <div className="relative w-full aspect-video overflow-hidden rounded-xl">
+      <div ref={containerRef} className="relative w-full aspect-video overflow-hidden rounded-xl bg-black">
+        {hasError ? (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center bg-zinc-950/95 border border-zinc-800 rounded-xl select-none">
+            <AlertCircle className="w-10 h-10 text-amber-400 mb-3" />
+            <h4 className="text-base font-semibold text-zinc-100 mb-1">
+              Playback Session Expired
+            </h4>
+            <p className="text-xs text-zinc-400 max-w-sm mb-4 leading-relaxed">
+              Your secure streaming token has elapsed or was interrupted. Click below to refresh your authenticated playback session.
+            </p>
+            <button
+              onClick={() => {
+                setHasError(false);
+                if (iframeRef.current) {
+                  iframeRef.current.src = canonicalBunnyEmbedUrl;
+                }
+              }}
+              className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-xs font-medium rounded-lg transition-colors flex items-center gap-2 shadow-lg"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Refresh Player</span>
+            </button>
+          </div>
+        ) : null}
         <iframe
+          ref={iframeRef}
           src={canonicalBunnyEmbedUrl}
           loading="lazy"
           className="absolute inset-0 h-full w-full border-0"
-          allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen *"
           allowFullScreen
           title={lectureTitle}
         />
