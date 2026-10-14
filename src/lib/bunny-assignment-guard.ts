@@ -107,3 +107,133 @@ export function createDuplicateConflictResponse(conflicts: DuplicateVideoConflic
     { status: 409 }
   );
 }
+
+export interface BatchCollisionCheckResult {
+  hasCollisions: boolean;
+  collidingVideoIds: string[];
+  conflictsByVideoId: Record<string, DuplicateVideoConflict[]>;
+}
+
+/**
+ * Checks for collision/duplicate assignment for a batch of Bunny video GUIDs.
+ * Runs inside a Prisma transaction with deadlock-free lexicographical advisory locking.
+ * Also acquires section-level advisory lock to serialize concurrent imports into the same section.
+ */
+export async function checkBunnyVideoBatchCollisions(
+  tx: any,
+  params: {
+    videoIds: string[];
+    sectionId?: string | null;
+    userId: string;
+  }
+): Promise<BatchCollisionCheckResult> {
+  const { videoIds, sectionId, userId } = params;
+  if (!videoIds || videoIds.length === 0) {
+    return { hasCollisions: false, collidingVideoIds: [], conflictsByVideoId: {} };
+  }
+
+  // 1. Concurrency guard: Acquire section-level advisory lock if sectionId is provided
+  // Ensures concurrent bulk imports into the same section execute sequentially,
+  // preventing sortOrder races and duplicate position allocations.
+  if (sectionId) {
+    try {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'section_lectures_' + sectionId}))`;
+    } catch (err: any) {
+      console.warn("[BunnyGuard] Section advisory lock notice:", err?.message);
+    }
+  }
+
+  // 2. Deadlock-free lexicographical advisory locking for all unique video GUIDs
+  const normalizedVideoIds = [...new Set(videoIds.map((id) => id.trim().toLowerCase()))].sort();
+  for (const guid of normalizedVideoIds) {
+    try {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'bunny_assign_' + guid}))`;
+    } catch (err: any) {
+      console.warn("[BunnyGuard] Video advisory lock notice:", err?.message);
+    }
+  }
+
+  // 3. Query existing lecture assignments for all target GUIDs
+  const existingLectures = await tx.lecture.findMany({
+    where: {
+      bunnyVideoId: {
+        in: normalizedVideoIds,
+        mode: "insensitive",
+      },
+    },
+    select: {
+      id: true,
+      title: true,
+      bunnyVideoId: true,
+      section: {
+        select: {
+          id: true,
+          title: true,
+          course: {
+            select: {
+              id: true,
+              title: true,
+              slug: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (existingLectures.length === 0) {
+    return { hasCollisions: false, collidingVideoIds: [], conflictsByVideoId: {} };
+  }
+
+  const canViewCourses = await hasStaffCapability40(userId, "content.courses.view");
+
+  const conflictsByVideoId: Record<string, DuplicateVideoConflict[]> = {};
+  const collidingVideoIdsSet = new Set<string>();
+
+  for (const lec of existingLectures) {
+    const rawId = (lec.bunnyVideoId || "").trim().toLowerCase();
+    if (!rawId) continue;
+    collidingVideoIdsSet.add(rawId);
+
+    if (!conflictsByVideoId[rawId]) {
+      conflictsByVideoId[rawId] = [];
+    }
+
+    conflictsByVideoId[rawId].push({
+      lectureId: lec.id,
+      lectureTitle: canViewCourses ? lec.title : "Restricted Lecture",
+      sectionId: lec.section?.id || "",
+      sectionTitle: canViewCourses ? (lec.section?.title || "Untitled Section") : "Restricted Section",
+      courseId: lec.section?.course?.id || "",
+      courseTitle: canViewCourses ? (lec.section?.course?.title || "Untitled Course") : "Restricted Course",
+      courseSlug: canViewCourses ? (lec.section?.course?.slug || "") : "restricted",
+    });
+  }
+
+  const collidingVideoIds = Array.from(collidingVideoIdsSet);
+
+  return {
+    hasCollisions: collidingVideoIds.length > 0,
+    collidingVideoIds,
+    conflictsByVideoId,
+  };
+}
+
+/**
+ * Standard HTTP 409 Conflict response payload for bulk duplicate Bunny video assignments.
+ */
+export function createBatchDuplicateConflictResponse(
+  collidingVideoIds: string[],
+  conflictsByVideoId: Record<string, DuplicateVideoConflict[]>
+) {
+  return NextResponse.json(
+    {
+      error: "One or more Bunny Stream videos in this batch are already assigned to existing lectures.",
+      code: "DUPLICATE_VIDEO_ASSIGNMENT",
+      isDuplicate: true,
+      collidingVideoIds,
+      conflictsByVideoId,
+    },
+    { status: 409 }
+  );
+}

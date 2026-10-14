@@ -35,6 +35,7 @@ import {
   Link2,
   Eye,
   AlertTriangle,
+  FolderPlus,
 } from "lucide-react";
 import { DragDropList, DragHandle } from "@/components/admin/DragDropList";
 import { Modal } from "@/components/ui/Modal";
@@ -54,6 +55,7 @@ import {
   MAX_UPLOAD_SIZE_BYTES,
 } from "@/lib/bunny-tus-client";
 import { BunnyVideoPickerModal, BunnyVideoItem } from "@/components/admin/BunnyVideoPickerModal";
+import { BunnyBulkImportModal } from "@/components/admin/BunnyBulkImportModal";
 import { extractBunnyVideoId } from "@/lib/video-providers";
 
 export interface AttachmentItem {
@@ -121,12 +123,17 @@ export default function AdminContentPage() {
   const canLinkBunny = hasPermission("content.curriculum.video.link");
   const canReplaceBunny = hasPermission("content.curriculum.video.replace");
   const canUploadBunny = hasPermission("content.curriculum.video.upload");
+  const canBulkImportBunny = hasPermission("content.curriculum.video.bulk_import");
 
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const [sections, setSections] = useState<SectionData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSectionsLoading, setIsSectionsLoading] = useState(false);
+
+  // Bulk Import Modal state
+  const [isBulkImportModalOpen, setIsBulkImportModalOpen] = useState(false);
+  const [bulkImportTargetSectionId, setBulkImportTargetSectionId] = useState<string | null>(null);
 
   // Collapse / expand states for sections
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
@@ -1119,6 +1126,21 @@ export default function AdminContentPage() {
               <span>Add Section</span>
             </button>
           )}
+
+          {canBulkImportBunny && (
+            <button
+              type="button"
+              onClick={() => {
+                setBulkImportTargetSectionId(null);
+                setIsBulkImportModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-amber-400 font-semibold text-xs rounded-xl transition-all shrink-0 cursor-pointer shadow-sm"
+              title="Bulk import Bunny videos into this course"
+            >
+              <FolderPlus className="w-4 h-4 text-amber-500" />
+              <span>Bulk Import Videos</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1217,6 +1239,21 @@ export default function AdminContentPage() {
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Add Lecture</span>
+                      </button>
+                    )}
+
+                    {canBulkImportBunny && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBulkImportTargetSectionId(section.id);
+                          setIsBulkImportModalOpen(true);
+                        }}
+                        className="px-2.5 py-1 text-xs font-medium text-amber-300/90 bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/60 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                        title="Bulk import Bunny videos into this section"
+                      >
+                        <FolderPlus className="w-3.5 h-3.5 text-amber-400" />
+                        <span className="hidden sm:inline">+ Bulk Import</span>
                       </button>
                     )}
 
@@ -2339,6 +2376,31 @@ export default function AdminContentPage() {
         currentVideoId={lectureBunnyVideoId}
         canLink={canLinkBunny}
         canReplace={canReplaceBunny}
+      />
+
+      {/* Bunny Stream Bulk Video Import Modal */}
+      <BunnyBulkImportModal
+        isOpen={isBulkImportModalOpen}
+        onClose={() => {
+          setIsBulkImportModalOpen(false);
+          setBulkImportTargetSectionId(null);
+        }}
+        courses={courses}
+        sections={sections.map((s) => ({
+          id: s.id,
+          title: s.title,
+          courseId: selectedCourseId,
+          sortOrder: s.sortOrder,
+        }))}
+        preselectedCourseId={selectedCourseId}
+        preselectedSectionId={bulkImportTargetSectionId}
+        canReplace={canReplaceBunny}
+        onImportSuccess={(count) => {
+          success(`Successfully imported ${count} lecture(s) into curriculum.`);
+          if (selectedCourseId) {
+            loadCurriculum(selectedCourseId, { silent: true });
+          }
+        }}
       />
 
       {/* Staff Video Preview Modal */}
