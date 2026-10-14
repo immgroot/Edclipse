@@ -29,6 +29,8 @@ import {
   Lock,
   Film,
   Play,
+  Pause,
+  X,
   Unlink,
   Link2,
   Eye,
@@ -41,7 +43,16 @@ import { useToast } from "@/components/ui/Toast";
 import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 import { VideoProvider } from "@/lib/types";
 import { formatDuration, formatTime, parseTimeToSeconds, cn } from "@/lib/utils";
-import { uploadToBunnyTus } from "@/lib/bunny-tus-client";
+import {
+  uploadToBunnyTus,
+  validateVideoFile,
+  BunnyTusUploadController,
+  BunnyTusUploadProgress,
+  formatSpeed,
+  formatTimeRemaining,
+  formatFileSize,
+  MAX_UPLOAD_SIZE_BYTES,
+} from "@/lib/bunny-tus-client";
 import { BunnyVideoPickerModal, BunnyVideoItem } from "@/components/admin/BunnyVideoPickerModal";
 import { extractBunnyVideoId } from "@/lib/video-providers";
 
@@ -148,9 +159,15 @@ export default function AdminContentPage() {
   const [isBunnyPickerOpen, setIsBunnyPickerOpen] = useState(false);
   const [bunnyUploadProgress, setBunnyUploadProgress] = useState<number | null>(null);
   const [bunnyUploadState, setBunnyUploadState] = useState<
-    "idle" | "uploading_tus" | "fallback_uploading" | "transfer_complete" | "processing" | "ready" | "failed"
+    "idle" | "validating" | "uploading" | "paused" | "transfer_complete" | "processing" | "ready" | "failed"
   >("idle");
-  const [bunnyFallbackReason, setBunnyFallbackReason] = useState<string | null>(null);
+  const [bunnyUploadSpeed, setBunnyUploadSpeed] = useState<string>("--");
+  const [bunnyUploadEta, setBunnyUploadEta] = useState<string>("--");
+  const [bunnyUploadFileName, setBunnyUploadFileName] = useState<string>("");
+  const [bunnyUploadFileSize, setBunnyUploadFileSize] = useState<number>(0);
+  const [bunnyUploadError, setBunnyUploadError] = useState<string | null>(null);
+  const uploadControllerRef = React.useRef<BunnyTusUploadController | null>(null);
+  const uploadPollingTimerRef = React.useRef<NodeJS.Timeout | null>(null);
 
   // Staff Video Preview Modal State
   const [staffPreviewModalOpen, setStaffPreviewModalOpen] = useState(false);
@@ -397,104 +414,248 @@ export default function AdminContentPage() {
     }
   };
 
-  // Direct client-to-Bunny upload with progress tracking
+  // Encoding status polling with bounded exponential backoff
+  const startEncodingStatusPolling = (videoId: string) => {
+    if (uploadPollingTimerRef.current) {
+      clearTimeout(uploadPollingTimerRef.current);
+      uploadPollingTimerRef.current = null;
+    }
+
+    const startTime = Date.now();
+    const maxDurationMs = 15 * 60 * 1000; // 15 minutes ceiling
+
+    const poll = async () => {
+      const elapsed = Date.now() - startTime;
+      if (elapsed > maxDurationMs) {
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/admin/videos/bunny?videoId=${encodeURIComponent(videoId)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.status === "READY") {
+            setBunnyUploadState("ready");
+            if (data.video?.duration && !lectureDurationStr) {
+              setLectureDurationStr(formatTime(data.video.duration));
+            }
+            if (data.video?.thumbnailUrl && !lectureThumbnailUrl) {
+              setLectureThumbnailUrl(data.video.thumbnailUrl);
+            }
+            success("Bunny video processing complete!");
+            return;
+          } else if (data.status === "FAILED") {
+            setBunnyUploadState("failed");
+            setBunnyUploadError("Bunny video encoding failed.");
+            error("Bunny video encoding failed.");
+            return;
+          }
+        }
+      } catch {
+        // ignore transient network errors
+      }
+
+      // Exponential backoff: 3s (<30s), 5s (30s-150s), 10s (>150s)
+      const nextInterval = elapsed < 30000 ? 3000 : elapsed < 150000 ? 5000 : 10000;
+      uploadPollingTimerRef.current = setTimeout(poll, nextInterval);
+    };
+
+    uploadPollingTimerRef.current = setTimeout(poll, 3000);
+  };
+
+  // Direct browser-to-Bunny resumable TUS upload with progress tracking
   const handleBunnyFileUpload = async (file: File) => {
     if (!file) return;
-    try {
-      setBunnyUploadState("uploading_tus");
-      setBunnyFallbackReason(null);
-      setBunnyUploadProgress(0);
 
+    // Validate size and format
+    const validation = validateVideoFile(file);
+    if (!validation.valid) {
+      error(validation.error || "Invalid video file.");
+      return;
+    }
+
+    if (!canUploadBunny) {
+      error("Access denied. You lack permission: content.curriculum.video.upload.");
+      return;
+    }
+
+    const cleanTitle = lectureTitle.trim() || file.name.replace(/\.[^/.]+$/, "");
+    if (!lectureTitle.trim()) {
+      setLectureTitle(cleanTitle);
+    }
+
+    setBunnyUploadState("uploading");
+    setBunnyUploadProgress(0);
+    setBunnyUploadSpeed("--");
+    setBunnyUploadEta("--");
+    setBunnyUploadFileName(file.name);
+    setBunnyUploadFileSize(file.size);
+    setBunnyUploadError(null);
+
+    try {
+      // 1. Authorize upload via server endpoint (strictly pins library & logs audit event)
       const initRes = await fetch("/api/admin/videos/bunny", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: lectureTitle || file.name.replace(/\.[^/.]+$/, "") }),
+        body: JSON.stringify({
+          title: cleanTitle,
+          libraryId: configuredBunnyLibraryId || undefined,
+          fileSizeBytes: file.size,
+          fileName: file.name,
+        }),
       });
 
       if (!initRes.ok) {
-        const data = await initRes.json();
+        const data = await initRes.json().catch(() => ({}));
         throw new Error(data.error || "Failed to initialize Bunny upload.");
       }
 
-      const { videoId, libraryId, directPutUrl, signature, expiration, endpoint } = await initRes.json();
+      const { videoId, libraryId, signature, expiration, endpoint } = await initRes.json();
 
-      // Chunked, resumable TUS upload to Bunny Stream with fallback
+      // Immediately persist identifiers in state so they are not lost
+      setLectureBunnyVideoId(videoId);
+      setLectureBunnyLibraryId(String(libraryId));
+      setLectureUrl(`https://player.mediadelivery.net/embed/${libraryId}/${videoId}`);
+
+      // 2. Perform resumable TUS upload
+      const controller = new BunnyTusUploadController();
+      uploadControllerRef.current = controller;
+
       try {
-        await uploadToBunnyTus({
+        await controller.start({
           file,
           endpoint: endpoint || "https://video.bunnycdn.com/tusupload",
-          libraryId,
+          libraryId: String(libraryId),
           videoId,
           signature,
           expiration,
-          title: lectureTitle || file.name.replace(/\.[^/.]+$/, ""),
-          onProgress: ({ state, percentage }) => {
-            setBunnyUploadProgress(percentage);
-            if (state === "transfer_complete") {
+          title: cleanTitle,
+          onProgress: (p) => {
+            setBunnyUploadProgress(p.percentage);
+            if (p.speedFormatted) setBunnyUploadSpeed(p.speedFormatted);
+            if (p.timeRemainingFormatted) setBunnyUploadEta(p.timeRemainingFormatted);
+            if (p.state === "transfer_complete") {
               setBunnyUploadState("transfer_complete");
             }
           },
         });
-      } catch (tusErr: any) {
-        const fallbackMsg = tusErr?.message || "TUS protocol chunk transfer interrupted";
-        console.warn("Bunny TUS attempt encountered an issue, falling back to direct stream upload:", fallbackMsg);
-        setBunnyFallbackReason(fallbackMsg);
-        setBunnyUploadState("fallback_uploading");
 
-        // Fallback to direct PUT
-        await new Promise<void>((resolve, reject) => {
-          const xhr = new XMLHttpRequest();
-          xhr.open("PUT", directPutUrl);
-          xhr.setRequestHeader("AccessKey", signature);
-          xhr.setRequestHeader("AuthorizationSignature", signature);
-          xhr.setRequestHeader("AuthorizationExpire", String(expiration));
+        // Upload complete
+        setBunnyUploadProgress(100);
+        setBunnyUploadSpeed("--");
+        setBunnyUploadEta("--");
+        setBunnyUploadState("processing");
 
-          xhr.upload.onprogress = (evt) => {
-            if (evt.lengthComputable) {
-              const pct = Math.round((evt.loaded / evt.total) * 100);
-              setBunnyUploadProgress(pct);
-            }
-          };
-
-          xhr.onload = () => resolve();
-          xhr.onerror = () => reject(new Error("Network error during direct upload to Bunny."));
-          xhr.send(file);
-        });
-      }
-
-      setLectureUrl(`https://player.mediadelivery.net/embed/${libraryId}/${videoId}`);
-      setBunnyUploadProgress(100);
-      setBunnyUploadState("processing");
-
-      let pollCount = 0;
-      const interval = setInterval(async () => {
-        pollCount++;
+        // Notify backend of upload completion
         try {
-          const statusRes = await fetch(`/api/admin/videos/bunny?videoId=${videoId}`);
-          if (statusRes.ok) {
-            const statusData = await statusRes.json();
-            if (statusData.status === "READY") {
-              setBunnyUploadState("ready");
-              clearInterval(interval);
-              success("Bunny video processing complete!");
-            } else if (statusData.status === "FAILED") {
-              setBunnyUploadState("failed");
-              clearInterval(interval);
-            }
-          }
+          await fetch("/api/admin/videos/bunny", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              videoId,
+              libraryId,
+              uploadStatus: "completed",
+            }),
+          });
         } catch {
-          // ignore transient poll error
+          // non-blocking notification
         }
-        if (pollCount > 30) clearInterval(interval);
-      }, 3000);
+
+        success("Video bytes transferred! Bunny Stream is now transcoding in background.");
+        startEncodingStatusPolling(videoId);
+      } catch (tusErr: any) {
+        if (tusErr.message === "UPLOAD_PAUSED") {
+          setBunnyUploadState("paused");
+          return;
+        }
+        if (tusErr.message === "UPLOAD_CANCELLED") {
+          setBunnyUploadState("idle");
+          return;
+        }
+        throw tusErr;
+      }
     } catch (err: any) {
       setBunnyUploadState("failed");
+      setBunnyUploadError(err.message || "Failed to upload video to Bunny.");
       error(err.message || "Failed to upload video to Bunny.");
     }
   };
 
+  const handlePauseBunnyUpload = () => {
+    if (uploadControllerRef.current) {
+      uploadControllerRef.current.pause();
+      setBunnyUploadState("paused");
+    }
+  };
+
+  const handleResumeBunnyUpload = async () => {
+    if (!uploadControllerRef.current) return;
+    setBunnyUploadState("uploading");
+    try {
+      await uploadControllerRef.current.resume();
+      setBunnyUploadProgress(100);
+      setBunnyUploadSpeed("--");
+      setBunnyUploadEta("--");
+      setBunnyUploadState("processing");
+
+      if (lectureBunnyVideoId) {
+        try {
+          await fetch("/api/admin/videos/bunny", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              videoId: lectureBunnyVideoId,
+              libraryId: lectureBunnyLibraryId || configuredBunnyLibraryId,
+              uploadStatus: "completed",
+            }),
+          });
+        } catch {}
+        startEncodingStatusPolling(lectureBunnyVideoId);
+      }
+    } catch (err: any) {
+      if (err.message === "UPLOAD_PAUSED") {
+        setBunnyUploadState("paused");
+        return;
+      }
+      if (err.message === "UPLOAD_CANCELLED") {
+        setBunnyUploadState("idle");
+        return;
+      }
+      setBunnyUploadState("failed");
+      setBunnyUploadError(err.message || "Failed to resume upload.");
+      error(err.message || "Failed to resume upload.");
+    }
+  };
+
+  const handleCancelBunnyUpload = () => {
+    if (uploadControllerRef.current) {
+      uploadControllerRef.current.cancel();
+      uploadControllerRef.current = null;
+    }
+    if (uploadPollingTimerRef.current) {
+      clearTimeout(uploadPollingTimerRef.current);
+      uploadPollingTimerRef.current = null;
+    }
+    // Cancel NEVER deletes Bunny assets automatically (per Phase 3.1C-2 spec)
+    setBunnyUploadState("idle");
+    setBunnyUploadProgress(null);
+    setBunnyUploadSpeed("--");
+    setBunnyUploadEta("--");
+    setBunnyUploadFileName("");
+    setBunnyUploadFileSize(0);
+    setBunnyUploadError(null);
+  };
+
   // Lecture CRUD operations
   const handleOpenAddLecture = (sectionId: string) => {
+    if (uploadControllerRef.current) {
+      uploadControllerRef.current.cancel();
+      uploadControllerRef.current = null;
+    }
+    if (uploadPollingTimerRef.current) {
+      clearTimeout(uploadPollingTimerRef.current);
+      uploadPollingTimerRef.current = null;
+    }
     setTargetSectionId(sectionId);
     setEditingLecture(null);
     setLectureTitle("");
@@ -507,6 +668,11 @@ export default function AdminContentPage() {
     setLectureThumbnailUrl("");
     setLectureStatus("PUBLISHED");
     setBunnyUploadProgress(null);
+    setBunnyUploadSpeed("--");
+    setBunnyUploadEta("--");
+    setBunnyUploadFileName("");
+    setBunnyUploadFileSize(0);
+    setBunnyUploadError(null);
     setBunnyUploadState("idle");
     // Explicitly guarantee the working section is expanded in client state
     setExpandedSections((prev) => ({ ...prev, [sectionId]: true }));
@@ -514,6 +680,14 @@ export default function AdminContentPage() {
   };
 
   const handleOpenEditLecture = (lecture: LectureData) => {
+    if (uploadControllerRef.current) {
+      uploadControllerRef.current.cancel();
+      uploadControllerRef.current = null;
+    }
+    if (uploadPollingTimerRef.current) {
+      clearTimeout(uploadPollingTimerRef.current);
+      uploadPollingTimerRef.current = null;
+    }
     setTargetSectionId(lecture.sectionId);
     setEditingLecture(lecture);
     setLectureTitle(lecture.title);
@@ -532,6 +706,11 @@ export default function AdminContentPage() {
     setLectureThumbnailUrl(lecture.thumbnailUrl || "");
     setLectureStatus(lecture.status);
     setBunnyUploadProgress(null);
+    setBunnyUploadSpeed("--");
+    setBunnyUploadEta("--");
+    setBunnyUploadFileName("");
+    setBunnyUploadFileSize(0);
+    setBunnyUploadError(null);
     setBunnyUploadState(lecture.videoUrl || initialGuid ? "ready" : "idle");
     setIsLectureModalOpen(true);
   };
@@ -1325,10 +1504,10 @@ export default function AdminContentPage() {
               <span className="text-zinc-400 font-mono uppercase text-[10px] tracking-wider">Video Status</span>
               <div className="flex items-center gap-1.5">
                 <span className={`w-2 h-2 rounded-full ${
-                  bunnyUploadState === "uploading_tus"
+                  bunnyUploadState === "uploading"
                     ? "bg-violet-400 animate-ping"
-                    : bunnyUploadState === "fallback_uploading"
-                    ? "bg-amber-400 animate-ping"
+                    : bunnyUploadState === "paused"
+                    ? "bg-amber-400"
                     : bunnyUploadState === "transfer_complete"
                     ? "bg-blue-400 animate-pulse"
                     : bunnyUploadState === "processing"
@@ -1340,10 +1519,10 @@ export default function AdminContentPage() {
                     : "bg-zinc-600"
                 }`} />
                 <span className="font-semibold text-zinc-200">
-                  {bunnyUploadState === "uploading_tus"
+                  {bunnyUploadState === "uploading"
                     ? `Uploading TUS (${bunnyUploadProgress || 0}%)`
-                    : bunnyUploadState === "fallback_uploading"
-                    ? `Fallback Uploading (${bunnyUploadProgress || 0}%)`
+                    : bunnyUploadState === "paused"
+                    ? `Upload Paused (${bunnyUploadProgress || 0}%)`
                     : bunnyUploadState === "transfer_complete"
                     ? "Transfer Complete"
                     : bunnyUploadState === "processing"
@@ -1556,54 +1735,125 @@ export default function AdminContentPage() {
                     </div>
                   )}
 
-                  {/* Upload Dropzone (shown when upload state is active or when user needs direct upload) */}
-                  {bunnyUploadState === "uploading_tus" ? (
-                    <div className="p-4 rounded-xl bg-zinc-950 border border-violet-500/40 space-y-3 text-center">
+                  {/* Upload State Cards */}
+                  {bunnyUploadState === "uploading" || bunnyUploadState === "paused" ? (
+                    <div className="p-4 rounded-xl bg-zinc-950 border border-violet-500/40 space-y-3">
                       <div className="flex items-center justify-between text-xs font-medium text-zinc-300">
-                        <span className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-violet-400 animate-ping" />
-                          <span>Uploading via Resumable TUS Protocol...</span>
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={cn(
+                              "w-2 h-2 rounded-full",
+                              bunnyUploadState === "uploading" ? "bg-violet-400 animate-ping" : "bg-amber-400"
+                            )}
+                          />
+                          <span className="font-semibold text-zinc-200">
+                            {bunnyUploadState === "uploading" ? "Uploading via Resumable TUS..." : "Upload Paused"}
+                          </span>
+                        </div>
                         <span className="font-mono text-violet-400 font-semibold">{bunnyUploadProgress || 0}%</span>
                       </div>
+
+                      {/* Progress Bar */}
                       <div className="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-violet-600 transition-all duration-200"
+                          className={cn(
+                            "h-full transition-all duration-200",
+                            bunnyUploadState === "uploading" ? "bg-violet-500" : "bg-amber-500"
+                          )}
                           style={{ width: `${bunnyUploadProgress || 0}%` }}
                         />
                       </div>
-                      <p className="text-[10px] text-zinc-500 font-mono">
-                        Chunked 5MB transfer with presigned SHA-256 headers directly to Bunny Stream
-                      </p>
-                    </div>
-                  ) : bunnyUploadState === "fallback_uploading" ? (
-                    <div className="p-4 rounded-xl bg-amber-950/20 border border-amber-500/40 space-y-3 text-center">
-                      <div className="flex items-center justify-between text-xs font-medium text-amber-200">
-                        <span className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-                          <span>Direct PUT Fallback Uploading...</span>
+
+                      {/* Transfer Stats: File, Speed, ETA */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400 font-mono">
+                        <span className="truncate max-w-[200px]" title={bunnyUploadFileName}>
+                          {bunnyUploadFileName || "video.mp4"} ({formatFileSize(bunnyUploadFileSize)})
                         </span>
-                        <span className="font-mono text-amber-400 font-semibold">{bunnyUploadProgress || 0}%</span>
+                        <div className="flex items-center gap-3">
+                          <span>Speed: {bunnyUploadSpeed}</span>
+                          <span>ETA: {bunnyUploadEta}</span>
+                        </div>
                       </div>
-                      <div className="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-amber-500 transition-all duration-200"
-                          style={{ width: `${bunnyUploadProgress || 0}%` }}
-                        />
+
+                      {/* Pause / Resume / Cancel Controls */}
+                      <div className="flex items-center justify-end gap-2 pt-1 border-t border-zinc-800/60">
+                        {bunnyUploadState === "uploading" ? (
+                          <button
+                            type="button"
+                            onClick={handlePauseBunnyUpload}
+                            className="px-2.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-medium flex items-center gap-1 border border-zinc-800 transition-colors"
+                          >
+                            <Pause className="w-3 h-3 text-amber-400" />
+                            <span>Pause</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleResumeBunnyUpload}
+                            className="px-2.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-medium flex items-center gap-1 border border-zinc-800 transition-colors"
+                          >
+                            <Play className="w-3 h-3 text-emerald-400" />
+                            <span>Resume</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleCancelBunnyUpload}
+                          className="px-2.5 py-1 rounded-md bg-rose-950/30 hover:bg-rose-900/50 text-rose-300 text-xs font-medium flex items-center gap-1 border border-rose-800/40 transition-colors"
+                        >
+                          <X className="w-3 h-3" />
+                          <span>Cancel Upload</span>
+                        </button>
                       </div>
-                      <p className="text-[10px] text-amber-400/80 font-mono">
-                        TUS notice: {bunnyFallbackReason || "TUS interrupted"}. Using authorized stream fallback.
+
+                      <p className="text-[10px] text-zinc-500 font-mono text-center">
+                        Chunked 5 MB resumable transfer direct to Bunny Stream edge with presigned SHA-256 token
                       </p>
                     </div>
                   ) : bunnyUploadState === "transfer_complete" ? (
                     <div className="p-4 rounded-xl bg-blue-950/20 border border-blue-500/40 flex items-center justify-center gap-2 text-xs text-blue-300 font-medium">
                       <RefreshCw className="w-4 h-4 animate-spin text-blue-400" />
-                      <span>Video bytes transferred to Bunny. Finalizing ingest & checksum...</span>
+                      <span>Video bytes transferred to Bunny Stream! Finalizing file ingest...</span>
                     </div>
                   ) : bunnyUploadState === "processing" ? (
-                    <div className="p-4 rounded-xl bg-zinc-950 border border-amber-500/40 flex items-center justify-center gap-2 text-xs text-amber-300 font-medium animate-pulse">
-                      <Clock className="w-4 h-4" />
-                      <span>Bunny Stream is transcoding and optimizing video into HLS/DASH...</span>
+                    <div className="p-4 rounded-xl bg-amber-950/20 border border-amber-500/40 space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-medium text-amber-300">
+                        <Clock className="w-4 h-4 text-amber-400 animate-pulse shrink-0" />
+                        <span>Bunny Stream is transcoding and optimizing video into multi-bitrate HLS/DASH...</span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-zinc-400 bg-zinc-950/60 p-2.5 rounded-lg border border-amber-500/20">
+                        <span>
+                          <strong>Continue in Background:</strong> You can save this lecture now. Bunny will finish encoding automatically.
+                        </span>
+                        {lectureBunnyVideoId && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenStaffPreview(lectureBunnyVideoId)}
+                            className="ml-2 px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-medium shrink-0 border border-zinc-800"
+                          >
+                            Check Preview
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : bunnyUploadState === "failed" ? (
+                    <div className="p-4 rounded-xl bg-rose-950/20 border border-rose-500/40 space-y-2">
+                      <div className="flex items-center justify-between text-xs font-medium text-rose-300">
+                        <div className="flex items-center gap-2">
+                          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                          <span>Upload Failed</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setBunnyUploadState("idle")}
+                          className="text-[11px] text-zinc-400 hover:text-zinc-200 underline"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-rose-400/90 font-mono">
+                        {bunnyUploadError || "An error occurred during video upload."}
+                      </p>
                     </div>
                   ) : !lectureBunnyVideoId ? (
                     <div className="space-y-2">
@@ -1647,7 +1897,7 @@ export default function AdminContentPage() {
                           Drop video here or click to choose
                         </p>
                         <p className="text-[10px] text-zinc-500 font-mono">
-                          Direct client-to-Bunny upload (preserves server bandwidth)
+                          Direct browser-to-Bunny resumable TUS upload • Up to 10 GB
                         </p>
                         <input
                           id="bunny-file-input"

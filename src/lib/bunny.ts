@@ -235,6 +235,188 @@ export async function getBunnyVideoStatus(videoId: string): Promise<{
   }
 }
 
+export interface VerifyUploadCompletionResult {
+  verified: boolean;
+  videoId?: string;
+  libraryId?: string;
+  status?: VideoProcessingStatus;
+  rawStatusCode?: number;
+  title?: string;
+  storageSize?: number;
+  duration?: number;
+  views?: number;
+  error?: string;
+  code?:
+    | "BUNNY_NOT_CONFIGURED"
+    | "INVALID_VIDEO_ID"
+    | "VIDEO_NOT_FOUND"
+    | "MISMATCHED_LIBRARY_ID"
+    | "UPLOAD_INCOMPLETE"
+    | "UPLOAD_FAILED"
+    | "INCONCLUSIVE_STATUS"
+    | "BUNNY_API_FAILURE";
+  httpStatus?: number;
+}
+
+/**
+ * Authoritative server-side verification of Bunny Stream upload completion.
+ * Before recording BUNNY_VIDEO_UPLOAD_COMPLETED:
+ * 1. Confirms video belongs to the server-configured Bunny library.
+ * 2. Queries Bunny Stream REST API to verify that upload has actually completed.
+ * 3. Uses Bunny's documented response semantics:
+ *    - Status 0 (Created): Incomplete transfer (bytes still uploading / assembling).
+ *    - Status 5 (Error) / Status 6 (UploadFailed): Upload/transcode failed.
+ *    - Status 1 (Uploaded), 2 (Processing), 3 (Transcoding), 4 (Finished), 7 (JitSegmenting), 8 (JitPlaylistsCreated):
+ *      Upload bytes completely received and confirmed by Bunny.
+ * 4. Rejects or defers completion if Bunny reports incomplete transfer (409), missing video (404),
+ *    mismatched library (400), or inconclusive/error status (502).
+ */
+export async function verifyBunnyUploadCompletion(
+  videoId: string
+): Promise<VerifyUploadCompletionResult> {
+  if (!isBunnyConfigured()) {
+    return {
+      verified: false,
+      error: "Bunny Stream is not configured on this server.",
+      code: "BUNNY_NOT_CONFIGURED",
+      httpStatus: 500,
+    };
+  }
+
+  if (!isValidBunnyVideoId(videoId)) {
+    return {
+      verified: false,
+      error: "Invalid Bunny Video GUID format.",
+      code: "INVALID_VIDEO_ID",
+      httpStatus: 400,
+    };
+  }
+
+  const configuredLibraryId = process.env.BUNNY_STREAM_LIBRARY_ID!.trim();
+  const apiKey = process.env.BUNNY_STREAM_API_KEY!.trim();
+
+  try {
+    const res = await fetch(`https://video.bunnycdn.com/library/${configuredLibraryId}/videos/${videoId}`, {
+      method: "GET",
+      headers: {
+        AccessKey: apiKey,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
+
+    if (res.status === 404) {
+      return {
+        verified: false,
+        error: "Video not found in Bunny Stream library.",
+        code: "VIDEO_NOT_FOUND",
+        httpStatus: 404,
+      };
+    }
+
+    if (!res.ok) {
+      return {
+        verified: false,
+        error: `Bunny Stream status check failed with HTTP ${res.status}.`,
+        code: "BUNNY_API_FAILURE",
+        httpStatus: 502,
+      };
+    }
+
+    const data = await res.json();
+    if (!data || typeof data !== "object") {
+      return {
+        verified: false,
+        error: "Bunny Stream returned invalid response payload.",
+        code: "BUNNY_API_FAILURE",
+        httpStatus: 502,
+      };
+    }
+
+    // Verify server library identity
+    if (data.videoLibraryId && String(data.videoLibraryId) !== configuredLibraryId) {
+      return {
+        verified: false,
+        error: "Video does not belong to the server-configured Bunny library.",
+        code: "MISMATCHED_LIBRARY_ID",
+        httpStatus: 400,
+      };
+    }
+
+    const rawStatusCode = Number(data.status);
+    const storageSize = typeof data.storageSize === "number" ? data.storageSize : 0;
+
+    // Status 0: Created (Transfer incomplete, bytes not yet received or finalized)
+    if (rawStatusCode === 0) {
+      return {
+        verified: false,
+        videoId,
+        libraryId: configuredLibraryId,
+        rawStatusCode: 0,
+        storageSize,
+        error: "Bunny reports video transfer is incomplete (status: Created). File bytes have not been fully uploaded or assembled.",
+        code: "UPLOAD_INCOMPLETE",
+        httpStatus: 409,
+      };
+    }
+
+    // Status 5: Error / Status 6: UploadFailed
+    if (rawStatusCode === 5 || rawStatusCode === 6) {
+      return {
+        verified: false,
+        videoId,
+        libraryId: configuredLibraryId,
+        rawStatusCode,
+        storageSize,
+        error: "Bunny reports video upload or transcoding failed.",
+        code: "UPLOAD_FAILED",
+        httpStatus: 422,
+      };
+    }
+
+    // Valid completed statuses: 1 (Uploaded), 2 (Processing), 3 (Transcoding), 4 (Finished), 7 (JitSegmenting), 8 (JitPlaylistsCreated)
+    if ([1, 2, 3, 4, 7, 8].includes(rawStatusCode)) {
+      let status: VideoProcessingStatus = "PROCESSING";
+      if (rawStatusCode === 4) {
+        status = "READY";
+      }
+
+      return {
+        verified: true,
+        videoId: data.guid || videoId,
+        libraryId: configuredLibraryId,
+        status,
+        rawStatusCode,
+        title: data.title || "",
+        storageSize,
+        duration: data.length || 0,
+        views: data.views || 0,
+        httpStatus: 200,
+      };
+    }
+
+    // Unrecognized status code -> Inconclusive
+    return {
+      verified: false,
+      videoId,
+      libraryId: configuredLibraryId,
+      rawStatusCode,
+      storageSize,
+      error: `Bunny reported inconclusive video status code: ${rawStatusCode}.`,
+      code: "INCONCLUSIVE_STATUS",
+      httpStatus: 502,
+    };
+  } catch (err: any) {
+    return {
+      verified: false,
+      error: err.message || "Failed to communicate with Bunny Stream API.",
+      code: "BUNNY_API_FAILURE",
+      httpStatus: 502,
+    };
+  }
+}
+
+
 export interface ListBunnyVideosOptions {
   page?: number;
   itemsPerPage?: number;
