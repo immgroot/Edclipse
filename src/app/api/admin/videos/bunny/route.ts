@@ -7,6 +7,7 @@ import {
   getBunnyVideoStatus,
 } from "@/lib/bunny";
 import { requireStaffCapability40, requireStaffAnyCapability40 } from "@/lib/permissions/service-4-0";
+import { createAuditLog } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
@@ -49,8 +50,18 @@ export async function GET(req: NextRequest) {
  * Creates a video entry in Bunny Stream and returns presigned direct upload credentials.
  */
 export async function POST(req: NextRequest) {
-  const auth = await requireStaffCapability40("content.curriculum.video.sync_bunny");
+  const auth = await requireStaffCapability40("content.curriculum.video.upload");
   if (!auth.authorized) {
+    await createAuditLog({
+      action: "SECURITY_UNAUTHORIZED_ACCESS",
+      userId: auth.user?.id || null,
+      adminId: auth.user?.id || null,
+      metadata: {
+        endpoint: "POST /api/admin/videos/bunny",
+        attemptedAction: "INITIATE_VIDEO_UPLOAD",
+        reason: auth.error || "Missing content.curriculum.video.upload capability",
+      },
+    });
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
@@ -88,6 +99,17 @@ export async function POST(req: NextRequest) {
         { status: 500 }
       );
     }
+
+    await createAuditLog({
+      action: "BUNNY_VIDEO_UPLOAD_INITIATED",
+      userId: auth.user.id,
+      adminId: auth.user.id,
+      metadata: {
+        videoId,
+        libraryId: authResult.libraryId,
+        title,
+      },
+    });
 
     return NextResponse.json({
       success: true,

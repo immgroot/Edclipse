@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
 import { listBunnyVideos, getBunnyPublicConfig } from "@/lib/bunny";
+import { createAuditLog } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,16 @@ export async function GET(req: Request) {
   // 1. RBAC Guard: content.curriculum.video.browse
   const auth = await requireStaffCapability40("content.curriculum.video.browse");
   if (!auth.authorized) {
+    await createAuditLog({
+      action: "SECURITY_UNAUTHORIZED_ACCESS",
+      userId: auth.user?.id || null,
+      adminId: auth.user?.id || null,
+      metadata: {
+        endpoint: "GET /api/admin/videos/bunny/library",
+        attemptedAction: "BROWSE_BUNNY_LIBRARY",
+        reason: auth.error || "Missing content.curriculum.video.browse capability",
+      },
+    });
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 

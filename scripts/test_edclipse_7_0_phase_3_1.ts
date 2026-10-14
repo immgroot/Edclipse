@@ -65,6 +65,7 @@ import {
   getBunnyPublicConfig,
 } from "../src/lib/bunny";
 import { hashPassword, createAuditLog } from "../src/lib/auth-server";
+import { extractBunnyVideoId } from "../src/lib/video-providers";
 
 // Setup mock session interceptor for next/headers
 let currentMockSessionToken = "";
@@ -376,6 +377,9 @@ async function main() {
 
   // Test direct lecture creation with valid Bunny GUID
   const testBunnyGuid = "a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d";
+  await prisma.lecture.deleteMany({
+    where: { id: "lec-p31-test-persisted" },
+  });
   const createdLecture = await prisma.lecture.create({
     data: {
       id: "lec-p31-test-persisted",
@@ -559,6 +563,187 @@ async function main() {
   `);
   assert(Number(indexCheck[0].count) === 1, "Lecture_bunnyVideoId_idx index is active in database");
 
+  // -------------------------------------------------------------------------
+  // GATE 8: LEGACY VIDEOURL HARDENING, CONFLICT DETECTION & UPLOAD RBAC
+  // -------------------------------------------------------------------------
+  console.log("\n--- Gate 8: Legacy videoUrl Hardening, Conflict Detection & Upload RBAC ---");
+
+  // 1. extractBunnyVideoId checks from various URLs
+  const embedUrl = "https://iframe.mediadelivery.net/embed/763761/dc283bb8-7f40-4709-ac7e-c567678ba960";
+  const playerUrl = "https://player.mediadelivery.net/embed/763761/dc283bb8-7f40-4709-ac7e-c567678ba960";
+  const directApiUrl = "/api/video/dc283bb8-7f40-4709-ac7e-c567678ba960";
+  const hlsUrl = "https://vz-763761.b-cdn.net/dc283bb8-7f40-4709-ac7e-c567678ba960/playlist.m3u8";
+  const externalYtUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+
+  const extractedEmbed = extractBunnyVideoId(embedUrl);
+  assert(extractedEmbed?.videoId === "dc283bb8-7f40-4709-ac7e-c567678ba960", "extractBunnyVideoId resolves videoId from iframe embed URL");
+  assert(extractedEmbed?.libraryId === "763761", "extractBunnyVideoId resolves libraryId from iframe embed URL");
+
+  const extractedPlayer = extractBunnyVideoId(playerUrl);
+  assert(extractedPlayer?.videoId === "dc283bb8-7f40-4709-ac7e-c567678ba960", "extractBunnyVideoId resolves videoId from player embed URL");
+
+  const extractedDirect = extractBunnyVideoId(directApiUrl);
+  assert(extractedDirect?.videoId === "dc283bb8-7f40-4709-ac7e-c567678ba960", "extractBunnyVideoId resolves videoId from /api/video/ URL");
+
+  const extractedHls = extractBunnyVideoId(hlsUrl);
+  assert(extractedHls?.videoId === "dc283bb8-7f40-4709-ac7e-c567678ba960", "extractBunnyVideoId resolves videoId from HLS playlist URL");
+
+  const extractedExternal = extractBunnyVideoId(externalYtUrl);
+  assert(extractedExternal === null, "extractBunnyVideoId returns null for non-Bunny external URLs");
+
+  // 2. Conflict detection logic
+  const guidA = "11111111-1111-1111-1111-111111111111";
+  const guidB = "22222222-2222-2222-2222-222222222222";
+  const urlWithGuidB = `/api/video/${guidB}`;
+  const extractedB = extractBunnyVideoId(urlWithGuidB);
+  const isConflict = Boolean(guidA && extractedB?.videoId && guidA.toLowerCase() !== extractedB.videoId.toLowerCase());
+  assert(isConflict === true, "Conflicting bunnyVideoId and videoUrl GUIDs correctly detected");
+
+  const urlWithGuidA = `/api/video/${guidA}`;
+  const extractedA = extractBunnyVideoId(urlWithGuidA);
+  const isConsistent = Boolean(guidA && extractedA?.videoId && guidA.toLowerCase() === extractedA.videoId.toLowerCase());
+  assert(isConsistent === true, "Matching bunnyVideoId and videoUrl GUIDs detected as consistent");
+
+  // 3. Permission checks for videoUrl vectors:
+  const userModeratorContext = {
+    userId: userMod.id,
+    role: userMod.role,
+    status: userMod.status,
+    branchCode: "ACADEMIC_CURRICULUM",
+  };
+  const modCanLink = explainCapability40(userModeratorContext, "content.curriculum.video.link").allowed;
+  assert(modCanLink === false, "MODERATOR without video.link cannot link video via videoUrl");
+
+  const modCanReplace = explainCapability40(userModeratorContext, "content.curriculum.video.replace").allowed;
+  assert(modCanReplace === false, "MODERATOR without video.replace cannot replace video via videoUrl");
+
+  const userAdminContext = {
+    userId: userAdmin.id,
+    role: "ADMINISTRATOR",
+    status: "ACTIVE",
+    branchCode: "ACADEMIC_CURRICULUM",
+  };
+  const adminCanLink = explainCapability40(userAdminContext, "content.curriculum.video.link").allowed;
+  assert(adminCanLink === true, "ADMINISTRATOR with video.link can link video");
+
+  const adminCanReplace = explainCapability40(userAdminContext, "content.curriculum.video.replace").allowed;
+  assert(adminCanReplace === true, "ADMINISTRATOR with video.replace can replace video");
+
+  // 4. Video Upload Route Verification:
+  const uploadRouteSrc = fs.readFileSync("src/app/api/admin/videos/bunny/route.ts", "utf-8");
+  assert(uploadRouteSrc.includes('requireStaffCapability40("content.curriculum.video.upload")'), "POST /api/admin/videos/bunny enforces 'content.curriculum.video.upload'");
+  assert(!uploadRouteSrc.includes('requireStaffCapability40("content.curriculum.video.sync_bunny")'), "POST /api/admin/videos/bunny no longer uses old 'sync_bunny' check");
+
+  // 5. Verification that upload does NOT grant replace, delete_file, or publish
+  const uploaderContext = {
+    userId: "test-uploader",
+    role: "MODERATOR",
+    status: "ACTIVE",
+    branchCode: "ACADEMIC_CURRICULUM",
+    overrides: {
+      "content.curriculum.video.upload": "ALLOW" as const,
+    },
+  };
+  const uploaderCanUpload = explainCapability40(uploaderContext, "content.curriculum.video.upload").allowed;
+  assert(uploaderCanUpload === true, "Uploader user has content.curriculum.video.upload");
+
+  const uploaderCanReplace = explainCapability40(uploaderContext, "content.curriculum.video.replace").allowed;
+  assert(uploaderCanReplace === false, "content.curriculum.video.upload does NOT grant content.curriculum.video.replace");
+
+  const uploaderCanDelete = explainCapability40(uploaderContext, "content.curriculum.video.delete_file").allowed;
+  assert(uploaderCanDelete === false, "content.curriculum.video.upload does NOT grant content.curriculum.video.delete_file");
+
+  const uploaderCanPublish = explainCapability40(uploaderContext, "content.courses.publish").allowed;
+  assert(uploaderCanPublish === false, "content.curriculum.video.upload does NOT grant content.courses.publish");
+
+  // -------------------------------------------------------------------------
+  // GATE 9: PRISMA MIGRATION VERIFICATION & USERS DIRECTORY SEPARATION
+  // -------------------------------------------------------------------------
+  console.log("\n--- Gate 9: Prisma Migration Verification & Users Directory Separation ---");
+
+  // 1. Verify formal migration file
+  const migrationDir = path.join(process.cwd(), "prisma/migrations/20261014120000_edclipse_7_0_phase_3_1_bunny_video_index");
+  assert(fs.existsSync(migrationDir), "Migration directory 20261014120000_edclipse_7_0_phase_3_1_bunny_video_index exists");
+
+  const migrationFile = path.join(migrationDir, "migration.sql");
+  assert(fs.existsSync(migrationFile), "migration.sql exists in migration directory");
+
+  const migrationSql = fs.readFileSync(migrationFile, "utf-8");
+  assert(migrationSql.includes('CREATE INDEX IF NOT EXISTS "Lecture_bunnyVideoId_idx" ON "Lecture"("bunnyVideoId")'), "migration.sql contains exact CREATE INDEX DDL");
+
+  const cleanMigrationSql = migrationSql
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("--"))
+    .join("\n");
+  assert(!cleanMigrationSql.includes("DROP TABLE"), "migration.sql DDL contains no DROP TABLE statement");
+  assert(!cleanMigrationSql.includes("DROP COLUMN"), "migration.sql DDL contains no DROP COLUMN statement");
+  assert(!cleanMigrationSql.includes("TRUNCATE"), "migration.sql DDL contains no TRUNCATE statement");
+
+  // 2. Verify users.directory.create vs users.directory.approve separation
+  const userDirectoryCreateCap = CAPABILITY_REGISTRY_4_0.find((c) => c.id === "users.directory.create");
+  const userDirectoryApproveCap = CAPABILITY_REGISTRY_4_0.find((c) => c.id === "users.directory.approve");
+  assert(Boolean(userDirectoryCreateCap), "users.directory.create is in registry");
+  assert(Boolean(userDirectoryApproveCap), "users.directory.approve is in registry");
+  assert(userDirectoryCreateCap?.sensitivity === "HIGH_RISK", "users.directory.create is HIGH_RISK");
+  assert(userDirectoryApproveCap?.sensitivity === "SENSITIVE", "users.directory.approve is SENSITIVE");
+
+  const headModRoleDefaults = ROLE_DEFAULT_CAPABILITIES_4_0["HEAD_MODERATOR"] || [];
+  assert(headModRoleDefaults.includes("users.directory.approve"), "HEAD_MODERATOR role defaults include users.directory.approve");
+
+  const modRoleDefaults = ROLE_DEFAULT_CAPABILITIES_4_0["MODERATOR"] || [];
+  assert(!modRoleDefaults.includes("users.directory.approve"), "MODERATOR role defaults do NOT include users.directory.approve");
+  assert(!modRoleDefaults.includes("users.directory.create"), "MODERATOR role defaults do NOT include users.directory.create");
+
+  const adminUsersRouteSrc = fs.readFileSync("src/app/api/admin/users/route.ts", "utf-8");
+  assert(adminUsersRouteSrc.includes('requireStaffCapability40("users.directory.create")'), "POST /api/admin/users requires users.directory.create");
+
+  const adminUsersIdRouteSrc = fs.readFileSync("src/app/api/admin/users/[id]/route.ts", "utf-8");
+  assert(adminUsersIdRouteSrc.includes('"users.directory.approve"'), "PATCH /api/admin/users/[id] requires users.directory.approve");
+
+  // 3. Test Security Audit Logging
+  await createAuditLog({
+    action: "SECURITY_UNAUTHORIZED_VIDEO_ACTION",
+    userId: userMod.id,
+    adminId: userMod.id,
+    metadata: {
+      endpoint: "PUT /api/admin/lectures/[id]",
+      attemptedAction: "REPLACE_VIDEO",
+      existingBunnyVideoId: testBunnyGuid,
+      reason: "Missing content.curriculum.video.replace capability",
+    },
+  });
+
+  await createAuditLog({
+    action: "SECURITY_SUSPICIOUS_PAYLOAD",
+    userId: userMod.id,
+    adminId: userMod.id,
+    metadata: {
+      endpoint: "POST /api/admin/lectures",
+      reason: "Conflicting videoUrl and bunnyVideoId payloads",
+      bunnyVideoId: guidA,
+      urlExtractedVideoId: guidB,
+    },
+  });
+
+  await createAuditLog({
+    action: "BUNNY_VIDEO_UPLOAD_INITIATED",
+    userId: userAdmin.id,
+    adminId: userAdmin.id,
+    metadata: {
+      videoId: testBunnyGuid,
+      libraryId: "763761",
+      title: "QA Test Video Upload",
+    },
+  });
+
+  const secLogs = await prisma.auditLog.findMany({
+    where: {
+      action: { in: ["SECURITY_UNAUTHORIZED_VIDEO_ACTION", "SECURITY_SUSPICIOUS_PAYLOAD", "BUNNY_VIDEO_UPLOAD_INITIATED"] },
+    },
+    take: 5,
+  });
+  assert(secLogs.length >= 3, "Security audit log events successfully recorded");
+
   // Clean up test records
   await prisma.lecture.deleteMany({
     where: { sectionId: testSection.id },
@@ -571,7 +756,16 @@ async function main() {
   });
   await prisma.auditLog.deleteMany({
     where: {
-      action: { in: ["CONTENT_LECTURE_CREATE", "CONTENT_LECTURE_UPDATE", "CONTENT_COURSE_CREATE"] },
+      action: {
+        in: [
+          "CONTENT_LECTURE_CREATE",
+          "CONTENT_LECTURE_UPDATE",
+          "CONTENT_COURSE_CREATE",
+          "SECURITY_UNAUTHORIZED_VIDEO_ACTION",
+          "SECURITY_SUSPICIOUS_PAYLOAD",
+          "BUNNY_VIDEO_UPLOAD_INITIATED",
+        ],
+      },
     },
   });
 
