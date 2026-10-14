@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { slugify } from "@/lib/utils";
 import { requireStaffCapability40, requireStaffAnyCapability40, hasStaffCapability40 } from "@/lib/permissions/service-4-0";
+import { createAuditLog } from "@/lib/auth-server";
 
 export async function GET(
   req: Request,
@@ -189,6 +190,19 @@ export async function PUT(
       },
     });
 
+    await createAuditLog({
+      action: "CONTENT_COURSE_UPDATE",
+      userId: auth.user.id,
+      adminId: auth.user.id,
+      courseId: updated.id,
+      metadata: {
+        courseId: updated.id,
+        title: updated.title,
+        slug: updated.slug,
+        status: updated.status,
+      },
+    });
+
     return NextResponse.json({ success: true, course: updated });
   } catch (error) {
     console.error("Admin course update error:", error);
@@ -216,6 +230,18 @@ export async function DELETE(
     // Cascade delete course (Prisma relations have onDelete: Cascade)
     await prisma.course.delete({
       where: { id },
+    });
+
+    await createAuditLog({
+      action: "CONTENT_COURSE_DELETE",
+      userId: auth.user.id,
+      adminId: auth.user.id,
+      courseId: id,
+      metadata: {
+        courseId: id,
+        title: existing.title,
+        slug: existing.slug,
+      },
     });
 
     return NextResponse.json({ success: true, message: "Course deleted successfully" });

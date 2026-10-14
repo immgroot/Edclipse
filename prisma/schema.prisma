@@ -228,6 +228,7 @@ model Lecture {
   attachments   Attachment[]
 
   @@index([sectionId, status, sortOrder])
+  @@index([bunnyVideoId])
 }
 
 model Progress {

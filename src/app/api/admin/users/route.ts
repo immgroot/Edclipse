@@ -215,7 +215,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireStaffCapability40("users.directory.approve");
+  const auth = await requireStaffCapability40("users.directory.create");
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

@@ -142,8 +142,8 @@ export async function resolveSecurePlaybackAuth(
 
   if (!isStaffPreview) {
     // Check specific staff capabilities
-    const canViewCourses = await hasStaffCapability40(user.id, "courses.view");
-    const canManageCurriculum = await hasStaffCapability40(user.id, "courses.lecture.manage");
+    const canViewCourses = await hasStaffCapability40(user.id, "content.courses.view");
+    const canManageCurriculum = await hasStaffCapability40(user.id, "content.curriculum.lectures.edit");
     if (canViewCourses || canManageCurriculum) {
       isStaffPreview = true;
     }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
+import { createAuditLog } from "@/lib/auth-server";
 
 export async function PUT(
   req: Request,
@@ -32,6 +33,19 @@ export async function PUT(
       },
     });
 
+    await createAuditLog({
+      action: "CONTENT_SECTION_UPDATE",
+      userId: auth.user.id,
+      adminId: auth.user.id,
+      courseId: existing.courseId,
+      metadata: {
+        sectionId: updated.id,
+        courseId: updated.courseId,
+        title: updated.title,
+        status: updated.status,
+      },
+    });
+
     return NextResponse.json({ success: true, section: updated });
   } catch (error) {
     console.error("Section update error:", error);
@@ -58,6 +72,18 @@ export async function DELETE(
 
     await prisma.section.delete({
       where: { id },
+    });
+
+    await createAuditLog({
+      action: "CONTENT_SECTION_DELETE",
+      userId: auth.user.id,
+      adminId: auth.user.id,
+      courseId: existing.courseId,
+      metadata: {
+        sectionId: id,
+        courseId: existing.courseId,
+        title: existing.title,
+      },
     });
 
     return NextResponse.json({ success: true, message: "Section deleted successfully" });

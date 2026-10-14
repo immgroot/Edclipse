@@ -235,6 +235,163 @@ export async function getBunnyVideoStatus(videoId: string): Promise<{
   }
 }
 
+export interface ListBunnyVideosOptions {
+  page?: number;
+  itemsPerPage?: number;
+  search?: string;
+  collection?: string;
+  orderBy?: string;
+}
+
+export interface BunnyVideoItem {
+  id: string; // guid
+  title: string;
+  dateUploaded: string;
+  views: number;
+  length: number; // duration in seconds
+  status: VideoProcessingStatus;
+  rawStatusCode: number;
+  thumbnailUrl: string;
+  previewAnimationUrl?: string;
+  availableResolutions: string[];
+  width: number;
+  height: number;
+  storageSize: number;
+  hasMP4Fallback: boolean;
+  collectionId?: string | null;
+}
+
+export interface ListBunnyVideosResult {
+  success: boolean;
+  totalItems: number;
+  currentPage: number;
+  itemsPerPage: number;
+  items: BunnyVideoItem[];
+  error?: string;
+}
+
+/**
+ * Lists video assets from Bunny Stream Video Library.
+ * Endpoint: GET https://video.bunnycdn.com/library/{libraryId}/videos
+ * Supports search, pagination, collection filtering, and ordering.
+ */
+export async function listBunnyVideos(
+  options: ListBunnyVideosOptions = {}
+): Promise<ListBunnyVideosResult> {
+  const page = Math.max(1, options.page || 1);
+  const itemsPerPage = Math.min(100, Math.max(1, options.itemsPerPage || 20));
+
+  if (!isBunnyConfigured()) {
+    return {
+      success: false,
+      totalItems: 0,
+      currentPage: page,
+      itemsPerPage,
+      items: [],
+      error: "Bunny Stream is not configured on this server.",
+    };
+  }
+
+  const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID!.trim();
+  const apiKey = process.env.BUNNY_STREAM_API_KEY!.trim();
+  const cdnHostname = process.env.BUNNY_STREAM_CDN_HOSTNAME?.trim() || `vz-${libraryId}.b-cdn.net`;
+  const host = cdnHostname.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+
+  const queryParams = new URLSearchParams({
+    page: String(page),
+    itemsPerPage: String(itemsPerPage),
+  });
+
+  if (options.search?.trim()) {
+    queryParams.set("search", options.search.trim());
+  }
+  if (options.collection?.trim()) {
+    queryParams.set("collection", options.collection.trim());
+  }
+  if (options.orderBy?.trim()) {
+    queryParams.set("orderBy", options.orderBy.trim());
+  }
+
+  try {
+    const res = await fetch(
+      `https://video.bunnycdn.com/library/${libraryId}/videos?${queryParams.toString()}`,
+      {
+        method: "GET",
+        headers: {
+          AccessKey: apiKey,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+      }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text();
+      return {
+        success: false,
+        totalItems: 0,
+        currentPage: page,
+        itemsPerPage,
+        items: [],
+        error: `Bunny Stream API error (${res.status}): ${errText}`,
+      };
+    }
+
+    const data = await res.json();
+    const rawItems = Array.isArray(data.items) ? data.items : [];
+    const totalItems = typeof data.totalItems === "number" ? data.totalItems : rawItems.length;
+
+    const items: BunnyVideoItem[] = rawItems.map((v: any) => {
+      const guid = v.guid || "";
+      const rawStatusCode = Number(v.status) || 0;
+      let status: VideoProcessingStatus = "PROCESSING";
+      if (rawStatusCode === 0) status = "UPLOADING";
+      else if (rawStatusCode === 1 || rawStatusCode === 2 || rawStatusCode === 3 || rawStatusCode === 7 || rawStatusCode === 8) status = "PROCESSING";
+      else if (rawStatusCode === 4) status = "READY";
+      else if (rawStatusCode === 5 || rawStatusCode === 6) status = "FAILED";
+
+      const availableResolutions = typeof v.availableResolutions === "string"
+        ? v.availableResolutions.split(",").map((s: string) => s.trim()).filter(Boolean)
+        : [];
+
+      return {
+        id: guid,
+        title: v.title || "Untitled Video",
+        dateUploaded: v.dateUploaded || new Date().toISOString(),
+        views: typeof v.views === "number" ? v.views : 0,
+        length: typeof v.length === "number" ? v.length : 0,
+        status,
+        rawStatusCode,
+        thumbnailUrl: guid ? `https://${host}/${guid}/thumbnail.jpg` : "",
+        previewAnimationUrl: guid ? `https://${host}/${guid}/preview.webp` : undefined,
+        availableResolutions,
+        width: typeof v.width === "number" ? v.width : 0,
+        height: typeof v.height === "number" ? v.height : 0,
+        storageSize: typeof v.storageSize === "number" ? v.storageSize : 0,
+        hasMP4Fallback: Boolean(v.hasMP4Fallback),
+        collectionId: v.collectionId || null,
+      };
+    });
+
+    return {
+      success: true,
+      totalItems,
+      currentPage: typeof data.currentPage === "number" ? data.currentPage : page,
+      itemsPerPage,
+      items,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      totalItems: 0,
+      currentPage: page,
+      itemsPerPage,
+      items: [],
+      error: err.message || "Failed to communicate with Bunny Stream API",
+    };
+  }
+}
+
 /**
  * Constructs Bunny Stream iframe embed URL.
  * Standard format: https://iframe.mediadelivery.net/embed/{libraryId}/{videoId}

@@ -98,10 +98,10 @@ export async function GET(
             { status: 403 }
           );
         }
-        const hasCap = await hasStaffCapability40(user.id, "commerce.payments.detail.view");
+        const hasCap = await hasStaffCapability40(user.id, "commerce.payments.view");
         if (!hasCap) {
           return NextResponse.json(
-            { error: "Forbidden: Missing required capability commerce.payments.detail.view" },
+            { error: "Forbidden: Missing required capability commerce.payments.view" },
             { status: 403 }
           );
         }
@@ -150,10 +150,10 @@ export async function GET(
           { status: 403 }
         );
       }
-      const hasCap = await hasStaffCapability40(user.id, "commerce.payments.detail.view");
+      const hasCap = await hasStaffCapability40(user.id, "commerce.payments.view");
       if (!hasCap) {
         return NextResponse.json(
-          { error: "Forbidden: Missing required capability commerce.payments.detail.view" },
+          { error: "Forbidden: Missing required capability commerce.payments.view" },
           { status: 403 }
         );
       }

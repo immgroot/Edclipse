@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
+import { createAuditLog } from "@/lib/auth-server";
 
 export async function POST(req: Request) {
   const auth = await requireStaffCapability40("content.curriculum.sections.create");
@@ -33,6 +34,19 @@ export async function POST(req: Request) {
       },
       include: {
         lectures: true,
+      },
+    });
+
+    await createAuditLog({
+      action: "CONTENT_SECTION_CREATE",
+      userId: auth.user.id,
+      adminId: auth.user.id,
+      courseId: section.courseId,
+      metadata: {
+        sectionId: section.id,
+        courseId: section.courseId,
+        title: section.title,
+        status: section.status,
       },
     });
 

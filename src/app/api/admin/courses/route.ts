@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { slugify } from "@/lib/utils";
 import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
+import { createAuditLog } from "@/lib/auth-server";
 
 export async function GET() {
   const auth = await requireStaffCapability40("content.courses.view");
@@ -136,6 +137,19 @@ export async function POST(req: Request) {
         pricePKRMinor: pricePKRMinor !== null && pricePKRMinor !== undefined && Number(pricePKRMinor) > 0 ? Math.round(Number(pricePKRMinor)) : null,
         priceINRMinor: priceINRMinor !== null && priceINRMinor !== undefined && Number(priceINRMinor) > 0 ? Math.round(Number(priceINRMinor)) : null,
         accessDurationDays: finalAccessDurationDays,
+      },
+    });
+
+    await createAuditLog({
+      action: "CONTENT_COURSE_CREATE",
+      userId: auth.user.id,
+      adminId: auth.user.id,
+      courseId: course.id,
+      metadata: {
+        courseId: course.id,
+        title: course.title,
+        slug: course.slug,
+        status: course.status,
       },
     });
 

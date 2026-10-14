@@ -84,7 +84,7 @@ export async function GET(req: Request) {
 
       // Field-Level Privacy Redaction:
       // Only Super Admin or authorized manager can see IP addresses
-      const canViewSensitiveSecurity = isTruePlatformOwner(auth.user) || (await hasStaffCapability40(auth.user.id, "staff.security.view")) || (await hasStaffCapability40(auth.user.id, "audit.logs.ip_view"));
+      const canViewSensitiveSecurity = isTruePlatformOwner(auth.user) || (await hasStaffCapability40(auth.user.id, "staff.security.view")) || (await hasStaffCapability40(auth.user.id, "security.audit.data.technical"));
 
       const sanitizedSessions = targetUser.sessions.map((s) => ({
         id: s.id,

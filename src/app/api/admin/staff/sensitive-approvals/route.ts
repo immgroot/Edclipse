@@ -123,7 +123,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "You lack the base wallet adjust authority to request this action." }, { status: 403 });
       }
     } else if (actionType === "PAYMENT_REFUND") {
-      const hasCap = await hasStaffCapability40(user.id, "commerce.refunds.issue");
+      const hasCap = await hasStaffCapability40(user.id, "users.detail.financial.refund_trigger");
       if (!hasCap && user.role !== "SUPER_ADMIN") {
         return NextResponse.json({ error: "You lack the base payment refund authority to request this action." }, { status: 403 });
       }
@@ -138,7 +138,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "You lack the base staff role manage authority to request this action." }, { status: 403 });
       }
       if (sanitizedPayload.newBranchCode) {
-        const hasBranchCap = await hasStaffCapability40(user.id, "staff.branches.transfer");
+        const hasBranchCap = await hasStaffCapability40(user.id, "staff.branch.manage");
         if (!hasBranchCap && user.role !== "SUPER_ADMIN") {
           return NextResponse.json({
             error: "You lack the branch transfer authority required to include a branch change in this elevation request.",
@@ -411,7 +411,7 @@ export async function PATCH(req: Request) {
 
         // If newBranchCode is specified, approver must also have branch transfer authority
         if (newBranchCode) {
-          const approverHasBranchCap = await hasStaffCapability40(auth.user.id, "staff.branches.transfer");
+          const approverHasBranchCap = await hasStaffCapability40(auth.user.id, "staff.branch.manage");
           if (!approverHasBranchCap && auth.user.role !== "SUPER_ADMIN") {
             throw new Error("Approver lacks the branch transfer authority required to approve a branch boundary change.");
           }
