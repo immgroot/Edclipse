@@ -745,7 +745,10 @@ export const CAPABILITY_REGISTRY_4_0: CapabilityDefinition[] = [
     presentationPolicy: "LOCKED",
     dependencies: ["content.curriculum.view"],
     routes: ["/admin/content"],
-    apiEndpoints: ["GET /api/admin/videos/bunny/library"],
+    apiEndpoints: [
+      "GET /api/admin/videos/bunny/library",
+      "GET /api/admin/videos/bunny/preview",
+    ],
     auditLabel: "Browse Bunny Video Library",
   },
   {

@@ -27,6 +27,12 @@ import {
   Check,
   RefreshCw,
   Lock,
+  Film,
+  Play,
+  Unlink,
+  Link2,
+  Eye,
+  AlertTriangle,
 } from "lucide-react";
 import { DragDropList, DragHandle } from "@/components/admin/DragDropList";
 import { Modal } from "@/components/ui/Modal";
@@ -34,8 +40,10 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { useAdminPermissions } from "@/components/admin/AdminPermissionsContext";
 import { VideoProvider } from "@/lib/types";
-import { formatDuration, formatTime, parseTimeToSeconds } from "@/lib/utils";
+import { formatDuration, formatTime, parseTimeToSeconds, cn } from "@/lib/utils";
 import { uploadToBunnyTus } from "@/lib/bunny-tus-client";
+import { BunnyVideoPickerModal, BunnyVideoItem } from "@/components/admin/BunnyVideoPickerModal";
+import { extractBunnyVideoId } from "@/lib/video-providers";
 
 export interface AttachmentItem {
   id: string;
@@ -54,6 +62,8 @@ interface LectureData {
   description?: string | null;
   videoProvider: VideoProvider;
   videoUrl: string;
+  bunnyVideoId?: string | null;
+  bunnyLibraryId?: string | null;
   duration: number;
   thumbnailUrl?: string | null;
   sortOrder: number;
@@ -95,6 +105,12 @@ export default function AdminContentPage() {
   const canDeleteAttachment = hasPermission("content.curriculum.attachments.delete");
   const canManageResources = canUploadAttachment || canDeleteAttachment;
 
+  // Bunny Stream Video Capabilities (RBAC 4.0)
+  const canBrowseBunny = hasPermission("content.curriculum.video.browse");
+  const canLinkBunny = hasPermission("content.curriculum.video.link");
+  const canReplaceBunny = hasPermission("content.curriculum.video.replace");
+  const canUploadBunny = hasPermission("content.curriculum.video.upload");
+
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const [sections, setSections] = useState<SectionData[]>([]);
@@ -119,6 +135,8 @@ export default function AdminContentPage() {
   const [lectureDescription, setLectureDescription] = useState("");
   const [lectureProvider, setLectureProvider] = useState<VideoProvider>("bunny");
   const [lectureUrl, setLectureUrl] = useState("");
+  const [lectureBunnyVideoId, setLectureBunnyVideoId] = useState<string | null>(null);
+  const [lectureBunnyLibraryId, setLectureBunnyLibraryId] = useState<string | null>(null);
   const [lectureDurationStr, setLectureDurationStr] = useState("");
   const [lectureThumbnailUrl, setLectureThumbnailUrl] = useState("");
   const [lectureStatus, setLectureStatus] = useState<"DRAFT" | "PUBLISHED">("PUBLISHED");
@@ -126,11 +144,20 @@ export default function AdminContentPage() {
 
   // Bunny Stream states
   const [isBunnyConfigured, setIsBunnyConfigured] = useState(false);
+  const [configuredBunnyLibraryId, setConfiguredBunnyLibraryId] = useState<string | null>(null);
+  const [isBunnyPickerOpen, setIsBunnyPickerOpen] = useState(false);
   const [bunnyUploadProgress, setBunnyUploadProgress] = useState<number | null>(null);
   const [bunnyUploadState, setBunnyUploadState] = useState<
     "idle" | "uploading_tus" | "fallback_uploading" | "transfer_complete" | "processing" | "ready" | "failed"
   >("idle");
   const [bunnyFallbackReason, setBunnyFallbackReason] = useState<string | null>(null);
+
+  // Staff Video Preview Modal State
+  const [staffPreviewModalOpen, setStaffPreviewModalOpen] = useState(false);
+  const [staffPreviewEmbedUrl, setStaffPreviewEmbedUrl] = useState<string | null>(null);
+  const [staffPreviewTitle, setStaffPreviewTitle] = useState("");
+  const [isStaffPreviewLoading, setIsStaffPreviewLoading] = useState(false);
+  const [staffPreviewError, setStaffPreviewError] = useState<string | null>(null);
 
   // Manage Attachments Modal State
   const [attachmentLecture, setAttachmentLecture] = useState<LectureData | null>(null);
@@ -181,6 +208,9 @@ export default function AdminContentPage() {
         if (res.ok) {
           const data = await res.json();
           setIsBunnyConfigured(Boolean(data.isConfigured));
+          if (data.libraryId) {
+            setConfiguredBunnyLibraryId(data.libraryId);
+          }
         }
       } catch {
         setIsBunnyConfigured(false);
@@ -454,6 +484,8 @@ export default function AdminContentPage() {
     setLectureDescription("");
     setLectureProvider("bunny");
     setLectureUrl("");
+    setLectureBunnyVideoId(null);
+    setLectureBunnyLibraryId(null);
     setLectureDurationStr("");
     setLectureThumbnailUrl("");
     setLectureStatus("PUBLISHED");
@@ -471,11 +503,19 @@ export default function AdminContentPage() {
     setLectureDescription(lecture.description || "");
     setLectureProvider(lecture.videoProvider);
     setLectureUrl(lecture.videoUrl);
+
+    // Resolve Bunny video GUID from database field or legacy videoUrl
+    const extracted = extractBunnyVideoId(lecture.bunnyVideoId || lecture.videoUrl);
+    const initialGuid = lecture.bunnyVideoId || extracted?.videoId || null;
+    const initialLibId = lecture.bunnyLibraryId || extracted?.libraryId || configuredBunnyLibraryId || null;
+    setLectureBunnyVideoId(initialGuid);
+    setLectureBunnyLibraryId(initialLibId);
+
     setLectureDurationStr(formatTime(lecture.duration));
     setLectureThumbnailUrl(lecture.thumbnailUrl || "");
     setLectureStatus(lecture.status);
     setBunnyUploadProgress(null);
-    setBunnyUploadState(lecture.videoUrl ? "ready" : "idle");
+    setBunnyUploadState(lecture.videoUrl || initialGuid ? "ready" : "idle");
     setIsLectureModalOpen(true);
   };
 
@@ -490,6 +530,8 @@ export default function AdminContentPage() {
           description: lecture.description,
           videoProvider: lecture.videoProvider,
           videoUrl: lecture.videoUrl,
+          bunnyVideoId: lecture.bunnyVideoId || undefined,
+          bunnyLibraryId: lecture.bunnyLibraryId || undefined,
           duration: lecture.duration,
           thumbnailUrl: lecture.thumbnailUrl,
           status: "DRAFT",
@@ -510,9 +552,76 @@ export default function AdminContentPage() {
     }
   };
 
+  // Video Selection from Bunny Library Picker
+  const handleSelectBunnyVideo = (video: BunnyVideoItem) => {
+    setLectureBunnyVideoId(video.id);
+    setLectureBunnyLibraryId(configuredBunnyLibraryId || null);
+    setLectureUrl(`/api/video/${video.id}`);
+    setLectureProvider("bunny");
+    setBunnyUploadState("ready");
+
+    // Auto-fill duration if available
+    if (video.length > 0) {
+      setLectureDurationStr(formatTime(video.length));
+    }
+
+    // Auto-fill title ONLY if currently empty (clean video filename extension)
+    const cleanTitle = (video.title || "").replace(/\.(mp4|mov|avi|mkv|webm)$/i, "").trim();
+    if (!lectureTitle.trim() && cleanTitle) {
+      setLectureTitle(cleanTitle);
+    }
+
+    // Auto-fill thumbnail ONLY if currently empty
+    if (!lectureThumbnailUrl.trim() && video.thumbnailUrl) {
+      setLectureThumbnailUrl(video.thumbnailUrl);
+    }
+
+    success("Video selected and attached to lecture.");
+  };
+
+  // Unlink Attached Bunny Video
+  const handleUnlinkBunnyVideo = () => {
+    if (!canReplaceBunny) {
+      error("Access denied. You lack permission: content.curriculum.video.replace to unlink video assets.");
+      return;
+    }
+    setLectureBunnyVideoId(null);
+    setLectureBunnyLibraryId(null);
+    setLectureUrl("");
+    setBunnyUploadState("idle");
+    success("Video unlinked from lecture.");
+  };
+
+  // Staff Video Preview Generator
+  const handleOpenStaffPreview = async (videoId: string, title?: string) => {
+    if (!canBrowseBunny) {
+      error("Access denied. You lack permission: content.curriculum.video.browse to preview video assets.");
+      return;
+    }
+    setStaffPreviewTitle(title || lectureTitle || "Lecture Video Preview");
+    setStaffPreviewEmbedUrl(null);
+    setStaffPreviewError(null);
+    setIsStaffPreviewLoading(true);
+    setStaffPreviewModalOpen(true);
+
+    try {
+      const res = await fetch(`/api/admin/videos/bunny/preview?videoId=${encodeURIComponent(videoId)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to generate staff preview token.");
+      }
+      setStaffPreviewEmbedUrl(data.embedUrl);
+    } catch (err: any) {
+      console.error("Staff preview error:", err);
+      setStaffPreviewError(err.message || "Unable to load preview player.");
+    } finally {
+      setIsStaffPreviewLoading(false);
+    }
+  };
+
   const handleSaveLecture = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!lectureTitle.trim() || !lectureUrl.trim()) return;
+    if (!lectureTitle.trim() || (!lectureUrl.trim() && !lectureBunnyVideoId)) return;
 
     try {
       setIsSavingLecture(true);
@@ -522,6 +631,8 @@ export default function AdminContentPage() {
         : "/api/admin/lectures";
       const method = editingLecture ? "PUT" : "POST";
 
+      const finalVideoUrl = lectureUrl.trim() || (lectureBunnyVideoId ? `/api/video/${lectureBunnyVideoId}` : "");
+
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
@@ -530,7 +641,9 @@ export default function AdminContentPage() {
           title: lectureTitle.trim(),
           description: lectureDescription.trim() || null,
           videoProvider: lectureProvider,
-          videoUrl: lectureUrl.trim(),
+          videoUrl: finalVideoUrl,
+          bunnyVideoId: lectureBunnyVideoId || undefined,
+          bunnyLibraryId: lectureBunnyLibraryId || undefined,
           duration: durationSeconds,
           thumbnailUrl: lectureThumbnailUrl.trim() || null,
           status: lectureStatus,
@@ -1285,10 +1398,121 @@ export default function AdminContentPage() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <label className="block text-xs font-semibold text-zinc-300 uppercase">
-                    Upload Video to Bunny Stream
-                  </label>
+                  {/* Attached Video Card if video is attached */}
+                  {lectureBunnyVideoId ? (
+                    <div className="p-4 rounded-xl bg-zinc-950 border border-emerald-500/40 space-y-3 shadow-sm">
+                      <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                          <span className="font-semibold text-emerald-300 uppercase tracking-wide text-[11px]">
+                            Bunny Video Attached
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-mono text-zinc-400 bg-zinc-900 px-2 py-0.5 rounded border border-zinc-800">
+                          GUID: {lectureBunnyVideoId}
+                        </span>
+                      </div>
 
+                      <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between pt-1">
+                        <div className="flex items-center gap-3">
+                          {lectureThumbnailUrl ? (
+                            <img
+                              src={lectureThumbnailUrl}
+                              alt="Thumbnail"
+                              className="w-20 h-12 object-cover rounded-lg border border-zinc-800 bg-zinc-900 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-20 h-12 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-600 shrink-0">
+                              <Film className="w-5 h-5" />
+                            </div>
+                          )}
+                          <div className="space-y-0.5">
+                            <p className="text-xs font-semibold text-zinc-100 line-clamp-1">
+                              {lectureTitle || "Attached Video Asset"}
+                            </p>
+                            <p className="text-[10px] text-zinc-400 font-mono">
+                              /api/video/{lectureBunnyVideoId}
+                              {lectureDurationStr && ` • ${lectureDurationStr}`}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                          {/* Preview Video Action */}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenStaffPreview(lectureBunnyVideoId)}
+                            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-semibold flex items-center gap-1.5 border border-zinc-800 transition-colors"
+                            title="Preview attached video"
+                          >
+                            <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                            <span>Preview</span>
+                          </button>
+
+                          {/* Replace Video Action */}
+                          <button
+                            type="button"
+                            disabled={!canReplaceBunny}
+                            onClick={() => setIsBunnyPickerOpen(true)}
+                            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-200 text-xs font-semibold flex items-center gap-1.5 border border-zinc-800 transition-colors"
+                            title={
+                              canReplaceBunny
+                                ? "Replace with another library video"
+                                : "Permission required: content.curriculum.video.replace"
+                            }
+                          >
+                            <RefreshCw className="w-3.5 h-3.5 text-zinc-400" />
+                            <span>Replace</span>
+                          </button>
+
+                          {/* Unlink Video Action */}
+                          <button
+                            type="button"
+                            disabled={!canReplaceBunny}
+                            onClick={handleUnlinkBunnyVideo}
+                            className="px-2.5 py-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/60 disabled:opacity-40 disabled:cursor-not-allowed text-rose-300 text-xs font-semibold flex items-center gap-1.5 border border-rose-800/40 transition-colors"
+                            title={
+                              canReplaceBunny
+                                ? "Unlink video from this lecture"
+                                : "Permission required: content.curriculum.video.replace"
+                            }
+                          >
+                            <Unlink className="w-3.5 h-3.5" />
+                            <span>Unlink</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    /* Primary Action when NO video attached: Browse Library */
+                    <div className="flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-amber-500/10 via-zinc-900 to-zinc-900 border border-amber-500/30">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-100">
+                          <Film className="w-4 h-4 text-amber-400" />
+                          <span>Bunny Stream Video Library</span>
+                        </div>
+                        <p className="text-[11px] text-zinc-400">
+                          Browse videos in your Bunny Stream library, preview, and attach with one click.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!canBrowseBunny}
+                        onClick={() => setIsBunnyPickerOpen(true)}
+                        className="px-4 py-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-950 font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5 shrink-0 shadow-sm"
+                        title={
+                          canBrowseBunny
+                            ? "Browse Bunny Stream library"
+                            : "Permission required: content.curriculum.video.browse"
+                        }
+                      >
+                        <Film className="w-3.5 h-3.5" />
+                        <span>Browse Library</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Upload Dropzone (shown when upload state is active or when user needs direct upload) */}
                   {bunnyUploadState === "uploading_tus" ? (
                     <div className="p-4 rounded-xl bg-zinc-950 border border-violet-500/40 space-y-3 text-center">
                       <div className="flex items-center justify-between text-xs font-medium text-zinc-300">
@@ -1337,57 +1561,95 @@ export default function AdminContentPage() {
                       <Clock className="w-4 h-4" />
                       <span>Bunny Stream is transcoding and optimizing video into HLS/DASH...</span>
                     </div>
-                  ) : (
-                    <div
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-                          handleBunnyFileUpload(e.dataTransfer.files[0]);
-                        }
-                      }}
-                      className="p-6 border-2 border-dashed border-zinc-700 hover:border-violet-500/80 rounded-xl bg-zinc-950/60 text-center space-y-2 transition-colors cursor-pointer"
-                      onClick={() => {
-                        const fileInput = document.getElementById("bunny-file-input") as HTMLInputElement;
-                        if (fileInput) fileInput.click();
-                      }}
-                    >
-                      <Upload className="w-8 h-8 text-zinc-500 mx-auto" />
-                      <p className="text-xs font-medium text-zinc-200">
-                        Drop video here or click to choose
-                      </p>
-                      <p className="text-[10px] text-zinc-500 font-mono">
-                        Direct client-to-Bunny upload (preserves server bandwidth)
-                      </p>
-                      <input
-                        id="bunny-file-input"
-                        type="file"
-                        accept="video/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          if (e.target.files && e.target.files[0]) {
-                            handleBunnyFileUpload(e.target.files[0]);
+                  ) : !lectureBunnyVideoId ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-xs font-semibold text-zinc-300 uppercase">
+                        <span>Or Upload New Video File</span>
+                        {!canUploadBunny && (
+                          <span className="text-[10px] text-rose-400 font-normal lowercase">
+                            (upload capability restricted)
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (!canUploadBunny) {
+                            error("Access denied. You lack permission: content.curriculum.video.upload.");
+                            return;
+                          }
+                          if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                            handleBunnyFileUpload(e.dataTransfer.files[0]);
                           }
                         }}
+                        className={cn(
+                          "p-5 border-2 border-dashed rounded-xl bg-zinc-950/60 text-center space-y-2 transition-colors",
+                          canUploadBunny
+                            ? "border-zinc-700 hover:border-violet-500/80 cursor-pointer"
+                            : "border-zinc-800 opacity-60 cursor-not-allowed"
+                        )}
+                        onClick={() => {
+                          if (!canUploadBunny) {
+                            error("Access denied. You lack permission: content.curriculum.video.upload.");
+                            return;
+                          }
+                          const fileInput = document.getElementById("bunny-file-input") as HTMLInputElement;
+                          if (fileInput) fileInput.click();
+                        }}
+                      >
+                        <Upload className="w-6 h-6 text-zinc-500 mx-auto" />
+                        <p className="text-xs font-medium text-zinc-200">
+                          Drop video here or click to choose
+                        </p>
+                        <p className="text-[10px] text-zinc-500 font-mono">
+                          Direct client-to-Bunny upload (preserves server bandwidth)
+                        </p>
+                        <input
+                          id="bunny-file-input"
+                          type="file"
+                          accept="video/*"
+                          disabled={!canUploadBunny}
+                          className="hidden"
+                          onChange={(e) => {
+                            if (e.target.files && e.target.files[0]) {
+                              handleBunnyFileUpload(e.target.files[0]);
+                            }
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* Manual Video URL or GUID (Advanced/Fallback input) */}
+                  <details className="group pt-1">
+                    <summary className="text-[11px] text-zinc-500 hover:text-zinc-300 cursor-pointer select-none font-mono flex items-center gap-1">
+                      <span>Advanced: Manual Video URL or GUID</span>
+                    </summary>
+                    <div className="pt-2">
+                      <input
+                        type="text"
+                        value={lectureUrl}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setLectureUrl(val);
+                          const extracted = extractBunnyVideoId(val);
+                          if (extracted?.videoId) {
+                            setLectureBunnyVideoId(extracted.videoId);
+                            if (extracted.libraryId) {
+                              setLectureBunnyLibraryId(extracted.libraryId);
+                            }
+                          } else if (!val.trim()) {
+                            setLectureBunnyVideoId(null);
+                          }
+                        }}
+                        placeholder="https://player.mediadelivery.net/embed/123456/abcdef-guid or GUID"
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
                       />
                     </div>
-                  )}
+                  </details>
                 </div>
               )}
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-300 uppercase mb-1">
-                  Bunny Stream Video URL or GUID *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={lectureUrl}
-                  onChange={(e) => setLectureUrl(e.target.value)}
-                  placeholder="https://player.mediadelivery.net/embed/123456/abcdef-guid or GUID"
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 transition-colors"
-                />
-              </div>
             </div>
           ) : (
             <div>
@@ -1774,6 +2036,63 @@ export default function AdminContentPage() {
         confirmLabel="Delete Lecture"
         isLoading={isDeleting}
       />
+
+      {/* Bunny Stream Video Picker Modal */}
+      <BunnyVideoPickerModal
+        isOpen={isBunnyPickerOpen}
+        onClose={() => setIsBunnyPickerOpen(false)}
+        onSelectVideo={handleSelectBunnyVideo}
+        currentVideoId={lectureBunnyVideoId}
+        canLink={canLinkBunny}
+        canReplace={canReplaceBunny}
+      />
+
+      {/* Staff Video Preview Modal */}
+      {staffPreviewModalOpen && (
+        <Modal
+          isOpen={staffPreviewModalOpen}
+          onClose={() => setStaffPreviewModalOpen(false)}
+          title={`Staff Preview: ${staffPreviewTitle}`}
+          description="Secure signed embed player (session expires in 5 minutes)"
+          maxWidth="max-w-4xl"
+        >
+          <div className="space-y-4">
+            <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-zinc-800 flex items-center justify-center">
+              {isStaffPreviewLoading ? (
+                <div className="flex flex-col items-center gap-2 text-zinc-400">
+                  <RefreshCw className="w-6 h-6 animate-spin text-amber-500" />
+                  <span className="text-xs font-mono">Generating secure signed embed URL...</span>
+                </div>
+              ) : staffPreviewError ? (
+                <div className="p-6 text-center space-y-2">
+                  <AlertCircle className="w-8 h-8 text-rose-500 mx-auto" />
+                  <p className="text-xs text-rose-300">{staffPreviewError}</p>
+                </div>
+              ) : staffPreviewEmbedUrl ? (
+                <iframe
+                  src={staffPreviewEmbedUrl}
+                  title={staffPreviewTitle}
+                  className="w-full h-full border-0"
+                  allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
+                  allowFullScreen
+                />
+              ) : null}
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
+              <span className="text-zinc-500 text-[11px] font-mono">
+                Staff Preview • Zero student enrollment or public exposure
+              </span>
+              <button
+                type="button"
+                onClick={() => setStaffPreviewModalOpen(false)}
+                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium rounded-lg transition-colors"
+              >
+                Close Preview
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
