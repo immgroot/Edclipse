@@ -8,6 +8,11 @@ import {
 import { createAuditLog } from "@/lib/auth-server";
 import { isValidBunnyVideoId } from "@/lib/bunny";
 import { extractBunnyVideoId } from "@/lib/video-providers";
+import {
+  checkBunnyVideoCollision,
+  createDuplicateConflictResponse,
+  CollisionCheckResult,
+} from "@/lib/bunny-assignment-guard";
 
 export async function PUT(
   req: Request,
@@ -37,6 +42,7 @@ export async function PUT(
       status,
       sectionId,
       sortOrder,
+      allowDuplicate = false,
     } = body;
 
     const existing = await prisma.lecture.findUnique({ where: { id } });
@@ -207,22 +213,74 @@ export async function PUT(
         ? `/api/video/${finalBunnyVideoId}`
         : existing.videoUrl;
 
-    const updated = await prisma.lecture.update({
-      where: { id },
-      data: {
-        title: title !== undefined ? title.trim() : existing.title,
-        description: description !== undefined ? description?.trim() || null : existing.description,
-        videoProvider: videoProvider || existing.videoProvider,
-        videoUrl: finalVideoUrl,
-        bunnyVideoId: finalBunnyVideoId,
-        bunnyLibraryId: finalBunnyLibraryId,
-        duration: typeof duration === "number" ? Math.max(0, duration) : existing.duration,
-        thumbnailUrl: thumbnailUrl !== undefined ? thumbnailUrl?.trim() || null : existing.thumbnailUrl,
-        status: status || existing.status,
-        sectionId: sectionId || existing.sectionId,
-        sortOrder: typeof sortOrder === "number" ? sortOrder : existing.sortOrder,
-      },
+    const isVideoChangedOrAttached = Boolean(
+      targetBunnyVideoId &&
+      (!existing.bunnyVideoId || existing.bunnyVideoId.toLowerCase() !== targetBunnyVideoId.toLowerCase())
+    );
+
+    const isAllowDuplicateConfirmed = Boolean(allowDuplicate);
+
+    // Concurrency-safe lecture update and duplicate validation in a single transaction
+    const updateResult = await prisma.$transaction(async (tx) => {
+      let duplicateCollision: CollisionCheckResult = { hasCollision: false, conflicts: [] };
+
+      if (isVideoChangedOrAttached && targetBunnyVideoId) {
+        duplicateCollision = await checkBunnyVideoCollision(tx, {
+          bunnyVideoId: targetBunnyVideoId,
+          excludeLectureId: id,
+          userId: auth.user.id,
+        });
+
+        if (duplicateCollision.hasCollision && !isAllowDuplicateConfirmed) {
+          const err = new Error("DUPLICATE_VIDEO_ASSIGNMENT");
+          (err as any).isDuplicate = true;
+          (err as any).conflicts = duplicateCollision.conflicts;
+          throw err;
+        }
+      }
+
+      const updated = await tx.lecture.update({
+        where: { id },
+        data: {
+          title: title !== undefined ? title.trim() : existing.title,
+          description: description !== undefined ? description?.trim() || null : existing.description,
+          videoProvider: videoProvider || existing.videoProvider,
+          videoUrl: finalVideoUrl,
+          bunnyVideoId: finalBunnyVideoId,
+          bunnyLibraryId: finalBunnyLibraryId,
+          duration: typeof duration === "number" ? Math.max(0, duration) : existing.duration,
+          thumbnailUrl: thumbnailUrl !== undefined ? thumbnailUrl?.trim() || null : existing.thumbnailUrl,
+          status: status || existing.status,
+          sectionId: sectionId || existing.sectionId,
+          sortOrder: typeof sortOrder === "number" ? sortOrder : existing.sortOrder,
+        },
+      });
+
+      return { updated, duplicateCollision };
     });
+
+    const { updated, duplicateCollision } = updateResult;
+
+    // Emit audit log for confirmed intentional reuse if a duplicate was detected
+    if (duplicateCollision.hasCollision && isAllowDuplicateConfirmed && targetBunnyVideoId) {
+      await createAuditLog({
+        action: "CONTENT_VIDEO_DUPLICATE_CONFIRMED",
+        userId: auth.user.id,
+        adminId: auth.user.id,
+        metadata: {
+          endpoint: "PUT /api/admin/lectures/[id]",
+          lectureId: updated.id,
+          bunnyVideoId: targetBunnyVideoId,
+          conflictCount: duplicateCollision.conflicts.length,
+          conflicts: duplicateCollision.conflicts.map((c) => ({
+            lectureId: c.lectureId,
+            courseTitle: c.courseTitle,
+            sectionTitle: c.sectionTitle,
+          })),
+          reason: "Staff confirmed intentional duplicate video assignment on update",
+        },
+      });
+    }
 
     await createAuditLog({
       action: "CONTENT_LECTURE_UPDATE",
@@ -236,12 +294,16 @@ export async function PUT(
         bunnyLibraryId: updated.bunnyLibraryId,
         previousBunnyVideoId: existing.bunnyVideoId,
         videoChanged: existing.bunnyVideoId !== updated.bunnyVideoId,
+        isDuplicateAssignment: duplicateCollision.hasCollision,
         status: updated.status,
       },
     });
 
     return NextResponse.json({ success: true, lecture: updated });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.isDuplicate && Array.isArray(error?.conflicts)) {
+      return createDuplicateConflictResponse(error.conflicts);
+    }
     console.error("Lecture update error:", error);
     return NextResponse.json({ error: "Failed to update lecture" }, { status: 500 });
   }

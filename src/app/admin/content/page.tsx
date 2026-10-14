@@ -179,6 +179,23 @@ export default function AdminContentPage() {
   const [deleteLectureTarget, setDeleteLectureTarget] = useState<LectureData | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // Server-Enforced Duplicate Video Assignment Warning Confirmation Dialog State
+  const [duplicateConflictDialog, setDuplicateConflictDialog] = useState<{
+    isOpen: boolean;
+    conflicts: Array<{
+      lectureId: string;
+      lectureTitle: string;
+      sectionTitle: string;
+      courseTitle: string;
+    }>;
+    videoTitle?: string;
+    onConfirm: () => Promise<void>;
+  }>({
+    isOpen: false,
+    conflicts: [],
+    onConfirm: async () => {},
+  });
+
   // Load course list
   useEffect(() => {
     async function loadCourses() {
@@ -519,7 +536,7 @@ export default function AdminContentPage() {
     setIsLectureModalOpen(true);
   };
 
-  const handleDuplicateLecture = async (lecture: LectureData) => {
+  const handleDuplicateLecture = async (lecture: LectureData, options?: { allowDuplicate?: boolean }) => {
     try {
       const res = await fetch("/api/admin/lectures", {
         method: "POST",
@@ -535,17 +552,31 @@ export default function AdminContentPage() {
           duration: lecture.duration,
           thumbnailUrl: lecture.thumbnailUrl,
           status: "DRAFT",
+          allowDuplicate: Boolean(options?.allowDuplicate),
         }),
       });
 
       if (res.ok) {
         success("Lecture duplicated as draft");
+        setDuplicateConflictDialog((prev) => ({ ...prev, isOpen: false }));
         await loadCurriculum(selectedCourseId, {
           silent: true,
           targetSectionId: lecture.sectionId,
         });
       } else {
-        error("Failed to duplicate lecture");
+        const data = await res.json();
+        if (res.status === 409 && data.isDuplicate) {
+          setDuplicateConflictDialog({
+            isOpen: true,
+            conflicts: data.conflicts || [],
+            videoTitle: lecture.title,
+            onConfirm: async () => {
+              await handleDuplicateLecture(lecture, { allowDuplicate: true });
+            },
+          });
+          return;
+        }
+        error(data.error || "Failed to duplicate lecture");
       }
     } catch {
       error("Error duplicating lecture");
@@ -619,8 +650,8 @@ export default function AdminContentPage() {
     }
   };
 
-  const handleSaveLecture = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveLecture = async (e?: React.FormEvent, options?: { allowDuplicate?: boolean }) => {
+    if (e) e.preventDefault();
     if (!lectureTitle.trim() || (!lectureUrl.trim() && !lectureBunnyVideoId)) return;
 
     try {
@@ -647,12 +678,14 @@ export default function AdminContentPage() {
           duration: durationSeconds,
           thumbnailUrl: lectureThumbnailUrl.trim() || null,
           status: lectureStatus,
+          allowDuplicate: Boolean(options?.allowDuplicate),
         }),
       });
 
       if (res.ok) {
         success(editingLecture ? "Lecture updated" : "Lecture created successfully");
         setIsLectureModalOpen(false);
+        setDuplicateConflictDialog((prev) => ({ ...prev, isOpen: false }));
         // Silently reload without unmounting DOM or resetting scroll
         await loadCurriculum(selectedCourseId, {
           silent: true,
@@ -660,6 +693,17 @@ export default function AdminContentPage() {
         });
       } else {
         const data = await res.json();
+        if (res.status === 409 && data.isDuplicate) {
+          setDuplicateConflictDialog({
+            isOpen: true,
+            conflicts: data.conflicts || [],
+            videoTitle: lectureTitle,
+            onConfirm: async () => {
+              await handleSaveLecture(undefined, { allowDuplicate: true });
+            },
+          });
+          return;
+        }
         error(data.error || "Failed to save lecture");
       }
     } catch {
@@ -2085,9 +2129,65 @@ export default function AdminContentPage() {
               <button
                 type="button"
                 onClick={() => setStaffPreviewModalOpen(false)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium rounded-lg transition-colors"
+                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium rounded-lg transition-colors cursor-pointer"
               >
                 Close Preview
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Server-Enforced Duplicate Video Assignment Warning Confirmation Dialog */}
+      {duplicateConflictDialog.isOpen && (
+        <Modal
+          isOpen={duplicateConflictDialog.isOpen}
+          onClose={() => setDuplicateConflictDialog((prev) => ({ ...prev, isOpen: false }))}
+          title="Duplicate Video Assignment Warning"
+          description="This Bunny Stream video is already assigned to another lecture."
+          maxWidth="max-w-lg"
+        >
+          <div className="space-y-4">
+            <div className="p-4 rounded-xl bg-amber-950/30 border border-amber-600/40 space-y-2">
+              <div className="flex items-center gap-2 text-amber-400 text-xs font-semibold">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>Video Already in Use</span>
+              </div>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                {duplicateConflictDialog.videoTitle && (
+                  <>
+                    <strong>&quot;{duplicateConflictDialog.videoTitle}&quot;</strong> is currently attached to:
+                  </>
+                )}
+              </p>
+              <ul className="list-disc list-inside text-xs text-amber-200/90 pl-1 space-y-1">
+                {duplicateConflictDialog.conflicts.map((c, i) => (
+                  <li key={i}>
+                    Course: <strong>{c.courseTitle}</strong> → Section: {c.sectionTitle} →{" "}
+                    Lecture: <strong>{c.lectureTitle}</strong>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[11px] text-zinc-400 pt-1">
+                Attaching the same video to multiple lectures is permitted, but ensure this is intentional before proceeding.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setDuplicateConflictDialog((prev) => ({ ...prev, isOpen: false }))}
+                className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300 transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={duplicateConflictDialog.onConfirm}
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <Check className="w-4 h-4" />
+                <span>Confirm & Attach Video</span>
               </button>
             </div>
           </div>

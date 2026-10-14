@@ -4,6 +4,11 @@ import { requireStaffCapability40, hasStaffCapability40 } from "@/lib/permission
 import { createAuditLog } from "@/lib/auth-server";
 import { isValidBunnyVideoId } from "@/lib/bunny";
 import { extractBunnyVideoId } from "@/lib/video-providers";
+import {
+  checkBunnyVideoCollision,
+  createDuplicateConflictResponse,
+  CollisionCheckResult,
+} from "@/lib/bunny-assignment-guard";
 
 export async function POST(req: Request) {
   const auth = await requireStaffCapability40("content.curriculum.lectures.create");
@@ -24,6 +29,7 @@ export async function POST(req: Request) {
       duration,
       thumbnailUrl,
       status,
+      allowDuplicate = false,
     } = body;
 
     const trimmedTitle = typeof title === "string" ? title.trim() : "";
@@ -121,10 +127,6 @@ export async function POST(req: Request) {
         ? process.env.BUNNY_STREAM_LIBRARY_ID?.trim() || null
         : null;
 
-    const count = await prisma.lecture.count({
-      where: { sectionId },
-    });
-
     const parsedDuration =
       typeof duration === "number"
         ? Math.max(0, duration)
@@ -136,21 +138,71 @@ export async function POST(req: Request) {
       trimmedVideoUrl ||
       (resolvedBunnyVideoId ? `/api/video/${resolvedBunnyVideoId}` : "");
 
-    const lecture = await prisma.lecture.create({
-      data: {
-        sectionId,
-        title: trimmedTitle,
-        description: typeof description === "string" ? description.trim() || null : null,
-        videoProvider: videoProvider || "bunny",
-        videoUrl: finalVideoUrl,
-        bunnyVideoId: resolvedBunnyVideoId,
-        bunnyLibraryId: resolvedLibraryId,
-        duration: parsedDuration,
-        thumbnailUrl: typeof thumbnailUrl === "string" ? thumbnailUrl.trim() || null : null,
-        status: status || "PUBLISHED",
-        sortOrder: count + 1,
-      },
+    const isAllowDuplicateConfirmed = Boolean(allowDuplicate);
+
+    // Concurrency-safe lecture creation and duplicate validation in a single transaction
+    const creationResult = await prisma.$transaction(async (tx) => {
+      let duplicateCollision: CollisionCheckResult = { hasCollision: false, conflicts: [] };
+
+      if (resolvedBunnyVideoId) {
+        duplicateCollision = await checkBunnyVideoCollision(tx, {
+          bunnyVideoId: resolvedBunnyVideoId,
+          userId: auth.user.id,
+        });
+
+        if (duplicateCollision.hasCollision && !isAllowDuplicateConfirmed) {
+          const err = new Error("DUPLICATE_VIDEO_ASSIGNMENT");
+          (err as any).isDuplicate = true;
+          (err as any).conflicts = duplicateCollision.conflicts;
+          throw err;
+        }
+      }
+
+      const count = await tx.lecture.count({
+        where: { sectionId },
+      });
+
+      const lecture = await tx.lecture.create({
+        data: {
+          sectionId,
+          title: trimmedTitle,
+          description: typeof description === "string" ? description.trim() || null : null,
+          videoProvider: videoProvider || "bunny",
+          videoUrl: finalVideoUrl,
+          bunnyVideoId: resolvedBunnyVideoId,
+          bunnyLibraryId: resolvedLibraryId,
+          duration: parsedDuration,
+          thumbnailUrl: typeof thumbnailUrl === "string" ? thumbnailUrl.trim() || null : null,
+          status: status || "PUBLISHED",
+          sortOrder: count + 1,
+        },
+      });
+
+      return { lecture, duplicateCollision };
     });
+
+    const { lecture, duplicateCollision } = creationResult;
+
+    // Emit audit log for confirmed intentional reuse if a duplicate was detected
+    if (duplicateCollision.hasCollision && isAllowDuplicateConfirmed) {
+      await createAuditLog({
+        action: "CONTENT_VIDEO_DUPLICATE_CONFIRMED",
+        userId: auth.user.id,
+        adminId: auth.user.id,
+        metadata: {
+          endpoint: "POST /api/admin/lectures",
+          lectureId: lecture.id,
+          bunnyVideoId: resolvedBunnyVideoId,
+          conflictCount: duplicateCollision.conflicts.length,
+          conflicts: duplicateCollision.conflicts.map((c) => ({
+            lectureId: c.lectureId,
+            courseTitle: c.courseTitle,
+            sectionTitle: c.sectionTitle,
+          })),
+          reason: "Staff confirmed intentional duplicate video assignment",
+        },
+      });
+    }
 
     await createAuditLog({
       action: "CONTENT_LECTURE_CREATE",
@@ -163,11 +215,15 @@ export async function POST(req: Request) {
         bunnyVideoId: lecture.bunnyVideoId,
         bunnyLibraryId: lecture.bunnyLibraryId,
         videoProvider: lecture.videoProvider,
+        isDuplicateAssignment: duplicateCollision.hasCollision,
       },
     });
 
     return NextResponse.json({ success: true, lecture });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.isDuplicate && Array.isArray(error?.conflicts)) {
+      return createDuplicateConflictResponse(error.conflicts);
+    }
     console.error("Lecture create error:", error);
     return NextResponse.json({ error: "Failed to create lecture" }, { status: 500 });
   }
