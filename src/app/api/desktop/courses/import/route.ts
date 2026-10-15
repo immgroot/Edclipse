@@ -7,6 +7,10 @@ import { getOrCreateDefaultWorkspace } from "@/lib/workspace-service";
 
 export const dynamic = "force-dynamic";
 
+// In-Memory Idempotency & Concurrent In-Flight Execution Cache
+const inFlightImports = new Map<string, Promise<any>>();
+const completedImportCache = new Map<string, { response: any; timestamp: number }>();
+
 interface ImportResourceItem {
   name: string;
   type: string;
@@ -103,71 +107,169 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const baseSlug = body.slug?.trim() ? slugify(body.slug) : slugify(title);
+    const idempotencyKey = body.idempotencyKey?.trim() || null;
 
-    // 1. Resolve Canonical Workspace
-    let targetWorkspaceId = body.workspaceId;
-    if (!targetWorkspaceId) {
-      const defaultWs = await getOrCreateDefaultWorkspace(null);
-      targetWorkspaceId = defaultWs.id;
+    // Check fast in-memory idempotency cache (within 24h)
+    if (idempotencyKey && completedImportCache.has(idempotencyKey)) {
+      const cached = completedImportCache.get(idempotencyKey)!;
+      if (Date.now() - cached.timestamp < 24 * 60 * 60 * 1000) {
+        return NextResponse.json({ ...cached.response, idempotentReplay: true });
+      }
     }
 
-    const configuredLibraryId = process.env.BUNNY_STREAM_LIBRARY_ID?.trim() || "763761";
+    // Check persistent database audit log for previously completed import with identical idempotencyKey
+    if (idempotencyKey) {
+      const existingAudit = await prisma.auditLog.findFirst({
+        where: {
+          action: { in: ["STAFF_DESKTOP_COURSE_IMPORTED", "STAFF_DESKTOP_COURSE_IMPORT_RESUMED"] },
+          metadata: { contains: idempotencyKey },
+        },
+      });
 
-    // 2. Transactionally reconcile or create Course, Sections, and Lectures
-    const result = await prisma.$transaction(async (tx) => {
-      // Check for existing course to resume/reconcile (Idempotency)
-      let course = null;
-      let isResumed = false;
-
-      if (body.courseId) {
-        course = await tx.course.findUnique({
-          where: { id: body.courseId },
+      if (existingAudit && existingAudit.courseId) {
+        const existingCourse = await prisma.course.findUnique({
+          where: { id: existingAudit.courseId },
+          include: { sections: { include: { lectures: true } } },
         });
+        if (existingCourse) {
+          const replayPayload = {
+            success: true,
+            courseId: existingCourse.id,
+            courseTitle: existingCourse.title,
+            slug: existingCourse.slug,
+            isResumed: true,
+            idempotentReplay: true,
+            sectionsCount: existingCourse.sections.length,
+            lecturesCount: existingCourse.sections.reduce((acc, s) => acc + s.lectures.length, 0),
+            videosLinked: existingCourse.sections.reduce(
+              (acc, s) => acc + s.lectures.filter((l) => Boolean(l.bunnyVideoId)).length,
+              0
+            ),
+          };
+          completedImportCache.set(idempotencyKey, { response: replayPayload, timestamp: Date.now() });
+          return NextResponse.json(replayPayload);
+        }
       }
 
-      if (!course) {
-        // Look for existing draft course by slug to prevent duplicates on interrupted retry
-        course = await tx.course.findFirst({
-          where: {
-            slug: baseSlug,
-            status: "DRAFT",
-          },
-        });
+      // Check if a concurrent request with identical idempotencyKey is currently executing
+      if (inFlightImports.has(idempotencyKey)) {
+        const concurrentResult = await inFlightImports.get(idempotencyKey);
+        return NextResponse.json({ ...concurrentResult, concurrentDeduplicated: true });
+      }
+    }
+
+    const baseSlug = body.slug?.trim() ? slugify(body.slug) : slugify(title);
+
+    const executeImport = async () => {
+      // 1. Resolve Canonical Workspace
+      let targetWorkspaceId = body.workspaceId;
+      if (!targetWorkspaceId) {
+        const defaultWs = await getOrCreateDefaultWorkspace(null);
+        targetWorkspaceId = defaultWs.id;
       }
 
-      if (course) {
-        isResumed = true;
-        // Update metadata if needed
-        course = await tx.course.update({
-          where: { id: course.id },
-          data: {
-            title: title.trim(),
-            description: body.description?.trim() || course.description,
-          },
-        });
-      } else {
-        // Find safe unique slug for fresh creation
-        let finalSlug = baseSlug;
-        let count = 1;
-        while (await tx.course.findUnique({ where: { slug: finalSlug } })) {
-          finalSlug = `${baseSlug}-${count++}`;
+      const configuredLibraryId = process.env.BUNNY_STREAM_LIBRARY_ID?.trim() || "763761";
+
+      // 2. Transactionally reconcile or create Course, Sections, and Lectures
+      const result = await prisma.$transaction(async (tx) => {
+        // A. Cross-Process Durable PostgreSQL Advisory Lock
+        // Ties lock directly to current database transaction. Automatically released on commit, rollback, crash, or restart.
+        const lockKey = idempotencyKey || `ws:${targetWorkspaceId}:title:${title.trim().toLowerCase()}`;
+        try {
+          await tx.$executeRawUnsafe(
+            `SELECT pg_advisory_xact_lock(hashtext('edclipse_course_import'), hashtext($1))`,
+            lockKey
+          );
+        } catch (dbLockErr: any) {
+          console.warn("[PostgreSQL Advisory Lock Warning]:", dbLockErr?.message || dbLockErr);
         }
 
-        course = await tx.course.create({
-          data: {
-            title: title.trim(),
-            slug: finalSlug,
-            description:
-              body.description?.trim() ||
-              `Course imported via Edclipse Desktop Control Center on ${new Date().toLocaleDateString()}`,
-            status: body.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
-            priceMinor: 0,
-            currency: "USD",
-            sortOrder: 0,
-          },
-        });
-      }
+        // B. Re-check persistent AuditLog after acquiring DB lock (handles race condition where Process A just finished while Process B waited)
+        if (idempotencyKey) {
+          const completedAudit = await tx.auditLog.findFirst({
+            where: {
+              action: { in: ["STAFF_DESKTOP_COURSE_IMPORTED", "STAFF_DESKTOP_COURSE_IMPORT_RESUMED"] },
+              metadata: { contains: idempotencyKey },
+            },
+          });
+          if (completedAudit && completedAudit.courseId) {
+            const existingCourse = await tx.course.findUnique({
+              where: { id: completedAudit.courseId },
+              include: { sections: { include: { lectures: true } } },
+            });
+            if (existingCourse) {
+              const courseFolder = await tx.folder.findFirst({
+                where: {
+                  workspaceId: targetWorkspaceId,
+                  name: existingCourse.title,
+                  parentId: null,
+                  isDeleted: false,
+                },
+              });
+              return {
+                course: existingCourse,
+                courseFolder: courseFolder || { id: "existing-folder" },
+                isResumed: true,
+                idempotentReplay: true,
+                createdSectionsCount: existingCourse.sections.length,
+                createdLecturesCount: existingCourse.sections.reduce((acc, s) => acc + s.lectures.length, 0),
+                videosLinked: existingCourse.sections.reduce(
+                  (acc, s) => acc + s.lectures.filter((l) => Boolean(l.bunnyVideoId)).length,
+                  0
+                ),
+                registeredAssetsCount: 0,
+                resourcesStagedCount: 0,
+              };
+            }
+          }
+        }
+
+        let course = null;
+        let isResumed = false;
+
+        if (body.courseId) {
+          course = await tx.course.findUnique({
+            where: { id: body.courseId },
+          });
+          if (!course) {
+            throw new Error(`Target course with id "${body.courseId}" not found.`);
+          }
+          if (course.status === "PUBLISHED") {
+            throw new Error("Cannot overwrite a published course via importer. Imported courses must remain Draft.");
+          }
+          if (course.title.trim().toLowerCase() !== title.trim().toLowerCase()) {
+            throw new Error(`Course ID ${body.courseId} title mismatch ("${course.title}" vs "${title.trim()}"). Overwrite prevented.`);
+          }
+          isResumed = true;
+          course = await tx.course.update({
+            where: { id: course.id },
+            data: {
+              title: title.trim(),
+              description: body.description?.trim() || course.description,
+            },
+          });
+        } else {
+          // ALWAYS create fresh course with guaranteed unique slug — NEVER overwrite an existing course by slug alone
+          let finalSlug = baseSlug;
+          let count = 1;
+          while (await tx.course.findUnique({ where: { slug: finalSlug } })) {
+            finalSlug = `${baseSlug}-${count++}`;
+          }
+
+          course = await tx.course.create({
+            data: {
+              title: title.trim(),
+              slug: finalSlug,
+              description:
+                body.description?.trim() ||
+                `Course imported via Edclipse Desktop Control Center on ${new Date().toLocaleDateString()}`,
+              status: "DRAFT", // ALWAYS DRAFT
+              priceMinor: 0,
+              currency: "USD",
+              sortOrder: 0,
+            },
+          });
+        }
 
       // Find or create Course Root Folder in Workspace
       let courseFolder = await tx.folder.findFirst({
@@ -408,7 +510,7 @@ export async function POST(req: NextRequest) {
                       providerRef,
                       fileName: res.name,
                       fileSize: res.fileSize ? BigInt(res.fileSize) : BigInt(0),
-                      status: "READY",
+                      status: "STANDBY",
                     },
                   });
                   registeredAssetsCount++;
@@ -436,13 +538,16 @@ export async function POST(req: NextRequest) {
                       assetId: resAsset.id,
                     },
                   },
-                  update: {},
+                  update: {
+                    studentVisibility: false,
+                    isDownloadable: false,
+                  },
                   create: {
                     assetId: resAsset.id,
                     lectureId: lecture.id,
                     role: "ATTACHMENT_PDF",
-                    studentVisibility: true,
-                    isDownloadable: true,
+                    studentVisibility: false,
+                    isDownloadable: false,
                   },
                 });
               }
@@ -478,7 +583,7 @@ export async function POST(req: NextRequest) {
                   providerRef,
                   fileName: res.name,
                   fileSize: res.fileSize ? BigInt(res.fileSize) : BigInt(0),
-                  status: "READY",
+                  status: "STANDBY",
                 },
               });
               registeredAssetsCount++;
@@ -500,7 +605,7 @@ export async function POST(req: NextRequest) {
               },
             });
 
-            // Link to Course as SUPPLEMENTARY
+            // Link to Course as STANDBY_RESOURCE
             await tx.courseAssociation.upsert({
               where: {
                 courseId_assetId: {
@@ -508,11 +613,13 @@ export async function POST(req: NextRequest) {
                   assetId: resAsset.id,
                 },
               },
-              update: {},
+              update: {
+                role: "STANDBY_RESOURCE",
+              },
               create: {
                 assetId: resAsset.id,
                 courseId: course.id,
-                role: "SUPPLEMENTARY",
+                role: "STANDBY_RESOURCE",
               },
             });
           }
@@ -529,14 +636,16 @@ export async function POST(req: NextRequest) {
         registeredAssetsCount,
         resourcesStagedCount,
       };
-    });
+    }, { maxWait: 15000, timeout: 60000 });
 
     // 3. Create Server Audit Log
     await createAuditLog({
       action: result.isResumed ? "STAFF_DESKTOP_COURSE_IMPORT_RESUMED" : "STAFF_DESKTOP_COURSE_IMPORTED",
       userId: auth.user.id,
       adminId: auth.user.id,
+      courseId: result.course.id,
       metadata: {
+        idempotencyKey,
         courseId: result.course.id,
         courseTitle: result.course.title,
         slug: result.course.slug,
@@ -549,7 +658,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({
+    return {
       success: true,
       courseId: result.course.id,
       courseTitle: result.course.title,
@@ -561,7 +670,24 @@ export async function POST(req: NextRequest) {
       videosLinked: result.linkedVideosCount,
       assetsCreated: result.registeredAssetsCount,
       resourcesStaged: result.resourcesStagedCount,
-    });
+    };
+  };
+
+  let responsePayload: any;
+  if (idempotencyKey) {
+    const execPromise = executeImport();
+    inFlightImports.set(idempotencyKey, execPromise);
+    try {
+      responsePayload = await execPromise;
+      completedImportCache.set(idempotencyKey, { response: responsePayload, timestamp: Date.now() });
+    } finally {
+      inFlightImports.delete(idempotencyKey);
+    }
+  } else {
+    responsePayload = await executeImport();
+  }
+
+  return NextResponse.json(responsePayload);
   } catch (error: any) {
     console.error("[Course Import Error]:", error);
     return NextResponse.json(

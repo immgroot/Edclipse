@@ -566,6 +566,9 @@ export function generateDownloadUrl(
   assetId: string,
   expiresInSeconds: number = 3600
 ): string {
+  if (_storagePath && _storagePath.startsWith("local://standby/")) {
+    return "";
+  }
   const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
   const signature = signResourceDownload(assetId, expires);
   return `/api/desktop/workspace/resources/download?assetId=${encodeURIComponent(

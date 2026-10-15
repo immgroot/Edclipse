@@ -208,10 +208,55 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const { action } = body;
 
-    // RBAC mapping per mutation action
-    let requiredCapability = "content.curriculum.sections.create";
-    if (action === "DELETE_SECTION" || action === "DELETE_LECTURE") {
-      requiredCapability = "content.curriculum.sections.delete";
+    // Canonical RBAC 4.0 capability mapping per curriculum mutation
+    let requiredCapability = "";
+    switch (action) {
+      case "RENAME_COURSE":
+        requiredCapability = "content.courses.edit_metadata";
+        break;
+      case "SET_COURSE_STATUS":
+        if (body.status === "PUBLISHED") {
+          requiredCapability = "content.courses.publish";
+        } else {
+          requiredCapability = "content.courses.edit_metadata";
+        }
+        break;
+      case "CREATE_SECTION":
+        requiredCapability = "content.curriculum.sections.create";
+        break;
+      case "RENAME_SECTION":
+        requiredCapability = "content.curriculum.sections.edit";
+        break;
+      case "DELETE_SECTION":
+        requiredCapability = "content.curriculum.sections.delete";
+        break;
+      case "REORDER_SECTIONS":
+        requiredCapability = "content.curriculum.sections.reorder";
+        break;
+      case "CREATE_LECTURE":
+        requiredCapability = "content.curriculum.lectures.create";
+        break;
+      case "RENAME_LECTURE":
+        requiredCapability = "content.curriculum.lectures.edit";
+        break;
+      case "DELETE_LECTURE":
+        requiredCapability = "content.curriculum.lectures.delete";
+        break;
+      case "MOVE_LECTURE":
+        requiredCapability = "content.curriculum.lectures.move";
+        break;
+      case "REORDER_LECTURES":
+        requiredCapability = "content.curriculum.lectures.reorder";
+        break;
+      case "LINK_VIDEO":
+      case "UNLINK_VIDEO":
+        requiredCapability = "content.curriculum.video.link";
+        break;
+      case "MOVE_RESOURCE":
+        requiredCapability = "content.curriculum.attachments.upload";
+        break;
+      default:
+        return NextResponse.json({ success: false, error: `Unknown action: ${action}` }, { status: 400 });
     }
 
     const auth = await requireDesktopStaff(req, requiredCapability);
@@ -248,6 +293,13 @@ export async function POST(req: NextRequest) {
         if (!courseId || !["DRAFT", "PUBLISHED"].includes(status)) {
           return NextResponse.json({ success: false, error: "Invalid course status." }, { status: 400 });
         }
+        const existing = await prisma.course.findUnique({
+          where: { id: courseId },
+          select: { id: true, status: true, title: true },
+        });
+        if (!existing) {
+          return NextResponse.json({ success: false, error: "Course not found." }, { status: 404 });
+        }
         const updated = await prisma.course.update({
           where: { id: courseId },
           data: { status },
@@ -256,7 +308,14 @@ export async function POST(req: NextRequest) {
           action: "STAFF_DESKTOP_COURSE_STATUS_CHANGED",
           userId: auth.user.id,
           adminId: auth.user.id,
-          metadata: { courseId, status },
+          metadata: {
+            courseId,
+            courseTitle: existing.title,
+            previousStatus: existing.status,
+            status,
+            requiredCapability,
+            grantedViaSuperuser: auth.capabilities?.founder || false,
+          },
         });
         return NextResponse.json({ success: true, course: updated });
       }
@@ -305,6 +364,12 @@ export async function POST(req: NextRequest) {
         }
         await prisma.section.delete({
           where: { id: sectionId },
+        });
+        await createAuditLog({
+          action: "STAFF_DESKTOP_SECTION_DELETED",
+          userId: auth.user.id,
+          adminId: auth.user.id,
+          metadata: { sectionId },
         });
         return NextResponse.json({ success: true, deletedSectionId: sectionId });
       }
@@ -378,6 +443,12 @@ export async function POST(req: NextRequest) {
         await prisma.lecture.delete({
           where: { id: lectureId },
         });
+        await createAuditLog({
+          action: "STAFF_DESKTOP_LECTURE_DELETED",
+          userId: auth.user.id,
+          adminId: auth.user.id,
+          metadata: { lectureId },
+        });
         return NextResponse.json({ success: true, deletedLectureId: lectureId });
       }
 
@@ -439,6 +510,12 @@ export async function POST(req: NextRequest) {
             ...(dur !== undefined ? { duration: dur } : {}),
           },
         });
+        await createAuditLog({
+          action: "STAFF_DESKTOP_VIDEO_LINKED",
+          userId: auth.user.id,
+          adminId: auth.user.id,
+          metadata: { lectureId, bunnyVideoId: bId, duration: dur },
+        });
         return NextResponse.json({ success: true, lecture });
       }
 
@@ -455,6 +532,12 @@ export async function POST(req: NextRequest) {
             bunnyLibraryId: null,
             videoUrl: "",
           },
+        });
+        await createAuditLog({
+          action: "STAFF_DESKTOP_VIDEO_UNLINKED",
+          userId: auth.user.id,
+          adminId: auth.user.id,
+          metadata: { lectureId },
         });
         return NextResponse.json({ success: true, lecture });
       }
@@ -482,6 +565,12 @@ export async function POST(req: NextRequest) {
             studentVisibility: true,
             isDownloadable: true,
           },
+        });
+        await createAuditLog({
+          action: "STAFF_DESKTOP_RESOURCE_MOVED",
+          userId: auth.user.id,
+          adminId: auth.user.id,
+          metadata: { assetId, targetLectureId, role: role || "ATTACHMENT_PDF" },
         });
         return NextResponse.json({ success: true, association });
       }

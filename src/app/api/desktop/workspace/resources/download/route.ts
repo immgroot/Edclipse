@@ -52,6 +52,22 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Asset not found." }, { status: 404 });
     }
 
+    if (
+      asset.provider === "local" ||
+      asset.providerRef.startsWith("local://standby/") ||
+      asset.status === "STANDBY"
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "RESOURCE_IN_STANDBY_MODE",
+          message:
+            "Resource is staged in local standby mode and has not been uploaded to cloud storage yet.",
+        },
+        { status: 409 }
+      );
+    }
+
     const buffer = await downloadResourceBuffer(asset.providerRef);
     if (!buffer) {
       return NextResponse.json(
