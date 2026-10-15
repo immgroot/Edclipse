@@ -6,6 +6,7 @@ import { CreateFolderModal } from "../components/workspace/CreateFolderModal";
 import { MoveFolderModal } from "../components/workspace/MoveFolderModal";
 import { AddToFolderModal } from "../components/workspace/AddToFolderModal";
 import { AssetInspectorModal } from "../components/workspace/AssetInspectorModal";
+import { ResourceUploadModal } from "../components/workspace/ResourceUploadModal";
 import { VideoPreviewModal } from "../components/VideoPreviewModal";
 import { SearchInput } from "../components/ui/SearchInput";
 import { Button } from "../components/ui/Button";
@@ -41,6 +42,7 @@ import {
   CloudLightning,
   CheckCircle,
   AlertTriangle,
+  UploadCloud,
 } from "lucide-react";
 
 export interface CourseWorkspaceViewProps {
@@ -94,6 +96,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
   const [selectedAssetForFolder, setSelectedAssetForFolder] = useState<UnifiedAssetItem | null>(null);
   const [inspectedAsset, setInspectedAsset] = useState<UnifiedAssetItem | null>(null);
   const [previewVideoItem, setPreviewVideoItem] = useState<DesktopVideoItem | null>(null);
+  const [isResourceUploadOpen, setIsResourceUploadOpen] = useState<boolean>(false);
 
   // Debounce search
   useEffect(() => {
@@ -419,6 +422,17 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
 
           {/* Action Buttons */}
           <div className="flex items-center gap-2 shrink-0">
+            {/* Upload Resource Button (Bunny Storage) */}
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => setIsResourceUploadOpen(true)}
+              title="Upload educational resource (PDF, note, doc, archive, image) to Bunny Storage"
+            >
+              <UploadCloud className="w-3.5 h-3.5 mr-1.5" />
+              <span>Upload Resource</span>
+            </Button>
+
             {/* Sync Bunny Stream Videos Button */}
             <Button
               size="sm"
@@ -736,6 +750,17 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
         onClose={() => setPreviewVideoItem(null)}
         session={session}
         onSessionUpdate={onSessionUpdate}
+      />
+
+      <ResourceUploadModal
+        isOpen={isResourceUploadOpen}
+        onClose={() => setIsResourceUploadOpen(false)}
+        session={session}
+        folders={folderTree}
+        defaultFolderId={activeFolderId}
+        onUploadSuccess={() => {
+          handleRefresh();
+        }}
       />
     </div>
   );

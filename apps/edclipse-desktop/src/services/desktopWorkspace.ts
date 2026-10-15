@@ -348,3 +348,67 @@ export async function syncBunnyVideos(
     { ...options, method: "POST", body: {} }
   );
 }
+
+/**
+ * Uploads a non-stream educational resource (PDF, note, doc, archive, image) to Bunny Storage.
+ */
+export async function uploadResource(
+  session: DesktopSession,
+  file: File,
+  folderId?: string | null,
+  workspaceId?: string | null,
+  options?: RequestOptions
+): Promise<{ success: boolean; asset: UnifiedAssetItem }> {
+  const serverUrl = options?.serverUrl || getServerUrl();
+  const url = `${serverUrl}/api/desktop/workspace/resources/upload`;
+
+  const formData = new FormData();
+  formData.append("file", file);
+  if (folderId && folderId !== "root") {
+    formData.append("folderId", folderId);
+  }
+  if (workspaceId) {
+    formData.append("workspaceId", workspaceId);
+  }
+
+  const makeAttempt = async (token: string) => {
+    return await desktopFetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+      signal: options?.signal,
+    });
+  };
+
+  let response = await makeAttempt(session.accessToken);
+  if (response.status === 401 && session.refreshToken) {
+    const refreshed = await refreshDesktopSession(session, serverUrl);
+    options?.onSessionUpdate?.(refreshed);
+    response = await makeAttempt(refreshed.accessToken);
+  }
+
+  const data = response.data;
+  if (!response.ok) {
+    throw new WorkspaceApiError(
+      (data && data.error) || "Failed to upload resource.",
+      response.status,
+      (data && data.code) || `HTTP_${response.status}`
+    );
+  }
+
+  return data;
+}
+
+/**
+ * Returns the download URL for a stored workspace resource.
+ */
+export function getResourceDownloadUrl(assetId: string, expiresInSeconds: number = 3600): string {
+  const serverUrl = getServerUrl();
+  const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
+  return `${serverUrl}/api/desktop/workspace/resources/download?assetId=${encodeURIComponent(
+    assetId
+  )}&expires=${expires}`;
+}
+
