@@ -4,37 +4,39 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --bg-app: #f8fafc;
     --bg-surface: #ffffff;
     --bg-surface-elevated: #f1f5f9;
     --bg-surface-subtle: #e2e8f0;
-    --border-base: rgba(0, 0, 0, 0.12);
-    --border-subtle: rgba(0, 0, 0, 0.06);
+    --border-base: rgba(0, 0, 0, 0.14);
+    --border-subtle: rgba(0, 0, 0, 0.08);
     --text-primary: #0f172a;
-    --text-secondary: #475569;
-    --text-muted: #94a3b8;
-    --brand-primary: #7c3aed;
-    --brand-hover: #6d28d9;
-    --brand-subtle: rgba(124, 58, 237, 0.10);
-    --status-success: #059669;
-    --status-warning: #d97706;
-    --status-danger: #e11d48;
-    --status-info: #0284c7;
+    --text-secondary: #334155;
+    --text-muted: #64748b;
+    --brand-primary: #6d28d9;
+    --brand-hover: #5b21b6;
+    --brand-subtle: rgba(109, 40, 217, 0.10);
+    --status-success: #047857;
+    --status-warning: #b45309;
+    --status-danger: #be123c;
+    --status-info: #0369a1;
   }
 
   .dark {
+    color-scheme: dark;
     --bg-app: #09090b;
     --bg-surface: #121215;
     --bg-surface-elevated: #18181b;
     --bg-surface-subtle: #27272a;
-    --border-base: rgba(255, 255, 255, 0.12);
-    --border-subtle: rgba(255, 255, 255, 0.06);
+    --border-base: rgba(255, 255, 255, 0.16);
+    --border-subtle: rgba(255, 255, 255, 0.08);
     --text-primary: #f4f4f5;
-    --text-secondary: #a1a1aa;
-    --text-muted: #71717a;
-    --brand-primary: #8b5cf6;
-    --brand-hover: #7c3aed;
-    --brand-subtle: rgba(139, 92, 246, 0.15);
+    --text-secondary: #d4d4d8;
+    --text-muted: #a1a1aa;
+    --brand-primary: #a78bfa;
+    --brand-hover: #c4b5fd;
+    --brand-subtle: rgba(167, 139, 250, 0.15);
     --status-success: #10b981;
     --status-warning: #f59e0b;
     --status-danger: #f43f5e;

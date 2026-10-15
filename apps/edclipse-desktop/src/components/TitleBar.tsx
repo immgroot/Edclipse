@@ -96,10 +96,10 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         {/* Target Environment Badge */}
         <div
           onClick={onOpenAuth}
-          className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-mono font-medium cursor-pointer border transition-colors ${
+          className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-mono font-semibold cursor-pointer border transition-colors ${
             envConfig.isProduction
-              ? "bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20"
-              : "bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20"
+              ? "bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-300 hover:bg-blue-500/20"
+              : "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20"
           }`}
           title={`Target Server: ${envConfig.label} (${envConfig.serverUrl}) - Click to configure`}
         >
@@ -116,7 +116,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           <button
             onClick={onRefreshHardware}
             disabled={isRefreshing}
-            className="text-content-muted hover:text-content-primary transition-colors ml-0.5"
+            className="text-content-muted hover:text-content-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded transition-colors ml-0.5"
             title="Refresh hardware status"
           >
             <RefreshCw className={`w-3 h-3 ${isRefreshing ? "animate-spin text-amber-500" : ""}`} />
@@ -128,7 +128,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           isSimulated ? (
             <div
               onClick={onOpenAuth}
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-[10px] font-mono font-medium cursor-pointer hover:bg-amber-500/20 transition-colors"
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-[10px] font-mono font-semibold cursor-pointer hover:bg-amber-500/20 transition-colors"
               title="Simulated Dev Staff Session (Unverified against live backend)"
             >
               <AlertTriangle className="w-3.5 h-3.5" />
@@ -137,7 +137,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           ) : (
             <div
               onClick={onOpenAuth}
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-mono font-medium cursor-pointer hover:bg-emerald-500/20 transition-colors"
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-mono font-semibold cursor-pointer hover:bg-emerald-500/20 transition-colors"
               title="Verified Staff Connection with Server-Authoritative RBAC"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
@@ -158,7 +158,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         {/* Theme Toggle Button */}
         <button
           onClick={onToggleTheme}
-          className="p-2 rounded-xl bg-surface-elevated hover:bg-surface-subtle text-content-secondary hover:text-content-primary border border-border-base transition-colors"
+          className="p-2 rounded-xl bg-surface-elevated hover:bg-surface-subtle text-content-secondary hover:text-content-primary border border-border-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition-colors cursor-pointer"
           title={`Switch Theme (Current: ${theme})`}
         >
           {theme === "dark" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-violet-500" />}

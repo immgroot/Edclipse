@@ -54,7 +54,7 @@ export const Modal: React.FC<ModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-content-muted hover:text-content-primary hover:bg-surface-elevated transition-colors"
+            className="p-1 rounded-lg text-content-muted hover:text-content-primary hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition-colors cursor-pointer"
             title="Close dialog (Esc)"
           >
             <X className="w-4 h-4" />

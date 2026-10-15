@@ -671,7 +671,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
           <div className="max-h-[460px] overflow-y-auto rounded-xl border border-border-base divide-y divide-border-subtle bg-surface-elevated/20">
             {filteredCues.map((cue, index) => (
               <div key={cue.id} className="p-3 flex items-start gap-3 hover:bg-surface-elevated/40 transition-colors">
-                <span className="w-7 h-7 rounded-lg bg-surface-elevated border border-border-base text-content-muted font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-lg bg-surface-elevated border border-border-base text-content-secondary font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
                   {cue.id}
                 </span>
 
@@ -693,13 +693,13 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
                     rows={2}
                     value={cue.text}
                     onChange={(e) => handleUpdateCueText(index, e.target.value)}
-                    className="w-full bg-surface border border-border-base rounded-lg p-2 text-xs text-content-primary focus:border-brand focus:ring-1 focus:ring-brand resize-none font-sans"
+                    className="w-full bg-surface border border-border-base rounded-lg p-2 text-xs text-content-primary focus:border-brand focus:ring-2 focus:ring-brand resize-none font-sans"
                   />
                 </div>
 
                 <button
                   onClick={() => handleDeleteCue(index)}
-                  className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30 transition-colors shrink-0"
+                  className="p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 transition-colors shrink-0 cursor-pointer"
                   title="Delete cue"
                 >
                   <Trash2 className="w-3.5 h-3.5" />

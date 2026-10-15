@@ -314,34 +314,34 @@ export const StaffAuthView: React.FC<StaffAuthViewProps> = ({
           </div>
           <div className="flex items-center gap-2">
             {serverStatus && (() => {
-              let color = "bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400";
+              let color = "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300";
               let dot = "bg-rose-500";
               let text = "UNREACHABLE";
 
               if (serverStatus.state === "CONNECTED") {
-                color = "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400";
+                color = "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300";
                 dot = "bg-emerald-500";
                 text = `CONNECTED (${serverStatus.latencyMs}ms)`;
               } else if (serverStatus.state === "AUTHENTICATION_REQUIRED") {
-                color = "bg-sky-500/10 border-sky-500/30 text-sky-600 dark:text-sky-400";
+                color = "bg-sky-500/10 border-sky-500/30 text-sky-700 dark:text-sky-300";
                 dot = "bg-sky-500";
                 text = `AUTH REQUIRED (${serverStatus.latencyMs}ms)`;
               } else if (serverStatus.state === "SERVER_REACHABLE") {
-                color = "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400";
+                color = "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300";
                 dot = "bg-emerald-500";
                 text = `ONLINE (${serverStatus.latencyMs}ms)`;
               } else if (serverStatus.state === "PERMISSION_DENIED") {
-                color = "bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400";
+                color = "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300";
                 dot = "bg-amber-500";
                 text = `RESTRICTED (${serverStatus.latencyMs}ms)`;
               } else if (serverStatus.state === "INCOMPATIBLE_SERVER") {
-                color = "bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400";
+                color = "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300";
                 dot = "bg-amber-500";
                 text = "INCOMPATIBLE SERVER";
               }
 
               return (
-                <span className={`flex items-center gap-1.5 text-xs font-mono font-medium px-2.5 py-1 rounded-lg border ${color}`}>
+                <span className={`flex items-center gap-1.5 text-xs font-mono font-semibold px-2.5 py-1 rounded-lg border ${color}`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
                   <span>{text}</span>
                 </span>

@@ -129,7 +129,7 @@ export const VideoDetailsModal: React.FC<VideoDetailsModalProps> = ({
         {/* Technical Specs Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           <div className="p-3 rounded-xl bg-surface-subtle/50 border border-border-subtle">
-            <div className="flex items-center gap-1.5 text-content-muted mb-1">
+            <div className="flex items-center gap-1.5 text-content-secondary mb-1">
               <Clock className="w-3.5 h-3.5" />
               <span className="text-[11px] font-medium">Duration</span>
             </div>
@@ -137,7 +137,7 @@ export const VideoDetailsModal: React.FC<VideoDetailsModalProps> = ({
           </div>
 
           <div className="p-3 rounded-xl bg-surface-subtle/50 border border-border-subtle">
-            <div className="flex items-center gap-1.5 text-content-muted mb-1">
+            <div className="flex items-center gap-1.5 text-content-secondary mb-1">
               <HardDrive className="w-3.5 h-3.5" />
               <span className="text-[11px] font-medium">Storage Size</span>
             </div>
@@ -145,7 +145,7 @@ export const VideoDetailsModal: React.FC<VideoDetailsModalProps> = ({
           </div>
 
           <div className="p-3 rounded-xl bg-surface-subtle/50 border border-border-subtle">
-            <div className="flex items-center gap-1.5 text-content-muted mb-1">
+            <div className="flex items-center gap-1.5 text-content-secondary mb-1">
               <Eye className="w-3.5 h-3.5" />
               <span className="text-[11px] font-medium">Views</span>
             </div>
@@ -153,7 +153,7 @@ export const VideoDetailsModal: React.FC<VideoDetailsModalProps> = ({
           </div>
 
           <div className="p-3 rounded-xl bg-surface-subtle/50 border border-border-subtle">
-            <div className="flex items-center gap-1.5 text-content-muted mb-1">
+            <div className="flex items-center gap-1.5 text-content-secondary mb-1">
               <Layers className="w-3.5 h-3.5" />
               <span className="text-[11px] font-medium">Dimensions</span>
             </div>
@@ -163,7 +163,7 @@ export const VideoDetailsModal: React.FC<VideoDetailsModalProps> = ({
           </div>
 
           <div className="p-3 rounded-xl bg-surface-subtle/50 border border-border-subtle">
-            <div className="flex items-center gap-1.5 text-content-muted mb-1">
+            <div className="flex items-center gap-1.5 text-content-secondary mb-1">
               <Calendar className="w-3.5 h-3.5" />
               <span className="text-[11px] font-medium">Uploaded</span>
             </div>
@@ -171,7 +171,7 @@ export const VideoDetailsModal: React.FC<VideoDetailsModalProps> = ({
           </div>
 
           <div className="p-3 rounded-xl bg-surface-subtle/50 border border-border-subtle">
-            <div className="flex items-center gap-1.5 text-content-muted mb-1">
+            <div className="flex items-center gap-1.5 text-content-secondary mb-1">
               <AlertCircle className="w-3.5 h-3.5" />
               <span className="text-[11px] font-medium">Transcoding</span>
             </div>

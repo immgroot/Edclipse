@@ -186,7 +186,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           <button
             onClick={onToggleCollapse}
-            className="p-1 rounded-lg text-content-muted hover:text-content-primary hover:bg-surface-elevated transition-colors"
+            className="p-1 rounded-lg text-content-muted hover:text-content-primary hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition-colors cursor-pointer"
             title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -213,7 +213,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       onClick={() => onSelectView(item.id)}
                       className={`w-full flex items-center ${
                         isCollapsed ? "justify-center px-0 py-2.5" : "justify-between px-2.5 py-2"
-                      } rounded-xl text-xs font-medium transition-all duration-150 ${
+                      } rounded-xl text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer ${
                         isActive
                           ? "bg-brand/15 text-brand font-semibold shadow-xs"
                           : "text-content-secondary hover:text-content-primary hover:bg-surface-elevated"
@@ -285,7 +285,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={onOpenAuth}
             className={`w-full flex items-center ${
               isCollapsed ? "justify-center p-2" : "justify-center gap-2 px-3 py-2"
-            } rounded-xl bg-surface hover:bg-surface-elevated text-brand border border-brand/30 text-xs font-semibold transition-all`}
+            } rounded-xl bg-surface hover:bg-surface-elevated text-brand border border-brand/30 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition-all cursor-pointer`}
             title="Sign in with Edclipse Staff Account"
           >
             <ShieldCheck className="w-4 h-4 shrink-0" />
