@@ -17,6 +17,7 @@ import {
   FileText,
   ChevronLeft,
   ChevronRight,
+  FolderTree,
 } from "lucide-react";
 import {
   ActiveView,
@@ -82,10 +83,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           id: "videos",
           label: "Video Library",
           icon: Video,
-          badge: "D3",
-          badgeVariant: "neutral",
-          isPlaceholder: true,
+          badge: "Live",
+          badgeVariant: "brand",
           requiredCapability: "content.curriculum.video.browse",
+        },
+        {
+          id: "workspace",
+          label: "Course Workspace",
+          icon: FolderTree,
+          badge: "D3.4",
+          badgeVariant: "brand",
+          requiredCapability: "content.curriculum.view",
         },
         {
           id: "curriculum",

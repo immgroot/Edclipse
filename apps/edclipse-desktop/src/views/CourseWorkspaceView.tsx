@@ -1,0 +1,742 @@
+import React, { useState, useEffect, useCallback } from "react";
+import { FolderTreeView } from "../components/workspace/FolderTreeView";
+import { AssetCard } from "../components/workspace/AssetCard";
+import { AssetTableView } from "../components/workspace/AssetTableView";
+import { CreateFolderModal } from "../components/workspace/CreateFolderModal";
+import { MoveFolderModal } from "../components/workspace/MoveFolderModal";
+import { AddToFolderModal } from "../components/workspace/AddToFolderModal";
+import { AssetInspectorModal } from "../components/workspace/AssetInspectorModal";
+import { VideoPreviewModal } from "../components/VideoPreviewModal";
+import { SearchInput } from "../components/ui/SearchInput";
+import { Button } from "../components/ui/Button";
+import { Skeleton } from "../components/ui/Skeleton";
+import { EmptyState } from "../components/ui/EmptyState";
+import { PermissionDeniedState } from "../components/ui/PermissionDeniedState";
+import {
+  DesktopSession,
+  WorkspaceFolderItem,
+  UnifiedAssetItem,
+  WorkspaceBreadcrumbItem,
+  DesktopVideoItem,
+} from "../types";
+import {
+  fetchFolders,
+  createFolder,
+  updateFolder,
+  deleteFolder,
+  fetchAssets,
+  createAsset,
+  updateAsset,
+  deleteAsset,
+  syncBunnyVideos,
+} from "../services/desktopWorkspace";
+import {
+  Folder,
+  FolderPlus,
+  RefreshCw,
+  LayoutGrid,
+  List,
+  ChevronRight,
+  HardDrive,
+  CloudLightning,
+  CheckCircle,
+  AlertTriangle,
+} from "lucide-react";
+
+export interface CourseWorkspaceViewProps {
+  session: DesktopSession | null;
+  onSessionUpdate?: (updated: DesktopSession) => void;
+  onNavigateVideos?: () => void;
+  onNavigateHome?: () => void;
+}
+
+export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
+  session,
+  onSessionUpdate,
+  onNavigateVideos: _onNavigateVideos,
+  onNavigateHome,
+}) => {
+  // Check RBAC 4.0 Capability
+  const canAccessWorkspace = Boolean(
+    session?.capabilities?.["content.curriculum.view"] ||
+    session?.capabilities?.["content.curriculum.video.browse"] ||
+    session?.isSimulated
+  );
+
+  // Active Navigation & Filter State
+  const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState<string>("");
+  const [debouncedSearch, setDebouncedSearch] = useState<string>("");
+  const [typeFilter, setTypeFilter] = useState<string>("ALL");
+  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [page, setPage] = useState<number>(1);
+  const itemsPerPage = 24;
+
+  // Data State
+  const [folderTree, setFolderTree] = useState<WorkspaceFolderItem[]>([]);
+  const [breadcrumbs, setBreadcrumbs] = useState<WorkspaceBreadcrumbItem[]>([]);
+  const [assets, setAssets] = useState<UnifiedAssetItem[]>([]);
+  const [totalAssets, setTotalAssets] = useState<number>(0);
+  const [activeFolder, setActiveFolder] = useState<WorkspaceFolderItem | null>(null);
+  const [childFolders, setChildFolders] = useState<WorkspaceFolderItem[]>([]);
+
+  // Loading & Action State
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [isSyncingBunny, setIsSyncingBunny] = useState<boolean>(false);
+  const [syncResult, setSyncResult] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Modal State
+  const [isCreateFolderOpen, setIsCreateFolderOpen] = useState<boolean>(false);
+  const [createFolderParentId, setCreateFolderParentId] = useState<string | null>(null);
+  const [movingFolder, setMovingFolder] = useState<WorkspaceFolderItem | null>(null);
+  const [selectedAssetForFolder, setSelectedAssetForFolder] = useState<UnifiedAssetItem | null>(null);
+  const [inspectedAsset, setInspectedAsset] = useState<UnifiedAssetItem | null>(null);
+  const [previewVideoItem, setPreviewVideoItem] = useState<DesktopVideoItem | null>(null);
+
+  // Debounce search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  // Load Folder Hierarchy & Tree
+  const loadFolderTree = useCallback(async () => {
+    if (!session || !canAccessWorkspace) return;
+    try {
+      const res = await fetchFolders(session, null, { onSessionUpdate });
+      if (res && res.folders) {
+        setFolderTree(res.folders);
+      }
+    } catch (err: any) {
+      console.error("Failed to load folder tree:", err);
+    }
+  }, [session, canAccessWorkspace, onSessionUpdate]);
+
+  // Load Current View (Breadcrumbs, Child Folders, Assets)
+  const loadWorkspaceContent = useCallback(async () => {
+    if (!session || !canAccessWorkspace) {
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      // 1. Fetch current folder details & breadcrumbs if in a folder
+      if (activeFolderId) {
+        const folderRes = await fetchFolders(session, activeFolderId, { onSessionUpdate });
+        setActiveFolder(folderRes.parentFolder || null);
+        setChildFolders(folderRes.folders || []);
+        setBreadcrumbs(folderRes.breadcrumbs || []);
+      } else {
+        setActiveFolder(null);
+        setBreadcrumbs([{ id: "root", name: "All Files", depth: 0 }]);
+        // In root, child folders are the root folders
+        const rootRes = await fetchFolders(session, null, { onSessionUpdate });
+        setChildFolders(rootRes.folders || []);
+      }
+
+      // 2. Fetch assets for this folder / filter
+      const assetRes = await fetchAssets(
+        session,
+        {
+          folderId: activeFolderId,
+          search: debouncedSearch || undefined,
+          type: typeFilter !== "ALL" ? typeFilter : undefined,
+          page,
+          limit: itemsPerPage,
+        },
+        { onSessionUpdate }
+      );
+
+      setAssets(assetRes.items || []);
+      setTotalAssets(assetRes.totalItems || 0);
+    } catch (err: any) {
+      setError(err.message || "Failed to load workspace assets.");
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, [session, canAccessWorkspace, activeFolderId, debouncedSearch, typeFilter, page, onSessionUpdate]);
+
+  // Initial Load
+  useEffect(() => {
+    loadFolderTree();
+  }, [loadFolderTree]);
+
+  useEffect(() => {
+    loadWorkspaceContent();
+  }, [loadWorkspaceContent]);
+
+  // Refresh handler
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    loadFolderTree();
+    loadWorkspaceContent();
+  };
+
+  // Sync Bunny Stream Videos
+  const handleSyncBunny = async () => {
+    if (!session) return;
+    setIsSyncingBunny(true);
+    setSyncResult(null);
+    setError(null);
+
+    try {
+      const res = await syncBunnyVideos(session, { onSessionUpdate });
+      setSyncResult(`Synced ${res.syncedCount} videos (${res.newCount} newly added to workspace)`);
+      setTimeout(() => setSyncResult(null), 5000);
+      handleRefresh();
+    } catch (err: any) {
+      setError(err.message || "Failed to synchronize Bunny Stream videos.");
+    } finally {
+      setIsSyncingBunny(false);
+    }
+  };
+
+  // Folder Actions
+  const handleCreateFolder = async (data: {
+    name: string;
+    parentId?: string | null;
+    color?: string | null;
+  }) => {
+    if (!session) return;
+    await createFolder(session, data, { onSessionUpdate });
+    handleRefresh();
+  };
+
+  const handleRenameFolder = async (folder: WorkspaceFolderItem) => {
+    const newName = window.prompt("Enter new folder name:", folder.name);
+    if (!newName || !newName.trim() || newName.trim() === folder.name || !session) return;
+    try {
+      await updateFolder(session, folder.id, { name: newName.trim() }, { onSessionUpdate });
+      handleRefresh();
+    } catch (err: any) {
+      alert(err.message || "Failed to rename folder.");
+    }
+  };
+
+  const handleConfirmMoveFolder = async (folderId: string, targetParentId: string | null) => {
+    if (!session) return;
+    await updateFolder(session, folderId, { targetParentId }, { onSessionUpdate });
+    handleRefresh();
+  };
+
+  const handleDeleteFolder = async (folder: WorkspaceFolderItem) => {
+    if (!session) return;
+    const confirm = window.confirm(
+      `Are you sure you want to delete folder "${folder.name}"?\n\nZero-Duplication Safety: Contained assets will NOT be deleted from the workspace library, only their placement in this folder will be unlinked.`
+    );
+    if (!confirm) return;
+
+    try {
+      await deleteFolder(session, folder.id, { onSessionUpdate });
+      if (activeFolderId === folder.id) {
+        setActiveFolderId(null);
+      }
+      handleRefresh();
+    } catch (err: any) {
+      alert(err.message || "Failed to delete folder.");
+    }
+  };
+
+  // Asset Actions
+  const handleAddToFolder = async (assetId: string, folderId: string) => {
+    if (!session) return;
+    const asset = assets.find((a) => a.id === assetId) || inspectedAsset;
+    if (!asset) return;
+
+    await createAsset(session, {
+      title: asset.title,
+      assetType: asset.assetType,
+      folderId,
+      bunnyVideoId: asset.bunnyVideoId,
+      bunnyStoragePath: asset.bunnyStoragePath,
+      mimeType: asset.mimeType,
+      byteSize: asset.byteSize,
+      durationSeconds: asset.durationSeconds,
+    }, { onSessionUpdate });
+
+    handleRefresh();
+  };
+
+  const handleUnlinkAsset = async (asset: UnifiedAssetItem) => {
+    if (!session || !activeFolderId) return;
+    const confirm = window.confirm(
+      `Remove "${asset.title}" from this folder?\n\nThe underlying asset will remain safely in the workspace library.`
+    );
+    if (!confirm) return;
+
+    try {
+      await deleteAsset(session, asset.id, activeFolderId, { onSessionUpdate });
+      handleRefresh();
+    } catch (err: any) {
+      alert(err.message || "Failed to unlink asset from folder.");
+    }
+  };
+
+  const handleUpdateAssetTitle = async (assetId: string, newTitle: string) => {
+    if (!session) return;
+    await updateAsset(session, assetId, { title: newTitle }, { onSessionUpdate });
+    handleRefresh();
+    if (inspectedAsset && inspectedAsset.id === assetId) {
+      setInspectedAsset((prev) => prev ? { ...prev, title: newTitle } : null);
+    }
+  };
+
+  const handleDeleteAssetGlobally = async (assetId: string) => {
+    if (!session) return;
+    await deleteAsset(session, assetId, null, { onSessionUpdate });
+    handleRefresh();
+    setInspectedAsset(null);
+  };
+
+  // Preview Video
+  const handlePreviewAsset = (asset: UnifiedAssetItem) => {
+    if (asset.assetType !== "VIDEO") return;
+    const item: DesktopVideoItem = {
+      id: asset.bunnyVideoId || asset.id,
+      title: asset.title,
+      dateUploaded: asset.createdAt,
+      views: 0,
+      length: asset.durationSeconds || 0,
+      status: "READY",
+      rawStatusCode: 4,
+      thumbnailUrl: asset.thumbnailUrl || "",
+      availableResolutions: [],
+      width: 1920,
+      height: 1080,
+      storageSize: asset.byteSize,
+      hasMP4Fallback: false,
+      assignedLectures: (asset.lectureAssociations || []).map((l) => ({
+        lectureId: l.lectureId,
+        lectureTitle: l.lectureTitle || "",
+        lectureStatus: "PUBLISHED",
+        sectionId: "",
+        sectionTitle: l.sectionTitle || "",
+        courseId: "",
+        courseTitle: l.courseTitle || "",
+        courseSlug: l.courseSlug || "",
+      })),
+      isAssigned: (asset.lectureAssociations?.length || 0) > 0,
+      assignedCount: asset.lectureAssociations?.length || 0,
+    };
+    setPreviewVideoItem(item);
+  };
+
+  // Permission Check
+  if (!canAccessWorkspace) {
+    return (
+      <PermissionDeniedState
+        requiredCapability="content.curriculum.view"
+        moduleName="Course Workspace & Asset Library"
+        onBack={onNavigateHome}
+      />
+    );
+  }
+
+  const ASSET_TYPE_FILTERS = [
+    { label: "All Assets", value: "ALL" },
+    { label: "Videos", value: "VIDEO" },
+    { label: "Documents", value: "DOCUMENT" },
+    { label: "Notes", value: "NOTE" },
+    { label: "Images", value: "IMAGE" },
+    { label: "Archives", value: "ARCHIVE" },
+  ];
+
+  const totalPages = Math.max(1, Math.ceil(totalAssets / itemsPerPage));
+
+  return (
+    <div className="flex h-[calc(100vh-56px)] bg-app text-content-primary overflow-hidden select-none">
+      {/* Left Pane: Hierarchical Folder Tree */}
+      <div className="w-64 shrink-0 h-full border-r border-border-base bg-surface">
+        <FolderTreeView
+          folders={folderTree}
+          activeFolderId={activeFolderId}
+          onSelectFolder={(id) => {
+            setActiveFolderId(id);
+            setPage(1);
+          }}
+          onCreateFolder={(parentId) => {
+            setCreateFolderParentId(parentId);
+            setIsCreateFolderOpen(true);
+          }}
+          onRenameFolder={handleRenameFolder}
+          onMoveFolder={(f) => setMovingFolder(f)}
+          onDeleteFolder={handleDeleteFolder}
+          totalAssetsCount={totalAssets}
+        />
+      </div>
+
+      {/* Right Pane: Asset Explorer & Workspace Management */}
+      <div className="flex-1 flex flex-col h-full overflow-hidden bg-app">
+        {/* Top Header & Breadcrumb Row */}
+        <div className="p-4 border-b border-border-base bg-surface flex items-center justify-between gap-4 shrink-0">
+          {/* Breadcrumb Navigation */}
+          <div className="flex items-center gap-1.5 text-xs min-w-0 flex-1">
+            <button
+              onClick={() => {
+                setActiveFolderId(null);
+                setPage(1);
+              }}
+              className={`hover:text-brand transition-colors font-medium ${
+                activeFolderId === null ? "text-brand font-semibold" : "text-content-secondary"
+              }`}
+            >
+              All Files (Root)
+            </button>
+
+            {breadcrumbs.filter((b) => b.id !== "root").map((crumb) => (
+              <React.Fragment key={crumb.id}>
+                <ChevronRight className="w-3.5 h-3.5 text-content-muted shrink-0" />
+                <button
+                  onClick={() => {
+                    setActiveFolderId(crumb.id);
+                    setPage(1);
+                  }}
+                  className={`hover:text-brand transition-colors truncate max-w-[180px] ${
+                    activeFolderId === crumb.id ? "text-brand font-semibold" : "text-content-secondary"
+                  }`}
+                  title={crumb.name}
+                >
+                  {crumb.name}
+                </button>
+              </React.Fragment>
+            ))}
+
+            {activeFolder && (
+              <span className="text-content-muted font-mono text-[11px] ml-1">
+                ({activeFolder.itemCount || 0} items)
+              </span>
+            )}
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Sync Bunny Stream Videos Button */}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleSyncBunny}
+              disabled={isSyncingBunny}
+              title="Import all Bunny Stream videos into the workspace library"
+            >
+              <CloudLightning className={`w-3.5 h-3.5 mr-1.5 ${isSyncingBunny ? "animate-spin text-brand" : "text-amber-400"}`} />
+              <span>{isSyncingBunny ? "Syncing Bunny..." : "Sync Bunny Stream"}</span>
+            </Button>
+
+            {/* New Folder Button */}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setCreateFolderParentId(activeFolderId);
+                setIsCreateFolderOpen(true);
+              }}
+            >
+              <FolderPlus className="w-3.5 h-3.5 mr-1.5" />
+              <span>New Folder</span>
+            </Button>
+
+            {/* Refresh Button */}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              title="Refresh workspace"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+            </Button>
+          </div>
+        </div>
+
+        {/* Sync Success Alert */}
+        {syncResult && (
+          <div className="px-4 py-2 bg-emerald-500/10 border-b border-emerald-500/20 text-emerald-400 text-xs flex items-center gap-2 shrink-0">
+            <CheckCircle className="w-4 h-4 shrink-0" />
+            <span>{syncResult}</span>
+          </div>
+        )}
+
+        {/* Error Alert */}
+        {error && (
+          <div className="px-4 py-2 bg-rose-500/10 border-b border-rose-500/20 text-rose-400 text-xs flex items-center gap-2 shrink-0">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Toolbar: Search, Filters & View Mode */}
+        <div className="p-4 border-b border-border-subtle bg-surface/50 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2 flex-1 min-w-[240px] max-w-md">
+            <SearchInput
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onClear={() => setSearchTerm("")}
+              placeholder="Search assets by title or tag..."
+              className="w-full text-xs"
+            />
+          </div>
+
+          {/* Type Filter Pills */}
+          <div className="flex items-center gap-1 overflow-x-auto py-0.5">
+            {ASSET_TYPE_FILTERS.map((f) => (
+              <button
+                key={f.value}
+                onClick={() => {
+                  setTypeFilter(f.value);
+                  setPage(1);
+                }}
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                  typeFilter === f.value
+                    ? "bg-brand text-white shadow-xs"
+                    : "bg-surface-elevated text-content-secondary hover:text-content-primary hover:bg-surface-subtle"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          {/* View Mode Toggle */}
+          <div className="flex items-center rounded-lg border border-border-base p-0.5 bg-surface-elevated">
+            <button
+              onClick={() => setViewMode("grid")}
+              className={`p-1 rounded-md transition-colors ${
+                viewMode === "grid" ? "bg-surface text-brand shadow-xs" : "text-content-muted hover:text-content-primary"
+              }`}
+              title="Grid view"
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => setViewMode("table")}
+              className={`p-1 rounded-md transition-colors ${
+                viewMode === "table" ? "bg-surface text-brand shadow-xs" : "text-content-muted hover:text-content-primary"
+              }`}
+              title="Table view"
+            >
+              <List className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Scrollable Content Container */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-5">
+          {/* Subfolders Section (if current folder has subfolders) */}
+          {childFolders.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-content-muted">
+                Folders ({childFolders.length})
+              </h4>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                {childFolders.map((subfolder) => (
+                  <div
+                    key={subfolder.id}
+                    onClick={() => {
+                      setActiveFolderId(subfolder.id);
+                      setPage(1);
+                    }}
+                    className="p-3 rounded-xl bg-surface border border-border-base hover:border-brand hover:shadow-xs transition-all cursor-pointer flex items-center gap-2.5 group select-none"
+                  >
+                    <Folder
+                      className="w-5 h-5 shrink-0 text-amber-400 group-hover:text-brand transition-colors"
+                      style={subfolder.color ? { color: subfolder.color } : undefined}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-content-primary truncate group-hover:text-brand transition-colors" title={subfolder.name}>
+                        {subfolder.name}
+                      </p>
+                      <p className="text-[10px] font-mono text-content-muted">
+                        {subfolder.itemCount || 0} items
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Assets Section */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-content-muted">
+                Assets ({totalAssets})
+              </h4>
+              {totalAssets > 0 && (
+                <span className="text-[11px] text-content-muted font-mono">
+                  Page {page} of {totalPages}
+                </span>
+              )}
+            </div>
+
+            {isLoading ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <Skeleton key={i} className="aspect-video w-full rounded-2xl" />
+                ))}
+              </div>
+            ) : assets.length === 0 ? (
+              <EmptyState
+                icon={<HardDrive className="w-8 h-8 text-brand" />}
+                title={
+                  debouncedSearch
+                    ? `No assets matching "${debouncedSearch}"`
+                    : activeFolderId
+                    ? "Folder is empty"
+                    : "No assets in workspace"
+                }
+                description={
+                  activeFolderId
+                    ? "Place assets into this folder from the root library or upload new course materials."
+                    : "Sync your 143 Bunny Stream videos into the workspace or create new folders to organize your curriculum."
+                }
+                action={
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={handleSyncBunny}
+                      disabled={isSyncingBunny}
+                    >
+                      <CloudLightning className="w-3.5 h-3.5 mr-1.5 text-amber-300" />
+                      <span>Sync Bunny Stream</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setCreateFolderParentId(activeFolderId);
+                        setIsCreateFolderOpen(true);
+                      }}
+                    >
+                      <FolderPlus className="w-3.5 h-3.5 mr-1.5" />
+                      <span>New Folder</span>
+                    </Button>
+                  </div>
+                }
+              />
+            ) : viewMode === "grid" ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3.5">
+                {assets.map((asset) => (
+                  <AssetCard
+                    key={asset.id}
+                    asset={asset}
+                    currentFolderId={activeFolderId}
+                    onPreview={handlePreviewAsset}
+                    onInspect={(a) => setInspectedAsset(a)}
+                    onAddToFolder={(a) => setSelectedAssetForFolder(a)}
+                    onUnlink={handleUnlinkAsset}
+                  />
+                ))}
+              </div>
+            ) : (
+              <AssetTableView
+                assets={assets}
+                currentFolderId={activeFolderId}
+                onPreview={handlePreviewAsset}
+                onInspect={(a) => setInspectedAsset(a)}
+                onAddToFolder={(a) => setSelectedAssetForFolder(a)}
+                onUnlink={handleUnlinkAsset}
+              />
+            )}
+          </div>
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-4 border-t border-border-subtle">
+              <span className="text-xs text-content-muted">
+                Showing {(page - 1) * itemsPerPage + 1}–{Math.min(page * itemsPerPage, totalAssets)} of {totalAssets}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <span className="text-xs font-mono text-content-secondary px-2">
+                  {page} / {totalPages}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Modals */}
+      <CreateFolderModal
+        isOpen={isCreateFolderOpen}
+        onClose={() => setIsCreateFolderOpen(false)}
+        onSubmit={handleCreateFolder}
+        folders={folderTree}
+        defaultParentId={createFolderParentId}
+      />
+
+      <MoveFolderModal
+        isOpen={movingFolder !== null}
+        onClose={() => setMovingFolder(null)}
+        folder={movingFolder}
+        folders={folderTree}
+        onMove={handleConfirmMoveFolder}
+      />
+
+      <AddToFolderModal
+        isOpen={selectedAssetForFolder !== null}
+        onClose={() => setSelectedAssetForFolder(null)}
+        asset={selectedAssetForFolder}
+        folders={folderTree}
+        onAddToFolder={handleAddToFolder}
+      />
+
+      <AssetInspectorModal
+        isOpen={inspectedAsset !== null}
+        onClose={() => setInspectedAsset(null)}
+        asset={inspectedAsset}
+        folders={folderTree}
+        currentFolderId={activeFolderId}
+        onPreview={handlePreviewAsset}
+        onUpdateTitle={handleUpdateAssetTitle}
+        onAddToFolder={handleAddToFolder}
+        onUnlinkPlacement={async (assetId, folderId) => {
+          if (!session) return;
+          await deleteAsset(session, assetId, folderId, { onSessionUpdate });
+          handleRefresh();
+          // Update inspected asset placements
+          if (inspectedAsset) {
+            setInspectedAsset({
+              ...inspectedAsset,
+              placements: (inspectedAsset.placements || []).filter((p) => p.folderId !== folderId),
+            });
+          }
+        }}
+        onDeleteAssetGlobally={handleDeleteAssetGlobally}
+      />
+
+      <VideoPreviewModal
+        video={previewVideoItem}
+        isOpen={previewVideoItem !== null}
+        onClose={() => setPreviewVideoItem(null)}
+        session={session}
+        onSessionUpdate={onSessionUpdate}
+      />
+    </div>
+  );
+};

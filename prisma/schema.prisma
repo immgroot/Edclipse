@@ -181,6 +181,8 @@ model Course {
   recentlyViewed     RecentlyViewedCourse[]
   wishlistItems      CourseWishlist[]
   trackCourses       TrackCourse[]
+  workspaces         Workspace[]
+  courseAssociations CourseAssociation[]
 
   @@index([categoryId])
   @@index([status, sortOrder])
@@ -226,6 +228,7 @@ model Lecture {
   notes         Note[]
   bookmarks     Bookmark[]
   attachments   Attachment[]
+  lectureAssociations LectureAssociation[]
 
   @@index([sectionId, status, sortOrder])
   @@index([bunnyVideoId])
@@ -1616,6 +1619,189 @@ model TrackCourse {
   @@index([trackId])
   @@index([courseId])
   @@index([sortOrder])
+}
+
+// ==============================================================================
+// EDCLIPSE DESKTOP — PHASE D3.4 COURSE WORKSPACE & UNIFIED ASSET MODELS
+// ==============================================================================
+
+model Workspace {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  courseId    String?
+  course      Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  folders     Folder[]
+  assets      Asset[]
+  uploadJobs  WorkspaceUploadJob[]
+  auditEvents WorkspaceAuditEvent[]
+
+  @@index([courseId])
+}
+
+model Folder {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  parentId    String?
+  parent      Folder?   @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  subfolders  Folder[]  @relation("FolderHierarchy")
+  name        String
+  path        String    // Materialized path (e.g., "/Section 1/Subfolder/")
+  depth       Int       @default(0) // Safe limit <= 8
+  color       String?   // Accent color token (e.g., "#8b5cf6")
+  icon        String?   // Icon identifier
+  sortOrder   Int       @default(0)
+  isDeleted   Boolean   @default(false)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  placements  AssetPlacement[]
+  uploadJobs  WorkspaceUploadJob[]
+
+  @@index([workspaceId, parentId])
+  @@index([path])
+  @@index([isDeleted])
+}
+
+model Asset {
+  id                 String   @id @default(cuid())
+  workspaceId        String
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  title              String
+  type               String   // "VIDEO", "DOCUMENT", "IMAGE", "ARCHIVE", "AUDIO", "NOTE", "OTHER"
+  provider           String   @default("bunny_stream") // "bunny_stream", "bunny_storage", "local"
+  providerRef        String   // Canonical Bunny Video GUID or Storage Object Path
+  providerLibraryId  String?  // e.g. "763761"
+  fileName           String?
+  fileSize           BigInt   @default(0)
+  mimeType           String?
+  extension          String?
+  duration           Float    @default(0) // Duration in seconds
+  width              Int      @default(0)
+  height             Int      @default(0)
+  thumbnailUrl       String?
+  status             String   @default("READY") // "READY", "PROCESSING", "UPLOADING", "FAILED", "ARCHIVED"
+  metadata           String?  // JSON metadata (resolution, bitrate, hashes, etc.)
+  isDeleted          Boolean  @default(false)
+  deletedAt          DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  placements          AssetPlacement[]
+  courseAssociations  CourseAssociation[]
+  lectureAssociations LectureAssociation[]
+  versions            AssetVersion[]
+  uploadJobs          WorkspaceUploadJob[]
+
+  @@index([workspaceId, type, status])
+  @@index([provider, providerRef])
+  @@index([isDeleted])
+}
+
+model AssetPlacement {
+  id         String   @id @default(cuid())
+  folderId   String
+  folder     Folder   @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  assetId    String
+  asset      Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  customName String?
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([folderId, assetId])
+  @@index([folderId, sortOrder])
+  @@index([assetId])
+}
+
+model CourseAssociation {
+  id        String   @id @default(cuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  assetId   String
+  asset     Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  role      String   @default("PRIMARY") // "PRIMARY", "SUPPLEMENTARY", "PREVIEW"
+  createdAt DateTime @default(now())
+
+  @@unique([courseId, assetId])
+  @@index([courseId])
+  @@index([assetId])
+}
+
+model LectureAssociation {
+  id                 String   @id @default(cuid())
+  lectureId          String
+  lecture            Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  assetId            String
+  asset              Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  role               String   @default("PRIMARY_VIDEO") // "PRIMARY_VIDEO", "ATTACHMENT_PDF", "EXERCISE_ZIP", "TRANSCRIPT"
+  isDownloadable     Boolean  @default(false)
+  studentVisibility  Boolean  @default(true)
+  createdAt          DateTime @default(now())
+
+  @@unique([lectureId, assetId])
+  @@index([lectureId])
+  @@index([assetId])
+}
+
+model AssetVersion {
+  id            String   @id @default(cuid())
+  assetId       String
+  asset         Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  versionNumber Int      @default(1)
+  fileSize      BigInt   @default(0)
+  providerRef   String
+  changeSummary String?
+  createdAt     DateTime @default(now())
+
+  @@unique([assetId, versionNumber])
+  @@index([assetId])
+}
+
+model WorkspaceUploadJob {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  targetFolderId String?
+  targetFolder   Folder?   @relation(fields: [targetFolderId], references: [id], onDelete: SetNull)
+  assetId        String?
+  asset          Asset?    @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  fileName       String
+  fileSize       BigInt    @default(0)
+  mimeType       String?
+  provider       String
+  providerTicket String?
+  status         String    @default("PENDING") // "PENDING", "UPLOADING", "VERIFYING", "COMPLETED", "FAILED", "CANCELLED"
+  progressPct    Int       @default(0)
+  error          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([workspaceId, status])
+}
+
+model WorkspaceAuditEvent {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  action      String    // "FOLDER_CREATE", "FOLDER_MOVE", "FOLDER_RENAME", "FOLDER_DELETE", "ASSET_LINK", "ASSET_UNLINK"
+  entityType  String    // "FOLDER", "ASSET", "PLACEMENT", "LECTURE_LINK"
+  entityId    String
+  details     String?   // JSON structured audit parameters
+  actorId     String?
+  actorEmail  String?
+  ipAddress   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([entityId])
 }
 
 

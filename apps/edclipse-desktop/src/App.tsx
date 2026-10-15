@@ -12,6 +12,7 @@ import { RoadmapView } from "./views/RoadmapView";
 import { AboutView } from "./views/AboutView";
 import { StaffAuthView } from "./views/StaffAuthView";
 import { VideoLibraryView } from "./views/VideoLibraryView";
+import { CourseWorkspaceView } from "./views/CourseWorkspaceView";
 import { PlaceholderView } from "./components/ui/PlaceholderView";
 import { Modal } from "./components/ui/Modal";
 import { SearchInput } from "./components/ui/SearchInput";
@@ -41,7 +42,7 @@ import {
   MOCK_STAFF_CAPABILITIES,
 } from "./services/desktopAuth";
 import { clearVideoCache } from "./services/desktopVideo";
-import { ArrowRight, Subtitles, ShieldCheck, Activity, Cpu, Settings, Video } from "lucide-react";
+import { ArrowRight, Subtitles, ShieldCheck, Activity, Cpu, Settings, Video, FolderTree } from "lucide-react";
 
 
 const VALID_VIEWS: ActiveView[] = [
@@ -51,6 +52,7 @@ const VALID_VIEWS: ActiveView[] = [
   "models",
   "history",
   "videos",
+  "workspace",
   "curriculum",
   "students",
   "payments",
@@ -275,6 +277,7 @@ export const App: React.FC = () => {
   const searchResults = [
     { title: "AI Subtitle Studio", view: "studio" as ActiveView, icon: Subtitles, section: "CONTENT" },
     { title: "Bunny Video Library", view: "videos" as ActiveView, icon: Video, section: "CONTENT" },
+    { title: "Course Workspace", view: "workspace" as ActiveView, icon: FolderTree, section: "CONTENT" },
     { title: "Local History", view: "history" as ActiveView, icon: Activity, section: "CONTENT" },
     { title: "Neural Models", view: "models" as ActiveView, icon: Cpu, section: "CONTENT" },
     { title: "Staff & Identity", view: "auth" as ActiveView, icon: ShieldCheck, section: "ADMINISTRATION" },
@@ -394,6 +397,16 @@ export const App: React.FC = () => {
               session={session}
               onSessionUpdate={(updated) => handleUpdateSession(updated, "AUTHENTICATED")}
               onNavigateStudio={() => handleSelectView("studio")}
+              onNavigateHome={() => handleSelectView("overview")}
+            />
+          )}
+
+          {/* Course Workspace & Unified Asset Library (Phase D3.4) */}
+          {activeView === "workspace" && (
+            <CourseWorkspaceView
+              session={session}
+              onSessionUpdate={(updated) => handleUpdateSession(updated, "AUTHENTICATED")}
+              onNavigateVideos={() => handleSelectView("videos")}
               onNavigateHome={() => handleSelectView("overview")}
             />
           )}
