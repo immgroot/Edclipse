@@ -14,3 +14,6 @@ README.md
 scripts/
 test-suite.mjs
 tests/
+apps/
+docs/
+scratch/
