@@ -551,4 +551,31 @@ export async function bulkDeleteAssets(
   );
 }
 
+export interface StorageConfigStatus {
+  success: boolean;
+  provider: string;
+  isConfigured: boolean;
+  zoneName: string | null;
+  status: "CONFIGURED" | "NOT_CONFIGURED";
+  message: string;
+}
+
+/**
+ * Checks server cloud storage configuration status.
+ */
+export async function fetchStorageConfig(
+  session: DesktopSession,
+  options?: RequestOptions
+): Promise<StorageConfigStatus> {
+  return await workspaceRequest<StorageConfigStatus>(
+    "/api/desktop/workspace/resources/upload",
+    session,
+    {
+      ...options,
+      method: "GET",
+    }
+  );
+}
+
+
 

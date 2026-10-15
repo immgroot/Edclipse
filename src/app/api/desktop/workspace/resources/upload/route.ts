@@ -1,10 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireDesktopStaff } from "@/lib/desktop-auth";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace-service";
-import { uploadAndRegisterWorkspaceAsset } from "@/lib/bunny-storage-service";
+import { uploadAndRegisterWorkspaceAsset, getBunnyStorageConfig } from "@/lib/bunny-storage-service";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * GET /api/desktop/workspace/resources/upload
+ * Returns current cloud storage configuration status and availability.
+ */
+export async function GET(req: NextRequest) {
+  try {
+    const auth = await requireDesktopStaff(req, "content.curriculum.view");
+    if (!auth.authorized || !auth.user) {
+      return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
+    }
+
+    const config = getBunnyStorageConfig();
+    return NextResponse.json({
+      success: true,
+      provider: "bunny_storage",
+      isConfigured: config.isConfigured,
+      zoneName: config.isConfigured ? config.zoneName : null,
+      status: config.isConfigured ? "CONFIGURED" : "NOT_CONFIGURED",
+      message: config.isConfigured
+        ? "Bunny Storage edge zone is active and ready for cloud resource uploads."
+        : "Bunny Storage edge zone is not configured on this server. Cloud resource uploads are disabled until an approved storage provider is provisioned."
+    });
+  } catch (error: any) {
+    return NextResponse.json({ success: false, error: error.message || "INTERNAL_SERVER_ERROR" }, { status: 500 });
+  }
+}
 
 /**
  * POST /api/desktop/workspace/resources/upload

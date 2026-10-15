@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { downloadResourceBuffer } from "@/lib/bunny-storage-service";
+import { downloadResourceBuffer, verifyResourceDownloadSignature } from "@/lib/bunny-storage-service";
 import { verifyDesktopAccessToken } from "@/lib/desktop-auth";
 
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/desktop/workspace/resources/download?assetId=...&expires=...
+ * GET /api/desktop/workspace/resources/download?assetId=...&expires=...&signature=...
  * Authenticated resource retrieval and streaming endpoint for Course Workspace non-stream assets.
  */
 export async function GET(req: NextRequest) {
@@ -14,12 +14,13 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const assetId = searchParams.get("assetId");
     const expires = searchParams.get("expires");
+    const signature = searchParams.get("signature");
 
     if (!assetId) {
       return NextResponse.json({ success: false, error: "assetId is required." }, { status: 400 });
     }
 
-    // Authenticate via either Bearer token or non-expired signed URL
+    // Authenticate via either Bearer token (staff) or valid cryptographic HMAC signature
     let isAuthorized = false;
     const authHeader = req.headers.get("authorization");
     if (authHeader && authHeader.startsWith("Bearer ")) {
@@ -30,17 +31,16 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    if (!isAuthorized && expires) {
+    if (!isAuthorized && expires && signature) {
       const expiresUnix = parseInt(expires, 10);
-      const nowUnix = Math.floor(Date.now() / 1000);
-      if (expiresUnix >= nowUnix) {
+      if (verifyResourceDownloadSignature(assetId, expiresUnix, signature)) {
         isAuthorized = true;
       }
     }
 
     if (!isAuthorized) {
       return NextResponse.json(
-        { success: false, error: "Access denied. Valid staff token or unexpired signature required." },
+        { success: false, error: "Access denied. Valid staff token or unexpired cryptographic signature required." },
         { status: 401 }
       );
     }

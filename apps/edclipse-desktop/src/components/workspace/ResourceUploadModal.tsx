@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Modal } from "../ui/Modal";
 import { Button } from "../ui/Button";
 import { Select } from "../ui/Select";
@@ -8,13 +8,19 @@ import {
   AlertTriangle,
   X,
   Folder,
+  CloudOff,
+  CheckCircle2,
 } from "lucide-react";
 import {
   DesktopSession,
   WorkspaceFolderItem,
   UnifiedAssetItem,
 } from "../../types";
-import { uploadResource } from "../../services/desktopWorkspace";
+import {
+  uploadResource,
+  fetchStorageConfig,
+  StorageConfigStatus,
+} from "../../services/desktopWorkspace";
 
 export interface ResourceUploadModalProps {
   isOpen: boolean;
@@ -63,8 +69,35 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
+  const [storageConfig, setStorageConfig] = useState<StorageConfigStatus | null>(null);
+  const [isCheckingStorage, setIsCheckingStorage] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (isOpen && session) {
+      setIsCheckingStorage(true);
+      fetchStorageConfig(session)
+        .then((cfg) => {
+          setStorageConfig(cfg);
+        })
+        .catch((err) => {
+          setStorageConfig({
+            success: false,
+            provider: "bunny_storage",
+            isConfigured: false,
+            zoneName: null,
+            status: "NOT_CONFIGURED",
+            message: err.message || "Failed to query storage configuration.",
+          });
+        })
+        .finally(() => {
+          setIsCheckingStorage(false);
+        });
+    }
+  }, [isOpen, session]);
+
+  const isStorageDisabled = storageConfig !== null && !storageConfig.isConfigured;
 
   // Flatten available folders
   const flattenFolders = (
@@ -90,6 +123,7 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
   ];
 
   const handleFileSelect = (file: File) => {
+    if (isStorageDisabled) return;
     setError(null);
     const ext = "." + file.name.split(".").pop()?.toLowerCase();
     if (!ALLOWED_EXTENSIONS.includes(ext)) {
@@ -102,13 +136,14 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragOver(false);
+    if (isStorageDisabled) return;
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       handleFileSelect(e.dataTransfer.files[0]);
     }
   };
 
   const handleUpload = async () => {
-    if (!selectedFile || !session) return;
+    if (!selectedFile || !session || isStorageDisabled) return;
     setIsUploading(true);
     setUploadProgress(20);
     setError(null);
@@ -146,6 +181,36 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
       maxWidth="md"
     >
       <div className="space-y-4 text-xs select-none">
+        {/* Storage Provider Status Banner */}
+        {isCheckingStorage && (
+          <div className="p-2.5 rounded-xl bg-surface border border-border-subtle text-content-muted flex items-center gap-2 text-[11px]">
+            <div className="w-3.5 h-3.5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+            <span>Verifying Bunny Storage configuration status...</span>
+          </div>
+        )}
+
+        {isStorageDisabled && (
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 space-y-1.5">
+            <div className="flex items-center gap-2 font-semibold text-xs text-amber-200">
+              <CloudOff className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>Cloud Storage Not Configured (Safe Standby)</span>
+            </div>
+            <p className="text-[11px] text-amber-300/80 leading-relaxed">
+              Bunny Storage edge zone is not configured on this server. Cloud resource uploads are disabled until an approved storage provider is provisioned.
+            </p>
+          </div>
+        )}
+
+        {storageConfig?.isConfigured && (
+          <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-between text-[11px]">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+              <span>Bunny Storage Connected: <strong className="font-mono text-emerald-300">{storageConfig.zoneName}</strong></span>
+            </div>
+            <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Active</span>
+          </div>
+        )}
+
         {error && (
           <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -163,7 +228,7 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
             value={targetFolderId}
             onChange={(e) => setTargetFolderId(e.target.value)}
             options={folderOptions}
-            disabled={isUploading}
+            disabled={isUploading || isStorageDisabled}
           />
         </div>
 
@@ -171,21 +236,27 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
         {!selectedFile ? (
           <div
             onDragOver={(e) => {
+              if (isStorageDisabled) return;
               e.preventDefault();
               setIsDragOver(true);
             }}
             onDragLeave={() => setIsDragOver(false)}
             onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            className={`p-8 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center gap-3 cursor-pointer transition-all ${
-              isDragOver
-                ? "border-brand bg-brand/10 text-brand"
-                : "border-border-base bg-surface hover:border-border-strong hover:bg-surface-elevated text-content-muted"
+            onClick={() => {
+              if (!isStorageDisabled) fileInputRef.current?.click();
+            }}
+            className={`p-8 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center gap-3 transition-all ${
+              isStorageDisabled
+                ? "border-border-subtle bg-surface/50 opacity-60 cursor-not-allowed text-content-muted"
+                : isDragOver
+                ? "border-brand bg-brand/10 text-brand cursor-pointer"
+                : "border-border-base bg-surface hover:border-border-strong hover:bg-surface-elevated text-content-muted cursor-pointer"
             }`}
           >
             <input
               type="file"
               ref={fileInputRef}
+              disabled={isStorageDisabled}
               onChange={(e) => {
                 if (e.target.files && e.target.files.length > 0) {
                   handleFileSelect(e.target.files[0]);
@@ -194,14 +265,24 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
               className="hidden"
             />
             <div className="w-12 h-12 rounded-2xl bg-surface-elevated flex items-center justify-center text-brand shadow-xs">
-              <UploadCloud className="w-6 h-6" />
+              {isStorageDisabled ? (
+                <CloudOff className="w-6 h-6 text-content-muted" />
+              ) : (
+                <UploadCloud className="w-6 h-6" />
+              )}
             </div>
             <div className="text-center">
               <p className="text-xs font-semibold text-content-primary">
-                Drag and drop your file here, or <span className="text-brand">browse</span>
+                {isStorageDisabled ? (
+                  "Resource uploads disabled"
+                ) : (
+                  <>Drag and drop your file here, or <span className="text-brand">browse</span></>
+                )}
               </p>
               <p className="text-[11px] text-content-muted mt-1">
-                PDFs, DOCX, Notes (MD/TXT), Images, ZIP archives, or Audio worksheets
+                {isStorageDisabled
+                  ? "Configure Bunny Storage credentials on server to enable cloud file uploads."
+                  : "PDFs, DOCX, Notes (MD/TXT), Images, ZIP archives, or Audio worksheets"}
               </p>
             </div>
           </div>
@@ -262,7 +343,7 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
           <Button
             variant="primary"
             type="button"
-            disabled={!selectedFile || isUploading}
+            disabled={!selectedFile || isUploading || isStorageDisabled}
             onClick={handleUpload}
           >
             <UploadCloud className="w-3.5 h-3.5 mr-1.5" />
@@ -273,3 +354,4 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
     </Modal>
   );
 };
+

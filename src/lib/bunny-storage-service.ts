@@ -18,6 +18,7 @@ import path from "path";
 import os from "os";
 import crypto from "crypto";
 import { getOrCreateAssetAndPlace } from "./workspace-service";
+import { getJwtSecret } from "./auth-secrets";
 
 // ============================================================================
 // CONFIGURATION & RESOURCE DEFINITIONS
@@ -168,9 +169,28 @@ export interface ValidationResult {
 export function inspectBufferMagicBytes(buffer: Buffer): {
   isValid: boolean;
   detectedMime?: string;
+  error?: string;
 } {
   if (!buffer || buffer.length < 4) {
-    return { isValid: false };
+    return { isValid: false, error: "Buffer is too small for inspection." };
+  }
+
+  // Windows PE Executable (MZ): 4D 5A
+  if (buffer[0] === 0x4d && buffer[1] === 0x5a) {
+    return { isValid: false, detectedMime: "application/x-msdownload", error: "Executable binary detected (MZ header prohibited)." };
+  }
+
+  // Linux ELF: 7F 45 4C 46
+  if (buffer[0] === 0x7f && buffer[1] === 0x45 && buffer[2] === 0x4c && buffer[3] === 0x46) {
+    return { isValid: false, detectedMime: "application/x-executable", error: "ELF executable binary detected (prohibited)." };
+  }
+
+  // Mach-O binary
+  if (
+    (buffer[0] === 0xfe && buffer[1] === 0xed && buffer[2] === 0xfa && (buffer[3] === 0xce || buffer[3] === 0xcf)) ||
+    (buffer[0] === 0xcf && buffer[1] === 0xfa && buffer[2] === 0xed && buffer[3] === 0xfe)
+  ) {
+    return { isValid: false, detectedMime: "application/x-mach-binary", error: "Mach-O executable binary detected (prohibited)." };
   }
 
   // PDF: %PDF- (25 50 44 46)
@@ -296,7 +316,15 @@ export function validateResourceUpload(params: {
         isValid: false,
         assetType: matchedRule.assetType,
         sanitizedFilename,
-        error: "File content failed binary header inspection.",
+        error: magic.error || "File content failed binary header inspection.",
+      };
+    }
+    if (ext === ".pdf" && magic.detectedMime !== "application/pdf") {
+      return {
+        isValid: false,
+        assetType: matchedRule.assetType,
+        sanitizedFilename,
+        error: "PDF file failed binary magic byte verification (%PDF-).",
       };
     }
   }
@@ -348,13 +376,29 @@ export async function uploadResourceBuffer(
     };
   }
 
-  // Local fallback storage
-  const targetDir = path.join(LOCAL_WORKSPACE_STORAGE_DIR, subPath);
+  // Reject local uploads in production if Bunny Storage is not configured
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_LOCAL_FALLBACK_STORAGE !== "true") {
+    throw new Error(
+      "Bunny Storage edge zone is not configured on this server. Cloud resource uploads are disabled until an approved storage provider is provisioned."
+    );
+  }
+
+  // Local fallback storage for isolated testing and development
+  const baseDir = path.resolve(LOCAL_WORKSPACE_STORAGE_DIR);
+  const targetDir = path.resolve(baseDir, subPath);
+  if (!targetDir.startsWith(baseDir)) {
+    throw new Error("Invalid subPath: path traversal prohibited.");
+  }
+
   if (!fs.existsSync(targetDir)) {
     fs.mkdirSync(targetDir, { recursive: true });
   }
 
-  const localFilePath = path.join(targetDir, `${uniquePrefix}-${sanitizedFilename}`);
+  const localFilePath = path.resolve(targetDir, `${uniquePrefix}-${sanitizedFilename}`);
+  if (!localFilePath.startsWith(baseDir)) {
+    throw new Error("Invalid filename: path traversal prohibited.");
+  }
+
   await fs.promises.writeFile(localFilePath, buffer);
 
   return {
@@ -390,7 +434,11 @@ export async function downloadResourceBuffer(
 
   if (storagePath.startsWith("local://")) {
     const relativePath = storagePath.replace("local://", "");
-    const localFilePath = path.join(LOCAL_WORKSPACE_STORAGE_DIR, relativePath);
+    const baseDir = path.resolve(LOCAL_WORKSPACE_STORAGE_DIR);
+    const localFilePath = path.resolve(baseDir, relativePath);
+    if (!localFilePath.startsWith(baseDir)) {
+      throw new Error("Path traversal prohibited.");
+    }
     if (fs.existsSync(localFilePath)) {
       return await fs.promises.readFile(localFilePath);
     }
@@ -400,7 +448,27 @@ export async function downloadResourceBuffer(
 }
 
 /**
- * Generates an authorized download URL for a stored asset.
+ * Computes an HMAC-SHA256 signature for signed resource download URLs.
+ */
+export function signResourceDownload(assetId: string, expires: number): string {
+  const secret = getJwtSecret();
+  return crypto.createHmac("sha256", secret).update(`${assetId}:${expires}`).digest("hex");
+}
+
+/**
+ * Validates HMAC-SHA256 signature for signed resource download URLs.
+ */
+export function verifyResourceDownloadSignature(assetId: string, expires: number, signature: string): boolean {
+  if (!assetId || !expires || !signature) return false;
+  const nowUnix = Math.floor(Date.now() / 1000);
+  if (expires < nowUnix) return false;
+  const expected = signResourceDownload(assetId, expires);
+  if (signature.length !== expected.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+}
+
+/**
+ * Generates an authorized download URL for a stored asset with HMAC cryptographic signature.
  */
 export function generateDownloadUrl(
   _storagePath: string,
@@ -408,9 +476,10 @@ export function generateDownloadUrl(
   expiresInSeconds: number = 3600
 ): string {
   const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
+  const signature = signResourceDownload(assetId, expires);
   return `/api/desktop/workspace/resources/download?assetId=${encodeURIComponent(
     assetId
-  )}&expires=${expires}`;
+  )}&expires=${expires}&signature=${signature}`;
 }
 
 // ============================================================================
