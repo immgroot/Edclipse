@@ -64,8 +64,8 @@ export const RESOURCE_TYPE_RULES = {
     assetType: "DOCUMENT" as WorkspaceAssetType,
   },
   NOTE: {
-    extensions: [".txt", ".md", ".markdown", ".json"],
-    mimeTypes: ["text/plain", "text/markdown", "application/json"],
+    extensions: [".txt", ".md", ".markdown", ".json", ".vtt", ".srt"],
+    mimeTypes: ["text/plain", "text/markdown", "application/json", "text/vtt", "application/x-subrip"],
     maxSizeBytes: 20 * 1024 * 1024, // 20 MB
     assetType: "NOTE" as WorkspaceAssetType,
   },

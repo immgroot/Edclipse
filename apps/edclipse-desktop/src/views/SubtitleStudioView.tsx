@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Upload,
   FileVideo,
@@ -12,6 +12,8 @@ import {
   Clock,
   Sliders,
   X,
+  UploadCloud,
+  Sparkles,
 } from "lucide-react";
 import {
   HardwareInfo,
@@ -21,6 +23,8 @@ import {
   TranscribeProgressEvent,
   TranscribeResult,
   HistoryEntry,
+  DesktopSession,
+  WorkspaceVideoContext,
 } from "../types";
 import {
   transcribeMedia,
@@ -29,22 +33,33 @@ import {
   addHistoryEntry,
   formatBytes,
 } from "../services/tauri";
+import { uploadResource, linkAssetToLecture } from "../services/desktopWorkspace";
 import { Card } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { Badge } from "../components/ui/Badge";
 import { SearchInput } from "../components/ui/SearchInput";
 import { Select } from "../components/ui/Select";
 
-interface SubtitleStudioViewProps {
+export interface SubtitleStudioViewProps {
   hardware: HardwareInfo | null;
   models: WhisperModelItem[];
   onAddHistory: (entry: HistoryEntry) => void;
+  session?: DesktopSession | null;
+  onSessionUpdate?: (updated: DesktopSession) => void;
+  workspaceVideo?: WorkspaceVideoContext | null;
+  onClearWorkspaceVideo?: () => void;
+  onNavigateWorkspace?: () => void;
 }
 
 export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
   hardware,
   models,
   onAddHistory,
+  session,
+  onSessionUpdate,
+  workspaceVideo,
+  onClearWorkspaceVideo,
+  onNavigateWorkspace,
 }) => {
   // File selection state
   const [selectedFile, setSelectedFile] = useState<{
@@ -79,6 +94,20 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
   const [cueSearchQuery, setCueSearchQuery] = useState<string>("");
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
+  const [isSavingToWorkspace, setIsSavingToWorkspace] = useState<boolean>(false);
+
+  // Sync workspaceVideo context if selected from workspace
+  useEffect(() => {
+    if (workspaceVideo) {
+      setSelectedFile({
+        path: workspaceVideo.title,
+        name: `${workspaceVideo.title}.mp4`,
+        size: 0,
+      });
+      setCues([]);
+      setStatusMessage(null);
+    }
+  }, [workspaceVideo]);
 
   const isGpuSupported = hardware?.gpu_detected && hardware?.gpu_verified;
 
@@ -324,6 +353,55 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
     setStatusMessage({ type: "success", text: `Exported SubRip SRT to ${targetName} successfully!` });
   };
 
+  const handleSaveToWorkspace = async () => {
+    if (!vttContent || !session) return;
+    setIsSavingToWorkspace(true);
+    try {
+      const baseTitle = workspaceVideo?.title || selectedFile?.name.replace(/\.[^/.]+$/, "") || "Video Subtitles";
+      const cleanBase = baseTitle.replace(/[^a-zA-Z0-9_\-\. ]/g, "_");
+      const filename = `${cleanBase}_subtitles.vtt`;
+      const vttFile = new File([vttContent], filename, { type: "text/vtt" });
+
+      const uploadRes = await uploadResource(
+        session,
+        vttFile,
+        workspaceVideo?.folderId || null,
+        null,
+        { onSessionUpdate }
+      );
+
+      if (workspaceVideo?.lectureId && uploadRes?.asset?.id) {
+        await linkAssetToLecture(
+          session,
+          {
+            assetId: uploadRes.asset.id,
+            lectureId: workspaceVideo.lectureId,
+            role: "NOTE",
+            isDownloadable: true,
+            studentVisibility: true,
+          },
+          { onSessionUpdate }
+        );
+        setStatusMessage({
+          type: "success",
+          text: `Saved "${filename}" to workspace folder and linked to lecture "${workspaceVideo.lectureTitle || "Lecture"}"!`,
+        });
+      } else {
+        setStatusMessage({
+          type: "success",
+          text: `Saved "${filename}" to workspace folder!`,
+        });
+      }
+    } catch (err: any) {
+      setStatusMessage({
+        type: "error",
+        text: err.message || "Failed to save subtitles to Course Workspace.",
+      });
+    } finally {
+      setIsSavingToWorkspace(false);
+    }
+  };
+
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
       {/* View Header */}
@@ -360,6 +438,46 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
           </Button>
         </div>
       </div>
+
+      {/* Workspace Video Context Banner */}
+      {workspaceVideo && (
+        <div className="p-3.5 rounded-2xl bg-surface-elevated border border-brand/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-brand/15 text-brand flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-content-primary truncate">
+                  Workspace Video: {workspaceVideo.title}
+                </span>
+                <Badge variant="brand">Course Workspace Linked</Badge>
+              </div>
+              <p className="text-[11px] text-content-secondary truncate">
+                Folder: {workspaceVideo.folderName || "Root Library"}
+                {workspaceVideo.lectureTitle ? ` • Target Lecture: ${workspaceVideo.lectureTitle}` : ""}
+                {workspaceVideo.courseTitle ? ` (${workspaceVideo.courseTitle})` : ""}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {onNavigateWorkspace && (
+              <Button variant="ghost" size="sm" onClick={onNavigateWorkspace}>
+                Back to Workspace
+              </Button>
+            )}
+            {onClearWorkspaceVideo && (
+              <button
+                onClick={onClearWorkspaceVideo}
+                className="p-1.5 rounded-lg text-content-muted hover:text-content-primary hover:bg-surface transition-colors"
+                title="Clear workspace context"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Status Notification Banner */}
       {statusMessage && (
@@ -716,6 +834,18 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
+              {session && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isSavingToWorkspace || !vttContent}
+                  onClick={handleSaveToWorkspace}
+                  leftIcon={<UploadCloud className="w-3.5 h-3.5 text-brand" />}
+                >
+                  {isSavingToWorkspace ? "Saving to Workspace..." : "Save to Course Workspace"}
+                </Button>
+              )}
+
               <Button
                 variant="primary"
                 size="sm"

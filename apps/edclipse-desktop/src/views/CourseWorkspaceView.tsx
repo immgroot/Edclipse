@@ -20,6 +20,7 @@ import {
   UnifiedAssetItem,
   WorkspaceBreadcrumbItem,
   DesktopVideoItem,
+  WorkspaceVideoContext,
 } from "../types";
 import {
   fetchFolders,
@@ -52,6 +53,7 @@ export interface CourseWorkspaceViewProps {
   onSessionUpdate?: (updated: DesktopSession) => void;
   onNavigateVideos?: () => void;
   onNavigateHome?: () => void;
+  onNavigateStudioWithVideo?: (ctx: WorkspaceVideoContext) => void;
 }
 
 export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
@@ -59,6 +61,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
   onSessionUpdate,
   onNavigateVideos: _onNavigateVideos,
   onNavigateHome,
+  onNavigateStudioWithVideo,
 }) => {
   // Check RBAC 4.0 Capability
   const canAccessWorkspace = Boolean(
@@ -352,6 +355,25 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
       assignedCount: asset.lectureAssociations?.length || 0,
     };
     setPreviewVideoItem(item);
+  };
+
+  const handleOpenInSubtitleStudio = (asset: UnifiedAssetItem) => {
+    if (asset.assetType !== "VIDEO") return;
+    const lectureAssoc = asset.lectureAssociations?.[0];
+    const placement = asset.placements?.[0];
+    const ctx: WorkspaceVideoContext = {
+      assetId: asset.id,
+      title: asset.title,
+      bunnyVideoId: asset.bunnyVideoId,
+      folderId: placement?.folderId || activeFolderId || null,
+      folderName: placement?.folderName || activeFolder?.name || null,
+      lectureId: lectureAssoc?.lectureId || null,
+      lectureTitle: lectureAssoc?.lectureTitle || null,
+      courseTitle: lectureAssoc?.courseTitle || null,
+    };
+    if (onNavigateStudioWithVideo) {
+      onNavigateStudioWithVideo(ctx);
+    }
   };
 
   // Permission Check
@@ -666,6 +688,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
                     asset={asset}
                     currentFolderId={activeFolderId}
                     onPreview={handlePreviewAsset}
+                    onOpenInSubtitleStudio={handleOpenInSubtitleStudio}
                     onInspect={(a) => setInspectedAsset(a)}
                     onAddToFolder={(a) => setSelectedAssetForFolder(a)}
                     onUnlink={handleUnlinkAsset}
@@ -677,6 +700,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
                 assets={assets}
                 currentFolderId={activeFolderId}
                 onPreview={handlePreviewAsset}
+                onOpenInSubtitleStudio={handleOpenInSubtitleStudio}
                 onInspect={(a) => setInspectedAsset(a)}
                 onAddToFolder={(a) => setSelectedAssetForFolder(a)}
                 onUnlink={handleUnlinkAsset}
@@ -748,6 +772,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
         folders={folderTree}
         currentFolderId={activeFolderId}
         onPreview={handlePreviewAsset}
+        onOpenInSubtitleStudio={handleOpenInSubtitleStudio}
         onUpdateTitle={handleUpdateAssetTitle}
         onAddToFolder={handleAddToFolder}
         onUnlinkPlacement={async (assetId, folderId) => {

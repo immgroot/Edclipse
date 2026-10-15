@@ -24,6 +24,7 @@ import {
   AppSettings,
   DesktopSession,
   DesktopAuthState,
+  WorkspaceVideoContext,
 } from "./types";
 import {
   probeHardware,
@@ -82,6 +83,7 @@ export const App: React.FC = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [globalSearchTerm, setGlobalSearchTerm] = useState<string>("");
+  const [studioVideoContext, setStudioVideoContext] = useState<WorkspaceVideoContext | null>(null);
 
   const isLightFromHash = typeof window !== "undefined" && window.location.hash.includes("theme=light");
 
@@ -345,6 +347,11 @@ export const App: React.FC = () => {
               hardware={hardware}
               models={models}
               onAddHistory={handleAddHistory}
+              session={session}
+              onSessionUpdate={(updated) => handleUpdateSession(updated, "AUTHENTICATED")}
+              workspaceVideo={studioVideoContext}
+              onClearWorkspaceVideo={() => setStudioVideoContext(null)}
+              onNavigateWorkspace={() => handleSelectView("workspace")}
             />
           )}
 
@@ -408,6 +415,10 @@ export const App: React.FC = () => {
               onSessionUpdate={(updated) => handleUpdateSession(updated, "AUTHENTICATED")}
               onNavigateVideos={() => handleSelectView("videos")}
               onNavigateHome={() => handleSelectView("overview")}
+              onNavigateStudioWithVideo={(ctx) => {
+                setStudioVideoContext(ctx);
+                handleSelectView("studio");
+              }}
             />
           )}
 

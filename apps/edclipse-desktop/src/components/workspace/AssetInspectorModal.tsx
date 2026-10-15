@@ -13,6 +13,7 @@ import {
   Link as LinkIcon,
   Edit2,
   Check,
+  Sparkles,
 } from "lucide-react";
 import {
   UnifiedAssetItem,
@@ -26,6 +27,7 @@ export interface AssetInspectorModalProps {
   folders: WorkspaceFolderItem[];
   currentFolderId?: string | null;
   onPreview?: (asset: UnifiedAssetItem) => void;
+  onOpenInSubtitleStudio?: (asset: UnifiedAssetItem) => void;
   onUpdateTitle?: (assetId: string, newTitle: string) => Promise<void>;
   onAddToFolder?: (assetId: string, folderId: string) => Promise<void>;
   onUnlinkPlacement?: (assetId: string, folderId: string) => Promise<void>;
@@ -56,6 +58,7 @@ export const AssetInspectorModal: React.FC<AssetInspectorModalProps> = ({
   folders,
   currentFolderId: _currentFolderId,
   onPreview,
+  onOpenInSubtitleStudio,
   onUpdateTitle,
   onAddToFolder,
   onUnlinkPlacement,
@@ -250,18 +253,33 @@ export const AssetInspectorModal: React.FC<AssetInspectorModalProps> = ({
             </div>
           </div>
 
-          {/* Quick Preview Action */}
-          {isVideo && onPreview && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => onPreview(asset)}
-              className="shrink-0"
-            >
-              <Play className="w-3.5 h-3.5 mr-1 fill-current" />
-              <span>Preview</span>
-            </Button>
-          )}
+          {/* Action Buttons for Video */}
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {isVideo && onOpenInSubtitleStudio && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onOpenInSubtitleStudio(asset);
+                  onClose();
+                }}
+              >
+                <Sparkles className="w-3.5 h-3.5 mr-1 text-brand" />
+                <span>Subtitle Studio</span>
+              </Button>
+            )}
+
+            {isVideo && onPreview && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => onPreview(asset)}
+              >
+                <Play className="w-3.5 h-3.5 mr-1 fill-current" />
+                <span>Preview</span>
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Metadata Properties Grid */}

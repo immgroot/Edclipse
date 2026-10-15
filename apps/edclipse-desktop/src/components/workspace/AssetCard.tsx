@@ -11,12 +11,14 @@ import {
   FolderPlus,
   Trash2,
   Link as LinkIcon,
+  Sparkles,
 } from "lucide-react";
 import { UnifiedAssetItem, AssetType } from "../../types";
 
 export interface AssetCardProps {
   asset: UnifiedAssetItem;
   onPreview?: (asset: UnifiedAssetItem) => void;
+  onOpenInSubtitleStudio?: (asset: UnifiedAssetItem) => void;
   onInspect: (asset: UnifiedAssetItem) => void;
   onAddToFolder?: (asset: UnifiedAssetItem) => void;
   onUnlink?: (asset: UnifiedAssetItem) => void;
@@ -41,6 +43,7 @@ function formatDuration(seconds: number | null | undefined): string {
 export const AssetCard: React.FC<AssetCardProps> = ({
   asset,
   onPreview,
+  onOpenInSubtitleStudio,
   onInspect,
   onAddToFolder,
   onUnlink,
@@ -107,16 +110,28 @@ export const AssetCard: React.FC<AssetCardProps> = ({
           </div>
         )}
 
-        {/* Play overlay for videos */}
+        {/* Play & Studio overlay for videos */}
         {isVideo && (
           <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-2 transition-opacity duration-200">
+            {onOpenInSubtitleStudio && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenInSubtitleStudio(asset);
+                }}
+                className="w-10 h-10 rounded-full bg-surface-elevated/90 hover:bg-white text-brand flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-transform cursor-pointer"
+                title="Generate Subtitles with AI"
+              >
+                <Sparkles className="w-5 h-5" />
+              </button>
+            )}
             {onPreview && (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   onPreview(asset);
                 }}
-                className="w-10 h-10 rounded-full bg-brand text-white flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-transform"
+                className="w-10 h-10 rounded-full bg-brand text-white flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-transform cursor-pointer"
                 title="Preview video"
               >
                 <Play className="w-5 h-5 ml-0.5 fill-current" />

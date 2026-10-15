@@ -11,12 +11,14 @@ import {
   FolderPlus,
   Trash2,
   Link as LinkIcon,
+  Sparkles,
 } from "lucide-react";
 import { UnifiedAssetItem, AssetType } from "../../types";
 
 export interface AssetTableViewProps {
   assets: UnifiedAssetItem[];
   onPreview?: (asset: UnifiedAssetItem) => void;
+  onOpenInSubtitleStudio?: (asset: UnifiedAssetItem) => void;
   onInspect: (asset: UnifiedAssetItem) => void;
   onAddToFolder?: (asset: UnifiedAssetItem) => void;
   onUnlink?: (asset: UnifiedAssetItem) => void;
@@ -41,6 +43,7 @@ function formatDuration(seconds: number | null | undefined): string {
 export const AssetTableView: React.FC<AssetTableViewProps> = ({
   assets,
   onPreview,
+  onOpenInSubtitleStudio,
   onInspect,
   onAddToFolder,
   onUnlink,
@@ -173,6 +176,19 @@ export const AssetTableView: React.FC<AssetTableViewProps> = ({
                 {/* Actions */}
                 <td className="py-2.5 px-4 text-right">
                   <div className="flex items-center justify-end gap-1">
+                    {isVideo && onOpenInSubtitleStudio && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenInSubtitleStudio(asset);
+                        }}
+                        className="p-1 rounded text-content-muted hover:text-brand hover:bg-surface-subtle transition-colors cursor-pointer"
+                        title="Generate Subtitles with AI"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+
                     {isVideo && onPreview && (
                       <button
                         onClick={(e) => {

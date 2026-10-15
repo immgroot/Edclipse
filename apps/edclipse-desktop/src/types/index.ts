@@ -453,6 +453,17 @@ export interface CurriculumCourseItem {
   sections: CurriculumSectionItem[];
 }
 
+export interface WorkspaceVideoContext {
+  assetId: string;
+  title: string;
+  bunnyVideoId?: string | null;
+  folderId?: string | null;
+  folderName?: string | null;
+  lectureId?: string | null;
+  lectureTitle?: string | null;
+  courseTitle?: string | null;
+}
+
 
 
 
