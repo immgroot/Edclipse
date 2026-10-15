@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * POST /api/desktop/workspace/sync-bunny
  * Synchronizes existing Bunny Stream videos into the unified workspace asset repository
  * without duplicating underlying assets.
- * Security: content.curriculum.view
+ * Security: content.curriculum.video.sync_bunny
  */
 export async function POST(req: NextRequest) {
   try {
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "TOO_MANY_REQUESTS" }, { status: 429 });
     }
 
-    const auth = await requireDesktopStaff(req, "content.curriculum.view");
+    const auth = await requireDesktopStaff(req, "content.curriculum.video.sync_bunny");
     if (!auth.authorized || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
     }

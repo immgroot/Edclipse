@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
 /**
  * POST /api/desktop/workspace/folders
  * Creates a new subfolder in the workspace.
- * Security: content.curriculum.sections.create or content.curriculum.view
+ * Security: content.curriculum.sections.create (write capability)
  */
 export async function POST(req: NextRequest) {
   try {
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "TOO_MANY_REQUESTS" }, { status: 429 });
     }
 
-    const auth = await requireDesktopStaff(req, "content.curriculum.view");
+    const auth = await requireDesktopStaff(req, "content.curriculum.sections.create");
     if (!auth.authorized || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
     }

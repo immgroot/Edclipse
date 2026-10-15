@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { downloadResourceBuffer, verifyResourceDownloadSignature } from "@/lib/bunny-storage-service";
-import { verifyDesktopAccessToken } from "@/lib/desktop-auth";
+import { requireDesktopStaff } from "@/lib/desktop-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -20,13 +20,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: "assetId is required." }, { status: 400 });
     }
 
-    // Authenticate via either Bearer token (staff) or valid cryptographic HMAC signature
+    // Authenticate via either Bearer token (staff with content.curriculum.view) or valid cryptographic HMAC signature
     let isAuthorized = false;
     const authHeader = req.headers.get("authorization");
     if (authHeader && authHeader.startsWith("Bearer ")) {
-      const token = authHeader.replace("Bearer ", "").trim();
-      const verified = await verifyDesktopAccessToken(token);
-      if (verified.valid) {
+      const auth = await requireDesktopStaff(req, "content.curriculum.view");
+      if (auth.authorized) {
         isAuthorized = true;
       }
     }
@@ -40,7 +39,7 @@ export async function GET(req: NextRequest) {
 
     if (!isAuthorized) {
       return NextResponse.json(
-        { success: false, error: "Access denied. Valid staff token or unexpired cryptographic signature required." },
+        { success: false, error: "Access denied. Valid staff token with curriculum view capability or unexpired cryptographic signature required." },
         { status: 401 }
       );
     }
@@ -69,8 +68,11 @@ export async function GET(req: NextRequest) {
       headers: {
         "Content-Type": contentType,
         "Content-Length": buffer.length.toString(),
-        "Content-Disposition": `inline; filename="${encodeURIComponent(filename)}"`,
-        "Cache-Control": "private, max-age=3600",
+        "Content-Disposition": `attachment; filename="${encodeURIComponent(filename)}"`,
+        "Cache-Control": "private, no-transform, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'",
+        "X-Frame-Options": "DENY",
       },
     });
   } catch (error: any) {

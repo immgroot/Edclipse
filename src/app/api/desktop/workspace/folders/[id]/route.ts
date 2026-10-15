@@ -18,14 +18,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!rate.success) {
       return NextResponse.json({ success: false, error: "TOO_MANY_REQUESTS" }, { status: 429 });
     }
+    const body = await req.json();
+    const { action, name, newParentId } = body;
 
-    const auth = await requireDesktopStaff(req, "content.curriculum.view");
+    const requiredCap = action === "MOVE"
+      ? "content.curriculum.sections.reorder"
+      : "content.curriculum.sections.edit";
+
+    const auth = await requireDesktopStaff(req, requiredCap);
     if (!auth.authorized || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
     }
-
-    const body = await req.json();
-    const { action, name, newParentId } = body;
 
     if (action === "RENAME") {
       if (!name) {
@@ -65,7 +68,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       return NextResponse.json({ success: false, error: "TOO_MANY_REQUESTS" }, { status: 429 });
     }
 
-    const auth = await requireDesktopStaff(req, "content.curriculum.view");
+    const auth = await requireDesktopStaff(req, "content.curriculum.sections.delete");
     if (!auth.authorized || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
     }

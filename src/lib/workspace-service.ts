@@ -694,12 +694,27 @@ export async function linkAssetToLecture(params: {
 
   return prisma.$transaction(async (tx) => {
     const [asset, lecture] = await Promise.all([
-      tx.asset.findUnique({ where: { id: assetId } }),
-      tx.lecture.findUnique({ where: { id: lectureId } }),
+      tx.asset.findUnique({
+        where: { id: assetId },
+        include: { workspace: true },
+      }),
+      tx.lecture.findUnique({
+        where: { id: lectureId },
+        include: { section: true },
+      }),
     ]);
 
     if (!asset || asset.isDeleted) throw new Error("Asset not found.");
     if (!lecture) throw new Error("Lecture not found.");
+
+    // Cross-course boundary verification: Course-dedicated workspaces cannot link across courses
+    if (asset.workspace?.courseId && lecture.section?.courseId) {
+      if (asset.workspace.courseId !== lecture.section.courseId) {
+        throw new Error(
+          `Cross-course linking prohibited: Asset belongs to course '${asset.workspace.courseId}' but lecture belongs to course '${lecture.section.courseId}'.`
+        );
+      }
+    }
 
     const link = await tx.lectureAssociation.upsert({
       where: {

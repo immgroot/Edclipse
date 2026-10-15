@@ -18,13 +18,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "TOO_MANY_REQUESTS" }, { status: 429 });
     }
 
-    const auth = await requireDesktopStaff(req, "content.curriculum.view");
+    const body = await req.json();
+    const { action, assetId, lectureId, role, isDownloadable, studentVisibility } = body;
+
+    const requiredCap = action === "UNLINK"
+      ? "content.curriculum.video.replace"
+      : "content.curriculum.video.link";
+
+    const auth = await requireDesktopStaff(req, requiredCap);
     if (!auth.authorized || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
     }
-
-    const body = await req.json();
-    const { action, assetId, lectureId, role, isDownloadable, studentVisibility } = body;
 
     if (!assetId || !lectureId) {
       return NextResponse.json({ success: false, error: "assetId and lectureId are required." }, { status: 400 });

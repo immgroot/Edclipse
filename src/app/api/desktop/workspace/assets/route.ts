@@ -64,12 +64,6 @@ export async function POST(req: NextRequest) {
     if (!rate.success) {
       return NextResponse.json({ success: false, error: "TOO_MANY_REQUESTS" }, { status: 429 });
     }
-
-    const auth = await requireDesktopStaff(req, "content.curriculum.view");
-    if (!auth.authorized || !auth.user) {
-      return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
-    }
-
     const body = await req.json();
     const {
       workspaceId,
@@ -90,6 +84,15 @@ export async function POST(req: NextRequest) {
       status = "READY",
       metadata,
     } = body;
+
+    const requiredCap = type === "VIDEO"
+      ? "content.curriculum.video.upload"
+      : "content.curriculum.attachments.upload";
+
+    const auth = await requireDesktopStaff(req, requiredCap);
+    if (!auth.authorized || !auth.user) {
+      return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
+    }
 
     if (!workspaceId || !title || !type || !providerRef) {
       return NextResponse.json(

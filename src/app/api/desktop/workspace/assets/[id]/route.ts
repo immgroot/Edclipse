@@ -90,13 +90,26 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       return NextResponse.json({ success: false, error: "TOO_MANY_REQUESTS" }, { status: 429 });
     }
 
-    const auth = await requireDesktopStaff(req, "content.curriculum.view");
+    const { searchParams } = new URL(req.url);
+    const folderId = searchParams.get("folderId");
+
+    let requiredCap = "content.curriculum.attachments.delete";
+    if (folderId) {
+      requiredCap = "content.curriculum.sections.edit";
+    } else {
+      const targetAsset = await prisma.asset.findUnique({
+        where: { id: assetId },
+        select: { type: true },
+      });
+      if (targetAsset?.type === "VIDEO") {
+        requiredCap = "content.curriculum.video.delete_file";
+      }
+    }
+
+    const auth = await requireDesktopStaff(req, requiredCap);
     if (!auth.authorized || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
     }
-
-    const { searchParams } = new URL(req.url);
-    const folderId = searchParams.get("folderId");
 
     if (folderId) {
       // Remove placement only

@@ -22,13 +22,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "TOO_MANY_REQUESTS" }, { status: 429 });
     }
 
-    const auth = await requireDesktopStaff(req, "content.curriculum.view");
+    const body = await req.json();
+    const { action, assetIds, folderId } = body;
+
+    const requiredCap = action === "BULK_DELETE_GLOBALLY"
+      ? "content.curriculum.attachments.delete"
+      : "content.curriculum.sections.reorder";
+
+    const auth = await requireDesktopStaff(req, requiredCap);
     if (!auth.authorized || !auth.user) {
       return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
     }
-
-    const body = await req.json();
-    const { action, assetIds, folderId } = body;
 
     if (!Array.isArray(assetIds) || assetIds.length === 0) {
       return NextResponse.json(

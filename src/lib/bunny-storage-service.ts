@@ -246,6 +246,84 @@ export function inspectBufferMagicBytes(buffer: Buffer): {
 }
 
 /**
+ * Inspects ZIP and DOCX archives for Zip Slip (path traversal) and Zip Bomb denial of service attacks.
+ */
+export function inspectZipArchiveSafety(buffer: Buffer): {
+  isSafe: boolean;
+  error?: string;
+  entryCount?: number;
+} {
+  if (!buffer || buffer.length < 30) {
+    return { isSafe: true };
+  }
+
+  // Check PK\x03\x04 header
+  if (buffer[0] !== 0x50 || buffer[1] !== 0x4b || buffer[2] !== 0x03 || buffer[3] !== 0x04) {
+    return { isSafe: true };
+  }
+
+  let offset = 0;
+  let entryCount = 0;
+  let totalUncompressedSize = 0;
+  const maxEntries = 10000;
+  const maxUncompressedBytes = 500 * 1024 * 1024; // 500MB safety ceiling
+
+  while (offset + 30 <= buffer.length) {
+    if (
+      buffer[offset] === 0x50 &&
+      buffer[offset + 1] === 0x4b &&
+      buffer[offset + 2] === 0x03 &&
+      buffer[offset + 3] === 0x04
+    ) {
+      entryCount++;
+      if (entryCount > maxEntries) {
+        return { isSafe: false, error: "ZIP archive exceeds safe entry limit (max 10,000 files)." };
+      }
+
+      const compressedSize = buffer.readUInt32LE(offset + 18);
+      const uncompressedSize = buffer.readUInt32LE(offset + 22);
+      const fileNameLength = buffer.readUInt16LE(offset + 26);
+      const extraFieldLength = buffer.readUInt16LE(offset + 28);
+
+      totalUncompressedSize += uncompressedSize;
+      if (totalUncompressedSize > maxUncompressedBytes) {
+        return { isSafe: false, error: "ZIP bomb detected: Uncompressed content exceeds 500MB safe ceiling." };
+      }
+
+      if (compressedSize > 0 && uncompressedSize / compressedSize > 150 && uncompressedSize > 10 * 1024 * 1024) {
+        return { isSafe: false, error: "Suspicious compression ratio detected (potential Zip Bomb attack)." };
+      }
+
+      const fileNameStart = offset + 30;
+      const fileNameEnd = fileNameStart + fileNameLength;
+      if (fileNameEnd <= buffer.length) {
+        const entryName = buffer.toString("utf8", fileNameStart, fileNameEnd);
+
+        // Zip Slip / Path Traversal Check
+        if (
+          entryName.includes("..") ||
+          entryName.startsWith("/") ||
+          entryName.startsWith("\\") ||
+          /^[a-zA-Z]:/.test(entryName)
+        ) {
+          return {
+            isSafe: false,
+            error: `Zip Slip path traversal vulnerability detected in archive entry: '${entryName}'.`,
+          };
+        }
+      }
+
+      // Advance
+      offset = fileNameEnd + extraFieldLength + compressedSize;
+    } else {
+      offset++;
+    }
+  }
+
+  return { isSafe: true, entryCount };
+}
+
+/**
  * Validates filename, extension, MIME type, and size limits.
  */
 export function validateResourceUpload(params: {
@@ -326,6 +404,19 @@ export function validateResourceUpload(params: {
         sanitizedFilename,
         error: "PDF file failed binary magic byte verification (%PDF-).",
       };
+    }
+
+    // ZIP & DOCX Archive Safety Inspection
+    if (ext === ".zip" || ext === ".docx" || magic.detectedMime === "application/zip") {
+      const zipCheck = inspectZipArchiveSafety(buffer);
+      if (!zipCheck.isSafe) {
+        return {
+          isValid: false,
+          assetType: matchedRule.assetType,
+          sanitizedFilename,
+          error: zipCheck.error || "Archive failed security inspection.",
+        };
+      }
     }
   }
 
