@@ -21,6 +21,7 @@ import {
   WorkspaceAssetsResponse,
   WorkspaceBreadcrumbItem,
   AssetType,
+  CurriculumCourseItem,
 } from "../types";
 import { getServerUrl } from "./desktopEnvironment";
 import { desktopFetch, HttpResponse } from "./desktopHttp";
@@ -411,4 +412,73 @@ export function getResourceDownloadUrl(assetId: string, expiresInSeconds: number
     assetId
   )}&expires=${expires}`;
 }
+
+/**
+ * Fetches structured course curriculum with sections and lectures for asset linking.
+ */
+export async function fetchCurriculumCourses(
+  session: DesktopSession,
+  courseId?: string,
+  options?: RequestOptions
+): Promise<{ success: boolean; courses: CurriculumCourseItem[] }> {
+  const query = courseId ? `?courseId=${encodeURIComponent(courseId)}` : "";
+  return await workspaceRequest<{ success: boolean; courses: CurriculumCourseItem[] }>(
+    `/api/desktop/workspace/lectures${query}`,
+    session,
+    { ...options, method: "GET" }
+  );
+}
+
+/**
+ * Links a canonical workspace asset to a course lecture.
+ */
+export async function linkAssetToLecture(
+  session: DesktopSession,
+  data: {
+    assetId: string;
+    lectureId: string;
+    role?: string;
+    isDownloadable?: boolean;
+    studentVisibility?: boolean;
+  },
+  options?: RequestOptions
+): Promise<{ success: boolean; link: any }> {
+  return await workspaceRequest(
+    "/api/desktop/workspace/assets/link",
+    session,
+    {
+      ...options,
+      method: "POST",
+      body: {
+        action: "LINK",
+        ...data,
+      },
+    }
+  );
+}
+
+/**
+ * Unlinks a canonical workspace asset from a course lecture.
+ */
+export async function unlinkAssetFromLecture(
+  session: DesktopSession,
+  assetId: string,
+  lectureId: string,
+  options?: RequestOptions
+): Promise<{ success: boolean; unlinked: boolean }> {
+  return await workspaceRequest(
+    "/api/desktop/workspace/assets/link",
+    session,
+    {
+      ...options,
+      method: "POST",
+      body: {
+        action: "UNLINK",
+        assetId,
+        lectureId,
+      },
+    }
+  );
+}
+
 

@@ -7,6 +7,7 @@ import { MoveFolderModal } from "../components/workspace/MoveFolderModal";
 import { AddToFolderModal } from "../components/workspace/AddToFolderModal";
 import { AssetInspectorModal } from "../components/workspace/AssetInspectorModal";
 import { ResourceUploadModal } from "../components/workspace/ResourceUploadModal";
+import { LinkLectureModal } from "../components/workspace/LinkLectureModal";
 import { VideoPreviewModal } from "../components/VideoPreviewModal";
 import { SearchInput } from "../components/ui/SearchInput";
 import { Button } from "../components/ui/Button";
@@ -30,6 +31,7 @@ import {
   updateAsset,
   deleteAsset,
   syncBunnyVideos,
+  unlinkAssetFromLecture,
 } from "../services/desktopWorkspace";
 import {
   Folder,
@@ -97,6 +99,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
   const [inspectedAsset, setInspectedAsset] = useState<UnifiedAssetItem | null>(null);
   const [previewVideoItem, setPreviewVideoItem] = useState<DesktopVideoItem | null>(null);
   const [isResourceUploadOpen, setIsResourceUploadOpen] = useState<boolean>(false);
+  const [linkingAsset, setLinkingAsset] = useState<UnifiedAssetItem | null>(null);
 
   // Debounce search
   useEffect(() => {
@@ -298,6 +301,24 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
     await deleteAsset(session, assetId, null, { onSessionUpdate });
     handleRefresh();
     setInspectedAsset(null);
+  };
+
+  const handleUnlinkLecture = async (assetId: string, lectureId: string) => {
+    if (!session) return;
+    try {
+      await unlinkAssetFromLecture(session, assetId, lectureId, { onSessionUpdate });
+      handleRefresh();
+      if (inspectedAsset && inspectedAsset.id === assetId) {
+        setInspectedAsset({
+          ...inspectedAsset,
+          lectureAssociations: (inspectedAsset.lectureAssociations || []).filter(
+            (l) => l.lectureId !== lectureId
+          ),
+        });
+      }
+    } catch (err: any) {
+      alert(err.message || "Failed to unlink asset from lecture.");
+    }
   };
 
   // Preview Video
@@ -742,6 +763,19 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
           }
         }}
         onDeleteAssetGlobally={handleDeleteAssetGlobally}
+        onOpenLinkLecture={(asset) => setLinkingAsset(asset)}
+        onUnlinkLecture={handleUnlinkLecture}
+      />
+
+      <LinkLectureModal
+        isOpen={linkingAsset !== null}
+        onClose={() => setLinkingAsset(null)}
+        session={session}
+        asset={linkingAsset}
+        onLinkSuccess={() => {
+          handleRefresh();
+          setLinkingAsset(null);
+        }}
       />
 
       <VideoPreviewModal

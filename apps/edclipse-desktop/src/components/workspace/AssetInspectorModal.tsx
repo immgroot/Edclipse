@@ -29,6 +29,8 @@ export interface AssetInspectorModalProps {
   onUpdateTitle?: (assetId: string, newTitle: string) => Promise<void>;
   onAddToFolder?: (assetId: string, folderId: string) => Promise<void>;
   onUnlinkPlacement?: (assetId: string, folderId: string) => Promise<void>;
+  onOpenLinkLecture?: (asset: UnifiedAssetItem) => void;
+  onUnlinkLecture?: (assetId: string, lectureId: string) => Promise<void>;
   onDeleteAssetGlobally?: (assetId: string) => Promise<void>;
 }
 
@@ -57,6 +59,8 @@ export const AssetInspectorModal: React.FC<AssetInspectorModalProps> = ({
   onUpdateTitle,
   onAddToFolder,
   onUnlinkPlacement,
+  onOpenLinkLecture,
+  onUnlinkLecture,
   onDeleteAssetGlobally,
 }) => {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -373,12 +377,19 @@ export const AssetInspectorModal: React.FC<AssetInspectorModalProps> = ({
             <div className="flex items-center gap-2">
               <LinkIcon className="w-4 h-4 text-emerald-400" />
               <span className="font-semibold text-content-primary">
-                Curriculum & Lecture Linkage
+                Curriculum & Lecture Linkage ({asset.lectureAssociations?.length || 0})
               </span>
             </div>
-            <span className="text-[10px] font-mono text-content-muted">
-              Phase D3.4 / D4 Integration
-            </span>
+            {onOpenLinkLecture && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onOpenLinkLecture(asset)}
+              >
+                <LinkIcon className="w-3.5 h-3.5 mr-1 text-emerald-400" />
+                <span>Link to Lecture</span>
+              </Button>
+            )}
           </div>
 
           {asset.lectureAssociations && asset.lectureAssociations.length > 0 ? (
@@ -388,23 +399,33 @@ export const AssetInspectorModal: React.FC<AssetInspectorModalProps> = ({
                   key={l.id}
                   className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-500/5 border border-emerald-500/15"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
                     <div className="min-w-0">
                       <p className="font-semibold text-content-primary truncate">
                         {l.lectureTitle || "Lecture"}
                       </p>
                       <p className="text-[10px] text-content-muted truncate">
-                        Course: {l.courseTitle || "Course"} • Type: {l.relationshipType}
+                        Course: {l.courseTitle || "Course"} • Role: {l.relationshipType}
                       </p>
                     </div>
                   </div>
+
+                  {onUnlinkLecture && (
+                    <button
+                      onClick={() => onUnlinkLecture(asset.id, l.lectureId)}
+                      className="p-1 rounded text-content-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors shrink-0 ml-2"
+                      title="Unlink from this lecture"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
           ) : (
             <div className="p-3 rounded-xl bg-surface-elevated/50 text-content-muted italic">
-              Not currently attached to any syllabus lecture. You can link this video directly to lectures in the Curriculum Manager or via the API.
+              Not currently attached to any syllabus lecture. Click &quot;Link to Lecture&quot; to connect this asset to course syllabus items.
             </div>
           )}
         </div>

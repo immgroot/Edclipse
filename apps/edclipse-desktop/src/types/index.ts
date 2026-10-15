@@ -430,5 +430,29 @@ export interface WorkspaceBreadcrumbItem {
   depth: number;
 }
 
+export interface CurriculumLectureItem {
+  id: string;
+  title: string;
+  sortOrder: number;
+  bunnyVideoId?: string | null;
+  hasVideo: boolean;
+  associationsCount: number;
+}
+
+export interface CurriculumSectionItem {
+  id: string;
+  title: string;
+  sortOrder: number;
+  lectures: CurriculumLectureItem[];
+}
+
+export interface CurriculumCourseItem {
+  id: string;
+  title: string;
+  slug: string;
+  sections: CurriculumSectionItem[];
+}
+
+
 
 
