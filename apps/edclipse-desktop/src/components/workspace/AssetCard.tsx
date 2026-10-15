@@ -23,6 +23,9 @@ export interface AssetCardProps {
   onAddToFolder?: (asset: UnifiedAssetItem) => void;
   onUnlink?: (asset: UnifiedAssetItem) => void;
   currentFolderId?: string | null;
+  isSelected?: boolean;
+  onToggleSelect?: (assetId: string) => void;
+  hasActiveSelection?: boolean;
 }
 
 function formatBytes(bytes: number): string {
@@ -48,6 +51,9 @@ export const AssetCard: React.FC<AssetCardProps> = ({
   onAddToFolder,
   onUnlink,
   currentFolderId,
+  isSelected,
+  onToggleSelect,
+  hasActiveSelection,
 }) => {
   const [imgError, setImgError] = useState(false);
 
@@ -82,10 +88,31 @@ export const AssetCard: React.FC<AssetCardProps> = ({
   return (
     <div
       onClick={() => onInspect(asset)}
-      className="group relative flex flex-col bg-surface border border-border-base rounded-2xl overflow-hidden hover:border-border-strong hover:shadow-lg transition-all duration-200 cursor-pointer select-none"
+      className={`group relative flex flex-col bg-surface border rounded-2xl overflow-hidden hover:border-border-strong hover:shadow-lg transition-all duration-200 cursor-pointer select-none ${
+        isSelected ? "border-brand ring-2 ring-brand/50 bg-brand/5 shadow-md" : "border-border-base"
+      }`}
     >
       {/* Top Preview / Thumbnail Area */}
       <div className="relative aspect-video w-full bg-surface-elevated flex items-center justify-center overflow-hidden">
+        {/* Selection Checkbox */}
+        {onToggleSelect && (
+          <div
+            className={`absolute top-2 right-2 z-20 transition-opacity duration-150 ${
+              isSelected || hasActiveSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+            }`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleSelect(asset.id);
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(isSelected)}
+              onChange={() => {}}
+              className="w-4 h-4 rounded border-border-base text-brand focus:ring-brand cursor-pointer accent-brand"
+            />
+          </div>
+        )}
         {hasThumbnail ? (
           <img
             src={asset.thumbnailUrl!}

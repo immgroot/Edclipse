@@ -23,6 +23,9 @@ export interface AssetTableViewProps {
   onAddToFolder?: (asset: UnifiedAssetItem) => void;
   onUnlink?: (asset: UnifiedAssetItem) => void;
   currentFolderId?: string | null;
+  selectedAssetIds?: Set<string>;
+  onToggleSelectAsset?: (assetId: string) => void;
+  onToggleSelectAll?: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -48,7 +51,14 @@ export const AssetTableView: React.FC<AssetTableViewProps> = ({
   onAddToFolder,
   onUnlink,
   currentFolderId,
+  selectedAssetIds,
+  onToggleSelectAsset,
+  onToggleSelectAll,
 }) => {
+  const allSelected = assets.length > 0 && selectedAssetIds
+    ? assets.every((a) => selectedAssetIds.has(a.id))
+    : false;
+
   const getAssetIcon = (type: AssetType) => {
     switch (type) {
       case "VIDEO":
@@ -73,6 +83,16 @@ export const AssetTableView: React.FC<AssetTableViewProps> = ({
       <table className="w-full text-left text-xs border-collapse">
         <thead>
           <tr className="border-b border-border-base bg-surface-elevated/50 text-[11px] font-semibold text-content-muted uppercase tracking-wider">
+            {onToggleSelectAll && (
+              <th className="py-3 px-3 w-8">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={onToggleSelectAll}
+                  className="w-4 h-4 rounded border-border-base text-brand focus:ring-brand cursor-pointer accent-brand"
+                />
+              </th>
+            )}
             <th className="py-3 px-4">Name</th>
             <th className="py-3 px-3">Type</th>
             <th className="py-3 px-3">Size</th>
@@ -92,12 +112,34 @@ export const AssetTableView: React.FC<AssetTableViewProps> = ({
                 ? asset.lectureAssociations[0]
                 : null;
 
+            const isSelected = Boolean(selectedAssetIds?.has(asset.id));
+
             return (
               <tr
                 key={asset.id}
                 onClick={() => onInspect(asset)}
-                className="group hover:bg-surface-elevated cursor-pointer transition-colors"
+                className={`group hover:bg-surface-elevated cursor-pointer transition-colors ${
+                  isSelected ? "bg-brand/10 font-semibold" : ""
+                }`}
               >
+                {/* Select Checkbox */}
+                {onToggleSelectAsset && (
+                  <td
+                    className="py-2.5 px-3 w-8"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleSelectAsset(asset.id);
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => {}}
+                      className="w-4 h-4 rounded border-border-base text-brand focus:ring-brand cursor-pointer accent-brand"
+                    />
+                  </td>
+                )}
+
                 {/* Name & Icon */}
                 <td className="py-2.5 px-4">
                   <div className="flex items-center gap-2.5 min-w-[200px] max-w-sm">

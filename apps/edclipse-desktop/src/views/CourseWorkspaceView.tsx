@@ -5,6 +5,7 @@ import { AssetTableView } from "../components/workspace/AssetTableView";
 import { CreateFolderModal } from "../components/workspace/CreateFolderModal";
 import { MoveFolderModal } from "../components/workspace/MoveFolderModal";
 import { AddToFolderModal } from "../components/workspace/AddToFolderModal";
+import { BulkAddToFolderModal } from "../components/workspace/BulkAddToFolderModal";
 import { AssetInspectorModal } from "../components/workspace/AssetInspectorModal";
 import { ResourceUploadModal } from "../components/workspace/ResourceUploadModal";
 import { LinkLectureModal } from "../components/workspace/LinkLectureModal";
@@ -33,6 +34,9 @@ import {
   deleteAsset,
   syncBunnyVideos,
   unlinkAssetFromLecture,
+  bulkPlaceAssets,
+  bulkUnlinkFolderPlacements,
+  bulkDeleteAssets,
 } from "../services/desktopWorkspace";
 import {
   Folder,
@@ -46,6 +50,8 @@ import {
   CheckCircle,
   AlertTriangle,
   UploadCloud,
+  Trash2,
+  X,
 } from "lucide-react";
 
 export interface CourseWorkspaceViewProps {
@@ -103,6 +109,8 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
   const [previewVideoItem, setPreviewVideoItem] = useState<DesktopVideoItem | null>(null);
   const [isResourceUploadOpen, setIsResourceUploadOpen] = useState<boolean>(false);
   const [linkingAsset, setLinkingAsset] = useState<UnifiedAssetItem | null>(null);
+  const [selectedAssetIds, setSelectedAssetIds] = useState<Set<string>>(new Set());
+  const [isBulkAddToFolderOpen, setIsBulkAddToFolderOpen] = useState<boolean>(false);
 
   // Debounce search
   useEffect(() => {
@@ -376,6 +384,84 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
     }
   };
 
+  // Multi-Select Operations
+  const handleToggleSelectAsset = (assetId: string) => {
+    setSelectedAssetIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(assetId)) {
+        next.delete(assetId);
+      } else {
+        next.add(assetId);
+      }
+      return next;
+    });
+  };
+
+  const handleToggleSelectAll = () => {
+    if (assets.length === 0) return;
+    const allSelected = assets.every((a) => selectedAssetIds.has(a.id));
+    if (allSelected) {
+      setSelectedAssetIds((prev) => {
+        const next = new Set(prev);
+        assets.forEach((a) => next.delete(a.id));
+        return next;
+      });
+    } else {
+      setSelectedAssetIds((prev) => {
+        const next = new Set(prev);
+        assets.forEach((a) => next.add(a.id));
+        return next;
+      });
+    }
+  };
+
+  const handleClearSelection = () => {
+    setSelectedAssetIds(new Set());
+  };
+
+  const handleBulkAddToFolder = async (assetIds: string[], targetFolderId: string) => {
+    if (!session) return;
+    try {
+      await bulkPlaceAssets(session, assetIds, targetFolderId, { onSessionUpdate });
+      handleRefresh();
+      setSelectedAssetIds(new Set());
+    } catch (err: any) {
+      alert(err.message || "Failed to place assets into folder.");
+    }
+  };
+
+  const handleBulkUnlinkFromFolder = async () => {
+    if (!session || !activeFolderId || selectedAssetIds.size === 0) return;
+    const confirm = window.confirm(
+      `Remove ${selectedAssetIds.size} assets from this folder?\n\nThe underlying assets will remain safely in the master library.`
+    );
+    if (!confirm) return;
+
+    try {
+      await bulkUnlinkFolderPlacements(session, Array.from(selectedAssetIds), activeFolderId, { onSessionUpdate });
+      handleRefresh();
+      setSelectedAssetIds(new Set());
+    } catch (err: any) {
+      alert(err.message || "Failed to unlink assets from folder.");
+    }
+  };
+
+  const handleBulkDeleteGlobally = async () => {
+    if (!session || selectedAssetIds.size === 0) return;
+    const confirm = window.confirm(
+      `PERMANENT REMOVAL WARNING:\n\nPermanently delete ${selectedAssetIds.size} selected assets from the workspace library?\n\nThis will remove folder placements and lecture links.`
+    );
+    if (!confirm) return;
+
+    try {
+      await bulkDeleteAssets(session, Array.from(selectedAssetIds), { onSessionUpdate });
+      handleRefresh();
+      setSelectedAssetIds(new Set());
+    } catch (err: any) {
+      alert(err.message || "Failed to delete assets globally.");
+    }
+  };
+
   // Permission Check
   if (!canAccessWorkspace) {
     return (
@@ -624,15 +710,80 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
           {/* Assets Section */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-content-muted">
-                Assets ({totalAssets})
-              </h4>
+              <div className="flex items-center gap-3">
+                <h4 className="text-[11px] font-bold uppercase tracking-wider text-content-muted">
+                  Assets ({totalAssets})
+                </h4>
+                {assets.length > 0 && (
+                  <button
+                    onClick={handleToggleSelectAll}
+                    className="text-[11px] font-medium text-brand hover:underline cursor-pointer"
+                  >
+                    {assets.every((a) => selectedAssetIds.has(a.id)) ? "Deselect Page" : "Select Page"}
+                  </button>
+                )}
+              </div>
               {totalAssets > 0 && (
                 <span className="text-[11px] text-content-muted font-mono">
                   Page {page} of {totalPages}
                 </span>
               )}
             </div>
+
+            {/* Multi-Select Floating Bulk Action Bar */}
+            {selectedAssetIds.size > 0 && (
+              <div className="p-3 rounded-2xl bg-surface-elevated border border-brand/40 shadow-lg flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-150">
+                <div className="flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-lg bg-brand text-white text-xs font-bold font-mono flex items-center justify-center">
+                    {selectedAssetIds.size}
+                  </span>
+                  <span className="text-xs font-semibold text-content-primary">
+                    {selectedAssetIds.size === 1 ? "1 asset selected" : `${selectedAssetIds.size} assets selected`}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsBulkAddToFolderOpen(true)}
+                  >
+                    <FolderPlus className="w-3.5 h-3.5 mr-1 text-brand" />
+                    <span>Place in Folder...</span>
+                  </Button>
+
+                  {activeFolderId && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleBulkUnlinkFromFolder}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 mr-1 text-amber-400" />
+                      <span>Unlink from Folder</span>
+                    </Button>
+                  )}
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleBulkDeleteGlobally}
+                    className="text-rose-400 hover:bg-rose-500/10 hover:border-rose-500/30"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 mr-1 text-rose-400" />
+                    <span>Delete Globally</span>
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleClearSelection}
+                  >
+                    <X className="w-3.5 h-3.5 mr-1" />
+                    <span>Clear Selection</span>
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {isLoading ? (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
@@ -692,6 +843,9 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
                     onInspect={(a) => setInspectedAsset(a)}
                     onAddToFolder={(a) => setSelectedAssetForFolder(a)}
                     onUnlink={handleUnlinkAsset}
+                    isSelected={selectedAssetIds.has(asset.id)}
+                    onToggleSelect={handleToggleSelectAsset}
+                    hasActiveSelection={selectedAssetIds.size > 0}
                   />
                 ))}
               </div>
@@ -704,6 +858,9 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
                 onInspect={(a) => setInspectedAsset(a)}
                 onAddToFolder={(a) => setSelectedAssetForFolder(a)}
                 onUnlink={handleUnlinkAsset}
+                selectedAssetIds={selectedAssetIds}
+                onToggleSelectAsset={handleToggleSelectAsset}
+                onToggleSelectAll={handleToggleSelectAll}
               />
             )}
           </div>
@@ -763,6 +920,14 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
         asset={selectedAssetForFolder}
         folders={folderTree}
         onAddToFolder={handleAddToFolder}
+      />
+
+      <BulkAddToFolderModal
+        isOpen={isBulkAddToFolderOpen}
+        onClose={() => setIsBulkAddToFolderOpen(false)}
+        assetIds={Array.from(selectedAssetIds)}
+        folders={folderTree}
+        onBulkAddToFolder={handleBulkAddToFolder}
       />
 
       <AssetInspectorModal

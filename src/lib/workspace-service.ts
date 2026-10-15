@@ -797,3 +797,145 @@ export async function unlinkAssetFromLecture(assetId: string, lectureId: string,
     return { success: true };
   });
 }
+
+/**
+ * Places multiple assets into a target folder in a single transactional batch.
+ */
+export async function bulkPlaceAssets(params: {
+  assetIds: string[];
+  folderId: string;
+  actorId?: string;
+  actorEmail?: string;
+}) {
+  const { assetIds, folderId, actorId, actorEmail } = params;
+  if (!assetIds || assetIds.length === 0) return { success: true, count: 0 };
+
+  return prisma.$transaction(async (tx) => {
+    const folder = await tx.folder.findUnique({
+      where: { id: folderId },
+    });
+    if (!folder || folder.isDeleted) throw new Error("Target folder not found.");
+
+    let placedCount = 0;
+    for (const assetId of assetIds) {
+      const existing = await tx.assetPlacement.findUnique({
+        where: {
+          folderId_assetId: { folderId, assetId },
+        },
+      });
+      if (!existing) {
+        await tx.assetPlacement.create({
+          data: { folderId, assetId },
+        });
+        placedCount++;
+      }
+    }
+
+    await tx.workspaceAuditEvent.create({
+      data: {
+        workspaceId: folder.workspaceId,
+        action: "BULK_PLACE",
+        entityType: "PLACEMENT",
+        entityId: folderId,
+        actorId: actorId || null,
+        actorEmail: actorEmail || null,
+        details: JSON.stringify({ folderId, assetCount: placedCount, totalRequested: assetIds.length }),
+      },
+    });
+
+    return { success: true, count: placedCount };
+  });
+}
+
+/**
+ * Unlinks multiple assets from a folder in a single transactional batch.
+ */
+export async function bulkUnlinkFolderPlacements(params: {
+  assetIds: string[];
+  folderId: string;
+  actorId?: string;
+  actorEmail?: string;
+}) {
+  const { assetIds, folderId, actorId, actorEmail } = params;
+  if (!assetIds || assetIds.length === 0) return { success: true, count: 0 };
+
+  return prisma.$transaction(async (tx) => {
+    const folder = await tx.folder.findUnique({ where: { id: folderId } });
+    if (!folder) throw new Error("Folder not found.");
+
+    const res = await tx.assetPlacement.deleteMany({
+      where: {
+        folderId,
+        assetId: { in: assetIds },
+      },
+    });
+
+    await tx.workspaceAuditEvent.create({
+      data: {
+        workspaceId: folder.workspaceId,
+        action: "BULK_UNLINK_FOLDER",
+        entityType: "PLACEMENT",
+        entityId: folderId,
+        actorId: actorId || null,
+        actorEmail: actorEmail || null,
+        details: JSON.stringify({ folderId, unlinkedCount: res.count }),
+      },
+    });
+
+    return { success: true, count: res.count };
+  });
+}
+
+/**
+ * Soft deletes multiple assets globally across the workspace.
+ */
+export async function bulkDeleteAssets(params: {
+  assetIds: string[];
+  actorId?: string;
+  actorEmail?: string;
+}) {
+  const { assetIds, actorId, actorEmail } = params;
+  if (!assetIds || assetIds.length === 0) return { success: true, count: 0 };
+
+  return prisma.$transaction(async (tx) => {
+    const now = new Date();
+
+    const assets = await tx.asset.findMany({
+      where: { id: { in: assetIds }, isDeleted: false },
+      select: { id: true, workspaceId: true },
+    });
+    if (assets.length === 0) return { success: true, count: 0 };
+
+    const workspaceId = assets[0].workspaceId;
+
+    // Delete placements and lecture associations
+    await tx.assetPlacement.deleteMany({
+      where: { assetId: { in: assetIds } },
+    });
+    await tx.lectureAssociation.deleteMany({
+      where: { assetId: { in: assetIds } },
+    });
+
+    const res = await tx.asset.updateMany({
+      where: { id: { in: assetIds } },
+      data: {
+        isDeleted: true,
+        deletedAt: now,
+      },
+    });
+
+    await tx.workspaceAuditEvent.create({
+      data: {
+        workspaceId,
+        action: "BULK_DELETE_ASSETS",
+        entityType: "ASSET",
+        entityId: workspaceId,
+        actorId: actorId || null,
+        actorEmail: actorEmail || null,
+        details: JSON.stringify({ deletedCount: res.count, assetIds }),
+      },
+    });
+
+    return { success: true, count: res.count };
+  });
+}

@@ -481,4 +481,74 @@ export async function unlinkAssetFromLecture(
   );
 }
 
+/**
+ * Places multiple assets into a folder in a single batch.
+ */
+export async function bulkPlaceAssets(
+  session: DesktopSession,
+  assetIds: string[],
+  folderId: string,
+  options?: RequestOptions
+): Promise<{ success: boolean; count: number }> {
+  return await workspaceRequest(
+    "/api/desktop/workspace/assets/bulk",
+    session,
+    {
+      ...options,
+      method: "POST",
+      body: {
+        action: "BULK_PLACE",
+        assetIds,
+        folderId,
+      },
+    }
+  );
+}
+
+/**
+ * Unlinks multiple assets from a folder in a single batch.
+ */
+export async function bulkUnlinkFolderPlacements(
+  session: DesktopSession,
+  assetIds: string[],
+  folderId: string,
+  options?: RequestOptions
+): Promise<{ success: boolean; count: number }> {
+  return await workspaceRequest(
+    "/api/desktop/workspace/assets/bulk",
+    session,
+    {
+      ...options,
+      method: "POST",
+      body: {
+        action: "BULK_UNLINK_FOLDER",
+        assetIds,
+        folderId,
+      },
+    }
+  );
+}
+
+/**
+ * Soft deletes multiple assets globally across the workspace.
+ */
+export async function bulkDeleteAssets(
+  session: DesktopSession,
+  assetIds: string[],
+  options?: RequestOptions
+): Promise<{ success: boolean; count: number }> {
+  return await workspaceRequest(
+    "/api/desktop/workspace/assets/bulk",
+    session,
+    {
+      ...options,
+      method: "POST",
+      body: {
+        action: "BULK_DELETE_GLOBALLY",
+        assetIds,
+      },
+    }
+  );
+}
+
 
