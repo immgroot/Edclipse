@@ -16,6 +16,13 @@ import {
   X,
   Globe,
   Server,
+  Code,
+  Copy,
+  Check,
+  Users,
+  CreditCard,
+  Shield,
+  Layers,
 } from "lucide-react";
 import { DesktopAuthState, DesktopSession } from "../types";
 import {
@@ -44,6 +51,147 @@ import { Button } from "../components/ui/Button";
 import { SearchInput } from "../components/ui/SearchInput";
 import { Modal } from "../components/ui/Modal";
 
+interface CapabilityMeta {
+  label: string;
+  category: "Curriculum & Media" | "Students & Directory" | "Commerce & Finance" | "Security & Governance";
+  description: string;
+}
+
+const CAPABILITY_DEFINITIONS: Record<string, CapabilityMeta> = {
+  "content.curriculum.view": {
+    label: "View Course Curricula",
+    category: "Curriculum & Media",
+    description: "Browse course syllabi, section hierarchies, and lecture metadata across all branches.",
+  },
+  "content.curriculum.video.browse": {
+    label: "Browse Video Media Library",
+    category: "Curriculum & Media",
+    description: "Inspect Bunny Stream video library, signed playback previews, and video processing statuses.",
+  },
+  "content.curriculum.video.upload": {
+    label: "Upload Videos to Bunny Stream",
+    category: "Curriculum & Media",
+    description: "Upload video files directly to Bunny Stream video library using resumable TUS protocol.",
+  },
+  "content.curriculum.video.link": {
+    label: "Link Media Assets to Lectures",
+    category: "Curriculum & Media",
+    description: "Assign Bunny Stream videos and workspace assets to curriculum lectures.",
+  },
+  "content.curriculum.video.bulk_import": {
+    label: "Bulk Import Video Packages",
+    category: "Curriculum & Media",
+    description: "Use Smart Course Importer to scan Windows folders and bulk import course structures.",
+  },
+  "content.curriculum.subtitles.manage": {
+    label: "Manage & Upload Subtitles",
+    category: "Curriculum & Media",
+    description: "Generate Faster-Whisper transcripts and attach WebVTT/SRT caption tracks to video lectures.",
+  },
+  "content.curriculum.sections.create": {
+    label: "Create Course Sections",
+    category: "Curriculum & Media",
+    description: "Create new modules and sections in course curriculum.",
+  },
+  "content.curriculum.sections.edit": {
+    label: "Edit & Reorder Sections",
+    category: "Curriculum & Media",
+    description: "Modify section titles, sort order, and syllabus arrangements.",
+  },
+  "content.curriculum.lectures.create": {
+    label: "Create Lectures",
+    category: "Curriculum & Media",
+    description: "Add new lecture items within course sections.",
+  },
+  "content.curriculum.lectures.edit": {
+    label: "Edit Lecture Details",
+    category: "Curriculum & Media",
+    description: "Update lecture names, descriptions, and duration properties.",
+  },
+  "content.curriculum.lectures.assign_video": {
+    label: "Assign Primary Lecture Videos",
+    category: "Curriculum & Media",
+    description: "Associate Bunny Stream video GUIDs with syllabus lectures.",
+  },
+  "content.curriculum.lectures.subtitles": {
+    label: "Publish Player Subtitles",
+    category: "Curriculum & Media",
+    description: "Upload captions directly to Bunny Stream tracks for student playback.",
+  },
+  "content.curriculum.publish": {
+    label: "Publish Courses to Students",
+    category: "Curriculum & Media",
+    description: "Transition courses from Draft to Live Published state on edclipse.com.",
+  },
+  "users.directory.view": {
+    label: "View Student Directory",
+    category: "Students & Directory",
+    description: "Inspect student account profiles and active registrations.",
+  },
+  "users.directory.export": {
+    label: "Export Student Records",
+    category: "Students & Directory",
+    description: "Download CSV/JSON exports of student rosters and data.",
+  },
+  "learning.enrollments.view": {
+    label: "View Course Enrollments",
+    category: "Students & Directory",
+    description: "Inspect course enrollment rosters and student progress.",
+  },
+  "learning.enrollments.manage": {
+    label: "Manage Student Enrollments",
+    category: "Students & Directory",
+    description: "Grant, revoke, or modify student course access passes.",
+  },
+  "commerce.payments.view": {
+    label: "View Financial Transactions",
+    category: "Commerce & Finance",
+    description: "Inspect payment records, invoices, and checkout transactions.",
+  },
+  "commerce.memberships.manage": {
+    label: "Manage Membership Tiers",
+    category: "Commerce & Finance",
+    description: "Configure subscription tiers and institutional access ceilings.",
+  },
+  "security.audit.view": {
+    label: "Inspect Platform Audit Logs",
+    category: "Security & Governance",
+    description: "Access immutable security audit events and staff mutation trails.",
+  },
+  "staff.roster.view": {
+    label: "View Staff Roster",
+    category: "Security & Governance",
+    description: "Inspect staff members, assigned roles, and enrolled device counts.",
+  },
+  "staff.designer.overrides.edit": {
+    label: "Edit Designer RBAC Overrides",
+    category: "Security & Governance",
+    description: "Apply granular ALLOW/DENY permission overrides for specific staff.",
+  },
+};
+
+function getCapabilityMeta(capName: string): CapabilityMeta {
+  if (CAPABILITY_DEFINITIONS[capName]) {
+    return CAPABILITY_DEFINITIONS[capName];
+  }
+  let category: CapabilityMeta["category"] = "Security & Governance";
+  if (capName.startsWith("content.")) category = "Curriculum & Media";
+  else if (capName.startsWith("users.") || capName.startsWith("learning.")) category = "Students & Directory";
+  else if (capName.startsWith("commerce.") || capName.startsWith("payment.")) category = "Commerce & Finance";
+
+  const label = capName
+    .split(".")
+    .slice(1)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+
+  return {
+    label: label || capName,
+    category,
+    description: `Authorizes execution of ${capName} actions on the platform.`,
+  };
+}
+
 interface StaffAuthViewProps {
   session: DesktopSession | null;
   authState: DesktopAuthState;
@@ -66,6 +214,16 @@ export const StaffAuthView: React.FC<StaffAuthViewProps> = ({
   const [currentEnv, setCurrentEnvState] = useState<DesktopEnvironment>(getCurrentEnvironment());
   const [serverStatus, setServerStatus] = useState<ServerConnectivityStatus | null>(null);
   const [isPingingServer, setIsPingingServer] = useState<boolean>(false);
+  const [showTechnicalIds, setShowTechnicalIds] = useState<boolean>(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopyId = (id: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(id);
+    }
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
 
   // Sync simulation flag if session changes
   useEffect(() => {
@@ -636,9 +794,9 @@ export const StaffAuthView: React.FC<StaffAuthViewProps> = ({
             </Button>
           </div>
 
-          {/* RBAC 4.0 Effective Capabilities Section */}
-          <Card className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border-subtle">
+          {/* RBAC 4.0 Effective Capabilities Section (Requirement 13) */}
+          <Card className="space-y-5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-border-subtle">
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-bold text-content-primary">Effective RBAC 4.0 Capabilities</h3>
@@ -651,48 +809,128 @@ export const StaffAuthView: React.FC<StaffAuthViewProps> = ({
                 </p>
               </div>
 
-              <div className="w-full sm:w-64">
-                <SearchInput
-                  value={capSearchQuery}
-                  onChange={(e) => setCapSearchQuery(e.target.value)}
-                  onClear={() => setCapSearchQuery("")}
-                  placeholder="Filter capabilities..."
-                />
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="w-48 sm:w-60">
+                  <SearchInput
+                    value={capSearchQuery}
+                    onChange={(e) => setCapSearchQuery(e.target.value)}
+                    onClear={() => setCapSearchQuery("")}
+                    placeholder="Filter permissions..."
+                  />
+                </div>
+                <Button
+                  variant={showTechnicalIds ? "primary" : "secondary"}
+                  size="sm"
+                  onClick={() => setShowTechnicalIds((prev) => !prev)}
+                  leftIcon={<Code className="w-3.5 h-3.5" />}
+                  title="Toggle raw dot-separated technical identifiers"
+                >
+                  {showTechnicalIds ? "Hide Technical IDs" : "Show Technical IDs"}
+                </Button>
               </div>
             </div>
 
-            {/* Capabilities Matrix Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {capabilitiesList.length === 0 ? (
-                <div className="col-span-full p-8 text-center text-xs text-content-muted">
-                  No capabilities match your search query.
-                </div>
-              ) : (
-                capabilitiesList.map(([capName, isAllowed]) => (
-                  <div
-                    key={capName}
-                    className={`p-3 rounded-xl border flex items-start justify-between gap-2.5 transition-colors ${
-                      isAllowed
-                        ? "bg-surface border-border-base hover:border-emerald-500/40"
-                        : "bg-surface-subtle/30 border-border-subtle opacity-60"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <span className="font-mono text-[10px] text-content-muted block truncate uppercase">
-                        {capName.split(".")[0]}
-                      </span>
-                      <p className="font-mono text-xs font-semibold text-content-primary truncate" title={capName}>
-                        {capName}
-                      </p>
-                    </div>
+            {/* Categorized Capabilities Grid */}
+            {capabilitiesList.length === 0 ? (
+              <div className="p-8 text-center text-xs text-content-muted">
+                No capabilities match your search query.
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {(
+                  [
+                    "Curriculum & Media",
+                    "Students & Directory",
+                    "Commerce & Finance",
+                    "Security & Governance",
+                  ] as const
+                ).map((categoryName) => {
+                  const items = capabilitiesList
+                    .map(([capName, isAllowed]) => ({
+                      capName,
+                      isAllowed,
+                      meta: getCapabilityMeta(capName),
+                    }))
+                    .filter((item) => item.meta.category === categoryName);
 
-                    <Badge variant={isAllowed ? "success" : "neutral"} size="sm">
-                      {isAllowed ? "ALLOWED" : "DENIED"}
-                    </Badge>
-                  </div>
-                ))
-              )}
-            </div>
+                  if (items.length === 0) return null;
+
+                  const catAllowed = items.filter((i) => i.isAllowed).length;
+                  const Icon =
+                    categoryName === "Curriculum & Media"
+                      ? Layers
+                      : categoryName === "Students & Directory"
+                      ? Users
+                      : categoryName === "Commerce & Finance"
+                      ? CreditCard
+                      : Shield;
+
+                  return (
+                    <div key={categoryName} className="space-y-3">
+                      <div className="flex items-center justify-between pb-1 border-b border-border-subtle/60">
+                        <div className="flex items-center gap-2">
+                          <Icon className="w-4 h-4 text-brand" />
+                          <h4 className="text-xs font-bold text-content-primary uppercase tracking-wider">
+                            {categoryName}
+                          </h4>
+                        </div>
+                        <span className="text-[11px] font-mono text-content-muted">
+                          {catAllowed} of {items.length} granted
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {items.map(({ capName, isAllowed, meta }) => (
+                          <div
+                            key={capName}
+                            className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 transition-all ${
+                              isAllowed
+                                ? "bg-surface border-border-base hover:border-emerald-500/40 shadow-xs"
+                                : "bg-surface-subtle/20 border-border-subtle opacity-60"
+                            }`}
+                          >
+                            <div className="space-y-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <h5 className="text-xs font-bold text-content-primary">
+                                  {meta.label}
+                                </h5>
+                                <Badge variant={isAllowed ? "success" : "neutral"} size="sm">
+                                  {isAllowed ? "ALLOWED" : "DENIED"}
+                                </Badge>
+                              </div>
+                              <p className="text-[11px] text-content-secondary leading-relaxed">
+                                {meta.description}
+                              </p>
+                            </div>
+
+                            {/* Collapsible Technical Identifier View */}
+                            {showTechnicalIds && (
+                              <div className="pt-2 border-t border-border-subtle flex items-center justify-between gap-2 bg-surface-elevated/40 px-2 py-1.5 rounded-lg">
+                                <code className="font-mono text-[10px] text-content-muted truncate" title={capName}>
+                                  {capName}
+                                </code>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyId(capName)}
+                                  className="text-content-muted hover:text-content-primary p-0.5 rounded transition-colors"
+                                  title="Copy permission identifier"
+                                >
+                                  {copiedId === capName ? (
+                                    <Check className="w-3 h-3 text-emerald-500" />
+                                  ) : (
+                                    <Copy className="w-3 h-3" />
+                                  )}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </Card>
         </div>
       )}

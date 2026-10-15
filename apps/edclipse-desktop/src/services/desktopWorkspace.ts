@@ -140,6 +140,7 @@ export async function fetchWorkspace(
 export async function fetchFolders(
   session: DesktopSession,
   parentId?: string | null,
+  workspaceId?: string | null,
   options?: RequestOptions
 ): Promise<{
   success: boolean;
@@ -147,7 +148,10 @@ export async function fetchFolders(
   parentFolder?: WorkspaceFolderItem | null;
   breadcrumbs: WorkspaceBreadcrumbItem[];
 }> {
-  const query = parentId ? `?parentId=${encodeURIComponent(parentId)}` : "";
+  const queryParts: string[] = [];
+  if (workspaceId) queryParts.push(`workspaceId=${encodeURIComponent(workspaceId)}`);
+  if (parentId) queryParts.push(`parentId=${encodeURIComponent(parentId)}`);
+  const query = queryParts.length > 0 ? `?${queryParts.join("&")}` : "";
   return await workspaceRequest(
     `/api/desktop/workspace/folders${query}`,
     session,
@@ -162,6 +166,7 @@ export async function createFolder(
   session: DesktopSession,
   data: {
     name: string;
+    workspaceId?: string | null;
     parentId?: string | null;
     courseId?: string | null;
     color?: string | null;
@@ -217,11 +222,43 @@ export async function deleteFolder(
 // ============================================================================
 
 export interface FetchAssetsParams {
+  workspaceId?: string | null;
   folderId?: string | null;
   search?: string;
   type?: string;
   page?: number;
   limit?: number;
+}
+
+/**
+ * Normalizes an asset object from server Prisma representation to desktop UnifiedAssetItem.
+ */
+export function normalizeAsset(raw: any): UnifiedAssetItem {
+  if (!raw) return raw;
+  return {
+    id: raw.id,
+    title: raw.title || raw.fileName || "Untitled Asset",
+    slug: raw.slug || raw.id,
+    assetType: (raw.assetType || raw.type || "OTHER") as AssetType,
+    storageProvider: (raw.storageProvider || raw.provider || "bunny_stream") as any,
+    bunnyVideoId: raw.bunnyVideoId || (raw.provider === "bunny_stream" ? raw.providerRef : null),
+    bunnyStoragePath: raw.bunnyStoragePath || (raw.provider === "bunny_storage" ? raw.providerRef : null),
+    mimeType: raw.mimeType || null,
+    byteSize: raw.byteSize !== undefined ? Number(raw.byteSize) : Number(raw.fileSize || 0),
+    durationSeconds: raw.durationSeconds !== undefined ? raw.durationSeconds : (raw.duration || 0),
+    thumbnailUrl: raw.thumbnailUrl || null,
+    playbackUrl: raw.playbackUrl || null,
+    downloadUrl: raw.downloadUrl || null,
+    version: raw.version || 1,
+    tags: Array.isArray(raw.tags) ? raw.tags : [],
+    metadata: typeof raw.metadata === "string" ? JSON.parse(raw.metadata) : (raw.metadata || null),
+    createdAt: raw.createdAt ? new Date(raw.createdAt).toISOString() : new Date().toISOString(),
+    updatedAt: raw.updatedAt ? new Date(raw.updatedAt).toISOString() : new Date().toISOString(),
+    placements: raw.placements || [],
+    lectureAssociations: raw.lectureAssociations || [],
+    courseAssociations: raw.courseAssociations || [],
+    placementCount: raw.placementCount ?? (raw.placements?.length || 0),
+  };
 }
 
 /**
@@ -233,6 +270,7 @@ export async function fetchAssets(
   options?: RequestOptions
 ): Promise<WorkspaceAssetsResponse> {
   const queryParts: string[] = [];
+  if (params.workspaceId) queryParts.push(`workspaceId=${encodeURIComponent(params.workspaceId)}`);
   if (params.folderId) queryParts.push(`folderId=${encodeURIComponent(params.folderId)}`);
   if (params.search) queryParts.push(`search=${encodeURIComponent(params.search)}`);
   if (params.type && params.type !== "ALL") queryParts.push(`type=${encodeURIComponent(params.type)}`);
@@ -240,11 +278,24 @@ export async function fetchAssets(
   if (params.limit) queryParts.push(`limit=${params.limit}`);
 
   const queryString = queryParts.length > 0 ? `?${queryParts.join("&")}` : "";
-  return await workspaceRequest<WorkspaceAssetsResponse>(
+  const rawRes = await workspaceRequest<any>(
     `/api/desktop/workspace/assets${queryString}`,
     session,
     { ...options, method: "GET" }
   );
+
+  const rawList = rawRes?.items || rawRes?.assets || [];
+  const items = Array.isArray(rawList) ? rawList.map(normalizeAsset) : [];
+  const total = rawRes?.totalItems ?? rawRes?.totalCount ?? items.length;
+
+  return {
+    success: true,
+    folderId: params.folderId,
+    totalItems: total,
+    currentPage: rawRes?.page || params.page || 1,
+    itemsPerPage: rawRes?.limit || params.limit || 50,
+    items,
+  };
 }
 
 /**
@@ -253,6 +304,7 @@ export async function fetchAssets(
 export async function createAsset(
   session: DesktopSession,
   data: {
+    workspaceId?: string | null;
     title: string;
     assetType: AssetType;
     folderId?: string | null;
@@ -336,17 +388,29 @@ export async function linkAsset(
  */
 export async function syncBunnyVideos(
   session: DesktopSession,
+  params?: {
+    workspaceId?: string | null;
+    folderId?: string | null;
+  },
   options?: RequestOptions
 ): Promise<{
   success: boolean;
   syncedCount: number;
   newCount: number;
-  totalBunnyVideos: number;
+  alreadyRegistered: number;
+  totalBunnyItems: number;
 }> {
   return await workspaceRequest(
     "/api/desktop/workspace/sync-bunny",
     session,
-    { ...options, method: "POST", body: {} }
+    {
+      ...options,
+      method: "POST",
+      body: {
+        workspaceId: params?.workspaceId || undefined,
+        folderId: params?.folderId || undefined,
+      },
+    }
   );
 }
 
@@ -363,13 +427,35 @@ export async function uploadResource(
   const serverUrl = options?.serverUrl || getServerUrl();
   const url = `${serverUrl}/api/desktop/workspace/resources/upload`;
 
-  const formData = new FormData();
-  formData.append("file", file);
-  if (folderId && folderId !== "root") {
-    formData.append("folderId", folderId);
-  }
-  if (workspaceId) {
-    formData.append("workspaceId", workspaceId);
+  const isText =
+    file.type?.startsWith("text/") ||
+    file.name.endsWith(".vtt") ||
+    file.name.endsWith(".srt") ||
+    file.name.endsWith(".txt") ||
+    file.name.endsWith(".json") ||
+    file.name.endsWith(".md");
+
+  let bodyPayload: any;
+  if (isText) {
+    const textContent = await file.text();
+    bodyPayload = {
+      fileName: file.name,
+      title: file.name,
+      mimeType: file.type || (file.name.endsWith(".vtt") ? "text/vtt" : "text/plain"),
+      contentText: textContent,
+      folderId: folderId && folderId !== "root" ? folderId : null,
+      workspaceId: workspaceId || null,
+    };
+  } else {
+    const formData = new FormData();
+    formData.append("file", file);
+    if (folderId && folderId !== "root") {
+      formData.append("folderId", folderId);
+    }
+    if (workspaceId) {
+      formData.append("workspaceId", workspaceId);
+    }
+    bodyPayload = formData;
   }
 
   const makeAttempt = async (token: string) => {
@@ -378,7 +464,7 @@ export async function uploadResource(
       headers: {
         Authorization: `Bearer ${token}`,
       },
-      body: formData,
+      body: bodyPayload,
       signal: options?.signal,
     });
   };
@@ -399,7 +485,10 @@ export async function uploadResource(
     );
   }
 
-  return data;
+  return {
+    ...data,
+    asset: normalizeAsset(data.asset),
+  };
 }
 
 /**
@@ -576,6 +665,42 @@ export async function fetchStorageConfig(
     }
   );
 }
+
+/**
+ * Executes a curriculum mutation action on the server.
+ */
+export async function mutateCurriculum<T = any>(
+  session: DesktopSession,
+  payload: any,
+  options?: RequestOptions
+): Promise<T> {
+  return await workspaceRequest<T>(
+    "/api/desktop/curriculum",
+    session,
+    {
+      ...options,
+      method: "POST",
+      body: payload,
+    }
+  );
+}
+
+/**
+ * Fetches full curriculum tree for a specific course or all courses.
+ */
+export async function fetchCourseCurriculum(
+  session: DesktopSession,
+  courseId?: string,
+  options?: RequestOptions
+): Promise<any> {
+  const query = courseId ? `?courseId=${encodeURIComponent(courseId)}` : "";
+  return await workspaceRequest(
+    `/api/desktop/curriculum${query}`,
+    session,
+    { ...options, method: "GET" }
+  );
+}
+
 
 
 

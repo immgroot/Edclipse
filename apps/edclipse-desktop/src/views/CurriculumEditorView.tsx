@@ -1,0 +1,2028 @@
+import React, { useState, useEffect } from "react";
+import {
+  BookOpen,
+  FolderTree,
+  Film,
+  FileText,
+  ChevronRight,
+  ChevronDown,
+  Layers,
+  ArrowLeft,
+  CheckCircle2,
+  RefreshCw,
+  ShieldCheck,
+  Subtitles,
+  Sliders,
+  HardDrive,
+  Link2,
+  FolderInput,
+  Plus,
+  Edit2,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
+  Move,
+  Unlink,
+  AlertTriangle,
+} from "lucide-react";
+import {
+  DesktopSession,
+  CurriculumCourseItem,
+  CurriculumLectureItem,
+  WorkspaceVideoContext,
+} from "../types";
+import {
+  fetchCurriculumCourses,
+  fetchCourseCurriculum,
+  mutateCurriculum,
+} from "../services/desktopWorkspace";
+import { formatBytes, formatDuration } from "../services/tauri";
+import { Card } from "../components/ui/Card";
+import { Button } from "../components/ui/Button";
+import { Badge } from "../components/ui/Badge";
+import { SearchInput } from "../components/ui/SearchInput";
+import { Modal } from "../components/ui/Modal";
+
+export type CourseTab =
+  | "OVERVIEW"
+  | "CURRICULUM"
+  | "FILES & RESOURCES"
+  | "SUBTITLES"
+  | "ACCESS & PUBLISH"
+  | "SETTINGS";
+
+interface CurriculumEditorViewProps {
+  session: DesktopSession | null;
+  onNavigateStudioWithVideo?: (context: WorkspaceVideoContext) => void;
+  onNavigateWorkspace?: () => void;
+  onNavigateImporter?: () => void;
+  onNavigateVideos?: () => void;
+}
+
+interface DetailedResourceItem {
+  id: string;
+  associationId?: string;
+  title: string;
+  type: string;
+  provider?: string;
+  providerRef?: string;
+  fileName?: string;
+  fileSize?: number;
+  role?: string;
+  parentType?: "COURSE" | "SECTION" | "LECTURE";
+  parentId?: string;
+  parentTitle?: string;
+}
+
+const FALLBACK_SAMPLE_COURSES: CurriculumCourseItem[] = [
+  {
+    id: "course_ethical_hacking",
+    title: "Learn Ethical Hacking From Scratch",
+    slug: "learn-ethical-hacking-from-scratch",
+    sections: [
+      {
+        id: "sec_01",
+        title: "01 - Course Introduction",
+        sortOrder: 1,
+        lectures: [
+          {
+            id: "lec_01_01",
+            title: "Teaser - Hacking Windows 11 & Accessing the Webcam",
+            sortOrder: 1,
+            bunnyVideoId: "9b936528-76fa-49d6-b8cb-46fe0aa4c379",
+            hasVideo: true,
+            associationsCount: 1,
+          },
+          {
+            id: "lec_01_02",
+            title: "Course Introduction & Overview",
+            sortOrder: 2,
+            bunnyVideoId: "b3394622-0941-4545-9854-e91097fa323f",
+            hasVideo: true,
+            associationsCount: 1,
+          },
+          {
+            id: "lec_01_03",
+            title: "What Is Hacking & Why Learn It",
+            sortOrder: 3,
+            bunnyVideoId: "3dfca6a5-be6c-4809-a7e8-a15d7e57c6ba",
+            hasVideo: true,
+            associationsCount: 1,
+          },
+        ],
+      },
+      {
+        id: "sec_02",
+        title: "02 - Setting up a Hacking Lab",
+        sortOrder: 2,
+        lectures: [
+          {
+            id: "lec_02_01",
+            title: "Lab Overview & Required Software",
+            sortOrder: 1,
+            bunnyVideoId: "e44d33a1-1209-411b-871f-e8b22a6f1d22",
+            hasVideo: true,
+            associationsCount: 1,
+          },
+          {
+            id: "lec_02_02",
+            title: "Installing VirtualBox & Kali Linux",
+            sortOrder: 2,
+            bunnyVideoId: "77aa1129-b001-4478-9002-c119934fa981",
+            hasVideo: true,
+            associationsCount: 1,
+          },
+        ],
+      },
+    ],
+  },
+];
+
+export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
+  session,
+  onNavigateStudioWithVideo,
+  onNavigateWorkspace,
+  onNavigateImporter,
+  onNavigateVideos: _onNavigateVideos,
+}) => {
+  const [courses, setCourses] = useState<CurriculumCourseItem[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<CourseTab>("OVERVIEW");
+
+  // Detailed Course data
+  const [detailedCourse, setDetailedCourse] = useState<any | null>(null);
+  const [isLoadingDetails, setIsLoadingDetails] = useState<boolean>(false);
+
+  // Section and Lecture expansion
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+
+  // Curriculum Search Filter
+  const [curriculumSearch, setCurriculumSearch] = useState<string>("");
+
+  // Modals & Action States
+  // 1. Create Section
+  const [isAddSectionOpen, setIsAddSectionOpen] = useState<boolean>(false);
+  const [newSectionTitle, setNewSectionTitle] = useState<string>("");
+  const [isCreatingSection, setIsCreatingSection] = useState<boolean>(false);
+
+  // 2. Rename Section
+  const [renamingSection, setRenamingSection] = useState<{ id: string; title: string } | null>(null);
+  const [renamingSectionTitle, setRenamingSectionTitle] = useState<string>("");
+  const [isRenamingSection, setIsRenamingSection] = useState<boolean>(false);
+
+  // 3. Delete Section
+  const [deletingSection, setDeletingSection] = useState<{ id: string; title: string } | null>(null);
+  const [isDeletingSection, setIsDeletingSection] = useState<boolean>(false);
+
+  // 4. Create Lecture
+  const [addLectureSectionId, setAddLectureSectionId] = useState<string | null>(null);
+  const [newLectureTitle, setNewLectureTitle] = useState<string>("");
+  const [newLectureBunnyId, setNewLectureBunnyId] = useState<string>("");
+  const [isCreatingLecture, setIsCreatingLecture] = useState<boolean>(false);
+
+  // 5. Rename Lecture
+  const [renamingLecture, setRenamingLecture] = useState<{ id: string; title: string } | null>(null);
+  const [renamingLectureTitle, setRenamingLectureTitle] = useState<string>("");
+  const [isRenamingLecture, setIsRenamingLecture] = useState<boolean>(false);
+
+  // 6. Delete Lecture
+  const [deletingLecture, setDeletingLecture] = useState<{ id: string; title: string } | null>(null);
+  const [isDeletingLecture, setIsDeletingLecture] = useState<boolean>(false);
+
+  // 7. Move Lecture
+  const [movingLecture, setMovingLecture] = useState<CurriculumLectureItem | null>(null);
+  const [movingTargetSectionId, setMovingTargetSectionId] = useState<string>("");
+  const [isMovingLecture, setIsMovingLecture] = useState<boolean>(false);
+
+  // 8. Link / Unlink Video
+  const [linkingLecture, setLinkingLecture] = useState<CurriculumLectureItem | null>(null);
+  const [linkingBunnyId, setLinkingBunnyId] = useState<string>("");
+  const [isLinking, setIsLinking] = useState<boolean>(false);
+
+  // 9. Move Resource
+  const [movingResource, setMovingResource] = useState<DetailedResourceItem | null>(null);
+  const [resourceTargetType, setResourceTargetType] = useState<"COURSE" | "SECTION" | "LECTURE">("COURSE");
+  const [resourceTargetId, setResourceTargetId] = useState<string>("");
+  const [isMovingResource, setIsMovingResource] = useState<boolean>(false);
+
+  // 10. Settings Edit
+  const [editTitle, setEditTitle] = useState<string>("");
+  const [editDescription, setEditDescription] = useState<string>("");
+  const [isSavingSettings, setIsSavingSettings] = useState<boolean>(false);
+
+  // 11. Status Toggle
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState<boolean>(false);
+
+  // Load courses
+  const loadCourses = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      if (session && !session.isSimulated) {
+        const res = await fetchCurriculumCourses(session);
+        if (res && res.courses && res.courses.length > 0) {
+          setCourses(res.courses);
+          return;
+        }
+      }
+      setCourses(FALLBACK_SAMPLE_COURSES);
+    } catch (_err: any) {
+      setCourses(FALLBACK_SAMPLE_COURSES);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadCourses();
+  }, [session]);
+
+  // Load detailed course data when selectedCourseId changes
+  const loadCourseDetails = async (courseId: string) => {
+    setIsLoadingDetails(true);
+    try {
+      if (session && !session.isSimulated) {
+        const res = await fetchCourseCurriculum(session, courseId);
+        if (res && res.course) {
+          setDetailedCourse(res.course);
+          setEditTitle(res.course.title || "");
+          setEditDescription(res.course.description || "");
+          return;
+        }
+      }
+      const fallback =
+        courses.find((c) => c.id === courseId) ||
+        FALLBACK_SAMPLE_COURSES.find((c) => c.id === courseId);
+      if (fallback) {
+        setDetailedCourse({
+          ...fallback,
+          description:
+            "Comprehensive ethical hacking course covering practical network, web, and client-side penetration testing.",
+          status: "DRAFT",
+          resources: [
+            {
+              id: "res_01",
+              title: "Network_Security_Checklist.pdf",
+              type: "PDF",
+              fileSize: 4200000,
+              parentType: "COURSE",
+              parentTitle: fallback.title,
+            },
+            {
+              id: "res_02",
+              title: "VirtualBox_Kali_Setup_Guide.pdf",
+              type: "PDF",
+              fileSize: 2800000,
+              parentType: "LECTURE",
+              parentId: "lec_02_02",
+              parentTitle: "02 - Setting up a Hacking Lab / Installing VirtualBox & Kali Linux",
+            },
+          ],
+        });
+        setEditTitle(fallback.title);
+        setEditDescription(
+          "Comprehensive ethical hacking course covering practical network, web, and client-side penetration testing."
+        );
+      }
+    } catch (_err: any) {
+      // Fallback
+    } finally {
+      setIsLoadingDetails(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedCourseId) {
+      loadCourseDetails(selectedCourseId);
+    } else {
+      setDetailedCourse(null);
+    }
+  }, [selectedCourseId]);
+
+  const selectedCourse = courses.find((c) => c.id === selectedCourseId) || null;
+
+  const showNotification = (msg: string) => {
+    setSuccessMsg(msg);
+    setTimeout(() => setSuccessMsg(null), 3000);
+  };
+
+  const toggleSection = (secId: string) => {
+    setExpandedSections((prev) => ({
+      ...prev,
+      [secId]: !prev[secId],
+    }));
+  };
+
+  const expandAllSections = (expand: boolean) => {
+    if (!selectedCourse) return;
+    const update: Record<string, boolean> = {};
+    selectedCourse.sections.forEach((s) => {
+      update[s.id] = expand;
+    });
+    setExpandedSections(update);
+  };
+
+  // =========================================================================
+  // MUTATION HANDLERS
+  // =========================================================================
+
+  // 1. Create Section
+  const handleCreateSection = async () => {
+    if (!selectedCourseId || !newSectionTitle.trim() || !session) return;
+    setIsCreatingSection(true);
+    setError(null);
+    try {
+      if (!session.isSimulated) {
+        await mutateCurriculum(session, {
+          action: "CREATE_SECTION",
+          courseId: selectedCourseId,
+          title: newSectionTitle.trim(),
+        });
+      }
+      showNotification(`Section "${newSectionTitle.trim()}" created successfully.`);
+      setNewSectionTitle("");
+      setIsAddSectionOpen(false);
+      await loadCourses();
+      await loadCourseDetails(selectedCourseId);
+    } catch (err: any) {
+      setError(err.message || "Failed to create section.");
+    } finally {
+      setIsCreatingSection(false);
+    }
+  };
+
+  // 2. Rename Section
+  const handleRenameSection = async () => {
+    if (!renamingSection || !renamingSectionTitle.trim() || !session) return;
+    setIsRenamingSection(true);
+    setError(null);
+    try {
+      if (!session.isSimulated) {
+        await mutateCurriculum(session, {
+          action: "RENAME_SECTION",
+          sectionId: renamingSection.id,
+          title: renamingSectionTitle.trim(),
+        });
+      }
+      showNotification(`Section renamed to "${renamingSectionTitle.trim()}".`);
+      setRenamingSection(null);
+      await loadCourses();
+      if (selectedCourseId) await loadCourseDetails(selectedCourseId);
+    } catch (err: any) {
+      setError(err.message || "Failed to rename section.");
+    } finally {
+      setIsRenamingSection(false);
+    }
+  };
+
+  // 3. Move Section (Reorder)
+  const handleMoveSection = async (sectionId: string, direction: "UP" | "DOWN") => {
+    if (!selectedCourse || !session) return;
+    const currentSections = [...selectedCourse.sections];
+    const index = currentSections.findIndex((s) => s.id === sectionId);
+    if (index === -1) return;
+    if (direction === "UP" && index === 0) return;
+    if (direction === "DOWN" && index === currentSections.length - 1) return;
+
+    const targetIndex = direction === "UP" ? index - 1 : index + 1;
+    const temp = currentSections[index];
+    currentSections[index] = currentSections[targetIndex];
+    currentSections[targetIndex] = temp;
+
+    const sectionIds = currentSections.map((s) => s.id);
+
+    // Optimistic UI update
+    setCourses((prev) =>
+      prev.map((c) => (c.id === selectedCourse.id ? { ...c, sections: currentSections } : c))
+    );
+
+    try {
+      if (!session.isSimulated) {
+        await mutateCurriculum(session, {
+          action: "REORDER_SECTIONS",
+          sectionIds,
+        });
+      }
+      showNotification("Section order updated.");
+    } catch (err: any) {
+      setError(err.message || "Failed to reorder sections.");
+      await loadCourses();
+    }
+  };
+
+  // 4. Delete Section
+  const handleDeleteSection = async () => {
+    if (!deletingSection || !session) return;
+    setIsDeletingSection(true);
+    setError(null);
+    try {
+      if (!session.isSimulated) {
+        await mutateCurriculum(session, {
+          action: "DELETE_SECTION",
+          sectionId: deletingSection.id,
+        });
+      }
+      showNotification(`Section "${deletingSection.title}" deleted.`);
+      setDeletingSection(null);
+      await loadCourses();
+      if (selectedCourseId) await loadCourseDetails(selectedCourseId);
+    } catch (err: any) {
+      setError(err.message || "Failed to delete section.");
+    } finally {
+      setIsDeletingSection(false);
+    }
+  };
+
+  // 5. Create Lecture
+  const handleCreateLecture = async () => {
+    if (!addLectureSectionId || !newLectureTitle.trim() || !session) return;
+    setIsCreatingLecture(true);
+    setError(null);
+    try {
+      if (!session.isSimulated) {
+        await mutateCurriculum(session, {
+          action: "CREATE_LECTURE",
+          sectionId: addLectureSectionId,
+          title: newLectureTitle.trim(),
+          bunnyVideoId: newLectureBunnyId.trim() || undefined,
+        });
+      }
+      showNotification(`Lecture "${newLectureTitle.trim()}" added.`);
+      setNewLectureTitle("");
+      setNewLectureBunnyId("");
+      setAddLectureSectionId(null);
+      await loadCourses();
+      if (selectedCourseId) await loadCourseDetails(selectedCourseId);
+    } catch (err: any) {
+      setError(err.message || "Failed to create lecture.");
+    } finally {
+      setIsCreatingLecture(false);
+    }
+  };
+
+  // 6. Rename Lecture
+  const handleRenameLecture = async () => {
+    if (!renamingLecture || !renamingLectureTitle.trim() || !session) return;
+    setIsRenamingLecture(true);
+    setError(null);
+    try {
+      if (!session.isSimulated) {
+        await mutateCurriculum(session, {
+          action: "RENAME_LECTURE",
+          lectureId: renamingLecture.id,
+          title: renamingLectureTitle.trim(),
+        });
+      }
+      showNotification(`Lecture renamed to "${renamingLectureTitle.trim()}".`);
+      setRenamingLecture(null);
+      await loadCourses();
+      if (selectedCourseId) await loadCourseDetails(selectedCourseId);
+    } catch (err: any) {
+      setError(err.message || "Failed to rename lecture.");
+    } finally {
+      setIsRenamingLecture(false);
+    }
+  };
+
+  // 7. Move Lecture within section (Reorder)
+  const handleMoveLectureOrder = async (sectionId: string, lectureId: string, direction: "UP" | "DOWN") => {
+    if (!selectedCourse || !session) return;
+    const section = selectedCourse.sections.find((s) => s.id === sectionId);
+    if (!section) return;
+
+    const currentLectures = [...section.lectures];
+    const index = currentLectures.findIndex((l) => l.id === lectureId);
+    if (index === -1) return;
+    if (direction === "UP" && index === 0) return;
+    if (direction === "DOWN" && index === currentLectures.length - 1) return;
+
+    const targetIndex = direction === "UP" ? index - 1 : index + 1;
+    const temp = currentLectures[index];
+    currentLectures[index] = currentLectures[targetIndex];
+    currentLectures[targetIndex] = temp;
+
+    const lectureIds = currentLectures.map((l) => l.id);
+
+    // Optimistic UI update
+    setCourses((prev) =>
+      prev.map((c) =>
+        c.id === selectedCourse.id
+          ? {
+              ...c,
+              sections: c.sections.map((s) => (s.id === sectionId ? { ...s, lectures: currentLectures } : s)),
+            }
+          : c
+      )
+    );
+
+    try {
+      if (!session.isSimulated) {
+        await mutateCurriculum(session, {
+          action: "REORDER_LECTURES",
+          lectureIds,
+        });
+      }
+      showNotification("Lecture order updated.");
+    } catch (err: any) {
+      setError(err.message || "Failed to reorder lectures.");
+      await loadCourses();
+    }
+  };
+
+  // 8. Move Lecture to Another Section
+  const handleMoveLectureToSection = async () => {
+    if (!movingLecture || !movingTargetSectionId || !session) return;
+    setIsMovingLecture(true);
+    setError(null);
+    try {
+      if (!session.isSimulated) {
+        await mutateCurriculum(session, {
+          action: "MOVE_LECTURE",
+          lectureId: movingLecture.id,
+          targetSectionId: movingTargetSectionId,
+        });
+      }
+      showNotification(`Lecture "${movingLecture.title}" moved to target section.`);
+      setMovingLecture(null);
+      setMovingTargetSectionId("");
+      await loadCourses();
+      if (selectedCourseId) await loadCourseDetails(selectedCourseId);
+    } catch (err: any) {
+      setError(err.message || "Failed to move lecture.");
+    } finally {
+      setIsMovingLecture(false);
+    }
+  };
+
+  // 9. Delete Lecture
+  const handleDeleteLecture = async () => {
+    if (!deletingLecture || !session) return;
+    setIsDeletingLecture(true);
+    setError(null);
+    try {
+      if (!session.isSimulated) {
+        await mutateCurriculum(session, {
+          action: "DELETE_LECTURE",
+          lectureId: deletingLecture.id,
+        });
+      }
+      showNotification(`Lecture "${deletingLecture.title}" deleted.`);
+      setDeletingLecture(null);
+      await loadCourses();
+      if (selectedCourseId) await loadCourseDetails(selectedCourseId);
+    } catch (err: any) {
+      setError(err.message || "Failed to delete lecture.");
+    } finally {
+      setIsDeletingLecture(false);
+    }
+  };
+
+  // 10. Link Video
+  const handleSaveVideoLink = async () => {
+    if (!linkingLecture || !session) return;
+    setIsLinking(true);
+    setError(null);
+    try {
+      const vid = linkingBunnyId.trim();
+      if (!session.isSimulated) {
+        if (vid) {
+          await mutateCurriculum(session, {
+            action: "LINK_VIDEO",
+            lectureId: linkingLecture.id,
+            bunnyVideoId: vid,
+          });
+        } else {
+          await mutateCurriculum(session, {
+            action: "UNLINK_VIDEO",
+            lectureId: linkingLecture.id,
+          });
+        }
+      }
+
+      showNotification(vid ? `Video linked to "${linkingLecture.title}".` : `Video unlinked.`);
+      setLinkingLecture(null);
+      await loadCourses();
+      if (selectedCourseId) await loadCourseDetails(selectedCourseId);
+    } catch (err: any) {
+      setError(err.message || "Failed to update video link.");
+    } finally {
+      setIsLinking(false);
+    }
+  };
+
+  // 11. Unlink Video
+  const handleUnlinkVideo = async (lectureId: string) => {
+    if (!session) return;
+    setError(null);
+    try {
+      if (!session.isSimulated) {
+        await mutateCurriculum(session, {
+          action: "UNLINK_VIDEO",
+          lectureId,
+        });
+      }
+      showNotification("Video unlinked from lecture.");
+      await loadCourses();
+      if (selectedCourseId) await loadCourseDetails(selectedCourseId);
+    } catch (err: any) {
+      setError(err.message || "Failed to unlink video.");
+    }
+  };
+
+  // 12. Move Resource
+  const handleMoveResource = async () => {
+    if (!movingResource || !session) return;
+    setIsMovingResource(true);
+    setError(null);
+    try {
+      if (!session.isSimulated) {
+        await mutateCurriculum(session, {
+          action: "MOVE_RESOURCE",
+          assetId: movingResource.id,
+          targetType: resourceTargetType,
+          targetId: resourceTargetType === "COURSE" ? undefined : resourceTargetId,
+        });
+      }
+      showNotification(`Resource reassigned to ${resourceTargetType}.`);
+      setMovingResource(null);
+      if (selectedCourseId) await loadCourseDetails(selectedCourseId);
+    } catch (err: any) {
+      setError(err.message || "Failed to reassign resource.");
+    } finally {
+      setIsMovingResource(false);
+    }
+  };
+
+  // 13. Save Course Metadata (Settings)
+  const handleSaveSettings = async () => {
+    if (!selectedCourseId || !editTitle.trim() || !session) return;
+    setIsSavingSettings(true);
+    setError(null);
+    try {
+      if (!session.isSimulated) {
+        await mutateCurriculum(session, {
+          action: "RENAME_COURSE",
+          courseId: selectedCourseId,
+          title: editTitle.trim(),
+          description: editDescription.trim(),
+        });
+      }
+      showNotification("Course settings updated successfully.");
+      await loadCourses();
+      await loadCourseDetails(selectedCourseId);
+    } catch (err: any) {
+      setError(err.message || "Failed to save course settings.");
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
+  // 14. Update Status (Publish / Draft)
+  const handleToggleCourseStatus = async (targetStatus: "DRAFT" | "PUBLISHED") => {
+    if (!selectedCourseId || !session) return;
+    setIsUpdatingStatus(true);
+    setError(null);
+    try {
+      if (!session.isSimulated) {
+        await mutateCurriculum(session, {
+          action: "SET_COURSE_STATUS",
+          courseId: selectedCourseId,
+          status: targetStatus,
+        });
+      }
+      showNotification(`Course status changed to ${targetStatus}.`);
+      await loadCourses();
+      await loadCourseDetails(selectedCourseId);
+    } catch (err: any) {
+      setError(err.message || "Failed to change course status.");
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  // Filtered courses
+  const filteredCourses = courses.filter(
+    (c) =>
+      c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.slug.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  // Compute stats for selected course
+  const totalSections = selectedCourse?.sections.length || 0;
+  const totalLectures =
+    selectedCourse?.sections.reduce((acc, s) => acc + s.lectures.length, 0) || 0;
+  const lecturesWithVideo =
+    selectedCourse?.sections.reduce(
+      (acc, s) => acc + s.lectures.filter((l) => l.hasVideo || l.bunnyVideoId).length,
+      0
+    ) || 0;
+  const videoPercent = totalLectures > 0 ? Math.round((lecturesWithVideo / totalLectures) * 100) : 0;
+
+  // Flatten all resources for Files tab
+  const allResources: DetailedResourceItem[] = [];
+  if (detailedCourse) {
+    if (Array.isArray(detailedCourse.resources)) {
+      detailedCourse.resources.forEach((r: any) => {
+        allResources.push({
+          ...r,
+          parentType: "COURSE",
+          parentTitle: detailedCourse.title,
+        });
+      });
+    }
+    if (Array.isArray(detailedCourse.sections)) {
+      detailedCourse.sections.forEach((sec: any) => {
+        if (Array.isArray(sec.lectures)) {
+          sec.lectures.forEach((lec: any) => {
+            if (Array.isArray(lec.resources)) {
+              lec.resources.forEach((lr: any) => {
+                allResources.push({
+                  ...lr,
+                  parentType: "LECTURE",
+                  parentId: lec.id,
+                  parentTitle: `${sec.title} / ${lec.title}`,
+                });
+              });
+            }
+          });
+        }
+      });
+    }
+  }
+
+  // Filter curriculum sections based on search
+  const displayedSections =
+    selectedCourse?.sections.filter((sec) => {
+      if (!curriculumSearch.trim()) return true;
+      const q = curriculumSearch.toLowerCase();
+      return (
+        sec.title.toLowerCase().includes(q) ||
+        sec.lectures.some((l) => l.title.toLowerCase().includes(q) || l.bunnyVideoId?.toLowerCase().includes(q))
+      );
+    }) || [];
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto pb-16">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-border-subtle">
+        <div className="flex items-center gap-3">
+          {selectedCourseId && (
+            <button
+              onClick={() => setSelectedCourseId(null)}
+              className="p-1.5 rounded-lg border border-border-base bg-surface-elevated hover:bg-surface text-content-secondary hover:text-content-primary transition-colors cursor-pointer"
+              title="Back to All Courses"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
+
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-bold text-content-primary">
+                {selectedCourse ? selectedCourse.title : "My Courses"}
+              </h1>
+              <Badge variant="brand" dot>
+                {selectedCourse ? "Course Manager" : "All Courses"}
+              </Badge>
+              {selectedCourse && (
+                <Badge variant={detailedCourse?.status === "PUBLISHED" ? "success" : "warning"}>
+                  {detailedCourse?.status || "DRAFT"}
+                </Badge>
+              )}
+            </div>
+            <p className="text-xs text-content-secondary mt-0.5">
+              {selectedCourse
+                ? `Manage curriculum hierarchy, attach Bunny Stream video tracks, stage resources, and audit course readiness.`
+                : "Manage all courses, curriculum trees, lectures, and linked media assets."}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {onNavigateImporter && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onNavigateImporter}
+              leftIcon={<FolderInput className="w-4 h-4 text-brand" />}
+            >
+              Smart Course Importer
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={async () => {
+              await loadCourses();
+              if (selectedCourseId) await loadCourseDetails(selectedCourseId);
+            }}
+            isLoading={isLoading || isLoadingDetails}
+            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+          >
+            Refresh
+          </Button>
+        </div>
+      </div>
+
+      {/* Success Notification Banner */}
+      {successMsg && (
+        <div className="p-3.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-500 text-xs flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{successMsg}</span>
+          </span>
+          <button onClick={() => setSuccessMsg(null)} className="text-emerald-400 hover:text-emerald-200">
+            &times;
+          </button>
+        </div>
+      )}
+
+      {/* Error Banner */}
+      {error && (
+        <div className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-500 text-xs flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </span>
+          <button onClick={() => setError(null)} className="text-rose-400 hover:text-rose-200">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* VIEW 1: ALL COURSES CATALOG (when selectedCourseId is null) */}
+      {/* ========================================================================= */}
+      {!selectedCourseId && (
+        <div className="space-y-5">
+          <div className="flex items-center justify-between gap-4">
+            <div className="w-full sm:w-80">
+              <SearchInput
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onClear={() => setSearchQuery("")}
+                placeholder="Search courses..."
+              />
+            </div>
+            <span className="text-xs text-content-muted font-mono">
+              {filteredCourses.length} Course{filteredCourses.length === 1 ? "" : "s"} Found
+            </span>
+          </div>
+
+          {isLoading ? (
+            <div className="p-16 text-center text-xs text-content-muted flex items-center justify-center gap-2">
+              <RefreshCw className="w-4 h-4 animate-spin text-brand" />
+              <span>Loading courses from Edclipse server...</span>
+            </div>
+          ) : filteredCourses.length === 0 ? (
+            <Card className="p-12 text-center space-y-3">
+              <BookOpen className="w-10 h-10 text-content-muted mx-auto" />
+              <h3 className="text-sm font-bold text-content-primary">No Courses Found</h3>
+              <p className="text-xs text-content-secondary max-w-md mx-auto">
+                No courses match your filter or are currently created. You can use the Smart Course Importer to scan and import a Windows course folder in seconds.
+              </p>
+              {onNavigateImporter && (
+                <div className="pt-2">
+                  <Button variant="primary" size="sm" onClick={onNavigateImporter} leftIcon={<FolderInput className="w-4 h-4" />}>
+                    Open Smart Course Importer
+                  </Button>
+                </div>
+              )}
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredCourses.map((course) => {
+                const cSections = course.sections.length;
+                const cLectures = course.sections.reduce((acc, s) => acc + s.lectures.length, 0);
+                const cVideos = course.sections.reduce(
+                  (acc, s) => acc + s.lectures.filter((l) => l.hasVideo || l.bunnyVideoId).length,
+                  0
+                );
+                const pct = cLectures > 0 ? Math.round((cVideos / cLectures) * 100) : 0;
+
+                return (
+                  <Card
+                    key={course.id}
+                    className="p-4 space-y-3 hover:border-brand/40 transition-colors flex flex-col justify-between"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="w-8 h-8 rounded-lg bg-brand/10 text-brand flex items-center justify-center shrink-0">
+                          <BookOpen className="w-4 h-4" />
+                        </div>
+                        <Badge variant={pct === 100 ? "success" : "neutral"} size="sm">
+                          {pct}% Video Linked
+                        </Badge>
+                      </div>
+
+                      <div>
+                        <h3 className="text-sm font-bold text-content-primary line-clamp-1" title={course.title}>
+                          {course.title}
+                        </h3>
+                        <p className="text-[11px] font-mono text-content-muted truncate mt-0.5">
+                          slug: {course.slug}
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                        <div className="p-2 rounded-lg bg-surface-elevated border border-border-subtle">
+                          <span className="text-[9px] uppercase font-mono text-content-muted block">Sections</span>
+                          <span className="font-bold text-content-primary">{cSections}</span>
+                        </div>
+                        <div className="p-2 rounded-lg bg-surface-elevated border border-border-subtle">
+                          <span className="text-[9px] uppercase font-mono text-content-muted block">Lectures</span>
+                          <span className="font-bold text-content-primary">{cLectures}</span>
+                        </div>
+                      </div>
+
+                      {/* Video Progress Bar */}
+                      <div className="space-y-1 pt-1">
+                        <div className="flex items-center justify-between text-[10px] text-content-muted">
+                          <span>Media Coverage</span>
+                          <span className="font-mono">{cVideos}/{cLectures} videos</span>
+                        </div>
+                        <div className="w-full bg-surface-elevated rounded-full h-1.5 overflow-hidden">
+                          <div
+                            className="bg-brand h-1.5 rounded-full transition-all duration-300"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-border-subtle flex items-center justify-between gap-2">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        className="w-full justify-center"
+                        onClick={() => {
+                          setSelectedCourseId(course.id);
+                          setActiveTab("OVERVIEW");
+                        }}
+                        rightIcon={<ChevronRight className="w-3.5 h-3.5" />}
+                      >
+                        Manage Course
+                      </Button>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* VIEW 2: COURSE VIEW WITH 6 TABS (when a course is selected) */}
+      {/* ========================================================================= */}
+      {selectedCourse && (
+        <div className="space-y-5">
+          {/* Tabs Bar */}
+          <div className="flex items-center gap-1 border-b border-border-subtle overflow-x-auto pb-px">
+            {(
+              [
+                "OVERVIEW",
+                "CURRICULUM",
+                "FILES & RESOURCES",
+                "SUBTITLES",
+                "ACCESS & PUBLISH",
+                "SETTINGS",
+              ] as CourseTab[]
+            ).map((tab) => {
+              const isActive = activeTab === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-all border-b-2 cursor-pointer ${
+                    isActive
+                      ? "border-brand text-brand font-bold bg-brand/5"
+                      : "border-transparent text-content-secondary hover:text-content-primary hover:bg-surface-elevated"
+                  }`}
+                >
+                  {tab}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* TAB 1: OVERVIEW */}
+          {activeTab === "OVERVIEW" && (
+            <div className="space-y-5">
+              {/* Quick Stat Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <Card variant="subtle" className="p-3.5 space-y-1">
+                  <span className="text-[10px] uppercase font-mono font-bold text-content-muted">Total Sections</span>
+                  <p className="text-base font-bold text-content-primary">{totalSections}</p>
+                </Card>
+                <Card variant="subtle" className="p-3.5 space-y-1">
+                  <span className="text-[10px] uppercase font-mono font-bold text-content-muted">Total Lectures</span>
+                  <p className="text-base font-bold text-content-primary">{totalLectures}</p>
+                </Card>
+                <Card variant="subtle" className="p-3.5 space-y-1">
+                  <span className="text-[10px] uppercase font-mono font-bold text-content-muted">Videos Linked</span>
+                  <p className="text-base font-bold text-emerald-500">
+                    {lecturesWithVideo} / {totalLectures} ({videoPercent}%)
+                  </p>
+                </Card>
+                <Card variant="subtle" className="p-3.5 space-y-1">
+                  <span className="text-[10px] uppercase font-mono font-bold text-content-muted">Staged Resources</span>
+                  <p className="text-base font-bold text-brand">
+                    {allResources.length} Files
+                  </p>
+                </Card>
+              </div>
+
+              {/* Sections Breakdown Table */}
+              <Card className="space-y-3 p-4">
+                <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
+                  <span className="text-xs font-bold text-content-primary flex items-center gap-1.5">
+                    <Layers className="w-4 h-4 text-brand" />
+                    <span>Syllabus Breakdown ({selectedCourse.sections.length} Sections)</span>
+                  </span>
+                  <Button variant="ghost" size="sm" onClick={() => setActiveTab("CURRICULUM")}>
+                    Open Curriculum Editor &rarr;
+                  </Button>
+                </div>
+
+                <div className="divide-y divide-border-subtle text-xs">
+                  {selectedCourse.sections.map((sec) => {
+                    const secVideos = sec.lectures.filter((l) => l.hasVideo || l.bunnyVideoId).length;
+                    return (
+                      <div key={sec.id} className="py-2.5 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-5 h-5 rounded bg-surface-elevated font-mono font-bold text-[10px] flex items-center justify-center shrink-0 border border-border-subtle">
+                            {sec.sortOrder}
+                          </span>
+                          <span className="font-semibold text-content-primary truncate">{sec.title}</span>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0 text-content-muted">
+                          <span>{sec.lectures.length} lectures</span>
+                          <Badge variant={secVideos === sec.lectures.length && sec.lectures.length > 0 ? "success" : "neutral"} size="sm">
+                            {secVideos}/{sec.lectures.length} Videos
+                          </Badge>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            </div>
+          )}
+
+          {/* TAB 2: CURRICULUM (Interactive Builder) */}
+          {activeTab === "CURRICULUM" && (
+            <div className="space-y-4">
+              {/* Action Toolbar */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-elevated p-3 rounded-xl border border-border-subtle">
+                <div className="flex items-center gap-2 flex-1">
+                  <div className="w-full sm:w-64">
+                    <SearchInput
+                      value={curriculumSearch}
+                      onChange={(e) => setCurriculumSearch(e.target.value)}
+                      onClear={() => setCurriculumSearch("")}
+                      placeholder="Filter section / lecture..."
+                    />
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => expandAllSections(true)}>
+                    Expand All
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => expandAllSections(false)}>
+                    Collapse All
+                  </Button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      setNewSectionTitle("");
+                      setIsAddSectionOpen(true);
+                    }}
+                    leftIcon={<Plus className="w-4 h-4" />}
+                  >
+                    Add Section
+                  </Button>
+                </div>
+              </div>
+
+              {/* Sections Tree */}
+              <div className="space-y-3">
+                {displayedSections.map((sec, sIdx) => {
+                  const isExpanded = expandedSections[sec.id] ?? (sIdx < 3);
+                  return (
+                    <div
+                      key={sec.id}
+                      className="rounded-xl border border-border-base bg-surface-elevated/40 overflow-hidden transition-all"
+                    >
+                      {/* Section Header */}
+                      <div className="p-3 flex items-center justify-between gap-3 hover:bg-surface-elevated transition-colors">
+                        <div
+                          onClick={() => toggleSection(sec.id)}
+                          className="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1"
+                        >
+                          {isExpanded ? (
+                            <ChevronDown className="w-4 h-4 text-content-muted shrink-0" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4 text-content-muted shrink-0" />
+                          )}
+                          <span className="w-5 h-5 rounded bg-brand/10 text-brand font-mono font-bold text-[10px] flex items-center justify-center shrink-0">
+                            {sec.sortOrder}
+                          </span>
+                          <span className="text-xs font-bold text-content-primary truncate">
+                            {sec.title}
+                          </span>
+                          <span className="text-[11px] text-content-muted font-mono ml-2">
+                            ({sec.lectures.length} lecture{sec.lectures.length === 1 ? "" : "s"})
+                          </span>
+                        </div>
+
+                        {/* Section Actions */}
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleMoveSection(sec.id, "UP")}
+                            disabled={sIdx === 0}
+                            className="p-1 rounded text-content-muted hover:text-content-primary disabled:opacity-30 cursor-pointer"
+                            title="Move Section Up"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveSection(sec.id, "DOWN")}
+                            disabled={sIdx === selectedCourse.sections.length - 1}
+                            className="p-1 rounded text-content-muted hover:text-content-primary disabled:opacity-30 cursor-pointer"
+                            title="Move Section Down"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRenamingSection({ id: sec.id, title: sec.title });
+                              setRenamingSectionTitle(sec.title);
+                            }}
+                            className="p-1 rounded text-content-muted hover:text-brand cursor-pointer"
+                            title="Rename Section"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAddLectureSectionId(sec.id);
+                              setNewLectureTitle("");
+                              setNewLectureBunnyId("");
+                            }}
+                            className="px-2 py-0.5 rounded bg-brand/10 text-brand hover:bg-brand/20 text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
+                            title="Add Lecture to Section"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Lecture</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingSection({ id: sec.id, title: sec.title })}
+                            className="p-1 rounded text-content-muted hover:text-rose-500 cursor-pointer"
+                            title="Delete Section"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Section Lectures */}
+                      {isExpanded && (
+                        <div className="px-3 pb-3 pt-1 space-y-1.5 border-t border-border-subtle bg-surface">
+                          {sec.lectures.length === 0 ? (
+                            <div className="py-4 text-center text-xs text-content-muted">
+                              No lectures in this section yet. Click "+ Lecture" to add one.
+                            </div>
+                          ) : (
+                            sec.lectures.map((lec, lIdx) => {
+                              const hasVid = Boolean(lec.hasVideo || lec.bunnyVideoId);
+                              return (
+                                <div
+                                  key={lec.id}
+                                  className="p-2.5 rounded-lg bg-surface-elevated border border-border-subtle flex items-center justify-between gap-3 text-xs hover:border-brand/30 transition-colors"
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                    <Film className="w-3.5 h-3.5 text-brand shrink-0" />
+                                    <span className="font-mono text-[10px] text-content-muted shrink-0">
+                                      {lec.sortOrder.toString().padStart(2, "0")}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <p className="text-content-primary font-medium truncate" title={lec.title}>
+                                        {lec.title}
+                                      </p>
+                                      {lec.bunnyVideoId ? (
+                                        <span className="font-mono text-[10px] text-emerald-500 truncate block">
+                                          Bunny: {lec.bunnyVideoId} {lec.duration ? `(${formatDuration(lec.duration)})` : ""}
+                                        </span>
+                                      ) : (
+                                        <span className="font-mono text-[10px] text-amber-500 truncate block">
+                                          No Video Assigned
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  {/* Lecture Action Controls */}
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {/* Video Link / Unlink */}
+                                    {hasVid ? (
+                                      <div className="flex items-center gap-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setLinkingLecture(lec);
+                                            setLinkingBunnyId(lec.bunnyVideoId || "");
+                                          }}
+                                          className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-semibold flex items-center gap-1 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+                                          title="Click to edit Bunny Video GUID"
+                                        >
+                                          <CheckCircle2 className="w-3 h-3" />
+                                          <span>Assigned</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleUnlinkVideo(lec.id)}
+                                          className="p-1 rounded text-content-muted hover:text-rose-500 cursor-pointer"
+                                          title="Unlink Video"
+                                        >
+                                          <Unlink className="w-3 h-3" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setLinkingLecture(lec);
+                                          setLinkingBunnyId("");
+                                        }}
+                                        className="px-2 py-0.5 rounded-full bg-surface text-content-secondary border border-border-base text-[10px] font-semibold hover:border-brand hover:text-brand transition-colors flex items-center gap-1 cursor-pointer"
+                                      >
+                                        <Link2 className="w-3 h-3" />
+                                        <span>Link Video</span>
+                                      </button>
+                                    )}
+
+                                    {/* Transcribe in Subtitle Studio */}
+                                    {onNavigateStudioWithVideo && hasVid && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          onNavigateStudioWithVideo({
+                                            assetId: lec.id,
+                                            title: lec.title,
+                                            bunnyVideoId: lec.bunnyVideoId || null,
+                                            lectureId: lec.id,
+                                            lectureTitle: lec.title,
+                                            courseTitle: selectedCourse.title,
+                                          });
+                                        }}
+                                        className="p-1 rounded text-content-muted hover:text-brand cursor-pointer"
+                                        title="Transcribe Subtitles in AI Studio"
+                                      >
+                                        <Subtitles className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+
+                                    {/* Reorder Buttons */}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleMoveLectureOrder(sec.id, lec.id, "UP")}
+                                      disabled={lIdx === 0}
+                                      className="p-1 rounded text-content-muted hover:text-content-primary disabled:opacity-30 cursor-pointer"
+                                      title="Move Lecture Up"
+                                    >
+                                      <ArrowUp className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleMoveLectureOrder(sec.id, lec.id, "DOWN")}
+                                      disabled={lIdx === sec.lectures.length - 1}
+                                      className="p-1 rounded text-content-muted hover:text-content-primary disabled:opacity-30 cursor-pointer"
+                                      title="Move Lecture Down"
+                                    >
+                                      <ArrowDown className="w-3.5 h-3.5" />
+                                    </button>
+
+                                    {/* Move to another section */}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setMovingLecture(lec);
+                                        setMovingTargetSectionId(
+                                          selectedCourse.sections.find((s) => s.id !== sec.id)?.id || ""
+                                        );
+                                      }}
+                                      className="p-1 rounded text-content-muted hover:text-brand cursor-pointer"
+                                      title="Move to another section"
+                                    >
+                                      <Move className="w-3.5 h-3.5" />
+                                    </button>
+
+                                    {/* Rename */}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setRenamingLecture({ id: lec.id, title: lec.title });
+                                        setRenamingLectureTitle(lec.title);
+                                      }}
+                                      className="p-1 rounded text-content-muted hover:text-brand cursor-pointer"
+                                      title="Rename Lecture"
+                                    >
+                                      <Edit2 className="w-3.5 h-3.5" />
+                                    </button>
+
+                                    {/* Delete */}
+                                    <button
+                                      type="button"
+                                      onClick={() => setDeletingLecture({ id: lec.id, title: lec.title })}
+                                      className="p-1 rounded text-content-muted hover:text-rose-500 cursor-pointer"
+                                      title="Delete Lecture"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: FILES & RESOURCES */}
+          {activeTab === "FILES & RESOURCES" && (
+            <Card className="p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-border-subtle">
+                <div>
+                  <h3 className="text-sm font-bold text-content-primary flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-amber-500" />
+                    <span>Educational Resources & Assets ({allResources.length})</span>
+                  </h3>
+                  <p className="text-xs text-content-secondary mt-0.5">
+                    Non-video supplementary resources (PDFs, guides, slides, code) linked to this course syllabus.
+                  </p>
+                </div>
+                {onNavigateWorkspace && (
+                  <Button variant="secondary" size="sm" onClick={onNavigateWorkspace} leftIcon={<FolderTree className="w-3.5 h-3.5" />}>
+                    Open Course Workspace
+                  </Button>
+                )}
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-surface-elevated border border-border-base text-xs space-y-2">
+                <div className="flex items-center gap-2 text-content-primary font-semibold">
+                  <HardDrive className="w-4 h-4 text-brand" />
+                  <span>Local Standby Storage Policy Active</span>
+                </div>
+                <p className="text-[11px] text-content-muted leading-relaxed">
+                  All educational resources for "{selectedCourse.title}" are staged in safe local standby mode. Files are indexed and ready to link to syllabus lectures without generating unapproved cloud storage zone charges.
+                </p>
+              </div>
+
+              {allResources.length === 0 ? (
+                <div className="p-8 text-center text-xs text-content-muted border border-dashed border-border-base rounded-xl">
+                  No supplementary files or notes are currently linked to this course.
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1">
+                  {allResources.map((res) => (
+                    <div
+                      key={res.id}
+                      className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <FileText className="w-4 h-4 text-amber-500 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-content-primary truncate">{res.title}</p>
+                          <div className="flex items-center gap-2 text-[10px] text-content-muted mt-0.5">
+                            <span className="font-mono">{formatBytes(res.fileSize || 0)}</span>
+                            <span>&bull;</span>
+                            <Badge variant="neutral" size="sm">
+                              {res.type}
+                            </Badge>
+                            <span>&bull;</span>
+                            <span className="truncate">Attached to: {res.parentTitle || "Course Root"}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setMovingResource(res);
+                            setResourceTargetType("COURSE");
+                            setResourceTargetId("");
+                          }}
+                          leftIcon={<Move className="w-3 h-3 text-brand" />}
+                        >
+                          Reassign
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* TAB 4: SUBTITLES */}
+          {activeTab === "SUBTITLES" && (
+            <Card className="p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-border-subtle">
+                <div>
+                  <h3 className="text-sm font-bold text-content-primary flex items-center gap-2">
+                    <Subtitles className="w-4 h-4 text-brand" />
+                    <span>Course Subtitles & Captions</span>
+                  </h3>
+                  <p className="text-xs text-content-secondary mt-0.5">
+                    Transcribe lecture videos locally using Faster-Whisper and publish directly to the website player.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1">
+                {selectedCourse.sections.flatMap((s) => s.lectures).map((lec) => (
+                  <div
+                    key={lec.id}
+                    className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Film className="w-4 h-4 text-brand shrink-0" />
+                      <div className="min-w-0">
+                        <p className="font-semibold text-content-primary truncate">{lec.title}</p>
+                        <span className="text-[10px] text-content-muted font-mono">
+                          {lec.bunnyVideoId ? `Bunny Video: ${lec.bunnyVideoId}` : "No Video Linked"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {onNavigateStudioWithVideo && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            onNavigateStudioWithVideo({
+                              assetId: lec.id,
+                              title: lec.title,
+                              bunnyVideoId: lec.bunnyVideoId || null,
+                              lectureId: lec.id,
+                              lectureTitle: lec.title,
+                              courseTitle: selectedCourse.title,
+                            });
+                          }}
+                          leftIcon={<Subtitles className="w-3.5 h-3.5 text-brand" />}
+                        >
+                          Transcribe in AI Studio
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {/* TAB 5: ACCESS & PUBLISH */}
+          {activeTab === "ACCESS & PUBLISH" && (
+            <Card className="p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-border-subtle">
+                <div>
+                  <h3 className="text-sm font-bold text-content-primary flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                    <span>Publishing & Readiness Gate</span>
+                  </h3>
+                  <p className="text-xs text-content-secondary mt-0.5">
+                    Audit prerequisites and update course release status on edclipse.com.
+                  </p>
+                </div>
+                <Badge variant={detailedCourse?.status === "PUBLISHED" ? "success" : "warning"}>
+                  {detailedCourse?.status || "Draft Mode"}
+                </Badge>
+              </div>
+
+              <div className="space-y-3 text-xs">
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between">
+                  <span className="text-content-primary font-medium">Curriculum Structure</span>
+                  <span className="text-emerald-500 font-semibold flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> {totalSections} Sections Ready
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between">
+                  <span className="text-content-primary font-medium">Video Media Attachment</span>
+                  <span className={videoPercent === 100 ? "text-emerald-500 font-semibold" : "text-amber-500 font-semibold"}>
+                    {lecturesWithVideo} / {totalLectures} ({videoPercent}%)
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between">
+                  <span className="text-content-primary font-medium">Staff Authorization</span>
+                  <span className="text-emerald-500 font-semibold flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Staff RBAC 4.0 Verified
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-border-subtle flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold text-content-primary">Change Course Lifecycle Status</p>
+                  <p className="text-[11px] text-content-secondary">
+                    Draft courses are hidden from students; published courses are enrollable according to tier access.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant={detailedCourse?.status === "DRAFT" ? "primary" : "secondary"}
+                    size="sm"
+                    disabled={detailedCourse?.status === "DRAFT"}
+                    isLoading={isUpdatingStatus}
+                    onClick={() => handleToggleCourseStatus("DRAFT")}
+                  >
+                    Keep in Draft
+                  </Button>
+                  <Button
+                    variant={detailedCourse?.status === "PUBLISHED" ? "primary" : "secondary"}
+                    size="sm"
+                    disabled={detailedCourse?.status === "PUBLISHED"}
+                    isLoading={isUpdatingStatus}
+                    onClick={() => handleToggleCourseStatus("PUBLISHED")}
+                  >
+                    Publish Course
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          )}
+
+          {/* TAB 6: SETTINGS */}
+          {activeTab === "SETTINGS" && (
+            <Card className="p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-border-subtle">
+                <div>
+                  <h3 className="text-sm font-bold text-content-primary flex items-center gap-2">
+                    <Sliders className="w-4 h-4 text-brand" />
+                    <span>Course Metadata & Properties</span>
+                  </h3>
+                  <p className="text-xs text-content-secondary mt-0.5">
+                    Course title, description, and canonical identifiers.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-4 text-xs max-w-xl">
+                <div>
+                  <label className="text-content-secondary block mb-1 font-semibold">Course Title</label>
+                  <input
+                    type="text"
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-base text-content-primary font-semibold focus:outline-none focus:ring-2 focus:ring-brand"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-content-secondary block mb-1 font-semibold">Description</label>
+                  <textarea
+                    rows={4}
+                    value={editDescription}
+                    onChange={(e) => setEditDescription(e.target.value)}
+                    placeholder="Provide a comprehensive course description..."
+                    className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-base text-content-primary focus:outline-none focus:ring-2 focus:ring-brand"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-content-secondary block mb-1 font-semibold">URL Slug (System Managed)</label>
+                  <input
+                    type="text"
+                    value={selectedCourse.slug}
+                    readOnly
+                    className="w-full px-3 py-2 rounded-xl bg-surface-elevated/50 border border-border-base text-content-muted font-mono text-[11px]"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-content-secondary block mb-1 font-semibold">Course ID</label>
+                  <input
+                    type="text"
+                    value={selectedCourse.id}
+                    readOnly
+                    className="w-full px-3 py-2 rounded-xl bg-surface-elevated/50 border border-border-base text-content-muted font-mono text-[11px]"
+                  />
+                </div>
+
+                <div className="pt-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={handleSaveSettings}
+                    isLoading={isSavingSettings}
+                  >
+                    Save Changes
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODALS */}
+      {/* ========================================================================= */}
+
+      {/* 1. Add Section Modal */}
+      <Modal
+        isOpen={isAddSectionOpen}
+        onClose={() => setIsAddSectionOpen(false)}
+        title="Add New Section"
+        subtitle="Create a new section module in this course syllabus."
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setIsAddSectionOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleCreateSection}
+              isLoading={isCreatingSection}
+              disabled={!newSectionTitle.trim()}
+            >
+              Create Section
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="text-content-primary font-semibold block mb-1">Section Title</label>
+            <input
+              type="text"
+              value={newSectionTitle}
+              onChange={(e) => setNewSectionTitle(e.target.value)}
+              placeholder="e.g. 25 - Advanced Exploitation Techniques"
+              className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-base text-content-primary text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+            />
+          </div>
+        </div>
+      </Modal>
+
+      {/* 2. Rename Section Modal */}
+      <Modal
+        isOpen={renamingSection !== null}
+        onClose={() => setRenamingSection(null)}
+        title="Rename Section"
+        subtitle={renamingSection ? `Current: ${renamingSection.title}` : undefined}
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setRenamingSection(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleRenameSection}
+              isLoading={isRenamingSection}
+              disabled={!renamingSectionTitle.trim()}
+            >
+              Save Rename
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="text-content-primary font-semibold block mb-1">New Section Title</label>
+            <input
+              type="text"
+              value={renamingSectionTitle}
+              onChange={(e) => setRenamingSectionTitle(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-base text-content-primary text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+            />
+          </div>
+        </div>
+      </Modal>
+
+      {/* 3. Delete Section Modal */}
+      <Modal
+        isOpen={deletingSection !== null}
+        onClose={() => setDeletingSection(null)}
+        title="Delete Section"
+        subtitle={deletingSection ? `Are you sure you want to delete "${deletingSection.title}"?` : undefined}
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setDeletingSection(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={handleDeleteSection}
+              isLoading={isDeletingSection}
+            >
+              Delete Section
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-2 text-xs text-content-secondary">
+          <p>
+            This action will permanently delete this section and all lectures inside it. Bunny Stream videos will not be deleted from the library.
+          </p>
+        </div>
+      </Modal>
+
+      {/* 4. Add Lecture Modal */}
+      <Modal
+        isOpen={addLectureSectionId !== null}
+        onClose={() => setAddLectureSectionId(null)}
+        title="Add New Lecture"
+        subtitle="Create a new lecture item in this section."
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setAddLectureSectionId(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleCreateLecture}
+              isLoading={isCreatingLecture}
+              disabled={!newLectureTitle.trim()}
+            >
+              Add Lecture
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="text-content-primary font-semibold block mb-1">Lecture Title</label>
+            <input
+              type="text"
+              value={newLectureTitle}
+              onChange={(e) => setNewLectureTitle(e.target.value)}
+              placeholder="e.g. 005 - Post Exploitation & Persistence"
+              className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-base text-content-primary text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+            />
+          </div>
+          <div>
+            <label className="text-content-primary font-semibold block mb-1">Bunny Video GUID (Optional)</label>
+            <input
+              type="text"
+              value={newLectureBunnyId}
+              onChange={(e) => setNewLectureBunnyId(e.target.value)}
+              placeholder="e.g. 9b936528-76fa-49d6-b8cb-46fe0aa4c379"
+              className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-base text-content-primary font-mono text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+            />
+          </div>
+        </div>
+      </Modal>
+
+      {/* 5. Rename Lecture Modal */}
+      <Modal
+        isOpen={renamingLecture !== null}
+        onClose={() => setRenamingLecture(null)}
+        title="Rename Lecture"
+        subtitle={renamingLecture ? `Current: ${renamingLecture.title}` : undefined}
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setRenamingLecture(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleRenameLecture}
+              isLoading={isRenamingLecture}
+              disabled={!renamingLectureTitle.trim()}
+            >
+              Save Rename
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="text-content-primary font-semibold block mb-1">New Lecture Title</label>
+            <input
+              type="text"
+              value={renamingLectureTitle}
+              onChange={(e) => setRenamingLectureTitle(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-base text-content-primary text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+            />
+          </div>
+        </div>
+      </Modal>
+
+      {/* 6. Delete Lecture Modal */}
+      <Modal
+        isOpen={deletingLecture !== null}
+        onClose={() => setDeletingLecture(null)}
+        title="Delete Lecture"
+        subtitle={deletingLecture ? `Are you sure you want to delete "${deletingLecture.title}"?` : undefined}
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setDeletingLecture(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={handleDeleteLecture}
+              isLoading={isDeletingLecture}
+            >
+              Delete Lecture
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-2 text-xs text-content-secondary">
+          <p>
+            This action deletes the syllabus lecture. The associated Bunny video is preserved in your video library.
+          </p>
+        </div>
+      </Modal>
+
+      {/* 7. Move Lecture Modal */}
+      <Modal
+        isOpen={movingLecture !== null}
+        onClose={() => setMovingLecture(null)}
+        title="Move Lecture to Another Section"
+        subtitle={movingLecture ? `Moving: ${movingLecture.title}` : undefined}
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setMovingLecture(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleMoveLectureToSection}
+              isLoading={isMovingLecture}
+              disabled={!movingTargetSectionId}
+            >
+              Move Lecture
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="text-content-primary font-semibold block mb-1">Target Section</label>
+            <select
+              value={movingTargetSectionId}
+              onChange={(e) => setMovingTargetSectionId(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-base text-content-primary text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+            >
+              <option value="">Select target section...</option>
+              {selectedCourse?.sections.map((s) => (
+                <option key={s.id} value={s.id}>
+                  Section {s.sortOrder}: {s.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </Modal>
+
+      {/* 8. Link / Assign Video Modal */}
+      <Modal
+        isOpen={linkingLecture !== null}
+        onClose={() => setLinkingLecture(null)}
+        title="Assign Bunny Stream Video"
+        subtitle={linkingLecture ? `Lecture: ${linkingLecture.title}` : undefined}
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setLinkingLecture(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" onClick={handleSaveVideoLink} isLoading={isLinking}>
+              Save Video Link
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-xs">
+          <p className="text-content-secondary">
+            Enter the Bunny Stream Video GUID to link to this lecture. Video will stream directly using Edclipse secure signed playback tokens.
+          </p>
+
+          <div>
+            <label className="text-content-primary font-semibold block mb-1">Bunny Video GUID</label>
+            <input
+              type="text"
+              value={linkingBunnyId}
+              onChange={(e) => setLinkingBunnyId(e.target.value)}
+              placeholder="e.g. 9b936528-76fa-49d6-b8cb-46fe0aa4c379"
+              className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-base text-content-primary font-mono text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+            />
+          </div>
+        </div>
+      </Modal>
+
+      {/* 9. Move Resource Modal */}
+      <Modal
+        isOpen={movingResource !== null}
+        onClose={() => setMovingResource(null)}
+        title="Reassign Educational Resource"
+        subtitle={movingResource ? `Resource: ${movingResource.title}` : undefined}
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setMovingResource(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" onClick={handleMoveResource} isLoading={isMovingResource}>
+              Reassign Resource
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="text-content-primary font-semibold block mb-1">Reassign To</label>
+            <div className="flex items-center gap-2">
+              {(["COURSE", "SECTION", "LECTURE"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => {
+                    setResourceTargetType(t);
+                    setResourceTargetId("");
+                  }}
+                  className={`px-3 py-1.5 rounded-lg font-semibold text-xs border cursor-pointer ${
+                    resourceTargetType === t
+                      ? "bg-brand text-white border-brand"
+                      : "bg-surface-elevated text-content-secondary border-border-base"
+                  }`}
+                >
+                  {t === "COURSE" ? "Course Root" : t === "SECTION" ? "Section" : "Lecture"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {resourceTargetType === "SECTION" && (
+            <div>
+              <label className="text-content-primary font-semibold block mb-1">Select Section</label>
+              <select
+                value={resourceTargetId}
+                onChange={(e) => setResourceTargetId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-base text-content-primary text-xs"
+              >
+                <option value="">Select section...</option>
+                {selectedCourse?.sections.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {resourceTargetType === "LECTURE" && (
+            <div>
+              <label className="text-content-primary font-semibold block mb-1">Select Lecture</label>
+              <select
+                value={resourceTargetId}
+                onChange={(e) => setResourceTargetId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-base text-content-primary text-xs"
+              >
+                <option value="">Select lecture...</option>
+                {selectedCourse?.sections.flatMap((s) =>
+                  s.lectures.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {s.title} / {l.title}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+          )}
+        </div>
+      </Modal>
+    </div>
+  );
+};

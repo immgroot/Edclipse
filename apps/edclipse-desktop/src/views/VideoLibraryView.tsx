@@ -62,15 +62,56 @@ export const VideoLibraryView: React.FC<VideoLibraryViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | "READY" | "PROCESSING" | "UPLOADING" | "FAILED" | "ASSIGNED" | "UNASSIGNED"
   >("ALL");
-  const [orderBy, setOrderBy] = useState<string>("dateUploaded");
+  const [orderBy, setOrderByState] = useState<string>(() => {
+    try {
+      return localStorage.getItem("edclipse_media_orderBy") || "dateUploaded";
+    } catch {
+      return "dateUploaded";
+    }
+  });
+
+  const setOrderBy = (order: string) => {
+    setOrderByState(order);
+    try {
+      localStorage.setItem("edclipse_media_orderBy", order);
+    } catch {}
+  };
+
   const [page, setPage] = useState<number>(1);
-  const [itemsPerPage, setItemsPerPage] = useState<number>(20);
-  const [viewMode, setViewMode] = useState<"grid" | "table">(() => {
+
+  const [itemsPerPage, setItemsPerPageState] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem("edclipse_media_pageSize");
+      return saved ? parseInt(saved, 10) : 20;
+    } catch {
+      return 20;
+    }
+  });
+
+  const setItemsPerPage = (size: number) => {
+    setItemsPerPageState(size);
+    try {
+      localStorage.setItem("edclipse_media_pageSize", String(size));
+    } catch {}
+  };
+
+  const [viewMode, setViewModeState] = useState<"grid" | "table">(() => {
     if (typeof window !== "undefined" && window.location.hash.includes("view_table")) {
       return "table";
     }
-    return "grid";
+    try {
+      return (localStorage.getItem("edclipse_media_viewMode") as "grid" | "table") || "grid";
+    } catch {
+      return "grid";
+    }
   });
+
+  const setViewMode = (mode: "grid" | "table") => {
+    setViewModeState(mode);
+    try {
+      localStorage.setItem("edclipse_media_viewMode", mode);
+    } catch {}
+  };
 
   // Data & Lifecycle State
   const [videos, setVideos] = useState<DesktopVideoItem[]>([]);

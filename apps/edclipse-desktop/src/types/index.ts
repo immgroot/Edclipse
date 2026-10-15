@@ -113,6 +113,7 @@ export type ActiveView =
   | "videos"
   | "workspace"
   | "curriculum"
+  | "importer"
   | "students"
   | "payments"
   | "auth"
@@ -436,6 +437,7 @@ export interface CurriculumLectureItem {
   sortOrder: number;
   bunnyVideoId?: string | null;
   hasVideo: boolean;
+  duration?: number;
   associationsCount: number;
 }
 
@@ -462,6 +464,68 @@ export interface WorkspaceVideoContext {
   lectureId?: string | null;
   lectureTitle?: string | null;
   courseTitle?: string | null;
+}
+
+export interface ScannedResourceItem {
+  name: string;
+  relative_path: string;
+  absolute_path: string;
+  file_size_bytes: number;
+  extension: string;
+  resource_type: "PDF" | "NOTE" | "DOCUMENT" | "ARCHIVE" | "IMAGE" | "SUBTITLE" | "OTHER";
+}
+
+export interface ScannedLectureItem {
+  name: string;
+  clean_title: string;
+  lecture_index: number;
+  relative_path: string;
+  absolute_path: string;
+  file_size_bytes: number;
+  duration_seconds?: number | null;
+  extension: string;
+  resources: ScannedResourceItem[];
+  // Upload & matching state
+  status?: "pending" | "matched" | "uploading" | "completed" | "error" | "skipped";
+  matchedBunnyVideoId?: string | null;
+  matchClassification?: "VERIFIED" | "PROBABLE" | "CONFLICT" | "UNMATCHED";
+  matchReason?: string;
+  matchedBunnyTitle?: string;
+  matchedBunnyDuration?: number;
+  uploadProgress?: number;
+  error?: string | null;
+}
+
+export interface ScannedSectionItem {
+  name: string;
+  clean_title: string;
+  section_index: number;
+  relative_path: string;
+  absolute_path: string;
+  lectures: ScannedLectureItem[];
+  section_resources: ScannedResourceItem[];
+}
+
+export interface ScannedCoursePackage {
+  root_path: string;
+  course_title: string;
+  sections: ScannedSectionItem[];
+  total_sections: number;
+  total_lectures: number;
+  total_resources: number;
+  total_size_bytes: number;
+  total_duration_seconds: number;
+  warnings: string[];
+}
+
+export interface CourseImportJobProgress {
+  stage: "SCANNING" | "DEDUPLICATING" | "UPLOADING_VIDEOS" | "CREATING_CURRICULUM" | "MIRRORING_WORKSPACE" | "COMPLETED" | "ERROR";
+  currentStep: number;
+  totalSteps: number;
+  currentMessage: string;
+  uploadedVideosCount: number;
+  totalVideosCount: number;
+  percent: number;
 }
 
 

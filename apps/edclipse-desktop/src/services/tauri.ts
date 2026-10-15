@@ -11,6 +11,7 @@ import {
   TranscribeRequest,
   TranscribeResult,
   WhisperModelItem,
+  ScannedCoursePackage,
 } from "../types";
 import { LECTURE_SEGMENTS, LECTURE_VTT, LECTURE_SRT } from "./lectureBenchmarkData";
 
@@ -222,10 +223,50 @@ export async function cancelTranscription(jobId: string): Promise<void> {
   }
 }
 
-export async function exportSubtitles(targetPath: string, content: string): Promise<string> {
+export async function pickSaveSubtitleFile(
+  defaultName: string,
+  format: "vtt" | "srt" | "json" = "vtt"
+): Promise<string | null> {
   if (isTauriEnvironment()) {
     const { invoke } = await import("@tauri-apps/api/core");
-    return await invoke<string>("export_subtitles", { targetPath, content });
+    let filter = "WebVTT Subtitles (*.vtt)|*.vtt|All Files (*.*)|*.*";
+    if (format === "srt") {
+      filter = "SubRip Subtitles (*.srt)|*.srt|All Files (*.*)|*.*";
+    } else if (format === "json") {
+      filter = "JSON Course Manifest (*.json)|*.json|All Files (*.*)|*.*";
+    }
+    return await invoke<string | null>("save_file_picker", { defaultName, filter });
+  }
+  return null;
+}
+
+export async function openPathInExplorer(targetPath: string): Promise<boolean> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<boolean>("open_in_file_explorer", { targetPath });
+  }
+  return false;
+}
+
+export async function exportSubtitles(
+  targetPath: string,
+  content: string,
+  format: "vtt" | "srt" | "json" = "vtt"
+): Promise<string> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+
+    // If only filename was passed, prompt user with native Windows Save As dialog
+    let finalPath = targetPath;
+    if (!targetPath.includes("/") && !targetPath.includes("\\")) {
+      const chosen = await pickSaveSubtitleFile(targetPath, format);
+      if (!chosen) {
+        throw new Error("Export cancelled by user.");
+      }
+      finalPath = chosen;
+    }
+
+    return await invoke<string>("export_subtitles", { targetPath: finalPath, content });
   }
 
   // Browser download fallback
@@ -323,4 +364,64 @@ export function formatBytes(bytes: number): string {
   const units = ["B", "KB", "MB", "GB", "TB"];
   const i = Math.floor(Math.log(bytes) / Math.log(1024));
   return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
+}
+
+export async function pickCourseFolder(): Promise<string | null> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<string | null>("pick_course_folder");
+  }
+  // Browser fallback prompt
+  return window.prompt("Enter path to local course directory (e.g. C:\\Courses\\MyCourse):");
+}
+
+export async function scanCourseDirectory(dirPath: string): Promise<ScannedCoursePackage> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<ScannedCoursePackage>("scan_course_directory", { dirPath });
+  }
+
+  // Web dev mode mock
+  return {
+    root_path: dirPath,
+    course_title: "Mock Course (Web Mode)",
+    sections: [
+      {
+        name: "01 - Introduction",
+        clean_title: "Introduction",
+        section_index: 1,
+        relative_path: "01 - Introduction",
+        absolute_path: `${dirPath}\\01 - Introduction`,
+        lectures: [
+          {
+            name: "001 - Welcome & Course Overview.mp4",
+            clean_title: "Welcome & Course Overview",
+            lecture_index: 1,
+            relative_path: "01 - Introduction/001 - Welcome & Course Overview.mp4",
+            absolute_path: `${dirPath}\\01 - Introduction\\001 - Welcome & Course Overview.mp4`,
+            file_size_bytes: 45000000,
+            duration_seconds: 320,
+            extension: "mp4",
+            resources: [],
+          },
+        ],
+        section_resources: [
+          {
+            name: "Course_Syllabus.pdf",
+            relative_path: "01 - Introduction/Course_Syllabus.pdf",
+            absolute_path: `${dirPath}\\01 - Introduction\\Course_Syllabus.pdf`,
+            file_size_bytes: 1200000,
+            extension: "pdf",
+            resource_type: "PDF",
+          },
+        ],
+      },
+    ],
+    total_sections: 1,
+    total_lectures: 1,
+    total_resources: 1,
+    total_size_bytes: 46200000,
+    total_duration_seconds: 320,
+    warnings: [],
+  };
 }

@@ -13,6 +13,8 @@ import { AboutView } from "./views/AboutView";
 import { StaffAuthView } from "./views/StaffAuthView";
 import { VideoLibraryView } from "./views/VideoLibraryView";
 import { CourseWorkspaceView } from "./views/CourseWorkspaceView";
+import { SmartCourseImporterView } from "./views/SmartCourseImporterView";
+import { CurriculumEditorView } from "./views/CurriculumEditorView";
 import { PlaceholderView } from "./components/ui/PlaceholderView";
 import { Modal } from "./components/ui/Modal";
 import { SearchInput } from "./components/ui/SearchInput";
@@ -55,6 +57,7 @@ const VALID_VIEWS: ActiveView[] = [
   "videos",
   "workspace",
   "curriculum",
+  "importer",
   "students",
   "payments",
   "auth",
@@ -139,6 +142,7 @@ export const App: React.FC = () => {
           user: MOCK_STAFF_PROFILE,
           device: MOCK_DEVICE_INFO,
           capabilities: isDenied ? {} : MOCK_STAFF_CAPABILITIES,
+          isSimulated: true,
         });
         setAuthState("AUTHENTICATED");
         return;
@@ -156,9 +160,32 @@ export const App: React.FC = () => {
     }
     initSession();
 
+    const handleHash = () => {
+      const hash = window.location.hash.replace("#", "").split("?")[0] as ActiveView;
+      if (VALID_VIEWS.includes(hash)) {
+        setActiveView(hash);
+      }
+      if (window.location.hash.includes("auto_auth")) {
+        const isDenied = window.location.hash.includes("denied");
+        setSession({
+          accessToken: "mock.jwt.dev_token",
+          refreshToken: "mock.refresh.dev_token",
+          expiresAt: Date.now() + 900000,
+          user: MOCK_STAFF_PROFILE,
+          device: MOCK_DEVICE_INFO,
+          capabilities: isDenied ? {} : MOCK_STAFF_CAPABILITIES,
+          isSimulated: true,
+        });
+        setAuthState("AUTHENTICATED");
+      }
+    };
+    window.addEventListener("hashchange", handleHash);
+
     if (typeof window !== "undefined" && window.location.hash.includes("theme=light")) {
       setSettings((prev) => ({ ...prev, theme: "light" }));
     }
+
+    return () => window.removeEventListener("hashchange", handleHash);
   }, []);
 
   // Listen for environment changes across the entire desktop application
@@ -181,17 +208,23 @@ export const App: React.FC = () => {
   useEffect(() => {
     async function initData() {
       try {
-        const [hw, mdls, hist, sett] = await Promise.all([
+        const [hwRes, mdlsRes, histRes, settRes] = await Promise.allSettled([
           probeHardware(),
           listModels(),
           loadHistory(),
           loadSettings(),
         ]);
-        setHardware(hw);
-        setModels(mdls);
-        setHistory(hist);
-        if (sett) {
-          setSettings(isLightFromHash ? { ...sett, theme: "light" } : sett);
+        if (hwRes.status === "fulfilled" && hwRes.value) {
+          setHardware(hwRes.value);
+        }
+        if (mdlsRes.status === "fulfilled" && mdlsRes.value && mdlsRes.value.length > 0) {
+          setModels(mdlsRes.value);
+        }
+        if (histRes.status === "fulfilled" && histRes.value) {
+          setHistory(histRes.value);
+        }
+        if (settRes.status === "fulfilled" && settRes.value) {
+          setSettings(isLightFromHash ? { ...settRes.value, theme: "light" } : settRes.value);
         }
       } catch (err) {
         console.error("Initialization error:", err);
@@ -422,20 +455,39 @@ export const App: React.FC = () => {
             />
           )}
 
+          {/* Curriculum & Course Manager (Phase D3.5) */}
           {activeView === "curriculum" && (
-            <PlaceholderView
-              title="Curriculum & Lecture Manager"
-              targetPhase="Phase D4"
-              requiredCapability="content.curriculum.view"
-              description="Desktop drag-and-drop course organizer providing high-speed lecture structuring, section reordering, and direct media attachment."
-              features={[
-                "Reorder sections and lectures with zero cloud latency",
-                "Link local or Bunny videos directly into syllabus items",
-                "Bulk import course structures from local filesystem directories",
-                "Real-time synchronization with production PostgreSQL",
-              ]}
-              isAllowed={Boolean(session?.capabilities?.["content.curriculum.view"])}
-              onNavigateHome={() => handleSelectView("overview")}
+            session?.capabilities?.["content.curriculum.view"] === false ? (
+              <PermissionDeniedState
+                requiredCapability="content.curriculum.view"
+                moduleName="Curriculum & Course Manager"
+                onBack={() => handleSelectView("overview")}
+              />
+            ) : (
+              <CurriculumEditorView
+                session={session}
+                onNavigateStudioWithVideo={(ctx) => {
+                  setStudioVideoContext(ctx);
+                  handleSelectView("studio");
+                }}
+                onNavigateWorkspace={() => handleSelectView("workspace")}
+                onNavigateImporter={() => handleSelectView("importer")}
+                onNavigateVideos={() => handleSelectView("videos")}
+              />
+            )
+          )}
+
+          {/* Smart Course Importer (Phase D3.5) */}
+          {activeView === "importer" && (
+            <SmartCourseImporterView
+              session={session}
+              onNavigateWorkspace={() => handleSelectView("workspace")}
+              onNavigateVideos={() => handleSelectView("videos")}
+              onSelectView={handleSelectView}
+              onNavigateStudioWithVideo={(ctx) => {
+                setStudioVideoContext(ctx);
+                handleSelectView("studio");
+              }}
             />
           )}
 

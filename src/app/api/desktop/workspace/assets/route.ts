@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireDesktopStaff } from "@/lib/desktop-auth";
-import { listWorkspaceAssets, getOrCreateAssetAndPlace } from "@/lib/workspace-service";
+import { listWorkspaceAssets, getOrCreateAssetAndPlace, getOrCreateDefaultWorkspace } from "@/lib/workspace-service";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -23,9 +23,10 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const workspaceId = searchParams.get("workspaceId");
+    let workspaceId = searchParams.get("workspaceId");
     if (!workspaceId) {
-      return NextResponse.json({ success: false, error: "workspaceId is required." }, { status: 400 });
+      const defaultWs = await getOrCreateDefaultWorkspace(null);
+      workspaceId = defaultWs.id;
     }
 
     const folderId = searchParams.has("folderId") ? searchParams.get("folderId") : undefined;
@@ -45,7 +46,13 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      ...result,
+      items: result.assets,
+      assets: result.assets,
+      totalItems: result.totalCount,
+      totalCount: result.totalCount,
+      page: result.page,
+      limit: result.limit,
+      totalPages: result.totalPages,
     });
   } catch (error: any) {
     console.error("[Workspace Assets GET Error]:", error);
@@ -65,7 +72,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "TOO_MANY_REQUESTS" }, { status: 429 });
     }
     const body = await req.json();
-    const {
+    let {
       workspaceId,
       folderId,
       title,
@@ -94,11 +101,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
     }
 
-    if (!workspaceId || !title || !type || !providerRef) {
+    if (!title || !type || !providerRef) {
       return NextResponse.json(
-        { success: false, error: "workspaceId, title, type, and providerRef are required." },
+        { success: false, error: "title, type, and providerRef are required." },
         { status: 400 }
       );
+    }
+
+    if (!workspaceId) {
+      const defaultWs = await getOrCreateDefaultWorkspace(null);
+      workspaceId = defaultWs.id;
     }
 
     const asset = await getOrCreateAssetAndPlace({

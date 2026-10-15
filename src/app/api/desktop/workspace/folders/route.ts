@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireDesktopStaff } from "@/lib/desktop-auth";
-import { getFolderHierarchy, createFolder } from "@/lib/workspace-service";
+import { getFolderHierarchy, createFolder, getOrCreateDefaultWorkspace } from "@/lib/workspace-service";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -24,9 +24,10 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const workspaceId = searchParams.get("workspaceId");
+    let workspaceId = searchParams.get("workspaceId");
     if (!workspaceId) {
-      return NextResponse.json({ success: false, error: "workspaceId parameter required." }, { status: 400 });
+      const defaultWs = await getOrCreateDefaultWorkspace(null);
+      workspaceId = defaultWs.id;
     }
 
     const folders = await getFolderHierarchy(workspaceId);
@@ -60,10 +61,15 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { workspaceId, name, parentId, color, icon } = body;
+    let { workspaceId, name, parentId, color, icon } = body;
 
-    if (!workspaceId || !name) {
-      return NextResponse.json({ success: false, error: "workspaceId and name are required." }, { status: 400 });
+    if (!name) {
+      return NextResponse.json({ success: false, error: "Folder name is required." }, { status: 400 });
+    }
+
+    if (!workspaceId) {
+      const defaultWs = await getOrCreateDefaultWorkspace(null);
+      workspaceId = defaultWs.id;
     }
 
     const folder = await createFolder({

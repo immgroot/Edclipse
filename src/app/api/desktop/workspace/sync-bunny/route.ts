@@ -39,15 +39,35 @@ export async function POST(req: NextRequest) {
       ? { id: reqWorkspaceId }
       : await getOrCreateDefaultWorkspace();
 
-    // Fetch batch of videos from Bunny
-    const result = await listBunnyVideos({ page: 1, itemsPerPage: 100 });
-    if (!result.success || !result.items) {
-      return NextResponse.json({ success: false, error: result.error || "Failed to list Bunny videos." }, { status: 502 });
+    // Paginate through all videos in Bunny Stream library
+    let currentPage = 1;
+    let totalBunnyItems = 0;
+    const allVideos: any[] = [];
+
+    while (true) {
+      const result = await listBunnyVideos({ page: currentPage, itemsPerPage: 100 });
+      if (!result.success || !result.items) {
+        if (currentPage === 1) {
+          return NextResponse.json({ success: false, error: result.error || "Failed to list Bunny videos." }, { status: 502 });
+        }
+        break;
+      }
+
+      totalBunnyItems = result.totalItems || 0;
+      allVideos.push(...result.items);
+
+      if (allVideos.length >= totalBunnyItems || result.items.length === 0 || currentPage >= 20) {
+        break;
+      }
+      currentPage++;
     }
 
     let syncedCount = 0;
-    for (const vid of result.items) {
-      await getOrCreateAssetAndPlace({
+    let newCount = 0;
+    let alreadyRegistered = 0;
+
+    for (const vid of allVideos) {
+      const placeResult = await getOrCreateAssetAndPlace({
         workspaceId: workspace.id,
         folderId: folderId || null,
         title: vid.title || "Untitled Video",
@@ -64,13 +84,21 @@ export async function POST(req: NextRequest) {
         actorId: auth.user.id,
         actorEmail: auth.user.email || undefined,
       });
+
+      if ((placeResult as any).isNew) {
+        newCount++;
+      } else {
+        alreadyRegistered++;
+      }
       syncedCount++;
     }
 
     return NextResponse.json({
       success: true,
       syncedCount,
-      totalBunnyItems: result.totalItems,
+      newCount,
+      alreadyRegistered,
+      totalBunnyItems,
       workspaceId: workspace.id,
     });
   } catch (error: any) {

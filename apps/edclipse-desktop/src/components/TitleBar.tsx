@@ -24,6 +24,7 @@ const VIEW_BREADCRUMBS: Record<ActiveView, { section: string; page: string }> = 
   videos: { section: "CONTENT", page: "Video Library (Phase D3)" },
   workspace: { section: "CONTENT", page: "Course Workspace (Phase D3.4)" },
   curriculum: { section: "CONTENT", page: "Curriculum Manager (Phase D4)" },
+  importer: { section: "CONTENT MANAGEMENT", page: "Smart Course Importer (Phase D3.5)" },
   students: { section: "MANAGEMENT", page: "Students (Future)" },
   payments: { section: "MANAGEMENT", page: "Payments (Future)" },
   auth: { section: "ADMINISTRATION", page: "Staff & Identity" },

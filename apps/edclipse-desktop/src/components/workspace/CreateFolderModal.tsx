@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Modal } from "../ui/Modal";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
@@ -41,6 +41,15 @@ export const CreateFolderModal: React.FC<CreateFolderModalProps> = ({
   const [color, setColor] = useState<string>("#fbbf24");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Sync state when modal opens or defaultParentId changes
+  useEffect(() => {
+    if (isOpen) {
+      setName("");
+      setParentId(defaultParentId || "root");
+      setError(null);
+    }
+  }, [isOpen, defaultParentId]);
 
   // Flatten folders tree for the select dropdown
   const flattenFolders = (

@@ -51,31 +51,60 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
     }
 
-    const formData = await req.formData();
-    const file = formData.get("file") as File | null;
+    let buffer: Buffer;
+    let filename: string;
+    let mimeType: string | undefined;
+    let workspaceId: string | null = null;
+    let folderId: string | null = null;
 
-    if (!file) {
-      return NextResponse.json(
-        { success: false, error: "No file was uploaded. Please provide a file field." },
-        { status: 400 }
-      );
+    const contentType = req.headers.get("content-type") || "";
+
+    if (contentType.includes("application/json")) {
+      const body = await req.json().catch(() => ({}));
+      filename = body.fileName || body.filename || body.title || "resource.vtt";
+      mimeType = body.mimeType || "text/vtt";
+      workspaceId = body.workspaceId || null;
+      folderId = body.folderId || null;
+
+      if (body.contentBase64) {
+        buffer = Buffer.from(body.contentBase64, "base64");
+      } else if (body.contentText !== undefined || body.content !== undefined) {
+        buffer = Buffer.from(body.contentText || body.content || "", "utf8");
+      } else {
+        return NextResponse.json(
+          { success: false, error: "Missing contentText or contentBase64 payload in JSON request." },
+          { status: 400 }
+        );
+      }
+    } else {
+      const formData = await req.formData();
+      const file = formData.get("file") as File | null;
+
+      if (!file) {
+        return NextResponse.json(
+          { success: false, error: "No file was uploaded. Please provide a file field." },
+          { status: 400 }
+        );
+      }
+
+      filename = file.name;
+      mimeType = file.type || undefined;
+      workspaceId = formData.get("workspaceId") as string | null;
+      folderId = formData.get("folderId") as string | null;
+
+      const arrayBuffer = await file.arrayBuffer();
+      buffer = Buffer.from(arrayBuffer);
     }
 
-    let workspaceId = formData.get("workspaceId") as string | null;
     if (!workspaceId) {
       const defaultWs = await getOrCreateDefaultWorkspace();
       workspaceId = defaultWs.id;
     }
 
-    const folderId = formData.get("folderId") as string | null;
-
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
     const asset = await uploadAndRegisterWorkspaceAsset({
       fileBuffer: buffer,
-      filename: file.name,
-      mimeType: file.type || undefined,
+      filename,
+      mimeType,
       workspaceId,
       folderId: folderId && folderId !== "root" ? folderId : null,
       actorId: auth.user.id,

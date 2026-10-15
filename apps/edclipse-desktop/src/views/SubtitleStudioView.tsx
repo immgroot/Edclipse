@@ -14,6 +14,8 @@ import {
   X,
   UploadCloud,
   Sparkles,
+  Tv,
+  FolderOpen,
 } from "lucide-react";
 import {
   HardwareInfo,
@@ -30,10 +32,13 @@ import {
   transcribeMedia,
   cancelTranscription,
   exportSubtitles,
+  openPathInExplorer,
   addHistoryEntry,
   formatBytes,
 } from "../services/tauri";
 import { uploadResource, linkAssetToLecture } from "../services/desktopWorkspace";
+import { getServerUrl } from "../services/desktopEnvironment";
+import { desktopFetch } from "../services/desktopHttp";
 import { Card } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { Badge } from "../components/ui/Badge";
@@ -95,6 +100,8 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const [isSavingToWorkspace, setIsSavingToWorkspace] = useState<boolean>(false);
+  const [exportedPath, setExportedPath] = useState<string | null>(null);
+  const [isPublishingCaption, setIsPublishingCaption] = useState<boolean>(false);
 
   // Sync workspaceVideo context if selected from workspace
   useEffect(() => {
@@ -341,16 +348,66 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
   // Export handlers
   const handleExportVtt = async () => {
     if (!vttContent) return;
-    const targetName = selectedFile ? `${selectedFile.name.replace(/\.[^/.]+$/, "")}.vtt` : "subtitles.vtt";
-    await exportSubtitles(targetName, vttContent);
-    setStatusMessage({ type: "success", text: `Exported WebVTT to ${targetName} successfully!` });
+    try {
+      const targetName = selectedFile ? `${selectedFile.name.replace(/\.[^/.]+$/, "")}.vtt` : "subtitles.vtt";
+      const savedPath = await exportSubtitles(targetName, vttContent, "vtt");
+      setExportedPath(savedPath);
+      setStatusMessage({ type: "success", text: `Exported WebVTT successfully!` });
+    } catch (err: any) {
+      if (err.message?.includes("cancelled")) return;
+      setStatusMessage({ type: "error", text: err.message || "Failed to export WebVTT." });
+    }
   };
 
   const handleExportSrt = async () => {
     if (!srtContent) return;
-    const targetName = selectedFile ? `${selectedFile.name.replace(/\.[^/.]+$/, "")}.srt` : "subtitles.srt";
-    await exportSubtitles(targetName, srtContent);
-    setStatusMessage({ type: "success", text: `Exported SubRip SRT to ${targetName} successfully!` });
+    try {
+      const targetName = selectedFile ? `${selectedFile.name.replace(/\.[^/.]+$/, "")}.srt` : "subtitles.srt";
+      const savedPath = await exportSubtitles(targetName, srtContent, "srt");
+      setExportedPath(savedPath);
+      setStatusMessage({ type: "success", text: `Exported SubRip SRT successfully!` });
+    } catch (err: any) {
+      if (err.message?.includes("cancelled")) return;
+      setStatusMessage({ type: "error", text: err.message || "Failed to export SubRip SRT." });
+    }
+  };
+
+  const handlePublishToBunnyCaptions = async () => {
+    const lectureId = workspaceVideo?.lectureId;
+    if (!lectureId || !vttContent || !session) return;
+
+    setIsPublishingCaption(true);
+    try {
+      const serverUrl = getServerUrl();
+      const res = await desktopFetch(`${serverUrl}/api/admin/curriculum/lectures/${encodeURIComponent(lectureId)}/subtitles`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+        body: {
+          srclang: detectedLanguage || "en",
+          label: detectedLanguage === "en" ? "English" : (detectedLanguage ? detectedLanguage.toUpperCase() : "English"),
+          vttContent,
+          confirmShared: true,
+        },
+      });
+
+      if (!res.ok) {
+        throw new Error(res.data?.error || `Failed to attach caption track: HTTP ${res.status}`);
+      }
+
+      setStatusMessage({
+        type: "success",
+        text: `Published subtitles directly to "${workspaceVideo?.lectureTitle || "Lecture"}" caption track on Bunny Stream! Website player will automatically display captions.`,
+      });
+    } catch (err: any) {
+      setStatusMessage({
+        type: "error",
+        text: err.message || "Failed to attach caption track to lecture.",
+      });
+    } finally {
+      setIsPublishingCaption(false);
+    }
   };
 
   const handleSaveToWorkspace = async () => {
@@ -826,6 +883,27 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
             ))}
           </div>
 
+          {/* Exported File Notification Card */}
+          {exportedPath && (
+            <div className="p-3.5 rounded-xl bg-surface-elevated border border-emerald-500/30 flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span className="text-content-secondary shrink-0">Saved to:</span>
+                <span className="font-mono text-content-primary font-semibold truncate select-all" title={exportedPath}>
+                  {exportedPath}
+                </span>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => openPathInExplorer(exportedPath)}
+                leftIcon={<FolderOpen className="w-3.5 h-3.5" />}
+              >
+                Open Folder
+              </Button>
+            </div>
+          )}
+
           {/* Export Toolbar */}
           <div className="pt-3 border-t border-border-subtle flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs font-mono text-content-muted">
@@ -833,7 +911,20 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
               <span>Complies with Edclipse 7.0 Subtitle Format Invariants</span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              {workspaceVideo?.lectureId && session && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isPublishingCaption || !vttContent}
+                  onClick={handlePublishToBunnyCaptions}
+                  leftIcon={<Tv className="w-3.5 h-3.5 text-indigo-400" />}
+                  title="Uploads caption track directly to Bunny Stream so it automatically plays on edclipse.com video player"
+                >
+                  {isPublishingCaption ? "Publishing Track..." : "Attach to Website Player Track"}
+                </Button>
+              )}
+
               {session && (
                 <Button
                   variant="outline"

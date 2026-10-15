@@ -6,6 +6,7 @@ import {
   hasStaffCapability40,
   requireStaffAnyCapability40,
 } from "@/lib/permissions/service-4-0";
+import { requireDesktopStaff } from "@/lib/desktop-auth";
 import { createAuditLog } from "@/lib/auth-server";
 import {
   isBunnyConfigured,
@@ -188,11 +189,16 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireStaffAnyCapability40([
-    "content.curriculum.subtitles.manage",
-    "content.curriculum.lectures.edit",
-    "content.courses.view",
-  ]);
+  let auth: any;
+  if (req.headers.get("authorization")?.startsWith("Bearer ")) {
+    auth = await requireDesktopStaff(req, "content.curriculum.view");
+  } else {
+    auth = await requireStaffAnyCapability40([
+      "content.curriculum.subtitles.manage",
+      "content.curriculum.lectures.edit",
+      "content.courses.view",
+    ]);
+  }
 
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -274,7 +280,12 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id: lectureId } = await params;
-  const auth = await requireStaffCapability40("content.curriculum.subtitles.manage");
+  let auth: any;
+  if (req.headers.get("authorization")?.startsWith("Bearer ")) {
+    auth = await requireDesktopStaff(req, "content.curriculum.subtitles.manage");
+  } else {
+    auth = await requireStaffCapability40("content.curriculum.subtitles.manage");
+  }
   if (!auth.authorized) {
     await createAuditLog({
       action: "SECURITY_UNAUTHORIZED_ACCESS",
@@ -477,7 +488,12 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id: lectureId } = await params;
-  const auth = await requireStaffCapability40("content.curriculum.subtitles.manage");
+  let auth: any;
+  if (req.headers.get("authorization")?.startsWith("Bearer ")) {
+    auth = await requireDesktopStaff(req, "content.curriculum.subtitles.manage");
+  } else {
+    auth = await requireStaffCapability40("content.curriculum.subtitles.manage");
+  }
   if (!auth.authorized) {
     await createAuditLog({
       action: "SECURITY_UNAUTHORIZED_ACCESS",

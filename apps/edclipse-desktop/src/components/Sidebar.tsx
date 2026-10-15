@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
   LayoutDashboard,
   Subtitles,
@@ -17,7 +17,10 @@ import {
   FileText,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   FolderTree,
+  FolderInput,
+  GraduationCap,
 } from "lucide-react";
 import {
   ActiveView,
@@ -64,54 +67,73 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapse,
 }) => {
   const isAuthenticated = authState === "AUTHENTICATED" && session !== null;
+  const isCourseViewActive = ["workspace", "videos", "curriculum", "importer"].includes(activeView);
+  const [isCoursesExpanded, setIsCoursesExpanded] = useState<boolean>(true);
+
+  // Auto-expand courses group if a course subview is active
+  useEffect(() => {
+    if (isCourseViewActive) {
+      setIsCoursesExpanded(true);
+    }
+  }, [isCourseViewActive]);
+
+  const courseSubItems: NavItemDef[] = [
+    {
+      id: "curriculum",
+      label: "All Courses",
+      icon: BookOpen,
+      badge: "D3.5",
+      badgeVariant: "brand",
+      requiredCapability: "content.curriculum.view",
+    },
+    {
+      id: "videos",
+      label: "Media Library",
+      icon: Video,
+      badge: "Live",
+      badgeVariant: "brand",
+      requiredCapability: "content.curriculum.video.browse",
+    },
+    {
+      id: "workspace",
+      label: "Course Workspace",
+      icon: FolderTree,
+      badge: "D3.4",
+      badgeVariant: "brand",
+      requiredCapability: "content.curriculum.view",
+    },
+    {
+      id: "importer",
+      label: "Smart Course Importer",
+      icon: FolderInput,
+      badge: "D3.5",
+      badgeVariant: "brand",
+      requiredCapability: "content.curriculum.sections.create",
+    },
+  ];
 
   const navGroups: NavGroupDef[] = [
     {
       title: "HOME",
       items: [
-        { id: "overview", label: "Overview", icon: LayoutDashboard },
+        { id: "overview", label: "Dashboard", icon: LayoutDashboard },
         { id: "activity", label: "Activity", icon: Activity },
       ],
     },
     {
-      title: "CONTENT",
+      title: "CONTENT MANAGEMENT",
       items: [
-        { id: "studio", label: "AI Subtitle Studio", icon: Subtitles, badge: "Local AI", badgeVariant: "brand" },
+        { id: "studio", label: "AI Subtitle Studio", icon: Subtitles, badge: "RTX 5080", badgeVariant: "success" },
         { id: "history", label: "Local History", icon: Clock },
-        { id: "models", label: "Model Manager", icon: Cpu },
-        {
-          id: "videos",
-          label: "Video Library",
-          icon: Video,
-          badge: "Live",
-          badgeVariant: "brand",
-          requiredCapability: "content.curriculum.video.browse",
-        },
-        {
-          id: "workspace",
-          label: "Course Workspace",
-          icon: FolderTree,
-          badge: "D3.4",
-          badgeVariant: "brand",
-          requiredCapability: "content.curriculum.view",
-        },
-        {
-          id: "curriculum",
-          label: "Curriculum Manager",
-          icon: BookOpen,
-          badge: "D4",
-          badgeVariant: "neutral",
-          isPlaceholder: true,
-          requiredCapability: "content.curriculum.view",
-        },
+        { id: "models", label: "AI Model Manager", icon: Cpu },
       ],
     },
     {
-      title: "MANAGEMENT",
+      title: "PLATFORM MANAGEMENT",
       items: [
         {
           id: "students",
-          label: "Students",
+          label: "Students & Enrollments",
           icon: Users,
           badge: "Plan",
           badgeVariant: "neutral",
@@ -120,21 +142,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         },
         {
           id: "payments",
-          label: "Payments",
+          label: "Payments & Memberships",
           icon: CreditCard,
           badge: "Plan",
           badgeVariant: "neutral",
           isPlaceholder: true,
           requiredCapability: "commerce.payments.view",
         },
-      ],
-    },
-    {
-      title: "ADMINISTRATION",
-      items: [
         {
           id: "auth",
-          label: "Staff & Identity",
+          label: "Staff & Permissions",
           icon: ShieldCheck,
           badge: isAuthenticated ? (session?.isSimulated ? "Simulated" : "Connected") : "Sign In",
           badgeVariant: isAuthenticated ? (session?.isSimulated ? "warning" : "success") : "brand",
@@ -153,7 +170,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       title: "SYSTEM",
       items: [
-        { id: "hardware", label: "Hardware & Resources", icon: Activity },
+        { id: "hardware", label: "Hardware & Resources", icon: Cpu },
         { id: "settings", label: "Settings", icon: Settings },
         { id: "roadmap", label: "Product Roadmap", icon: Compass, badge: "D1–D6", badgeVariant: "neutral" },
         { id: "about", label: "About & Credits", icon: Info },
@@ -211,6 +228,92 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
               )}
               <div className="space-y-0.5">
+                {group.title === "CONTENT MANAGEMENT" && (
+                  <div className="space-y-0.5 mb-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isCollapsed) {
+                          onToggleCollapse();
+                          setIsCoursesExpanded(true);
+                        } else {
+                          setIsCoursesExpanded((prev) => !prev);
+                        }
+                      }}
+                      className={`w-full flex items-center ${
+                        isCollapsed ? "justify-center px-0 py-2.5" : "justify-between px-2.5 py-2"
+                      } rounded-xl text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer ${
+                        isCourseViewActive
+                          ? "bg-brand/10 text-brand font-semibold"
+                          : "text-content-secondary hover:text-content-primary hover:bg-surface-elevated"
+                      }`}
+                      title={isCollapsed ? "Courses" : undefined}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <GraduationCap
+                          className={`w-4 h-4 shrink-0 ${
+                            isCourseViewActive ? "text-brand" : "text-content-muted"
+                          }`}
+                        />
+                        {!isCollapsed && <span className="truncate">My Courses</span>}
+                      </div>
+
+                      {!isCollapsed && (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Badge variant="brand" size="sm">
+                            Core
+                          </Badge>
+                          {isCoursesExpanded ? (
+                            <ChevronDown className="w-3.5 h-3.5 text-content-muted" />
+                          ) : (
+                            <ChevronRight className="w-3.5 h-3.5 text-content-muted" />
+                          )}
+                        </div>
+                      )}
+                    </button>
+
+                    {/* Expandable Courses Sub-menu */}
+                    {!isCollapsed && isCoursesExpanded && (
+                      <div className="pl-4 ml-2.5 border-l border-border-subtle/80 space-y-0.5 mt-0.5 mb-1.5">
+                        {courseSubItems.map((subItem) => {
+                          const SubIcon = subItem.icon;
+                          const isSubActive = activeView === subItem.id;
+                          return (
+                            <button
+                              key={subItem.id}
+                              type="button"
+                              onClick={() => onSelectView(subItem.id)}
+                              className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 cursor-pointer ${
+                                isSubActive
+                                  ? "bg-brand/15 text-brand font-semibold shadow-xs"
+                                  : "text-content-secondary hover:text-content-primary hover:bg-surface-elevated"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <SubIcon
+                                  className={`w-3.5 h-3.5 shrink-0 ${
+                                    isSubActive ? "text-brand" : "text-content-muted"
+                                  }`}
+                                />
+                                <span className="truncate text-[11.5px]">{subItem.label}</span>
+                              </div>
+                              {subItem.badge && (
+                                <Badge
+                                  variant={subItem.badgeVariant || "neutral"}
+                                  size="sm"
+                                  className="shrink-0 text-[10px] py-0 px-1.5"
+                                >
+                                  {subItem.badge}
+                                </Badge>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeView === item.id;

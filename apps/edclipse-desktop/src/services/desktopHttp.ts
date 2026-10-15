@@ -63,8 +63,14 @@ export async function desktopFetch<T = any>(
   const method = (options.method || "GET").toUpperCase();
   const headers: Record<string, string> = { ...(options.headers || {}) };
 
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
+
   let bodyStr: string | undefined;
-  if (options.body !== undefined && options.body !== null) {
+  if (isFormData) {
+    // Let browser/fetch manage multipart boundary
+    delete headers["Content-Type"];
+    delete headers["content-type"];
+  } else if (options.body !== undefined && options.body !== null) {
     if (typeof options.body === "string") {
       bodyStr = options.body;
     } else {
@@ -75,8 +81,9 @@ export async function desktopFetch<T = any>(
     }
   }
 
-  // 1. Native Tauri Rust HTTP Execution (bypasses browser CORS)
-  if (isTauriEnvironment()) {
+  // 1. Native Tauri Rust HTTP Execution (bypasses browser CORS for standard JSON/text requests)
+  // For multipart FormData, delegate to window.fetch which natively formats multipart streams
+  if (isTauriEnvironment() && !isFormData) {
     try {
       const { invoke } = await import("@tauri-apps/api/core");
       const resp = await invoke<{
@@ -112,7 +119,7 @@ export async function desktopFetch<T = any>(
     }
   }
 
-  // 2. Standard Web/Test Fallback Execution
+  // 2. Standard Web / FormData Fetch Execution
   const internalController = new AbortController();
   activeAbortControllers.add(internalController);
 
@@ -125,37 +132,30 @@ export async function desktopFetch<T = any>(
     options.signal.addEventListener("abort", () => internalController.abort(), { once: true });
   }
 
-  const timeoutMs = options.timeoutMs || 30000;
+  const timeoutMs = options.timeoutMs || 60000;
   const timeoutId = setTimeout(() => internalController.abort(), timeoutMs);
 
   try {
     const res = await fetch(url, {
       method,
       headers,
-      body: bodyStr,
+      body: isFormData ? options.body : bodyStr,
       signal: combinedSignal,
     });
     clearTimeout(timeoutId);
 
     const text = await res.text();
-    let data: any = text;
+    let parsedData: any = text;
     try {
-      data = JSON.parse(text);
+      parsedData = JSON.parse(text);
     } catch {}
-
-    const responseHeaders: Record<string, string> = {};
-    if (res.headers && typeof res.headers.forEach === "function") {
-      res.headers.forEach((v, k) => {
-        responseHeaders[k.toLowerCase()] = v;
-      });
-    }
 
     return {
       ok: res.ok,
       status: res.status,
       statusText: res.statusText,
-      headers: responseHeaders,
-      data: data as T,
+      headers: Object.fromEntries(res.headers.entries()),
+      data: parsedData as T,
       text,
     };
   } finally {

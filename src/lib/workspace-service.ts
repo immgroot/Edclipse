@@ -565,7 +565,9 @@ export async function getOrCreateAssetAndPlace(input: CreateAssetInput) {
       },
     });
 
+    let isNew = false;
     if (!asset) {
+      isNew = true;
       asset = await tx.asset.create({
         data: {
           workspaceId: input.workspaceId,
@@ -636,6 +638,7 @@ export async function getOrCreateAssetAndPlace(input: CreateAssetInput) {
     return {
       ...asset,
       fileSize: Number(asset.fileSize),
+      isNew,
     };
   });
 }

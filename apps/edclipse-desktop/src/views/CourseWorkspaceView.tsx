@@ -24,6 +24,7 @@ import {
   WorkspaceVideoContext,
 } from "../types";
 import {
+  fetchWorkspace,
   fetchFolders,
   createFolder,
   updateFolder,
@@ -77,11 +78,28 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
   );
 
   // Active Navigation & Filter State
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null);
+  const [_workspaceName, setWorkspaceName] = useState<string>("Master Course Library");
+  const [isWorkspaceInitialized, setIsWorkspaceInitialized] = useState<boolean>(false);
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [debouncedSearch, setDebouncedSearch] = useState<string>("");
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
-  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [viewMode, setViewModeState] = useState<"grid" | "table">(() => {
+    try {
+      return (localStorage.getItem("edclipse_workspace_viewMode") as "grid" | "table") || "grid";
+    } catch {
+      return "grid";
+    }
+  });
+
+  const setViewMode = (mode: "grid" | "table") => {
+    setViewModeState(mode);
+    try {
+      localStorage.setItem("edclipse_workspace_viewMode", mode);
+    } catch {}
+  };
+
   const [page, setPage] = useState<number>(1);
   const itemsPerPage = 24;
 
@@ -121,23 +139,48 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
+  // Discover Canonical Workspace first
+  useEffect(() => {
+    let isMounted = true;
+    async function initWorkspace() {
+      if (!session || !canAccessWorkspace) {
+        setIsLoading(false);
+        return;
+      }
+      try {
+        const wsRes = await fetchWorkspace(session, { onSessionUpdate });
+        if (isMounted && wsRes?.workspace) {
+          setActiveWorkspaceId(wsRes.workspace.id);
+          if (wsRes.workspace.name) setWorkspaceName(wsRes.workspace.name);
+          setIsWorkspaceInitialized(true);
+        }
+      } catch (err: any) {
+        console.warn("Workspace discovery fallback:", err);
+        if (isMounted) setIsWorkspaceInitialized(true);
+      }
+    }
+    initWorkspace();
+    return () => { isMounted = false; };
+  }, [session, canAccessWorkspace, onSessionUpdate]);
+
   // Load Folder Hierarchy & Tree
   const loadFolderTree = useCallback(async () => {
-    if (!session || !canAccessWorkspace) return;
+    if (!session || !canAccessWorkspace || !isWorkspaceInitialized) return;
     try {
-      const res = await fetchFolders(session, null, { onSessionUpdate });
+      const res = await fetchFolders(session, null, activeWorkspaceId, { onSessionUpdate });
       if (res && res.folders) {
         setFolderTree(res.folders);
       }
     } catch (err: any) {
       console.error("Failed to load folder tree:", err);
     }
-  }, [session, canAccessWorkspace, onSessionUpdate]);
+  }, [session, canAccessWorkspace, isWorkspaceInitialized, activeWorkspaceId, onSessionUpdate]);
 
   // Load Current View (Breadcrumbs, Child Folders, Assets)
   const loadWorkspaceContent = useCallback(async () => {
-    if (!session || !canAccessWorkspace) {
-      setIsLoading(false);
+    if (!session || !canAccessWorkspace || !isWorkspaceInitialized) {
+      if (!isWorkspaceInitialized && canAccessWorkspace) setIsLoading(true);
+      else setIsLoading(false);
       return;
     }
 
@@ -147,7 +190,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
     try {
       // 1. Fetch current folder details & breadcrumbs if in a folder
       if (activeFolderId) {
-        const folderRes = await fetchFolders(session, activeFolderId, { onSessionUpdate });
+        const folderRes = await fetchFolders(session, activeFolderId, activeWorkspaceId, { onSessionUpdate });
         setActiveFolder(folderRes.parentFolder || null);
         setChildFolders(folderRes.folders || []);
         setBreadcrumbs(folderRes.breadcrumbs || []);
@@ -155,7 +198,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
         setActiveFolder(null);
         setBreadcrumbs([{ id: "root", name: "All Files", depth: 0 }]);
         // In root, child folders are the root folders
-        const rootRes = await fetchFolders(session, null, { onSessionUpdate });
+        const rootRes = await fetchFolders(session, null, activeWorkspaceId, { onSessionUpdate });
         setChildFolders(rootRes.folders || []);
       }
 
@@ -163,6 +206,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
       const assetRes = await fetchAssets(
         session,
         {
+          workspaceId: activeWorkspaceId,
           folderId: activeFolderId,
           search: debouncedSearch || undefined,
           type: typeFilter !== "ALL" ? typeFilter : undefined,
@@ -172,24 +216,29 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
         { onSessionUpdate }
       );
 
-      setAssets(assetRes.items || []);
-      setTotalAssets(assetRes.totalItems || 0);
+      const incomingAssets = assetRes?.items || (assetRes as any)?.assets || [];
+      setAssets(incomingAssets);
+      setTotalAssets(assetRes?.totalItems ?? (assetRes as any)?.totalCount ?? incomingAssets.length);
     } catch (err: any) {
       setError(err.message || "Failed to load workspace assets.");
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [session, canAccessWorkspace, activeFolderId, debouncedSearch, typeFilter, page, onSessionUpdate]);
+  }, [session, canAccessWorkspace, isWorkspaceInitialized, activeWorkspaceId, activeFolderId, debouncedSearch, typeFilter, page, onSessionUpdate]);
 
-  // Initial Load
+  // Initial and reactive load
   useEffect(() => {
-    loadFolderTree();
-  }, [loadFolderTree]);
+    if (isWorkspaceInitialized) {
+      loadFolderTree();
+    }
+  }, [isWorkspaceInitialized, loadFolderTree]);
 
   useEffect(() => {
-    loadWorkspaceContent();
-  }, [loadWorkspaceContent]);
+    if (isWorkspaceInitialized) {
+      loadWorkspaceContent();
+    }
+  }, [isWorkspaceInitialized, loadWorkspaceContent]);
 
   // Refresh handler
   const handleRefresh = () => {
@@ -206,9 +255,20 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
     setError(null);
 
     try {
-      const res = await syncBunnyVideos(session, { onSessionUpdate });
-      setSyncResult(`Synced ${res.syncedCount} videos (${res.newCount} newly added to workspace)`);
-      setTimeout(() => setSyncResult(null), 5000);
+      const res = await syncBunnyVideos(
+        session,
+        {
+          workspaceId: activeWorkspaceId,
+          folderId: activeFolderId,
+        },
+        { onSessionUpdate }
+      );
+      const newItems = res.newCount !== undefined ? res.newCount : 0;
+      const alreadyPresent = res.alreadyRegistered !== undefined ? res.alreadyRegistered : Math.max(0, res.syncedCount - newItems);
+      setSyncResult(
+        `Synced ${res.syncedCount} videos (${newItems} newly added to workspace, ${alreadyPresent} already registered)`
+      );
+      setTimeout(() => setSyncResult(null), 6000);
       handleRefresh();
     } catch (err: any) {
       setError(err.message || "Failed to synchronize Bunny Stream videos.");
@@ -224,7 +284,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
     color?: string | null;
   }) => {
     if (!session) return;
-    await createFolder(session, data, { onSessionUpdate });
+    await createFolder(session, { ...data, workspaceId: activeWorkspaceId }, { onSessionUpdate });
     handleRefresh();
   };
 
@@ -574,7 +634,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
               <span>{isSyncingBunny ? "Syncing Bunny..." : "Sync Bunny Stream"}</span>
             </Button>
 
-            {/* New Folder Button */}
+            {/* New Folder / Subfolder Button */}
             <Button
               size="sm"
               variant="outline"
@@ -582,9 +642,10 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
                 setCreateFolderParentId(activeFolderId);
                 setIsCreateFolderOpen(true);
               }}
+              title={activeFolderId ? `Create a new subfolder inside ${activeFolder?.name || "current folder"}` : "Create a new folder in workspace root"}
             >
               <FolderPlus className="w-3.5 h-3.5 mr-1.5" />
-              <span>New Folder</span>
+              <span>{activeFolderId ? "New Subfolder" : "New Folder"}</span>
             </Button>
 
             {/* Refresh Button */}
@@ -803,31 +864,66 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
                 }
                 description={
                   activeFolderId
-                    ? "Place assets into this folder from the root library or upload new course materials."
-                    : "Sync your 143 Bunny Stream videos into the workspace or create new folders to organize your curriculum."
+                    ? "Place assets into this folder from the workspace library, upload materials, or create subfolders."
+                    : "Sync your Bunny Stream videos into the workspace or create folders to organize your curriculum."
                 }
                 action={
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={handleSyncBunny}
-                      disabled={isSyncingBunny}
-                    >
-                      <CloudLightning className="w-3.5 h-3.5 mr-1.5 text-amber-300" />
-                      <span>Sync Bunny Stream</span>
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setCreateFolderParentId(activeFolderId);
-                        setIsCreateFolderOpen(true);
-                      }}
-                    >
-                      <FolderPlus className="w-3.5 h-3.5 mr-1.5" />
-                      <span>New Folder</span>
-                    </Button>
+                  <div className="flex items-center gap-2 flex-wrap justify-center">
+                    {activeFolderId ? (
+                      <>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => {
+                            setCreateFolderParentId(activeFolderId);
+                            setIsCreateFolderOpen(true);
+                          }}
+                        >
+                          <FolderPlus className="w-3.5 h-3.5 mr-1.5" />
+                          <span>Create Subfolder</span>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setIsResourceUploadOpen(true)}
+                        >
+                          <UploadCloud className="w-3.5 h-3.5 mr-1.5 text-brand" />
+                          <span>Upload Resource</span>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={handleSyncBunny}
+                          disabled={isSyncingBunny}
+                        >
+                          <CloudLightning className="w-3.5 h-3.5 mr-1.5 text-amber-400" />
+                          <span>Sync Bunny Videos Here</span>
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={handleSyncBunny}
+                          disabled={isSyncingBunny}
+                        >
+                          <CloudLightning className={`w-3.5 h-3.5 mr-1.5 ${isSyncingBunny ? "animate-spin" : "text-amber-300"}`} />
+                          <span>{isSyncingBunny ? "Syncing..." : "Sync Bunny Stream (143 Videos)"}</span>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setCreateFolderParentId(null);
+                            setIsCreateFolderOpen(true);
+                          }}
+                        >
+                          <FolderPlus className="w-3.5 h-3.5 mr-1.5" />
+                          <span>Create Root Folder</span>
+                        </Button>
+                      </>
+                    )}
                   </div>
                 }
               />
