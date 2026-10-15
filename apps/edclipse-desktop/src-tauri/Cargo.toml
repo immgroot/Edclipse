@@ -1,0 +1,22 @@
+[package]
+name = "edclipse-desktop"
+version = "1.0.0"
+description = "Edclipse 7.0 Windows Desktop Control Center & Local AI Subtitle Studio"
+authors = ["Edclipse Architecture Team"]
+edition = "2021"
+
+[lib]
+name = "edclipse_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.0", features = [] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.0", features = ["full"] }
+uuid = { version = "1.0", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+reqwest = { version = "0.13.5", features = ["json"] }

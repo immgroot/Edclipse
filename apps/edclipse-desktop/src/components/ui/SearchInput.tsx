@@ -1,0 +1,48 @@
+import React from "react";
+import { Search, X } from "lucide-react";
+
+export interface SearchInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+  onClear?: () => void;
+  shortcut?: string;
+}
+
+export const SearchInput: React.FC<SearchInputProps> = ({
+  value,
+  onChange,
+  onClear,
+  shortcut,
+  placeholder = "Search...",
+  className = "",
+  ...props
+}) => {
+  return (
+    <div className={`relative flex items-center w-full ${className}`}>
+      <Search className="w-3.5 h-3.5 absolute left-3 text-content-muted pointer-events-none" />
+      <input
+        type="text"
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        className="w-full bg-surface-subtle/50 text-content-primary placeholder:text-content-muted border border-border-base rounded-xl text-xs py-2 pl-9 pr-14 focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-all"
+        {...props}
+      />
+      <div className="absolute right-2.5 flex items-center gap-1.5">
+        {value && onClear && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="p-1 rounded-md text-content-muted hover:text-content-primary hover:bg-surface-elevated transition-colors"
+            title="Clear search"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        )}
+        {shortcut && !value && (
+          <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[9px] font-mono text-content-muted bg-surface-elevated border border-border-base rounded shadow-xs">
+            {shortcut}
+          </kbd>
+        )}
+      </div>
+    </div>
+  );
+};

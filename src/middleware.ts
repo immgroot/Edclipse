@@ -85,6 +85,7 @@ export async function middleware(req: NextRequest) {
   const isPublicApi =
     pathname === "/api/health" ||
     pathname.startsWith("/api/auth/") ||
+    pathname.startsWith("/api/desktop/") ||
     pathname === "/api/contact" ||
     pathname === "/api/faq" ||
     pathname === "/api/settings" ||
@@ -113,6 +114,7 @@ export async function middleware(req: NextRequest) {
     pathname === "/account-status" ||
     pathname === "/verify-email" ||
     pathname === "/admin/claim-owner" ||
+    pathname === "/auth/desktop-authorize" ||
     pathname.startsWith("/invite");
 
   const session = await getSessionFromRequest(req);
@@ -122,6 +124,10 @@ export async function middleware(req: NextRequest) {
     if (session) {
       if (session.status === "PENDING") {
         return NextResponse.redirect(new URL("/account-status", req.url));
+      }
+      const returnUrl = req.nextUrl.searchParams.get("returnUrl") || req.nextUrl.searchParams.get("from");
+      if (returnUrl && returnUrl.startsWith("/") && !returnUrl.startsWith("//") && !returnUrl.includes("://")) {
+        return NextResponse.redirect(new URL(returnUrl, req.url));
       }
       if (isStaffRole(session.role)) {
         return NextResponse.redirect(new URL("/admin", req.url));

@@ -36,6 +36,7 @@ import {
   Eye,
   AlertTriangle,
   FolderPlus,
+  Languages,
 } from "lucide-react";
 import { DragDropList, DragHandle } from "@/components/admin/DragDropList";
 import { Modal } from "@/components/ui/Modal";
@@ -56,6 +57,7 @@ import {
 } from "@/lib/bunny-tus-client";
 import { BunnyVideoPickerModal, BunnyVideoItem } from "@/components/admin/BunnyVideoPickerModal";
 import { BunnyBulkImportModal } from "@/components/admin/BunnyBulkImportModal";
+import { LectureSubtitlesModal } from "@/components/admin/LectureSubtitlesModal";
 import { extractBunnyVideoId } from "@/lib/video-providers";
 
 export interface AttachmentItem {
@@ -124,12 +126,16 @@ export default function AdminContentPage() {
   const canReplaceBunny = hasPermission("content.curriculum.video.replace");
   const canUploadBunny = hasPermission("content.curriculum.video.upload");
   const canBulkImportBunny = hasPermission("content.curriculum.video.bulk_import");
+  const canManageSubtitles = hasPermission("content.curriculum.subtitles.manage");
 
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const [sections, setSections] = useState<SectionData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSectionsLoading, setIsSectionsLoading] = useState(false);
+
+  // Subtitle Management Modal state
+  const [subtitleModalLecture, setSubtitleModalLecture] = useState<LectureData | null>(null);
 
   // Bulk Import Modal state
   const [isBulkImportModalOpen, setIsBulkImportModalOpen] = useState(false);
@@ -1408,6 +1414,18 @@ export default function AdminContentPage() {
                                 </button>
                               )}
 
+                              {/* Manage Captions & Subtitles */}
+                              {(Boolean((lecture as any).bunnyVideoId || lecture.videoProvider === "bunny" || (lecture.videoUrl && (lecture.videoUrl.includes("mediadelivery.net") || lecture.videoUrl.includes("b-cdn.net"))))) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSubtitleModalLecture(lecture)}
+                                  className="p-1.5 text-zinc-400 hover:text-amber-300 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                                  title="Manage Video Captions & Subtitles"
+                                >
+                                  <Languages className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+
                               {canMoveLecture && (
                                 <button
                                   onClick={() => {
@@ -2075,6 +2093,28 @@ export default function AdminContentPage() {
             </div>
           )}
 
+          {/* Manage Subtitles & Captions Link if Editing */}
+          {editingLecture && (Boolean(editingLecture.bunnyVideoId || editingLecture.videoProvider === "bunny" || lectureBunnyVideoId)) && (
+            <div className="p-3 bg-zinc-950/70 border border-zinc-800 rounded-lg flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Languages className="w-4 h-4 text-amber-400" />
+                <span className="text-xs text-zinc-300 font-medium">
+                  Video Captions & Subtitles
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSubtitleModalLecture({
+                  ...editingLecture,
+                  bunnyVideoId: lectureBunnyVideoId || editingLecture.bunnyVideoId,
+                })}
+                className="px-3 py-1.5 text-xs font-semibold text-amber-300 bg-amber-950/50 border border-amber-800/50 hover:bg-amber-900/50 rounded-lg flex items-center gap-1.5 transition-colors"
+              >
+                <span>Manage Subtitles</span>
+              </button>
+            </div>
+          )}
+
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-800">
             <button
               type="button"
@@ -2504,6 +2544,18 @@ export default function AdminContentPage() {
             </div>
           </div>
         </Modal>
+      )}
+
+      {/* Lecture Subtitles & Captions Modal */}
+      {subtitleModalLecture && (
+        <LectureSubtitlesModal
+          isOpen={Boolean(subtitleModalLecture)}
+          onClose={() => setSubtitleModalLecture(null)}
+          lectureId={subtitleModalLecture.id}
+          lectureTitle={subtitleModalLecture.title}
+          bunnyVideoId={subtitleModalLecture.bunnyVideoId}
+          canManageSubtitles={canManageSubtitles}
+        />
       )}
     </div>
   );

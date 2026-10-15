@@ -1,0 +1,298 @@
+import React from "react";
+import {
+  LayoutDashboard,
+  Subtitles,
+  Cpu,
+  Clock,
+  Activity,
+  Settings,
+  Info,
+  Compass,
+  Sparkles,
+  ShieldCheck,
+  Video,
+  BookOpen,
+  Users,
+  CreditCard,
+  FileText,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
+import {
+  ActiveView,
+  HardwareInfo,
+  DesktopSession,
+  DesktopAuthState,
+} from "../types";
+import { Badge } from "./ui/Badge";
+
+interface SidebarProps {
+  activeView: ActiveView;
+  onSelectView: (view: ActiveView) => void;
+  hardware: HardwareInfo | null;
+  session: DesktopSession | null;
+  authState: DesktopAuthState;
+  onOpenAuth: () => void;
+  isCollapsed: boolean;
+  onToggleCollapse: () => void;
+}
+
+interface NavItemDef {
+  id: ActiveView;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: string;
+  badgeVariant?: "brand" | "success" | "warning" | "danger" | "info" | "neutral";
+  isPlaceholder?: boolean;
+  requiredCapability?: string;
+}
+
+interface NavGroupDef {
+  title: string;
+  items: NavItemDef[];
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({
+  activeView,
+  onSelectView,
+  hardware: _hardware,
+  session,
+  authState,
+  onOpenAuth,
+  isCollapsed,
+  onToggleCollapse,
+}) => {
+  const isAuthenticated = authState === "AUTHENTICATED" && session !== null;
+
+  const navGroups: NavGroupDef[] = [
+    {
+      title: "HOME",
+      items: [
+        { id: "overview", label: "Overview", icon: LayoutDashboard },
+        { id: "activity", label: "Activity", icon: Activity },
+      ],
+    },
+    {
+      title: "CONTENT",
+      items: [
+        { id: "studio", label: "AI Subtitle Studio", icon: Subtitles, badge: "Local AI", badgeVariant: "brand" },
+        { id: "history", label: "Local History", icon: Clock },
+        { id: "models", label: "Model Manager", icon: Cpu },
+        {
+          id: "videos",
+          label: "Video Library",
+          icon: Video,
+          badge: "D3",
+          badgeVariant: "neutral",
+          isPlaceholder: true,
+          requiredCapability: "content.curriculum.video.browse",
+        },
+        {
+          id: "curriculum",
+          label: "Curriculum Manager",
+          icon: BookOpen,
+          badge: "D4",
+          badgeVariant: "neutral",
+          isPlaceholder: true,
+          requiredCapability: "content.curriculum.view",
+        },
+      ],
+    },
+    {
+      title: "MANAGEMENT",
+      items: [
+        {
+          id: "students",
+          label: "Students",
+          icon: Users,
+          badge: "Plan",
+          badgeVariant: "neutral",
+          isPlaceholder: true,
+          requiredCapability: "users.directory.view",
+        },
+        {
+          id: "payments",
+          label: "Payments",
+          icon: CreditCard,
+          badge: "Plan",
+          badgeVariant: "neutral",
+          isPlaceholder: true,
+          requiredCapability: "commerce.payments.view",
+        },
+      ],
+    },
+    {
+      title: "ADMINISTRATION",
+      items: [
+        {
+          id: "auth",
+          label: "Staff & Identity",
+          icon: ShieldCheck,
+          badge: isAuthenticated ? (session?.isSimulated ? "Simulated" : "Connected") : "Sign In",
+          badgeVariant: isAuthenticated ? (session?.isSimulated ? "warning" : "success") : "brand",
+        },
+        {
+          id: "audit",
+          label: "Audit Logs",
+          icon: FileText,
+          badge: "D4",
+          badgeVariant: "neutral",
+          isPlaceholder: true,
+          requiredCapability: "security.audit.view",
+        },
+      ],
+    },
+    {
+      title: "SYSTEM",
+      items: [
+        { id: "hardware", label: "Hardware & Resources", icon: Activity },
+        { id: "settings", label: "Settings", icon: Settings },
+        { id: "roadmap", label: "Product Roadmap", icon: Compass, badge: "D1–D6", badgeVariant: "neutral" },
+        { id: "about", label: "About & Credits", icon: Info },
+      ],
+    },
+  ];
+
+  return (
+    <aside
+      className={`${
+        isCollapsed ? "w-16" : "w-64"
+      } bg-surface border-r border-border-base flex flex-col justify-between shrink-0 select-none transition-all duration-200 z-20`}
+    >
+      {/* Top Header / Brand */}
+      <div>
+        <div className="h-14 px-3.5 border-b border-border-subtle flex items-center justify-between gap-2">
+          <div
+            className="flex items-center gap-2.5 min-w-0 cursor-pointer"
+            onClick={() => onSelectView("overview")}
+          >
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-brand to-indigo-700 flex items-center justify-center shadow-md shadow-brand/20 shrink-0">
+              <Sparkles className="w-4 h-4 text-amber-300" />
+            </div>
+            {!isCollapsed && (
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-bold text-xs tracking-wider text-content-primary uppercase">
+                    Edclipse
+                  </span>
+                  <span className="px-1 py-0.2 rounded bg-brand/10 text-brand text-[9px] font-mono font-bold">
+                    Control
+                  </span>
+                </div>
+                <p className="text-[10px] text-content-muted truncate">Desktop Center</p>
+              </div>
+            )}
+          </div>
+
+          <button
+            onClick={onToggleCollapse}
+            className="p-1 rounded-lg text-content-muted hover:text-content-primary hover:bg-surface-elevated transition-colors"
+            title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          </button>
+        </div>
+
+        {/* Scrollable Navigation Items */}
+        <div className="p-2 space-y-4 max-h-[calc(100vh-140px)] overflow-y-auto">
+          {navGroups.map((group, gIdx) => (
+            <div key={gIdx} className="space-y-1">
+              {!isCollapsed && (
+                <div className="px-2.5 py-1 text-[10px] font-bold tracking-wider text-content-muted uppercase">
+                  {group.title}
+                </div>
+              )}
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeView === item.id;
+
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => onSelectView(item.id)}
+                      className={`w-full flex items-center ${
+                        isCollapsed ? "justify-center px-0 py-2.5" : "justify-between px-2.5 py-2"
+                      } rounded-xl text-xs font-medium transition-all duration-150 ${
+                        isActive
+                          ? "bg-brand/15 text-brand font-semibold shadow-xs"
+                          : "text-content-secondary hover:text-content-primary hover:bg-surface-elevated"
+                      }`}
+                      title={isCollapsed ? item.label : undefined}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            isActive ? "text-brand" : "text-content-muted"
+                          }`}
+                        />
+                        {!isCollapsed && (
+                          <span className="truncate">{item.label}</span>
+                        )}
+                      </div>
+
+                      {!isCollapsed && item.badge && (
+                        <Badge
+                          variant={item.badgeVariant || "neutral"}
+                          size="sm"
+                          className="shrink-0"
+                        >
+                          {item.badge}
+                        </Badge>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Bottom Profile Pill */}
+      <div className="p-2 border-t border-border-subtle bg-surface-elevated/40">
+        {isAuthenticated ? (
+          <div
+            onClick={onOpenAuth}
+            className={`w-full flex items-center ${
+              isCollapsed ? "justify-center p-2" : "gap-2.5 p-2"
+            } rounded-xl bg-surface border border-border-base hover:border-brand/40 transition-all cursor-pointer`}
+            title={`Signed in as ${session?.user.name} (${session?.user.role})`}
+          >
+            <div className="w-7 h-7 rounded-lg bg-brand/20 text-brand flex items-center justify-center font-bold text-xs shrink-0">
+              {session?.user.name.charAt(0).toUpperCase()}
+            </div>
+            {!isCollapsed && (
+              <div className="min-w-0 flex-1 text-left">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-content-primary truncate">
+                    {session?.user.name}
+                  </span>
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      session?.isSimulated ? "bg-amber-500" : "bg-emerald-500"
+                    }`}
+                  />
+                </div>
+                <p className="text-[10px] text-content-muted truncate font-mono">
+                  {session?.isSimulated ? `${session?.user.role} (Simulated)` : session?.user.role}
+                </p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <button
+            onClick={onOpenAuth}
+            className={`w-full flex items-center ${
+              isCollapsed ? "justify-center p-2" : "justify-center gap-2 px-3 py-2"
+            } rounded-xl bg-surface hover:bg-surface-elevated text-brand border border-brand/30 text-xs font-semibold transition-all`}
+            title="Sign in with Edclipse Staff Account"
+          >
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            {!isCollapsed && <span>Staff Sign In</span>}
+          </button>
+        )}
+      </div>
+    </aside>
+  );
+};

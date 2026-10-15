@@ -182,6 +182,12 @@ export function generateBunnyUploadAuth(
  */
 export async function getBunnyVideoStatus(videoId: string): Promise<{
   success: boolean;
+  httpStatus?: number;
+  code?: string;
+  videoId?: string;
+  libraryId?: string;
+  title?: string;
+  storageSize?: number;
   status?: VideoProcessingStatus;
   rawStatusCode?: number;
   duration?: number;
@@ -189,7 +195,7 @@ export async function getBunnyVideoStatus(videoId: string): Promise<{
   error?: string;
 }> {
   if (!isBunnyConfigured()) {
-    return { success: false, error: "Bunny Stream is not configured." };
+    return { success: false, httpStatus: 400, code: "BUNNY_NOT_CONFIGURED", error: "Bunny Stream is not configured." };
   }
 
   const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID!.trim();
@@ -205,8 +211,12 @@ export async function getBunnyVideoStatus(videoId: string): Promise<{
       cache: "no-store",
     });
 
+    if (res.status === 404) {
+      return { success: false, httpStatus: 404, code: "VIDEO_NOT_FOUND", error: "Video not found in Bunny Stream library." };
+    }
+
     if (!res.ok) {
-      return { success: false, error: `Bunny status check failed with HTTP ${res.status}` };
+      return { success: false, httpStatus: res.status, code: "BUNNY_API_FAILURE", error: `Bunny status check failed with HTTP ${res.status}` };
     }
 
     const data = await res.json();
@@ -225,13 +235,18 @@ export async function getBunnyVideoStatus(videoId: string): Promise<{
 
     return {
       success: true,
+      httpStatus: 200,
+      videoId: data.guid || videoId,
+      libraryId,
+      title: data.title || "",
+      storageSize: typeof data.storageSize === "number" ? data.storageSize : 0,
       status,
       rawStatusCode,
       duration: data.length || 0,
       views: data.views || 0,
     };
   } catch (err: any) {
-    return { success: false, error: err.message || "Failed to fetch Bunny video status." };
+    return { success: false, httpStatus: 502, code: "BUNNY_API_FAILURE", error: err.message || "Failed to fetch Bunny video status." };
   }
 }
 
@@ -999,5 +1014,407 @@ export function generateBunnySignedDirectUrl(
     expires: auth.expires,
     isSigned: true,
   };
+}
+
+export interface BunnyCaptionItem {
+  srclang: string;
+  label: string;
+}
+
+export interface ListBunnyCaptionsResult {
+  success: boolean;
+  libraryId?: string;
+  videoId?: string;
+  captions: BunnyCaptionItem[];
+  error?: string;
+  code?: string;
+  httpStatus?: number;
+}
+
+export interface BunnyCaptionMutationResult {
+  success: boolean;
+  libraryId?: string;
+  videoId?: string;
+  srclang?: string;
+  error?: string;
+  code?: string;
+  httpStatus?: number;
+}
+
+export interface FetchBunnyCaptionFileResult {
+  success: boolean;
+  srclang?: string;
+  vttContent?: string;
+  error?: string;
+  httpStatus?: number;
+}
+
+/**
+ * Lists all caption tracks attached to a Bunny Stream video.
+ * Endpoint: GET https://video.bunnycdn.com/library/{libraryId}/videos/{videoId}
+ */
+export async function listBunnyCaptions(
+  videoId: string
+): Promise<ListBunnyCaptionsResult> {
+  if (!isValidBunnyVideoId(videoId)) {
+    return {
+      success: false,
+      captions: [],
+      error: "Invalid Bunny Video GUID format.",
+      code: "INVALID_VIDEO_ID",
+      httpStatus: 400,
+    };
+  }
+
+  if (!isBunnyConfigured()) {
+    return {
+      success: false,
+      captions: [],
+      error: "Bunny Stream is not configured on this server.",
+      code: "BUNNY_NOT_CONFIGURED",
+      httpStatus: 500,
+    };
+  }
+
+  const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID!.trim();
+  const apiKey = process.env.BUNNY_STREAM_API_KEY!.trim();
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+    const res = await fetch(`https://video.bunnycdn.com/library/${libraryId}/videos/${videoId}`, {
+      method: "GET",
+      headers: {
+        AccessKey: apiKey,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+
+    if (res.status === 404) {
+      return {
+        success: false,
+        captions: [],
+        error: "Video not found in Bunny Stream library.",
+        code: "VIDEO_NOT_FOUND",
+        httpStatus: 404,
+      };
+    }
+
+    if (!res.ok) {
+      return {
+        success: false,
+        captions: [],
+        error: `Bunny Stream status check failed with HTTP ${res.status}.`,
+        code: "BUNNY_API_FAILURE",
+        httpStatus: res.status,
+      };
+    }
+
+    const data = await res.json();
+    const rawCaptions = Array.isArray(data.captions) ? data.captions : [];
+    const captions: BunnyCaptionItem[] = rawCaptions.map((c: any) => ({
+      srclang: String(c.srclang || "").trim().toLowerCase(),
+      label: String(c.label || c.srclang || "").trim(),
+    })).filter((c: BunnyCaptionItem) => Boolean(c.srclang));
+
+    return {
+      success: true,
+      libraryId,
+      videoId,
+      captions,
+      httpStatus: 200,
+    };
+  } catch (err: any) {
+    const isTimeout = err?.name === "AbortError";
+    return {
+      success: false,
+      captions: [],
+      error: isTimeout ? "Bunny Stream API request timed out." : err.message || "Failed to communicate with Bunny Stream API.",
+      code: isTimeout ? "BUNNY_API_TIMEOUT" : "BUNNY_API_FAILURE",
+      httpStatus: 502,
+    };
+  }
+}
+
+/**
+ * Uploads or replaces a caption track on a Bunny Stream video.
+ * Endpoint: POST https://video.bunnycdn.com/library/{libraryId}/videos/{videoId}/captions/{srclang}
+ * Payload: { label: string, captionsFile: base64Vtt }
+ */
+export async function uploadBunnyCaption(
+  videoId: string,
+  srclang: string,
+  label: string,
+  base64Vtt: string
+): Promise<BunnyCaptionMutationResult> {
+  if (!isValidBunnyVideoId(videoId)) {
+    return {
+      success: false,
+      error: "Invalid Bunny Video GUID format.",
+      code: "INVALID_VIDEO_ID",
+      httpStatus: 400,
+    };
+  }
+
+  if (!isBunnyConfigured()) {
+    return {
+      success: false,
+      error: "Bunny Stream is not configured on this server.",
+      code: "BUNNY_NOT_CONFIGURED",
+      httpStatus: 500,
+    };
+  }
+
+  const cleanLang = (srclang || "").trim().toLowerCase();
+  const cleanLabel = (label || srclang || "").trim();
+
+  if (!cleanLang) {
+    return {
+      success: false,
+      error: "Language code (srclang) is required.",
+      code: "INVALID_LANGUAGE_CODE",
+      httpStatus: 400,
+    };
+  }
+
+  if (!base64Vtt || typeof base64Vtt !== "string") {
+    return {
+      success: false,
+      error: "Caption file content (base64) is required.",
+      code: "MISSING_CAPTION_CONTENT",
+      httpStatus: 400,
+    };
+  }
+
+  const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID!.trim();
+  const apiKey = process.env.BUNNY_STREAM_API_KEY!.trim();
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+    const res = await fetch(
+      `https://video.bunnycdn.com/library/${libraryId}/videos/${videoId}/captions/${encodeURIComponent(cleanLang)}`,
+      {
+        method: "POST",
+        headers: {
+          AccessKey: apiKey,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          label: cleanLabel,
+          captionsFile: base64Vtt,
+        }),
+        signal: controller.signal,
+      }
+    );
+    clearTimeout(timeoutId);
+
+    if (res.status === 404) {
+      return {
+        success: false,
+        error: "Target video was not found in Bunny Stream library.",
+        code: "VIDEO_NOT_FOUND",
+        httpStatus: 404,
+      };
+    }
+
+    if (res.status === 429) {
+      return {
+        success: false,
+        error: "Bunny Stream API rate limit reached. Please try again shortly.",
+        code: "RATE_LIMITED",
+        httpStatus: 429,
+      };
+    }
+
+    if (!res.ok) {
+      const errText = await res.text();
+      return {
+        success: false,
+        error: `Bunny Stream caption upload failed (HTTP ${res.status}): ${errText}`,
+        code: "BUNNY_API_FAILURE",
+        httpStatus: res.status,
+      };
+    }
+
+    return {
+      success: true,
+      libraryId,
+      videoId,
+      srclang: cleanLang,
+      httpStatus: 200,
+    };
+  } catch (err: any) {
+    const isTimeout = err?.name === "AbortError";
+    return {
+      success: false,
+      error: isTimeout ? "Bunny Stream API request timed out." : err.message || "Failed to communicate with Bunny Stream API.",
+      code: isTimeout ? "BUNNY_API_TIMEOUT" : "BUNNY_API_FAILURE",
+      httpStatus: 502,
+    };
+  }
+}
+
+/**
+ * Deletes a single caption track from a Bunny Stream video.
+ * Endpoint: DELETE https://video.bunnycdn.com/library/{libraryId}/videos/{videoId}/captions/{srclang}
+ * INVARIANT: Never deletes video files! Operates exclusively on caption tracks.
+ */
+export async function deleteBunnyCaption(
+  videoId: string,
+  srclang: string
+): Promise<BunnyCaptionMutationResult> {
+  if (!isValidBunnyVideoId(videoId)) {
+    return {
+      success: false,
+      error: "Invalid Bunny Video GUID format.",
+      code: "INVALID_VIDEO_ID",
+      httpStatus: 400,
+    };
+  }
+
+  if (!isBunnyConfigured()) {
+    return {
+      success: false,
+      error: "Bunny Stream is not configured on this server.",
+      code: "BUNNY_NOT_CONFIGURED",
+      httpStatus: 500,
+    };
+  }
+
+  const cleanLang = (srclang || "").trim().toLowerCase();
+  if (!cleanLang) {
+    return {
+      success: false,
+      error: "Language code (srclang) is required.",
+      code: "INVALID_LANGUAGE_CODE",
+      httpStatus: 400,
+    };
+  }
+
+  const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID!.trim();
+  const apiKey = process.env.BUNNY_STREAM_API_KEY!.trim();
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+    const res = await fetch(
+      `https://video.bunnycdn.com/library/${libraryId}/videos/${videoId}/captions/${encodeURIComponent(cleanLang)}`,
+      {
+        method: "DELETE",
+        headers: {
+          AccessKey: apiKey,
+          Accept: "application/json",
+        },
+        signal: controller.signal,
+      }
+    );
+    clearTimeout(timeoutId);
+
+    if (res.status === 404) {
+      // If caption already does not exist on Bunny, treat as success / idempotent removal
+      return {
+        success: true,
+        libraryId,
+        videoId,
+        srclang: cleanLang,
+        httpStatus: 200,
+      };
+    }
+
+    if (!res.ok) {
+      const errText = await res.text();
+      return {
+        success: false,
+        error: `Bunny Stream caption deletion failed (HTTP ${res.status}): ${errText}`,
+        code: "BUNNY_API_FAILURE",
+        httpStatus: res.status,
+      };
+    }
+
+    return {
+      success: true,
+      libraryId,
+      videoId,
+      srclang: cleanLang,
+      httpStatus: 200,
+    };
+  } catch (err: any) {
+    const isTimeout = err?.name === "AbortError";
+    return {
+      success: false,
+      error: isTimeout ? "Bunny Stream API request timed out." : err.message || "Failed to communicate with Bunny Stream API.",
+      code: isTimeout ? "BUNNY_API_TIMEOUT" : "BUNNY_API_FAILURE",
+      httpStatus: 502,
+    };
+  }
+}
+
+/**
+ * Fetches raw WebVTT caption file content from Bunny CDN for preview or cue editing.
+ */
+export async function fetchBunnyCaptionFile(
+  videoId: string,
+  srclang: string
+): Promise<FetchBunnyCaptionFileResult> {
+  if (!isValidBunnyVideoId(videoId)) {
+    return { success: false, error: "Invalid video GUID.", httpStatus: 400 };
+  }
+
+  const cleanLang = (srclang || "").trim().toLowerCase();
+  const cdnHostname = process.env.BUNNY_STREAM_CDN_HOSTNAME?.trim() || "vz-default.b-cdn.net";
+  const host = cdnHostname.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+
+  let fileUrl: string;
+  if (isBunnyTokenConfigured()) {
+    const auth = generateBunnyCdnToken(videoId);
+    if (!auth.isSigned || !auth.token) {
+      return { success: false, error: "Token generation failed.", httpStatus: 500 };
+    }
+    fileUrl = `https://${host}/bcdn_token=${auth.token}&token_path=${encodeURIComponent(auth.tokenPath)}&expires=${auth.expires}/${encodeURIComponent(videoId)}/captions/${encodeURIComponent(cleanLang)}.vtt`;
+  } else {
+    fileUrl = `https://${host}/${encodeURIComponent(videoId)}/captions/${encodeURIComponent(cleanLang)}.vtt`;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+    const res = await fetch(fileUrl, {
+      method: "GET",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+
+    if (res.status === 404) {
+      return { success: false, error: "Caption file not found on CDN.", httpStatus: 404 };
+    }
+
+    if (!res.ok) {
+      return { success: false, error: `Failed to fetch caption file (HTTP ${res.status}).`, httpStatus: res.status };
+    }
+
+    const vttContent = await res.text();
+    return {
+      success: true,
+      srclang: cleanLang,
+      vttContent,
+      httpStatus: 200,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      error: err.message || "Failed to fetch caption file.",
+      httpStatus: 502,
+    };
+  }
 }
 

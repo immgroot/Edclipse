@@ -1,0 +1,728 @@
+import React, { useState, useEffect } from "react";
+import {
+  ShieldCheck,
+  User,
+  Monitor,
+  LogOut,
+  RefreshCw,
+  AlertTriangle,
+  CheckCircle2,
+  Lock,
+  ExternalLink,
+  ShieldAlert,
+  Clock,
+  Sparkles,
+  WifiOff,
+  X,
+  Globe,
+  Server,
+} from "lucide-react";
+import { DesktopAuthState, DesktopSession } from "../types";
+import {
+  initiateDesktopAuthorization,
+  refreshDesktopSession,
+  logoutDesktopSession,
+  revokeCurrentDevice,
+  clearSecureSession,
+  MOCK_STAFF_PROFILE,
+  MOCK_DEVICE_INFO,
+  MOCK_STAFF_CAPABILITIES,
+} from "../services/desktopAuth";
+import {
+  DesktopEnvironment,
+  getCurrentEnvironment,
+  setCurrentEnvironment,
+  getServerUrl,
+  isDevSimulationAllowed,
+  checkServerConnectivity,
+  ServerConnectivityStatus,
+} from "../services/desktopEnvironment";
+import { clearVideoCache } from "../services/desktopVideo";
+import { Card } from "../components/ui/Card";
+import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { SearchInput } from "../components/ui/SearchInput";
+import { Modal } from "../components/ui/Modal";
+
+interface StaffAuthViewProps {
+  session: DesktopSession | null;
+  authState: DesktopAuthState;
+  onUpdateSession: (session: DesktopSession | null, state: DesktopAuthState) => void;
+}
+
+export const StaffAuthView: React.FC<StaffAuthViewProps> = ({
+  session,
+  authState,
+  onUpdateSession,
+}) => {
+  const [authProgressMessage, setAuthProgressMessage] = useState<string>("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [capSearchQuery, setCapSearchQuery] = useState<string>("");
+  const [timeRemainingSeconds, setTimeRemainingSeconds] = useState<number>(0);
+  const [showRevokeModal, setShowRevokeModal] = useState<boolean>(false);
+  const [isDevSimulation, setIsDevSimulation] = useState<boolean>(Boolean(session?.isSimulated));
+  const [currentEnv, setCurrentEnvState] = useState<DesktopEnvironment>(getCurrentEnvironment());
+  const [serverStatus, setServerStatus] = useState<ServerConnectivityStatus | null>(null);
+  const [isPingingServer, setIsPingingServer] = useState<boolean>(false);
+
+  // Sync simulation flag if session changes
+  useEffect(() => {
+    setIsDevSimulation(Boolean(session?.isSimulated));
+  }, [session]);
+
+  // Server health probe on load and on environment switch
+  const checkHealth = async (targetEnv?: DesktopEnvironment) => {
+    setIsPingingServer(true);
+    const envToTest = targetEnv || currentEnv;
+    const url = envToTest === "production" ? "https://edclipse.com" : "http://localhost:3000";
+    const status = await checkServerConnectivity(url, 4000, session?.accessToken);
+    setServerStatus(status);
+    setIsPingingServer(false);
+  };
+
+  useEffect(() => {
+    checkHealth(currentEnv);
+  }, [currentEnv, session?.accessToken]);
+
+  const handleSelectEnvironment = async (env: DesktopEnvironment) => {
+    clearVideoCache();
+    if (env === "production" && session?.isSimulated) {
+      await clearSecureSession();
+      onUpdateSession(null, "SIGNED_OUT");
+      setIsDevSimulation(false);
+    }
+    setCurrentEnvironment(env);
+    setCurrentEnvState(env);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    checkHealth(env);
+  };
+
+
+  // Auto-login test hook for headless verification
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.hash.includes("auto_auth")) {
+      handleSimulateLogin();
+    }
+  }, []);
+
+  // Access Token Expiration Countdown
+  useEffect(() => {
+    if (!session?.expiresAt) {
+      setTimeRemainingSeconds(0);
+      return;
+    }
+    const updateTime = () => {
+      const remaining = Math.max(0, Math.floor((session.expiresAt - Date.now()) / 1000));
+      setTimeRemainingSeconds(remaining);
+      if (remaining === 0 && authState === "AUTHENTICATED") {
+        onUpdateSession(session, "SESSION_EXPIRED");
+      }
+    };
+    updateTime();
+    const interval = setInterval(updateTime, 1000);
+    return () => clearInterval(interval);
+  }, [session, authState]);
+
+  // Initiate Sign In via System Browser
+  const handleSignIn = async () => {
+    setIsProcessing(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setIsDevSimulation(false);
+    onUpdateSession(null, "AUTHORIZING");
+
+    try {
+      const targetUrl = getServerUrl();
+      const newSession = await initiateDesktopAuthorization(
+        targetUrl,
+        (msg) => setAuthProgressMessage(msg)
+      );
+      onUpdateSession(newSession, "AUTHENTICATED");
+      setSuccessMessage(`Welcome, ${newSession.user.name}! Desktop connected to ${currentEnv === "production" ? "Production (edclipse.com)" : "Development"} with ${newSession.user.role} authority.`);
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Failed to authorize desktop application.");
+      onUpdateSession(null, "SIGNED_OUT");
+    } finally {
+      setIsProcessing(false);
+      setAuthProgressMessage("");
+    }
+  };
+
+  // Quick Preset Simulation for Headless QA / Development Testing
+  const handleSimulateLogin = () => {
+    if (!isDevSimulationAllowed() && currentEnv === "production") {
+      setErrorMessage("Security Error: Simulated staff identities are strictly prohibited in Production mode.");
+      return;
+    }
+    const simSession: DesktopSession = {
+      user: MOCK_STAFF_PROFILE,
+      device: MOCK_DEVICE_INFO,
+      capabilities: MOCK_STAFF_CAPABILITIES,
+      accessToken: "mock_jwt_access_token_15m",
+      refreshToken: "mock_refresh_token_30d",
+      expiresAt: Date.now() + 900 * 1000,
+      isSimulated: true,
+      environment: "development",
+    };
+    setIsDevSimulation(true);
+    onUpdateSession(simSession, "AUTHENTICATED");
+    setSuccessMessage("Loaded simulated staff session (Administrator) for development testing.");
+  };
+
+  // Refresh Session & Rotate Token
+  const handleRefresh = async () => {
+    if (!session) return;
+    setIsProcessing(true);
+    setErrorMessage(null);
+    try {
+      const updated = await refreshDesktopSession(session);
+      onUpdateSession(updated, "AUTHENTICATED");
+    } catch (err: any) {
+      if (isDevSimulation) {
+        const updatedMock: DesktopSession = {
+          ...session,
+          expiresAt: Date.now() + 900 * 1000,
+        };
+        onUpdateSession(updatedMock, "AUTHENTICATED");
+        setSuccessMessage("Session refreshed (Simulated token rotation renewed for 15 minutes).");
+      } else {
+        setErrorMessage(err?.message || "Session refresh failed or rejected by server.");
+        onUpdateSession(session, "SESSION_EXPIRED");
+      }
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  // Terminate Session (Sign Out)
+  const handleSignOut = async () => {
+    setIsProcessing(true);
+    try {
+      if (session) {
+        await logoutDesktopSession(session);
+      }
+    } finally {
+      setIsDevSimulation(false);
+      onUpdateSession(null, "SIGNED_OUT");
+      setIsProcessing(false);
+      setSuccessMessage("Signed out cleanly. Device credentials cleared from local storage.");
+    }
+  };
+
+  // Confirm Device Revocation
+  const handleRevokeDevice = async () => {
+    if (!session) return;
+    setIsProcessing(true);
+    setShowRevokeModal(false);
+    try {
+      await revokeCurrentDevice(session);
+    } catch {
+      // Ignored if offline
+    } finally {
+      setIsDevSimulation(false);
+      onUpdateSession(null, "DEVICE_REVOKED");
+      setIsProcessing(false);
+      setErrorMessage("Device trust revoked successfully. Future access from this workstation is blocked until re-enrolled.");
+    }
+  };
+
+  // Format mm:ss for access token TTL
+  const formatTtl = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}m ${s < 10 ? "0" : ""}${s}s`;
+  };
+
+  const isAuthenticated = authState === "AUTHENTICATED" && session !== null;
+
+  // Filter capabilities
+  const capabilitiesList = Object.entries(session?.capabilities || {}).filter(([cap]) =>
+    cap.toLowerCase().includes(capSearchQuery.toLowerCase())
+  );
+  const grantedCount = capabilitiesList.filter(([_, allowed]) => allowed).length;
+
+  return (
+    <div className="space-y-6 max-w-5xl mx-auto pb-12">
+      {/* View Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <h1 className="text-xl font-bold text-content-primary">Staff Authentication & Device Trust</h1>
+            <Badge
+              variant={isAuthenticated ? (isDevSimulation ? "warning" : "success") : "neutral"}
+              dot={isAuthenticated}
+            >
+              {isAuthenticated
+                ? isDevSimulation
+                  ? "Dev Simulation (Unverified)"
+                  : "Staff Connected"
+                : "Offline / Signed Out"}
+            </Badge>
+          </div>
+          <p className="text-xs text-content-secondary">
+            Cryptographic RFC 7636 PKCE browser authentication, privacy-conscious device enrollment, and server-authoritative RBAC 4.0.
+          </p>
+        </div>
+
+        {/* Development-Only Simulation Trigger (Strictly locked to Development environment) */}
+        {!isAuthenticated && currentEnv === "development" && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleSimulateLogin}
+            leftIcon={<Sparkles className="w-3.5 h-3.5 text-amber-500" />}
+          >
+            Simulate Staff Sign-In (Dev)
+          </Button>
+        )}
+      </div>
+
+      {/* Messages */}
+      {successMessage && (
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{successMessage}</span>
+          </div>
+          <button onClick={() => setSuccessMessage(null)} className="text-emerald-500 hover:text-emerald-400">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+          <button onClick={() => setErrorMessage(null)} className="text-rose-500 hover:text-rose-400">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Target Server Environment Switcher Card */}
+      <Card className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border-subtle">
+          <div className="flex items-center gap-2">
+            <Globe className="w-4 h-4 text-brand" />
+            <h2 className="text-sm font-bold text-content-primary">Target Server Environment</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {serverStatus && (() => {
+              let color = "bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400";
+              let dot = "bg-rose-500";
+              let text = "UNREACHABLE";
+
+              if (serverStatus.state === "CONNECTED") {
+                color = "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400";
+                dot = "bg-emerald-500";
+                text = `CONNECTED (${serverStatus.latencyMs}ms)`;
+              } else if (serverStatus.state === "AUTHENTICATION_REQUIRED") {
+                color = "bg-sky-500/10 border-sky-500/30 text-sky-600 dark:text-sky-400";
+                dot = "bg-sky-500";
+                text = `AUTH REQUIRED (${serverStatus.latencyMs}ms)`;
+              } else if (serverStatus.state === "SERVER_REACHABLE") {
+                color = "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400";
+                dot = "bg-emerald-500";
+                text = `ONLINE (${serverStatus.latencyMs}ms)`;
+              } else if (serverStatus.state === "PERMISSION_DENIED") {
+                color = "bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400";
+                dot = "bg-amber-500";
+                text = `RESTRICTED (${serverStatus.latencyMs}ms)`;
+              } else if (serverStatus.state === "INCOMPATIBLE_SERVER") {
+                color = "bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400";
+                dot = "bg-amber-500";
+                text = "INCOMPATIBLE SERVER";
+              }
+
+              return (
+                <span className={`flex items-center gap-1.5 text-xs font-mono font-medium px-2.5 py-1 rounded-lg border ${color}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+                  <span>{text}</span>
+                </span>
+              );
+            })()}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => checkHealth()}
+              isLoading={isPingingServer}
+              leftIcon={<RefreshCw className={`w-3 h-3 ${isPingingServer ? "animate-spin" : ""}`} />}
+            >
+              Test Connection
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* Option 1: Production (Live Platform) */}
+          <button
+            type="button"
+            onClick={() => handleSelectEnvironment("production")}
+            className={`p-3.5 rounded-xl border text-left transition-all ${
+              currentEnv === "production"
+                ? "bg-brand/10 border-brand text-brand ring-1 ring-brand"
+                : "bg-surface-elevated border-border-base text-content-secondary hover:text-content-primary"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-content-primary flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-blue-500" />
+                <span>Production Platform</span>
+              </span>
+              <Badge variant={currentEnv === "production" ? "brand" : "neutral"}>
+                https://edclipse.com
+              </Badge>
+            </div>
+            <p className="text-[11px] text-content-secondary mt-1.5 leading-relaxed">
+              Live Edclipse LMS. Real staff authentication, hardware security keys, server-authoritative RBAC 4.0, and registered workstations.
+            </p>
+            <div className="mt-2 text-[10px] font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+              <CheckCircle2 className="w-3 h-3" />
+              <span>Zero dev mocks permitted</span>
+            </div>
+          </button>
+
+          {/* Option 2: Development (Local Staging) */}
+          <button
+            type="button"
+            onClick={() => handleSelectEnvironment("development")}
+            className={`p-3.5 rounded-xl border text-left transition-all ${
+              currentEnv === "development"
+                ? "bg-brand/10 border-brand text-brand ring-1 ring-brand"
+                : "bg-surface-elevated border-border-base text-content-secondary hover:text-content-primary"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-content-primary flex items-center gap-1.5">
+                <Server className="w-3.5 h-3.5 text-amber-500" />
+                <span>Local Development</span>
+              </span>
+              <Badge variant={currentEnv === "development" ? "brand" : "neutral"}>
+                http://localhost:3000
+              </Badge>
+            </div>
+            <p className="text-[11px] text-content-secondary mt-1.5 leading-relaxed">
+              Local Next.js dev server. Requires running <code className="font-mono">npm run dev</code> locally. Enables hermetic testing and isolated staging.
+            </p>
+            <div className="mt-2 text-[10px] font-mono text-amber-600 dark:text-amber-400 flex items-center gap-1">
+              <Sparkles className="w-3 h-3" />
+              <span>Simulated dev presets enabled</span>
+            </div>
+          </button>
+        </div>
+
+        {serverStatus && !serverStatus.online && (
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-semibold">Target Server Offline or Unreachable</p>
+              <p className="text-[11px] leading-relaxed">
+                {serverStatus.error || `Unable to reach ${serverStatus.serverUrl}.`}
+                {currentEnv === "development"
+                  ? " If you intend to connect to the live website, switch the target above to Production (https://edclipse.com)."
+                  : " Please verify your workstation has an active internet connection."}
+              </p>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {/* Truth-in-UI Session Banners */}
+      {isDevSimulation && isAuthenticated && (
+        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs flex items-center gap-2 font-mono">
+          <Sparkles className="w-4 h-4 shrink-0" />
+          <span>[DEV SIMULATION — UNVERIFIED] Simulated Administrator session loaded for UI inspection. Live server features will not mutate remote data.</span>
+        </div>
+      )}
+
+      {!isDevSimulation && isAuthenticated && (
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2 font-mono">
+          <ShieldCheck className="w-4 h-4 shrink-0" />
+          <span>[VERIFIED LIVE SESSION] Authenticated with {currentEnv === "production" ? "Production (edclipse.com)" : "Development"}. Server-authoritative RBAC 4.0 active.</span>
+        </div>
+      )}
+
+      {/* State A: Signed Out / Offline */}
+      {!isAuthenticated && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Primary Action Card */}
+            <Card className="lg:col-span-2 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-brand/10 text-brand flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-content-primary">Connect to Edclipse LMS</h3>
+                  <p className="text-xs text-content-secondary mt-0.5 leading-relaxed">
+                    Authenticate through your default system browser with hardware keys (WebAuthn/FIDO2), TOTP 2FA, or enterprise credentials.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-surface-elevated border border-border-base space-y-1.5">
+                <span className="text-xs font-semibold text-content-primary flex items-center gap-1.5">
+                  <WifiOff className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Offline Processing Guarantee (Phase D1)</span>
+                </span>
+                <p className="text-[11px] text-content-secondary leading-relaxed">
+                  You are currently offline or signed out. You can continue to use the <strong>AI Subtitle Studio</strong> (RTX 5080 GPU & Ryzen 9 CPU Faster-Whisper) with zero cloud upload. Server-connected actions (publishing subtitles, curriculum management) require signing in.
+                </p>
+              </div>
+
+              <div className="pt-2">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={handleSignIn}
+                  isLoading={isProcessing || authState === "AUTHORIZING"}
+                  leftIcon={<ExternalLink className="w-4 h-4" />}
+                  className="w-full"
+                >
+                  {authState === "AUTHORIZING"
+                    ? authProgressMessage || "Waiting for browser authorization..."
+                    : "Sign In via Default Browser (OAuth 2.0 PKCE)"}
+                </Button>
+              </div>
+            </Card>
+
+            {/* Zero-Trust Client Invariants Sidebar */}
+            <Card variant="subtle" className="space-y-4">
+              <span className="text-[11px] font-bold text-content-secondary uppercase tracking-wider flex items-center gap-1.5 font-mono">
+                <Lock className="w-3.5 h-3.5 text-brand" />
+                <span>Zero-Trust Invariants</span>
+              </span>
+
+              <div className="space-y-3 text-xs">
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-content-primary flex items-center gap-1.5 text-emerald-500">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>No Passwords in Desktop</span>
+                  </p>
+                  <p className="text-[11px] text-content-secondary leading-relaxed">
+                    Credentials are typed solely inside your browser, inheriting your existing 2FA/WebAuthn.
+                  </p>
+                </div>
+
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-content-primary flex items-center gap-1.5 text-emerald-500">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Ephemeral Loopback</span>
+                  </p>
+                  <p className="text-[11px] text-content-secondary leading-relaxed">
+                    Redirects strictly to 127.0.0.1 on a transient port, protected by high-entropy PKCE.
+                  </p>
+                </div>
+
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-content-primary flex items-center gap-1.5 text-emerald-500">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Independently Revocable</span>
+                  </p>
+                  <p className="text-[11px] text-content-secondary leading-relaxed">
+                    Device sessions can be revoked remotely from the LMS web security console.
+                  </p>
+                </div>
+              </div>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {/* State B: Authenticated Staff Session */}
+      {isAuthenticated && session && (
+        <div className="space-y-6">
+          {/* Identity & Device Summary Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Staff Identity */}
+            <Card className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-content-secondary uppercase tracking-wider flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-brand" />
+                  <span>Staff Identity</span>
+                </span>
+                <Badge variant="brand">{session.user.role}</Badge>
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-content-primary">{session.user.name}</h3>
+                <p className="text-xs text-content-secondary">{session.user.email}</p>
+                {session.user.branchCode && (
+                  <p className="text-[11px] text-content-muted font-mono mt-1">
+                    Branch: {session.user.branchCode}
+                  </p>
+                )}
+              </div>
+            </Card>
+
+            {/* Enrolled Workstation */}
+            <Card className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-content-secondary uppercase tracking-wider flex items-center gap-1.5">
+                  <Monitor className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Enrolled Device</span>
+                </span>
+                <Badge variant="success" dot>
+                  {session.device.status}
+                </Badge>
+              </div>
+              <div>
+                <h3 className="text-xs font-bold text-content-primary truncate">{session.device.label}</h3>
+                <p className="text-[11px] text-content-muted font-mono truncate">ID: {session.device.id}</p>
+                <p className="text-[11px] text-content-muted font-mono">
+                  Registered: {new Date(session.device.registeredAt).toLocaleDateString()}
+                </p>
+              </div>
+            </Card>
+
+            {/* Credential Health & Expiry */}
+            <Card className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-content-secondary uppercase tracking-wider flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Credential Health</span>
+                </span>
+                <span className="font-mono text-xs font-bold text-amber-500 tabular-nums">
+                  {formatTtl(timeRemainingSeconds)} TTL
+                </span>
+              </div>
+              <div className="space-y-1 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-content-secondary">Access Token (15m JWT):</span>
+                  <span className="font-mono text-emerald-500 font-semibold">Active</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-content-secondary">Refresh Token (30d):</span>
+                  <span className="font-mono text-brand font-semibold">Rotating</span>
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          {/* Action Button Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-surface border border-border-base">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleRefresh}
+                isLoading={isProcessing}
+                leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+              >
+                Refresh Session & Rotate Token
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => setShowRevokeModal(true)}
+                leftIcon={<ShieldAlert className="w-3.5 h-3.5" />}
+              >
+                Revoke Device Trust
+              </Button>
+            </div>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSignOut}
+              leftIcon={<LogOut className="w-3.5 h-3.5" />}
+            >
+              Sign Out
+            </Button>
+          </div>
+
+          {/* RBAC 4.0 Effective Capabilities Section */}
+          <Card className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border-subtle">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-content-primary">Effective RBAC 4.0 Capabilities</h3>
+                  <Badge variant="brand">
+                    {grantedCount} Granted / {capabilitiesList.length} Evaluated
+                  </Badge>
+                </div>
+                <p className="text-xs text-content-secondary mt-0.5">
+                  Resolved server-side through role defaults, branch ceilings, and personal ALLOW/DENY overrides.
+                </p>
+              </div>
+
+              <div className="w-full sm:w-64">
+                <SearchInput
+                  value={capSearchQuery}
+                  onChange={(e) => setCapSearchQuery(e.target.value)}
+                  onClear={() => setCapSearchQuery("")}
+                  placeholder="Filter capabilities..."
+                />
+              </div>
+            </div>
+
+            {/* Capabilities Matrix Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {capabilitiesList.length === 0 ? (
+                <div className="col-span-full p-8 text-center text-xs text-content-muted">
+                  No capabilities match your search query.
+                </div>
+              ) : (
+                capabilitiesList.map(([capName, isAllowed]) => (
+                  <div
+                    key={capName}
+                    className={`p-3 rounded-xl border flex items-start justify-between gap-2.5 transition-colors ${
+                      isAllowed
+                        ? "bg-surface border-border-base hover:border-emerald-500/40"
+                        : "bg-surface-subtle/30 border-border-subtle opacity-60"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <span className="font-mono text-[10px] text-content-muted block truncate uppercase">
+                        {capName.split(".")[0]}
+                      </span>
+                      <p className="font-mono text-xs font-semibold text-content-primary truncate" title={capName}>
+                        {capName}
+                      </p>
+                    </div>
+
+                    <Badge variant={isAllowed ? "success" : "neutral"} size="sm">
+                      {isAllowed ? "ALLOWED" : "DENIED"}
+                    </Badge>
+                  </div>
+                ))
+              )}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* Revocation Confirmation Modal */}
+      <Modal
+        isOpen={showRevokeModal}
+        onClose={() => setShowRevokeModal(false)}
+        title="Revoke Device Trust?"
+        subtitle="This action will terminate authenticated access on this workstation."
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setShowRevokeModal(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" size="sm" onClick={handleRevokeDevice}>
+              Yes, Revoke This Device
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-xs text-content-secondary leading-relaxed">
+          <p>
+            Revoking device trust will notify the Edclipse LMS to mark this device record as <strong>REVOKED</strong> and immediately invalidate all active access and refresh tokens.
+          </p>
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400">
+            <strong>Immediate Security Effect:</strong> Any ongoing server-connected operations will halt within 0 seconds. Local offline AI transcription will remain available.
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+};

@@ -55,3 +55,16 @@ data/*.mmdb
 # Private runtime file storage
 storage/
 
+# Rust / Cargo build artifacts
+target/
+**/target/
+
+# Python virtual environments
+venv/
+**/venv/
+__pycache__/
+*.pyc
+
+# Chrome test profiles and scratch
+.chrome_staging_profile*/
+scratch/

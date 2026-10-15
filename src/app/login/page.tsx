@@ -95,7 +95,15 @@ function LoginContent() {
 
       // Successful login -> Refresh session and redirect
       await refreshSession();
-      router.push(data.redirectTo || "/");
+      const returnUrlParam = searchParams.get("returnUrl") || searchParams.get("from");
+      const isSafeReturnUrl =
+        returnUrlParam &&
+        returnUrlParam.startsWith("/") &&
+        !returnUrlParam.startsWith("//") &&
+        !returnUrlParam.includes("://");
+
+      const destination = isSafeReturnUrl ? returnUrlParam : (data.redirectTo || "/");
+      router.push(destination);
       router.refresh();
     } catch {
       setErrorMessage("Unable to connect to server. Please try again.");

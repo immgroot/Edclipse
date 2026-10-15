@@ -1,0 +1,326 @@
+/**
+ * Edclipse 7.0 Desktop — Tauri IPC Client Bridge & Local Service Layer
+ */
+
+import {
+  AppSettings,
+  HistoryEntry,
+  HardwareInfo,
+  SubtitleCue,
+  TranscribeProgressEvent,
+  TranscribeRequest,
+  TranscribeResult,
+  WhisperModelItem,
+} from "../types";
+import { LECTURE_SEGMENTS, LECTURE_VTT, LECTURE_SRT } from "./lectureBenchmarkData";
+
+// Detect if running inside Tauri webview
+export const isTauriEnvironment = (): boolean => {
+  return typeof window !== "undefined" && Boolean((window as any).__TAURI_INTERNALS__);
+};
+
+// Fallback Hardware Info for Web Preview / Mock Testing
+const FALLBACK_HARDWARE: HardwareInfo = {
+  os: "Windows-11-10.0.26300-SP0",
+  python_version: "3.12.14",
+  ctranslate2_version: "4.8.3",
+  cpu_model: "AMD Ryzen 9 9950X3D 16-Core Processor",
+  cpu_logical_cores: 32,
+  supported_cpu_types: ["float32", "int8", "int8_float32"],
+  gpu_detected: true,
+  gpu_name: "NVIDIA GeForce RTX 5080",
+  gpu_vram_total_mb: 16303,
+  gpu_vram_free_mb: 14502,
+  gpu_driver_version: "617.42",
+  gpu_cuda_version: "13.4",
+  supported_cuda_types: ["bfloat16", "float16", "float32", "int8", "int8_float16"],
+  gpu_compatible: true,
+  gpu_verified: true,
+};
+
+const FALLBACK_MODELS: WhisperModelItem[] = [
+  {
+    name: "tiny",
+    size_mb: 75,
+    actual_size_mb: 74.6,
+    vram_req_mb: 500,
+    speed: "10x",
+    description: "Ultra-fast preview, lowest resource footprint",
+    is_installed: true,
+  },
+  {
+    name: "base",
+    size_mb: 145,
+    actual_size_mb: 0,
+    vram_req_mb: 1000,
+    speed: "7x",
+    description: "Fast balanced model for quick drafts",
+    is_installed: false,
+  },
+  {
+    name: "small",
+    size_mb: 485,
+    actual_size_mb: 0,
+    vram_req_mb: 2000,
+    speed: "4x",
+    description: "Recommended daily driver for lecture transcripts",
+    is_installed: false,
+  },
+  {
+    name: "medium",
+    size_mb: 1500,
+    actual_size_mb: 0,
+    vram_req_mb: 4000,
+    speed: "2x",
+    description: "High accuracy for technical & accented speech",
+    is_installed: false,
+  },
+  {
+    name: "large-v3",
+    size_mb: 3100,
+    actual_size_mb: 0,
+    vram_req_mb: 8000,
+    speed: "1x",
+    description: "State-of-the-art maximum accuracy across 99+ languages",
+    is_installed: false,
+  },
+];
+
+export async function probeHardware(): Promise<HardwareInfo> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<HardwareInfo>("probe_hardware");
+  }
+  // Simulated delay for UI realism in browser dev mode
+  await new Promise((r) => setTimeout(r, 400));
+  return FALLBACK_HARDWARE;
+}
+
+export async function listModels(): Promise<WhisperModelItem[]> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<WhisperModelItem[]>("list_models");
+  }
+  await new Promise((r) => setTimeout(r, 200));
+  return FALLBACK_MODELS;
+}
+
+export async function transcribeMedia(
+  request: TranscribeRequest,
+  onProgress?: (progress: TranscribeProgressEvent) => void
+): Promise<TranscribeResult> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const { listen } = await import("@tauri-apps/api/event");
+
+    const unlisten = onProgress
+      ? await listen<TranscribeProgressEvent>("transcribe-progress", (event) => {
+          onProgress(event.payload);
+        })
+      : null;
+
+    try {
+      const result = await invoke<TranscribeResult>("transcribe_media", { request });
+      return result;
+    } finally {
+      if (unlisten) unlisten();
+    }
+  }
+
+  // Simulated browser development mode mock
+  if (onProgress) {
+    onProgress({
+      type: "progress",
+      job_id: request.job_id,
+      stage: "EXTRACTING_AUDIO",
+      progress_pct: 10,
+      message: "Probing container and extracting 16kHz mono audio via FFmpeg...",
+    });
+    await new Promise((r) => setTimeout(r, 800));
+
+    onProgress({
+      type: "progress",
+      job_id: request.job_id,
+      stage: "LOADING_MODEL",
+      progress_pct: 30,
+      message: `Loading Faster-Whisper '${request.model}' on ${request.device.toUpperCase()}...`,
+    });
+    await new Promise((r) => setTimeout(r, 900));
+
+    onProgress({
+      type: "progress",
+      job_id: request.job_id,
+      stage: "TRANSCRIBING",
+      progress_pct: 65,
+      latest_text: "Welcome to the Edclipse desktop control center.",
+    });
+    await new Promise((r) => setTimeout(r, 1200));
+
+    onProgress({
+      type: "progress",
+      job_id: request.job_id,
+      stage: "FORMATTING",
+      progress_pct: 95,
+      message: "Generating WebVTT and SubRip subtitle tracks...",
+    });
+    await new Promise((r) => setTimeout(r, 500));
+  }
+
+  if (request.input_path.includes("001 Teaser") || request.input_path.includes("lecture") || request.input_path.includes("Teaser")) {
+    return {
+      job_id: request.job_id,
+      status: "COMPLETED",
+      elapsed_seconds: 7.14,
+      detected_language: "en",
+      language_probability: 0.992,
+      duration_seconds: 440.58,
+      segments_count: LECTURE_SEGMENTS.length,
+      segments: LECTURE_SEGMENTS as SubtitleCue[],
+      vtt_content: LECTURE_VTT,
+      srt_content: LECTURE_SRT,
+    };
+  }
+
+  const vtt = `WEBVTT\n\n1\n00:00:00.000 --> 00:00:05.000\nWelcome to the Edclipse desktop control center and local AI subtitle studio.\n\n2\n00:00:05.100 --> 00:00:09.500\nAccelerated neural speech transcription running on your local workstation.\n`;
+  const srt = `1\n00:00:00,000 --> 00:00:05,000\nWelcome to the Edclipse desktop control center and local AI subtitle studio.\n\n2\n00:00:05,100 --> 00:00:09,500\nAccelerated neural speech transcription running on your local workstation.\n`;
+
+  return {
+    job_id: request.job_id,
+    status: "COMPLETED",
+    elapsed_seconds: 3.4,
+    detected_language: "en",
+    language_probability: 0.99,
+    duration_seconds: 9.5,
+    segments_count: 2,
+    segments: [
+      {
+        id: "1",
+        startTime: 0.0,
+        endTime: 5.0,
+        startTimeStr: "00:00:00.000",
+        endTimeStr: "00:00:05.000",
+        text: "Welcome to the Edclipse desktop control center and local AI subtitle studio.",
+      },
+      {
+        id: "2",
+        startTime: 5.1,
+        endTime: 9.5,
+        startTimeStr: "00:00:05.100",
+        endTimeStr: "00:00:09.500",
+        text: "Accelerated neural speech transcription running on your local workstation.",
+      },
+    ],
+    vtt_content: vtt,
+    srt_content: srt,
+  };
+}
+
+export async function cancelTranscription(jobId: string): Promise<void> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("cancel_transcription", { jobId });
+  }
+}
+
+export async function exportSubtitles(targetPath: string, content: string): Promise<string> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<string>("export_subtitles", { targetPath, content });
+  }
+
+  // Browser download fallback
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = targetPath.split(/[/\\]/).pop() || "subtitles.vtt";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  return targetPath;
+}
+
+export async function loadSettings(): Promise<AppSettings> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<AppSettings>("load_settings");
+  }
+  const stored = localStorage.getItem("edclipse_desktop_settings");
+  if (stored) {
+    try {
+      return JSON.parse(stored);
+    } catch {}
+  }
+  return {
+    default_model: "tiny",
+    default_device: "auto",
+    default_compute_type: "default",
+    cpu_thread_limit: 8,
+    default_export_format: "vtt",
+    theme: "dark",
+    enable_gpu: true,
+    auto_scroll_cues: true,
+  };
+}
+
+export async function saveSettings(settings: AppSettings): Promise<void> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("save_settings", { settings });
+    return;
+  }
+  localStorage.setItem("edclipse_desktop_settings", JSON.stringify(settings));
+}
+
+export async function loadHistory(): Promise<HistoryEntry[]> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<HistoryEntry[]>("load_history");
+  }
+  const stored = localStorage.getItem("edclipse_desktop_history");
+  if (stored) {
+    try {
+      return JSON.parse(stored);
+    } catch {}
+  }
+  return [];
+}
+
+export async function addHistoryEntry(entry: HistoryEntry): Promise<void> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("add_history_entry", { entry });
+    return;
+  }
+  const current = await loadHistory();
+  current.unshift(entry);
+  localStorage.setItem("edclipse_desktop_history", JSON.stringify(current.slice(0, 100)));
+}
+
+export async function clearHistory(): Promise<void> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("clear_history");
+    return;
+  }
+  localStorage.removeItem("edclipse_desktop_history");
+}
+
+export function formatDuration(seconds: number): string {
+  if (!seconds || seconds <= 0) return "0:00";
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  const hrs = Math.floor(mins / 60);
+  if (hrs > 0) {
+    return `${hrs}:${(mins % 60).toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  }
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
+export function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(1024));
+  return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
+}

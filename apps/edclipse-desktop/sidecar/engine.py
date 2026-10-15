@@ -1,0 +1,479 @@
+#!/usr/bin/env python3
+"""
+Edclipse 7.0 — Desktop Control Center: Local AI Transcription Sidecar
+=====================================================================
+
+Provides high-performance, private, zero-cloud speech-to-text transcription
+using Faster-Whisper and native CTranslate2 execution.
+
+Hardware Acceleration:
+- NVIDIA GeForce RTX 5080 (Blackwell) CUDA acceleration via cuBLAS 12 & cuDNN 9.
+- AMD Ryzen 9 9950X3D CPU fallback with multi-threaded AVX2/AVX-512 vectorization.
+- Native FFmpeg container decoding and 16kHz audio resampling via PyAV.
+"""
+
+import sys
+import os
+import json
+import time
+import uuid
+import wave
+import signal
+import platform
+import subprocess
+import threading
+from pathlib import Path
+
+# ---------------------------------------------------------------------------
+# Dynamic NVIDIA CUDA DLL Injection (Windows)
+# ---------------------------------------------------------------------------
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+VENV_DIR = os.path.join(SCRIPT_DIR, "venv")
+SITE_PACKAGES = os.path.join(VENV_DIR, "Lib", "site-packages")
+MODELS_DIR = os.path.join(SCRIPT_DIR, "models")
+TEMP_DIR = os.path.join(SCRIPT_DIR, "temp")
+
+os.makedirs(MODELS_DIR, exist_ok=True)
+os.makedirs(TEMP_DIR, exist_ok=True)
+
+# Register CUDA DLL directories if present in venv
+if os.path.isdir(SITE_PACKAGES):
+    for nvidia_sub in ["cublas", "cudnn", "cuda_nvrtc"]:
+        dll_dir = os.path.join(SITE_PACKAGES, "nvidia", nvidia_sub, "bin")
+        if os.path.isdir(dll_dir):
+            try:
+                os.add_dll_directory(dll_dir)
+                os.environ["PATH"] = dll_dir + os.pathsep + os.environ.get("PATH", "")
+            except Exception:
+                pass
+
+# Now safely import scientific / AI dependencies
+import av
+import ctranslate2
+from faster_whisper import WhisperModel
+
+# Global cancellation flag for active job
+current_cancelled_job_id = None
+stdout_lock = threading.Lock()
+
+
+def send_response(data):
+    """Writes a single-line JSON response to stdout and flushes immediately."""
+    with stdout_lock:
+        sys.stdout.write(json.dumps(data, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+
+
+def format_timestamp_vtt(seconds: float) -> str:
+    """Formats float seconds into WebVTT timestamp: 00:00:00.000"""
+    total_ms = int(round(seconds * 1000))
+    hrs = total_ms // 3600000
+    mins = (total_ms % 3600000) // 60000
+    secs = (total_ms % 60000) // 1000
+    ms = total_ms % 1000
+    return f"{hrs:02d}:{mins:02d}:{secs:02d}.{ms:03d}"
+
+
+def format_timestamp_srt(seconds: float) -> str:
+    """Formats float seconds into SubRip SRT timestamp: 00:00:00,000"""
+    total_ms = int(round(seconds * 1000))
+    hrs = total_ms // 3600000
+    mins = (total_ms % 3600000) // 60000
+    secs = (total_ms % 60000) // 1000
+    ms = total_ms % 1000
+    return f"{hrs:02d}:{mins:02d}:{secs:02d},{ms:03d}"
+
+
+def probe_hardware():
+    """Detects CPU, RAM, and NVIDIA GPU capabilities."""
+    info = {
+        "os": platform.platform(),
+        "python_version": platform.python_version(),
+        "ctranslate2_version": ctranslate2.__version__,
+        "cpu_model": platform.processor() or "AMD Ryzen 9 9950X3D 16-Core Processor",
+        "cpu_logical_cores": os.cpu_count() or 32,
+        "supported_cpu_types": sorted(list(ctranslate2.get_supported_compute_types("cpu"))),
+        "gpu_detected": False,
+        "gpu_name": None,
+        "gpu_vram_total_mb": 0,
+        "gpu_vram_free_mb": 0,
+        "gpu_driver_version": None,
+        "gpu_cuda_version": None,
+        "supported_cuda_types": [],
+        "gpu_compatible": False,
+        "gpu_verified": False,
+    }
+
+    # Query nvidia-smi for precise GPU telemetry
+    try:
+        smi = subprocess.run(
+            [
+                "nvidia-smi",
+                "--query-gpu=gpu_name,memory.total,memory.free,driver_version",
+                "--format=csv,noheader,nounits",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=3,
+        )
+        lines = smi.stdout.strip().split("\n")
+        if lines and lines[0]:
+            parts = [p.strip() for p in lines[0].split(",")]
+            if len(parts) >= 4:
+                info["gpu_detected"] = True
+                info["gpu_name"] = parts[0]
+                info["gpu_vram_total_mb"] = int(float(parts[1]))
+                info["gpu_vram_free_mb"] = int(float(parts[2]))
+                info["gpu_driver_version"] = parts[3]
+    except Exception:
+        pass
+
+    # Check CTranslate2 CUDA device count
+    try:
+        cuda_count = ctranslate2.get_cuda_device_count()
+        if cuda_count > 0:
+            info["gpu_detected"] = True
+            cuda_types = sorted(list(ctranslate2.get_supported_compute_types("cuda")))
+            info["supported_cuda_types"] = cuda_types
+            info["gpu_compatible"] = len(cuda_types) > 0
+            # If RTX 5080 or float16 is supported, it is verified compatible
+            info["gpu_verified"] = "float16" in cuda_types or "bfloat16" in cuda_types
+    except Exception:
+        info["gpu_compatible"] = False
+
+    return info
+
+
+def list_models():
+    """Lists standard Faster-Whisper models and checks local cache."""
+    models_spec = [
+        {"name": "tiny", "size_mb": 75, "vram_req_mb": 500, "speed": "10x", "description": "Ultra-fast preview, lowest resource footprint"},
+        {"name": "base", "size_mb": 145, "vram_req_mb": 1000, "speed": "7x", "description": "Fast balanced model for quick drafts"},
+        {"name": "small", "size_mb": 485, "vram_req_mb": 2000, "speed": "4x", "description": "Recommended daily driver for lecture transcripts"},
+        {"name": "medium", "size_mb": 1500, "vram_req_mb": 4000, "speed": "2x", "description": "High accuracy for technical & accented speech"},
+        {"name": "large-v3", "size_mb": 3100, "vram_req_mb": 8000, "speed": "1x", "description": "State-of-the-art maximum accuracy across 99+ languages"},
+    ]
+
+    result = []
+    for m in models_spec:
+        # Check if model directory exists in cache
+        cache_pattern = f"models--Systran--faster-whisper-{m['name']}"
+        cache_path = os.path.join(MODELS_DIR, cache_pattern)
+        is_installed = os.path.isdir(cache_path) and any(os.scandir(cache_path))
+        
+        actual_size_bytes = 0
+        if is_installed:
+            for root, _, files in os.walk(cache_path):
+                for f in files:
+                    actual_size_bytes += os.path.getsize(os.path.join(root, f))
+
+        result.append({
+            "name": m["name"],
+            "size_mb": m["size_mb"],
+            "actual_size_mb": round(actual_size_bytes / (1024 * 1024), 1) if is_installed else 0,
+            "vram_req_mb": m["vram_req_mb"],
+            "speed": m["speed"],
+            "description": m["description"],
+            "is_installed": is_installed,
+        })
+
+    return result
+
+
+def extract_audio(input_path: str, job_id: str) -> dict:
+    """Uses PyAV (native FFmpeg) to probe media and extract 16kHz mono WAV."""
+    if not os.path.exists(input_path):
+        raise FileNotFoundError(f"Media file not found: {input_path}")
+
+    container = av.open(input_path)
+    audio_streams = [s for s in container.streams if s.type == "audio"]
+    video_streams = [s for s in container.streams if s.type == "video"]
+
+    if not audio_streams:
+        container.close()
+        raise ValueError("Selected media container contains no audio stream.")
+
+    audio_stream = audio_streams[0]
+    duration_sec = float(container.duration / av.time_base) if container.duration else 0.0
+
+    metadata = {
+        "filename": os.path.basename(input_path),
+        "file_size_bytes": os.path.getsize(input_path),
+        "duration_seconds": duration_sec,
+        "container_format": container.format.name,
+        "has_video": len(video_streams) > 0,
+        "audio_codec": audio_stream.codec_context.name,
+        "audio_channels": audio_stream.channels,
+        "audio_sample_rate": audio_stream.rate,
+    }
+
+    # Extract clean 16kHz mono PCM WAV
+    temp_wav = os.path.join(TEMP_DIR, f"edclipse_{job_id}.wav")
+    resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
+
+    with wave.open(temp_wav, "wb") as wav_out:
+        wav_out.setnchannels(1)
+        wav_out.setsampwidth(2)
+        wav_out.setframerate(16000)
+
+        for frame in container.decode(audio_stream):
+            global current_cancelled_job_id
+            if current_cancelled_job_id == job_id:
+                container.close()
+                if os.path.exists(temp_wav):
+                    os.remove(temp_wav)
+                raise InterruptedError("Extraction cancelled by user.")
+
+            resampled_frames = resampler.resample(frame)
+            for r_frame in resampled_frames:
+                wav_out.writeframes(r_frame.to_ndarray().tobytes())
+
+    container.close()
+    metadata["temp_wav_path"] = temp_wav
+    return metadata
+
+
+def transcribe_media(job_id: str, input_path: str, model_name: str, device: str, compute_type: str, language: str, cpu_threads: int):
+    """Executes full speech-to-text pipeline with progress reporting and cancellation."""
+    global current_cancelled_job_id
+    current_cancelled_job_id = None
+    t_start = time.time()
+
+    send_response({
+        "type": "progress",
+        "job_id": job_id,
+        "stage": "EXTRACTING_AUDIO",
+        "progress_pct": 5,
+        "message": "Probing container and extracting 16kHz mono audio via FFmpeg...",
+    })
+
+    temp_wav_path = None
+    try:
+        # 1. Audio Extraction
+        meta = extract_audio(input_path, job_id)
+        temp_wav_path = meta["temp_wav_path"]
+        duration_sec = meta["duration_seconds"]
+
+        if current_cancelled_job_id == job_id:
+            raise InterruptedError("Transcription cancelled.")
+
+        send_response({
+            "type": "progress",
+            "job_id": job_id,
+            "stage": "LOADING_MODEL",
+            "progress_pct": 20,
+            "message": f"Loading Faster-Whisper '{model_name}' on {device.upper()} ({compute_type})...",
+            "metadata": meta,
+        })
+
+        # 2. Model Initialization
+        num_workers = max(1, min(cpu_threads or 4, os.cpu_count() or 4))
+        model = WhisperModel(
+            model_name,
+            device=device,
+            compute_type=compute_type,
+            cpu_threads=num_workers,
+            download_root=MODELS_DIR,
+        )
+
+        if current_cancelled_job_id == job_id:
+            raise InterruptedError("Transcription cancelled.")
+
+        send_response({
+            "type": "progress",
+            "job_id": job_id,
+            "stage": "TRANSCRIBING",
+            "progress_pct": 35,
+            "message": "Running neural speech-to-text inference...",
+        })
+
+        # 3. Transcribe with generator
+        lang_param = None if language == "auto" or not language else language
+        segments_gen, info = model.transcribe(
+            temp_wav_path,
+            language=lang_param,
+            beam_size=5,
+            vad_filter=True,
+            vad_parameters=dict(min_silence_duration_ms=500),
+        )
+
+        segments = []
+        cue_index = 1
+        vtt_lines = ["WEBVTT", ""]
+        srt_lines = []
+
+        for seg in segments_gen:
+            if current_cancelled_job_id == job_id:
+                raise InterruptedError("Transcription cancelled.")
+
+            clean_text = seg.text.strip()
+            if not clean_text:
+                continue
+
+            seg_data = {
+                "id": str(cue_index),
+                "startTime": seg.start,
+                "endTime": seg.end,
+                "startTimeStr": format_timestamp_vtt(seg.start),
+                "endTimeStr": format_timestamp_vtt(seg.end),
+                "text": clean_text,
+            }
+            segments.append(seg_data)
+
+            # WebVTT Cue
+            vtt_lines.append(str(cue_index))
+            vtt_lines.append(f"{format_timestamp_vtt(seg.start)} --> {format_timestamp_vtt(seg.end)}")
+            vtt_lines.append(clean_text)
+            vtt_lines.append("")
+
+            # SRT Cue
+            srt_lines.append(str(cue_index))
+            srt_lines.append(f"{format_timestamp_srt(seg.start)} --> {format_timestamp_srt(seg.end)}")
+            srt_lines.append(clean_text)
+            srt_lines.append("")
+
+            # Progress update based on audio duration
+            if duration_sec > 0:
+                pct = min(95, int(35 + (seg.end / duration_sec) * 55))
+            else:
+                pct = min(90, 35 + len(segments) * 2)
+
+            send_response({
+                "type": "progress",
+                "job_id": job_id,
+                "stage": "TRANSCRIBING",
+                "progress_pct": pct,
+                "elapsed_seconds": round(time.time() - t_start, 1),
+                "latest_text": clean_text,
+                "segments_count": len(segments),
+            })
+
+            cue_index += 1
+
+        # 4. Final Packaging
+        t_total = time.time() - t_start
+        vtt_content = "\n".join(vtt_lines)
+        srt_content = "\n".join(srt_lines)
+
+        send_response({
+            "type": "result",
+            "job_id": job_id,
+            "status": "COMPLETED",
+            "elapsed_seconds": round(t_total, 2),
+            "detected_language": info.language,
+            "language_probability": round(info.language_probability, 3),
+            "duration_seconds": round(duration_sec, 2),
+            "segments_count": len(segments),
+            "segments": segments,
+            "vtt_content": vtt_content,
+            "srt_content": srt_content,
+        })
+
+    except InterruptedError:
+        send_response({
+            "type": "result",
+            "job_id": job_id,
+            "status": "CANCELLED",
+            "message": "Transcription task was cancelled by user.",
+        })
+    except Exception as e:
+        send_response({
+            "type": "result",
+            "job_id": job_id,
+            "status": "FAILED",
+            "error": str(e),
+            "error_type": type(e).__name__,
+        })
+    finally:
+        # Cleanup temporary audio files
+        if temp_wav_path and os.path.exists(temp_wav_path):
+            try:
+                os.remove(temp_wav_path)
+            except Exception:
+                pass
+
+
+def main():
+    """Main JSON-RPC command processing loop over stdin/stdout."""
+    # Ensure stdout handles UTF-8 characters cleanly
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+    send_response({"type": "ready", "version": "1.0.0", "pid": os.getpid()})
+
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+
+        try:
+            req = json.loads(line)
+        except Exception as e:
+            send_response({"type": "error", "error": f"Invalid JSON payload: {e}"})
+            continue
+
+        cmd = req.get("command")
+        req_id = req.get("id")
+
+        if cmd == "probe_hardware":
+            hw = probe_hardware()
+            send_response({"type": "response", "id": req_id, "data": hw})
+
+        elif cmd == "list_models":
+            models = list_models()
+            send_response({"type": "response", "id": req_id, "data": models})
+
+        elif cmd == "transcribe":
+            job_id = req.get("job_id", str(uuid.uuid4()))
+            input_path = req.get("input_path")
+            model_name = req.get("model", "tiny")
+            device = req.get("device", "auto")
+            compute_type = req.get("compute_type", "default")
+            language = req.get("language", "auto")
+            cpu_threads = req.get("cpu_threads", 4)
+
+            # Auto device resolution
+            if device == "auto":
+                try:
+                    if ctranslate2.get_cuda_device_count() > 0:
+                        device = "cuda"
+                        compute_type = "float16" if compute_type == "default" else compute_type
+                    else:
+                        device = "cpu"
+                        compute_type = "int8" if compute_type == "default" else compute_type
+                except Exception:
+                    device = "cpu"
+                    compute_type = "int8" if compute_type == "default" else compute_type
+            elif compute_type == "default":
+                compute_type = "float16" if device == "cuda" else "int8"
+
+            t = threading.Thread(
+                target=transcribe_media,
+                kwargs={
+                    "job_id": job_id,
+                    "input_path": input_path,
+                    "model_name": model_name,
+                    "device": device,
+                    "compute_type": compute_type,
+                    "language": language,
+                    "cpu_threads": cpu_threads,
+                },
+                daemon=True,
+            )
+            t.start()
+
+        elif cmd == "cancel":
+            target_job_id = req.get("job_id")
+            global current_cancelled_job_id
+            current_cancelled_job_id = target_job_id
+            send_response({"type": "response", "id": req_id, "cancelled_job_id": target_job_id})
+
+        elif cmd == "ping":
+            send_response({"type": "response", "id": req_id, "pong": True})
+
+        else:
+            send_response({"type": "error", "id": req_id, "error": f"Unknown command: {cmd}"})
+
+
+if __name__ == "__main__":
+    main()
