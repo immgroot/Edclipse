@@ -27,6 +27,8 @@ import {
 import { DesktopAuthState, DesktopSession } from "../types";
 import {
   initiateDesktopAuthorization,
+  cancelDesktopAuthorization,
+  openSystemBrowser,
   refreshDesktopSession,
   logoutDesktopSession,
   revokeCurrentDevice,
@@ -216,6 +218,12 @@ export const StaffAuthView: React.FC<StaffAuthViewProps> = ({
   const [isPingingServer, setIsPingingServer] = useState<boolean>(false);
   const [showTechnicalIds, setShowTechnicalIds] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [pendingAuthUrl, setPendingAuthUrl] = useState<string | null>(null);
+  const [authCountdownSeconds, setAuthCountdownSeconds] = useState<number>(90);
+  const [isCopiedAuthUrl, setIsCopiedAuthUrl] = useState<boolean>(false);
+  const [showDevOptions, setShowDevOptions] = useState<boolean>(() => {
+    return currentEnv === "development" || (typeof window !== "undefined" && window.location.hash.includes("dev_mode"));
+  });
 
   const handleCopyId = (id: string) => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -266,19 +274,66 @@ export const StaffAuthView: React.FC<StaffAuthViewProps> = ({
     }
   }, []);
 
-  // Access Token Expiration Countdown
+  // 1. Authorization 90-second Countdown Timer
+  useEffect(() => {
+    if (authState !== "AUTHORIZING") {
+      setAuthCountdownSeconds(90);
+      return;
+    }
+    const timer = setInterval(() => {
+      setAuthCountdownSeconds((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [authState]);
+
+  // 2. Access Token Expiration Countdown & Silent Auto-Renewal
   useEffect(() => {
     if (!session?.expiresAt) {
       setTimeRemainingSeconds(0);
       return;
     }
-    const updateTime = () => {
+    let isSilentRefreshing = false;
+
+    const updateTime = async () => {
       const remaining = Math.max(0, Math.floor((session.expiresAt - Date.now()) / 1000));
       setTimeRemainingSeconds(remaining);
-      if (remaining === 0 && authState === "AUTHENTICATED") {
+
+      // Silent background refresh when under 60 seconds remaining
+      if (
+        remaining <= 60 &&
+        remaining > 0 &&
+        !isSilentRefreshing &&
+        !session.isSimulated &&
+        session.refreshToken &&
+        authState === "AUTHENTICATED"
+      ) {
+        isSilentRefreshing = true;
+        try {
+          const refreshed = await refreshDesktopSession(session);
+          onUpdateSession(refreshed, "AUTHENTICATED");
+        } catch {
+          // Allow natural countdown to finish if refresh temporarily fails
+        } finally {
+          isSilentRefreshing = false;
+        }
+      } else if (remaining === 0 && authState === "AUTHENTICATED") {
+        if (!session.isSimulated && session.refreshToken) {
+          try {
+            const refreshed = await refreshDesktopSession(session);
+            onUpdateSession(refreshed, "AUTHENTICATED");
+            return;
+          } catch {}
+        }
         onUpdateSession(session, "SESSION_EXPIRED");
       }
     };
+
     updateTime();
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
@@ -290,23 +345,44 @@ export const StaffAuthView: React.FC<StaffAuthViewProps> = ({
     setErrorMessage(null);
     setSuccessMessage(null);
     setIsDevSimulation(false);
+    setPendingAuthUrl(null);
+    setAuthCountdownSeconds(90);
     onUpdateSession(null, "AUTHORIZING");
 
     try {
       const targetUrl = getServerUrl();
       const newSession = await initiateDesktopAuthorization(
         targetUrl,
-        (msg) => setAuthProgressMessage(msg)
+        (msg) => setAuthProgressMessage(msg),
+        (url) => setPendingAuthUrl(url)
       );
       onUpdateSession(newSession, "AUTHENTICATED");
       setSuccessMessage(`Welcome, ${newSession.user.name}! Desktop connected to ${currentEnv === "production" ? "Production (edclipse.com)" : "Development"} with ${newSession.user.role} authority.`);
     } catch (err: any) {
-      setErrorMessage(err?.message || "Failed to authorize desktop application.");
+      if (err?.message?.includes("cancelled") || err?.message?.includes("Cancelled")) {
+        setErrorMessage("Sign-in cancelled by user.");
+      } else {
+        setErrorMessage(err?.message || "Failed to authorize desktop application.");
+      }
       onUpdateSession(null, "SIGNED_OUT");
     } finally {
       setIsProcessing(false);
       setAuthProgressMessage("");
+      setPendingAuthUrl(null);
     }
+  };
+
+  // Cancel Pending Browser Sign-In
+  const handleCancelSignIn = async () => {
+    setIsProcessing(true);
+    try {
+      await cancelDesktopAuthorization();
+    } catch {}
+    setAuthProgressMessage("");
+    setPendingAuthUrl(null);
+    setIsProcessing(false);
+    onUpdateSession(null, "SIGNED_OUT");
+    setErrorMessage("Sign-in aborted.");
   };
 
   // Quick Preset Simulation for Headless QA / Development Testing
@@ -517,63 +593,107 @@ export const StaffAuthView: React.FC<StaffAuthViewProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {/* Option 1: Production (Live Platform) */}
-          <button
-            type="button"
-            onClick={() => handleSelectEnvironment("production")}
-            className={`p-3.5 rounded-xl border text-left transition-all ${
-              currentEnv === "production"
-                ? "bg-brand/10 border-brand text-brand ring-1 ring-brand"
-                : "bg-surface-elevated border-border-base text-content-secondary hover:text-content-primary"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-content-primary flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-blue-500" />
-                <span>Production Platform</span>
-              </span>
-              <Badge variant={currentEnv === "production" ? "brand" : "neutral"}>
-                https://edclipse.com
-              </Badge>
-            </div>
-            <p className="text-[11px] text-content-secondary mt-1.5 leading-relaxed">
-              Live Edclipse LMS. Real staff authentication, hardware security keys, server-authoritative RBAC 4.0, and registered workstations.
-            </p>
-            <div className="mt-2 text-[10px] font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-              <CheckCircle2 className="w-3 h-3" />
-              <span>Zero dev mocks permitted</span>
-            </div>
-          </button>
+        {showDevOptions ? (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {/* Option 1: Production (Live Platform) */}
+              <button
+                type="button"
+                onClick={() => handleSelectEnvironment("production")}
+                className={`p-3.5 rounded-xl border text-left transition-all ${
+                  currentEnv === "production"
+                    ? "bg-brand/10 border-brand text-brand ring-1 ring-brand"
+                    : "bg-surface-elevated border-border-base text-content-secondary hover:text-content-primary"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-content-primary flex items-center gap-1.5">
+                    <Globe className="w-3.5 h-3.5 text-blue-500" />
+                    <span>Production Platform</span>
+                  </span>
+                  <Badge variant={currentEnv === "production" ? "brand" : "neutral"}>
+                    https://edclipse.com
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-content-secondary mt-1.5 leading-relaxed">
+                  Live Edclipse LMS. Real staff authentication, hardware security keys, server-authoritative RBAC 4.0, and registered workstations.
+                </p>
+                <div className="mt-2 text-[10px] font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>Zero dev mocks permitted</span>
+                </div>
+              </button>
 
-          {/* Option 2: Development (Local Staging) */}
-          <button
-            type="button"
-            onClick={() => handleSelectEnvironment("development")}
-            className={`p-3.5 rounded-xl border text-left transition-all ${
-              currentEnv === "development"
-                ? "bg-brand/10 border-brand text-brand ring-1 ring-brand"
-                : "bg-surface-elevated border-border-base text-content-secondary hover:text-content-primary"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-content-primary flex items-center gap-1.5">
-                <Server className="w-3.5 h-3.5 text-amber-500" />
-                <span>Local Development</span>
-              </span>
-              <Badge variant={currentEnv === "development" ? "brand" : "neutral"}>
-                http://localhost:3000
-              </Badge>
+              {/* Option 2: Development (Local Staging) */}
+              <button
+                type="button"
+                onClick={() => handleSelectEnvironment("development")}
+                className={`p-3.5 rounded-xl border text-left transition-all ${
+                  currentEnv === "development"
+                    ? "bg-brand/10 border-brand text-brand ring-1 ring-brand"
+                    : "bg-surface-elevated border-border-base text-content-secondary hover:text-content-primary"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-content-primary flex items-center gap-1.5">
+                    <Server className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Local Development</span>
+                  </span>
+                  <Badge variant={currentEnv === "development" ? "brand" : "neutral"}>
+                    http://localhost:3000
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-content-secondary mt-1.5 leading-relaxed">
+                  Local Next.js dev server. Requires running <code className="font-mono">npm run dev</code> locally. Enables hermetic testing and isolated staging.
+                </p>
+                <div className="mt-2 text-[10px] font-mono text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" />
+                  <span>Simulated dev presets enabled</span>
+                </div>
+              </button>
             </div>
-            <p className="text-[11px] text-content-secondary mt-1.5 leading-relaxed">
-              Local Next.js dev server. Requires running <code className="font-mono">npm run dev</code> locally. Enables hermetic testing and isolated staging.
-            </p>
-            <div className="mt-2 text-[10px] font-mono text-amber-600 dark:text-amber-400 flex items-center gap-1">
-              <Sparkles className="w-3 h-3" />
-              <span>Simulated dev presets enabled</span>
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => setShowDevOptions(false)}
+                className="text-[11px] text-content-muted hover:text-content-primary underline cursor-pointer"
+              >
+                Hide Developer Options
+              </button>
             </div>
-          </button>
-        </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {/* Standard Production Card */}
+            <div className="p-3.5 rounded-xl border bg-brand/5 border-brand/30 text-left">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-content-primary flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-brand" />
+                  <span>Production Platform Gateway</span>
+                </span>
+                <Badge variant="brand">
+                  https://edclipse.com
+                </Badge>
+              </div>
+              <p className="text-[11px] text-content-secondary mt-1.5 leading-relaxed">
+                Live Edclipse platform with server-authoritative RBAC 4.0, registered workstations, and verified staff sessions.
+              </p>
+              <div className="mt-2 flex items-center justify-between text-[10px]">
+                <span className="font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>Production invariants enforced</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowDevOptions(true)}
+                  className="text-content-muted hover:text-content-primary underline cursor-pointer"
+                >
+                  Configure Developer Endpoint
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {serverStatus && !serverStatus.online && (
           <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs flex items-start gap-2">
@@ -634,20 +754,90 @@ export const StaffAuthView: React.FC<StaffAuthViewProps> = ({
                 </p>
               </div>
 
-              <div className="pt-2">
-                <Button
-                  variant="primary"
-                  size="lg"
-                  onClick={handleSignIn}
-                  isLoading={isProcessing || authState === "AUTHORIZING"}
-                  leftIcon={<ExternalLink className="w-4 h-4" />}
-                  className="w-full"
-                >
-                  {authState === "AUTHORIZING"
-                    ? authProgressMessage || "Waiting for browser authorization..."
-                    : "Sign In via Default Browser (OAuth 2.0 PKCE)"}
-                </Button>
-              </div>
+              {authState === "AUTHORIZING" ? (
+                <div className="pt-2 space-y-3">
+                  <div className="p-3.5 rounded-xl bg-brand/5 border border-brand/30 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-content-primary flex items-center gap-2">
+                        <RefreshCw className="w-3.5 h-3.5 text-brand animate-spin" />
+                        <span>{authProgressMessage || "Waiting for browser approval..."}</span>
+                      </span>
+                      <Badge variant="brand" size="sm">
+                        <Clock className="w-3 h-3 mr-1" />
+                        {authCountdownSeconds}s remaining
+                      </Badge>
+                    </div>
+
+                    <p className="text-[11px] text-content-secondary leading-relaxed">
+                      Your default browser was opened. Please sign in to approve workstation access. This application will connect automatically once authorized.
+                    </p>
+
+                    {pendingAuthUrl && (
+                      <div className="pt-1 space-y-1.5 border-t border-brand/10">
+                        <span className="text-[10px] text-content-muted uppercase tracking-wider font-mono block">
+                          Manual Authorization Link (Fallback)
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            readOnly
+                            value={pendingAuthUrl}
+                            className="flex-1 bg-surface-elevated border border-border-base rounded-lg px-2.5 py-1 text-[11px] font-mono text-content-secondary select-all truncate"
+                          />
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                navigator.clipboard.writeText(pendingAuthUrl);
+                              }
+                              setIsCopiedAuthUrl(true);
+                              setTimeout(() => setIsCopiedAuthUrl(false), 2000);
+                            }}
+                            leftIcon={isCopiedAuthUrl ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                          >
+                            {isCopiedAuthUrl ? "Copied" : "Copy"}
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => openSystemBrowser(pendingAuthUrl)}
+                            leftIcon={<ExternalLink className="w-3.5 h-3.5" />}
+                          >
+                            Launch
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="danger"
+                      size="md"
+                      onClick={handleCancelSignIn}
+                      isLoading={isProcessing}
+                      leftIcon={<X className="w-4 h-4" />}
+                      className="w-full"
+                    >
+                      Cancel Sign-In
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="pt-2">
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    onClick={handleSignIn}
+                    isLoading={isProcessing}
+                    leftIcon={<ExternalLink className="w-4 h-4" />}
+                    className="w-full"
+                  >
+                    Sign In via Default Browser (OAuth 2.0 PKCE)
+                  </Button>
+                </div>
+              )}
             </Card>
 
             {/* Zero-Trust Client Invariants Sidebar */}

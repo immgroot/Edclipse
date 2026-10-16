@@ -107,6 +107,8 @@ model User {
   featureOverrides       FeatureOverride[]
   createdInvitations     PlatformInvitation[]       @relation("StaffInviter")
   trustedDevices         TrustedDevice[]
+  desktopAuthCodes       DesktopAuthCode[]
+  desktopDevices         DesktopDevice[]
   contactSubmissions     ContactSubmission[]
   courseReviews          CourseReview[]
   recentlyViewed         RecentlyViewedCourse[]
@@ -1804,5 +1806,48 @@ model WorkspaceAuditEvent {
   @@index([entityId])
 }
 
+// ==============================================================================
+// EDCLIPSE DESKTOP — AUTHENTICATION & DEVICE TRUST REGISTRY
+// ==============================================================================
 
+model DesktopAuthCode {
+  id              String    @id @default(cuid())
+  codeHash        String    @unique
+  codeChallenge   String
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientDeviceId  String
+  deviceLabel     String
+  redirectUri     String
+  expiresAt       DateTime
+  usedAt          DateTime?
+  createdAt       DateTime  @default(now())
 
+  @@index([codeHash])
+  @@index([expiresAt])
+  @@index([userId])
+}
+
+model DesktopDevice {
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientDeviceId        String
+  deviceLabel           String
+  osVersion             String?
+  appVersion            String?
+  ipAddress             String?
+  status                String    @default("ACTIVE") // "ACTIVE", "REVOKED"
+  refreshTokenHash      String?   @unique
+  refreshTokenExpiresAt DateTime?
+  lastSeenAt            DateTime  @default(now())
+  createdAt             DateTime  @default(now())
+  revokedAt             DateTime?
+  revokedReason         String?
+
+  @@unique([userId, clientDeviceId])
+  @@index([userId])
+  @@index([clientDeviceId])
+  @@index([refreshTokenHash])
+  @@index([status])
+}

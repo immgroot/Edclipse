@@ -1,14 +1,25 @@
 import React from "react";
+import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { CourseCatalogClient } from "@/components/courses/CourseCatalogClient";
 import { getUserCourseEntitlements } from "@/lib/auth-server";
+import { isPlatformStaffRole } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function CourseCatalogPage() {
   const session = await getSession();
+
+  if (!session) {
+    redirect("/login?from=/courses");
+  }
+
+  if (!isPlatformStaffRole(session.role) && session.status !== "ACTIVE") {
+    redirect("/account-status");
+  }
+
   let initialCourses: any[] = [];
 
   if (session?.userId) {

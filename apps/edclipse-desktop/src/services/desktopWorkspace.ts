@@ -108,12 +108,57 @@ async function workspaceRequest<T>(
   const data = response.data;
 
   if (!response.ok) {
-    const errMessage = (data && data.error) || response.statusText || `Request failed with status ${response.status}`;
+    let errMessage = (data && data.error) || response.statusText || `Request failed with status ${response.status}`;
     const errCode = (data && data.code) || `HTTP_${response.status}`;
+
+    // Translate technical "Unknown action: <ACTION>" into human-actionable capability mismatch
+    if (typeof errMessage === "string" && errMessage.includes("Unknown action:")) {
+      const actionName = errMessage.replace("Unknown action:", "").trim();
+      errMessage = `Server Compatibility Notice: The connected server (${serverUrl}) does not support the action "${actionName}". The Edclipse backend deployment must be updated to support this Desktop v1.2.1 curriculum feature.`;
+    }
+
     throw new WorkspaceApiError(errMessage, response.status, errCode);
   }
 
   return data as T;
+}
+
+export interface ServerCapabilitiesResult {
+  success: boolean;
+  version?: string;
+  apiVersion?: string;
+  supportedCurriculumActions?: string[];
+  features?: Record<string, boolean>;
+  isCompatible?: boolean;
+}
+
+/**
+ * Fetches server-advertised capabilities for version negotiation.
+ */
+export async function fetchServerCapabilities(
+  serverUrl: string = getServerUrl()
+): Promise<ServerCapabilitiesResult> {
+  try {
+    const res = await desktopFetch(`${serverUrl}/api/desktop/capabilities`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    });
+    if (res.ok && res.data?.success) {
+      return {
+        ...res.data,
+        isCompatible: true,
+      };
+    }
+    return {
+      success: false,
+      isCompatible: false,
+    };
+  } catch {
+    return {
+      success: false,
+      isCompatible: false,
+    };
+  }
 }
 
 // ============================================================================
@@ -700,6 +745,133 @@ export async function fetchCourseCurriculum(
     { ...options, method: "GET" }
   );
 }
+
+// ============================================================================
+// BULK PUBLISHING & STATUS MANAGEMENT HELPERS (Phase 1)
+// ============================================================================
+
+/**
+ * Toggles a section's status between DRAFT and PUBLISHED.
+ */
+export async function setSectionStatus(
+  session: DesktopSession,
+  params: { sectionId: string; status: "DRAFT" | "PUBLISHED" },
+  options?: RequestOptions
+): Promise<{ success: boolean; section: any }> {
+  return await mutateCurriculum(
+    session,
+    { action: "SET_SECTION_STATUS", ...params },
+    options
+  );
+}
+
+/**
+ * Toggles a lecture's status between DRAFT and PUBLISHED (guarded by video source check).
+ */
+export async function setLectureStatus(
+  session: DesktopSession,
+  params: { lectureId: string; status: "DRAFT" | "PUBLISHED" },
+  options?: RequestOptions
+): Promise<{ success: boolean; lecture: any }> {
+  return await mutateCurriculum(
+    session,
+    { action: "SET_LECTURE_STATUS", ...params },
+    options
+  );
+}
+
+/**
+ * Bulk updates lecture statuses across course, section, or arbitrary multi-selection.
+ */
+export async function bulkSetLectureStatus(
+  session: DesktopSession,
+  params: {
+    courseId?: string;
+    sectionId?: string;
+    lectureIds?: string[];
+    status: "DRAFT" | "PUBLISHED";
+    allowPartial?: boolean;
+  },
+  options?: RequestOptions
+): Promise<{
+  success: boolean;
+  updatedCount: number;
+  skippedCount: number;
+  skippedLectures: { id: string; title: string; reason: string }[];
+}> {
+  return await mutateCurriculum(
+    session,
+    { action: "BULK_SET_LECTURE_STATUS", ...params },
+    options
+  );
+}
+
+/**
+ * Atomically publishes an entire course, its sections, and all ready lectures.
+ */
+export async function bulkPublishCourse(
+  session: DesktopSession,
+  params: {
+    courseId: string;
+    publishSections?: boolean;
+    publishReadyLectures?: boolean;
+    allowPartial?: boolean;
+  },
+  options?: RequestOptions
+): Promise<{
+  success: boolean;
+  course: any;
+  sectionsUpdated: number;
+  lecturesPublished: number;
+  skippedCount: number;
+  skippedLectures: { id: string; title: string }[];
+}> {
+  return await mutateCurriculum(
+    session,
+    { action: "BULK_PUBLISH_COURSE", ...params },
+    options
+  );
+}
+
+/**
+ * Safely reverts an entire course, its sections, and lectures back to DRAFT.
+ */
+export async function bulkUnpublishCourse(
+  session: DesktopSession,
+  params: {
+    courseId: string;
+    unpublishSections?: boolean;
+    unpublishLectures?: boolean;
+  },
+  options?: RequestOptions
+): Promise<{
+  success: boolean;
+  course: any;
+  sectionsUpdated: number;
+  lecturesUpdated: number;
+}> {
+  return await mutateCurriculum(
+    session,
+    { action: "BULK_UNPUBLISH_COURSE", ...params },
+    options
+  );
+}
+
+/**
+ * Audits pre-publication readiness and returns issues, blockers, and recommendations.
+ */
+export async function checkCourseReadiness(
+  session: DesktopSession,
+  courseId: string,
+  options?: RequestOptions
+): Promise<{ success: boolean; report: any }> {
+  return await mutateCurriculum(
+    session,
+    { action: "CHECK_COURSE_READINESS", courseId },
+    options
+  );
+}
+
 
 
 

@@ -24,17 +24,29 @@ import {
   Move,
   Unlink,
   AlertTriangle,
+  CheckSquare,
+  Globe,
+  EyeOff,
+  ShieldAlert,
 } from "lucide-react";
 import {
   DesktopSession,
   CurriculumCourseItem,
   CurriculumLectureItem,
   WorkspaceVideoContext,
+  HardwareInfo,
+  WhisperModelItem,
 } from "../types";
 import {
   fetchCurriculumCourses,
   fetchCourseCurriculum,
   mutateCurriculum,
+  setSectionStatus,
+  setLectureStatus,
+  bulkSetLectureStatus,
+  bulkPublishCourse,
+  bulkUnpublishCourse,
+  checkCourseReadiness,
 } from "../services/desktopWorkspace";
 import { formatBytes, formatDuration } from "../services/tauri";
 import { Card } from "../components/ui/Card";
@@ -42,6 +54,7 @@ import { Button } from "../components/ui/Button";
 import { Badge } from "../components/ui/Badge";
 import { SearchInput } from "../components/ui/SearchInput";
 import { Modal } from "../components/ui/Modal";
+import { CurriculumSubtitlesTab } from "../components/curriculum/CurriculumSubtitlesTab";
 
 export type CourseTab =
   | "OVERVIEW"
@@ -53,6 +66,9 @@ export type CourseTab =
 
 interface CurriculumEditorViewProps {
   session: DesktopSession | null;
+  hardware?: HardwareInfo | null;
+  models?: WhisperModelItem[];
+  onSessionUpdate?: (updated: DesktopSession) => void;
   onNavigateStudioWithVideo?: (context: WorkspaceVideoContext) => void;
   onNavigateWorkspace?: () => void;
   onNavigateImporter?: () => void;
@@ -140,6 +156,9 @@ const FALLBACK_SAMPLE_COURSES: CurriculumCourseItem[] = [
 
 export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
   session,
+  hardware,
+  models = [],
+  onSessionUpdate,
   onNavigateStudioWithVideo,
   onNavigateWorkspace,
   onNavigateImporter,
@@ -216,6 +235,23 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
 
   // 11. Status Toggle
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<boolean>(false);
+
+  // 12. Multi-lecture Selection & Bulk Publishing State (Phase 1)
+  const [selectedLectureIds, setSelectedLectureIds] = useState<Set<string>>(new Set());
+  const [isBulkProcessing, setIsBulkProcessing] = useState<boolean>(false);
+  const [bulkConfirmModal, setBulkConfirmModal] = useState<{
+    isOpen: boolean;
+    mode: "SELECTED_PUBLISH" | "SELECTED_UNPUBLISH" | "SECTION_PUBLISH" | "SECTION_UNPUBLISH" | "COURSE_PUBLISH" | "COURSE_UNPUBLISH";
+    sectionId?: string;
+    sectionTitle?: string;
+    readyCount?: number;
+    unreadyCount?: number;
+    unreadyTitles?: string[];
+  } | null>(null);
+
+  // 13. Preflight Readiness Report State
+  const [readinessReport, setReadinessReport] = useState<any | null>(null);
+  const [isLoadingReadiness, setIsLoadingReadiness] = useState<boolean>(false);
 
   // Load courses
   const loadCourses = async () => {
@@ -704,6 +740,298 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
     }
   };
 
+  // 15. Selection Handlers (Multi-Lecture Selection)
+  const toggleSelectLecture = (id: string) => {
+    setSelectedLectureIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectSection = (sectionId: string) => {
+    const section = selectedCourse?.sections.find((s) => s.id === sectionId);
+    if (!section) return;
+    const allSectionIds = section.lectures.map((l) => l.id);
+    const allSelected = allSectionIds.every((id) => selectedLectureIds.has(id));
+
+    setSelectedLectureIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) {
+        allSectionIds.forEach((id) => next.delete(id));
+      } else {
+        allSectionIds.forEach((id) => next.add(id));
+      }
+      return next;
+    });
+  };
+
+  const selectAllLectures = () => {
+    if (!selectedCourse) return;
+    const allIds = selectedCourse.sections.flatMap((s) => s.lectures.map((l) => l.id));
+    setSelectedLectureIds(new Set(allIds));
+  };
+
+  const clearSelection = () => {
+    setSelectedLectureIds(new Set());
+  };
+
+  // 16. Lecture & Section Status Toggles with Video Pre-flight Guard
+  const handleToggleLectureStatus = async (lectureId: string, currentStatus?: string) => {
+    if (!session) return;
+    const isCurrentlyPublished = currentStatus === "PUBLISHED";
+    const nextStatus = isCurrentlyPublished ? "DRAFT" : "PUBLISHED";
+
+    if (nextStatus === "PUBLISHED") {
+      const lecture = selectedCourse?.sections.flatMap((s) => s.lectures).find((l) => l.id === lectureId);
+      if (lecture && !lecture.hasVideo && !lecture.bunnyVideoId) {
+        setError(`Cannot publish "${lecture.title}": No video source assigned.`);
+        return;
+      }
+    }
+
+    try {
+      if (!session.isSimulated) {
+        await setLectureStatus(session, { lectureId, status: nextStatus });
+      }
+      setCourses((prev) =>
+        prev.map((c) =>
+          c.id === selectedCourseId
+            ? {
+                ...c,
+                sections: c.sections.map((s) => ({
+                  ...s,
+                  lectures: s.lectures.map((l) => (l.id === lectureId ? { ...l, status: nextStatus } : l)),
+                })),
+              }
+            : c
+        )
+      );
+      if (detailedCourse) {
+        setDetailedCourse((prev: any) => ({
+          ...prev,
+          sections: prev.sections.map((s: any) => ({
+            ...s,
+            lectures: s.lectures.map((l: any) => (l.id === lectureId ? { ...l, status: nextStatus } : l)),
+          })),
+        }));
+      }
+      showNotification(`Lecture status updated to ${nextStatus}.`);
+    } catch (err: any) {
+      setError(err.message || "Failed to update lecture status.");
+    }
+  };
+
+  const handleToggleSectionStatus = async (sectionId: string, currentStatus?: string) => {
+    if (!session) return;
+    const isCurrentlyPublished = currentStatus === "PUBLISHED";
+    const nextStatus = isCurrentlyPublished ? "DRAFT" : "PUBLISHED";
+
+    try {
+      if (!session.isSimulated) {
+        await setSectionStatus(session, { sectionId, status: nextStatus });
+      }
+      setCourses((prev) =>
+        prev.map((c) =>
+          c.id === selectedCourseId
+            ? {
+                ...c,
+                sections: c.sections.map((s) => (s.id === sectionId ? { ...s, status: nextStatus } : s)),
+              }
+            : c
+        )
+      );
+      if (detailedCourse) {
+        setDetailedCourse((prev: any) => ({
+          ...prev,
+          sections: prev.sections.map((s: any) => (s.id === sectionId ? { ...s, status: nextStatus } : s)),
+        }));
+      }
+      showNotification(`Section status updated to ${nextStatus}.`);
+    } catch (err: any) {
+      setError(err.message || "Failed to update section status.");
+    }
+  };
+
+  // 17. Bulk Operations Preparation & Execution
+  const prepareBulkPublishSelected = () => {
+    if (selectedLectureIds.size === 0 || !selectedCourse) return;
+    const selectedLectures = selectedCourse.sections
+      .flatMap((s) => s.lectures)
+      .filter((l) => selectedLectureIds.has(l.id));
+
+    const readyCount = selectedLectures.filter((l) => l.hasVideo || l.bunnyVideoId).length;
+    const unreadyLectures = selectedLectures.filter((l) => !l.hasVideo && !l.bunnyVideoId);
+
+    setBulkConfirmModal({
+      isOpen: true,
+      mode: "SELECTED_PUBLISH",
+      readyCount,
+      unreadyCount: unreadyLectures.length,
+      unreadyTitles: unreadyLectures.map((l) => l.title),
+    });
+  };
+
+  const prepareBulkUnpublishSelected = () => {
+    if (selectedLectureIds.size === 0) return;
+    setBulkConfirmModal({
+      isOpen: true,
+      mode: "SELECTED_UNPUBLISH",
+    });
+  };
+
+  const prepareBulkPublishSection = (sectionId: string, sectionTitle: string) => {
+    const section = selectedCourse?.sections.find((s) => s.id === sectionId);
+    if (!section) return;
+    const readyCount = section.lectures.filter((l) => l.hasVideo || l.bunnyVideoId).length;
+    const unreadyLectures = section.lectures.filter((l) => !l.hasVideo && !l.bunnyVideoId);
+
+    setBulkConfirmModal({
+      isOpen: true,
+      mode: "SECTION_PUBLISH",
+      sectionId,
+      sectionTitle,
+      readyCount,
+      unreadyCount: unreadyLectures.length,
+      unreadyTitles: unreadyLectures.map((l) => l.title),
+    });
+  };
+
+  const prepareBulkUnpublishSection = (sectionId: string, sectionTitle: string) => {
+    setBulkConfirmModal({
+      isOpen: true,
+      mode: "SECTION_UNPUBLISH",
+      sectionId,
+      sectionTitle,
+    });
+  };
+
+  const prepareBulkPublishCourse = () => {
+    if (!selectedCourse) return;
+    const allLectures = selectedCourse.sections.flatMap((s) => s.lectures);
+    const readyCount = allLectures.filter((l) => l.hasVideo || l.bunnyVideoId).length;
+    const unreadyLectures = allLectures.filter((l) => !l.hasVideo && !l.bunnyVideoId);
+
+    setBulkConfirmModal({
+      isOpen: true,
+      mode: "COURSE_PUBLISH",
+      readyCount,
+      unreadyCount: unreadyLectures.length,
+      unreadyTitles: unreadyLectures.map((l) => l.title),
+    });
+  };
+
+  const prepareBulkUnpublishCourse = () => {
+    setBulkConfirmModal({
+      isOpen: true,
+      mode: "COURSE_UNPUBLISH",
+    });
+  };
+
+  const executeBulkAction = async () => {
+    if (!bulkConfirmModal || !session || !selectedCourseId) return;
+    setIsBulkProcessing(true);
+    setError(null);
+
+    try {
+      const mode = bulkConfirmModal.mode;
+      if (mode === "SELECTED_PUBLISH") {
+        const res = await bulkSetLectureStatus(session, {
+          courseId: selectedCourseId,
+          lectureIds: Array.from(selectedLectureIds),
+          status: "PUBLISHED",
+          allowPartial: true,
+        });
+        showNotification(`Published ${res.updatedCount} lectures (${res.skippedCount} skipped).`);
+        clearSelection();
+      } else if (mode === "SELECTED_UNPUBLISH") {
+        const res = await bulkSetLectureStatus(session, {
+          courseId: selectedCourseId,
+          lectureIds: Array.from(selectedLectureIds),
+          status: "DRAFT",
+        });
+        showNotification(`Unpublished ${res.updatedCount} lectures.`);
+        clearSelection();
+      } else if (mode === "SECTION_PUBLISH") {
+        const secId = bulkConfirmModal.sectionId!;
+        await setSectionStatus(session, { sectionId: secId, status: "PUBLISHED" });
+        const res = await bulkSetLectureStatus(session, {
+          sectionId: secId,
+          status: "PUBLISHED",
+          allowPartial: true,
+        });
+        showNotification(`Section published with ${res.updatedCount} lectures (${res.skippedCount} skipped).`);
+      } else if (mode === "SECTION_UNPUBLISH") {
+        const secId = bulkConfirmModal.sectionId!;
+        await setSectionStatus(session, { sectionId: secId, status: "DRAFT" });
+        const res = await bulkSetLectureStatus(session, {
+          sectionId: secId,
+          status: "DRAFT",
+        });
+        showNotification(`Section and ${res.updatedCount} lectures reverted to draft.`);
+      } else if (mode === "COURSE_PUBLISH") {
+        const res = await bulkPublishCourse(session, {
+          courseId: selectedCourseId,
+          publishSections: true,
+          publishReadyLectures: true,
+          allowPartial: true,
+        });
+        showNotification(`Course published! (${res.sectionsUpdated} sections, ${res.lecturesPublished} lectures)`);
+      } else if (mode === "COURSE_UNPUBLISH") {
+        const res = await bulkUnpublishCourse(session, {
+          courseId: selectedCourseId,
+          unpublishSections: true,
+          unpublishLectures: true,
+        });
+        showNotification(`Course reverted to draft (${res.sectionsUpdated} sections, ${res.lecturesUpdated} lectures).`);
+      }
+
+      setBulkConfirmModal(null);
+      await loadCourses();
+      await loadCourseDetails(selectedCourseId);
+    } catch (err: any) {
+      setError(err.message || "Bulk operation failed.");
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
+  // 18. Readiness Audit Handler
+  const handleFetchReadiness = async () => {
+    if (!selectedCourseId || !session) return;
+    setIsLoadingReadiness(true);
+    try {
+      if (!session.isSimulated) {
+        const res = await checkCourseReadiness(session, selectedCourseId);
+        if (res && res.report) {
+          setReadinessReport(res.report);
+          return;
+        }
+      }
+      setReadinessReport({
+        courseId: selectedCourseId,
+        courseTitle: selectedCourse?.title || "Ethical Hacking",
+        isReadyForPublish: videoPercent > 0,
+        blockersCount: videoPercent === 0 ? 1 : 0,
+        warningsCount: videoPercent < 100 ? totalLectures - lecturesWithVideo : 0,
+        infosCount: 1,
+        issues: videoPercent === 0 ? [
+          {
+            severity: "BLOCKER",
+            code: "NO_READY_LECTURES",
+            message: "No lectures have videos assigned.",
+            recommendation: "Assign videos to lectures before publishing.",
+          }
+        ] : [],
+      });
+    } catch (err: any) {
+      setError(err.message || "Failed to audit readiness.");
+    } finally {
+      setIsLoadingReadiness(false);
+    }
+  };
+
   // Filtered courses
   const filteredCourses = courses.filter(
     (c) =>
@@ -721,6 +1049,14 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
       0
     ) || 0;
   const videoPercent = totalLectures > 0 ? Math.round((lecturesWithVideo / totalLectures) * 100) : 0;
+  const publishedLecturesCount =
+    selectedCourse?.sections.reduce(
+      (acc, s) => acc + s.lectures.filter((l) => l.status === "PUBLISHED").length,
+      0
+    ) || 0;
+  const draftLecturesCount = totalLectures - publishedLecturesCount;
+  const publishedSectionsCount =
+    selectedCourse?.sections.filter((s) => s.status === "PUBLISHED").length || 0;
 
   // Flatten all resources for Files tab
   const allResources: DetailedResourceItem[] = [];
@@ -981,6 +1317,58 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
       {/* ========================================================================= */}
       {selectedCourse && (
         <div className="space-y-5">
+          {/* Issue 7 Status Consistency Banners */}
+          {detailedCourse?.status === "PUBLISHED" && publishedLecturesCount === 0 && (
+            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-3">
+              <ShieldAlert className="w-5 h-5 shrink-0 text-rose-500 mt-0.5" />
+              <div className="space-y-1 flex-1">
+                <p className="font-bold text-rose-600 dark:text-rose-400">
+                  Inconsistent Status Notice: Course is Published, but 0 of {totalLectures} lectures are published!
+                </p>
+                <p className="text-[11px] leading-relaxed">
+                  Students visiting this course on the website will see an empty syllabus and cannot view any videos because all lectures are currently in <strong>DRAFT</strong> status. Use <strong>"Bulk Publish Course"</strong> to publish all ready lectures with videos.
+                </p>
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={prepareBulkPublishCourse}
+                leftIcon={<Globe className="w-3.5 h-3.5" />}
+                className="shrink-0"
+              >
+                Bulk Publish Now
+              </Button>
+            </div>
+          )}
+
+          {detailedCourse?.status === "PUBLISHED" && publishedLecturesCount > 0 && draftLecturesCount > 0 && (
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 shrink-0 text-amber-500 mt-0.5" />
+              <div className="space-y-0.5 flex-1">
+                <p className="font-semibold text-amber-600 dark:text-amber-400">
+                  Partial Publication: {publishedLecturesCount} published lectures, {draftLecturesCount} draft lectures
+                </p>
+                <p className="text-[11px] leading-relaxed">
+                  Only the {publishedLecturesCount} published lectures are visible to students. The {draftLecturesCount} draft lectures remain hidden until published.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {detailedCourse?.status === "DRAFT" && (
+            <div className="p-3 rounded-xl bg-surface-elevated border border-border-base text-content-secondary text-xs flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <EyeOff className="w-4 h-4 text-content-muted shrink-0" />
+                <span>
+                  Course Status: <strong>DRAFT</strong> — Course and all lectures are hidden from students.
+                </span>
+              </div>
+              <Badge variant="neutral" size="sm">
+                {publishedLecturesCount}/{totalLectures} Lectures Published
+              </Badge>
+            </div>
+          )}
+
           {/* Tabs Bar */}
           <div className="flex items-center gap-1 border-b border-border-subtle overflow-x-auto pb-px">
             {(
@@ -1015,7 +1403,7 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
           {activeTab === "OVERVIEW" && (
             <div className="space-y-5">
               {/* Quick Stat Cards */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 <Card variant="subtle" className="p-3.5 space-y-1">
                   <span className="text-[10px] uppercase font-mono font-bold text-content-muted">Total Sections</span>
                   <p className="text-base font-bold text-content-primary">{totalSections}</p>
@@ -1028,6 +1416,12 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
                   <span className="text-[10px] uppercase font-mono font-bold text-content-muted">Videos Linked</span>
                   <p className="text-base font-bold text-emerald-500">
                     {lecturesWithVideo} / {totalLectures} ({videoPercent}%)
+                  </p>
+                </Card>
+                <Card variant="subtle" className="p-3.5 space-y-1">
+                  <span className="text-[10px] uppercase font-mono font-bold text-content-muted">Lecture Status</span>
+                  <p className={`text-base font-bold ${publishedLecturesCount > 0 ? "text-emerald-500" : "text-amber-500"}`}>
+                    {publishedLecturesCount} / {totalLectures} Live
                   </p>
                 </Card>
                 <Card variant="subtle" className="p-3.5 space-y-1">
@@ -1079,36 +1473,118 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
           {activeTab === "CURRICULUM" && (
             <div className="space-y-4">
               {/* Action Toolbar */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-elevated p-3 rounded-xl border border-border-subtle">
-                <div className="flex items-center gap-2 flex-1">
-                  <div className="w-full sm:w-64">
-                    <SearchInput
-                      value={curriculumSearch}
-                      onChange={(e) => setCurriculumSearch(e.target.value)}
-                      onClear={() => setCurriculumSearch("")}
-                      placeholder="Filter section / lecture..."
-                    />
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-elevated p-3 rounded-xl border border-border-subtle">
+                  <div className="flex items-center gap-2 flex-1">
+                    <div className="w-full sm:w-64">
+                      <SearchInput
+                        value={curriculumSearch}
+                        onChange={(e) => setCurriculumSearch(e.target.value)}
+                        onClear={() => setCurriculumSearch("")}
+                        placeholder="Filter section / lecture..."
+                      />
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => expandAllSections(true)}>
+                      Expand All
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => expandAllSections(false)}>
+                      Collapse All
+                    </Button>
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => expandAllSections(true)}>
-                    Expand All
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => expandAllSections(false)}>
-                    Collapse All
-                  </Button>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setNewSectionTitle("");
+                        setIsAddSectionOpen(true);
+                      }}
+                      leftIcon={<Plus className="w-4 h-4" />}
+                    >
+                      Add Section
+                    </Button>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      setNewSectionTitle("");
-                      setIsAddSectionOpen(true);
-                    }}
-                    leftIcon={<Plus className="w-4 h-4" />}
-                  >
-                    Add Section
-                  </Button>
+                {/* Bulk Operations Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-surface-elevated/80 border border-border-base text-xs">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-semibold text-content-primary">
+                      Curriculum Stats:
+                    </span>
+                    <Badge variant="success" size="sm">
+                      {publishedLecturesCount} / {totalLectures} Published
+                    </Badge>
+                    {draftLecturesCount > 0 && (
+                      <Badge variant="warning" size="sm">
+                        {draftLecturesCount} Draft
+                      </Badge>
+                    )}
+                    <span className="text-content-muted text-[11px]">
+                      • {lecturesWithVideo} with video ({videoPercent}%)
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {selectedLectureIds.size > 0 ? (
+                      <div className="flex items-center gap-2 bg-brand/10 border border-brand/30 px-2.5 py-1 rounded-lg">
+                        <span className="font-bold text-brand text-xs">
+                          {selectedLectureIds.size} selected
+                        </span>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={prepareBulkPublishSelected}
+                          leftIcon={<Globe className="w-3.5 h-3.5" />}
+                        >
+                          Publish Selected
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={prepareBulkUnpublishSelected}
+                          leftIcon={<EyeOff className="w-3.5 h-3.5" />}
+                        >
+                          Unpublish Selected
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={clearSelection}
+                          className="text-[11px] text-content-muted hover:text-content-primary px-1.5 py-0.5 rounded"
+                        >
+                          Deselect
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={selectAllLectures}
+                          leftIcon={<CheckSquare className="w-3.5 h-3.5" />}
+                        >
+                          Select All ({totalLectures})
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={prepareBulkPublishCourse}
+                          leftIcon={<Globe className="w-3.5 h-3.5 text-emerald-500" />}
+                        >
+                          Bulk Publish Course
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={prepareBulkUnpublishCourse}
+                          leftIcon={<EyeOff className="w-3.5 h-3.5 text-amber-500" />}
+                        >
+                          Unpublish Course
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -1116,6 +1592,10 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
               <div className="space-y-3">
                 {displayedSections.map((sec, sIdx) => {
                   const isExpanded = expandedSections[sec.id] ?? (sIdx < 3);
+                  const isSectionAllSelected =
+                    sec.lectures.length > 0 &&
+                    sec.lectures.every((l) => selectedLectureIds.has(l.id));
+
                   return (
                     <div
                       key={sec.id}
@@ -1123,28 +1603,75 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
                     >
                       {/* Section Header */}
                       <div className="p-3 flex items-center justify-between gap-3 hover:bg-surface-elevated transition-colors">
-                        <div
-                          onClick={() => toggleSection(sec.id)}
-                          className="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1"
-                        >
-                          {isExpanded ? (
-                            <ChevronDown className="w-4 h-4 text-content-muted shrink-0" />
-                          ) : (
-                            <ChevronRight className="w-4 h-4 text-content-muted shrink-0" />
-                          )}
-                          <span className="w-5 h-5 rounded bg-brand/10 text-brand font-mono font-bold text-[10px] flex items-center justify-center shrink-0">
-                            {sec.sortOrder}
-                          </span>
-                          <span className="text-xs font-bold text-content-primary truncate">
-                            {sec.title}
-                          </span>
-                          <span className="text-[11px] text-content-muted font-mono ml-2">
-                            ({sec.lectures.length} lecture{sec.lectures.length === 1 ? "" : "s"})
-                          </span>
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <input
+                            type="checkbox"
+                            checked={isSectionAllSelected}
+                            onChange={() => toggleSelectSection(sec.id)}
+                            className="w-4 h-4 rounded text-brand border-border-base cursor-pointer shrink-0"
+                            title="Select / deselect all lectures in this section"
+                          />
+                          <div
+                            onClick={() => toggleSection(sec.id)}
+                            className="flex items-center gap-2 cursor-pointer min-w-0 flex-1"
+                          >
+                            {isExpanded ? (
+                              <ChevronDown className="w-4 h-4 text-content-muted shrink-0" />
+                            ) : (
+                              <ChevronRight className="w-4 h-4 text-content-muted shrink-0" />
+                            )}
+                            <span className="w-5 h-5 rounded bg-brand/10 text-brand font-mono font-bold text-[10px] flex items-center justify-center shrink-0">
+                              {sec.sortOrder}
+                            </span>
+                            <span className="text-xs font-bold text-content-primary truncate">
+                              {sec.title}
+                            </span>
+                            <span className="text-[11px] text-content-muted font-mono shrink-0">
+                              ({sec.lectures.length} lecture{sec.lectures.length === 1 ? "" : "s"})
+                            </span>
+                          </div>
                         </div>
 
-                        {/* Section Actions */}
-                        <div className="flex items-center gap-1 shrink-0">
+                        {/* Section Status & Actions */}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {/* Section Status Badge with Click to Toggle */}
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSectionStatus(sec.id, sec.status)}
+                            className="cursor-pointer"
+                            title="Click to toggle Section status between DRAFT and PUBLISHED"
+                          >
+                            <Badge
+                              variant={sec.status === "PUBLISHED" ? "success" : "warning"}
+                              size="sm"
+                            >
+                              {sec.status || "DRAFT"}
+                            </Badge>
+                          </button>
+
+                          {/* Quick Publish Section Button */}
+                          <button
+                            type="button"
+                            onClick={() => prepareBulkPublishSection(sec.id, sec.title)}
+                            className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
+                            title="Publish section and all ready lectures"
+                          >
+                            <Globe className="w-3 h-3" />
+                            <span>Publish All</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => prepareBulkUnpublishSection(sec.id, sec.title)}
+                            className="px-2 py-0.5 rounded bg-surface text-content-muted hover:text-amber-500 border border-border-subtle text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
+                            title="Revert section and lectures to draft"
+                          >
+                            <EyeOff className="w-3 h-3" />
+                            <span>Draft</span>
+                          </button>
+
+                          <div className="w-[1px] h-3.5 bg-border-subtle mx-0.5" />
+
                           <button
                             type="button"
                             onClick={() => handleMoveSection(sec.id, "UP")}
@@ -1211,9 +1738,20 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
                               return (
                                 <div
                                   key={lec.id}
-                                  className="p-2.5 rounded-lg bg-surface-elevated border border-border-subtle flex items-center justify-between gap-3 text-xs hover:border-brand/30 transition-colors"
+                                  className={`p-2.5 rounded-lg border flex items-center justify-between gap-3 text-xs transition-colors ${
+                                    selectedLectureIds.has(lec.id)
+                                      ? "bg-brand/5 border-brand/40 shadow-sm"
+                                      : "bg-surface-elevated border-border-subtle hover:border-brand/30"
+                                  }`}
                                 >
                                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                    <input
+                                      type="checkbox"
+                                      checked={selectedLectureIds.has(lec.id)}
+                                      onChange={() => toggleSelectLecture(lec.id)}
+                                      className="w-3.5 h-3.5 rounded text-brand border-border-base cursor-pointer shrink-0"
+                                      title="Select lecture for bulk action"
+                                    />
                                     <Film className="w-3.5 h-3.5 text-brand shrink-0" />
                                     <span className="font-mono text-[10px] text-content-muted shrink-0">
                                       {lec.sortOrder.toString().padStart(2, "0")}
@@ -1236,6 +1774,32 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
 
                                   {/* Lecture Action Controls */}
                                   <div className="flex items-center gap-1.5 shrink-0">
+                                    {/* Status Toggle Button */}
+                                    {lec.status === "PUBLISHED" ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleToggleLectureStatus(lec.id, "PUBLISHED")}
+                                        className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-semibold flex items-center gap-1 hover:bg-rose-500/10 hover:text-rose-500 hover:border-rose-500/30 transition-colors cursor-pointer"
+                                        title="Status: PUBLISHED. Click to revert to DRAFT"
+                                      >
+                                        <Globe className="w-3 h-3" />
+                                        <span>PUBLISHED</span>
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleToggleLectureStatus(lec.id, "DRAFT")}
+                                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                                          hasVid
+                                            ? "bg-amber-500/10 text-amber-500 border border-amber-500/30 hover:bg-emerald-500/10 hover:text-emerald-500 hover:border-emerald-500/30"
+                                            : "bg-surface text-content-muted border border-border-base hover:border-amber-500/30"
+                                        }`}
+                                        title={hasVid ? "Status: DRAFT. Click to publish" : "Status: DRAFT. Assign video before publishing"}
+                                      >
+                                        <EyeOff className="w-3 h-3" />
+                                        <span>DRAFT</span>
+                                      </button>
+                                    )}
                                     {/* Video Link / Unlink */}
                                     {hasVid ? (
                                       <div className="flex items-center gap-1">
@@ -1445,61 +2009,15 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
           )}
 
           {/* TAB 4: SUBTITLES */}
-          {activeTab === "SUBTITLES" && (
-            <Card className="p-5 space-y-4">
-              <div className="flex items-start justify-between gap-3 pb-3 border-b border-border-subtle">
-                <div>
-                  <h3 className="text-sm font-bold text-content-primary flex items-center gap-2">
-                    <Subtitles className="w-4 h-4 text-brand" />
-                    <span>Course Subtitles & Captions</span>
-                  </h3>
-                  <p className="text-xs text-content-secondary mt-0.5">
-                    Transcribe lecture videos locally using Faster-Whisper and publish directly to the website player.
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1">
-                {selectedCourse.sections.flatMap((s) => s.lectures).map((lec) => (
-                  <div
-                    key={lec.id}
-                    className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Film className="w-4 h-4 text-brand shrink-0" />
-                      <div className="min-w-0">
-                        <p className="font-semibold text-content-primary truncate">{lec.title}</p>
-                        <span className="text-[10px] text-content-muted font-mono">
-                          {lec.bunnyVideoId ? `Bunny Video: ${lec.bunnyVideoId}` : "No Video Linked"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {onNavigateStudioWithVideo && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => {
-                            onNavigateStudioWithVideo({
-                              assetId: lec.id,
-                              title: lec.title,
-                              bunnyVideoId: lec.bunnyVideoId || null,
-                              lectureId: lec.id,
-                              lectureTitle: lec.title,
-                              courseTitle: selectedCourse.title,
-                            });
-                          }}
-                          leftIcon={<Subtitles className="w-3.5 h-3.5 text-brand" />}
-                        >
-                          Transcribe in AI Studio
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
+          {activeTab === "SUBTITLES" && selectedCourse && (
+            <CurriculumSubtitlesTab
+              course={selectedCourse}
+              session={session}
+              hardware={hardware || null}
+              models={models}
+              onSessionUpdate={onSessionUpdate}
+              onNavigateStudioWithVideo={onNavigateStudioWithVideo}
+            />
           )}
 
           {/* TAB 5: ACCESS & PUBLISH */}
@@ -1512,42 +2030,142 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
                     <span>Publishing & Readiness Gate</span>
                   </h3>
                   <p className="text-xs text-content-secondary mt-0.5">
-                    Audit prerequisites and update course release status on edclipse.com.
+                    Audit prerequisites, verify video attachments, and perform controlled bulk publishing to edclipse.com.
                   </p>
                 </div>
-                <Badge variant={detailedCourse?.status === "PUBLISHED" ? "success" : "warning"}>
-                  {detailedCourse?.status || "Draft Mode"}
-                </Badge>
-              </div>
-
-              <div className="space-y-3 text-xs">
-                <div className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between">
-                  <span className="text-content-primary font-medium">Curriculum Structure</span>
-                  <span className="text-emerald-500 font-semibold flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> {totalSections} Sections Ready
-                  </span>
-                </div>
-
-                <div className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between">
-                  <span className="text-content-primary font-medium">Video Media Attachment</span>
-                  <span className={videoPercent === 100 ? "text-emerald-500 font-semibold" : "text-amber-500 font-semibold"}>
-                    {lecturesWithVideo} / {totalLectures} ({videoPercent}%)
-                  </span>
-                </div>
-
-                <div className="p-3 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between">
-                  <span className="text-content-primary font-medium">Staff Authorization</span>
-                  <span className="text-emerald-500 font-semibold flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Staff RBAC 4.0 Verified
-                  </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleFetchReadiness}
+                    isLoading={isLoadingReadiness}
+                    leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+                  >
+                    Run Readiness Audit
+                  </Button>
+                  <Badge variant={detailedCourse?.status === "PUBLISHED" ? "success" : "warning"}>
+                    {detailedCourse?.status || "Draft Mode"}
+                  </Badge>
                 </div>
               </div>
 
+              {/* Readiness Report Panel (if loaded) */}
+              {readinessReport && (
+                <div className="space-y-2.5">
+                  <div
+                    className={`p-3.5 rounded-xl border flex items-start gap-3 text-xs ${
+                      readinessReport.blockersCount > 0
+                        ? "bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400"
+                        : readinessReport.warningsCount > 0
+                        ? "bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400"
+                        : "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                    }`}
+                  >
+                    {readinessReport.blockersCount > 0 ? (
+                      <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5 text-rose-500" />
+                    ) : (
+                      <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-emerald-500" />
+                    )}
+                    <div className="space-y-1">
+                      <p className="font-bold">
+                        {readinessReport.blockersCount > 0
+                          ? `Publishing Blocked: ${readinessReport.blockersCount} Blocker(s) Found`
+                          : readinessReport.warningsCount > 0
+                          ? `Ready with Warnings (${readinessReport.warningsCount} warnings)`
+                          : "100% Pre-Flight Validation Passed! Ready for Publication."}
+                      </p>
+                      {readinessReport.issues && readinessReport.issues.length > 0 && (
+                        <ul className="list-disc list-inside space-y-1 pt-1 text-[11px]">
+                          {readinessReport.issues.map((issue: any, idx: number) => (
+                            <li key={idx}>
+                              <span className="font-semibold">[{issue.severity}]</span> {issue.message} —{" "}
+                              <span className="italic">{issue.recommendation}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Readiness Metrics */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border-base">
+                  <span className="text-[10px] text-content-muted font-mono block uppercase">Sections</span>
+                  <div className="flex items-center justify-between mt-1">
+                    <span className="text-sm font-bold text-content-primary">{totalSections} Total</span>
+                    <Badge variant={publishedSectionsCount > 0 ? "success" : "warning"} size="sm">
+                      {publishedSectionsCount} Published
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border-base">
+                  <span className="text-[10px] text-content-muted font-mono block uppercase">Lectures Status</span>
+                  <div className="flex items-center justify-between mt-1">
+                    <span className="text-sm font-bold text-content-primary">{totalLectures} Total</span>
+                    <Badge variant={publishedLecturesCount > 0 ? "success" : "warning"} size="sm">
+                      {publishedLecturesCount} Published
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border-base">
+                  <span className="text-[10px] text-content-muted font-mono block uppercase">Bunny Video Attachment</span>
+                  <div className="flex items-center justify-between mt-1">
+                    <span className="text-sm font-bold text-content-primary">
+                      {lecturesWithVideo} / {totalLectures}
+                    </span>
+                    <Badge variant={videoPercent === 100 ? "success" : "warning"} size="sm">
+                      {videoPercent}% Ready
+                    </Badge>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bulk Publishing Call to Action */}
+              <div className="p-4 rounded-xl bg-brand/5 border border-brand/20 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h4 className="text-xs font-bold text-content-primary flex items-center gap-1.5">
+                      <Globe className="w-4 h-4 text-brand" />
+                      <span>One-Click Full Course Bulk Publishing</span>
+                    </h4>
+                    <p className="text-[11px] text-content-secondary mt-0.5">
+                      Atomically sets Course, all {totalSections} Sections, and all {lecturesWithVideo} ready lectures to PUBLISHED mode. Lectures missing videos are safely kept in draft.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="primary"
+                      size="md"
+                      onClick={prepareBulkPublishCourse}
+                      isLoading={isBulkProcessing}
+                      leftIcon={<Globe className="w-4 h-4" />}
+                    >
+                      Bulk Publish Course
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={prepareBulkUnpublishCourse}
+                      isLoading={isBulkProcessing}
+                      leftIcon={<EyeOff className="w-4 h-4 text-amber-500" />}
+                    >
+                      Unpublish All
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Granular Status Controls */}
               <div className="pt-3 border-t border-border-subtle flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold text-content-primary">Change Course Lifecycle Status</p>
+                  <p className="text-xs font-semibold text-content-primary">Individual Course Header Status</p>
                   <p className="text-[11px] text-content-secondary">
-                    Draft courses are hidden from students; published courses are enrollable according to tier access.
+                    Toggles the top-level course record without modifying individual sections or lectures.
                   </p>
                 </div>
 
@@ -1568,7 +2186,7 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
                     isLoading={isUpdatingStatus}
                     onClick={() => handleToggleCourseStatus("PUBLISHED")}
                   >
-                    Publish Course
+                    Publish Course Only
                   </Button>
                 </div>
               </div>
@@ -2020,6 +2638,101 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
                 )}
               </select>
             </div>
+          )}
+        </div>
+      </Modal>
+
+      {/* 10. Bulk Publishing & Unpublishing Confirmation Modal */}
+      <Modal
+        isOpen={bulkConfirmModal !== null}
+        onClose={() => setBulkConfirmModal(null)}
+        title={
+          bulkConfirmModal?.mode === "SELECTED_PUBLISH"
+            ? `Bulk Publish Selected Lectures (${selectedLectureIds.size})`
+            : bulkConfirmModal?.mode === "SELECTED_UNPUBLISH"
+            ? `Bulk Revert Selected Lectures to Draft (${selectedLectureIds.size})`
+            : bulkConfirmModal?.mode === "SECTION_PUBLISH"
+            ? `Bulk Publish Section: ${bulkConfirmModal?.sectionTitle}`
+            : bulkConfirmModal?.mode === "SECTION_UNPUBLISH"
+            ? `Revert Section to Draft: ${bulkConfirmModal?.sectionTitle}`
+            : bulkConfirmModal?.mode === "COURSE_PUBLISH"
+            ? `Bulk Publish Entire Course: ${selectedCourse?.title}`
+            : `Revert Entire Course to Draft: ${selectedCourse?.title}`
+        }
+        subtitle="Review the affected items and readiness validation before confirming."
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setBulkConfirmModal(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant={
+                bulkConfirmModal?.mode.includes("UNPUBLISH") ? "secondary" : "primary"
+              }
+              size="sm"
+              onClick={executeBulkAction}
+              isLoading={isBulkProcessing}
+              leftIcon={
+                bulkConfirmModal?.mode.includes("UNPUBLISH") ? (
+                  <EyeOff className="w-3.5 h-3.5" />
+                ) : (
+                  <Globe className="w-3.5 h-3.5" />
+                )
+              }
+            >
+              {bulkConfirmModal?.mode.includes("UNPUBLISH")
+                ? "Confirm Revert to Draft"
+                : "Confirm & Publish Now"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3.5 text-xs">
+          {bulkConfirmModal?.mode.includes("PUBLISH") && (
+            <div className="p-3 rounded-xl bg-surface-elevated border border-border-base space-y-2">
+              <span className="font-semibold text-content-primary block">
+                Pre-Publication Video Validation
+              </span>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+                  <span className="font-bold text-sm block">{bulkConfirmModal.readyCount ?? 0}</span>
+                  <span className="text-[10px]">Ready to Publish (Video Verified)</span>
+                </div>
+                <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400">
+                  <span className="font-bold text-sm block">{bulkConfirmModal.unreadyCount ?? 0}</span>
+                  <span className="text-[10px]">Kept in Draft (Missing Video)</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {bulkConfirmModal?.unreadyCount && bulkConfirmModal.unreadyCount > 0 ? (
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 space-y-1.5">
+              <div className="flex items-center gap-1.5 font-bold">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>Notice: Some lectures have no video assigned</span>
+              </div>
+              <p className="text-[11px] leading-relaxed">
+                Edclipse publishing policy requires all published lectures to have an assigned Bunny Stream video. The following {bulkConfirmModal.unreadyCount} lecture(s) will safely remain in DRAFT status:
+              </p>
+              <ul className="list-disc list-inside max-h-28 overflow-y-auto text-[10px] space-y-0.5 pt-1">
+                {bulkConfirmModal.unreadyTitles?.map((t, idx) => (
+                  <li key={idx} className="truncate">{t}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {bulkConfirmModal?.mode === "COURSE_PUBLISH" && (
+            <p className="text-content-secondary leading-relaxed">
+              This will update the course release status to <strong className="text-emerald-500">PUBLISHED</strong> on edclipse.com. All {totalSections} sections and verified lectures will immediately become viewable to enrolled students and tier subscribers.
+            </p>
+          )}
+
+          {bulkConfirmModal?.mode === "COURSE_UNPUBLISH" && (
+            <p className="text-content-secondary leading-relaxed">
+              This will safely unpublish the course and revert all sections and lectures back to <strong className="text-amber-500">DRAFT</strong> mode. Students will no longer see this course in the catalog or syllabus player.
+            </p>
           )}
         </div>
       </Modal>

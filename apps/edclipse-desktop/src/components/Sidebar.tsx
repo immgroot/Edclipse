@@ -21,6 +21,8 @@ import {
   FolderTree,
   FolderInput,
   GraduationCap,
+  ListOrdered,
+  Layers,
 } from "lucide-react";
 import {
   ActiveView,
@@ -124,8 +126,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: "CONTENT MANAGEMENT",
       items: [
         { id: "studio", label: "AI Subtitle Studio", icon: Subtitles, badge: "RTX 5080", badgeVariant: "success" },
-        { id: "history", label: "Local History", icon: Clock },
-        { id: "models", label: "AI Model Manager", icon: Cpu },
+        { id: "queue", label: "Subtitle Queue", icon: ListOrdered },
+        { id: "models", label: "AI Model Manager", icon: Layers },
+        { id: "history", label: "Transcription History", icon: Clock },
       ],
     },
     {

@@ -104,10 +104,73 @@ export interface HistoryEntry {
   export_srt_path?: string;
 }
 
+export type SubtitleJobStage =
+  | "QUEUED"
+  | "PREPARING"
+  | "TRANSCRIBING"
+  | "REVIEWING"
+  | "UPLOADING"
+  | "COMPLETED"
+  | "FAILED"
+  | "PAUSED"
+  | "CANCELLED";
+
+export interface SubtitleBatchJob {
+  id: string;
+  courseId: string;
+  courseTitle: string;
+  sectionId: string;
+  sectionTitle: string;
+  lectureId: string;
+  lectureTitle: string;
+  bunnyVideoId?: string | null;
+  videoDuration: number;
+  sourcePath?: string | null;
+  sourceStatus: "LOCAL_FOUND" | "SOURCE_UNAVAILABLE" | "REMOTE_ATTACHED";
+  existingSubtitles: Array<{
+    source: "bunny" | "workspace" | "local";
+    srclang: string;
+    label: string;
+    urlOrPath?: string;
+  }>;
+  stage: SubtitleJobStage;
+  progressPct: number;
+  message?: string;
+  elapsedSeconds?: number;
+  latestSnippet?: string;
+  model: string;
+  device: "auto" | "cuda" | "cpu";
+  language: string;
+  detectedLanguage?: string;
+  detectedProb?: number;
+  cues?: SubtitleCue[];
+  vttContent?: string;
+  srtContent?: string;
+  error?: string;
+  approved?: boolean;
+  publishedToBunny?: boolean;
+  savedToWorkspace?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SubtitleQueueSummary {
+  totalJobs: number;
+  completedCount: number;
+  failedCount: number;
+  queuedCount: number;
+  reviewingCount: number;
+  activeJobId: string | null;
+  isPaused: boolean;
+  elapsedSecondsTotal: number;
+  estimatedRemainingSeconds: number;
+}
+
 export type ActiveView =
   | "overview"
   | "activity"
   | "studio"
+  | "queue"
   | "models"
   | "history"
   | "videos"
@@ -436,15 +499,18 @@ export interface CurriculumLectureItem {
   title: string;
   sortOrder: number;
   bunnyVideoId?: string | null;
+  videoUrl?: string | null;
   hasVideo: boolean;
   duration?: number;
   associationsCount: number;
+  status?: "DRAFT" | "PUBLISHED";
 }
 
 export interface CurriculumSectionItem {
   id: string;
   title: string;
   sortOrder: number;
+  status?: "DRAFT" | "PUBLISHED";
   lectures: CurriculumLectureItem[];
 }
 
@@ -452,6 +518,7 @@ export interface CurriculumCourseItem {
   id: string;
   title: string;
   slug: string;
+  status?: "DRAFT" | "PUBLISHED";
   sections: CurriculumSectionItem[];
 }
 

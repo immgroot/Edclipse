@@ -16,6 +16,7 @@ import {
   Sparkles,
   Tv,
   FolderOpen,
+  ListOrdered,
 } from "lucide-react";
 import {
   HardwareInfo,
@@ -45,6 +46,14 @@ import { Badge } from "../components/ui/Badge";
 import { SearchInput } from "../components/ui/SearchInput";
 import { Select } from "../components/ui/Select";
 
+const DEFAULT_MODELS: WhisperModelItem[] = [
+  { name: "tiny", size_mb: 75, actual_size_mb: 74.6, vram_req_mb: 500, speed: "10x", is_installed: true, description: "Ultra-fast testing model" },
+  { name: "base", size_mb: 142, actual_size_mb: 141.0, vram_req_mb: 1000, speed: "7x", is_installed: true, description: "Fast general transcription" },
+  { name: "small", size_mb: 466, actual_size_mb: 463.7, vram_req_mb: 2000, speed: "4x", is_installed: true, description: "Default production model" },
+  { name: "medium", size_mb: 1500, actual_size_mb: 0, vram_req_mb: 5000, speed: "2x", is_installed: false, description: "Near-human accuracy" },
+  { name: "large-v3", size_mb: 3100, actual_size_mb: 0, vram_req_mb: 8000, speed: "1x", is_installed: false, description: "Maximum quality" },
+];
+
 export interface SubtitleStudioViewProps {
   hardware: HardwareInfo | null;
   models: WhisperModelItem[];
@@ -54,6 +63,7 @@ export interface SubtitleStudioViewProps {
   workspaceVideo?: WorkspaceVideoContext | null;
   onClearWorkspaceVideo?: () => void;
   onNavigateWorkspace?: () => void;
+  onNavigateQueue?: () => void;
 }
 
 export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
@@ -65,6 +75,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
   workspaceVideo,
   onClearWorkspaceVideo,
   onNavigateWorkspace,
+  onNavigateQueue,
 }) => {
   // File selection state
   const [selectedFile, setSelectedFile] = useState<{
@@ -75,7 +86,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
   } | null>(null);
 
   // Configuration state
-  const [selectedModel, setSelectedModel] = useState<string>("tiny");
+  const [selectedModel, setSelectedModel] = useState<string>("small");
   const [selectedDevice, setSelectedDevice] = useState<"auto" | "cuda" | "cpu">("auto");
   const [selectedComputeType] = useState<string>("default");
   const [selectedLanguage, setSelectedLanguage] = useState<string>("auto");
@@ -352,7 +363,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
       const targetName = selectedFile ? `${selectedFile.name.replace(/\.[^/.]+$/, "")}.vtt` : "subtitles.vtt";
       const savedPath = await exportSubtitles(targetName, vttContent, "vtt");
       setExportedPath(savedPath);
-      setStatusMessage({ type: "success", text: `Exported WebVTT successfully!` });
+      setStatusMessage({ type: "success", text: `Exported WebVTT successfully to: ${savedPath}` });
     } catch (err: any) {
       if (err.message?.includes("cancelled")) return;
       setStatusMessage({ type: "error", text: err.message || "Failed to export WebVTT." });
@@ -365,7 +376,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
       const targetName = selectedFile ? `${selectedFile.name.replace(/\.[^/.]+$/, "")}.srt` : "subtitles.srt";
       const savedPath = await exportSubtitles(targetName, srtContent, "srt");
       setExportedPath(savedPath);
-      setStatusMessage({ type: "success", text: `Exported SubRip SRT successfully!` });
+      setStatusMessage({ type: "success", text: `Exported SubRip SRT successfully to: ${savedPath}` });
     } catch (err: any) {
       if (err.message?.includes("cancelled")) return;
       setStatusMessage({ type: "error", text: err.message || "Failed to export SubRip SRT." });
@@ -433,7 +444,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
           {
             assetId: uploadRes.asset.id,
             lectureId: workspaceVideo.lectureId,
-            role: "NOTE",
+            role: "TRANSCRIPT",
             isDownloadable: true,
             studentVisibility: true,
           },
@@ -441,7 +452,7 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
         );
         setStatusMessage({
           type: "success",
-          text: `Saved "${filename}" to workspace folder and linked to lecture "${workspaceVideo.lectureTitle || "Lecture"}"!`,
+          text: `Saved "${filename}" to workspace folder and linked to lecture "${workspaceVideo.lectureTitle || "Lecture"}" as TRANSCRIPT!`,
         });
       } else {
         setStatusMessage({
@@ -493,6 +504,16 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
           >
             Authorized Lecture (7.3m)
           </Button>
+          {onNavigateQueue && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onNavigateQueue}
+              leftIcon={<ListOrdered className="w-3.5 h-3.5 text-brand" />}
+            >
+              Bulk Queue
+            </Button>
+          )}
         </div>
       </div>
 
@@ -688,16 +709,21 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
             </span>
 
             {/* Model Selector */}
-            <Select
-              label="Whisper Neural Model"
-              value={selectedModel}
-              onChange={(e) => setSelectedModel(e.target.value)}
-              disabled={isProcessing}
-              options={models.map((m) => ({
-                value: m.name,
-                label: `${m.name.toUpperCase()} (${m.size_mb} MB) - ${m.speed}`,
-              }))}
-            />
+            {(() => {
+              const availableModels = (models && models.length > 0) ? models : DEFAULT_MODELS;
+              return (
+                <Select
+                  label="Whisper Neural Model"
+                  value={selectedModel}
+                  onChange={(e) => setSelectedModel(e.target.value)}
+                  disabled={isProcessing}
+                  options={availableModels.map((m) => ({
+                    value: m.name,
+                    label: `${m.name.toUpperCase()} (${m.size_mb} MB) - ${m.speed}`,
+                  }))}
+                />
+              );
+            })()}
 
             {/* Inference Device */}
             <div className="space-y-1.5">

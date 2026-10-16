@@ -22,18 +22,9 @@ export default async function DiscoveryHomePage() {
     }
   }
 
-  // 2. Unauthenticated Marketing Storefront for guest visitors
+  // 2. Private Learning Platform Rule: Unauthenticated visitors must log in
   if (!session) {
-    const homepageConfig = await getAuthoritativeHomepageConfig();
-    return (
-      <div className="min-h-screen flex flex-col bg-[#09090b]">
-        <Navbar user={null} />
-        <main className="flex-1 max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-8">
-          <DiscoveryStorefront user={null} config={homepageConfig} />
-        </main>
-        <Footer />
-      </div>
-    );
+    redirect("/login");
   }
 
   // 3. Hydrate server-authoritative subscription & profile context for authenticated students

@@ -1,6 +1,6 @@
 [package]
 name = "edclipse-desktop"
-version = "1.0.0"
+version = "1.2.1"
 description = "Edclipse 7.0 Windows Desktop Control Center & Local AI Subtitle Studio"
 authors = ["Edclipse Architecture Team"]
 edition = "2021"

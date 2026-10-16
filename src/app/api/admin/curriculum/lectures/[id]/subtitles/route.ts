@@ -312,13 +312,18 @@ export async function POST(
   let clientConfirmationToken = "";
 
   const contentType = req.headers.get("content-type") || "";
+  const { searchParams } = new URL(req.url);
+  const querySrclang = searchParams.get("srclang")?.trim().toLowerCase() || "";
+  const queryLabel = searchParams.get("label")?.trim() || "";
+  const queryConfirmShared = searchParams.get("confirmShared") === "true";
+  const queryConfirmationToken = searchParams.get("confirmationToken")?.trim() || "";
 
   if (contentType.includes("multipart/form-data")) {
     const formData = await req.formData();
-    srclang = (formData.get("srclang") as string || "").trim().toLowerCase();
-    label = (formData.get("label") as string || "").trim();
-    confirmShared = formData.get("confirmShared") === "true";
-    clientConfirmationToken = (formData.get("confirmationToken") as string || "").trim();
+    srclang = (formData.get("srclang") as string || querySrclang).trim().toLowerCase();
+    label = (formData.get("label") as string || queryLabel).trim();
+    confirmShared = formData.get("confirmShared") === "true" || queryConfirmShared;
+    clientConfirmationToken = (formData.get("confirmationToken") as string || queryConfirmationToken).trim();
 
     const file = formData.get("file") as File | null;
     if (!file) {
@@ -333,13 +338,25 @@ export async function POST(
     }
 
     rawSubtitleText = await file.text();
+  } else if (
+    contentType.includes("text/vtt") ||
+    contentType.includes("text/plain") ||
+    contentType.includes("application/x-subrip")
+  ) {
+    // Direct raw subtitle stream (e.g. Content-Type: text/vtt)
+    rawSubtitleText = await req.text();
+    srclang = querySrclang || (req.headers.get("x-srclang") || "").trim().toLowerCase();
+    label = queryLabel || (req.headers.get("x-label") || "").trim();
+    confirmShared = queryConfirmShared || req.headers.get("x-confirm-shared") === "true";
+    clientConfirmationToken = queryConfirmationToken || (req.headers.get("x-confirmation-token") || "").trim();
   } else {
+    // Default to JSON body parsing
     const body = await req.json().catch(() => ({}));
-    srclang = (body.srclang || "").trim().toLowerCase();
-    label = (body.label || "").trim();
+    srclang = (body.srclang || querySrclang).trim().toLowerCase();
+    label = (body.label || queryLabel).trim();
     rawSubtitleText = body.vttContent || body.content || "";
-    confirmShared = Boolean(body.confirmShared);
-    clientConfirmationToken = (body.confirmationToken || "").trim();
+    confirmShared = Boolean(body.confirmShared || queryConfirmShared);
+    clientConfirmationToken = (body.confirmationToken || queryConfirmationToken).trim();
   }
 
   // 1. Validate Language Code

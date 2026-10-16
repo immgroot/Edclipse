@@ -72,47 +72,26 @@ export async function middleware(req: NextRequest) {
   }
 
   // 3. PRIORITY 2: Public API Endpoints
-  // Explicit whitelist for unauthenticated access (discovery, public settings, catalog search)
-  // Strict pattern matching prevents unintentional exposure of protected nested endpoints.
-  const isExactCourseDetail = /^\/api\/courses\/[a-zA-Z0-9_\-]+$/.test(pathname);
-  const isCourseReviewsGet = req.method === "GET" && /^\/api\/courses\/[a-zA-Z0-9_\-]+\/reviews$/.test(pathname);
-  const isPublicCourseApi =
-    pathname === "/api/courses" ||
-    pathname === "/api/courses/search" ||
-    isExactCourseDetail ||
-    isCourseReviewsGet;
-
+  // Explicit whitelist for unauthenticated platform access (auth, health, desktop auth, webhooks, owner claim)
+  // NOTE: In a private platform, /api/courses and catalog APIs require an active authenticated session.
   const isPublicApi =
     pathname === "/api/health" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/desktop/") ||
     pathname === "/api/contact" ||
-    pathname === "/api/faq" ||
-    pathname === "/api/settings" ||
-    pathname === "/api/membership-comparison" ||
-    pathname === "/api/membership/tiers" ||
-    pathname.startsWith("/api/admin/owner-claim") ||
-    isPublicCourseApi;
+    pathname.startsWith("/api/admin/owner-claim");
 
   if (isPublicApi) {
     return NextResponse.next();
   }
 
-  // 4. PRIORITY 2: Public Pages (Marketing, Curriculum Catalog, Course Detail, Info, Legal)
-  const isExactCoursePage = /^\/courses\/[a-zA-Z0-9_\-]+$/.test(pathname);
+  // 4. PRIORITY 3: Public Pages (Auth, Status, Verification, Emergency Owner Claim, Legal)
+  // In a private learning platform, / (homepage), /courses (catalog), and /subscribe are RESTRICTED.
   const isPublicPage =
-    pathname === "/" ||
-    pathname === "/courses" ||
-    isExactCoursePage ||
-    pathname === "/subscribe" ||
-    pathname === "/faq" ||
-    pathname === "/contact" ||
     pathname === "/terms" ||
     pathname === "/privacy" ||
     pathname === "/copyright" ||
-    pathname === "/pending-approval" ||
-    pathname === "/account-status" ||
-    pathname === "/verify-email" ||
+    pathname === "/contact" ||
     pathname === "/admin/claim-owner" ||
     pathname === "/auth/desktop-authorize" ||
     pathname.startsWith("/invite");
@@ -122,7 +101,7 @@ export async function middleware(req: NextRequest) {
   // 5. Login & Register page routing
   if (pathname === "/login" || pathname === "/register") {
     if (session) {
-      if (session.status === "PENDING") {
+      if (session.status !== "ACTIVE" && !isStaffRole(session.role)) {
         return NextResponse.redirect(new URL("/account-status", req.url));
       }
       const returnUrl = req.nextUrl.searchParams.get("returnUrl") || req.nextUrl.searchParams.get("from");
@@ -137,7 +116,24 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 6. Admin API endpoints
+  // 6. Account Status & Verification Pages
+  // Allows unapproved/unverified learners to check their status or submit verification tokens.
+  // Active learners & staff are redirected to the homepage/admin console to prevent loops.
+  if (
+    pathname === "/account-status" ||
+    pathname === "/pending-approval" ||
+    pathname === "/verify-email"
+  ) {
+    if (session && (session.status === "ACTIVE" || isStaffRole(session.role))) {
+      if (isStaffRole(session.role)) {
+        return NextResponse.redirect(new URL("/admin", req.url));
+      }
+      return NextResponse.redirect(new URL("/", req.url));
+    }
+    return NextResponse.next();
+  }
+
+  // 7. Admin API endpoints
   if (pathname.startsWith("/api/admin")) {
     if (!session || !isStaffRole(session.role)) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
@@ -145,12 +141,12 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 7. Public Pages: allow through without requiring authentication (e.g. /admin/claim-owner, /, /courses, etc.)
+  // 8. Public Pages: allow through without requiring authentication
   if (isPublicPage) {
     return NextResponse.next();
   }
 
-  // 8. Admin Pages
+  // 9. Admin Pages
   if (pathname.startsWith("/admin")) {
     if (!session) {
       const loginUrl = new URL("/login", req.url);
@@ -169,7 +165,8 @@ export async function middleware(req: NextRequest) {
     });
   }
 
-  // 9. Protected Student Routes & APIs
+  // 10. Protected Platform Routes & APIs (Homepage, Catalog, Player, Learning, Settings)
+  // Private Platform Rule: Unauthenticated visitors MUST log in first.
   if (!session) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -181,8 +178,8 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // 10. Student Status Enforcement
-  // If student is not ACTIVE (e.g. PENDING, UNVERIFIED, SUSPENDED, REJECTED), block from protected student routes
+  // 11. Student Status Enforcement
+  // If student is not ACTIVE (e.g. PENDING, UNVERIFIED, SUSPENDED, REJECTED), block from platform content
   if (session.status !== "ACTIVE" && !isStaffRole(session.role)) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(

@@ -25,7 +25,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ hardware }) => {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <h1 className="text-xl font-bold text-content-primary">About Edclipse Desktop</h1>
-            <Badge variant="brand">v1.0.0-d2.5</Badge>
+            <Badge variant="brand">v1.2.1</Badge>
           </div>
           <p className="text-xs text-content-secondary">
             Companion Windows Control Center & Local AI Subtitle Studio for the Edclipse 7.0 Learning Platform.
@@ -42,7 +42,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ hardware }) => {
           <div>
             <h2 className="text-base font-bold text-content-primary">Edclipse Desktop Control Center</h2>
             <p className="text-xs text-content-muted font-mono">
-              Build: 2026.10.14-D2.5 • Windows 10/11 x64
+              Build: 2026.10.16-v1.2.1 • Windows 10/11 x64
             </p>
           </div>
         </div>

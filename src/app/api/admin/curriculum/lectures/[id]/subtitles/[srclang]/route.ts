@@ -25,8 +25,11 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string; srclang: string }> }
 ) {
-  const { id } = await params;
-  return basePut(req, { params: Promise.resolve({ id }) });
+  const { id, srclang } = await params;
+  const url = new URL(req.url);
+  url.searchParams.set("srclang", srclang);
+  const newReq = new NextRequest(url.toString(), req);
+  return basePut(newReq, { params: Promise.resolve({ id }) });
 }
 
 /**

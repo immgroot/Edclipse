@@ -4,6 +4,8 @@ import { requireDesktopStaff } from "@/lib/desktop-auth";
 import { createAuditLog } from "@/lib/auth-server";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 
+import { validateCourseReadiness } from "@/lib/admin/readiness-validator";
+
 export const dynamic = "force-dynamic";
 
 /**
@@ -44,12 +46,14 @@ export async function GET(req: NextRequest) {
               id: true,
               title: true,
               sortOrder: true,
+              status: true,
               lectures: {
                 orderBy: { sortOrder: "asc" },
                 select: {
                   id: true,
                   title: true,
                   sortOrder: true,
+                  status: true,
                   bunnyVideoId: true,
                   duration: true,
                 },
@@ -78,10 +82,12 @@ export async function GET(req: NextRequest) {
             id: s.id,
             title: s.title,
             sortOrder: s.sortOrder,
+            status: s.status,
             lectures: s.lectures.map((l) => ({
               id: l.id,
               title: l.title,
               sortOrder: l.sortOrder,
+              status: l.status,
               bunnyVideoId: l.bunnyVideoId,
               hasVideo: Boolean(l.bunnyVideoId),
               duration: l.duration,
@@ -220,6 +226,22 @@ export async function POST(req: NextRequest) {
         } else {
           requiredCapability = "content.courses.edit_metadata";
         }
+        break;
+      case "SET_SECTION_STATUS":
+        requiredCapability = body.status === "PUBLISHED" ? "content.courses.publish" : "content.curriculum.sections.edit";
+        break;
+      case "SET_LECTURE_STATUS":
+        requiredCapability = body.status === "PUBLISHED" ? "content.courses.publish" : "content.curriculum.lectures.edit";
+        break;
+      case "BULK_SET_LECTURE_STATUS":
+        requiredCapability = body.status === "PUBLISHED" ? "content.courses.publish" : "content.curriculum.lectures.edit";
+        break;
+      case "BULK_PUBLISH_COURSE":
+      case "BULK_UNPUBLISH_COURSE":
+        requiredCapability = "content.courses.publish";
+        break;
+      case "CHECK_COURSE_READINESS":
+        requiredCapability = "content.curriculum.view";
         break;
       case "CREATE_SECTION":
         requiredCapability = "content.curriculum.sections.create";
@@ -573,6 +595,289 @@ export async function POST(req: NextRequest) {
           metadata: { assetId, targetLectureId, role: role || "ATTACHMENT_PDF" },
         });
         return NextResponse.json({ success: true, association });
+      }
+
+      // 15. SET SECTION STATUS (DRAFT / PUBLISHED)
+      case "SET_SECTION_STATUS": {
+        const { sectionId, status } = body;
+        if (!sectionId || !["DRAFT", "PUBLISHED"].includes(status)) {
+          return NextResponse.json({ success: false, error: "sectionId and valid status (DRAFT/PUBLISHED) are required." }, { status: 400 });
+        }
+        const section = await prisma.section.update({
+          where: { id: sectionId },
+          data: { status },
+        });
+        await createAuditLog({
+          action: "STAFF_DESKTOP_SECTION_STATUS_CHANGED",
+          userId: auth.user.id,
+          adminId: auth.user.id,
+          metadata: { sectionId, status, courseId: section.courseId },
+        });
+        return NextResponse.json({ success: true, section });
+      }
+
+      // 16. SET LECTURE STATUS (DRAFT / PUBLISHED) with Video Validation Gate
+      case "SET_LECTURE_STATUS": {
+        const { lectureId, status } = body;
+        if (!lectureId || !["DRAFT", "PUBLISHED"].includes(status)) {
+          return NextResponse.json({ success: false, error: "lectureId and valid status (DRAFT/PUBLISHED) are required." }, { status: 400 });
+        }
+        const existing = await prisma.lecture.findUnique({
+          where: { id: lectureId },
+          include: { section: true },
+        });
+        if (!existing) {
+          return NextResponse.json({ success: false, error: "Lecture not found." }, { status: 404 });
+        }
+        if (status === "PUBLISHED" && !existing.bunnyVideoId && !existing.videoUrl) {
+          return NextResponse.json({
+            success: false,
+            error: "BLOCKER_MISSING_VIDEO",
+            message: `Cannot publish lecture "${existing.title}": No video source assigned. Please link a Bunny Stream video first.`,
+          }, { status: 400 });
+        }
+        const updated = await prisma.lecture.update({
+          where: { id: lectureId },
+          data: { status },
+        });
+        await createAuditLog({
+          action: "STAFF_DESKTOP_LECTURE_STATUS_CHANGED",
+          userId: auth.user.id,
+          adminId: auth.user.id,
+          metadata: { lectureId, status, sectionId: existing.sectionId, courseId: existing.section?.courseId },
+        });
+        return NextResponse.json({ success: true, lecture: updated });
+      }
+
+      // 17. BULK SET LECTURE STATUS (Course, Section, or Arbitrary Selection)
+      case "BULK_SET_LECTURE_STATUS": {
+        const { courseId, sectionId, lectureIds, status, allowPartial = true } = body;
+        if (!["DRAFT", "PUBLISHED"].includes(status)) {
+          return NextResponse.json({ success: false, error: "Valid status (DRAFT/PUBLISHED) is required." }, { status: 400 });
+        }
+
+        let whereClause: any = {};
+        if (Array.isArray(lectureIds) && lectureIds.length > 0) {
+          whereClause = { id: { in: lectureIds } };
+        } else if (sectionId) {
+          whereClause = { sectionId };
+        } else if (courseId) {
+          whereClause = { section: { courseId } };
+        } else {
+          return NextResponse.json({ success: false, error: "Must specify lectureIds, sectionId, or courseId." }, { status: 400 });
+        }
+
+        const targetLectures = await prisma.lecture.findMany({
+          where: whereClause,
+          select: { id: true, title: true, status: true, bunnyVideoId: true, videoUrl: true, sectionId: true },
+        });
+
+        if (targetLectures.length === 0) {
+          return NextResponse.json({ success: true, updatedCount: 0, skippedCount: 0, skippedLectures: [] });
+        }
+
+        if (status === "DRAFT") {
+          const idsToUpdate = targetLectures.map((l) => l.id);
+          await prisma.lecture.updateMany({
+            where: { id: { in: idsToUpdate } },
+            data: { status: "DRAFT" },
+          });
+          await createAuditLog({
+            action: "STAFF_DESKTOP_BULK_LECTURE_STATUS_CHANGED",
+            userId: auth.user.id,
+            adminId: auth.user.id,
+            metadata: { targetStatus: "DRAFT", updatedCount: idsToUpdate.length, courseId, sectionId },
+          });
+          return NextResponse.json({ success: true, updatedCount: idsToUpdate.length, skippedCount: 0, skippedLectures: [] });
+        }
+
+        // Target is PUBLISHED: Partition by video readiness
+        const readyIds: string[] = [];
+        const skippedLectures: { id: string; title: string; reason: string }[] = [];
+
+        for (const lec of targetLectures) {
+          if (lec.bunnyVideoId || lec.videoUrl) {
+            readyIds.push(lec.id);
+          } else {
+            skippedLectures.push({
+              id: lec.id,
+              title: lec.title,
+              reason: "Missing video source (no Bunny video ID or URL)",
+            });
+          }
+        }
+
+        if (skippedLectures.length > 0 && !allowPartial) {
+          return NextResponse.json({
+            success: false,
+            error: "BLOCKER_MISSING_VIDEOS",
+            message: `${skippedLectures.length} lecture(s) have no video assigned and cannot be published.`,
+            skippedLectures,
+          }, { status: 400 });
+        }
+
+        if (readyIds.length > 0) {
+          await prisma.lecture.updateMany({
+            where: { id: { in: readyIds } },
+            data: { status: "PUBLISHED" },
+          });
+        }
+
+        await createAuditLog({
+          action: "STAFF_DESKTOP_BULK_LECTURE_STATUS_CHANGED",
+          userId: auth.user.id,
+          adminId: auth.user.id,
+          metadata: {
+            targetStatus: "PUBLISHED",
+            updatedCount: readyIds.length,
+            skippedCount: skippedLectures.length,
+            courseId,
+            sectionId,
+          },
+        });
+
+        return NextResponse.json({
+          success: true,
+          updatedCount: readyIds.length,
+          skippedCount: skippedLectures.length,
+          skippedLectures,
+        });
+      }
+
+      // 18. BULK PUBLISH COURSE (Course + Sections + Verified Lectures)
+      case "BULK_PUBLISH_COURSE": {
+        const { courseId, publishSections = true, publishReadyLectures = true } = body;
+        if (!courseId) {
+          return NextResponse.json({ success: false, error: "courseId is required." }, { status: 400 });
+        }
+
+        const course = await prisma.course.findUnique({
+          where: { id: courseId },
+          include: {
+            sections: {
+              include: {
+                lectures: true,
+              },
+            },
+          },
+        });
+
+        if (!course) {
+          return NextResponse.json({ success: false, error: "Course not found." }, { status: 404 });
+        }
+
+        const allLectures = course.sections.flatMap((s) => s.lectures);
+        const readyLectureIds = allLectures.filter((l) => l.bunnyVideoId || l.videoUrl).map((l) => l.id);
+        const unreadyLectures = allLectures.filter((l) => !l.bunnyVideoId && !l.videoUrl);
+
+        if (readyLectureIds.length === 0 && allLectures.length > 0) {
+          return NextResponse.json({
+            success: false,
+            error: "NO_READY_LECTURES",
+            message: "Cannot publish course: Zero lectures have assigned videos.",
+            skippedLectures: unreadyLectures.map((l) => ({ id: l.id, title: l.title, reason: "Missing video" })),
+          }, { status: 400 });
+        }
+
+        let sectionsUpdated = 0;
+        if (publishSections) {
+          const secRes = await prisma.section.updateMany({
+            where: { courseId },
+            data: { status: "PUBLISHED" },
+          });
+          sectionsUpdated = secRes.count;
+        }
+
+        let lecturesPublished = 0;
+        if (publishReadyLectures && readyLectureIds.length > 0) {
+          const lecRes = await prisma.lecture.updateMany({
+            where: { id: { in: readyLectureIds } },
+            data: { status: "PUBLISHED" },
+          });
+          lecturesPublished = lecRes.count;
+        }
+
+        const updatedCourse = await prisma.course.update({
+          where: { id: courseId },
+          data: { status: "PUBLISHED" },
+        });
+
+        await createAuditLog({
+          action: "STAFF_DESKTOP_COURSE_BULK_PUBLISHED",
+          userId: auth.user.id,
+          adminId: auth.user.id,
+          metadata: {
+            courseId,
+            courseTitle: course.title,
+            sectionsUpdated,
+            lecturesPublished,
+            unreadyCount: unreadyLectures.length,
+          },
+        });
+
+        return NextResponse.json({
+          success: true,
+          course: updatedCourse,
+          sectionsUpdated,
+          lecturesPublished,
+          skippedCount: unreadyLectures.length,
+          skippedLectures: unreadyLectures.map((l) => ({ id: l.id, title: l.title })),
+        });
+      }
+
+      // 19. BULK UNPUBLISH COURSE (Revert Course, Sections, & Lectures to DRAFT)
+      case "BULK_UNPUBLISH_COURSE": {
+        const { courseId, unpublishSections = true, unpublishLectures = true } = body;
+        if (!courseId) {
+          return NextResponse.json({ success: false, error: "courseId is required." }, { status: 400 });
+        }
+
+        const updatedCourse = await prisma.course.update({
+          where: { id: courseId },
+          data: { status: "DRAFT" },
+        });
+
+        let sectionsCount = 0;
+        if (unpublishSections) {
+          const sRes = await prisma.section.updateMany({
+            where: { courseId },
+            data: { status: "DRAFT" },
+          });
+          sectionsCount = sRes.count;
+        }
+
+        let lecturesCount = 0;
+        if (unpublishLectures) {
+          const lRes = await prisma.lecture.updateMany({
+            where: { section: { courseId } },
+            data: { status: "DRAFT" },
+          });
+          lecturesCount = lRes.count;
+        }
+
+        await createAuditLog({
+          action: "STAFF_DESKTOP_COURSE_BULK_UNPUBLISHED",
+          userId: auth.user.id,
+          adminId: auth.user.id,
+          metadata: { courseId, sectionsCount, lecturesCount },
+        });
+
+        return NextResponse.json({
+          success: true,
+          course: updatedCourse,
+          sectionsUpdated: sectionsCount,
+          lecturesUpdated: lecturesCount,
+        });
+      }
+
+      // 20. CHECK COURSE READINESS (Preflight audit)
+      case "CHECK_COURSE_READINESS": {
+        const { courseId } = body;
+        if (!courseId) {
+          return NextResponse.json({ success: false, error: "courseId is required." }, { status: 400 });
+        }
+        const report = await validateCourseReadiness(courseId);
+        return NextResponse.json({ success: true, report });
       }
 
       default:

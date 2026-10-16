@@ -98,54 +98,74 @@ export function getOrCreateClientDeviceId(): string {
 /**
  * Saves session securely on disk using Tauri IPC, or in-memory fallback.
  */
+/**
+ * Saves session securely on disk using Tauri IPC, with localStorage backup.
+ */
 export async function saveSecureSession(session: DesktopSession): Promise<void> {
   const jsonStr = JSON.stringify(session);
-  if (isTauriEnvironment()) {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke("save_secure_session", { sessionJson: jsonStr });
-    return;
-  }
   try {
-    sessionStorage.setItem("edclipse_desktop_active_session", jsonStr);
+    localStorage.setItem("edclipse_desktop_active_session", jsonStr);
   } catch {}
+  if (isTauriEnvironment()) {
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("save_secure_session", { sessionJson: jsonStr });
+    } catch {}
+  }
 }
 
 /**
- * Loads session securely from disk using Tauri IPC, or in-memory fallback.
+ * Loads session securely from disk using Tauri IPC, or localStorage fallback.
  */
 export async function loadSecureSession(): Promise<DesktopSession | null> {
+  let raw: string | null = null;
   if (isTauriEnvironment()) {
-    const { invoke } = await import("@tauri-apps/api/core");
-    const raw = await invoke<string | null>("load_secure_session");
-    if (raw) {
-      try {
-        return JSON.parse(raw);
-      } catch {
-        return null;
-      }
-    }
-    return null;
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      raw = await invoke<string | null>("load_secure_session");
+    } catch {}
   }
+  if (!raw && typeof localStorage !== "undefined") {
+    try {
+      raw = localStorage.getItem("edclipse_desktop_active_session");
+    } catch {}
+  }
+  if (raw) {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Clears secure session from disk and local memory.
+ */
+export async function clearSecureSession(): Promise<void> {
   try {
-    const raw = sessionStorage.getItem("edclipse_desktop_active_session");
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
+    localStorage.removeItem("edclipse_desktop_active_session");
+    sessionStorage.removeItem("edclipse_desktop_active_session");
+  } catch {}
+  if (isTauriEnvironment()) {
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("clear_secure_session");
+    } catch {}
   }
 }
 
 /**
- * Clears secure session from disk and memory.
+ * Cancels any active loopback listener in Tauri.
  */
-export async function clearSecureSession(): Promise<void> {
+export async function cancelDesktopAuthorization(): Promise<void> {
   if (isTauriEnvironment()) {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke("clear_secure_session");
-    return;
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("cancel_auth_listener");
+    } catch {}
   }
-  try {
-    sessionStorage.removeItem("edclipse_desktop_active_session");
-  } catch {}
 }
 
 /**
@@ -166,11 +186,12 @@ export async function openSystemBrowser(url: string): Promise<void> {
 }
 
 /**
- * Initiates the complete Desktop PKCE authorization flow.
+ * Initiates the complete Desktop PKCE authorization flow with dynamic port negotiation and timeout protection.
  */
 export async function initiateDesktopAuthorization(
   serverUrl: string = getServerUrl(),
-  onStatusChange?: (status: string) => void
+  onStatusChange?: (status: string) => void,
+  onAuthUrlGenerated?: (url: string) => void
 ): Promise<DesktopSession> {
   const verifier = generateRandomString(64);
   const challenge = await deriveCodeChallenge(verifier);
@@ -178,30 +199,32 @@ export async function initiateDesktopAuthorization(
   const clientDeviceId = getOrCreateClientDeviceId();
   const deviceLabel = "Windows Workstation (Ryzen 9 / RTX 5080)";
 
-  onStatusChange?.("Starting local callback listener...");
+  onStatusChange?.("Preparing local authentication listener...");
 
   let loopbackResult: LoopbackCallbackResult;
   if (isTauriEnvironment()) {
     const { invoke } = await import("@tauri-apps/api/core");
-    const listenerPromise = invoke<LoopbackCallbackResult>("start_auth_listener");
 
-    // Wait 100ms for listener to bind
-    await new Promise((r) => setTimeout(r, 100));
+    // Phase 1: Bind and get the exact bound loopback port
+    const port = await invoke<number>("prepare_auth_listener");
 
-    // For Tauri, retrieve port or default
     const authUrl = `${serverUrl}/auth/desktop-authorize?code_challenge=${encodeURIComponent(
       challenge
     )}&state=${encodeURIComponent(state)}&redirect_uri=${encodeURIComponent(
-      "http://127.0.0.1:48201/callback"
+      `http://127.0.0.1:${port}/callback`
     )}&client_device_id=${encodeURIComponent(
       clientDeviceId
     )}&device_label=${encodeURIComponent(deviceLabel)}`;
 
+    onAuthUrlGenerated?.(authUrl);
+
     onStatusChange?.("Opening default system browser for staff authentication...");
     await openSystemBrowser(authUrl);
 
-    onStatusChange?.("Waiting for browser authorization approval...");
-    loopbackResult = await listenerPromise;
+    onStatusChange?.("Waiting for browser authorization approval (up to 90s)...");
+    loopbackResult = await invoke<LoopbackCallbackResult>("wait_for_auth_callback", {
+      timeoutSecs: 90,
+    });
   } else {
     // Browser mock / staging simulation
     onStatusChange?.("Simulating browser consent approval...");
@@ -252,7 +275,7 @@ export async function initiateDesktopAuthorization(
         client_device_id: clientDeviceId,
         device_label: deviceLabel,
         os_version: "Windows 11 (build 26300)",
-        app_version: "1.0.0",
+        app_version: "1.2.1",
       },
     });
   } catch (err: any) {

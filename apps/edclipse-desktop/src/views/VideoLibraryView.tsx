@@ -56,12 +56,47 @@ export const VideoLibraryView: React.FC<VideoLibraryViewProps> = ({
   // Check RBAC 4.0 capability first
   const canBrowseVideos = Boolean(session?.capabilities?.["content.curriculum.video.browse"]);
 
-  // Filter & Search State
-  const [searchTerm, setSearchTerm] = useState<string>("");
-  const [debouncedSearch, setDebouncedSearch] = useState<string>("");
-  const [statusFilter, setStatusFilter] = useState<
+  // Filter & Search State with persistence across view switches
+  const [searchTerm, setSearchTermState] = useState<string>(() => {
+    try {
+      return localStorage.getItem("edclipse_media_search") || "";
+    } catch {
+      return "";
+    }
+  });
+
+  const setSearchTerm = (term: string) => {
+    setSearchTermState(term);
+    try {
+      localStorage.setItem("edclipse_media_search", term);
+    } catch {}
+  };
+
+  const [debouncedSearch, setDebouncedSearch] = useState<string>(() => {
+    try {
+      return localStorage.getItem("edclipse_media_search") || "";
+    } catch {
+      return "";
+    }
+  });
+
+  const [statusFilter, setStatusFilterState] = useState<
     "ALL" | "READY" | "PROCESSING" | "UPLOADING" | "FAILED" | "ASSIGNED" | "UNASSIGNED"
-  >("ALL");
+  >(() => {
+    try {
+      return (localStorage.getItem("edclipse_media_status") as any) || "ALL";
+    } catch {
+      return "ALL";
+    }
+  });
+
+  const setStatusFilter = (status: "ALL" | "READY" | "PROCESSING" | "UPLOADING" | "FAILED" | "ASSIGNED" | "UNASSIGNED") => {
+    setStatusFilterState(status);
+    try {
+      localStorage.setItem("edclipse_media_status", status);
+    } catch {}
+  };
+
   const [orderBy, setOrderByState] = useState<string>(() => {
     try {
       return localStorage.getItem("edclipse_media_orderBy") || "dateUploaded";
@@ -77,7 +112,24 @@ export const VideoLibraryView: React.FC<VideoLibraryViewProps> = ({
     } catch {}
   };
 
-  const [page, setPage] = useState<number>(1);
+  const [page, setPageState] = useState<number>(() => {
+    try {
+      const p = parseInt(localStorage.getItem("edclipse_media_page") || "1", 10);
+      return isNaN(p) || p < 1 ? 1 : p;
+    } catch {
+      return 1;
+    }
+  });
+
+  const setPage = (p: number | ((prev: number) => number)) => {
+    setPageState((prev) => {
+      const next = typeof p === "function" ? p(prev) : p;
+      try {
+        localStorage.setItem("edclipse_media_page", String(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const [itemsPerPage, setItemsPerPageState] = useState<number>(() => {
     try {
@@ -140,10 +192,12 @@ export const VideoLibraryView: React.FC<VideoLibraryViewProps> = ({
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm);
-      setPage(1); // Reset to page 1 on new search
+      if (searchTerm !== debouncedSearch) {
+        setPage(1); // Reset to page 1 only on actual search term change
+      }
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, debouncedSearch]);
 
   // Load Videos from Gateway
   const loadVideos = useCallback(

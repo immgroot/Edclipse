@@ -58,6 +58,7 @@ export async function POST(req: NextRequest) {
     let folderId: string | null = null;
 
     const contentType = req.headers.get("content-type") || "";
+    const { searchParams } = new URL(req.url);
 
     let courseId: string | null = null;
     let assetId: string | null = null;
@@ -83,6 +84,27 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+    } else if (
+      contentType.includes("text/vtt") ||
+      contentType.includes("text/plain") ||
+      contentType.includes("application/x-subrip")
+    ) {
+      const rawText = await req.text();
+      buffer = Buffer.from(rawText, "utf8");
+      filename =
+        req.headers.get("x-filename") ||
+        searchParams.get("filename") ||
+        (contentType.includes("text/vtt") ? "subtitles.vtt" : "subtitles.srt");
+      mimeType = contentType.includes("text/vtt")
+        ? "text/vtt"
+        : contentType.includes("application/x-subrip")
+        ? "application/x-subrip"
+        : "text/plain";
+      workspaceId = req.headers.get("x-workspace-id") || searchParams.get("workspaceId") || null;
+      folderId = req.headers.get("x-folder-id") || searchParams.get("folderId") || null;
+      courseId = req.headers.get("x-course-id") || searchParams.get("courseId") || null;
+      assetId = req.headers.get("x-asset-id") || searchParams.get("assetId") || null;
+      versionId = req.headers.get("x-version-id") || searchParams.get("versionId") || null;
     } else {
       const formData = await req.formData();
       const file = formData.get("file") as File | null;
@@ -104,6 +126,17 @@ export async function POST(req: NextRequest) {
 
       const arrayBuffer = await file.arrayBuffer();
       buffer = Buffer.from(arrayBuffer);
+    }
+
+    // Safe MIME fallback if missing or generic binary
+    if (!mimeType || mimeType === "application/octet-stream") {
+      const lower = filename.toLowerCase();
+      if (lower.endsWith(".vtt")) mimeType = "text/vtt";
+      else if (lower.endsWith(".srt")) mimeType = "application/x-subrip";
+      else if (lower.endsWith(".pdf")) mimeType = "application/pdf";
+      else if (lower.endsWith(".txt")) mimeType = "text/plain";
+      else if (lower.endsWith(".md")) mimeType = "text/markdown";
+      else if (lower.endsWith(".json")) mimeType = "application/json";
     }
 
     if (!workspaceId) {

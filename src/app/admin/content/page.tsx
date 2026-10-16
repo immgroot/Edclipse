@@ -37,6 +37,12 @@ import {
   AlertTriangle,
   FolderPlus,
   Languages,
+  Globe,
+  EyeOff,
+  ShieldAlert,
+  ShieldCheck,
+  CheckSquare,
+  Loader2,
 } from "lucide-react";
 import { DragDropList, DragHandle } from "@/components/admin/DragDropList";
 import { Modal } from "@/components/ui/Modal";
@@ -119,6 +125,7 @@ export default function AdminContentPage() {
   const canUploadAttachment = hasPermission("content.curriculum.attachments.upload");
   const canDeleteAttachment = hasPermission("content.curriculum.attachments.delete");
   const canManageResources = canUploadAttachment || canDeleteAttachment;
+  const canPublishCourse = hasPermission("content.courses.publish");
 
   // Bunny Stream Video Capabilities (RBAC 4.0)
   const canBrowseBunny = hasPermission("content.curriculum.video.browse");
@@ -226,6 +233,22 @@ export default function AdminContentPage() {
     onConfirm: async () => {},
   });
 
+  // Bulk Publishing & Multi-Selection States (Phase 1)
+  const [selectedLectureIds, setSelectedLectureIds] = useState<Set<string>>(new Set());
+  const [bulkModal, setBulkModal] = useState<{
+    isOpen: boolean;
+    mode: "SELECTED_PUBLISH" | "SELECTED_UNPUBLISH" | "SECTION_PUBLISH" | "SECTION_UNPUBLISH" | "COURSE_PUBLISH" | "COURSE_UNPUBLISH";
+    sectionId?: string;
+    sectionTitle?: string;
+    readyCount?: number;
+    unreadyCount?: number;
+    unreadyTitles?: string[];
+  } | null>(null);
+  const [isBulkSubmitting, setIsBulkSubmitting] = useState<boolean>(false);
+  const [readinessModalOpen, setReadinessModalOpen] = useState<boolean>(false);
+  const [readinessReport, setReadinessReport] = useState<any | null>(null);
+  const [isLoadingReadiness, setIsLoadingReadiness] = useState<boolean>(false);
+
   // Load course list
   useEffect(() => {
     async function loadCourses() {
@@ -329,6 +352,259 @@ export default function AdminContentPage() {
       ...prev,
       [id]: !prev[id],
     }));
+  };
+
+  // Selection Handlers (Multi-Lecture Selection - Phase 1)
+  const toggleSelectLecture = (id: string) => {
+    setSelectedLectureIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectSection = (sectionId: string) => {
+    const section = sections.find((s) => s.id === sectionId);
+    if (!section) return;
+    const secLectureIds = section.lectures?.map((l) => l.id) || [];
+    const allSelected = secLectureIds.every((id) => selectedLectureIds.has(id));
+
+    setSelectedLectureIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) {
+        secLectureIds.forEach((id) => next.delete(id));
+      } else {
+        secLectureIds.forEach((id) => next.add(id));
+      }
+      return next;
+    });
+  };
+
+  const selectAllLectures = () => {
+    const allIds = sections.flatMap((s) => s.lectures?.map((l) => l.id) || []);
+    setSelectedLectureIds(new Set(allIds));
+  };
+
+  const clearSelection = () => {
+    setSelectedLectureIds(new Set());
+  };
+
+  // Status Toggles with Validation Gates
+  const handleToggleLectureStatus = async (lectureId: string, currentStatus: "DRAFT" | "PUBLISHED") => {
+    const nextStatus = currentStatus === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
+    const lecture = sections.flatMap((s) => s.lectures).find((l) => l.id === lectureId);
+
+    if (nextStatus === "PUBLISHED" && lecture) {
+      if (!lecture.bunnyVideoId && !lecture.videoUrl) {
+        error(`Cannot publish "${lecture.title}": No video source assigned.`);
+        return;
+      }
+    }
+
+    try {
+      const res = await fetch(`/api/admin/lectures/${lectureId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok) {
+        success(`Lecture updated to ${nextStatus}`);
+        setSections((prev) =>
+          prev.map((s) => ({
+            ...s,
+            lectures: s.lectures.map((l) => (l.id === lectureId ? { ...l, status: nextStatus } : l)),
+          }))
+        );
+      } else {
+        const d = await res.json().catch(() => ({}));
+        error(d.error || "Failed to update lecture status");
+      }
+    } catch {
+      error("Network error updating lecture status");
+    }
+  };
+
+  const handleToggleSectionStatus = async (sectionId: string, currentStatus: "DRAFT" | "PUBLISHED") => {
+    const nextStatus = currentStatus === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
+    try {
+      const res = await fetch(`/api/admin/sections/${sectionId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok) {
+        success(`Section updated to ${nextStatus}`);
+        setSections((prev) =>
+          prev.map((s) => (s.id === sectionId ? { ...s, status: nextStatus } : s))
+        );
+      } else {
+        const d = await res.json().catch(() => ({}));
+        error(d.error || "Failed to update section status");
+      }
+    } catch {
+      error("Network error updating section status");
+    }
+  };
+
+  // Bulk Publishing Preparation & Execution
+  const prepareBulkPublishSelected = () => {
+    if (selectedLectureIds.size === 0) return;
+    const allLecs = sections.flatMap((s) => s.lectures).filter((l) => selectedLectureIds.has(l.id));
+    const ready = allLecs.filter((l) => l.bunnyVideoId || l.videoUrl);
+    const unready = allLecs.filter((l) => !l.bunnyVideoId && !l.videoUrl);
+
+    setBulkModal({
+      isOpen: true,
+      mode: "SELECTED_PUBLISH",
+      readyCount: ready.length,
+      unreadyCount: unready.length,
+      unreadyTitles: unready.map((l) => l.title),
+    });
+  };
+
+  const prepareBulkUnpublishSelected = () => {
+    if (selectedLectureIds.size === 0) return;
+    setBulkModal({
+      isOpen: true,
+      mode: "SELECTED_UNPUBLISH",
+    });
+  };
+
+  const prepareBulkPublishSection = (sectionId: string, sectionTitle: string) => {
+    const section = sections.find((s) => s.id === sectionId);
+    if (!section) return;
+    const ready = section.lectures.filter((l) => l.bunnyVideoId || l.videoUrl);
+    const unready = section.lectures.filter((l) => !l.bunnyVideoId && !l.videoUrl);
+
+    setBulkModal({
+      isOpen: true,
+      mode: "SECTION_PUBLISH",
+      sectionId,
+      sectionTitle,
+      readyCount: ready.length,
+      unreadyCount: unready.length,
+      unreadyTitles: unready.map((l) => l.title),
+    });
+  };
+
+  const prepareBulkUnpublishSection = (sectionId: string, sectionTitle: string) => {
+    setBulkModal({
+      isOpen: true,
+      mode: "SECTION_UNPUBLISH",
+      sectionId,
+      sectionTitle,
+    });
+  };
+
+  const prepareBulkPublishCourse = () => {
+    if (!selectedCourseId) return;
+    const allLecs = sections.flatMap((s) => s.lectures);
+    const ready = allLecs.filter((l) => l.bunnyVideoId || l.videoUrl);
+    const unready = allLecs.filter((l) => !l.bunnyVideoId && !l.videoUrl);
+
+    setBulkModal({
+      isOpen: true,
+      mode: "COURSE_PUBLISH",
+      readyCount: ready.length,
+      unreadyCount: unready.length,
+      unreadyTitles: unready.map((l) => l.title),
+    });
+  };
+
+  const prepareBulkUnpublishCourse = () => {
+    if (!selectedCourseId) return;
+    setBulkModal({
+      isOpen: true,
+      mode: "COURSE_UNPUBLISH",
+    });
+  };
+
+  const executeBulkAction = async () => {
+    if (!bulkModal || !selectedCourseId) return;
+    setIsBulkSubmitting(true);
+    try {
+      let payload: any = {};
+      if (bulkModal.mode === "SELECTED_PUBLISH") {
+        payload = {
+          action: "PUBLISH_LECTURES",
+          lectureIds: Array.from(selectedLectureIds),
+          allowPartial: true,
+        };
+      } else if (bulkModal.mode === "SELECTED_UNPUBLISH") {
+        payload = {
+          action: "UNPUBLISH_LECTURES",
+          lectureIds: Array.from(selectedLectureIds),
+        };
+      } else if (bulkModal.mode === "SECTION_PUBLISH") {
+        payload = {
+          action: "SET_SECTION_STATUS",
+          sectionId: bulkModal.sectionId,
+          status: "PUBLISHED",
+          cascadeLectures: true,
+        };
+      } else if (bulkModal.mode === "SECTION_UNPUBLISH") {
+        payload = {
+          action: "SET_SECTION_STATUS",
+          sectionId: bulkModal.sectionId,
+          status: "DRAFT",
+          cascadeLectures: true,
+        };
+      } else if (bulkModal.mode === "COURSE_PUBLISH") {
+        payload = {
+          action: "BULK_PUBLISH_COURSE",
+          courseId: selectedCourseId,
+          publishSections: true,
+          publishReadyLectures: true,
+        };
+      } else if (bulkModal.mode === "COURSE_UNPUBLISH") {
+        payload = {
+          action: "BULK_UNPUBLISH_COURSE",
+          courseId: selectedCourseId,
+          unpublishSections: true,
+          unpublishLectures: true,
+        };
+      }
+
+      const res = await fetch("/api/admin/curriculum/bulk-publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        success("Bulk operation executed successfully");
+        setBulkModal(null);
+        clearSelection();
+        await loadCurriculum(selectedCourseId, { silent: true });
+      } else {
+        error(data.error || data.message || "Bulk operation failed");
+      }
+    } catch {
+      error("Network error executing bulk operation");
+    } finally {
+      setIsBulkSubmitting(false);
+    }
+  };
+
+  const handleFetchReadiness = async () => {
+    if (!selectedCourseId) return;
+    setIsLoadingReadiness(true);
+    try {
+      const res = await fetch(`/api/admin/curriculum/bulk-publish?courseId=${selectedCourseId}`);
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setReadinessReport(data.report);
+        setReadinessModalOpen(true);
+      } else {
+        error(data.error || "Failed to load readiness report");
+      }
+    } catch {
+      error("Network error loading readiness report");
+    } finally {
+      setIsLoadingReadiness(false);
+    }
   };
 
   // Section CRUD operations
@@ -1092,6 +1368,17 @@ export default function AdminContentPage() {
     }
   };
 
+  const totalLecturesCount = sections.reduce((acc, s) => acc + (s.lectures?.length || 0), 0);
+  const publishedLecturesCount = sections.reduce(
+    (acc, s) => acc + (s.lectures?.filter((l) => l.status === "PUBLISHED").length || 0),
+    0
+  );
+  const draftLecturesCount = totalLecturesCount - publishedLecturesCount;
+  const lecturesWithVideoCount = sections.reduce(
+    (acc, s) => acc + (s.lectures?.filter((l) => Boolean(l.bunnyVideoId || l.videoUrl)).length || 0),
+    0
+  );
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header & Course Selector */}
@@ -1175,78 +1462,215 @@ export default function AdminContentPage() {
           )}
         </div>
       ) : (
-        /* Drag-and-drop Sortable Sections List */
-        <DragDropList
-          items={sections}
-          onReorder={canReorderSections ? handleReorderSections : () => {}}
-          renderItem={(section, sectionHandleProps, sIdx) => {
-            const isExpanded = expandedSections[section.id] !== false;
-            const totalLectures = section.lectures?.length || 0;
-            const totalSecDuration =
-              section.lectures?.reduce((acc, l) => acc + (l.duration || 0), 0) || 0;
+        <div className="space-y-4">
+          {/* Bulk Operations Toolbar */}
+          <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold text-zinc-300">Curriculum Stats:</span>
+              <span className="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40 text-emerald-400 font-mono text-[10px]">
+                {publishedLecturesCount} / {totalLecturesCount} Published
+              </span>
+              {draftLecturesCount > 0 && (
+                <span className="px-2 py-0.5 rounded bg-amber-950/60 border border-amber-800/40 text-amber-400 font-mono text-[10px]">
+                  {draftLecturesCount} Draft
+                </span>
+              )}
+              <span className="text-zinc-500 font-mono text-[11px]">
+                • {lecturesWithVideoCount} with video
+              </span>
+            </div>
 
-            return (
-              <div
-                key={section.id}
-                id={`admin-section-${section.id}`}
-                className="bg-zinc-900/80 border border-zinc-800 rounded-xl overflow-hidden shadow-lg scroll-mt-24"
-              >
-                {/* Section Header */}
-                <div className="p-4 bg-zinc-900/90 border-b border-zinc-800/80 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    {/* Section Drag Handle */}
-                    {canReorderSections ? (
-                      <DragHandle {...sectionHandleProps} />
-                    ) : (
-                      <div className="w-4 shrink-0" />
-                    )}
-
+            <div className="flex items-center gap-2 flex-wrap">
+              {selectedLectureIds.size > 0 ? (
+                <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-lg">
+                  <span className="font-bold text-amber-400 text-xs">
+                    {selectedLectureIds.size} selected
+                  </span>
+                  {canPublishCourse && (
                     <button
                       type="button"
-                      onClick={() => toggleSection(section.id)}
-                      className="flex items-center gap-2 text-left min-w-0 flex-1 group"
+                      onClick={prepareBulkPublishSelected}
+                      className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold rounded text-xs flex items-center gap-1 cursor-pointer"
                     >
-                      {isExpanded ? (
-                        <ChevronDown className="w-4 h-4 text-zinc-400 group-hover:text-zinc-200" />
-                      ) : (
-                        <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-zinc-200" />
-                      )}
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-mono text-amber-400 uppercase tracking-wider font-semibold">
-                            Section {sIdx + 1}
-                          </span>
-                          <h3 className="text-sm font-semibold text-zinc-100 truncate group-hover:text-amber-300 transition-colors">
-                            {section.title}
-                          </h3>
-                          <span
-                            className={`text-[9px] font-mono px-1.5 py-0.2 rounded border ${
-                              section.status === "PUBLISHED"
-                                ? "bg-emerald-950/40 border-emerald-800/40 text-emerald-400"
-                                : "bg-zinc-800 border-zinc-700 text-zinc-400"
-                            }`}
-                          >
-                            {section.status}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-zinc-500 font-mono mt-0.5">
-                          {totalLectures} lectures • {formatDuration(totalSecDuration)}
-                        </div>
-                      </div>
+                      <Globe className="w-3.5 h-3.5" />
+                      <span>Publish Selected</span>
                     </button>
-                  </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={prepareBulkUnpublishSelected}
+                    className="px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium rounded text-xs flex items-center gap-1 cursor-pointer"
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
+                    <span>Unpublish Selected</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearSelection}
+                    className="text-[11px] text-zinc-400 hover:text-zinc-200 px-1 py-0.5"
+                  >
+                    Deselect
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={selectAllLectures}
+                    className="px-2.5 py-1 bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-300 rounded-lg text-xs flex items-center gap-1 cursor-pointer"
+                  >
+                    <CheckSquare className="w-3.5 h-3.5" />
+                    <span>Select All ({totalLecturesCount})</span>
+                  </button>
+                  {canPublishCourse && (
+                    <button
+                      type="button"
+                      onClick={prepareBulkPublishCourse}
+                      className="px-2.5 py-1 bg-emerald-950/40 hover:bg-emerald-950/70 border border-emerald-600/40 text-emerald-300 rounded-lg text-xs flex items-center gap-1 cursor-pointer font-medium"
+                    >
+                      <Globe className="w-3.5 h-3.5" />
+                      <span>Bulk Publish Course</span>
+                    </button>
+                  )}
+                  {canPublishCourse && (
+                    <button
+                      type="button"
+                      onClick={prepareBulkUnpublishCourse}
+                      className="px-2.5 py-1 bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-400 hover:text-amber-400 rounded-lg text-xs flex items-center gap-1 cursor-pointer"
+                    >
+                      <EyeOff className="w-3.5 h-3.5" />
+                      <span>Unpublish All</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleFetchReadiness}
+                    disabled={isLoadingReadiness}
+                    className="px-2.5 py-1 bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-300 rounded-lg text-xs flex items-center gap-1 cursor-pointer"
+                    title="Audit course publication readiness"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Readiness Audit</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
 
-                  {/* Section Actions */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    {canCreateLecture && (
+          {/* Drag-and-drop Sortable Sections List */}
+          <DragDropList
+            items={sections}
+            onReorder={canReorderSections ? handleReorderSections : () => {}}
+            renderItem={(section, sectionHandleProps, sIdx) => {
+              const isExpanded = expandedSections[section.id] !== false;
+              const totalLectures = section.lectures?.length || 0;
+              const totalSecDuration =
+                section.lectures?.reduce((acc, l) => acc + (l.duration || 0), 0) || 0;
+              const isSectionAllSelected =
+                section.lectures?.length > 0 &&
+                section.lectures.every((l) => selectedLectureIds.has(l.id));
+
+              return (
+                <div
+                  key={section.id}
+                  id={`admin-section-${section.id}`}
+                  className="bg-zinc-900/80 border border-zinc-800 rounded-xl overflow-hidden shadow-lg scroll-mt-24"
+                >
+                  {/* Section Header */}
+                  <div className="p-4 bg-zinc-900/90 border-b border-zinc-800/80 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      {/* Section Checkbox */}
+                      <input
+                        type="checkbox"
+                        checked={isSectionAllSelected}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          toggleSelectSection(section.id);
+                        }}
+                        className="w-4 h-4 rounded text-amber-500 border-zinc-700 bg-zinc-950 cursor-pointer shrink-0"
+                        title="Select/deselect all lectures in this section"
+                      />
+
+                      {/* Section Drag Handle */}
+                      {canReorderSections ? (
+                        <DragHandle {...sectionHandleProps} />
+                      ) : (
+                        <div className="w-4 shrink-0" />
+                      )}
+
                       <button
-                        onClick={() => handleOpenAddLecture(section.id)}
-                        className="px-2.5 py-1 text-xs font-medium text-amber-300 bg-amber-950/40 border border-amber-600/30 hover:bg-amber-950/70 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                        type="button"
+                        onClick={() => toggleSection(section.id)}
+                        className="flex items-center gap-2 text-left min-w-0 flex-1 group"
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">Add Lecture</span>
+                        {isExpanded ? (
+                          <ChevronDown className="w-4 h-4 text-zinc-400 group-hover:text-zinc-200" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-zinc-200" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-mono text-amber-400 uppercase tracking-wider font-semibold">
+                              Section {sIdx + 1}
+                            </span>
+                            <h3 className="text-sm font-semibold text-zinc-100 truncate group-hover:text-amber-300 transition-colors">
+                              {section.title}
+                            </h3>
+                            <span
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleSectionStatus(section.id, section.status);
+                              }}
+                              className={`text-[9px] font-mono px-1.5 py-0.2 rounded border cursor-pointer transition-colors ${
+                                section.status === "PUBLISHED"
+                                  ? "bg-emerald-950/40 border-emerald-800/40 text-emerald-400 hover:bg-emerald-900/60"
+                                  : "bg-zinc-800 border-zinc-700 text-zinc-400 hover:bg-zinc-700"
+                              }`}
+                              title="Click to toggle section status between DRAFT and PUBLISHED"
+                            >
+                              {section.status}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-zinc-500 font-mono mt-0.5">
+                            {totalLectures} lectures • {formatDuration(totalSecDuration)}
+                          </div>
+                        </div>
                       </button>
-                    )}
+                    </div>
+
+                    {/* Section Actions */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      {canPublishCourse && (
+                        <button
+                          type="button"
+                          onClick={() => prepareBulkPublishSection(section.id, section.title)}
+                          className="px-2 py-1 text-xs font-medium text-emerald-300 bg-emerald-950/40 border border-emerald-600/30 hover:bg-emerald-950/70 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                          title="Publish section and all ready lectures"
+                        >
+                          <Globe className="w-3 h-3" />
+                          <span className="hidden sm:inline">Publish Section</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => prepareBulkUnpublishSection(section.id, section.title)}
+                        className="px-2 py-1 text-xs font-medium text-zinc-400 hover:text-amber-400 bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/60 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                        title="Revert section and all lectures to draft"
+                      >
+                        <EyeOff className="w-3 h-3" />
+                        <span className="hidden sm:inline">Draft</span>
+                      </button>
+
+                      {canCreateLecture && (
+                        <button
+                          onClick={() => handleOpenAddLecture(section.id)}
+                          className="px-2.5 py-1 text-xs font-medium text-amber-300 bg-amber-950/40 border border-amber-600/30 hover:bg-amber-950/70 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Add Lecture</span>
+                        </button>
+                      )}
 
                     {canBulkImportBunny && (
                       <button
@@ -1314,13 +1738,21 @@ export default function AdminContentPage() {
                             key={lecture.id}
                             className="p-3 bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 rounded-lg flex items-center justify-between gap-3 group transition-colors"
                           >
-                            {/* Left: Drag handle + Details */}
-                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                            {/* Left: Drag handle + Checkbox + Details */}
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
                               {canReorderLectures ? (
                                 <DragHandle {...lectureHandleProps} />
                               ) : (
                                 <div className="w-4 shrink-0" />
                               )}
+
+                              <input
+                                type="checkbox"
+                                checked={selectedLectureIds.has(lecture.id)}
+                                onChange={() => toggleSelectLecture(lecture.id)}
+                                className="w-3.5 h-3.5 rounded bg-zinc-950 border-zinc-750 text-amber-500 focus:ring-0 focus:ring-offset-0 cursor-pointer shrink-0"
+                                title="Select lecture for bulk actions"
+                              />
 
                               <div className="min-w-0 space-y-0.5">
                                 <div className="flex items-center gap-2">
@@ -1328,15 +1760,35 @@ export default function AdminContentPage() {
                                     {lecture.title}
                                   </span>
 
-                                  <span
-                                    className={`text-[9px] font-mono px-1.5 py-0.2 rounded border ${
-                                      lecture.status === "PUBLISHED"
-                                        ? "bg-emerald-950/40 border-emerald-800/40 text-emerald-400"
-                                        : "bg-zinc-800 border-zinc-700 text-zinc-400"
-                                    }`}
-                                  >
-                                    {lecture.status}
-                                  </span>
+                                  {canPublishCourse ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleLectureStatus(lecture.id, lecture.status)}
+                                      className={`text-[9px] font-mono px-1.5 py-0.5 rounded border transition-colors cursor-pointer flex items-center gap-1 ${
+                                        lecture.status === "PUBLISHED"
+                                          ? "bg-emerald-950/40 border-emerald-800/40 text-emerald-400 hover:bg-emerald-900/50"
+                                          : "bg-zinc-800 border-zinc-700 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200"
+                                      }`}
+                                      title={`Click to ${lecture.status === "PUBLISHED" ? "unpublish" : "publish"} this lecture`}
+                                    >
+                                      {lecture.status === "PUBLISHED" ? (
+                                        <CheckCircle2 className="w-2.5 h-2.5 text-emerald-400" />
+                                      ) : (
+                                        <EyeOff className="w-2.5 h-2.5 text-zinc-400" />
+                                      )}
+                                      <span>{lecture.status}</span>
+                                    </button>
+                                  ) : (
+                                    <span
+                                      className={`text-[9px] font-mono px-1.5 py-0.2 rounded border ${
+                                        lecture.status === "PUBLISHED"
+                                          ? "bg-emerald-950/40 border-emerald-800/40 text-emerald-400"
+                                          : "bg-zinc-800 border-zinc-700 text-zinc-400"
+                                      }`}
+                                    >
+                                      {lecture.status}
+                                    </span>
+                                  )}
 
                                   <span className="text-[10px] font-mono text-zinc-500 uppercase bg-zinc-950 px-1.5 py-0.2 rounded border border-zinc-850">
                                     {lecture.videoProvider}
@@ -1469,6 +1921,7 @@ export default function AdminContentPage() {
             );
           }}
         />
+        </div>
       )}
 
       {/* Add / Edit Section Modal */}
@@ -2556,6 +3009,197 @@ export default function AdminContentPage() {
           bunnyVideoId={subtitleModalLecture.bunnyVideoId}
           canManageSubtitles={canManageSubtitles}
         />
+      )}
+
+      {/* Bulk Publish / Unpublish Confirmation Modal */}
+      {bulkModal?.isOpen && (
+        <Modal
+          isOpen={bulkModal.isOpen}
+          onClose={() => !isBulkSubmitting && setBulkModal(null)}
+          title={
+            bulkModal.mode === "SELECTED_PUBLISH"
+              ? `Publish ${selectedLectureIds.size} Selected Lecture${selectedLectureIds.size > 1 ? "s" : ""}`
+              : bulkModal.mode === "SELECTED_UNPUBLISH"
+              ? `Unpublish ${selectedLectureIds.size} Selected Lecture${selectedLectureIds.size > 1 ? "s" : ""}`
+              : bulkModal.mode === "SECTION_PUBLISH"
+              ? `Publish Section: ${bulkModal.sectionTitle || ""}`
+              : bulkModal.mode === "SECTION_UNPUBLISH"
+              ? `Unpublish Section: ${bulkModal.sectionTitle || ""}`
+              : bulkModal.mode === "COURSE_PUBLISH"
+              ? "Bulk Publish Entire Course"
+              : "Bulk Unpublish Entire Course"
+          }
+          description="Review video readiness and confirm the status change."
+        >
+          <div className="space-y-4">
+            {bulkModal.mode.includes("PUBLISH") && (
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="p-2.5 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-emerald-400">
+                  <span className="font-bold text-base block">{bulkModal.readyCount ?? selectedLectureIds.size}</span>
+                  <span className="text-[10px] text-zinc-400">Ready to Publish (Video Verified)</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-amber-950/40 border border-amber-800/40 text-amber-400">
+                  <span className="font-bold text-base block">{bulkModal.unreadyCount ?? 0}</span>
+                  <span className="text-[10px] text-zinc-400">Kept in Draft (Missing Video)</span>
+                </div>
+              </div>
+            )}
+
+            {bulkModal.unreadyCount && bulkModal.unreadyCount > 0 ? (
+              <div className="p-3 bg-amber-950/40 border border-amber-800/40 rounded-lg space-y-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>
+                    {bulkModal.unreadyCount} lecture{bulkModal.unreadyCount > 1 ? "s" : ""} without video will be skipped (kept as Draft)
+                  </span>
+                </div>
+                {bulkModal.unreadyTitles && bulkModal.unreadyTitles.length > 0 && (
+                  <ul className="text-[11px] text-amber-200/80 list-disc list-inside space-y-0.5 max-h-32 overflow-y-auto pl-1">
+                    {bulkModal.unreadyTitles.map((t, idx) => (
+                      <li key={idx} className="truncate">{t}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+
+            <p className="text-xs text-zinc-300">
+              {bulkModal.mode.includes("PUBLISH")
+                ? `Ready lectures (${bulkModal.readyCount ?? selectedLectureIds.size}) will immediately become visible to enrolled students.`
+                : "Lectures will be marked as DRAFT and hidden from enrolled students."}
+            </p>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+              <button
+                type="button"
+                disabled={isBulkSubmitting}
+                onClick={() => setBulkModal(null)}
+                className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isBulkSubmitting}
+                onClick={executeBulkAction}
+                className={`px-4 py-2 font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                  bulkModal.mode.includes("UNPUBLISH")
+                    ? "bg-rose-600 hover:bg-rose-500 text-white"
+                    : "bg-emerald-600 hover:bg-emerald-500 text-white"
+                }`}
+              >
+                {isBulkSubmitting ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : bulkModal.mode.includes("UNPUBLISH") ? (
+                  <EyeOff className="w-3.5 h-3.5" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {isBulkSubmitting
+                    ? "Processing..."
+                    : bulkModal.mode.includes("UNPUBLISH")
+                    ? "Confirm Unpublish"
+                    : "Confirm & Publish"}
+                </span>
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Live Course Readiness Audit Report Modal */}
+      {readinessModalOpen && readinessReport && (
+        <Modal
+          isOpen={readinessModalOpen}
+          onClose={() => setReadinessModalOpen(false)}
+          title={`Readiness Report: ${readinessReport.courseTitle || "Course Audit"}`}
+          description={`Status: ${readinessReport.isReadyForPublish ? "READY TO PUBLISH" : "NOT READY"} • Blockers: ${readinessReport.blockersCount ?? 0} • Warnings: ${readinessReport.warningsCount ?? 0}`}
+        >
+          <div className="space-y-4">
+            {/* Summary counters */}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-center">
+                <span className="text-[10px] uppercase font-mono text-zinc-500 block">Blockers</span>
+                <span className={`text-base font-semibold ${(readinessReport.blockersCount || 0) > 0 ? "text-rose-400" : "text-emerald-400"}`}>
+                  {readinessReport.blockersCount ?? 0}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-center">
+                <span className="text-[10px] uppercase font-mono text-zinc-500 block">Warnings</span>
+                <span className={`text-base font-semibold ${(readinessReport.warningsCount || 0) > 0 ? "text-amber-400" : "text-zinc-400"}`}>
+                  {readinessReport.warningsCount ?? 0}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-center">
+                <span className="text-[10px] uppercase font-mono text-zinc-500 block">Information</span>
+                <span className="text-base font-semibold text-zinc-300">
+                  {readinessReport.infosCount ?? 0}
+                </span>
+              </div>
+            </div>
+
+            {/* Issues list */}
+            {readinessReport.issues && readinessReport.issues.length > 0 ? (
+              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                {readinessReport.issues.map((issue: any, idx: number) => (
+                  <div
+                    key={idx}
+                    className={`p-2.5 rounded-lg border text-xs space-y-1 ${
+                      issue.severity === "BLOCKER"
+                        ? "bg-rose-950/30 border-rose-800/40 text-rose-300"
+                        : issue.severity === "WARNING"
+                        ? "bg-amber-950/30 border-amber-800/40 text-amber-300"
+                        : "bg-zinc-900 border-zinc-800 text-zinc-300"
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 font-semibold">
+                      {issue.severity === "BLOCKER" ? (
+                        <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                      ) : issue.severity === "WARNING" ? (
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      ) : (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                      )}
+                      <span>{issue.message}</span>
+                    </div>
+                    {issue.recommendation && (
+                      <p className="text-[11px] opacity-80 pl-5">{issue.recommendation}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-3 bg-emerald-950/40 border border-emerald-800/40 rounded-lg flex items-center gap-2 text-xs text-emerald-300 font-medium">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>No issues detected. This course satisfies all pre-publication readiness checks.</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setReadinessModalOpen(false)}
+                className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300 transition-colors cursor-pointer"
+              >
+                Close
+              </button>
+              {canPublishCourse && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReadinessModalOpen(false);
+                    prepareBulkPublishCourse();
+                  }}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Proceed to Publish</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

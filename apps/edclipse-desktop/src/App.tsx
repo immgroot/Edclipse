@@ -4,6 +4,7 @@ import { TitleBar } from "./components/TitleBar";
 import { OverviewView } from "./views/OverviewView";
 import { ActivityView } from "./views/ActivityView";
 import { SubtitleStudioView } from "./views/SubtitleStudioView";
+import { SubtitleQueueView } from "./views/SubtitleQueueView";
 import { ModelManagerView } from "./views/ModelManagerView";
 import { LocalHistoryView } from "./views/LocalHistoryView";
 import { HardwareStatusView } from "./views/HardwareStatusView";
@@ -40,18 +41,67 @@ import { PermissionDeniedState } from "./components/ui/PermissionDeniedState";
 import {
   loadSecureSession,
   clearSecureSession,
+  refreshDesktopSession,
   MOCK_STAFF_PROFILE,
   MOCK_DEVICE_INFO,
   MOCK_STAFF_CAPABILITIES,
 } from "./services/desktopAuth";
 import { clearVideoCache } from "./services/desktopVideo";
-import { ArrowRight, Subtitles, ShieldCheck, Activity, Cpu, Settings, Video, FolderTree } from "lucide-react";
+import { ArrowRight, Subtitles, ShieldCheck, Activity, Cpu, Settings, Video, FolderTree, ListOrdered } from "lucide-react";
 
+export const DEFAULT_MODELS: WhisperModelItem[] = [
+  {
+    name: "tiny",
+    size_mb: 75,
+    actual_size_mb: 74.6,
+    vram_req_mb: 500,
+    speed: "10x",
+    description: "Ultra-fast preview, lowest resource footprint",
+    is_installed: true,
+  },
+  {
+    name: "base",
+    size_mb: 145,
+    actual_size_mb: 141.0,
+    vram_req_mb: 1000,
+    speed: "7x",
+    description: "Fast balanced model for quick drafts",
+    is_installed: true,
+  },
+  {
+    name: "small",
+    size_mb: 485,
+    actual_size_mb: 463.7,
+    vram_req_mb: 2000,
+    speed: "4x",
+    description: "Recommended daily driver for lecture transcripts",
+    is_installed: true,
+  },
+  {
+    name: "medium",
+    size_mb: 1500,
+    actual_size_mb: 0.0,
+    vram_req_mb: 4000,
+    speed: "2x",
+    description: "High accuracy for technical & accented speech",
+    is_installed: false,
+  },
+  {
+    name: "large-v3",
+    size_mb: 3100,
+    actual_size_mb: 0.0,
+    vram_req_mb: 8000,
+    speed: "1x",
+    description: "State-of-the-art maximum accuracy across 99+ languages",
+    is_installed: false,
+  },
+];
 
 const VALID_VIEWS: ActiveView[] = [
   "overview",
   "activity",
   "studio",
+  "queue",
   "models",
   "history",
   "videos",
@@ -79,7 +129,7 @@ export const App: React.FC = () => {
 
   const [activeView, setActiveView] = useState<ActiveView>(getInitialView);
   const [hardware, setHardware] = useState<HardwareInfo | null>(null);
-  const [models, setModels] = useState<WhisperModelItem[]>([]);
+  const [models, setModels] = useState<WhisperModelItem[]>(DEFAULT_MODELS);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [session, setSession] = useState<DesktopSession | null>(null);
   const [authState, setAuthState] = useState<DesktopAuthState>("SIGNED_OUT");
@@ -91,7 +141,7 @@ export const App: React.FC = () => {
   const isLightFromHash = typeof window !== "undefined" && window.location.hash.includes("theme=light");
 
   const [settings, setSettings] = useState<AppSettings>({
-    default_model: "tiny",
+    default_model: "small",
     default_device: "auto",
     default_compute_type: "default",
     cpu_thread_limit: 8,
@@ -150,6 +200,18 @@ export const App: React.FC = () => {
       const saved = await loadSecureSession();
       if (saved && saved.accessToken) {
         if (saved.expiresAt && Date.now() > saved.expiresAt) {
+          if (saved.refreshToken && !saved.isSimulated) {
+            try {
+              const refreshed = await refreshDesktopSession(saved);
+              setSession(refreshed);
+              setAuthState("AUTHENTICATED");
+              return;
+            } catch {
+              setSession(saved);
+              setAuthState("SESSION_EXPIRED");
+              return;
+            }
+          }
           setSession(saved);
           setAuthState("SESSION_EXPIRED");
         } else {
@@ -219,6 +281,8 @@ export const App: React.FC = () => {
         }
         if (mdlsRes.status === "fulfilled" && mdlsRes.value && mdlsRes.value.length > 0) {
           setModels(mdlsRes.value);
+        } else {
+          setModels(DEFAULT_MODELS);
         }
         if (histRes.status === "fulfilled" && histRes.value) {
           setHistory(histRes.value);
@@ -259,7 +323,9 @@ export const App: React.FC = () => {
     setIsRefreshingModels(true);
     try {
       const mdls = await listModels();
-      setModels(mdls);
+      setModels(mdls && mdls.length > 0 ? mdls : DEFAULT_MODELS);
+    } catch {
+      setModels(DEFAULT_MODELS);
     } finally {
       setIsRefreshingModels(false);
     }
@@ -311,6 +377,7 @@ export const App: React.FC = () => {
   // Search Results
   const searchResults = [
     { title: "AI Subtitle Studio", view: "studio" as ActiveView, icon: Subtitles, section: "CONTENT" },
+    { title: "Bulk Subtitle Queue", view: "queue" as ActiveView, icon: ListOrdered, section: "CONTENT" },
     { title: "Bunny Video Library", view: "videos" as ActiveView, icon: Video, section: "CONTENT" },
     { title: "Course Workspace", view: "workspace" as ActiveView, icon: FolderTree, section: "CONTENT" },
     { title: "Local History", view: "history" as ActiveView, icon: Activity, section: "CONTENT" },
@@ -385,6 +452,18 @@ export const App: React.FC = () => {
               workspaceVideo={studioVideoContext}
               onClearWorkspaceVideo={() => setStudioVideoContext(null)}
               onNavigateWorkspace={() => handleSelectView("workspace")}
+              onNavigateQueue={() => handleSelectView("queue")}
+            />
+          )}
+
+          {activeView === "queue" && (
+            <SubtitleQueueView
+              session={session}
+              onNavigateStudio={(videoCtx) => {
+                setStudioVideoContext(videoCtx);
+                handleSelectView("studio");
+              }}
+              onNavigateCourses={() => handleSelectView("curriculum")}
             />
           )}
 
@@ -466,6 +545,9 @@ export const App: React.FC = () => {
             ) : (
               <CurriculumEditorView
                 session={session}
+                hardware={hardware}
+                models={models}
+                onSessionUpdate={(s) => setSession(s)}
                 onNavigateStudioWithVideo={(ctx) => {
                   setStudioVideoContext(ctx);
                   handleSelectView("studio");

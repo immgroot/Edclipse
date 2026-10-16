@@ -3,6 +3,7 @@ use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, State};
 
@@ -372,70 +373,103 @@ fn probe_hardware_fallback() -> HardwareInfo {
 // Fallback Model List
 fn get_default_models() -> Vec<WhisperModelItem> {
     let python = get_sidecar_python_path();
-    let mut tiny_installed = false;
-    let mut tiny_size_mb = 0.0;
+    let local_app_data = std::env::var_os("LOCALAPPDATA").map(|s| PathBuf::from(s).join("EdclipseDesktop/models"));
 
-    let possible_model_dirs = [
+    let mut possible_model_dirs = vec![
         python.parent().and_then(|p| p.parent()).map(|p| p.join("models")),
+        local_app_data,
         Some(PathBuf::from(r"E:\AI Ideas\Udemy AI Website\apps\edclipse-desktop\sidecar\models")),
     ];
 
-    for dir_opt in possible_model_dirs {
-        if let Some(dir) = dir_opt {
-            let tiny_dir = dir.join("models--Systran--faster-whisper-tiny");
-            if tiny_dir.is_dir() {
-                tiny_installed = true;
-                tiny_size_mb = 74.6;
-                break;
-            }
+    if let Ok(exe_path) = std::env::current_exe() {
+        for ancestor in exe_path.ancestors().take(8) {
+            possible_model_dirs.push(Some(ancestor.join("resources/sidecar/models")));
+            possible_model_dirs.push(Some(ancestor.join("resources/models")));
+            possible_model_dirs.push(Some(ancestor.join("sidecar/models")));
+            possible_model_dirs.push(Some(ancestor.join("models")));
         }
     }
+
+    let check_model = |name: &str| -> (bool, f64) {
+        let pattern = format!("models--Systran--faster-whisper-{}", name);
+        for dir_opt in &possible_model_dirs {
+            if let Some(dir) = dir_opt {
+                let p = dir.join(&pattern);
+                if p.is_dir() {
+                    let mut bytes = 0u64;
+                    if let Ok(entries) = fs::read_dir(&p) {
+                        for e in entries.flatten() {
+                            if let Ok(meta) = e.metadata() {
+                                bytes += meta.len();
+                            }
+                        }
+                    }
+                    let size_mb = ((bytes as f64) / (1024.0 * 1024.0) * 10.0).round() / 10.0;
+                    return (true, if size_mb > 0.0 { size_mb } else {
+                        match name {
+                            "tiny" => 74.6,
+                            "base" => 141.0,
+                            "small" => 463.7,
+                            _ => 0.0
+                        }
+                    });
+                }
+            }
+        }
+        (false, 0.0)
+    };
+
+    let (tiny_inst, tiny_sz) = check_model("tiny");
+    let (base_inst, base_sz) = check_model("base");
+    let (small_inst, small_sz) = check_model("small");
+    let (med_inst, med_sz) = check_model("medium");
+    let (lg_inst, lg_sz) = check_model("large-v3");
 
     vec![
         WhisperModelItem {
             name: "tiny".to_string(),
             size_mb: 75,
-            actual_size_mb: tiny_size_mb,
+            actual_size_mb: tiny_sz,
             vram_req_mb: 500,
             speed: "10x".to_string(),
             description: "Ultra-fast preview, lowest resource footprint".to_string(),
-            is_installed: tiny_installed,
+            is_installed: tiny_inst,
         },
         WhisperModelItem {
             name: "base".to_string(),
             size_mb: 145,
-            actual_size_mb: 0.0,
+            actual_size_mb: base_sz,
             vram_req_mb: 1000,
             speed: "7x".to_string(),
             description: "Fast balanced model for quick drafts".to_string(),
-            is_installed: false,
+            is_installed: base_inst,
         },
         WhisperModelItem {
             name: "small".to_string(),
             size_mb: 485,
-            actual_size_mb: 0.0,
+            actual_size_mb: small_sz,
             vram_req_mb: 2000,
             speed: "4x".to_string(),
             description: "Recommended daily driver for lecture transcripts".to_string(),
-            is_installed: false,
+            is_installed: small_inst,
         },
         WhisperModelItem {
             name: "medium".to_string(),
             size_mb: 1500,
-            actual_size_mb: 0.0,
+            actual_size_mb: med_sz,
             vram_req_mb: 4000,
             speed: "2x".to_string(),
             description: "High accuracy for technical & accented speech".to_string(),
-            is_installed: false,
+            is_installed: med_inst,
         },
         WhisperModelItem {
             name: "large-v3".to_string(),
             size_mb: 3100,
-            actual_size_mb: 0.0,
+            actual_size_mb: lg_sz,
             vram_req_mb: 8000,
             speed: "1x".to_string(),
             description: "State-of-the-art maximum accuracy across 99+ languages".to_string(),
-            is_installed: false,
+            is_installed: lg_inst,
         },
     ]
 }
@@ -774,6 +808,107 @@ async fn clear_history() -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+async fn load_subtitle_queue() -> Result<serde_json::Value, String> {
+    let p = get_app_data_dir().join("subtitle_queue.json");
+    if p.exists() {
+        let s = fs::read_to_string(&p).map_err(|e| e.to_string())?;
+        let queue: serde_json::Value = serde_json::from_str(&s).unwrap_or(serde_json::json!([]));
+        Ok(queue)
+    } else {
+        Ok(serde_json::json!([]))
+    }
+}
+
+#[tauri::command]
+async fn save_subtitle_queue(queue: serde_json::Value) -> Result<(), String> {
+    let p = get_app_data_dir().join("subtitle_queue.json");
+    let json_str = serde_json::to_string_pretty(&queue).map_err(|e| e.to_string())?;
+    fs::write(p, json_str.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn clear_subtitle_queue() -> Result<(), String> {
+    let p = get_app_data_dir().join("subtitle_queue.json");
+    if p.exists() {
+        let _ = fs::remove_file(p);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn check_dependencies() -> Result<serde_json::Value, String> {
+    let python = get_sidecar_python_path();
+    let script = get_sidecar_script_path();
+
+    if !python.exists() || !script.exists() {
+        return Ok(serde_json::json!({
+            "error": "Sidecar python or engine script not found on host."
+        }));
+    }
+
+    let mut py_cmd = Command::new(&python);
+    #[cfg(target_os = "windows")]
+    py_cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let mut child = match py_cmd
+        .arg(&script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+    {
+        Ok(c) => c,
+        Err(e) => return Ok(serde_json::json!({ "error": format!("Failed to spawn sidecar: {}", e) })),
+    };
+
+    let mut stdin = match child.stdin.take() {
+        Some(s) => s,
+        None => return Ok(serde_json::json!({ "error": "Failed to open sidecar stdin." })),
+    };
+    let stdout = match child.stdout.take() {
+        Some(s) => s,
+        None => return Ok(serde_json::json!({ "error": "Failed to open sidecar stdout." })),
+    };
+    let mut reader = BufReader::new(stdout);
+
+    // Read ready handshake
+    let mut line = String::new();
+    if reader.read_line(&mut line).is_err() || line.trim().is_empty() {
+        let _ = child.kill();
+        return Ok(serde_json::json!({ "error": "Failed to read sidecar ready handshake." }));
+    }
+
+    // Send check_dependencies
+    let cmd = serde_json::json!({
+        "command": "check_dependencies",
+        "id": "dep-1"
+    });
+    if writeln!(stdin, "{}", cmd.to_string()).is_err() || stdin.flush().is_err() {
+        let _ = child.kill();
+        return Ok(serde_json::json!({ "error": "Failed to write command to sidecar." }));
+    }
+
+    // Read response
+    line.clear();
+    if reader.read_line(&mut line).is_err() || line.trim().is_empty() {
+        let _ = child.kill();
+        return Ok(serde_json::json!({ "error": "Failed to read sidecar response." }));
+    }
+
+    let val: serde_json::Value = match serde_json::from_str(&line) {
+        Ok(v) => v,
+        Err(_) => {
+            let _ = child.kill();
+            return Ok(serde_json::json!({ "error": "Invalid JSON response from sidecar." }));
+        }
+    };
+
+    let _ = child.kill();
+    Ok(val["data"].clone())
+}
+
 fn decode_url_component(s: &str) -> String {
     let mut result = String::new();
     let mut chars = s.chars();
@@ -797,58 +932,140 @@ fn decode_url_component(s: &str) -> String {
     result
 }
 
+struct ActiveAuthListener {
+    listener: std::net::TcpListener,
+    port: u16,
+}
+
+static AUTH_LISTENER_STATE: Mutex<Option<ActiveAuthListener>> = Mutex::new(None);
+static AUTH_CANCELLED: AtomicBool = AtomicBool::new(false);
+
 #[tauri::command]
-async fn start_auth_listener() -> Result<LoopbackAuthResult, String> {
+async fn prepare_auth_listener() -> Result<u16, String> {
     tokio::task::spawn_blocking(|| {
+        let mut state = AUTH_LISTENER_STATE.lock().map_err(|e| e.to_string())?;
+        // If an old listener was lingering, dropping it frees the port immediately
+        *state = None;
+        AUTH_CANCELLED.store(false, Ordering::SeqCst);
+
+        // Try primary port 48201 first, then fallback sequential ports, then OS dynamic port
         let listener = std::net::TcpListener::bind("127.0.0.1:48201")
+            .or_else(|_| std::net::TcpListener::bind("127.0.0.1:48202"))
+            .or_else(|_| std::net::TcpListener::bind("127.0.0.1:48203"))
             .or_else(|_| std::net::TcpListener::bind("127.0.0.1:0"))
             .map_err(|e| format!("Failed to bind loopback listener: {}", e))?;
 
+        listener.set_nonblocking(true).map_err(|e| e.to_string())?;
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();
 
-        let (mut stream, _) = listener
-            .accept()
-            .map_err(|e| format!("Failed to accept callback connection: {}", e))?;
-
-        let mut reader = BufReader::new(&stream);
-        let mut request_line = String::new();
-        reader.read_line(&mut request_line).map_err(|e| e.to_string())?;
-
-        let parts: Vec<&str> = request_line.split_whitespace().collect();
-        if parts.len() < 2 || !parts[1].starts_with("/callback") {
-            let resp = "HTTP/1.1 400 Bad Request\r\nContent-Length: 15\r\n\r\nInvalid Request";
-            let _ = stream.write_all(resp.as_bytes());
-            return Err("Invalid callback request".to_string());
-        }
-
-        let query = parts[1].split('?').nth(1).unwrap_or("");
-        let mut code = String::new();
-        let mut state = String::new();
-
-        for pair in query.split('&') {
-            let mut kv = pair.split('=');
-            if let (Some(k), Some(v)) = (kv.next(), kv.next()) {
-                if k == "code" {
-                    code = decode_url_component(v);
-                } else if k == "state" {
-                    state = decode_url_component(v);
-                }
-            }
-        }
-
-        let body = r#"<!DOCTYPE html><html><head><meta charset="utf-8"><title>Edclipse Desktop — Connected</title><style>body{background:#09090b;color:#f4f4f5;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;}.card{background:#18181b;padding:32px 48px;border-radius:16px;border:1px solid #27272a;text-align:center;box-shadow:0 20px 25px -5px rgba(0,0,0,0.5);}h2{color:#10b981;margin-bottom:8px;}p{color:#a1a1aa;font-size:14px;}</style></head><body><div class="card"><h2>✓ Authorization Received</h2><p>You may now return to the Edclipse Desktop application.</p></div><script>setTimeout(()=>window.close(),1500);</script></body></html>"#;
-        let response = format!(
-            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-            body.len(),
-            body
-        );
-        let _ = stream.write_all(response.as_bytes());
-        let _ = stream.flush();
-
-        Ok(LoopbackAuthResult { port, code, state })
+        *state = Some(ActiveAuthListener { listener, port });
+        Ok(port)
     })
     .await
     .map_err(|e| format!("Task execution error: {}", e))?
+}
+
+#[tauri::command]
+async fn wait_for_auth_callback(timeout_secs: Option<u64>) -> Result<LoopbackAuthResult, String> {
+    tokio::task::spawn_blocking(move || {
+        let max_duration = std::time::Duration::from_secs(timeout_secs.unwrap_or(90));
+        let start = std::time::Instant::now();
+
+        loop {
+            if AUTH_CANCELLED.load(Ordering::SeqCst) {
+                let mut state = AUTH_LISTENER_STATE.lock().map_err(|e| e.to_string())?;
+                *state = None;
+                return Err("AUTH_CANCELLED: Authorization was cancelled by user.".to_string());
+            }
+
+            if start.elapsed() > max_duration {
+                let mut state = AUTH_LISTENER_STATE.lock().map_err(|e| e.to_string())?;
+                *state = None;
+                return Err("AUTH_TIMEOUT: Browser authorization timed out (90s). Please try again.".to_string());
+            }
+
+            let maybe_stream = {
+                let state = AUTH_LISTENER_STATE.lock().map_err(|e| e.to_string())?;
+                if let Some(ref auth) = *state {
+                    match auth.listener.accept() {
+                        Ok((stream, _)) => Some((stream, auth.port)),
+                        Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => None,
+                        Err(e) => return Err(format!("Socket accept error: {}", e)),
+                    }
+                } else {
+                    return Err("Auth listener was not initialized. Call prepare_auth_listener first.".to_string());
+                }
+            };
+
+            if let Some((mut stream, port)) = maybe_stream {
+                let _ = stream.set_nonblocking(false);
+                let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+                let _ = stream.set_write_timeout(Some(std::time::Duration::from_secs(5)));
+
+                let mut reader = BufReader::new(&stream);
+                let mut request_line = String::new();
+                if let Ok(_) = reader.read_line(&mut request_line) {
+                    let parts: Vec<&str> = request_line.split_whitespace().collect();
+                    if parts.len() >= 2 {
+                        let path = parts[1];
+                        if path.starts_with("/callback") {
+                            let query = path.split('?').nth(1).unwrap_or("");
+                            let mut code = String::new();
+                            let mut state_param = String::new();
+
+                            for pair in query.split('&') {
+                                let mut kv = pair.split('=');
+                                if let (Some(k), Some(v)) = (kv.next(), kv.next()) {
+                                    if k == "code" {
+                                        code = decode_url_component(v);
+                                    } else if k == "state" {
+                                        state_param = decode_url_component(v);
+                                    }
+                                }
+                            }
+
+                            let body = r#"<!DOCTYPE html><html><head><meta charset="utf-8"><title>Edclipse Desktop — Connected</title><style>body{background:#09090b;color:#f4f4f5;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;}.card{background:#18181b;padding:32px 48px;border-radius:16px;border:1px solid #27272a;text-align:center;box-shadow:0 20px 25px -5px rgba(0,0,0,0.5);}h2{color:#10b981;margin-bottom:8px;}p{color:#a1a1aa;font-size:14px;}</style></head><body><div class="card"><h2>✓ Authorization Received</h2><p>You may now return to the Edclipse Desktop application.</p></div><script>setTimeout(()=>window.close(),1500);</script></body></html>"#;
+                            let response = format!(
+                                "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                                body.len(),
+                                body
+                            );
+                            let _ = stream.write_all(response.as_bytes());
+                            let _ = stream.flush();
+
+                            let mut s = AUTH_LISTENER_STATE.lock().map_err(|e| e.to_string())?;
+                            *s = None;
+
+                            return Ok(LoopbackAuthResult { port, code, state: state_param });
+                        } else {
+                            // Non-callback probe (e.g. browser favicon request) - respond 404 and continue listening!
+                            let resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                            let _ = stream.write_all(resp.as_bytes());
+                            let _ = stream.flush();
+                        }
+                    }
+                }
+            }
+
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    })
+    .await
+    .map_err(|e| format!("Task execution error: {}", e))?
+}
+
+#[tauri::command]
+async fn cancel_auth_listener() -> Result<(), String> {
+    AUTH_CANCELLED.store(true, Ordering::SeqCst);
+    let mut state = AUTH_LISTENER_STATE.lock().map_err(|e| e.to_string())?;
+    *state = None;
+    Ok(())
+}
+
+#[tauri::command]
+async fn start_auth_listener() -> Result<LoopbackAuthResult, String> {
+    prepare_auth_listener().await?;
+    wait_for_auth_callback(Some(90)).await
 }
 
 #[tauri::command]
@@ -1319,7 +1536,7 @@ async fn pick_course_folder() -> Result<Option<String>, String> {
             let mut cmd = Command::new("powershell");
             cmd.creation_flags(CREATE_NO_WINDOW);
             let output = cmd
-                .args(["-NoProfile", "-NonInteractive", "-Command", ps_script])
+                .args(["-STA", "-NoProfile", "-NonInteractive", "-Command", ps_script])
                 .output()
                 .map_err(|e| format!("Failed to open folder picker: {}", e))?;
             let selected = String::from_utf8_lossy(&output.stdout).trim().to_string();
@@ -1352,7 +1569,7 @@ async fn save_file_picker(default_name: String, filter: String) -> Result<Option
             let mut cmd = Command::new("powershell");
             cmd.creation_flags(CREATE_NO_WINDOW);
             let output = cmd
-                .args(["-NoProfile", "-NonInteractive", "-Command", &ps_script])
+                .args(["-STA", "-NoProfile", "-NonInteractive", "-Command", &ps_script])
                 .output()
                 .map_err(|e| format!("Failed to open save file dialog: {}", e))?;
             let selected = String::from_utf8_lossy(&output.stdout).trim().to_string();
@@ -1885,6 +2102,9 @@ pub fn run() {
             add_history_entry,
             clear_history,
             start_auth_listener,
+            prepare_auth_listener,
+            wait_for_auth_callback,
+            cancel_auth_listener,
             save_secure_session,
             load_secure_session,
             clear_secure_session,
@@ -1895,6 +2115,10 @@ pub fn run() {
             save_file_picker,
             open_in_file_explorer,
             scan_course_directory,
+            load_subtitle_queue,
+            save_subtitle_queue,
+            clear_subtitle_queue,
+            check_dependencies,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Edclipse Desktop application");

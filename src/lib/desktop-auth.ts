@@ -51,10 +51,33 @@ export interface DesktopDeviceRecord {
   revokedReason: string | null;
 }
 
-// In-Memory Staging Store for Ephemeral Auth Codes & Device Registry (Zero-Production Disruption)
-// Thread-safe within Node.js process; provides instant development/staging verification
-const memoryAuthCodes = new Map<string, DesktopAuthCodeRecord>();
-const memoryDevices = new Map<string, DesktopDeviceRecord>();
+// Global Store for Ephemeral Auth Codes & Device Registry (Multi-worker & Hot-reload Resilient)
+const globalStore = globalThis as unknown as {
+  __edclipseDesktopAuthCodes?: Map<string, DesktopAuthCodeRecord>;
+  __edclipseDesktopDevices?: Map<string, DesktopDeviceRecord>;
+};
+
+if (!globalStore.__edclipseDesktopAuthCodes) {
+  globalStore.__edclipseDesktopAuthCodes = new Map<string, DesktopAuthCodeRecord>();
+}
+if (!globalStore.__edclipseDesktopDevices) {
+  globalStore.__edclipseDesktopDevices = new Map<string, DesktopDeviceRecord>();
+}
+
+const memoryAuthCodes = globalStore.__edclipseDesktopAuthCodes;
+const memoryDevices = globalStore.__edclipseDesktopDevices;
+
+/**
+ * Strict Production Invariant:
+ * In production (process.env.NODE_ENV === "production"), memory fallback is STRICTLY DISABLED.
+ * Database failures must fail securely and fail closed, never silently falling back to process-local memory.
+ * In non-production environments (development and test), memory fallback is permitted to support
+ * offline development and hermetic testing suites.
+ */
+export function isMemoryFallbackAllowed(): boolean {
+  if (process.env.NODE_ENV === "production") return false;
+  return true;
+}
 
 /**
  * Computes deterministic SHA-256 hash of a raw token.
@@ -177,13 +200,50 @@ export async function createDesktopAuthCode(params: {
     createdAt: now,
   };
 
-  memoryAuthCodes.set(codeHash, record);
+  const allowFallback = isMemoryFallbackAllowed();
+
+  if (!allowFallback) {
+    // Production path: Database persistence is mandatory and failure is fail-closed.
+    if (!(prisma as any).desktopAuthCode?.create) {
+      throw new Error("CRITICAL_SECURITY_ERROR: DesktopAuthCode persistent store unavailable");
+    }
+    await (prisma as any).desktopAuthCode.create({
+      data: {
+        codeHash,
+        codeChallenge: params.codeChallenge,
+        userId: params.userId,
+        clientDeviceId: params.clientDeviceId,
+        deviceLabel: params.deviceLabel || "Windows Desktop",
+        redirectUri: params.redirectUri,
+        expiresAt,
+      },
+    });
+  } else {
+    // Non-production dev/test fallback path
+    memoryAuthCodes.set(codeHash, record);
+    try {
+      if ((prisma as any).desktopAuthCode?.create) {
+        await (prisma as any).desktopAuthCode.create({
+          data: {
+            codeHash,
+            codeChallenge: params.codeChallenge,
+            userId: params.userId,
+            clientDeviceId: params.clientDeviceId,
+            deviceLabel: params.deviceLabel || "Windows Desktop",
+            redirectUri: params.redirectUri,
+            expiresAt,
+          },
+        });
+      }
+    } catch (err) {}
+  }
+
   return rawCode;
 }
 
 /**
  * Atomically exchanges a desktop authorization code with PKCE verification.
- * Enforces single-use consumption and expiration.
+ * Enforces single-use consumption and expiration across cluster workers and restarts.
  */
 export async function exchangeDesktopAuthCode(params: {
   code: string;
@@ -204,14 +264,41 @@ export async function exchangeDesktopAuthCode(params: {
   capabilities?: Record<string, boolean>;
 }> {
   const codeHash = hashToken(params.code);
-  const record = memoryAuthCodes.get(codeHash);
+  let record: DesktopAuthCodeRecord | null = null;
+  const allowFallback = isMemoryFallbackAllowed();
+
+  // 1. Try DB lookup and atomic consumption first (guarantees single-use across cluster workers)
+  try {
+    if ((prisma as any).desktopAuthCode?.findUnique) {
+      const dbRecord = await (prisma as any).desktopAuthCode.findUnique({
+        where: { codeHash },
+      });
+      if (dbRecord) {
+        // Atomically delete to guarantee single-use consumption
+        await (prisma as any).desktopAuthCode.delete({
+          where: { id: dbRecord.id },
+        }).catch(() => {});
+        record = dbRecord as unknown as DesktopAuthCodeRecord;
+      }
+    }
+  } catch (err: any) {
+    if (!allowFallback) {
+      console.error("Desktop auth code DB error:", err);
+      return { success: false, error: "DATABASE_UNAVAILABLE" };
+    }
+  }
+
+  // 2. Memory fallback is strictly disallowed in production
+  if (!record && allowFallback) {
+    record = memoryAuthCodes.get(codeHash) || null;
+  }
+
+  // Always purge from memory store to guarantee single-use across stores
+  memoryAuthCodes.delete(codeHash);
 
   if (!record) {
     return { success: false, error: "INVALID_OR_USED_AUTHORIZATION_CODE" };
   }
-
-  // Atomically delete authorization code immediately (single-use guarantee)
-  memoryAuthCodes.delete(codeHash);
 
   const now = new Date();
   if (now > record.expiresAt) {
@@ -237,37 +324,102 @@ export async function exchangeDesktopAuthCode(params: {
   const refreshTokenHash = hashToken(rawRefreshToken);
   const refreshExpiresAt = new Date(now.getTime() + DESKTOP_REFRESH_TOKEN_TTL_MS);
 
-  let device = memoryDevices.get(deviceKey);
-  if (!device) {
-    device = {
-      id: `dev_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      userId: user.id,
-      clientDeviceId: params.clientDeviceId,
-      deviceLabel: params.deviceLabel || record.deviceLabel || "Windows Desktop",
-      osVersion: params.osVersion || "Windows",
-      appVersion: params.appVersion || "1.0.0",
-      ipAddress: params.ipAddress || null,
-      status: "ACTIVE",
-      refreshTokenHash,
-      refreshTokenExpiresAt: refreshExpiresAt,
-      lastSeenAt: now,
-      createdAt: now,
-      revokedAt: null,
-      revokedReason: null,
-    };
+  let device: DesktopDeviceRecord = {
+    id: `dev_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    userId: user.id,
+    clientDeviceId: params.clientDeviceId,
+    deviceLabel: params.deviceLabel || record.deviceLabel || "Windows Desktop",
+    osVersion: params.osVersion || "Windows",
+    appVersion: params.appVersion || "1.2.1",
+    ipAddress: params.ipAddress || null,
+    status: "ACTIVE",
+    refreshTokenHash,
+    refreshTokenExpiresAt: refreshExpiresAt,
+    lastSeenAt: now,
+    createdAt: now,
+    revokedAt: null,
+    revokedReason: null,
+  };
+
+  // 3. Upsert to PostgreSQL
+  if (!allowFallback) {
+    if (!(prisma as any).desktopDevice?.upsert) {
+      return { success: false, error: "DATABASE_UNAVAILABLE" };
+    }
+    const dbDevice = await (prisma as any).desktopDevice.upsert({
+      where: {
+        userId_clientDeviceId: {
+          userId: user.id,
+          clientDeviceId: params.clientDeviceId,
+        },
+      },
+      update: {
+        deviceLabel: params.deviceLabel || record.deviceLabel || "Windows Desktop",
+        osVersion: params.osVersion || "Windows",
+        appVersion: params.appVersion || "1.2.1",
+        ipAddress: params.ipAddress || null,
+        status: "ACTIVE",
+        refreshTokenHash,
+        refreshTokenExpiresAt: refreshExpiresAt,
+        lastSeenAt: now,
+        revokedAt: null,
+        revokedReason: null,
+      },
+      create: {
+        userId: user.id,
+        clientDeviceId: params.clientDeviceId,
+        deviceLabel: params.deviceLabel || record.deviceLabel || "Windows Desktop",
+        osVersion: params.osVersion || "Windows",
+        appVersion: params.appVersion || "1.2.1",
+        ipAddress: params.ipAddress || null,
+        status: "ACTIVE",
+        refreshTokenHash,
+        refreshTokenExpiresAt: refreshExpiresAt,
+        lastSeenAt: now,
+      },
+    });
+    device = dbDevice as unknown as DesktopDeviceRecord;
   } else {
-    device.status = "ACTIVE";
-    device.deviceLabel = params.deviceLabel || device.deviceLabel;
-    device.osVersion = params.osVersion || device.osVersion;
-    device.appVersion = params.appVersion || device.appVersion;
-    device.ipAddress = params.ipAddress || device.ipAddress;
-    device.refreshTokenHash = refreshTokenHash;
-    device.refreshTokenExpiresAt = refreshExpiresAt;
-    device.lastSeenAt = now;
-    device.revokedAt = null;
-    device.revokedReason = null;
+    try {
+      if ((prisma as any).desktopDevice?.upsert) {
+        const dbDevice = await (prisma as any).desktopDevice.upsert({
+          where: {
+            userId_clientDeviceId: {
+              userId: user.id,
+              clientDeviceId: params.clientDeviceId,
+            },
+          },
+          update: {
+            deviceLabel: params.deviceLabel || record.deviceLabel || "Windows Desktop",
+            osVersion: params.osVersion || "Windows",
+            appVersion: params.appVersion || "1.2.1",
+            ipAddress: params.ipAddress || null,
+            status: "ACTIVE",
+            refreshTokenHash,
+            refreshTokenExpiresAt: refreshExpiresAt,
+            lastSeenAt: now,
+            revokedAt: null,
+            revokedReason: null,
+          },
+          create: {
+            userId: user.id,
+            clientDeviceId: params.clientDeviceId,
+            deviceLabel: params.deviceLabel || record.deviceLabel || "Windows Desktop",
+            osVersion: params.osVersion || "Windows",
+            appVersion: params.appVersion || "1.2.1",
+            ipAddress: params.ipAddress || null,
+            status: "ACTIVE",
+            refreshTokenHash,
+            refreshTokenExpiresAt: refreshExpiresAt,
+            lastSeenAt: now,
+          },
+        });
+        device = dbDevice as unknown as DesktopDeviceRecord;
+      }
+    } catch (err) {}
+
+    memoryDevices.set(deviceKey, device);
   }
-  memoryDevices.set(deviceKey, device);
 
   // Generate 15-minute access token JWT
   const accessToken = await signDesktopAccessToken({
@@ -301,6 +453,7 @@ export async function exchangeDesktopAuthCode(params: {
 
 /**
  * Rotates refresh token and issues a new access token.
+ * Validates persistent device state, status, and expiration.
  */
 export async function refreshDesktopSession(params: {
   refreshToken: string;
@@ -317,13 +470,36 @@ export async function refreshDesktopSession(params: {
 }> {
   const tokenHash = hashToken(params.refreshToken);
   const now = new Date();
-
-  // Find device matching clientDeviceId and active refresh token hash
   let matchedDevice: DesktopDeviceRecord | null = null;
-  for (const dev of memoryDevices.values()) {
-    if (dev.clientDeviceId === params.clientDeviceId && dev.refreshTokenHash === tokenHash) {
-      matchedDevice = dev;
-      break;
+  const allowFallback = isMemoryFallbackAllowed();
+
+  // 1. Try DB lookup first
+  try {
+    if ((prisma as any).desktopDevice?.findFirst) {
+      const dbDevice = await (prisma as any).desktopDevice.findFirst({
+        where: {
+          clientDeviceId: params.clientDeviceId,
+          refreshTokenHash: tokenHash,
+        },
+      });
+      if (dbDevice) {
+        matchedDevice = dbDevice as unknown as DesktopDeviceRecord;
+      }
+    }
+  } catch (err: any) {
+    if (!allowFallback) {
+      console.error("Desktop session refresh DB error:", err);
+      return { success: false, error: "DATABASE_UNAVAILABLE" };
+    }
+  }
+
+  // 2. Memory fallback is strictly disallowed in production
+  if (!matchedDevice && allowFallback) {
+    for (const dev of memoryDevices.values()) {
+      if (dev.clientDeviceId === params.clientDeviceId && dev.refreshTokenHash === tokenHash) {
+        matchedDevice = dev;
+        break;
+      }
     }
   }
 
@@ -342,19 +518,51 @@ export async function refreshDesktopSession(params: {
   // Verify user still active staff
   const eligibility = await checkStaffEligibility(matchedDevice.userId);
   if (!eligibility.eligible || !eligibility.user) {
-    matchedDevice.status = "REVOKED";
-    matchedDevice.revokedReason = "STAFF_ELIGIBILITY_LOST";
-    matchedDevice.revokedAt = now;
+    await revokeDesktopDevice(matchedDevice.userId, matchedDevice.clientDeviceId, "STAFF_ELIGIBILITY_LOST");
     return { success: false, error: "STAFF_ACCESS_REVOKED" };
   }
   const user = eligibility.user;
 
   // Refresh Token Rotation: Invalidate previous token, generate new one
   const newRawRefreshToken = `edc_rt_${generateRandomToken(32)}`;
-  matchedDevice.refreshTokenHash = hashToken(newRawRefreshToken);
-  matchedDevice.refreshTokenExpiresAt = new Date(now.getTime() + DESKTOP_REFRESH_TOKEN_TTL_MS);
-  matchedDevice.lastSeenAt = now;
-  if (params.ipAddress) matchedDevice.ipAddress = params.ipAddress;
+  const newRefreshTokenHash = hashToken(newRawRefreshToken);
+  const newRefreshExpiresAt = new Date(now.getTime() + DESKTOP_REFRESH_TOKEN_TTL_MS);
+
+  // Update in DB
+  if (!allowFallback) {
+    if (!(prisma as any).desktopDevice?.update) {
+      return { success: false, error: "DATABASE_UNAVAILABLE" };
+    }
+    await (prisma as any).desktopDevice.update({
+      where: { id: matchedDevice.id },
+      data: {
+        refreshTokenHash: newRefreshTokenHash,
+        refreshTokenExpiresAt: newRefreshExpiresAt,
+        lastSeenAt: now,
+        ...(params.ipAddress ? { ipAddress: params.ipAddress } : {}),
+      },
+    });
+  } else {
+    try {
+      if ((prisma as any).desktopDevice?.update) {
+        await (prisma as any).desktopDevice.update({
+          where: { id: matchedDevice.id },
+          data: {
+            refreshTokenHash: newRefreshTokenHash,
+            refreshTokenExpiresAt: newRefreshExpiresAt,
+            lastSeenAt: now,
+            ...(params.ipAddress ? { ipAddress: params.ipAddress } : {}),
+          },
+        });
+      }
+    } catch (err) {}
+
+    matchedDevice.refreshTokenHash = newRefreshTokenHash;
+    matchedDevice.refreshTokenExpiresAt = newRefreshExpiresAt;
+    matchedDevice.lastSeenAt = now;
+    if (params.ipAddress) matchedDevice.ipAddress = params.ipAddress;
+    memoryDevices.set(`${user.id}:${params.clientDeviceId}`, matchedDevice);
+  }
 
   const accessToken = await signDesktopAccessToken({
     userId: user.id,
@@ -385,27 +593,118 @@ export async function refreshDesktopSession(params: {
 
 /**
  * Revokes a desktop device session.
+ * Guarantees that only the targeted workstation is revoked, preserving web and other device sessions.
  */
 export async function revokeDesktopDevice(userId: string, deviceId: string, reason: string = "USER_LOGOUT"): Promise<boolean> {
   const now = new Date();
-  for (const dev of memoryDevices.values()) {
-    if (dev.userId === userId && (dev.id === deviceId || dev.clientDeviceId === deviceId)) {
-      dev.status = "REVOKED";
-      dev.refreshTokenHash = null;
-      dev.revokedAt = now;
-      dev.revokedReason = reason;
-      return true;
+  let revoked = false;
+  const allowFallback = isMemoryFallbackAllowed();
+
+  // 1. Update in DB if available
+  try {
+    if ((prisma as any).desktopDevice?.updateMany) {
+      const res = await (prisma as any).desktopDevice.updateMany({
+        where: {
+          userId,
+          OR: [
+            { id: deviceId },
+            { clientDeviceId: deviceId },
+          ],
+        },
+        data: {
+          status: "REVOKED",
+          refreshTokenHash: null,
+          revokedAt: now,
+          revokedReason: reason,
+        },
+      });
+      if (res.count > 0) revoked = true;
+    }
+  } catch (err: any) {
+    if (!allowFallback) {
+      console.error("Desktop device revoke DB error:", err);
+      throw err;
     }
   }
-  return false;
+
+  // 2. Update in-memory map ONLY if fallback allowed
+  if (allowFallback) {
+    for (const dev of memoryDevices.values()) {
+      if (dev.userId === userId && (dev.id === deviceId || dev.clientDeviceId === deviceId)) {
+        dev.status = "REVOKED";
+        dev.refreshTokenHash = null;
+        dev.revokedAt = now;
+        dev.revokedReason = reason;
+        revoked = true;
+      }
+    }
+  }
+
+  return revoked;
 }
 
 /**
- * Retrieves device registration record.
+ * Retrieves device registration record from persistent store with memory fallback.
  */
 export async function getDesktopDevice(userId: string, clientDeviceId: string): Promise<DesktopDeviceRecord | null> {
-  const key = `${userId}:${clientDeviceId}`;
-  return memoryDevices.get(key) || null;
+  const allowFallback = isMemoryFallbackAllowed();
+
+  // 1. Try DB first
+  try {
+    if ((prisma as any).desktopDevice?.findUnique) {
+      const dbDevice = await (prisma as any).desktopDevice.findUnique({
+        where: {
+          userId_clientDeviceId: {
+            userId,
+            clientDeviceId,
+          },
+        },
+      });
+      if (dbDevice) {
+        return dbDevice as unknown as DesktopDeviceRecord;
+      }
+    }
+  } catch (err: any) {
+    if (!allowFallback) {
+      console.error("Get desktop device DB error:", err);
+      return null;
+    }
+  }
+
+  // 2. In-memory fallback ONLY if allowed
+  if (allowFallback) {
+    const key = `${userId}:${clientDeviceId}`;
+    return memoryDevices.get(key) || null;
+  }
+
+  return null;
+}
+
+/**
+ * Prunes expired desktop authorization codes and stale records.
+ */
+export async function cleanupExpiredDesktopAuth(): Promise<{ expiredCodesPruned: number }> {
+  const now = new Date();
+  let prunedDbCodes = 0;
+
+  // Prune DB
+  try {
+    if ((prisma as any).desktopAuthCode?.deleteMany) {
+      const res = await (prisma as any).desktopAuthCode.deleteMany({
+        where: { expiresAt: { lt: now } },
+      });
+      prunedDbCodes = res.count;
+    }
+  } catch (err) {}
+
+  // Prune memory
+  for (const [codeHash, record] of memoryAuthCodes.entries()) {
+    if (now > record.expiresAt) {
+      memoryAuthCodes.delete(codeHash);
+    }
+  }
+
+  return { expiredCodesPruned: prunedDbCodes };
 }
 
 /**

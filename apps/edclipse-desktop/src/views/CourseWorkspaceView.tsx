@@ -54,6 +54,7 @@ import {
   UploadCloud,
   Trash2,
   X,
+  Move,
 } from "lucide-react";
 
 export interface CourseWorkspaceViewProps {
@@ -257,10 +258,19 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
     setError(null);
 
     try {
+      let wsId = activeWorkspaceId;
+      if (!wsId) {
+        const wsRes = await fetchWorkspace(session, { onSessionUpdate });
+        if (wsRes?.workspace?.id) {
+          wsId = wsRes.workspace.id;
+          setActiveWorkspaceId(wsId);
+        }
+      }
+
       const res = await syncBunnyVideos(
         session,
         {
-          workspaceId: activeWorkspaceId,
+          workspaceId: wsId,
           folderId: activeFolderId,
         },
         { onSessionUpdate }
@@ -271,7 +281,25 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
         `Synced ${res.syncedCount} videos (${newItems} newly added to workspace, ${alreadyPresent} already registered)`
       );
       setTimeout(() => setSyncResult(null), 6000);
-      handleRefresh();
+      setPage(1);
+
+      // Force immediate reload of folder tree and workspace assets at page 1
+      loadFolderTree();
+      const assetRes = await fetchAssets(
+        session,
+        {
+          workspaceId: wsId,
+          folderId: activeFolderId,
+          search: debouncedSearch || undefined,
+          type: typeFilter !== "ALL" ? typeFilter : undefined,
+          page: 1,
+          limit: itemsPerPage,
+        },
+        { onSessionUpdate }
+      );
+      const incomingAssets = assetRes?.items || (assetRes as any)?.assets || [];
+      setAssets(incomingAssets);
+      setTotalAssets(assetRes?.totalItems ?? (assetRes as any)?.totalCount ?? incomingAssets.length);
     } catch (err: any) {
       setError(err.message || "Failed to synchronize Bunny Stream videos.");
     } finally {
@@ -758,23 +786,54 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
                 {childFolders.map((subfolder) => (
                   <div
                     key={subfolder.id}
-                    onClick={() => {
-                      setActiveFolderId(subfolder.id);
-                      setPage(1);
-                    }}
-                    className="p-3 rounded-xl bg-surface border border-border-base hover:border-brand hover:shadow-xs transition-all cursor-pointer flex items-center gap-2.5 group select-none"
+                    className="p-3 rounded-xl bg-surface border border-border-base hover:border-brand hover:shadow-xs transition-all flex flex-col justify-between group select-none relative"
                   >
-                    <Folder
-                      className="w-5 h-5 shrink-0 text-amber-400 group-hover:text-brand transition-colors"
-                      style={subfolder.color ? { color: subfolder.color } : undefined}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-content-primary truncate group-hover:text-brand transition-colors" title={subfolder.name}>
-                        {subfolder.name}
-                      </p>
-                      <p className="text-[10px] font-mono text-content-muted">
-                        {subfolder.itemCount || 0} items
-                      </p>
+                    <div
+                      onClick={() => {
+                        setActiveFolderId(subfolder.id);
+                        setPage(1);
+                      }}
+                      className="cursor-pointer flex items-center gap-2.5 min-w-0"
+                    >
+                      <Folder
+                        className="w-5 h-5 shrink-0 text-amber-400 group-hover:text-brand transition-colors"
+                        style={subfolder.color ? { color: subfolder.color } : undefined}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-content-primary truncate group-hover:text-brand transition-colors" title={subfolder.name}>
+                          {subfolder.name}
+                        </p>
+                        <p className="text-[10px] font-mono text-content-muted">
+                          {subfolder.itemCount || 0} items
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Inline Subfolder Actions */}
+                    <div className="flex items-center gap-1 mt-2 pt-1.5 border-t border-border-subtle opacity-0 group-hover:opacity-100 transition-opacity justify-end">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCreateFolderParentId(subfolder.id);
+                          setIsCreateFolderOpen(true);
+                        }}
+                        className="p-1 rounded text-content-muted hover:text-brand hover:bg-surface-elevated transition-colors cursor-pointer"
+                        title={`Add Subfolder inside ${subfolder.name}`}
+                      >
+                        <FolderPlus className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMovingFolder(subfolder);
+                        }}
+                        className="p-1 rounded text-content-muted hover:text-brand hover:bg-surface-elevated transition-colors cursor-pointer"
+                        title={`Move ${subfolder.name}`}
+                      >
+                        <Move className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
                 ))}

@@ -25,27 +25,45 @@ import threading
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
-# Dynamic NVIDIA CUDA DLL Injection (Windows)
+# Dynamic NVIDIA CUDA DLL Injection & Paths (Windows)
 # ---------------------------------------------------------------------------
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-VENV_DIR = os.path.join(SCRIPT_DIR, "venv")
-SITE_PACKAGES = os.path.join(VENV_DIR, "Lib", "site-packages")
-MODELS_DIR = os.path.join(SCRIPT_DIR, "models")
+LOCALAPPDATA = os.environ.get("LOCALAPPDATA")
+LOCAL_MODELS_DIR = os.path.join(LOCALAPPDATA, "EdclipseDesktop", "models") if LOCALAPPDATA else None
+MODELS_DIR = os.environ.get("EDCLIPSE_MODELS_DIR") or os.path.join(SCRIPT_DIR, "models")
 TEMP_DIR = os.path.join(SCRIPT_DIR, "temp")
 
-os.makedirs(MODELS_DIR, exist_ok=True)
-os.makedirs(TEMP_DIR, exist_ok=True)
+try:
+    os.makedirs(MODELS_DIR, exist_ok=True)
+except Exception:
+    pass
 
-# Register CUDA DLL directories if present in venv
-if os.path.isdir(SITE_PACKAGES):
-    for nvidia_sub in ["cublas", "cudnn", "cuda_nvrtc"]:
-        dll_dir = os.path.join(SITE_PACKAGES, "nvidia", nvidia_sub, "bin")
-        if os.path.isdir(dll_dir):
-            try:
-                os.add_dll_directory(dll_dir)
-                os.environ["PATH"] = dll_dir + os.pathsep + os.environ.get("PATH", "")
-            except Exception:
-                pass
+try:
+    os.makedirs(TEMP_DIR, exist_ok=True)
+except Exception:
+    pass
+
+# Dynamically discover CUDA DLL directories across python prefix, site-packages, and venv
+site_package_candidates = [
+    os.path.join(sys.prefix, "Lib", "site-packages"),
+    os.path.join(SCRIPT_DIR, "venv", "Lib", "site-packages"),
+    r"E:\AI Ideas\Udemy AI Website\apps\edclipse-desktop\sidecar\venv\Lib\site-packages",
+]
+
+dll_dirs_to_add = []
+for sp in site_package_candidates:
+    if sp and os.path.isdir(sp):
+        for nvidia_sub in ["cublas", "cudnn", "cuda_nvrtc", "cuda_runtime"]:
+            bin_dir = os.path.join(sp, "nvidia", nvidia_sub, "bin")
+            if os.path.isdir(bin_dir) and bin_dir not in dll_dirs_to_add:
+                dll_dirs_to_add.append(bin_dir)
+
+for dll_dir in dll_dirs_to_add:
+    try:
+        os.add_dll_directory(dll_dir)
+        os.environ["PATH"] = dll_dir + os.pathsep + os.environ.get("PATH", "")
+    except Exception:
+        pass
 
 # Now safely import scientific / AI dependencies
 import av
@@ -104,8 +122,12 @@ def probe_hardware():
         "gpu_verified": False,
     }
 
-    # Query nvidia-smi for precise GPU telemetry
+    # Query nvidia-smi for precise GPU telemetry (CREATE_NO_WINDOW to eliminate command prompt flashes)
     try:
+        run_kwargs = {}
+        if sys.platform == "win32":
+            run_kwargs["creationflags"] = 0x08000000
+
         smi = subprocess.run(
             [
                 "nvidia-smi",
@@ -116,6 +138,7 @@ def probe_hardware():
             text=True,
             check=True,
             timeout=3,
+            **run_kwargs,
         )
         lines = smi.stdout.strip().split("\n")
         if lines and lines[0]:
@@ -146,7 +169,7 @@ def probe_hardware():
 
 
 def list_models():
-    """Lists standard Faster-Whisper models and checks local cache."""
+    """Lists standard Faster-Whisper models and checks local cache across known model locations."""
     models_spec = [
         {"name": "tiny", "size_mb": 75, "vram_req_mb": 500, "speed": "10x", "description": "Ultra-fast preview, lowest resource footprint"},
         {"name": "base", "size_mb": 145, "vram_req_mb": 1000, "speed": "7x", "description": "Fast balanced model for quick drafts"},
@@ -155,18 +178,28 @@ def list_models():
         {"name": "large-v3", "size_mb": 3100, "vram_req_mb": 8000, "speed": "1x", "description": "State-of-the-art maximum accuracy across 99+ languages"},
     ]
 
+    candidate_model_dirs = [
+        MODELS_DIR,
+        LOCAL_MODELS_DIR,
+        r"E:\AI Ideas\Udemy AI Website\apps\edclipse-desktop\sidecar\models",
+        os.path.join(SCRIPT_DIR, "models"),
+    ]
+
     result = []
     for m in models_spec:
-        # Check if model directory exists in cache
         cache_pattern = f"models--Systran--faster-whisper-{m['name']}"
-        cache_path = os.path.join(MODELS_DIR, cache_pattern)
-        is_installed = os.path.isdir(cache_path) and any(os.scandir(cache_path))
-        
+        is_installed = False
         actual_size_bytes = 0
-        if is_installed:
-            for root, _, files in os.walk(cache_path):
-                for f in files:
-                    actual_size_bytes += os.path.getsize(os.path.join(root, f))
+
+        for m_dir in candidate_model_dirs:
+            if m_dir and os.path.isdir(m_dir):
+                cache_path = os.path.join(m_dir, cache_pattern)
+                if os.path.isdir(cache_path) and any(os.scandir(cache_path)):
+                    is_installed = True
+                    for root, _, files in os.walk(cache_path):
+                        for f in files:
+                            actual_size_bytes += os.path.getsize(os.path.join(root, f))
+                    break
 
         result.append({
             "name": m["name"],
@@ -179,6 +212,55 @@ def list_models():
         })
 
     return result
+
+
+def check_dependencies():
+    """Returns detailed diagnostics of runtime libraries, CUDA DLLs, and Python environment."""
+    dll_status = {}
+    if os.path.isdir(SITE_PACKAGES):
+        for nvidia_sub in ["cublas", "cudnn", "cuda_nvrtc"]:
+            dll_dir = os.path.join(SITE_PACKAGES, "nvidia", nvidia_sub, "bin")
+            if os.path.isdir(dll_dir):
+                dlls = [f for f in os.listdir(dll_dir) if f.endswith(".dll")]
+                dll_status[nvidia_sub] = {
+                    "path": dll_dir,
+                    "dll_count": len(dlls),
+                    "present": True,
+                    "sample_dlls": dlls[:3]
+                }
+            else:
+                dll_status[nvidia_sub] = {"present": False}
+
+    cuda_count = 0
+    try:
+        cuda_count = ctranslate2.get_cuda_device_count()
+    except Exception:
+        pass
+
+    return {
+        "python_executable": sys.executable,
+        "python_version": platform.python_version(),
+        "platform": platform.platform(),
+        "ctranslate2_version": ctranslate2.__version__,
+        "pyav_version": av.__version__,
+        "cuda_devices_detected": cuda_count,
+        "cuda_compute_types": sorted(list(ctranslate2.get_supported_compute_types("cuda"))) if cuda_count > 0 else [],
+        "cpu_compute_types": sorted(list(ctranslate2.get_supported_compute_types("cpu"))),
+        "nvidia_dll_status": dll_status,
+        "models_dir": MODELS_DIR,
+        "temp_dir": TEMP_DIR,
+    }
+
+
+def download_model(model_name: str, req_id: str):
+    """Downloads a Faster-Whisper model to local MODELS_DIR with explicit permission."""
+    try:
+        send_response({"type": "progress", "id": req_id, "stage": "DOWNLOADING", "progress_pct": 10, "message": f"Contacting repository for '{model_name}'..."})
+        from faster_whisper.utils import download_model as hf_download
+        downloaded_path = hf_download(model_name, output_dir=MODELS_DIR)
+        send_response({"type": "response", "id": req_id, "success": True, "model_name": model_name, "path": downloaded_path})
+    except Exception as e:
+        send_response({"type": "error", "id": req_id, "error": f"Failed to download model {model_name}: {e}"})
 
 
 def extract_audio(input_path: str, job_id: str) -> dict:
@@ -267,14 +349,26 @@ def transcribe_media(job_id: str, input_path: str, model_name: str, device: str,
             "metadata": meta,
         })
 
-        # 2. Model Initialization
+        # 2. Model Initialization with multi-directory resolution
+        candidate_model_dirs = [
+            MODELS_DIR,
+            LOCAL_MODELS_DIR,
+            r"E:\AI Ideas\Udemy AI Website\apps\edclipse-desktop\sidecar\models",
+            os.path.join(SCRIPT_DIR, "models"),
+        ]
+        resolved_download_root = MODELS_DIR
+        for d in candidate_model_dirs:
+            if d and os.path.isdir(os.path.join(d, f"models--Systran--faster-whisper-{model_name}")):
+                resolved_download_root = d
+                break
+
         num_workers = max(1, min(cpu_threads or 4, os.cpu_count() or 4))
         model = WhisperModel(
             model_name,
             device=device,
             compute_type=compute_type,
             cpu_threads=num_workers,
-            download_root=MODELS_DIR,
+            download_root=resolved_download_root,
         )
 
         if current_cancelled_job_id == job_id:
@@ -418,6 +512,14 @@ def main():
         if cmd == "probe_hardware":
             hw = probe_hardware()
             send_response({"type": "response", "id": req_id, "data": hw})
+
+        elif cmd == "check_dependencies":
+            deps = check_dependencies()
+            send_response({"type": "response", "id": req_id, "data": deps})
+
+        elif cmd == "download_model":
+            target_model = req.get("model", "base")
+            download_model(target_model, req_id)
 
         elif cmd == "list_models":
             models = list_models()

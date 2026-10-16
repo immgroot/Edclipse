@@ -47,6 +47,15 @@ interface VideoPlayerProps {
   onNextLecture?: () => void;
   onProgressUpdate?: (pos: number, dur: number, completed: boolean) => void;
   attachments?: AttachmentData[];
+  resources?: Array<{
+    id: string;
+    title: string;
+    fileName?: string | null;
+    mimeType?: string | null;
+    fileUrl?: string | null;
+    type?: string | null;
+    role?: string | null;
+  }>;
   userEmail?: string | null;
   userName?: string | null;
   userId?: string | null;
@@ -69,6 +78,7 @@ export function VideoPlayer({
   onNextLecture,
   onProgressUpdate,
   attachments = [],
+  resources = [],
   userEmail,
   userName,
   userId,
@@ -158,21 +168,58 @@ export function VideoPlayer({
     return videoUrl.startsWith("/") ? videoUrl : `/api/video/${lectureId}`;
   });
 
-  // Subtitles / Captions
+  // Subtitles / Captions (from legacy attachments and modern Workspace resources)
   const subtitleTracks = useMemo(() => {
-    return attachments.filter((att) => {
+    const list: Array<{ id: string; title: string; url: string; srcLang: string }> = [];
+
+    // 1. Modern Workspace resources
+    if (resources && resources.length > 0) {
+      resources.forEach((r) => {
+        const title = (r.title || "").toLowerCase();
+        const fn = (r.fileName || "").toLowerCase();
+        const mime = (r.mimeType || "").toLowerCase();
+        if (
+          fn.endsWith(".vtt") ||
+          fn.endsWith(".srt") ||
+          title.endsWith(".vtt") ||
+          title.endsWith(".srt") ||
+          mime.includes("vtt") ||
+          mime.includes("subrip") ||
+          r.role === "NOTE"
+        ) {
+          list.push({
+            id: r.id,
+            title: r.title || r.fileName || "Subtitles",
+            url: r.fileUrl || `/api/resources/${r.id}/download`,
+            srcLang: "en",
+          });
+        }
+      });
+    }
+
+    // 2. Legacy attachments
+    attachments.forEach((att) => {
       const ft = (att.fileType || "").toLowerCase();
       const title = att.title.toLowerCase();
-      return (
+      if (
         ft === "vtt" ||
         ft === "srt" ||
         title.endsWith(".vtt") ||
         title.endsWith(".srt") ||
         title.includes("caption") ||
         title.includes("subtitle")
-      );
+      ) {
+        list.push({
+          id: att.id,
+          title: att.title || "Captions",
+          url: `/api/attachments/${att.id}?vtt=true`,
+          srcLang: "en",
+        });
+      }
     });
-  }, [attachments]);
+
+    return list;
+  }, [attachments, resources]);
 
   const [subtitlesEnabled, setSubtitlesEnabled] = useState(false);
   const [activeSubtitleIndex, setActiveSubtitleIndex] = useState<number>(0);
@@ -863,8 +910,8 @@ export function VideoPlayer({
               <track
                 key={sub.id}
                 kind="subtitles"
-                src={`/api/attachments/${sub.id}?vtt=true`}
-                srcLang="en"
+                src={sub.url}
+                srcLang={sub.srcLang || "en"}
                 label={sub.title || `Track ${idx + 1}`}
                 default={idx === activeSubtitleIndex && subtitlesEnabled}
               />

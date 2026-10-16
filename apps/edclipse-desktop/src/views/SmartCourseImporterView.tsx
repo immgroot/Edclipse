@@ -26,6 +26,7 @@ import {
   Edit2,
   ChevronUp,
   ChevronDown,
+  ChevronRight,
   EyeOff,
   Eye,
   Link2,
@@ -34,6 +35,7 @@ import {
   DesktopSession,
   ScannedCoursePackage,
   ActiveView,
+  UploadHistoryEntry,
 } from "../types";
 import { formatBytes, openPathInExplorer } from "../services/tauri";
 import {
@@ -47,6 +49,7 @@ import {
 import { Card } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { Badge } from "../components/ui/Badge";
+import { VideoUploadModal } from "../components/VideoUploadModal";
 import { MOCK_STAFF_PROFILE, MOCK_DEVICE_INFO, MOCK_STAFF_CAPABILITIES } from "../services/desktopAuth";
 
 export interface SmartCourseImporterViewProps {
@@ -101,6 +104,48 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
     currentGuid?: string | null;
   } | null>(null);
   const [manualGuidInput, setManualGuidInput] = useState<string>("");
+  const [uploadingLectureTarget, setUploadingLectureTarget] = useState<{
+    secIdx: number;
+    lecIdx: number;
+    title: string;
+  } | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+
+  const handleUploadSuccessForLecture = (entry: UploadHistoryEntry) => {
+    if (uploadingLectureTarget && scannedPackage) {
+      const { secIdx, lecIdx } = uploadingLectureTarget;
+      const updated = JSON.parse(JSON.stringify(scannedPackage)) as ScannedCoursePackage;
+      const lec = updated.sections[secIdx]?.lectures[lecIdx];
+      if (lec) {
+        lec.matchedBunnyVideoId = entry.videoId;
+        lec.status = "matched";
+        lec.matchClassification = "VERIFIED";
+        lec.matchReason = "Uploaded directly to Bunny Stream via TUS";
+        lec.matchedBunnyTitle = entry.title;
+        lec.matchedBunnyDuration = entry.duration;
+        if (entry.duration) lec.duration_seconds = entry.duration;
+        setScannedPackage(updated);
+      }
+      setUploadingLectureTarget(null);
+    }
+  };
+
+  const toggleSectionExpand = (secName: string) => {
+    setExpandedSections((prev) => ({ ...prev, [secName]: !prev[secName] }));
+  };
+
+  const expandAllSections = () => {
+    if (!scannedPackage) return;
+    const all: Record<string, boolean> = {};
+    scannedPackage.sections.forEach((s) => {
+      all[s.name] = true;
+    });
+    setExpandedSections(all);
+  };
+
+  const collapseAllSections = () => {
+    setExpandedSections({});
+  };
 
   // Browse local directory
   const handleBrowseFolder = async () => {
@@ -1032,6 +1077,22 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                               <Link2 className="w-3 h-3" />
                             </button>
 
+                            {/* Direct Video Upload to Bunny Stream */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setUploadingLectureTarget({
+                                  secIdx: activeSectionIdx,
+                                  lecIdx: lIdx,
+                                  title: lecture.clean_title,
+                                });
+                              }}
+                              className="p-1 rounded bg-surface border border-border-subtle text-content-muted hover:text-brand"
+                              title="Upload video to Bunny Stream for this lecture"
+                            >
+                              <UploadCloud className="w-3 h-3" />
+                            </button>
+
                             {/* Match Status / Toggle */}
                             {matchClass === "VERIFIED" ? (
                               <button
@@ -1358,8 +1419,31 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
               </div>
             </div>
 
-            {/* Side-by-Side Comparison Columns */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+            {/* Side-by-Side Comparison Columns with Collapsible Accordions */}
+            <div className="flex items-center justify-between pt-2">
+              <span className="text-xs font-semibold text-content-secondary">
+                Section-by-Section Comparison ({scannedPackage.sections.length} Sections)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={expandAllSections}
+                  className="text-[11px] text-brand hover:underline font-medium cursor-pointer"
+                >
+                  Expand All
+                </button>
+                <span className="text-content-muted">•</span>
+                <button
+                  type="button"
+                  onClick={collapseAllSections}
+                  className="text-[11px] text-content-muted hover:text-content-primary font-medium cursor-pointer"
+                >
+                  Collapse All
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* LEFT: ORIGINAL WINDOWS COURSE */}
               <div className="p-4 rounded-xl bg-surface-elevated border border-border-base space-y-3">
                 <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
@@ -1376,29 +1460,59 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                   <div className="p-2 rounded-lg bg-surface font-mono text-[11px] text-content-secondary truncate">
                     {scannedPackage.root_path}
                   </div>
-                  <div className="divide-y divide-border-subtle max-h-[480px] overflow-y-auto pr-1">
-                    {scannedPackage.sections.map((sec) => (
-                      <div key={sec.name} className="py-2 space-y-1">
-                        <div className="flex items-center justify-between font-semibold text-content-primary">
-                          <span className="truncate">{sec.name}</span>
-                          <span className="text-[10px] font-mono text-content-muted shrink-0">
-                            {sec.lectures.length} vids • {sec.section_resources.length} res
-                          </span>
-                        </div>
-                        <div className="pl-3 space-y-0.5 text-[11px] text-content-muted font-mono">
-                          {sec.lectures.slice(0, 2).map((l) => (
-                            <p key={l.relative_path} className="truncate">
-                              • {l.name} ({l.duration_seconds ? `${Math.round(l.duration_seconds)}s` : "pending"})
-                            </p>
-                          ))}
-                          {sec.lectures.length > 2 && (
-                            <p className="text-[10px] text-content-muted italic">
-                              + {sec.lectures.length - 2} more lectures
-                            </p>
+                  <div className="divide-y divide-border-subtle max-h-[500px] overflow-y-auto pr-1">
+                    {scannedPackage.sections.map((sec) => {
+                      const isExpanded = Boolean(expandedSections[sec.name]);
+                      return (
+                        <div key={sec.name} className="py-2 space-y-1">
+                          <button
+                            type="button"
+                            onClick={() => toggleSectionExpand(sec.name)}
+                            className="w-full flex items-center justify-between text-left font-semibold text-content-primary hover:text-brand transition-colors cursor-pointer"
+                          >
+                            <span className="flex items-center gap-1.5 truncate">
+                              {isExpanded ? (
+                                <ChevronDown className="w-3.5 h-3.5 shrink-0 text-content-muted" />
+                              ) : (
+                                <ChevronRight className="w-3.5 h-3.5 shrink-0 text-content-muted" />
+                              )}
+                              <span className="truncate">{sec.name}</span>
+                            </span>
+                            <span className="text-[10px] font-mono text-content-muted shrink-0 ml-2">
+                              {sec.lectures.length} vids • {sec.section_resources.length} res
+                            </span>
+                          </button>
+
+                          {isExpanded ? (
+                            <div className="pl-5 space-y-1 text-[11px] text-content-secondary font-mono pt-1">
+                              {sec.lectures.map((l) => (
+                                <p key={l.relative_path} className="truncate">
+                                  • {l.name} ({l.duration_seconds ? `${Math.round(l.duration_seconds)}s` : "pending"})
+                                </p>
+                              ))}
+                              {sec.section_resources.length > 0 && (
+                                <p className="text-[10px] text-amber-500 font-semibold pt-0.5">
+                                  + {sec.section_resources.length} resources staged
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="pl-5 space-y-0.5 text-[11px] text-content-muted font-mono">
+                              {sec.lectures.slice(0, 2).map((l) => (
+                                <p key={l.relative_path} className="truncate">
+                                  • {l.name} ({l.duration_seconds ? `${Math.round(l.duration_seconds)}s` : "pending"})
+                                </p>
+                              ))}
+                              {sec.lectures.length > 2 && (
+                                <p className="text-[10px] text-content-muted italic">
+                                  + {sec.lectures.length - 2} more lectures (click to expand)
+                                </p>
+                              )}
+                            </div>
                           )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -1420,29 +1534,54 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                     <span>Course: {scannedPackage.course_title}</span>
                     <span className="text-emerald-500">Status: DRAFT</span>
                   </div>
-                  <div className="divide-y divide-border-subtle max-h-[480px] overflow-y-auto pr-1">
-                    {scannedPackage.sections.map((sec) => (
-                      <div key={sec.name} className="py-2 space-y-1">
-                        <div className="flex items-center justify-between font-semibold text-content-primary">
-                          <span className="truncate">{sec.clean_title}</span>
-                          <span className="text-[10px] font-mono text-emerald-500 shrink-0">
-                            Linked to Bunny Stream
-                          </span>
-                        </div>
-                        <div className="pl-3 space-y-0.5 text-[11px] text-content-muted font-mono">
-                          {sec.lectures.slice(0, 2).map((l) => (
-                            <p key={l.relative_path} className="truncate text-emerald-600 dark:text-emerald-400">
-                              ✓ {l.clean_title} &rarr; Bunny ({l.matchedBunnyVideoId?.slice(0, 8)}...)
-                            </p>
-                          ))}
-                          {sec.lectures.length > 2 && (
-                            <p className="text-[10px] text-content-muted italic">
-                              + {sec.lectures.length - 2} more verified lectures
-                            </p>
+                  <div className="divide-y divide-border-subtle max-h-[500px] overflow-y-auto pr-1">
+                    {scannedPackage.sections.map((sec) => {
+                      const isExpanded = Boolean(expandedSections[sec.name]);
+                      return (
+                        <div key={sec.name} className="py-2 space-y-1">
+                          <button
+                            type="button"
+                            onClick={() => toggleSectionExpand(sec.name)}
+                            className="w-full flex items-center justify-between text-left font-semibold text-content-primary hover:text-emerald-500 transition-colors cursor-pointer"
+                          >
+                            <span className="flex items-center gap-1.5 truncate">
+                              {isExpanded ? (
+                                <ChevronDown className="w-3.5 h-3.5 shrink-0 text-content-muted" />
+                              ) : (
+                                <ChevronRight className="w-3.5 h-3.5 shrink-0 text-content-muted" />
+                              )}
+                              <span className="truncate">{sec.clean_title}</span>
+                            </span>
+                            <span className="text-[10px] font-mono text-emerald-500 shrink-0 ml-2">
+                              Linked to Bunny Stream
+                            </span>
+                          </button>
+
+                          {isExpanded ? (
+                            <div className="pl-5 space-y-1 text-[11px] text-content-secondary font-mono pt-1">
+                              {sec.lectures.map((l) => (
+                                <p key={l.relative_path} className="truncate text-emerald-600 dark:text-emerald-400">
+                                  ✓ {l.clean_title} &rarr; Bunny ({l.matchedBunnyVideoId?.slice(0, 8) || "unassigned"}...)
+                                </p>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="pl-5 space-y-0.5 text-[11px] text-content-muted font-mono">
+                              {sec.lectures.slice(0, 2).map((l) => (
+                                <p key={l.relative_path} className="truncate text-emerald-600 dark:text-emerald-400">
+                                  ✓ {l.clean_title} &rarr; Bunny ({l.matchedBunnyVideoId?.slice(0, 8)}...)
+                                </p>
+                              ))}
+                              {sec.lectures.length > 2 && (
+                                <p className="text-[10px] text-content-muted italic">
+                                  + {sec.lectures.length - 2} more verified lectures (click to expand)
+                                </p>
+                              )}
+                            </div>
                           )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -1516,6 +1655,14 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
           </Card>
         </div>
       )}
+
+      {/* Video Upload Modal for Lecture Upload */}
+      <VideoUploadModal
+        isOpen={uploadingLectureTarget !== null}
+        onClose={() => setUploadingLectureTarget(null)}
+        session={session}
+        onUploadSuccess={handleUploadSuccessForLecture}
+      />
     </div>
   );
 };

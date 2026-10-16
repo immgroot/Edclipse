@@ -68,3 +68,8 @@ __pycache__/
 # Chrome test profiles and scratch
 .chrome_staging_profile*/
 scratch/
+
+# Whisper sidecar models and temporary processing
+apps/edclipse-desktop/sidecar/models/
+apps/edclipse-desktop/sidecar/temp/
+*.tsbuildinfo

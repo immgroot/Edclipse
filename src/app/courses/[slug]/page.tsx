@@ -1,8 +1,9 @@
 import React from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
 import { CourseOverviewClient } from "./CourseOverviewClient";
+import { isPlatformStaffRole } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,14 @@ export default async function CourseDetailPage({
 }) {
   const session = await getSession();
   const { slug } = await params;
+
+  if (!session) {
+    redirect(`/login?from=/courses/${encodeURIComponent(slug)}`);
+  }
+
+  if (!isPlatformStaffRole(session.role) && session.status !== "ACTIVE") {
+    redirect("/account-status");
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#09090b]">

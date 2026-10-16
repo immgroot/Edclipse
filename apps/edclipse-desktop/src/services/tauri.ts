@@ -12,6 +12,7 @@ import {
   TranscribeResult,
   WhisperModelItem,
   ScannedCoursePackage,
+  SubtitleBatchJob,
 } from "../types";
 import { LECTURE_SEGMENTS, LECTURE_VTT, LECTURE_SRT } from "./lectureBenchmarkData";
 
@@ -346,6 +347,53 @@ export async function clearHistory(): Promise<void> {
     return;
   }
   localStorage.removeItem("edclipse_desktop_history");
+}
+
+export async function loadSubtitleQueue(): Promise<SubtitleBatchJob[]> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const raw = await invoke<any>("load_subtitle_queue");
+    return Array.isArray(raw) ? raw : [];
+  }
+  const stored = localStorage.getItem("edclipse_desktop_subtitle_queue");
+  if (stored) {
+    try {
+      return JSON.parse(stored);
+    } catch {}
+  }
+  return [];
+}
+
+export async function saveSubtitleQueue(jobs: SubtitleBatchJob[]): Promise<void> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("save_subtitle_queue", { queue: jobs });
+    return;
+  }
+  localStorage.setItem("edclipse_desktop_subtitle_queue", JSON.stringify(jobs));
+}
+
+export async function clearSubtitleQueue(): Promise<void> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("clear_subtitle_queue");
+    return;
+  }
+  localStorage.removeItem("edclipse_desktop_subtitle_queue");
+}
+
+export async function checkDependencies(): Promise<any> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<any>("check_dependencies");
+  }
+  return {
+    python_version: "3.12.14",
+    ctranslate2_version: "4.8.3",
+    pyav_version: "14.2.0",
+    cuda_devices_detected: 1,
+    models_dir: "apps/edclipse-desktop/sidecar/models",
+  };
 }
 
 export function formatDuration(seconds: number): string {

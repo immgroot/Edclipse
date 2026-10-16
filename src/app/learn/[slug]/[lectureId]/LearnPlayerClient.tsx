@@ -375,6 +375,7 @@ export function LearnPlayerClient({
                   autoplayNext={autoplayNext}
                   onNextLecture={handleNextLecture}
                   attachments={currentLecture.attachments || []}
+                  resources={currentLecture.resources || []}
                   userEmail={user?.email}
                   userName={user?.name}
                   userId={user?.userId}
