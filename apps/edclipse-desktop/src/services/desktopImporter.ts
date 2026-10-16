@@ -121,9 +121,9 @@ export async function checkLibraryDuplicates(
         }
         totalItems = libRes?.totalItems || existingVideos.length;
         currentPage++;
-      } while (existingVideos.length < totalItems && currentPage <= 10);
+      } while (existingVideos.length < totalItems && currentPage <= 100);
     } else {
-      // If in simulated/demo mode, provide deterministic 143 verified matches
+      // If in simulated/demo mode, provide deterministic verified matches for the scanned package
       const updatedPkg: ScannedCoursePackage = JSON.parse(JSON.stringify(coursePkg));
       let lecCounter = 1;
       for (const section of updatedPkg.sections) {
@@ -306,32 +306,39 @@ export async function submitImportedCourseToBackend(
     idempotencyKey ||
     `import_${coursePkg.course_title.toLowerCase().replace(/[^a-z0-9]/g, "_")}`;
 
-  const payload = {
-    idempotencyKey: key,
-    title: coursePkg.course_title,
-    status,
-    sections: coursePkg.sections.map((sec, sIdx) => ({
+  const activeSections = coursePkg.sections
+    .filter((sec) => !sec.excluded)
+    .map((sec, sIdx) => ({
       title: sec.clean_title,
       sortOrder: sec.section_index || sIdx + 1,
-      lectures: sec.lectures.map((lec, lIdx) => ({
-        title: lec.clean_title,
-        sortOrder: lec.lecture_index || lIdx + 1,
-        bunnyVideoId: lec.status === "matched" ? (lec.matchedBunnyVideoId || null) : null,
-        durationSeconds: lec.duration_seconds || null,
-        resources: (lec.resources || []).map((res) => ({
-          name: res.name,
-          type: res.resource_type,
-          fileSize: res.file_size_bytes,
-          providerRef: `local://standby/${encodeURIComponent(res.name)}`,
+      lectures: sec.lectures
+        .filter((lec) => !lec.excluded && lec.status !== "skipped")
+        .map((lec, lIdx) => ({
+          title: lec.clean_title,
+          sortOrder: lec.lecture_index || lIdx + 1,
+          bunnyVideoId: lec.status === "matched" ? (lec.matchedBunnyVideoId || null) : null,
+          durationSeconds: lec.duration_seconds || null,
+          resources: (lec.resources || []).map((res) => ({
+            name: res.name,
+            type: res.resource_type,
+            fileSize: res.file_size_bytes,
+            providerRef: `local://standby/${encodeURIComponent(res.name)}`,
+          })),
         })),
-      })),
       resources: (sec.section_resources || []).map((res) => ({
         name: res.name,
         type: res.resource_type,
         fileSize: res.file_size_bytes,
         providerRef: `local://standby/${encodeURIComponent(res.name)}`,
       })),
-    })),
+    }))
+    .filter((sec) => sec.lectures.length > 0 || sec.resources.length > 0);
+
+  const payload = {
+    idempotencyKey: key,
+    title: coursePkg.course_title,
+    status,
+    sections: activeSections,
   };
 
   const res = await desktopFetch(endpoint, {
@@ -347,7 +354,7 @@ export async function submitImportedCourseToBackend(
   if (!res.ok) {
     if (res.status === 404) {
       throw new Error(
-        `HTTP 404: The Course Import endpoint (/api/desktop/courses/import) is not deployed on the current server (${getServerUrl()}). Branch feat/edclipse-desktop-d3-4-hotfix-d3-5-importer is pending production deployment.`
+        `HTTP 404: The Course Import endpoint (/api/desktop/courses/import) is not reachable on server (${getServerUrl()}). Please verify server URL and authentication status.`
       );
     }
     const errText = res.data?.error || `Server responded with status ${res.status}`;

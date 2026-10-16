@@ -532,6 +532,108 @@ export async function checkAttachmentEntitlement(
 }
 
 /**
+ * Authorizes student or staff access to a Course Workspace Asset.
+ * Enforces course publication, active enrollment, standby quarantine, and download permissions.
+ */
+export async function checkAssetEntitlement(
+  userId: string,
+  assetId: string,
+  userRole?: string
+): Promise<{
+  hasAccess: boolean;
+  reason?: string;
+  asset?: any;
+  lectureAssociation?: any;
+  courseAssociation?: any;
+}> {
+  // Administrators, Platform Staff, and Founder have universal staff preview access
+  if (
+    userRole === "ADMIN" ||
+    userRole === "SUPER_ADMIN" ||
+    userRole === "PLATFORM_ADMIN" ||
+    userRole === "FOUNDER"
+  ) {
+    const asset = await prisma.asset.findUnique({
+      where: { id: assetId },
+    });
+    if (!asset || asset.isDeleted) {
+      return { hasAccess: false, reason: "ASSET_NOT_FOUND" };
+    }
+    return { hasAccess: true, asset };
+  }
+
+  // Fetch asset and all its lecture / course associations
+  const asset = await prisma.asset.findUnique({
+    where: { id: assetId },
+    include: {
+      lectureAssociations: {
+        include: {
+          lecture: {
+            include: {
+              section: {
+                include: {
+                  course: true,
+                },
+              },
+            },
+          },
+        },
+      },
+      courseAssociations: {
+        include: {
+          course: true,
+        },
+      },
+    },
+  });
+
+  if (!asset || asset.isDeleted) {
+    return { hasAccess: false, reason: "ASSET_NOT_FOUND" };
+  }
+
+  // Quarantined local standby resources cannot be downloaded by students
+  if (
+    asset.status === "STANDBY" ||
+    asset.providerRef.startsWith("local://standby/")
+  ) {
+    return { hasAccess: false, reason: "RESOURCE_IN_STANDBY_MODE" };
+  }
+
+  // Check lecture associations first
+  for (const assoc of asset.lectureAssociations) {
+    if (!assoc.studentVisibility) continue;
+
+    const lec = assoc.lecture;
+    const sec = lec.section;
+    const crs = sec.course;
+
+    const isLecPublished = lec.status?.toUpperCase() === "PUBLISHED";
+    const isSecPublished = sec.status?.toUpperCase() === "PUBLISHED";
+    const isCrsPublished = crs.status?.toUpperCase() === "PUBLISHED";
+
+    if (isLecPublished && isSecPublished && isCrsPublished) {
+      const entitlement = await checkCourseEntitlement(userId, crs.id, userRole);
+      if (entitlement.hasAccess) {
+        return { hasAccess: true, asset, lectureAssociation: assoc };
+      }
+    }
+  }
+
+  // Check direct course associations
+  for (const assoc of asset.courseAssociations) {
+    const crs = assoc.course;
+    if (crs.status?.toUpperCase() === "PUBLISHED") {
+      const entitlement = await checkCourseEntitlement(userId, crs.id, userRole);
+      if (entitlement.hasAccess) {
+        return { hasAccess: true, asset, courseAssociation: assoc };
+      }
+    }
+  }
+
+  return { hasAccess: false, reason: "NOT_ENROLLED_OR_UNPUBLISHED" };
+}
+
+/**
  * Records an entry in the administrative audit log
  */
 export async function createAuditLog(params: {

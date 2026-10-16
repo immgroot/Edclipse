@@ -59,12 +59,19 @@ export async function POST(req: NextRequest) {
 
     const contentType = req.headers.get("content-type") || "";
 
+    let courseId: string | null = null;
+    let assetId: string | null = null;
+    let versionId: string | null = null;
+
     if (contentType.includes("application/json")) {
       const body = await req.json().catch(() => ({}));
       filename = body.fileName || body.filename || body.title || "resource.vtt";
       mimeType = body.mimeType || "text/vtt";
       workspaceId = body.workspaceId || null;
       folderId = body.folderId || null;
+      courseId = body.courseId || null;
+      assetId = body.assetId || null;
+      versionId = body.versionId || null;
 
       if (body.contentBase64) {
         buffer = Buffer.from(body.contentBase64, "base64");
@@ -91,6 +98,9 @@ export async function POST(req: NextRequest) {
       mimeType = file.type || undefined;
       workspaceId = formData.get("workspaceId") as string | null;
       folderId = formData.get("folderId") as string | null;
+      courseId = formData.get("courseId") as string | null;
+      assetId = formData.get("assetId") as string | null;
+      versionId = formData.get("versionId") as string | null;
 
       const arrayBuffer = await file.arrayBuffer();
       buffer = Buffer.from(arrayBuffer);
@@ -107,6 +117,9 @@ export async function POST(req: NextRequest) {
       mimeType,
       workspaceId,
       folderId: folderId && folderId !== "root" ? folderId : null,
+      courseId: courseId || undefined,
+      assetId: assetId || undefined,
+      versionId: versionId || undefined,
       actorId: auth.user.id,
       actorEmail: auth.user.email || undefined,
     });

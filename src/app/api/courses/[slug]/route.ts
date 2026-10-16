@@ -81,6 +81,12 @@ export async function GET(
                 },
                 include: {
                   attachments: true,
+                  lectureAssociations: {
+                    where: { studentVisibility: true },
+                    include: {
+                      asset: true,
+                    },
+                  },
                 },
               },
             },
@@ -225,6 +231,7 @@ export async function GET(
         let maskedVideoUrl = "";
         let maskedEmbedUrl = "";
         let safeAttachments: any[] = [];
+        let safeResources: any[] = [];
         let returnedBunnyVideoId: string | null = null;
         let returnedBunnyLibraryId: string | null = null;
         let returnedVideoMetadata: string | null = null;
@@ -264,6 +271,28 @@ export async function GET(
             ...att,
             fileUrl: `/api/attachments/${att.id}`,
           }));
+
+          safeResources = ((lecture as any).lectureAssociations || [])
+            .filter(
+              (assoc: any) =>
+                assoc.studentVisibility &&
+                assoc.asset &&
+                !assoc.asset.isDeleted &&
+                assoc.asset.status === "READY" &&
+                assoc.role !== "PRIMARY_VIDEO"
+            )
+            .map((assoc: any) => ({
+              id: assoc.asset.id,
+              associationId: assoc.id,
+              title: assoc.asset.title,
+              fileName: assoc.asset.fileName || `${assoc.asset.title}.bin`,
+              fileSize: Number(assoc.asset.fileSize),
+              mimeType: assoc.asset.mimeType,
+              type: assoc.asset.type,
+              role: assoc.role,
+              isDownloadable: assoc.isDownloadable,
+              fileUrl: `/api/resources/${assoc.asset.id}/download`,
+            }));
         }
 
         return {
@@ -285,6 +314,7 @@ export async function GET(
           sortOrder: lecture.sortOrder,
           status: lecture.status,
           attachments: safeAttachments,
+          resources: safeResources,
           isBookmarked: bookmarkSet.has(lecture.id),
           progress: p
             ? {

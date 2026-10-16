@@ -8,6 +8,7 @@ import { AddToFolderModal } from "../components/workspace/AddToFolderModal";
 import { BulkAddToFolderModal } from "../components/workspace/BulkAddToFolderModal";
 import { AssetInspectorModal } from "../components/workspace/AssetInspectorModal";
 import { ResourceUploadModal } from "../components/workspace/ResourceUploadModal";
+import { StandbyReconciliationModal } from "../components/workspace/StandbyReconciliationModal";
 import { LinkLectureModal } from "../components/workspace/LinkLectureModal";
 import { VideoPreviewModal } from "../components/VideoPreviewModal";
 import { SearchInput } from "../components/ui/SearchInput";
@@ -126,6 +127,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
   const [inspectedAsset, setInspectedAsset] = useState<UnifiedAssetItem | null>(null);
   const [previewVideoItem, setPreviewVideoItem] = useState<DesktopVideoItem | null>(null);
   const [isResourceUploadOpen, setIsResourceUploadOpen] = useState<boolean>(false);
+  const [isReconciliationOpen, setIsReconciliationOpen] = useState<boolean>(false);
   const [linkingAsset, setLinkingAsset] = useState<UnifiedAssetItem | null>(null);
   const [selectedAssetIds, setSelectedAssetIds] = useState<Set<string>>(new Set());
   const [isBulkAddToFolderOpen, setIsBulkAddToFolderOpen] = useState<boolean>(false);
@@ -622,6 +624,18 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
               <span>Upload Resource</span>
             </Button>
 
+            {/* Reconcile Standby Resources Wizard */}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setIsReconciliationOpen(true)}
+              className="border-amber-500/30 text-amber-400 hover:bg-amber-500/10"
+              title="Review and reconcile the 70 educational files staged in local standby"
+            >
+              <HardDrive className="w-3.5 h-3.5 mr-1.5 text-amber-400" />
+              <span>Standby Files (70 Staged)</span>
+            </Button>
+
             {/* Sync Bunny Stream Videos Button */}
             <Button
               size="sm"
@@ -1081,6 +1095,13 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
         onUploadSuccess={() => {
           handleRefresh();
         }}
+      />
+
+      <StandbyReconciliationModal
+        isOpen={isReconciliationOpen}
+        onClose={() => setIsReconciliationOpen(false)}
+        session={session}
+        courseTitle="Learn Ethical Hacking From Scratch"
       />
     </div>
   );

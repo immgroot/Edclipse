@@ -434,16 +434,56 @@ export function validateResourceUpload(params: {
 export type StorageProviderType = "bunny_stream" | "bunny_storage" | "local";
 
 /**
+ * Constructs an isolated, collision-proof internal storage path.
+ * Format: resources/courses/{courseId}/{assetId}/{versionId}/{safeFilename}
+ * Fallback: resources/workspace/{uniqueId}/{safeFilename}
+ *
+ * Strict Invariants:
+ * - Always scoped strictly under 'resources/'
+ * - 100% collision-free with legacy '/support/' files
+ * - Sanitizes all components to prevent directory traversal
+ */
+export function buildCanonicalResourceStoragePath(params: {
+  courseId?: string;
+  assetId?: string;
+  versionId?: string;
+  safeFilename: string;
+}): string {
+  const { courseId, assetId, versionId, safeFilename } = params;
+  const cleanFilename = safeFilename.replace(/[^a-zA-Z0-9_\-\.]/g, "_");
+
+  if (courseId) {
+    const cleanCourseId = courseId.replace(/[^a-zA-Z0-9_\-]/g, "_");
+    const cleanAssetId = (assetId || crypto.randomBytes(6).toString("hex")).replace(/[^a-zA-Z0-9_\-]/g, "_");
+    const cleanVersionId = (versionId || "v1").replace(/[^a-zA-Z0-9_\-]/g, "_");
+    return `resources/courses/${cleanCourseId}/${cleanAssetId}/${cleanVersionId}/${cleanFilename}`;
+  }
+
+  const uniquePrefix = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+  return `resources/workspace/${uniquePrefix}-${cleanFilename}`;
+}
+
+/**
  * Uploads a resource buffer to Bunny Storage or local disk.
+ * Strictly guarantees that all course materials are placed inside the 'resources/' namespace.
  */
 export async function uploadResourceBuffer(
   buffer: Buffer,
   sanitizedFilename: string,
-  subPath: string = "workspace"
+  namespaceOrSubPath: string = "resources/workspace"
 ): Promise<{ storagePath: string; provider: StorageProviderType }> {
   const config = getBunnyStorageConfig();
-  const uniquePrefix = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
-  const relativePath = `${subPath}/${uniquePrefix}-${sanitizedFilename}`;
+
+  // Enforce strict prefixing under 'resources/' to prevent any collision with 'support/'
+  let relativePath = namespaceOrSubPath.startsWith("resources/")
+    ? namespaceOrSubPath
+    : `resources/${namespaceOrSubPath.replace(/^\/+/, "")}`;
+
+  // If the path does not already include the filename at the end, append it safely
+  if (!relativePath.endsWith(sanitizedFilename)) {
+    const uniquePrefix = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+    relativePath = `${relativePath}/${uniquePrefix}-${sanitizedFilename}`;
+  }
 
   if (config.isConfigured) {
     const url = `https://${config.host}/${config.zoneName}/${relativePath}`;
@@ -476,18 +516,14 @@ export async function uploadResourceBuffer(
 
   // Local fallback storage for isolated testing and development
   const baseDir = path.resolve(LOCAL_WORKSPACE_STORAGE_DIR);
-  const targetDir = path.resolve(baseDir, subPath);
-  if (!targetDir.startsWith(baseDir)) {
-    throw new Error("Invalid subPath: path traversal prohibited.");
+  const localFilePath = path.resolve(baseDir, relativePath);
+  if (!localFilePath.startsWith(baseDir)) {
+    throw new Error("Invalid relativePath: path traversal prohibited.");
   }
 
+  const targetDir = path.dirname(localFilePath);
   if (!fs.existsSync(targetDir)) {
     fs.mkdirSync(targetDir, { recursive: true });
-  }
-
-  const localFilePath = path.resolve(targetDir, `${uniquePrefix}-${sanitizedFilename}`);
-  if (!localFilePath.startsWith(baseDir)) {
-    throw new Error("Invalid filename: path traversal prohibited.");
   }
 
   await fs.promises.writeFile(localFilePath, buffer);
@@ -576,6 +612,75 @@ export function generateDownloadUrl(
   )}&expires=${expires}&signature=${signature}`;
 }
 
+/**
+ * Signs a URL using Bunny Pull Zone Advanced SHA-256 Token Authentication.
+ * Format: https://{pullZoneHost}{path}?token={token}&expires={expires}
+ * Formula: Base64Url(SHA256(securityKey + path + expires + (userIp || '')))
+ */
+export function signBunnyPullZoneUrl(params: {
+  pullZoneHost: string;
+  path: string;
+  securityKey: string;
+  expiresInSeconds?: number;
+  userIp?: string;
+}): string {
+  const { pullZoneHost, path: rawPath, securityKey, expiresInSeconds = 3600, userIp } = params;
+  const cleanPath = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
+  const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
+
+  const hashable = `${securityKey}${cleanPath}${expires}${userIp || ""}`;
+  const token = crypto
+    .createHash("sha256")
+    .update(hashable)
+    .digest("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
+  const cleanHost = pullZoneHost.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+  return `https://${cleanHost}${cleanPath}?token=${token}&expires=${expires}`;
+}
+
+/**
+ * Resolves the secure delivery URL for an educational asset.
+ * If Bunny Storage is configured with a Pull Zone and Token Auth key: generates direct signed CDN URL.
+ * Otherwise: generates an authenticated server streaming URL.
+ */
+export function generateAssetDeliveryUrl(params: {
+  assetId: string;
+  provider: string;
+  providerRef: string;
+  expiresInSeconds?: number;
+  userIp?: string;
+}): { deliveryUrl: string; mode: "cdn_token" | "server_proxy" } {
+  const { assetId, provider, providerRef, expiresInSeconds = 3600, userIp } = params;
+
+  if (providerRef.startsWith("local://standby/")) {
+    return { deliveryUrl: "", mode: "server_proxy" };
+  }
+
+  const config = getBunnyStorageConfig();
+  if (provider === "bunny_storage" && config.isConfigured && config.cdnHost && config.tokenAuthKey) {
+    const relativePath = providerRef.replace(/^bunny:\/\/?/i, "");
+    const signedUrl = signBunnyPullZoneUrl({
+      pullZoneHost: config.cdnHost,
+      path: `/${relativePath}`,
+      securityKey: config.tokenAuthKey,
+      expiresInSeconds,
+      userIp,
+    });
+    return { deliveryUrl: signedUrl, mode: "cdn_token" };
+  }
+
+  // Fallback to secure server proxy
+  const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
+  const signature = signResourceDownload(assetId, expires);
+  return {
+    deliveryUrl: `/api/resources/${encodeURIComponent(assetId)}/download?expires=${expires}&signature=${signature}`,
+    mode: "server_proxy",
+  };
+}
+
 // ============================================================================
 // HIGH-LEVEL WORKSPACE ASSET CREATION
 // ============================================================================
@@ -586,17 +691,21 @@ export interface CreateWorkspaceResourceInput {
   mimeType?: string;
   workspaceId: string;
   folderId?: string | null;
+  courseId?: string;
+  assetId?: string;
+  versionId?: string;
   actorId?: string;
   actorEmail?: string;
 }
 
 /**
  * Full transactional upload and asset registration in the Course Workspace.
+ * Uses the safe internal namespace: resources/courses/{courseId}/{assetId}/{versionId}/{safeFilename}
  */
 export async function uploadAndRegisterWorkspaceAsset(
   input: CreateWorkspaceResourceInput
 ) {
-  const { fileBuffer, filename, mimeType, workspaceId, folderId, actorId, actorEmail } = input;
+  const { fileBuffer, filename, mimeType, workspaceId, folderId, courseId, assetId, versionId, actorId, actorEmail } = input;
 
   // 1. Validate
   const validation = validateResourceUpload({
@@ -610,11 +719,19 @@ export async function uploadAndRegisterWorkspaceAsset(
     throw new Error(validation.error || "File validation failed.");
   }
 
-  // 2. Upload to storage
+  // 2. Build isolated canonical storage path (e.g. resources/courses/{courseId}/{assetId}/{versionId}/{filename})
+  const canonicalPath = buildCanonicalResourceStoragePath({
+    courseId,
+    assetId,
+    versionId,
+    safeFilename: validation.sanitizedFilename,
+  });
+
+  // 3. Upload to storage
   const { storagePath, provider } = await uploadResourceBuffer(
     fileBuffer,
     validation.sanitizedFilename,
-    "resources"
+    canonicalPath
   );
 
   // 3. Derive clean title

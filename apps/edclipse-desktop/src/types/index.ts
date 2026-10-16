@@ -472,7 +472,7 @@ export interface ScannedResourceItem {
   absolute_path: string;
   file_size_bytes: number;
   extension: string;
-  resource_type: "PDF" | "NOTE" | "DOCUMENT" | "ARCHIVE" | "IMAGE" | "SUBTITLE" | "OTHER";
+  resource_type: "PDF" | "NOTE" | "DOCUMENT" | "ARCHIVE" | "IMAGE" | "SUBTITLE" | "CODE" | "LINK" | "OTHER";
 }
 
 export interface ScannedLectureItem {
@@ -487,6 +487,7 @@ export interface ScannedLectureItem {
   resources: ScannedResourceItem[];
   // Upload & matching state
   status?: "pending" | "matched" | "uploading" | "completed" | "error" | "skipped";
+  excluded?: boolean;
   matchedBunnyVideoId?: string | null;
   matchClassification?: "VERIFIED" | "PROBABLE" | "CONFLICT" | "UNMATCHED";
   matchReason?: string;
@@ -502,6 +503,7 @@ export interface ScannedSectionItem {
   section_index: number;
   relative_path: string;
   absolute_path: string;
+  excluded?: boolean;
   lectures: ScannedLectureItem[];
   section_resources: ScannedResourceItem[];
 }

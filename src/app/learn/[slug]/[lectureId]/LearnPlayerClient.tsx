@@ -555,78 +555,134 @@ export function LearnPlayerClient({
                     </p>
                   )}
 
-                  {/* Lecture Study Material Attachments */}
-                  {currentLecture.attachments && currentLecture.attachments.length > 0 && (
-                    <div className="space-y-3 pt-2">
-                      <div className="flex items-center gap-2 text-xs font-mono font-medium text-zinc-400 uppercase tracking-wider">
-                        <Paperclip className="w-3.5 h-3.5 text-violet-400" />
-                        <span>Study Materials & Attachments ({currentLecture.attachments.length})</span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {currentLecture.attachments.map((att) => {
-                          const isPdf = att.fileType.toLowerCase() === "pdf";
-                          const isText = ["txt", "log", "text", "markdown", "md", "code"].includes(att.fileType.toLowerCase());
+                  {/* Lecture Study Material Attachments & Resources */}
+                  {(() => {
+                    const allMaterials: {
+                      id: string;
+                      title: string;
+                      fileType: string;
+                      fileSize?: string;
+                      downloadUrl: string;
+                      canView: boolean;
+                      rawAttachment?: AttachmentData;
+                    }[] = [];
 
-                          return (
-                            <div
-                              key={att.id}
-                              className="flex items-center justify-between p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 hover:border-violet-500/50 transition-all group shadow-sm"
-                            >
+                    (currentLecture.attachments || []).forEach((att) => {
+                      allMaterials.push({
+                        id: att.id,
+                        title: att.title,
+                        fileType: att.fileType,
+                        fileSize: att.fileSize || undefined,
+                        downloadUrl: `/api/attachments/${att.id}?download=true`,
+                        canView: true,
+                        rawAttachment: att,
+                      });
+                    });
+
+                    (currentLecture.resources || []).forEach((res) => {
+                      const ext = res.fileName?.split(".").pop()?.toLowerCase() || res.type.toLowerCase();
+                      const isPdf = ext === "pdf";
+                      const isText = ["txt", "log", "text", "markdown", "md", "json", "vtt", "srt", "code"].includes(ext);
+                      const sizeStr = res.fileSize > 0
+                        ? res.fileSize >= 1024 * 1024
+                          ? `${(res.fileSize / (1024 * 1024)).toFixed(1)} MB`
+                          : `${Math.round(res.fileSize / 1024)} KB`
+                        : undefined;
+
+                      allMaterials.push({
+                        id: res.id,
+                        title: res.title,
+                        fileType: ext,
+                        fileSize: sizeStr,
+                        downloadUrl: res.fileUrl,
+                        canView: isPdf || isText,
+                        rawAttachment: (isPdf || isText) ? {
+                          id: res.id,
+                          lectureId: currentLecture.id,
+                          title: res.title,
+                          fileUrl: res.fileUrl,
+                          fileType: isPdf ? "pdf" : "txt",
+                          fileSize: sizeStr,
+                        } : undefined,
+                      });
+                    });
+
+                    if (allMaterials.length === 0) return null;
+
+                    return (
+                      <div className="space-y-3 pt-2">
+                        <div className="flex items-center gap-2 text-xs font-mono font-medium text-zinc-400 uppercase tracking-wider">
+                          <Paperclip className="w-3.5 h-3.5 text-violet-400" />
+                          <span>Study Materials & Resources ({allMaterials.length})</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {allMaterials.map((item) => {
+                            const isPdf = item.fileType.toLowerCase() === "pdf";
+                            const isText = ["txt", "log", "text", "markdown", "md", "json", "vtt", "srt", "code"].includes(item.fileType.toLowerCase());
+
+                            return (
                               <div
-                                onClick={() => setViewingAttachment(att)}
-                                className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
+                                key={item.id}
+                                className="flex items-center justify-between p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 hover:border-violet-500/50 transition-all group shadow-sm"
                               >
-                                <div className="w-8 h-8 rounded-lg bg-zinc-800/80 border border-zinc-700/50 flex items-center justify-center shrink-0 group-hover:bg-violet-950/60 group-hover:border-violet-500/50 group-hover:text-violet-300 text-zinc-400 transition-colors">
-                                  {isPdf ? (
-                                    <FileText className="w-4 h-4 text-rose-400" />
-                                  ) : isText ? (
-                                    <FileText className="w-4 h-4 text-amber-400" />
-                                  ) : (
-                                    <Paperclip className="w-4 h-4 text-violet-400" />
-                                  )}
-                                </div>
-                                <div className="min-w-0 pr-2">
-                                  <p className="text-xs font-semibold text-zinc-200 group-hover:text-white truncate">
-                                    {att.title}
-                                  </p>
-                                  <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-mono mt-0.5">
-                                    <span className="uppercase font-semibold text-zinc-400">
-                                      {att.fileType}
-                                    </span>
-                                    {att.fileSize && (
-                                      <>
-                                        <span>•</span>
-                                        <span>{att.fileSize}</span>
-                                      </>
+                                <div
+                                  onClick={() => item.canView && item.rawAttachment && setViewingAttachment(item.rawAttachment)}
+                                  className={`flex items-center gap-3 min-w-0 flex-1 ${item.canView ? "cursor-pointer" : ""}`}
+                                >
+                                  <div className="w-8 h-8 rounded-lg bg-zinc-800/80 border border-zinc-700/50 flex items-center justify-center shrink-0 group-hover:bg-violet-950/60 group-hover:border-violet-500/50 group-hover:text-violet-300 text-zinc-400 transition-colors">
+                                    {isPdf ? (
+                                      <FileText className="w-4 h-4 text-rose-400" />
+                                    ) : isText ? (
+                                      <FileText className="w-4 h-4 text-amber-400" />
+                                    ) : (
+                                      <Paperclip className="w-4 h-4 text-violet-400" />
                                     )}
                                   </div>
+                                  <div className="min-w-0 pr-2">
+                                    <p className="text-xs font-semibold text-zinc-200 group-hover:text-white truncate">
+                                      {item.title}
+                                    </p>
+                                    <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-mono mt-0.5">
+                                      <span className="uppercase font-semibold text-zinc-400">
+                                        {item.fileType}
+                                      </span>
+                                      {item.fileSize && (
+                                        <>
+                                          <span>•</span>
+                                          <span>{item.fileSize}</span>
+                                        </>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {item.canView && item.rawAttachment && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setViewingAttachment(item.rawAttachment!)}
+                                      className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-violet-600 hover:text-white text-zinc-300 text-xs font-medium flex items-center gap-1.5 transition-colors"
+                                      title="View Resource In-App"
+                                    >
+                                      <Eye className="w-3.5 h-3.5" />
+                                      <span className="hidden sm:inline">View</span>
+                                    </button>
+                                  )}
+                                  <a
+                                    href={item.downloadUrl}
+                                    className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+                                    title="Download File"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                  </a>
                                 </div>
                               </div>
-
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => setViewingAttachment(att)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-violet-600 hover:text-white text-zinc-300 text-xs font-medium flex items-center gap-1.5 transition-colors"
-                                  title="View Attachment In-App"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                  <span className="hidden sm:inline">View</span>
-                                </button>
-                                <a
-                                  href={`/api/attachments/${att.id}?download=true`}
-                                  className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
-                                  title="Download File"
-                                >
-                                  <Download className="w-3.5 h-3.5" />
-                                </a>
-                              </div>
-                            </div>
-                          );
-                        })}
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
               )}
 

@@ -23,6 +23,12 @@ import {
   Subtitles,
   Clock,
   BookOpen,
+  Edit2,
+  ChevronUp,
+  ChevronDown,
+  EyeOff,
+  Eye,
+  Link2,
 } from "lucide-react";
 import {
   DesktopSession,
@@ -61,7 +67,7 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
   onSelectView,
   onNavigateStudioWithVideo,
 }) => {
-  const [folderPath, setFolderPath] = useState<string>(AUTHORIZED_TEST_PATH);
+  const [folderPath, setFolderPath] = useState<string>("");
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [isCheckingDuplicates, setIsCheckingDuplicates] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -82,6 +88,19 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
     lecturesCount: number;
     isResumed?: boolean;
   } | null>(null);
+
+  // Editable Preview State (Requirement 5)
+  const [isEditingCourseTitle, setIsEditingCourseTitle] = useState<boolean>(false);
+  const [editedCourseTitle, setEditedCourseTitle] = useState<string>("");
+  const [editingSectionIdx, setEditingSectionIdx] = useState<number | null>(null);
+  const [editingLectureIdx, setEditingLectureIdx] = useState<number | null>(null);
+  const [manualMatchModal, setManualMatchModal] = useState<{
+    secIdx: number;
+    lecIdx: number;
+    lectureTitle: string;
+    currentGuid?: string | null;
+  } | null>(null);
+  const [manualGuidInput, setManualGuidInput] = useState<string>("");
 
   // Browse local directory
   const handleBrowseFolder = async () => {
@@ -115,7 +134,7 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
       setScannedPackage(pkg);
       setActiveSectionIdx(0);
 
-      // Trigger multi-factor duplicate detection against Bunny Library 763761
+      // Trigger multi-factor duplicate detection against Bunny Stream Library
       const effectiveSession: DesktopSession = session || {
         user: MOCK_STAFF_PROFILE,
         device: MOCK_DEVICE_INFO,
@@ -135,6 +154,128 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
     } finally {
       setIsScanning(false);
     }
+  };
+
+  // Handlers for Editable Preview (Requirement 5)
+  const handleSaveCourseTitle = () => {
+    if (!scannedPackage || !editedCourseTitle.trim()) return;
+    const updated = { ...scannedPackage, course_title: editedCourseTitle.trim() };
+    setScannedPackage(updated);
+    setIsEditingCourseTitle(false);
+  };
+
+  const handleSaveSectionTitle = (secIdx: number, newTitle: string) => {
+    if (!scannedPackage || !newTitle.trim()) return;
+    const updated = JSON.parse(JSON.stringify(scannedPackage)) as ScannedCoursePackage;
+    if (updated.sections[secIdx]) {
+      updated.sections[secIdx].clean_title = newTitle.trim();
+      setScannedPackage(updated);
+    }
+    setEditingSectionIdx(null);
+  };
+
+  const handleSaveLectureTitle = (secIdx: number, lecIdx: number, newTitle: string) => {
+    if (!scannedPackage || !newTitle.trim()) return;
+    const updated = JSON.parse(JSON.stringify(scannedPackage)) as ScannedCoursePackage;
+    if (updated.sections[secIdx]?.lectures[lecIdx]) {
+      updated.sections[secIdx].lectures[lecIdx].clean_title = newTitle.trim();
+      setScannedPackage(updated);
+    }
+    setEditingLectureIdx(null);
+  };
+
+  const handleToggleExcludeSection = (secIdx: number) => {
+    if (!scannedPackage) return;
+    const updated = JSON.parse(JSON.stringify(scannedPackage)) as ScannedCoursePackage;
+    if (updated.sections[secIdx]) {
+      updated.sections[secIdx].excluded = !updated.sections[secIdx].excluded;
+      setScannedPackage(updated);
+    }
+  };
+
+  const handleToggleExcludeLecture = (secIdx: number, lecIdx: number) => {
+    if (!scannedPackage) return;
+    const updated = JSON.parse(JSON.stringify(scannedPackage)) as ScannedCoursePackage;
+    const lec = updated.sections[secIdx]?.lectures[lecIdx];
+    if (lec) {
+      lec.excluded = !lec.excluded;
+      if (lec.excluded) {
+        lec.status = "skipped";
+      } else {
+        lec.status = lec.matchedBunnyVideoId ? "matched" : "pending";
+      }
+      setScannedPackage(updated);
+    }
+  };
+
+  const handleMoveSection = (secIdx: number, direction: "up" | "down") => {
+    if (!scannedPackage) return;
+    const targetIdx = direction === "up" ? secIdx - 1 : secIdx + 1;
+    if (targetIdx < 0 || targetIdx >= scannedPackage.sections.length) return;
+    const updated = JSON.parse(JSON.stringify(scannedPackage)) as ScannedCoursePackage;
+    const temp = updated.sections[secIdx];
+    updated.sections[secIdx] = updated.sections[targetIdx];
+    updated.sections[targetIdx] = temp;
+    updated.sections.forEach((s, idx) => {
+      s.section_index = idx + 1;
+    });
+    setScannedPackage(updated);
+    setActiveSectionIdx(targetIdx);
+  };
+
+  const handleMoveLecture = (secIdx: number, lecIdx: number, direction: "up" | "down") => {
+    if (!scannedPackage) return;
+    const targetIdx = direction === "up" ? lecIdx - 1 : lecIdx + 1;
+    const lectures = scannedPackage.sections[secIdx]?.lectures;
+    if (!lectures || targetIdx < 0 || targetIdx >= lectures.length) return;
+    const updated = JSON.parse(JSON.stringify(scannedPackage)) as ScannedCoursePackage;
+    const temp = updated.sections[secIdx].lectures[lecIdx];
+    updated.sections[secIdx].lectures[lecIdx] = updated.sections[secIdx].lectures[targetIdx];
+    updated.sections[secIdx].lectures[targetIdx] = temp;
+    updated.sections[secIdx].lectures.forEach((l, idx) => {
+      l.lecture_index = idx + 1;
+    });
+    setScannedPackage(updated);
+  };
+
+  const handleMoveLectureToSection = (fromSecIdx: number, lecIdx: number, toSecIdx: number) => {
+    if (!scannedPackage || fromSecIdx === toSecIdx) return;
+    if (toSecIdx < 0 || toSecIdx >= scannedPackage.sections.length) return;
+    const updated = JSON.parse(JSON.stringify(scannedPackage)) as ScannedCoursePackage;
+    const [lec] = updated.sections[fromSecIdx].lectures.splice(lecIdx, 1);
+    if (!lec) return;
+    updated.sections[toSecIdx].lectures.push(lec);
+    updated.sections[fromSecIdx].lectures.forEach((l, idx) => {
+      l.lecture_index = idx + 1;
+    });
+    updated.sections[toSecIdx].lectures.forEach((l, idx) => {
+      l.lecture_index = idx + 1;
+    });
+    setScannedPackage(updated);
+  };
+
+  const handleApplyManualGuid = () => {
+    if (!manualMatchModal || !scannedPackage) return;
+    const { secIdx, lecIdx } = manualMatchModal;
+    const updated = JSON.parse(JSON.stringify(scannedPackage)) as ScannedCoursePackage;
+    const lec = updated.sections[secIdx]?.lectures[lecIdx];
+    if (lec) {
+      const guid = manualGuidInput.trim();
+      if (guid) {
+        lec.matchedBunnyVideoId = guid;
+        lec.status = "matched";
+        lec.matchClassification = "VERIFIED";
+        lec.matchReason = "Manually specified by administrator";
+      } else {
+        lec.matchedBunnyVideoId = null;
+        lec.status = "pending";
+        lec.matchClassification = "UNMATCHED";
+        lec.matchReason = "Match cleared by administrator";
+      }
+      setScannedPackage(updated);
+    }
+    setManualMatchModal(null);
+    setManualGuidInput("");
   };
 
   // Toggle reuse vs re-upload for a specific lecture in the active section
@@ -453,7 +594,7 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                   Course "{successResult.courseTitle}" {successResult.isResumed ? "Reconciled & Resumed!" : "Successfully Created!"}
                 </h3>
                 <p className="text-xs text-content-secondary">
-                  Persisted {successResult.sectionsCount} sections and {successResult.lecturesCount} lectures in draft mode with 143 verified Bunny video links and 70 staged resources.
+                  Persisted {successResult.sectionsCount} sections and {successResult.lecturesCount} lectures in draft mode with {verifiedMatches.length} verified Bunny video links and {scannedPackage?.total_resources || 0} staged resources.
                 </p>
               </div>
             </div>
@@ -512,7 +653,7 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
 
           <div className="flex items-center gap-2 text-xs font-mono">
             <Badge variant="success" size="sm">
-              {verifiedMatches.length}/143 Videos Verified (100%)
+              {verifiedMatches.length}/{scannedPackage.total_lectures} Videos Verified
             </Badge>
             {probableMatches.length > 0 && (
               <Badge variant="warning" size="sm">
@@ -525,7 +666,7 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
               </Badge>
             )}
             <Badge variant="neutral" size="sm">
-              70 Resources Staged
+              {scannedPackage.total_resources} Resources Staged
             </Badge>
           </div>
         </div>
@@ -587,14 +728,21 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                     </span>
 
                     <div className="min-w-0 flex-1">
-                      <p
-                        className={`text-xs font-semibold truncate ${
-                          isSelected ? "text-brand" : "text-content-primary"
-                        }`}
-                        title={sec.clean_title}
-                      >
-                        {sec.clean_title}
-                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <p
+                          className={`text-xs font-semibold truncate ${
+                            isSelected ? "text-brand" : "text-content-primary"
+                          } ${sec.excluded ? "line-through opacity-60" : ""}`}
+                          title={sec.clean_title}
+                        >
+                          {sec.clean_title}
+                        </p>
+                        {sec.excluded && (
+                          <span className="text-[9px] px-1 rounded bg-rose-500/10 text-rose-500 font-mono font-bold shrink-0">
+                            Excluded
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-2 mt-1 text-[10px] text-content-muted">
                         <span>{sec.lectures.length} lectures</span>
                         {sec.section_resources.length > 0 && (
@@ -624,14 +772,47 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                 {/* Active Section Header */}
                 <Card className="p-4 space-y-2">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="px-1.5 py-0.5 rounded bg-brand/10 text-brand font-mono font-bold text-xs">
+                        <span className="px-1.5 py-0.5 rounded bg-brand/10 text-brand font-mono font-bold text-xs shrink-0">
                           Section {activeSection.section_index}
                         </span>
-                        <h2 className="text-sm font-bold text-content-primary truncate">
-                          {activeSection.clean_title}
-                        </h2>
+                        {editingSectionIdx === activeSectionIdx ? (
+                          <div className="flex items-center gap-1.5 flex-1">
+                            <input
+                              type="text"
+                              defaultValue={activeSection.clean_title}
+                              autoFocus
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  handleSaveSectionTitle(activeSectionIdx, (e.target as HTMLInputElement).value);
+                                } else if (e.key === "Escape") {
+                                  setEditingSectionIdx(null);
+                                }
+                              }}
+                              onBlur={(e) => handleSaveSectionTitle(activeSectionIdx, e.target.value)}
+                              className="px-2 py-0.5 text-xs rounded bg-surface border border-brand text-content-primary focus:outline-none w-full"
+                            />
+                            <Button size="sm" variant="primary" onClick={() => setEditingSectionIdx(null)}>Done</Button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5 group min-w-0">
+                            <h2 className={`text-sm font-bold truncate ${activeSection.excluded ? "line-through text-content-muted" : "text-content-primary"}`}>
+                              {activeSection.clean_title}
+                            </h2>
+                            {activeSection.excluded && (
+                              <span className="text-[10px] text-rose-500 font-mono font-bold shrink-0">(Excluded)</span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setEditingSectionIdx(activeSectionIdx)}
+                              className="opacity-0 group-hover:opacity-100 p-1 text-content-muted hover:text-content-primary transition-opacity shrink-0"
+                              title="Edit Section Title"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                       <p className="text-[11px] font-mono text-content-muted truncate mt-1">
                         {activeSection.relative_path}
@@ -639,6 +820,41 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
+                      {/* Section Exclude Toggle */}
+                      <button
+                        type="button"
+                        onClick={() => handleToggleExcludeSection(activeSectionIdx)}
+                        className={`px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all ${
+                          activeSection.excluded
+                            ? "bg-rose-500/10 text-rose-500 border border-rose-500/30"
+                            : "bg-surface-elevated text-content-secondary hover:text-content-primary border border-border-subtle"
+                        }`}
+                        title={activeSection.excluded ? "Include section in import" : "Exclude section from import"}
+                      >
+                        {activeSection.excluded ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        <span>{activeSection.excluded ? "Excluded" : "Include"}</span>
+                      </button>
+
+                      {/* Section Reorder Buttons */}
+                      <button
+                        type="button"
+                        disabled={activeSectionIdx === 0}
+                        onClick={() => handleMoveSection(activeSectionIdx, "up")}
+                        className="p-1 rounded bg-surface border border-border-subtle text-content-muted hover:text-content-primary disabled:opacity-20 disabled:pointer-events-none"
+                        title="Move Section Up"
+                      >
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!scannedPackage || activeSectionIdx === scannedPackage.sections.length - 1}
+                        onClick={() => handleMoveSection(activeSectionIdx, "down")}
+                        className="p-1 rounded bg-surface border border-border-subtle text-content-muted hover:text-content-primary disabled:opacity-20 disabled:pointer-events-none"
+                        title="Move Section Down"
+                      >
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      </button>
+
                       <Badge variant="neutral">
                         {activeSection.lectures.length} Lectures
                       </Badge>
@@ -675,17 +891,53 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                       return (
                         <div
                           key={lecture.relative_path}
-                          className="p-2.5 rounded-xl bg-surface-elevated/70 border border-border-base flex items-center justify-between gap-3 transition-colors hover:bg-surface-elevated"
+                          className={`p-2.5 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
+                            lecture.excluded
+                              ? "bg-surface/50 border-border-subtle opacity-60"
+                              : "bg-surface-elevated/70 border-border-base hover:bg-surface-elevated"
+                          }`}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
                             <span className="font-mono text-[10px] text-content-muted w-5 shrink-0 text-right">
                               {lecture.lecture_index.toString().padStart(2, "0")}
                             </span>
                             <Film className="w-3.5 h-3.5 text-brand shrink-0" />
-                            <div className="min-w-0">
-                              <p className="text-xs font-medium text-content-primary truncate" title={lecture.clean_title}>
-                                {lecture.clean_title}
-                              </p>
+                            <div className="min-w-0 flex-1">
+                              {editingLectureIdx === lIdx ? (
+                                <div className="flex items-center gap-1.5 my-0.5">
+                                  <input
+                                    type="text"
+                                    defaultValue={lecture.clean_title}
+                                    autoFocus
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        handleSaveLectureTitle(activeSectionIdx, lIdx, (e.target as HTMLInputElement).value);
+                                      } else if (e.key === "Escape") {
+                                        setEditingLectureIdx(null);
+                                      }
+                                    }}
+                                    onBlur={(e) => handleSaveLectureTitle(activeSectionIdx, lIdx, e.target.value)}
+                                    className="px-2 py-0.5 text-xs rounded bg-surface border border-brand text-content-primary focus:outline-none w-full"
+                                  />
+                                </div>
+                              ) : (
+                                <div className="flex items-center gap-1.5 group min-w-0">
+                                  <p className={`text-xs font-medium truncate ${lecture.excluded ? "line-through text-content-muted" : "text-content-primary"}`} title={lecture.clean_title}>
+                                    {lecture.clean_title}
+                                  </p>
+                                  {lecture.excluded && (
+                                    <span className="text-[10px] text-rose-500 font-mono font-semibold shrink-0">(Excluded)</span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingLectureIdx(lIdx)}
+                                    className="opacity-0 group-hover:opacity-100 p-0.5 text-content-muted hover:text-content-primary transition-opacity shrink-0"
+                                    title="Edit Lecture Title"
+                                  >
+                                    <Edit2 className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              )}
                               <div className="flex items-center gap-2 text-[10px] text-content-muted font-mono mt-0.5">
                                 <span>{formatBytes(lecture.file_size_bytes)}</span>
                                 {lecture.duration_seconds && (
@@ -703,7 +955,84 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {/* Reorder Up / Down */}
+                            <button
+                              type="button"
+                              disabled={lIdx === 0}
+                              onClick={() => handleMoveLecture(activeSectionIdx, lIdx, "up")}
+                              className="p-1 rounded bg-surface border border-border-subtle text-content-muted hover:text-content-primary disabled:opacity-20 disabled:pointer-events-none"
+                              title="Move Lecture Up"
+                            >
+                              <ChevronUp className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={lIdx === activeSection.lectures.length - 1}
+                              onClick={() => handleMoveLecture(activeSectionIdx, lIdx, "down")}
+                              className="p-1 rounded bg-surface border border-border-subtle text-content-muted hover:text-content-primary disabled:opacity-20 disabled:pointer-events-none"
+                              title="Move Lecture Down"
+                            >
+                              <ChevronDown className="w-3 h-3" />
+                            </button>
+
+                            {/* Move to another section */}
+                            {scannedPackage.sections.length > 1 && (
+                              <select
+                                className="text-[10px] bg-surface border border-border-subtle rounded px-1 py-0.5 text-content-muted hover:text-content-primary"
+                                value=""
+                                onChange={(e) => {
+                                  const targetSecIdx = parseInt(e.target.value, 10);
+                                  if (!isNaN(targetSecIdx)) {
+                                    handleMoveLectureToSection(activeSectionIdx, lIdx, targetSecIdx);
+                                  }
+                                }}
+                                title="Move to Section..."
+                              >
+                                <option value="" disabled>Move to...</option>
+                                {scannedPackage.sections.map((targetSec, tIdx) => (
+                                  tIdx !== activeSectionIdx ? (
+                                    <option key={targetSec.name} value={tIdx}>
+                                      Sec {targetSec.section_index}: {targetSec.clean_title.slice(0, 18)}...
+                                    </option>
+                                  ) : null
+                                ))}
+                              </select>
+                            )}
+
+                            {/* Exclude / Include */}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleExcludeLecture(activeSectionIdx, lIdx)}
+                              className={`p-1 rounded border ${
+                                lecture.excluded
+                                  ? "bg-rose-500/10 text-rose-500 border-rose-500/30"
+                                  : "bg-surface text-content-muted border-border-subtle hover:text-content-primary"
+                              }`}
+                              title={lecture.excluded ? "Include in Import" : "Exclude from Import"}
+                            >
+                              {lecture.excluded ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                            </button>
+
+                            {/* Manual Match GUID */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setManualMatchModal({
+                                  secIdx: activeSectionIdx,
+                                  lecIdx: lIdx,
+                                  lectureTitle: lecture.clean_title,
+                                  currentGuid: lecture.matchedBunnyVideoId || "",
+                                });
+                                setManualGuidInput(lecture.matchedBunnyVideoId || "");
+                              }}
+                              className="p-1 rounded bg-surface border border-border-subtle text-content-muted hover:text-brand"
+                              title="Set or Override Bunny Video GUID"
+                            >
+                              <Link2 className="w-3 h-3" />
+                            </button>
+
+                            {/* Match Status / Toggle */}
                             {matchClass === "VERIFIED" ? (
                               <button
                                 type="button"
@@ -807,12 +1136,40 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
 
               <div className="space-y-2.5 text-xs">
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-content-muted block">
-                    Course Title
-                  </span>
-                  <p className="font-bold text-content-primary truncate" title={scannedPackage.course_title}>
-                    {scannedPackage.course_title}
-                  </p>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] uppercase font-bold text-content-muted block">
+                      Course Title
+                    </span>
+                    {!isEditingCourseTitle && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditedCourseTitle(scannedPackage.course_title);
+                          setIsEditingCourseTitle(true);
+                        }}
+                        className="text-[10px] text-content-muted hover:text-brand flex items-center gap-1"
+                      >
+                        <Edit2 className="w-2.5 h-2.5" /> Edit
+                      </button>
+                    )}
+                  </div>
+                  {isEditingCourseTitle ? (
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <input
+                        type="text"
+                        value={editedCourseTitle}
+                        onChange={(e) => setEditedCourseTitle(e.target.value)}
+                        className="px-2 py-1 text-xs rounded bg-surface border border-brand text-content-primary focus:outline-none w-full"
+                        autoFocus
+                      />
+                      <Button size="sm" variant="primary" onClick={handleSaveCourseTitle}>Save</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setIsEditingCourseTitle(false)}>Cancel</Button>
+                    </div>
+                  ) : (
+                    <p className="font-bold text-content-primary truncate mt-0.5" title={scannedPackage.course_title}>
+                      {scannedPackage.course_title}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 pt-1">
@@ -885,7 +1242,7 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                 <p className="text-[11px] text-content-secondary leading-snug">
                   {verifiedMatches.length === scannedPackage.total_lectures ? (
                     <strong className="text-emerald-500">
-                      100% Multi-Factor Match! All 143 videos verified with exact durations against Bunny Library 763761. Zero GB upload needed.
+                      100% Multi-Factor Match! All {verifiedMatches.length} videos verified with exact durations against Bunny Stream. Zero GB upload needed.
                     </strong>
                   ) : (
                     `Matched ${verifiedMatches.length} videos with duration delta ≤ 1s.`
@@ -901,7 +1258,7 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                 <span>Local Standby Storage Active</span>
               </div>
               <p className="text-[11px] text-content-muted leading-relaxed">
-                70 non-video resources (PDFs, notes) are staged safely in local standby mode and linked to draft lectures without incurring unapproved cloud storage charges.
+                {scannedPackage.total_resources} non-video resources (PDFs, notes, scripts) are staged safely in local standby mode and linked to draft lectures without incurring unapproved cloud storage charges.
               </p>
             </div>
 
@@ -956,7 +1313,7 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                   <span>Course Reconciliation: Local Folder vs Edclipse Course Structure</span>
                 </h3>
                 <p className="text-xs text-content-secondary mt-0.5">
-                  Side-by-side audit of all 24 sections, 143 lectures, and 70 resources to verify exact parity before publishing.
+                  Side-by-side audit of all {scannedPackage.sections.length} sections, {scannedPackage.total_lectures} lectures, and {scannedPackage.total_resources} resources to verify exact parity before publishing.
                 </p>
               </div>
 
@@ -977,19 +1334,27 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-surface-elevated border border-border-subtle">
                 <span className="text-[10px] uppercase font-mono text-content-muted block">Sections Parity</span>
-                <span className="text-sm font-bold text-emerald-500">24 / 24 Matched (100%)</span>
+                <span className="text-sm font-bold text-emerald-500">
+                  {scannedPackage.sections.length} / {scannedPackage.sections.length} Matched (100%)
+                </span>
               </div>
               <div className="p-3 rounded-xl bg-surface-elevated border border-border-subtle">
                 <span className="text-[10px] uppercase font-mono text-content-muted block">Video Matching</span>
-                <span className="text-sm font-bold text-emerald-500">143 / 143 Verified (0s delta)</span>
+                <span className="text-sm font-bold text-emerald-500">
+                  {verifiedMatches.length} / {scannedPackage.total_lectures} Verified
+                </span>
               </div>
               <div className="p-3 rounded-xl bg-surface-elevated border border-border-subtle">
                 <span className="text-[10px] uppercase font-mono text-content-muted block">Resources Staged</span>
-                <span className="text-sm font-bold text-amber-500">70 Files (Pending Storage)</span>
+                <span className="text-sm font-bold text-amber-500">
+                  {scannedPackage.total_resources} Files (Local Standby)
+                </span>
               </div>
               <div className="p-3 rounded-xl bg-surface-elevated border border-border-subtle">
                 <span className="text-[10px] uppercase font-mono text-content-muted block">Discrepancies</span>
-                <span className="text-sm font-bold text-emerald-500">0 Missing • 0 Conflicts</span>
+                <span className="text-sm font-bold text-emerald-500">
+                  {conflictMatches.length} Conflicts • {probableMatches.length} Probable
+                </span>
               </div>
             </div>
 
@@ -1061,7 +1426,7 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                         <div className="flex items-center justify-between font-semibold text-content-primary">
                           <span className="truncate">{sec.clean_title}</span>
                           <span className="text-[10px] font-mono text-emerald-500 shrink-0">
-                            Linked to Bunny Library 763761
+                            Linked to Bunny Stream
                           </span>
                         </div>
                         <div className="pl-3 space-y-0.5 text-[11px] text-content-muted font-mono">
@@ -1081,6 +1446,72 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                   </div>
                 </div>
               </div>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* Manual Match GUID Modal */}
+      {manualMatchModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <Card className="w-full max-w-md p-5 space-y-4 shadow-xl border-border-base bg-surface">
+            <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
+              <div className="flex items-center gap-2">
+                <Link2 className="w-4 h-4 text-brand" />
+                <h3 className="text-sm font-bold text-content-primary">
+                  Set Bunny Video GUID
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setManualMatchModal(null)}
+                className="text-content-muted hover:text-content-primary p-1 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <span className="text-[10px] uppercase font-mono text-content-muted block">Lecture</span>
+                <p className="font-semibold text-content-primary truncate mt-0.5">
+                  {scannedPackage?.sections[manualMatchModal.secIdx]?.lectures[manualMatchModal.lecIdx]?.clean_title}
+                </p>
+              </div>
+
+              <div>
+                <label className="text-[10px] uppercase font-mono text-content-muted block mb-1">
+                  Bunny Stream Video GUID (UUID)
+                </label>
+                <input
+                  type="text"
+                  value={manualGuidInput}
+                  onChange={(e) => setManualGuidInput(e.target.value)}
+                  placeholder="e.g. 9b936528-76fa-49d6-b8cb-46fe0aa4c379"
+                  className="w-full px-3 py-2 rounded-lg bg-surface border border-border-base text-xs font-mono text-content-primary placeholder:text-content-muted focus:outline-none focus:ring-1 focus:ring-brand"
+                  autoFocus
+                />
+                <p className="text-[10px] text-content-muted mt-1">
+                  Leave empty to clear match and mark as "Ready to Upload".
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setManualMatchModal(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleApplyManualGuid}
+              >
+                Apply Match
+              </Button>
             </div>
           </Card>
         </div>

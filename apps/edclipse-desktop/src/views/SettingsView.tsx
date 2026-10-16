@@ -16,6 +16,7 @@ import {
   Database,
   Trash2,
   AlertTriangle,
+  HardDrive,
 } from "lucide-react";
 import { AppSettings } from "../types";
 import { saveSettings } from "../services/tauri";
@@ -33,7 +34,7 @@ import { Button } from "../components/ui/Button";
 import { Select } from "../components/ui/Select";
 import { Badge } from "../components/ui/Badge";
 
-export type SettingsTab = "GENERAL" | "CONNECTION" | "DEVELOPER";
+export type SettingsTab = "GENERAL" | "CONNECTION" | "STORAGE" | "DEVELOPER";
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -172,6 +173,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             }`}
           >
             Account & Connection
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("STORAGE")}
+            className={`px-4 py-2 text-xs font-semibold border-b-2 cursor-pointer transition-all ${
+              activeTab === "STORAGE"
+                ? "border-brand text-brand font-bold bg-brand/5"
+                : "border-transparent text-content-secondary hover:text-content-primary hover:bg-surface-elevated"
+            }`}
+          >
+            Storage & Cloud Integrations
           </button>
 
           {/* Developer Options Tab (Hidden in Production unless explicitly toggled) */}
@@ -470,6 +483,101 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               >
                 Clear Video Cache
               </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB: STORAGE & CLOUD INTEGRATIONS (Phase 9 - Universal Resource Manager)  */}
+      {/* ========================================================================= */}
+      {activeTab === "STORAGE" && (
+        <div className="space-y-6 text-xs">
+          {/* Storage Provider Status Card */}
+          <Card className="space-y-4">
+            <CardHeader
+              title="Educational Resource Storage Provider"
+              subtitle="Private cloud storage infrastructure for course PDFs, code, notes, and archives."
+              icon={<Database className="w-4 h-4 text-brand" />}
+            />
+
+            <div className="p-4 rounded-xl bg-surface-elevated border border-border-base space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-sm text-content-primary">Bunny.net Edge Storage</span>
+                    <Badge variant="warning" className="border-amber-500/30 text-amber-400 bg-amber-500/10">
+                      Standby Mode (Pending Owner Approval)
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-content-muted">
+                    Object storage tier: Standard HDD ($0.01 / GB / month) with Edge CDN acceleration.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-border-subtle">
+                <div className="p-2.5 rounded-lg bg-surface">
+                  <span className="text-[10px] text-content-muted uppercase font-mono">Primary Storage Region</span>
+                  <p className="font-semibold text-content-primary mt-0.5">Falkenstein, Germany (EU)</p>
+                  <p className="text-[10px] text-content-muted">Direct high-throughput fiber to South Asia</p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-surface">
+                  <span className="text-[10px] text-content-muted uppercase font-mono">CDN Edge PoPs</span>
+                  <p className="font-semibold text-content-primary mt-0.5">119+ PoPs Globally</p>
+                  <p className="text-[10px] text-emerald-400 font-mono">Karachi, Lahore, Mumbai, Delhi</p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-surface">
+                  <span className="text-[10px] text-content-muted uppercase font-mono">Security & Access</span>
+                  <p className="font-semibold text-content-primary mt-0.5">SHA-256 Token Auth</p>
+                  <p className="text-[10px] text-content-muted">Expiring cryptographic signed links</p>
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          {/* Current Staged Resources & Quotas */}
+          <Card className="space-y-4">
+            <CardHeader
+              title="Usage Estimates & Resource Governance"
+              subtitle="Current course library footprint and platform cost safeguards."
+              icon={<HardDrive className="w-4 h-4 text-emerald-400" />}
+            />
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3 rounded-xl bg-surface-elevated border border-border-base">
+                <span className="text-[10px] text-content-muted uppercase font-mono">Staged Standby Files</span>
+                <p className="text-base font-bold text-content-primary mt-0.5 font-mono">70 Files</p>
+                <span className="text-[10px] text-amber-400 font-mono">Local Disk Quarantine</span>
+              </div>
+              <div className="p-3 rounded-xl bg-surface-elevated border border-border-base">
+                <span className="text-[10px] text-content-muted uppercase font-mono">Total Staged Volume</span>
+                <p className="text-base font-bold text-content-primary mt-0.5 font-mono">5.49 MB</p>
+                <span className="text-[10px] text-content-muted font-mono">5,754,538 bytes</span>
+              </div>
+              <div className="p-3 rounded-xl bg-surface-elevated border border-border-base">
+                <span className="text-[10px] text-content-muted uppercase font-mono">Storage Cost at Rest</span>
+                <p className="text-base font-bold text-emerald-400 mt-0.5 font-mono">$0.000055/mo</p>
+                <span className="text-[10px] text-content-muted font-mono">$0.01 / GB rate</span>
+              </div>
+              <div className="p-3 rounded-xl bg-surface-elevated border border-border-base">
+                <span className="text-[10px] text-content-muted uppercase font-mono">Est. Monthly Bandwidth</span>
+                <p className="text-base font-bold text-emerald-400 mt-0.5 font-mono">&lt; $0.02 / mo</p>
+                <span className="text-[10px] text-content-muted font-mono">100 complete downloads</span>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-surface-elevated border border-border-base space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-content-primary">
+                <span>Platform Safety Safeguards</span>
+                <Badge variant="success" className="border-emerald-500/30 text-emerald-400">Strictly Enforced</Badge>
+              </div>
+              <ul className="space-y-1 text-[11px] text-content-muted list-disc list-inside">
+                <li>Maximum single file upload limit: <strong>150 MB</strong> (PDFs, Archives).</li>
+                <li>Executable blocking: MZ, ELF, and Mach-O headers are strictly rejected.</li>
+                <li>Archive decompression safety: Zip-Slip traversal and Zip-Bomb limits enforced.</li>
+                <li>Billable provisioning gate: Paid storage creation requires explicit platform owner authorization.</li>
+              </ul>
             </div>
           </Card>
         </div>

@@ -111,12 +111,26 @@ export interface LectureItemData {
   status: "DRAFT" | "PUBLISHED";
   progress?: LectureProgress | null;
   attachments?: AttachmentData[];
+  resources?: ResourceItemData[];
   isBookmarked?: boolean;
   hasBunnySource?: boolean;
   hasGoogleSource?: boolean; // Deprecated: Bunny Stream is exclusive video provider
   defaultProvider?: "bunny-embed" | null;
   bunnyVideoId?: string | null;
   googleDriveId?: string | null; // Deprecated
+}
+
+export interface ResourceItemData {
+  id: string;
+  associationId: string;
+  title: string;
+  fileName: string;
+  fileSize: number;
+  mimeType?: string | null;
+  type: string;
+  role: string;
+  isDownloadable: boolean;
+  fileUrl: string;
 }
 
 export interface SectionItemData {

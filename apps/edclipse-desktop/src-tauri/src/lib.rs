@@ -1221,29 +1221,29 @@ async fn open_external_url(url: String) -> Result<(), String> {
 }
 
 fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
-    let a_bytes = a.as_bytes();
-    let b_bytes = b.as_bytes();
+    let a_chars: Vec<char> = a.chars().collect();
+    let b_chars: Vec<char> = b.chars().collect();
     let mut i = 0;
     let mut j = 0;
 
-    while i < a_bytes.len() && j < b_bytes.len() {
-        if a_bytes[i].is_ascii_digit() && b_bytes[j].is_ascii_digit() {
+    while i < a_chars.len() && j < b_chars.len() {
+        if a_chars[i].is_ascii_digit() && b_chars[j].is_ascii_digit() {
             let mut a_num: u64 = 0;
-            while i < a_bytes.len() && a_bytes[i].is_ascii_digit() {
-                a_num = a_num.saturating_mul(10).saturating_add((a_bytes[i] - b'0') as u64);
+            while i < a_chars.len() && a_chars[i].is_ascii_digit() {
+                a_num = a_num.saturating_mul(10).saturating_add((a_chars[i] as u32 - '0' as u32) as u64);
                 i += 1;
             }
             let mut b_num: u64 = 0;
-            while j < b_bytes.len() && b_bytes[j].is_ascii_digit() {
-                b_num = b_num.saturating_mul(10).saturating_add((b_bytes[j] - b'0') as u64);
+            while j < b_chars.len() && b_chars[j].is_ascii_digit() {
+                b_num = b_num.saturating_mul(10).saturating_add((b_chars[j] as u32 - '0' as u32) as u64);
                 j += 1;
             }
             if a_num != b_num {
                 return a_num.cmp(&b_num);
             }
         } else {
-            let ca = a_bytes[i].to_ascii_lowercase();
-            let cb = b_bytes[j].to_ascii_lowercase();
+            let ca = a_chars[i].to_lowercase().collect::<Vec<_>>();
+            let cb = b_chars[j].to_lowercase().collect::<Vec<_>>();
             if ca != cb {
                 return ca.cmp(&cb);
             }
@@ -1251,7 +1251,7 @@ fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
             j += 1;
         }
     }
-    a_bytes.len().cmp(&b_bytes.len())
+    a_chars.len().cmp(&b_chars.len())
 }
 
 fn clean_display_title(raw_name: &str) -> String {
@@ -1261,33 +1261,38 @@ fn clean_display_title(raw_name: &str) -> String {
         raw_name
     };
 
-    let trimmed = name_without_ext.trim();
-    let mut chars = trimmed.chars().peekable();
-    let mut digit_count = 0;
+    let mut working = name_without_ext.trim();
+
+    // Strip leading "Section" or "Lecture" prefix (case-insensitive)
+    let lower = working.to_ascii_lowercase();
+    if lower.starts_with("section") {
+        working = working[7..].trim_start();
+    } else if lower.starts_with("lecture") {
+        working = working[7..].trim_start();
+    }
+
+    // Loop over digits and delimiters at the start (e.g. "5 - ", "1-01 - ", "1.1 ")
+    let mut chars = working.chars().peekable();
     while let Some(&c) = chars.peek() {
-        if c.is_ascii_digit() {
-            digit_count += 1;
+        if c.is_ascii_digit() || c == '-' || c == '.' || c == '_' || c == ' ' {
             chars.next();
         } else {
             break;
         }
     }
-
-    if digit_count > 0 {
-        let remainder: String = chars.collect();
-        let stripped = remainder.trim_start_matches(|c: char| c == '-' || c == '.' || c == '_' || c == ' ');
-        if !stripped.trim().is_empty() {
-            return stripped.trim().to_string();
-        }
+    let remainder: String = chars.collect();
+    let stripped = remainder.trim();
+    if !stripped.is_empty() {
+        return stripped.to_string();
     }
 
-    trimmed.to_string()
+    working.to_string()
 }
 
 fn is_video_file(ext: &str) -> bool {
     matches!(
         ext.to_ascii_lowercase().as_str(),
-        "mp4" | "mov" | "mkv" | "webm" | "avi" | "m4v"
+        "mp4" | "mov" | "mkv" | "webm" | "avi" | "m4v" | "flv" | "wmv"
     )
 }
 
@@ -1297,8 +1302,10 @@ fn classify_resource_type(ext: &str) -> &'static str {
         "srt" | "vtt" => "SUBTITLE",
         "txt" | "md" | "markdown" => "NOTE",
         "doc" | "docx" | "rtf" | "odt" => "DOCUMENT",
-        "zip" | "tar" | "gz" | "7z" | "rar" => "ARCHIVE",
+        "zip" | "tar" | "gz" | "7z" | "rar" | "torrent" => "ARCHIVE",
         "png" | "jpg" | "jpeg" | "webp" | "gif" | "svg" => "IMAGE",
+        "py" | "js" | "ts" | "jsx" | "tsx" | "html" | "css" | "json" | "sh" | "c" | "cpp" | "java" | "rs" | "sql" => "CODE",
+        "url" | "webloc" => "LINK",
         _ => "OTHER",
     }
 }
@@ -1460,6 +1467,32 @@ fn extract_mp4_duration(path: &Path) -> Option<f64> {
     None
 }
 
+fn collect_files_recursive(
+    dir: &Path,
+    video_files: &mut Vec<PathBuf>,
+    other_files: &mut Vec<PathBuf>,
+) {
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.filter_map(|e| e.ok()) {
+            let p = entry.path();
+            let fname = p.file_name().unwrap_or_default().to_string_lossy();
+            if fname.starts_with('.') || fname == "__MACOSX" || fname == "Thumbs.db" || fname == "desktop.ini" {
+                continue;
+            }
+            if p.is_dir() {
+                collect_files_recursive(&p, video_files, other_files);
+            } else if p.is_file() {
+                let ext = p.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
+                if is_video_file(&ext) {
+                    video_files.push(p);
+                } else {
+                    other_files.push(p);
+                }
+            }
+        }
+    }
+}
+
 #[tauri::command]
 async fn scan_course_directory(dir_path: String) -> Result<ScannedCoursePackage, String> {
     tokio::task::spawn_blocking(move || {
@@ -1471,13 +1504,38 @@ async fn scan_course_directory(dir_path: String) -> Result<ScannedCoursePackage,
             return Err(format!("Specified path is not a directory: {}", dir_path));
         }
 
-        let raw_title = root
+        // Automatic Single-Wrapper Directory Unwrap:
+        // If directory contains exactly 1 subfolder and 0 files (e.g. MyCourse/MyCourse), step inside
+        let mut effective_root = root.to_path_buf();
+        loop {
+            if let Ok(entries) = fs::read_dir(&effective_root) {
+                let valid_entries: Vec<PathBuf> = entries
+                    .filter_map(|e| e.ok())
+                    .map(|e| e.path())
+                    .filter(|p| {
+                        let name = p.file_name().unwrap_or_default().to_string_lossy();
+                        !name.starts_with('.') && name != "__MACOSX" && name != "Thumbs.db" && name != "desktop.ini"
+                    })
+                    .collect();
+                let subdirs: Vec<&PathBuf> = valid_entries.iter().filter(|p| p.is_dir()).collect();
+                let files: Vec<&PathBuf> = valid_entries.iter().filter(|p| p.is_file()).collect();
+                if subdirs.len() == 1 && files.is_empty() {
+                    effective_root = subdirs[0].clone();
+                } else {
+                    break;
+                }
+            } else {
+                break;
+            }
+        }
+
+        let raw_title = effective_root
             .file_name()
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_else(|| "Imported Course".to_string());
         let course_title = clean_display_title(&raw_title);
 
-        let read_entries = fs::read_dir(root)
+        let read_entries = fs::read_dir(&effective_root)
             .map_err(|e| format!("Failed to read course directory: {}", e))?;
 
         let mut subdirs: Vec<PathBuf> = Vec::new();
@@ -1485,6 +1543,10 @@ async fn scan_course_directory(dir_path: String) -> Result<ScannedCoursePackage,
 
         for entry in read_entries.filter_map(|e| e.ok()) {
             let p = entry.path();
+            let name = p.file_name().unwrap_or_default().to_string_lossy();
+            if name.starts_with('.') || name == "__MACOSX" || name == "Thumbs.db" || name == "desktop.ini" {
+                continue;
+            }
             if p.is_dir() {
                 subdirs.push(p);
             } else if p.is_file() {
@@ -1501,33 +1563,92 @@ async fn scan_course_directory(dir_path: String) -> Result<ScannedCoursePackage,
 
         let mut sections: Vec<ScannedSectionItem> = Vec::new();
         let mut warnings: Vec<String> = Vec::new();
+        let mut seen_video_names = std::collections::HashSet::<String>::new();
+        let mut current_sec_index = 1;
+
+        // If root files exist alongside subdirectories, preserve root files in an Overview section
+        if !root_files.is_empty() && !subdirs.is_empty() {
+            let mut root_videos: Vec<PathBuf> = Vec::new();
+            let mut root_others: Vec<PathBuf> = Vec::new();
+            for p in &root_files {
+                let ext = p.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
+                if is_video_file(&ext) {
+                    root_videos.push(p.clone());
+                } else {
+                    root_others.push(p.clone());
+                }
+            }
+            root_videos.sort_by(|a, b| {
+                let name_a = a.file_name().unwrap_or_default().to_string_lossy();
+                let name_b = b.file_name().unwrap_or_default().to_string_lossy();
+                natural_cmp(&name_a, &name_b)
+            });
+
+            let mut root_lectures: Vec<ScannedLectureItem> = Vec::new();
+            for (lec_idx, vpath) in root_videos.into_iter().enumerate() {
+                let vname = vpath.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                let clean_lec_title = clean_display_title(&vname);
+                let size = fs::metadata(&vpath).map(|m| m.len()).unwrap_or(0);
+                if size == 0 {
+                    warnings.push(format!("Video file '{}' is 0 bytes (empty or unreadable).", vname));
+                }
+                let ext = vpath.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
+                let dur = extract_mp4_duration(&vpath);
+
+                root_lectures.push(ScannedLectureItem {
+                    name: vname.clone(),
+                    clean_title: clean_lec_title,
+                    lecture_index: lec_idx + 1,
+                    relative_path: vname,
+                    absolute_path: vpath.to_string_lossy().to_string(),
+                    file_size_bytes: size,
+                    duration_seconds: dur,
+                    extension: ext,
+                    resources: Vec::new(),
+                });
+            }
+
+            let mut root_resources: Vec<ScannedResourceItem> = Vec::new();
+            for rpath in root_others {
+                let rname = rpath.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                let rsize = fs::metadata(&rpath).map(|m| m.len()).unwrap_or(0);
+                let rext = rpath.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
+                root_resources.push(ScannedResourceItem {
+                    name: rname.clone(),
+                    relative_path: rname,
+                    absolute_path: rpath.to_string_lossy().to_string(),
+                    file_size_bytes: rsize,
+                    resource_type: classify_resource_type(&rext).to_string(),
+                    extension: rext,
+                });
+            }
+
+            sections.push(ScannedSectionItem {
+                name: "Section 1 - Overview & Introduction".to_string(),
+                clean_title: "Overview & Introduction".to_string(),
+                section_index: current_sec_index,
+                relative_path: ".".to_string(),
+                absolute_path: effective_root.to_string_lossy().to_string(),
+                lectures: root_lectures,
+                section_resources: root_resources,
+            });
+            current_sec_index += 1;
+        }
 
         if !subdirs.is_empty() {
-            // Standard directory-per-section layout
-            for (sec_idx, sdir) in subdirs.into_iter().enumerate() {
+            // Standard directory-per-section layout (with recursive file discovery)
+            for sdir in subdirs.into_iter() {
                 let sec_name = sdir
                     .file_name()
                     .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_else(|| format!("Section {}", sec_idx + 1));
+                    .unwrap_or_else(|| format!("Section {}", current_sec_index));
                 let clean_sec_title = clean_display_title(&sec_name);
-
-                let sec_entries = fs::read_dir(&sdir)
-                    .map_err(|e| format!("Failed to read section directory {:?}: {}", sdir, e))?;
 
                 let mut video_files: Vec<PathBuf> = Vec::new();
                 let mut other_files: Vec<PathBuf> = Vec::new();
 
-                for entry in sec_entries.filter_map(|e| e.ok()) {
-                    let p = entry.path();
-                    if p.is_file() {
-                        let ext = p.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
-                        if is_video_file(&ext) {
-                            video_files.push(p);
-                        } else {
-                            other_files.push(p);
-                        }
-                    }
-                }
+                // Recursively collect files in section folder to handle nested materials
+                collect_files_recursive(&sdir, &mut video_files, &mut other_files);
 
                 // Natural sort videos
                 video_files.sort_by(|a, b| {
@@ -1544,14 +1665,28 @@ async fn scan_course_directory(dir_path: String) -> Result<ScannedCoursePackage,
                         .unwrap_or_default();
                     let clean_lec_title = clean_display_title(&vname);
                     let size = fs::metadata(&vpath).map(|m| m.len()).unwrap_or(0);
+                    if size == 0 {
+                        warnings.push(format!("Video file '{}' in section '{}' is 0 bytes.", vname, sec_name));
+                    }
+                    if seen_video_names.contains(&vname) {
+                        warnings.push(format!("Duplicate video filename detected: '{}' in section '{}'.", vname, sec_name));
+                    } else {
+                        seen_video_names.insert(vname.clone());
+                    }
+
                     let ext = vpath.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
                     let dur = extract_mp4_duration(&vpath);
+
+                    let rel_path = vpath
+                        .strip_prefix(&effective_root)
+                        .map(|p| p.to_string_lossy().replace('\\', "/"))
+                        .unwrap_or_else(|_| format!("{}/{}", sec_name, vname));
 
                     lectures.push(ScannedLectureItem {
                         name: vname.clone(),
                         clean_title: clean_lec_title,
                         lecture_index: lec_idx + 1,
-                        relative_path: format!("{}/{}", sec_name, vname),
+                        relative_path: rel_path,
                         absolute_path: vpath.to_string_lossy().to_string(),
                         file_size_bytes: size,
                         duration_seconds: dur,
@@ -1569,14 +1704,37 @@ async fn scan_course_directory(dir_path: String) -> Result<ScannedCoursePackage,
                     let rsize = fs::metadata(&rpath).map(|m| m.len()).unwrap_or(0);
                     let rext = rpath.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
 
-                    section_resources.push(ScannedResourceItem {
+                    let rel_path = rpath
+                        .strip_prefix(&effective_root)
+                        .map(|p| p.to_string_lossy().replace('\\', "/"))
+                        .unwrap_or_else(|_| format!("{}/{}", sec_name, rname));
+
+                    let r_item = ScannedResourceItem {
                         name: rname.clone(),
-                        relative_path: format!("{}/{}", sec_name, rname),
+                        relative_path: rel_path,
                         absolute_path: rpath.to_string_lossy().to_string(),
                         file_size_bytes: rsize,
                         resource_type: classify_resource_type(&rext).to_string(),
-                        extension: rext,
-                    });
+                        extension: rext.clone(),
+                    };
+
+                    // Check if subtitle matches a lecture stem directly
+                    let r_stem = rpath.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+                    let mut paired = false;
+                    if rext == "srt" || rext == "vtt" {
+                        for lec in lectures.iter_mut() {
+                            let l_stem = Path::new(&lec.name).file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+                            if r_stem == l_stem || r_stem.starts_with(&format!("{}.", l_stem)) {
+                                lec.resources.push(r_item.clone());
+                                paired = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if !paired {
+                        section_resources.push(r_item);
+                    }
                 }
 
                 if lectures.is_empty() && section_resources.is_empty() {
@@ -1586,14 +1744,15 @@ async fn scan_course_directory(dir_path: String) -> Result<ScannedCoursePackage,
                 sections.push(ScannedSectionItem {
                     name: sec_name.clone(),
                     clean_title: clean_sec_title,
-                    section_index: sec_idx + 1,
+                    section_index: current_sec_index,
                     relative_path: sec_name,
                     absolute_path: sdir.to_string_lossy().to_string(),
                     lectures,
                     section_resources,
                 });
+                current_sec_index += 1;
             }
-        } else {
+        } else if sections.is_empty() {
             // Flat layout: all files directly in root
             let mut video_files: Vec<PathBuf> = Vec::new();
             let mut other_files: Vec<PathBuf> = Vec::new();
@@ -1622,7 +1781,6 @@ async fn scan_course_directory(dir_path: String) -> Result<ScannedCoursePackage,
                 let clean_lec_title = clean_display_title(&vname);
                 let size = fs::metadata(&vpath).map(|m| m.len()).unwrap_or(0);
                 let ext = vpath.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
-
                 let dur = extract_mp4_duration(&vpath);
 
                 lectures.push(ScannedLectureItem {
@@ -1662,7 +1820,7 @@ async fn scan_course_directory(dir_path: String) -> Result<ScannedCoursePackage,
                 clean_title: "General".to_string(),
                 section_index: 1,
                 relative_path: ".".to_string(),
-                absolute_path: root.to_string_lossy().to_string(),
+                absolute_path: effective_root.to_string_lossy().to_string(),
                 lectures,
                 section_resources,
             });
@@ -1670,14 +1828,25 @@ async fn scan_course_directory(dir_path: String) -> Result<ScannedCoursePackage,
 
         let total_sections = sections.len();
         let total_lectures: usize = sections.iter().map(|s| s.lectures.len()).sum();
-        let total_resources: usize = sections.iter().map(|s| s.section_resources.len()).sum();
+        let total_resources: usize = sections.iter().map(|s| {
+            let sec_res = s.section_resources.len();
+            let lec_res: usize = s.lectures.iter().map(|l| l.resources.len()).sum();
+            sec_res + lec_res
+        }).sum();
         let total_size_bytes: u64 = sections
             .iter()
             .map(|s| {
-                let lec_sz: u64 = s.lectures.iter().map(|l| l.file_size_bytes).sum();
+                let lec_sz: u64 = s.lectures.iter().map(|l| {
+                    let r_sz: u64 = l.resources.iter().map(|r| r.file_size_bytes).sum();
+                    l.file_size_bytes + r_sz
+                }).sum();
                 let res_sz: u64 = s.section_resources.iter().map(|r| r.file_size_bytes).sum();
                 lec_sz + res_sz
             })
+            .sum();
+        let total_duration_seconds: f64 = sections
+            .iter()
+            .map(|s| s.lectures.iter().filter_map(|l| l.duration_seconds).sum::<f64>())
             .sum();
 
         Ok(ScannedCoursePackage {
@@ -1688,7 +1857,7 @@ async fn scan_course_directory(dir_path: String) -> Result<ScannedCoursePackage,
             total_lectures,
             total_resources,
             total_size_bytes,
-            total_duration_seconds: 0.0,
+            total_duration_seconds,
             warnings,
         })
     })
@@ -1730,4 +1899,103 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running Edclipse Desktop application");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs::{self, File};
+    use std::io::Write;
+
+    #[test]
+    fn test_natural_cmp_ordering() {
+        let mut list = vec![
+            "10 - Chapter Ten",
+            "1 - Chapter One",
+            "2 - Chapter Two",
+            "20 - Chapter Twenty",
+        ];
+        list.sort_by(|a, b| natural_cmp(a, b));
+        assert_eq!(
+            list,
+            vec![
+                "1 - Chapter One",
+                "2 - Chapter Two",
+                "10 - Chapter Ten",
+                "20 - Chapter Twenty",
+            ]
+        );
+    }
+
+    #[test]
+    fn test_clean_display_title_formats() {
+        assert_eq!(clean_display_title("1-01 - Introduction to Course.mp4"), "Introduction to Course");
+        assert_eq!(clean_display_title("01. Welcome.mkv"), "Welcome");
+        assert_eq!(clean_display_title("12.4 Advanced Metasploit.webm"), "Advanced Metasploit");
+        assert_eq!(clean_display_title("Section 5 - Network Penetration"), "Network Penetration");
+        assert_eq!(clean_display_title("Lecture 18 - Post Exploitation.mov"), "Post Exploitation");
+    }
+
+    #[test]
+    fn test_classify_resource_type_categories() {
+        assert_eq!(classify_resource_type("pdf"), "PDF");
+        assert_eq!(classify_resource_type("py"), "CODE");
+        assert_eq!(classify_resource_type("js"), "CODE");
+        assert_eq!(classify_resource_type("url"), "LINK");
+        assert_eq!(classify_resource_type("torrent"), "ARCHIVE");
+        assert_eq!(classify_resource_type("zip"), "ARCHIVE");
+        assert_eq!(classify_resource_type("srt"), "SUBTITLE");
+        assert_eq!(classify_resource_type("vtt"), "SUBTITLE");
+        assert_eq!(classify_resource_type("docx"), "DOCUMENT");
+        assert_eq!(classify_resource_type("txt"), "NOTE");
+        assert_eq!(classify_resource_type("png"), "IMAGE");
+    }
+
+    #[tokio::test]
+    async fn test_scan_course_directory_synthetic() {
+        let temp_dir = std::env::temp_dir().join(format!("edclipse_test_{}", uuid::Uuid::new_v4()));
+        let _ = fs::create_dir_all(&temp_dir);
+
+        // Create Section 1
+        let sec1 = temp_dir.join("01 - Getting Started");
+        let _ = fs::create_dir_all(&sec1);
+        let mut f1 = File::create(sec1.join("01 - Intro.mp4")).unwrap();
+        let _ = f1.write_all(b"dummy mp4 video 1");
+        let mut sub1 = File::create(sec1.join("01 - Intro.srt")).unwrap();
+        let _ = sub1.write_all(b"1\n00:00:00,000 --> 00:00:02,000\nHello");
+        let mut r1 = File::create(sec1.join("slides.pdf")).unwrap();
+        let _ = r1.write_all(b"dummy pdf");
+
+        // Create Section 2 with nested subfolder
+        let sec2 = temp_dir.join("02 - Advanced Topics");
+        let sec2_sub = sec2.join("Nested Module");
+        let _ = fs::create_dir_all(&sec2_sub);
+        let mut f2 = File::create(sec2_sub.join("01 - Deep Dive.mp4")).unwrap();
+        let _ = f2.write_all(b"dummy mp4 video 2");
+        let mut r2 = File::create(sec2_sub.join("script.py")).unwrap();
+        let _ = r2.write_all(b"print('hello')");
+
+        // Root file
+        let mut root_note = File::create(temp_dir.join("README.txt")).unwrap();
+        let _ = root_note.write_all(b"Course overview note");
+
+        // Execute scan
+        let result = scan_course_directory(temp_dir.to_string_lossy().to_string()).await;
+        assert!(result.is_ok(), "Scan should succeed");
+        let pkg = result.unwrap();
+
+        assert_eq!(pkg.sections.len(), 3, "Should detect Section 1, Section 2, and Overview for root files");
+        assert_eq!(pkg.total_lectures, 2, "Should detect exactly 2 lectures across sections");
+        assert_eq!(pkg.total_resources, 4, "Should detect 1 subtitle, 1 pdf, 1 script, 1 root note");
+
+        // Verify subtitle paired with 01 - Intro.mp4
+        let sec1_pkg = pkg.sections.iter().find(|s| s.clean_title == "Getting Started").unwrap();
+        let intro_lec = &sec1_pkg.lectures[0];
+        assert_eq!(intro_lec.clean_title, "Intro");
+        assert!(intro_lec.resources.iter().any(|r| r.resource_type == "SUBTITLE"), "Subtitle should be paired with lecture");
+
+        // Cleanup
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+}
+
 

@@ -168,7 +168,7 @@ export function CourseSidebar({
                     {section.lectures.map((lecture, lIdx) => {
                       const isCurrent = lecture.id === currentLectureId;
                       const isDone = lecture.progress?.completed;
-                      const attCount = lecture.attachments?.length || 0;
+                      const attCount = (lecture.attachments?.length || 0) + ((lecture as any).resources?.length || 0);
 
                       return (
                         <Link
