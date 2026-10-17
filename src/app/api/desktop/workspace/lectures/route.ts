@@ -104,7 +104,7 @@ export async function GET(req: NextRequest) {
               fileName: la.asset?.title || "",
               type: la.asset?.type || "FILE",
               role: la.role,
-              fileSize: la.asset?.fileSize || 0,
+              fileSize: la.asset?.fileSize ? Number(la.asset.fileSize) : 0,
               provider: la.asset?.provider || "BUNNY_STORAGE",
               providerRef: la.asset?.providerRef || "",
             })),
