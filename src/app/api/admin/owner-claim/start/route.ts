@@ -18,13 +18,14 @@ export async function POST(req: Request) {
       );
     }
 
-    // 1. Check if Super Admin has already been claimed
+    // 1. Check if Super Admin or Founder has already been claimed or seeded
     const existingSuperAdmin = await prisma.user.findFirst({
       where: {
-        superAdminClaimedAt: { not: null },
         OR: [
+          { superAdminClaimedAt: { not: null } },
           { role: "SUPER_ADMIN" },
           { role: "FOUNDER" },
+          { role: "CO_FOUNDER" },
           { staffRole: { code: "FOUNDER" } },
         ],
       },

@@ -36,6 +36,8 @@ export async function signSessionToken(payload: SessionUser): Promise<string> {
     sessionVersion: payload.sessionVersion || 1,
     sessionId: payload.sessionId || null,
     sessionToken: payload.sessionToken || null,
+    mfaVerified: Boolean(payload.mfaVerified),
+    authTime: payload.authTime || Math.floor(Date.now() / 1000),
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -60,6 +62,8 @@ export async function verifySessionToken(token: string): Promise<SessionUser | n
       sessionVersion: typeof payload.sessionVersion === "number" ? payload.sessionVersion : 1,
       sessionId: (payload.sessionId as string) || null,
       sessionToken: (payload.sessionToken as string) || null,
+      mfaVerified: Boolean(payload.mfaVerified),
+      authTime: typeof payload.authTime === "number" ? payload.authTime : undefined,
     };
   } catch {
     return null;

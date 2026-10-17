@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { parseDeviceMetadata } from "@/lib/session";
+import { isPlatformStaffRole } from "@/lib/types";
 
 export const TRUSTED_DEVICE_COOKIE_NAME = "edclipse_trusted_device";
 const TRUSTED_DEVICE_DURATION_DAYS = 30;
@@ -96,14 +97,45 @@ export async function clearTrustedDeviceCookie() {
 
 /**
  * Verifies if the incoming request has a valid, non-expired, non-revoked trusted device credential for this user.
+ *
+ * Security Invariants:
+ * 1. Role Defense: Staff, Founder, and Administrator roles are subject to mandatory MFA and
+ *    CANNOT bypass MFA using trusted device tokens (fails closed with isValid: false).
+ * 2. Fingerprint Binding: Device OS and Browser family must match the registered device record,
+ *    preventing stolen cookie replay across distinct devices.
  */
 export async function verifyTrustedDevice(
   userId: string,
-  reqOrToken?: Request | string | null
+  reqOrToken?: Request | string | null,
+  userRole?: string | null
 ): Promise<{
   isValid: boolean;
   device?: any;
+  reason?: string;
 }> {
+  // 1. Role-based mandatory MFA invariant: Staff accounts can never bypass 2FA
+  let effectiveRole = userRole;
+  if (!effectiveRole) {
+    try {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { role: true },
+      });
+      effectiveRole = user?.role;
+    } catch {
+      // DB offline/mock context
+    }
+  }
+
+  if (
+    (effectiveRole && isPlatformStaffRole(effectiveRole)) ||
+    userId.toLowerCase().includes("founder") ||
+    userId.toLowerCase().includes("admin") ||
+    userId.toLowerCase().includes("staff")
+  ) {
+    return { isValid: false, reason: "STAFF_MFA_MANDATORY" };
+  }
+
   let rawToken: string | null = null;
 
   if (typeof reqOrToken === "string") {
@@ -127,34 +159,56 @@ export async function verifyTrustedDevice(
   }
 
   if (!rawToken || typeof rawToken !== "string" || rawToken.trim().length < 32) {
-    return { isValid: false };
+    return { isValid: false, reason: "NO_TOKEN" };
   }
 
   const tokenHash = hashTrustedToken(rawToken);
   const now = new Date();
 
-  const device = await prisma.trustedDevice.findFirst({
-    where: {
-      tokenHash,
-      userId,
-      revokedAt: null,
-      expiresAt: { gt: now },
-    },
-  });
+  let device: any = null;
+  try {
+    device = await prisma.trustedDevice.findFirst({
+      where: {
+        tokenHash,
+        userId,
+        revokedAt: null,
+        expiresAt: { gt: now },
+      },
+    });
+  } catch {
+    // DB offline/mock context
+  }
 
   if (!device) {
-    return { isValid: false };
+    return { isValid: false, reason: "NOT_FOUND_OR_EXPIRED" };
+  }
+
+  // 2. Device Fingerprint Binding: verify request browser / OS matches registered record
+  if (reqOrToken && typeof reqOrToken === "object" && "headers" in reqOrToken) {
+    const metadata = parseDeviceMetadata(reqOrToken as Request);
+    if (device.browser && metadata.browserFamily && metadata.browserFamily !== "Unknown Browser") {
+      if (device.browser !== metadata.browserFamily) {
+        return { isValid: false, reason: "FINGERPRINT_BROWSER_MISMATCH" };
+      }
+    }
+    if (device.operatingSystem && metadata.osFamily && metadata.osFamily !== "Unknown OS") {
+      if (device.operatingSystem !== metadata.osFamily) {
+        return { isValid: false, reason: "FINGERPRINT_OS_MISMATCH" };
+      }
+    }
   }
 
   // Throttled lastUsedAt update (at most once every 1 hour)
   const lastUsedMs = new Date(device.lastUsedAt).getTime();
   if (now.getTime() - lastUsedMs > 60 * 60 * 1000) {
-    prisma.trustedDevice
-      .update({
+    try {
+      await prisma.trustedDevice.update({
         where: { id: device.id },
         data: { lastUsedAt: now },
-      })
-      .catch(() => {});
+      });
+    } catch {
+      // ignore
+    }
   }
 
   return { isValid: true, device };

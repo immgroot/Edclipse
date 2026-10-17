@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
-import { verifyTotpToken } from "@/lib/mfa";
+import { verifyTotpToken, verifyTotpWithReplayCheck } from "@/lib/mfa";
+import { encryptMfaSecret } from "@/lib/mfa-crypto";
 import { generateRecoveryCodes } from "@/lib/mfa-recovery";
 import { hashPassword, setSessionCookie } from "@/lib/auth";
 import { assertNoSuperAdminConflict } from "@/lib/permissions/service";
@@ -56,7 +57,7 @@ export async function POST(req: Request) {
       );
     }
 
-    if (adminUser.superAdminClaimedAt) {
+    if (adminUser.superAdminClaimedAt || adminUser.role === "SUPER_ADMIN" || adminUser.role === "FOUNDER") {
       const auth = await requireStaffCapability40("security.founder.transfer.complete");
       if (!auth.authorized) {
         return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -94,9 +95,9 @@ export async function POST(req: Request) {
       );
     }
 
-    // 4. Verify TOTP code against the provided secret
-    const isTotpValid = verifyTotpToken(mfaSecret, String(totpCode).trim());
-    if (!isTotpValid) {
+    // 4. Verify TOTP code against the provided secret with replay defense
+    const replayCheck = verifyTotpWithReplayCheck(mfaSecret, String(totpCode).trim(), null);
+    if (!replayCheck.valid) {
       return NextResponse.json(
         { error: "Invalid two-factor authentication code. Please ensure your device clock is synchronized." },
         { status: 400 }
@@ -122,8 +123,13 @@ export async function POST(req: Request) {
           email: normalizedEmail,
           passwordHash,
           mfaSecret,
+          mfaSecretEncrypted: encryptMfaSecret(mfaSecret),
           mfaEnabled: true,
+          mfaTotpEnabled: true,
+          mfaPreferredMethod: "TOTP",
+          totpLastUsedCounter: replayCheck.counter,
           mfaRecoveryCodes: JSON.stringify(hashedCodes),
+          mfaRecoveryCodesGeneratedAt: new Date(),
           superAdminClaimedAt: new Date(),
           ownerClaimPendingEmail: null,
           ownerClaimTokenHash: null,
@@ -148,7 +154,7 @@ export async function POST(req: Request) {
       return updated;
     });
 
-    // 8. Invalidate previous sessions and establish fresh Super Admin session
+    // 8. Invalidate previous sessions and establish fresh Super Admin session with MFA assurance
     const serverSession = await createServerSession(updatedUser.id, req);
     await setSessionCookie({
       userId: updatedUser.id,
@@ -159,6 +165,8 @@ export async function POST(req: Request) {
       sessionVersion: updatedUser.sessionVersion,
       sessionId: serverSession.sessionId,
       sessionToken: serverSession.sessionToken,
+      mfaVerified: true,
+      authTime: Math.floor(Date.now() / 1000),
     });
 
     return NextResponse.json({

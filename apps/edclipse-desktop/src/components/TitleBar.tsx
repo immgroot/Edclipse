@@ -1,7 +1,8 @@
 import React from "react";
-import { Sun, Moon, Shield, RefreshCw, Search, ShieldCheck, Globe, AlertTriangle } from "lucide-react";
+import { Sun, Moon, Shield, RefreshCw, Search, ShieldCheck, Globe, AlertTriangle, LogOut } from "lucide-react";
 import { HardwareInfo, ActiveView, DesktopSession } from "../types";
 import { getEnvironmentConfig } from "../services/desktopEnvironment";
+import { APP_VERSION } from "../version";
 
 interface TitleBarProps {
   activeView: ActiveView;
@@ -13,6 +14,7 @@ interface TitleBarProps {
   session: DesktopSession | null;
   onOpenSearch?: () => void;
   onOpenAuth?: () => void;
+  onSignOut?: () => void;
 }
 
 const VIEW_BREADCRUMBS: Record<ActiveView, { section: string; page: string }> = {
@@ -46,6 +48,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   session,
   onOpenSearch,
   onOpenAuth,
+  onSignOut,
 }) => {
   const isGpu = hardware?.gpu_detected && hardware?.gpu_verified;
   const [envConfig, setEnvConfig] = React.useState(getEnvironmentConfig());
@@ -173,6 +176,22 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             <Shield className="w-3 h-3 text-emerald-500" />
             <span>Offline Private</span>
           </div>
+        )}
+
+        {/* Version Badge */}
+        <span className="hidden xl:inline-flex items-center px-2 py-0.5 rounded-md bg-surface-elevated border border-border-base text-[10px] font-mono text-content-tertiary">
+          v{APP_VERSION}
+        </span>
+
+        {/* Explicit Sign Out Trigger */}
+        {isAuthenticated && onSignOut && (
+          <button
+            onClick={onSignOut}
+            className="p-2 rounded-xl bg-surface-elevated hover:bg-rose-500/10 text-content-secondary hover:text-rose-400 border border-border-base hover:border-rose-500/30 transition-colors cursor-pointer"
+            title="Sign Out of Edclipse Desktop"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         )}
 
         {/* Theme Toggle Button */}

@@ -27,16 +27,24 @@ model User {
   suspendedAt            DateTime?
   suspendedByAdminId     String?
 
-  // Administrator MFA & Super Admin Claim
-  mfaEnabled             Boolean      @default(false)
-  mfaSecret              String?
-  mfaPendingSecret       String?
-  mfaType                String?
-  mfaRecoveryCodes       String?      // JSON array of bcrypt-hashed single-use recovery codes
-  superAdminClaimedAt    DateTime?
-  ownerClaimTokenHash    String?      @unique
-  ownerClaimPendingEmail String?
-  ownerClaimExpiresAt    DateTime?
+  // Administrator & Staff MFA (Stage 3A Multi-Factor Authentication)
+  mfaEnabled                 Boolean      @default(false)
+  mfaSecret                  String?
+  mfaPendingSecret           String?
+  mfaType                    String?
+  mfaPreferredMethod         String?      // "TOTP" | "EMAIL"
+  mfaSecretEncrypted         String?      // AES-256-GCM encrypted Base32 TOTP secret (enc:v1:<iv>:<tag>:<ciphertext>)
+  mfaPendingSecretEncrypted  String?      // AES-256-GCM encrypted pending secret during enrollment
+  totpLastUsedCounter        BigInt?      // Monotonic 30s counter step of last verified TOTP code (replay defense)
+  mfaEmailEnabled            Boolean      @default(false)
+  mfaTotpEnabled             Boolean      @default(false)
+  mfaRecoveryCodes           String?      // JSON array of bcrypt-hashed single-use recovery codes
+  mfaRecoveryCodesGeneratedAt DateTime?
+  mfaEnforcementDeadline     DateTime?    // 14-day staff grace period enforcement deadline
+  superAdminClaimedAt        DateTime?
+  ownerClaimTokenHash        String?      @unique
+  ownerClaimPendingEmail     String?
+  ownerClaimExpiresAt        DateTime?
 
   // Membership configuration
   membershipType         String       @default("NONE") // "NONE", "NORMAL", "UNLIMITED"
@@ -109,6 +117,7 @@ model User {
   trustedDevices         TrustedDevice[]
   desktopAuthCodes       DesktopAuthCode[]
   desktopDevices         DesktopDevice[]
+  mfaEmailCodes          MfaEmailCode[]
   contactSubmissions     ContactSubmission[]
   courseReviews          CourseReview[]
   recentlyViewed         RecentlyViewedCourse[]
@@ -1851,3 +1860,19 @@ model DesktopDevice {
   @@index([refreshTokenHash])
   @@index([status])
 }
+
+model MfaEmailCode {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash      String    // HMAC-SHA256 hex digest computed with MFA_HMAC_SECRET
+  expiresAt     DateTime  // 5-minute TTL
+  attemptsCount Int       @default(0)
+  maxAttempts   Int       @default(5)
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+  @@index([codeHash])
+}
+

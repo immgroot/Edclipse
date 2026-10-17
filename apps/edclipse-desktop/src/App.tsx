@@ -36,16 +36,22 @@ import {
   loadSettings,
   saveSettings,
   clearHistory,
+  cancelTranscription,
 } from "./services/tauri";
 import { PermissionDeniedState } from "./components/ui/PermissionDeniedState";
 import {
   loadSecureSession,
   clearSecureSession,
   refreshDesktopSession,
+  validateDesktopSession,
+  logoutDesktopSession,
   MOCK_STAFF_PROFILE,
   MOCK_DEVICE_INFO,
   MOCK_STAFF_CAPABILITIES,
 } from "./services/desktopAuth";
+import { getServerUrl } from "./services/desktopEnvironment";
+import { abortAllDesktopRequests } from "./services/desktopHttp";
+import { LockedWelcomeScreen } from "./components/auth/LockedWelcomeScreen";
 import { clearVideoCache } from "./services/desktopVideo";
 import { ArrowRight, Subtitles, ShieldCheck, Activity, Cpu, Settings, Video, FolderTree, ListOrdered } from "lucide-react";
 
@@ -133,6 +139,8 @@ export const App: React.FC = () => {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [session, setSession] = useState<DesktopSession | null>(null);
   const [authState, setAuthState] = useState<DesktopAuthState>("SIGNED_OUT");
+  const [isCheckingSession, setIsCheckingSession] = useState<boolean>(true);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [globalSearchTerm, setGlobalSearchTerm] = useState<string>("");
@@ -180,44 +188,49 @@ export const App: React.FC = () => {
     }
   }, [settings.theme]);
 
-  // Initial Session & Hardware Fetch
+  // Initial Session & Mandatory Authentication Verification
   useEffect(() => {
     async function initSession() {
-      if (typeof window !== "undefined" && window.location.hash.includes("auto_auth")) {
-        const isDenied = window.location.hash.includes("denied");
-        setSession({
-          accessToken: "mock.jwt.dev_token",
-          refreshToken: "mock.refresh.dev_token",
-          expiresAt: Date.now() + 900000,
-          user: MOCK_STAFF_PROFILE,
-          device: MOCK_DEVICE_INFO,
-          capabilities: isDenied ? {} : MOCK_STAFF_CAPABILITIES,
-          isSimulated: true,
-        });
-        setAuthState("AUTHENTICATED");
-        return;
-      }
-      const saved = await loadSecureSession();
-      if (saved && saved.accessToken) {
-        if (saved.expiresAt && Date.now() > saved.expiresAt) {
-          if (saved.refreshToken && !saved.isSimulated) {
-            try {
-              const refreshed = await refreshDesktopSession(saved);
-              setSession(refreshed);
-              setAuthState("AUTHENTICATED");
-              return;
-            } catch {
-              setSession(saved);
-              setAuthState("SESSION_EXPIRED");
-              return;
-            }
-          }
-          setSession(saved);
-          setAuthState("SESSION_EXPIRED");
-        } else {
-          setSession(saved);
+      setIsCheckingSession(true);
+      setAuthError(null);
+      try {
+        if (typeof window !== "undefined" && window.location.hash.includes("auto_auth")) {
+          const isDenied = window.location.hash.includes("denied");
+          const devSession: DesktopSession = {
+            accessToken: "mock.jwt.dev_token",
+            refreshToken: "mock.refresh.dev_token",
+            expiresAt: Date.now() + 900000,
+            user: MOCK_STAFF_PROFILE,
+            device: MOCK_DEVICE_INFO,
+            capabilities: isDenied ? {} : MOCK_STAFF_CAPABILITIES,
+            isSimulated: true,
+          };
+          setSession(devSession);
           setAuthState("AUTHENTICATED");
+          return;
         }
+
+        const saved = await loadSecureSession();
+        if (saved && saved.accessToken) {
+          const result = await validateDesktopSession(saved, getServerUrl());
+          if (result.valid) {
+            const activeSess = result.session || saved;
+            setSession(activeSess);
+            setAuthState("AUTHENTICATED");
+          } else {
+            await clearSecureSession();
+            setSession(null);
+            setAuthState("SESSION_EXPIRED");
+            setAuthError("Previous session was revoked or expired. Please sign in again.");
+          }
+        } else {
+          setAuthState("SIGNED_OUT");
+        }
+      } catch (err: any) {
+        console.error("Session init verification error:", err);
+        setAuthState("SIGNED_OUT");
+      } finally {
+        setIsCheckingSession(false);
       }
     }
     initSession();
@@ -249,6 +262,34 @@ export const App: React.FC = () => {
 
     return () => window.removeEventListener("hashchange", handleHash);
   }, []);
+
+  // Window Focus / Sleep Resume Revalidation Watchdog
+  useEffect(() => {
+    const handleWindowFocus = async () => {
+      if (!session || session.isSimulated || authState !== "AUTHENTICATED") return;
+      try {
+        const result = await validateDesktopSession(session, getServerUrl());
+        if (!result.valid) {
+          console.warn("Session revoked during background focus check. Halting active operations.");
+          abortAllDesktopRequests();
+          try {
+            await cancelTranscription("active");
+          } catch {}
+          await clearSecureSession();
+          setSession(null);
+          setAuthState("SESSION_EXPIRED");
+          setAuthError("Session was revoked on server. Active operations halted.");
+        } else if (result.session) {
+          setSession(result.session);
+        }
+      } catch (err) {
+        // Offline / network failure: preserve session
+      }
+    };
+
+    window.addEventListener("focus", handleWindowFocus);
+    return () => window.removeEventListener("focus", handleWindowFocus);
+  }, [session, authState]);
 
   // Listen for environment changes across the entire desktop application
   useEffect(() => {
@@ -394,9 +435,24 @@ export const App: React.FC = () => {
     window.location.hash = view;
   };
 
-  const handleUpdateSession = (newSession: DesktopSession | null, newState: DesktopAuthState) => {
+  const handleUpdateSession = async (newSession: DesktopSession | null, newState: DesktopAuthState) => {
     setSession(newSession);
     setAuthState(newState);
+  };
+
+  const handleSignOut = async () => {
+    try {
+      abortAllDesktopRequests();
+      try {
+        await cancelTranscription("active");
+      } catch {}
+      await logoutDesktopSession(session, getServerUrl());
+    } finally {
+      await clearSecureSession();
+      setSession(null);
+      setAuthState("SIGNED_OUT");
+      setAuthError(null);
+    }
   };
 
   // Search Results
@@ -415,6 +471,22 @@ export const App: React.FC = () => {
       : item.title.toLowerCase().includes(globalSearchTerm.toLowerCase()) ||
         item.section.toLowerCase().includes(globalSearchTerm.toLowerCase())
   );
+
+  // Mandatory Authentication Gate: Lock all modules until verified server authentication succeeds
+  if (authState !== "AUTHENTICATED") {
+    return (
+      <LockedWelcomeScreen
+        isCheckingSession={isCheckingSession}
+        initialError={authError}
+        serverUrl={getServerUrl()}
+        onLoginSuccess={async (newSession) => {
+          setSession(newSession);
+          setAuthState("AUTHENTICATED");
+          setAuthError(null);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="h-screen w-screen flex bg-app text-content-primary overflow-hidden font-sans select-none transition-colors duration-150">
@@ -443,6 +515,7 @@ export const App: React.FC = () => {
           session={session}
           onOpenSearch={() => setIsSearchOpen(true)}
           onOpenAuth={() => handleSelectView("auth")}
+          onSignOut={handleSignOut}
         />
 
         {/* Scrollable View Container */}

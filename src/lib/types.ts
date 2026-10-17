@@ -77,6 +77,8 @@ export interface SessionUser {
   sessionVersion?: number;
   sessionId?: string | null;
   sessionToken?: string | null;
+  mfaVerified?: boolean;
+  authTime?: number;
 }
 
 export type VideoProvider = "bunny" | "direct" | "r2" | "youtube" | "vimeo" | "google-drive";

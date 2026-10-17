@@ -34,6 +34,7 @@ import { Card, CardHeader } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { Select } from "../components/ui/Select";
 import { Badge } from "../components/ui/Badge";
+import { APP_VERSION, BUILD_ID } from "../version";
 
 export type SettingsTab = "GENERAL" | "CONNECTION" | "STORAGE" | "DEVELOPER";
 
@@ -404,6 +405,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
           </Card>
+
+          {/* Release & Build Metadata Card */}
+          <div className="p-4 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-between text-xs">
+            <div>
+              <p className="font-semibold text-content-primary">Edclipse Desktop Control Center</p>
+              <p className="text-[11px] text-content-muted mt-0.5">Build ID: {BUILD_ID}</p>
+            </div>
+            <Badge variant="brand">v{APP_VERSION}</Badge>
+          </div>
         </div>
       )}
 

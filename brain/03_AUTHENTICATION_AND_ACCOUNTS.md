@@ -223,25 +223,37 @@ The platform enforces that **EXACTLY ONE** `SUPER_ADMIN` account may exist:
   ```
 - **Application Guard**: `assertNoSuperAdminConflict()` in `src/lib/permissions/service.ts` blocks any invitation, role upgrade, or claim attempt if a Super Admin is already active.
 
-### 8.3 One-Time Owner Claim & Migration Flow
-- Initial/unclaimed state: Legacy admin accesses `/admin/claim-owner`.
-- **Step 1 (Email Verification)**: Submits real owner email. Dispatches a 6-digit cryptographic verification code via Resend (`sendOwnerClaimCodeEmail`). Stored as a SHA-256 hash with 15-minute expiration.
-- **Step 2 (Strong Password Reset)**: Enforces $\ge 10$ characters, uppercase, lowercase, numbers, and symbols.
-- **Step 3 (RFC 6238 TOTP MFA Setup)**: Generates a cryptographically secure base32 secret, renders QR code (`otpauth://`), and requires immediate 6-digit TOTP verification.
-- **Completion & Single-Use Recovery Codes**:
-  - Issues 10 cryptographically random, single-use recovery codes (`xxxx-xxxx`).
-  - Stored as SHA-256 hashes in `User.mfaRecoveryCodes`.
-  - Sets `role: "SUPER_ADMIN"`, `superAdminClaimedAt: now()`.
-  - **Permanent Passcode Retirement**: Once `superAdminClaimedAt !== null`, legacy admin passcode fallback authentication in `/api/auth/login` is permanently disabled (`403 Forbidden`).
+### 8.3 One-Time Owner Claim & Hardened Platform Invariant
+- Initial/unclaimed state: Unclaimed setup accesses `/admin/claim-owner`.
+- **Fail-Closed Invariant**: `POST /api/admin/owner-claim/start` and `POST /api/admin/owner-claim/mfa-init` immediately fail closed if ANY owner or Super Admin exists (`superAdminClaimedAt !== null`, or role is `SUPER_ADMIN`, `FOUNDER`, `CO_FOUNDER`, or staff role is `FOUNDER`). Once claimed, the endpoint cannot be used to create secondary owners or escalate privileges.
+- **Emergency Recovery**: Post-claim emergency recovery is exclusively handled via:
+  1. Cryptographic single-use 64-bit recovery codes.
+  2. Verified Email OTP to the owner's primary email.
+  3. Formal founder transfer capability (`security.founder.transfer.*`).
+- **Claim Sequence**:
+  - **Step 1 (Email Verification)**: Submits real owner email. Dispatches a 6-digit cryptographic verification code via Resend (`sendOwnerClaimCodeEmail`). Stored as a salted bcrypt hash with 15-minute expiration.
+  - **Step 2 (Strong Password Reset)**: Enforces $\ge 8$ characters (recommended $\ge 10$), uppercase, lowercase, numbers, and symbols.
+  - **Step 3 (RFC 6238 TOTP MFA Setup & Replay Defense)**: Generates a 160-bit Base32 secret, verifies TOTP token, and initializes monotonic counter tracking (`totpLastUsedCounter`) to prevent token replay within the 30-second window.
+  - **Completion & Storage Security**:
+    - Stores TOTP secret at rest protected by AES-256-GCM envelope encryption (`mfaSecretEncrypted`, format `enc:v1:<iv>:<tag>:<ciphertext>`).
+    - Issues 10 single-use 64-bit recovery codes (`XXXX-XXXX-XXXX-XXXX`), stored as salted bcrypt hashes in `User.mfaRecoveryCodes`.
+    - Atomically sets `role: "SUPER_ADMIN"`, `mfaEnabled: true`, `mfaTotpEnabled: true`, `mfaPreferredMethod: "TOTP"`, `superAdminClaimedAt: now()`.
+    - Establishes fresh session with `mfaVerified: true` and current `authTime`.
 
-### 8.4 Single-Use Recovery Code Vault
-- If an admin loses their TOTP authenticator device, they can enter an unused recovery code in the 2FA login challenge.
-- Verified via `verifyAndConsumeRecoveryCode(userId, code)`.
-- The matching code is atomically removed from the database array, preventing replay attacks.
-- If fewer than 3 recovery codes remain, a warning alert prompts the admin to regenerate their recovery codes.
+### 8.4 Single-Use 64-Bit Recovery Code Vault
+- **High-Entropy Format**: 64-bit CSPRNG entropy formatted into four 4-character uppercase alphanumeric blocks: `XXXX-XXXX-XXXX-XXXX` ($1.84 \times 10^{19}$ combinations).
+- **Salted Hashing**: Stored strictly as salted bcrypt hashes in the database (never plaintext).
+- **Single-Use Atomicity**: Consumption removes the code permanently from the user record inside an atomic database update.
+- **Retired Formats**: Legacy 32-bit recovery codes are retired and strictly rejected by `normalizeRecoveryCode`.
+- **Rate Limiting**: Max 5 recovery code verification attempts per 15-minute sliding window across challenges.
 
-### 8.5 30-Day Trusted Device MFA Architecture
-To balance zero-trust security with seamless operator/student experience, EDCLIPSE implements optional 30-day device trust for MFA-enabled accounts:
+### 8.5 30-Day Trusted Device MFA Architecture & Staff Exclusion Invariant
+To balance zero-trust security with seamless student experience, EDCLIPSE implements optional 30-day device trust for MFA-enabled accounts with strict role boundaries:
+1. **INVIOLABLE STAFF EXCLUSION INVARIANT**:
+   - **Platform Staff, Founder, and Administrator accounts CAN NEVER bypass mandatory MFA via trusted devices.**
+   - `verifyTrustedDevice()` strictly returns `{ isValid: false, reason: "STAFF_MFA_MANDATORY" }` for all staff roles (`SUPER_ADMIN`, `FOUNDER`, `ADMIN`, `SUPPORT_AGENT`, etc.).
+   - Login endpoints refuse to set trusted device cookies or skip MFA challenges for staff accounts.
+   - Device trust is strictly reserved for `STUDENT` accounts who voluntarily enable MFA.
 1. **Cryptographic Token Mechanics**:
    - High-entropy 256-bit raw random hex token generated via `crypto.randomBytes(32).toString("hex")`.
    - The raw token is stored exclusively in the browser's `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/` cookie: `edclipse_trusted_device` (max-age: 30 days / 2,592,000s).
@@ -272,5 +284,20 @@ To balance zero-trust security with seamless operator/student experience, EDCLIP
 2. **Staff Edge Guard Alignment**:
    - Middleware (`src/middleware.ts`) and client navigation guards (`src/components/Navbar.tsx`) evaluate staff permissions using `isPlatformStaffRole` (`SUPER_ADMIN`, `PLATFORM_ADMIN`, `BILLING_ADMIN`, `SUPPORT_AGENT`).
    - Obsolete checks testing strictly `role === "ADMIN"` have been replaced to ensure `SUPER_ADMIN` and other staff roles have continuous, unhindered access to administrative routes and controls.
+
+### 8.7 Persistent Rollout Activation & 14-Day Staff Grace Period Architecture
+1. **Persistent Rollout Epoch Resolution**:
+   - Priority: (1) `MFA_ROLLOUT_ACTIVATION_DATE` environment variable, (2) `MFA_ROLLOUT_ACTIVATED` database audit record, (3) Persistent in-memory fallback.
+   - Prevents moving targets: The rollout activation date is immutable once established.
+2. **Fair Enrollment Window for Existing Staff**:
+   - Existing staff accounts created prior to rollout activation receive a full 14-day enrollment window calculated from the persistent activation date.
+   - During the 14-day window, staff evaluate status as `GRACE_PERIOD` with prominent warnings.
+3. **Idempotent Migration Stamping**:
+   - Step 5 of `20261017_phase3a_mfa_schema/migration.sql` stamps `mfaEnforcementDeadline = NOW() + INTERVAL '14 days'` strictly `WHERE mfaEnforcementDeadline IS NULL`.
+   - Subsequent container restarts, server reboots, or database migrations will **NEVER** overwrite existing deadlines or reset enforcement.
+4. **Sandboxed Enforcement Setup (`ENFORCED`)**:
+   - Once the 14-day deadline expires, unenrolled staff cannot access privileged dashboard, course, or desktop endpoints.
+   - The server issues a short-lived 15-minute purpose-bound `mfa_setup_required` token allowing access exclusively to `/auth/mfa/setup` until enrollment is completed. No permanent lockout; zero administrative bypass.
+
 
 

@@ -14,6 +14,7 @@ import {
   DesktopDeviceInfo,
 } from "../types";
 import { isTauriEnvironment } from "./tauri";
+import { APP_VERSION } from "../version";
 import {
   getServerUrl,
   getCurrentEnvironment,
@@ -101,7 +102,10 @@ export function getOrCreateClientDeviceId(): string {
 /**
  * Saves session securely on disk using Tauri IPC, with localStorage backup.
  */
-export async function saveSecureSession(session: DesktopSession): Promise<void> {
+export async function saveSecureSession(
+  session: DesktopSession,
+  serverUrl: string = getServerUrl()
+): Promise<void> {
   const jsonStr = JSON.stringify(session);
   try {
     localStorage.setItem("edclipse_desktop_active_session", jsonStr);
@@ -109,8 +113,11 @@ export async function saveSecureSession(session: DesktopSession): Promise<void> 
   if (isTauriEnvironment()) {
     try {
       const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("save_secure_session", { sessionJson: jsonStr });
-    } catch {}
+      await invoke("save_secure_session", { sessionJson: jsonStr, serverUrl });
+    } catch (err) {
+      console.error("Native session authoritative validation failed:", err);
+      throw err;
+    }
   }
 }
 
@@ -155,6 +162,7 @@ export async function clearSecureSession(): Promise<void> {
     } catch {}
   }
 }
+
 
 /**
  * Cancels any active loopback listener in Tauri.
@@ -275,7 +283,7 @@ export async function initiateDesktopAuthorization(
         client_device_id: clientDeviceId,
         device_label: deviceLabel,
         os_version: "Windows 11 (build 26300)",
-        app_version: "1.2.1",
+        app_version: APP_VERSION,
       },
     });
   } catch (err: any) {
@@ -402,4 +410,80 @@ export async function revokeCurrentDevice(
   }
   await clearSecureSession();
 }
+
+export interface SessionValidationResult {
+  valid: boolean;
+  session?: DesktopSession;
+  offline?: boolean;
+  reason?: string;
+}
+
+/**
+ * Validates saved desktop session against server authoritative GET /api/desktop/me.
+ * Auto-refreshes if 401 is received, and preserves offline credentials on network drops.
+ */
+export async function validateDesktopSession(
+  session: DesktopSession,
+  serverUrl: string = getServerUrl()
+): Promise<SessionValidationResult> {
+  if (session.isSimulated) {
+    return { valid: true, session };
+  }
+
+  try {
+    const meRes = await desktopFetch(`${serverUrl}/api/desktop/me`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+      },
+      timeoutMs: 10000,
+    });
+
+    if (meRes.ok && meRes.data && meRes.data.user) {
+      const updatedSession: DesktopSession = {
+        ...session,
+        user: meRes.data.user,
+        device: meRes.data.device || session.device,
+        capabilities: meRes.data.capabilities || session.capabilities,
+      };
+      await saveSecureSession(updatedSession);
+      return { valid: true, session: updatedSession };
+    }
+
+    if (meRes.status === 401) {
+      try {
+        const refreshed = await refreshDesktopSession(session, serverUrl);
+        const retryRes = await desktopFetch(`${serverUrl}/api/desktop/me`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${refreshed.accessToken}`,
+          },
+          timeoutMs: 10000,
+        });
+
+        if (retryRes.ok && retryRes.data && retryRes.data.user) {
+          const finalSession: DesktopSession = {
+            ...refreshed,
+            user: retryRes.data.user,
+            device: retryRes.data.device || refreshed.device,
+            capabilities: retryRes.data.capabilities || refreshed.capabilities,
+          };
+          await saveSecureSession(finalSession);
+          return { valid: true, session: finalSession };
+        } else if (retryRes.status === 401) {
+          return { valid: false, reason: "REVOKED_OR_EXPIRED" };
+        }
+      } catch (refreshErr) {
+        return { valid: false, reason: "REFRESH_FAILED" };
+      }
+    }
+
+    // Server-side non-401 errors (e.g. 502/503/504) -> preserve offline session
+    return { valid: true, offline: true, session };
+  } catch (netErr: any) {
+    // Network failure / offline -> preserve session
+    return { valid: true, offline: true, session };
+  }
+}
+
 

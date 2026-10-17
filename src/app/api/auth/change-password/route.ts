@@ -42,22 +42,14 @@ export async function POST(req: Request) {
       }
     }
 
-    // If MFA is enabled, verify TOTP
-    if (user.mfaEnabled && user.mfaSecret) {
-      if (!totpCode) {
-        return NextResponse.json(
-          { error: "Two-factor authentication code is required.", requiresMfa: true },
-          { status: 400 }
-        );
-      }
-      const { verifyTotpToken } = await import("@/lib/mfa");
-      const isTotpValid = verifyTotpToken(user.mfaSecret, String(totpCode).trim());
-      if (!isTotpValid) {
-        return NextResponse.json(
-          { error: "Invalid two-factor authentication code." },
-          { status: 400 }
-        );
-      }
+    // If MFA is enabled on user account, enforce Step-Up MFA verification
+    const { verifyStepUpMfa } = await import("@/lib/mfa-policy");
+    const stepUp = await verifyStepUpMfa(user, user, totpCode || body.mfaCode);
+    if (!stepUp.allowed) {
+      return NextResponse.json(
+        { error: stepUp.error, code: stepUp.code || "STEP_UP_MFA_REQUIRED", requiresMfa: true },
+        { status: 403 }
+      );
     }
 
     const newHash = await hashPassword(newPassword);

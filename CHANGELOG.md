@@ -4,6 +4,75 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.3.0] — 2026-10-17
+### Edclipse Platform Two-Factor Authentication (Phase 3A & Phase 3B Website Integration)
+
+#### Added
+- **Two-Stage Authentication Flow (`src/app/api/auth/login/route.ts`, `src/app/api/auth/login/mfa/route.ts`)**:
+  - Implemented secure two-stage login issuing short-lived (5m TTL) purpose-bound `mfa_challenge` tokens.
+  - Dedicated `/api/auth/login/mfa` endpoint verifies TOTP, Email OTP, or 64-bit recovery codes before issuing full authenticated sessions with `mfaVerified: true`.
+- **Role-Based MFA Policy Engine (`src/lib/mfa-policy.ts`)**:
+  - Founder and Administrator: Mandatory MFA with safe 14-day enrollment grace period (zero immediate lockout).
+  - Platform Staff: Mandatory MFA after 14-day enrollment grace period.
+  - Students: Strictly optional (never forced, zero disruption to registration or payments).
+  - Staff Final Method Protection: Prevents staff accounts subject to mandatory MFA from disabling their final active 2FA method (`CANNOT_DISABLE_FINAL_MFA`).
+- **Sandboxed Setup Token Architecture (`src/lib/tokens.ts`)**:
+  - Staff accounts post-deadline receive a 15-minute restricted `mfa_setup_required` token redirecting to `/account/security?setup=mandatory`.
+  - Blocks access to administrative and desktop control APIs until MFA enrollment and verification succeed.
+- **Email OTP Engine (`src/lib/mfa-email.ts`, `src/app/api/auth/mfa/send-email-otp/route.ts`)**:
+  - 6-digit CSPRNG integer with HMAC-SHA256 verification against server-held secret (`MFA_HMAC_SECRET`).
+  - Atomic database verification and single-use consumption (`updateMany` with `where: { usedAt: null }`).
+  - 60-second per-code cooldown and cross-challenge generation quota (max 5 per 15 min).
+  - Integrated branded dark-mode email delivery (`src/lib/email.ts`) with development mock store.
+- **Authenticator App (TOTP) Security (`src/lib/mfa.ts`, `src/lib/mfa-crypto.ts`, `src/app/api/auth/mfa/setup/route.ts`, `src/app/api/auth/mfa/enable/route.ts`)**:
+  - RFC 6238 TOTP engine with monotonic counter replay defense (`totpLastUsedCounter`).
+  - AES-256-GCM envelope encryption at rest (`enc:v1:<iv>:<tag>:<ciphertext>`) for secrets.
+  - Interactive QR code enrollment matrix and manual key entry.
+- **64-Bit Cryptographic Recovery Codes (`src/lib/mfa-recovery.ts`, `src/app/api/auth/mfa/recovery-codes/route.ts`)**:
+  - Upgraded recovery codes to 64-bit CSPRNG entropy ($2^{64} \approx 1.84 \times 10^{19}$) in `XXXX-XXXX-XXXX-XXXX` format.
+  - Salted bcrypt storage at rest; plaintext displayed strictly once.
+  - Single-use atomic consumption and rate-limiting (max 5 attempts per 15 min).
+  - Preserved backward compatibility for legacy 32-bit codes.
+- **Account Security Center (`src/app/account/security/page.tsx`)**:
+  - Unified management dashboard for Students and Staff.
+  - Dynamic 14-day staff enrollment deadline countdown banner.
+  - Individual activation and deactivation for TOTP and Email OTP.
+  - Preferred method selector and recovery code viewer/regenerator with TXT download.
+- **Desktop OAuth PKCE MFA Assurance (`src/app/auth/desktop-authorize/page.tsx`, `src/app/api/desktop/auth/authorize/route.ts`)**:
+  - Enforced `mfaVerified: true` requirement before approving desktop authorization for staff.
+  - Prevents pre-MFA browser sessions from silently bypassing mandatory Two-Factor Authentication.
+
+---
+
+## [1.2.3] — 2026-10-17
+### Edclipse Desktop Control Center v1.2.3 Mandatory Staff Authentication & Security Hardening
+
+#### Added
+- **Mandatory Staff Authentication Gate (`apps/edclipse-desktop/src/components/auth/LockedWelcomeScreen.tsx`)**:
+  - Implemented `LockedWelcomeScreen` preventing unauthenticated access to the Desktop Control Center.
+  - Requires server-verified authentication before mounting the main application view hierarchy.
+  - Interactive PKCE browser consent workflow with up to 90s timeout, copyable link fallback, and cancellation.
+  - Displays environment targeting, version badge (`v1.2.3`), and hardware accelerator status (RTX 5080 CUDA).
+- **Native Command Invocation Boundary Hardening (`apps/edclipse-desktop/src-tauri/src/lib.rs`)**:
+  - Implemented `check_command_auth` native guard backed by atomic `AppState.is_authenticated`.
+  - Protected privileged Tauri commands (`transcribe_media`, `export_subtitles`, `load_history`, `add_history_entry`, `clear_history`, `load_subtitle_queue`, `save_subtitle_queue`, `clear_subtitle_queue`, `pick_course_folder`, `scan_course_directory`) against unauthenticated invocation (`DESKTOP_AUTH_REQUIRED`).
+  - Added `set_app_auth_state` IPC command synchronizing native and frontend authentication states.
+- **Server-Authoritative Session Validation (`apps/edclipse-desktop/src/services/desktopAuth.ts`)**:
+  - Added `validateDesktopSession` verifying saved sessions against `GET /api/desktop/me`.
+  - Graceful offline tolerance: network disconnects and server 5xx errors preserve local session credentials without locking out offline local workflow.
+  - Automatic single-flight token refresh on 401 response; invalid or revoked sessions purge credentials safely.
+- **Window Focus / Resume from Sleep Watchdog (`apps/edclipse-desktop/src/App.tsx`)**:
+  - Revalidates session credentials with server upon window focus or resume from OS sleep.
+  - Instantly halts running neural transcription jobs (`cancelTranscription("active")`) and in-flight HTTP requests if revocation is detected.
+- **Explicit Sign-Out Workflow (`apps/edclipse-desktop/src/components/TitleBar.tsx`, `apps/edclipse-desktop/src/App.tsx`)**:
+  - Added explicit Sign Out button to desktop TitleBar triggering server-side revocation (`POST /api/desktop/auth/logout`), clearing disk session, resetting native command authorization, and returning to `LockedWelcomeScreen`.
+- **Authoritative Version Single Source of Truth (`apps/edclipse-desktop/src/version.ts`)**:
+  - Established `src/version.ts` as the single authoritative version source across the desktop codebase.
+  - Synchronized `package.json`, `Cargo.toml`, and `tauri.conf.json` to `1.2.3`.
+  - Bound version identifiers dynamically in `AboutView.tsx`, `SettingsView.tsx`, `TitleBar.tsx`, and `LockedWelcomeScreen.tsx`.
+
+---
+
 ## [1.2.2] — 2026-10-17
 ### Edclipse Platform & Desktop Control Center v1.2.2 Authentication & Session Stabilization
 

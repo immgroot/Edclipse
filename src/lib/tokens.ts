@@ -137,3 +137,92 @@ export async function verifyStatusToken(token: string): Promise<{ userId: string
   }
 }
 
+export interface MfaChallengeTokenPayload {
+  userId: string;
+  email: string;
+  allowedMethods: ("TOTP" | "EMAIL" | "RECOVERY_CODE")[];
+  preferredMethod?: "TOTP" | "EMAIL" | null;
+}
+
+/**
+ * Signs a short-lived (5-minute) purpose-bound MFA challenge token.
+ * This token is issued after successful primary password verification and
+ * CANNOT be used to access protected platform APIs.
+ */
+export async function signMfaChallengeToken(payload: MfaChallengeTokenPayload): Promise<string> {
+  return await new SignJWT({
+    userId: payload.userId,
+    email: payload.email,
+    allowedMethods: payload.allowedMethods,
+    preferredMethod: payload.preferredMethod || null,
+    purpose: "mfa_challenge",
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("5m") // Strictly 5 minutes TTL
+    .sign(getJwtSecret());
+}
+
+/**
+ * Verifies an MFA challenge token string
+ */
+export async function verifyMfaChallengeToken(
+  token: string
+): Promise<MfaChallengeTokenPayload | null> {
+  if (!token || typeof token !== "string") return null;
+  const secret = getJwtSecret();
+  try {
+    const { payload } = await jwtVerify(token, secret);
+    if (!payload.userId || payload.purpose !== "mfa_challenge") return null;
+    return {
+      userId: payload.userId as string,
+      email: (payload.email as string) || "",
+      allowedMethods: (payload.allowedMethods as any) || ["TOTP", "EMAIL", "RECOVERY_CODE"],
+      preferredMethod: (payload.preferredMethod as any) || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface MfaSetupTokenPayload {
+  userId: string;
+  email: string;
+}
+
+/**
+ * Signs a short-lived (15-minute) purpose-bound MFA setup token for staff accounts
+ * that have reached their enforcement deadline without enrolling.
+ * Restricts access strictly to MFA enrollment endpoints.
+ */
+export async function signMfaSetupToken(payload: MfaSetupTokenPayload): Promise<string> {
+  return await new SignJWT({
+    userId: payload.userId,
+    email: payload.email,
+    purpose: "mfa_setup_required",
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("15m") // 15 minutes TTL
+    .sign(getJwtSecret());
+}
+
+/**
+ * Verifies an MFA setup token string
+ */
+export async function verifyMfaSetupToken(token: string): Promise<MfaSetupTokenPayload | null> {
+  if (!token || typeof token !== "string") return null;
+  const secret = getJwtSecret();
+  try {
+    const { payload } = await jwtVerify(token, secret);
+    if (!payload.userId || payload.purpose !== "mfa_setup_required") return null;
+    return {
+      userId: payload.userId as string,
+      email: (payload.email as string) || "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+

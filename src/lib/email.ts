@@ -495,4 +495,76 @@ export async function sendStaffTicketReplyNotificationEmail({
   return await sendEmail({ to: studentEmail, subject: emailSubject, html, text });
 }
 
+/**
+ * 12. Two-Factor Authentication Email OTP
+ */
+export interface MockMfaEmailEntry {
+  to: string;
+  code: string;
+  sentAt: Date;
+}
+
+export const mockMfaEmailStore: MockMfaEmailEntry[] = [];
+
+export function getLatestMockMfaEmail(email?: string): MockMfaEmailEntry | null {
+  if (email) {
+    const matching = mockMfaEmailStore.filter((m) => m.to.toLowerCase() === email.toLowerCase());
+    return matching.length > 0 ? matching[matching.length - 1] : null;
+  }
+  return mockMfaEmailStore.length > 0 ? mockMfaEmailStore[mockMfaEmailStore.length - 1] : null;
+}
+
+export function clearMockMfaEmailStore(): void {
+  mockMfaEmailStore.length = 0;
+}
+
+export async function sendMfaEmailOtp({
+  email,
+  name,
+  otpCode,
+}: {
+  email: string;
+  name?: string | null;
+  otpCode: string;
+}): Promise<{ success: boolean; error?: string }> {
+  mockMfaEmailStore.push({
+    to: email,
+    code: otpCode,
+    sentAt: new Date(),
+  });
+
+  const subject = `Your Edclipse verification code: ${otpCode}`;
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 540px; margin: 0 auto; padding: 32px 24px; background-color: #09090b; color: #f4f4f5; border-radius: 16px; border: 1px solid #27272a;">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <h1 style="color: #ffffff; font-size: 20px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin: 0;">EDCLIPSE</h1>
+        <p style="color: #a1a1aa; font-size: 12px; margin-top: 4px;">Two-Factor Authentication</p>
+      </div>
+
+      <div style="background-color: #18181b; padding: 28px 24px; border-radius: 12px; border: 1px solid #27272a; text-align: center;">
+        <h2 style="color: #ffffff; font-size: 15px; font-weight: 600; margin: 0 0 12px 0;">Sign-in Verification Code</h2>
+        <p style="color: #a1a1aa; font-size: 13px; line-height: 1.5; margin: 0 0 24px 0;">
+          Hello ${name || "there"}, enter the following single-use verification code to complete your Edclipse authentication:
+        </p>
+
+        <div style="display: inline-block; background-color: #09090b; border: 1px solid #3f3f46; border-radius: 12px; padding: 14px 28px; margin-bottom: 20px; letter-spacing: 0.35em; font-size: 32px; font-weight: 800; font-family: monospace; color: #a78bfa;">
+          ${otpCode}
+        </div>
+
+        <p style="color: #71717a; font-size: 12px; line-height: 1.5; margin: 0;">
+          This code will expire in <strong>5 minutes</strong>. If you did not attempt to sign in to Edclipse, please change your password immediately.
+        </p>
+      </div>
+
+      <p style="color: #52525b; font-size: 11px; text-align: center; margin-top: 20px;">
+        Edclipse Learning Platform • Never share your verification codes with anyone.
+      </p>
+    </div>
+  `;
+
+  const text = `EDCLIPSE TWO-FACTOR AUTHENTICATION\n\nYour verification code is: ${otpCode}\n\nThis code will expire in 5 minutes. If you did not request this code, please secure your account immediately.`;
+
+  return await sendEmail({ to: email, subject, html, text });
+}
+
 

@@ -5,9 +5,13 @@ import {
   setSessionCookie,
 } from "@/lib/auth";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
-import { verifyTotpToken } from "@/lib/mfa";
+import { verifyTotpWithReplayCheck, verifyTotpToken } from "@/lib/mfa";
+import { decryptMfaSecret } from "@/lib/mfa-crypto";
+import { verifyAndConsumeEmailOtpAtomic } from "@/lib/mfa-email";
 import { verifyAndConsumeRecoveryCode } from "@/lib/mfa-recovery";
 import { isPlatformStaffRole } from "@/lib/types";
+import { getUserMfaPolicy } from "@/lib/mfa-policy";
+import { signMfaChallengeToken, signMfaSetupToken, maskEmail } from "@/lib/tokens";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +27,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { email, password, passcode, totpCode, recoveryCode, trustDevice } = body;
+    const { email, password, passcode, totpCode, emailCode, recoveryCode, trustDevice } = body;
 
     // 1. Standard Email + Password Authentication
     if (email && password) {
@@ -72,7 +76,7 @@ export async function POST(req: Request) {
 
       // 2. Account Status Verification
       if (user.status !== "ACTIVE") {
-        const { signStatusToken, maskEmail } = await import("@/lib/tokens");
+        const { signStatusToken } = await import("@/lib/tokens");
         const statusToken = await signStatusToken(user.id, user.email || normalizedEmail);
         const masked = maskEmail(user.email);
 
@@ -119,38 +123,73 @@ export async function POST(req: Request) {
         return response;
       }
 
-      // 3. Multi-Factor Authentication (MFA) check if enabled
+      // 3. Multi-Factor Authentication (MFA) Policy Check
+      const policy = getUserMfaPolicy(user);
+
       let mfaSkippedViaTrustedDevice = false;
       let registeredTrustedDevice = false;
+      let sessionMfaVerified = false;
 
-      if (user.mfaEnabled && user.mfaSecret) {
-        const {
-          verifyTrustedDevice,
-          createTrustedDevice,
-          setTrustedDeviceCookie,
-        } = await import("@/lib/trusted-device");
+      // Check trusted device if user has MFA configured (strictly restricted to non-staff students)
+      if (policy.mfaConfigured && !policy.isStaff) {
+        const { verifyTrustedDevice } = await import("@/lib/trusted-device");
+        const trustCheck = await verifyTrustedDevice(user.id, req);
+        if (trustCheck.isValid) {
+          mfaSkippedViaTrustedDevice = true;
+          sessionMfaVerified = true;
+        }
+      }
 
+      if (!mfaSkippedViaTrustedDevice) {
         const candidateTotp = totpCode ? String(totpCode).trim() : null;
+        const candidateEmail = emailCode ? String(emailCode).trim() : null;
         const candidateRecovery = recoveryCode ? String(recoveryCode).trim() : null;
+        const hasSuppliedCode = Boolean(candidateTotp || candidateEmail || candidateRecovery);
 
-        // If neither TOTP nor recovery code was supplied, check if current browser has a valid trusted device cookie
-        if (!candidateTotp && !candidateRecovery) {
-          const trustCheck = await verifyTrustedDevice(user.id, req);
-          if (trustCheck.isValid) {
-            mfaSkippedViaTrustedDevice = true;
-          } else {
-            return NextResponse.json(
-              {
-                requiresMfa: true,
-                message: "Two-factor authentication code is required.",
-              },
-              { status: 200 }
-            );
-          }
+        // Case A: User has active MFA configured, but hasn't entered a verification code yet -> Issue 2-Stage MFA Challenge Token
+        if (policy.mfaConfigured && !hasSuppliedCode) {
+          const mfaToken = await signMfaChallengeToken({
+            userId: user.id,
+            email: user.email || normalizedEmail,
+            allowedMethods: policy.activeMethods.concat("RECOVERY_CODE" as any),
+            preferredMethod: policy.preferredMethod,
+          });
+
+          return NextResponse.json(
+            {
+              requiresMfa: true,
+              mfaToken,
+              methods: policy.activeMethods.concat("RECOVERY_CODE" as any),
+              preferredMethod: policy.preferredMethod || (policy.activeMethods[0] || "TOTP"),
+              maskedEmail: maskEmail(user.email || normalizedEmail),
+              message: "Two-factor authentication code is required.",
+              isStaff: policy.isStaff,
+            },
+            { status: 200 }
+          );
         }
 
-        if (!mfaSkippedViaTrustedDevice) {
-          // Rate limit MFA code attempts: max 5 per minute per user
+        // Case B: Staff account is post-deadline and has NOT enrolled -> Issue Sandboxed Setup Token
+        if (policy.status === "ENFORCED" && !hasSuppliedCode) {
+          const setupToken = await signMfaSetupToken({
+            userId: user.id,
+            email: user.email || normalizedEmail,
+          });
+
+          return NextResponse.json(
+            {
+              requiresMfaSetup: true,
+              setupToken,
+              redirectTo: "/auth/mfa/setup",
+              message:
+                "Two-Factor Authentication is mandatory for your staff account. Please configure an authenticator app or email verification to proceed.",
+            },
+            { status: 200 }
+          );
+        }
+
+        // Case C: Candidate verification code was provided (Direct single-flight or backward-compatible verification)
+        if (hasSuppliedCode) {
           const mfaRl = await rateLimit(`mfa-login:${user.id}`, RATE_LIMIT_CONFIGS.mfa);
           if (!mfaRl.success) {
             return NextResponse.json(
@@ -162,14 +201,54 @@ export async function POST(req: Request) {
           let mfaPassed = false;
           let usedRecovery = false;
 
-          // Try TOTP first if it looks like a 6-digit TOTP code
+          // 1. Try TOTP
           if (candidateTotp && /^\d{6}$/.test(candidateTotp.replace(/\s+/g, ""))) {
-            mfaPassed = verifyTotpToken(user.mfaSecret, candidateTotp.replace(/\s+/g, ""));
+            let secretToTest: string | null = null;
+            if (user.mfaSecretEncrypted) {
+              try {
+                secretToTest = decryptMfaSecret(user.mfaSecretEncrypted);
+              } catch {
+                secretToTest = user.mfaSecret;
+              }
+            } else if (user.mfaSecret) {
+              secretToTest = user.mfaSecret;
+            }
+
+            if (secretToTest) {
+              const replayCheck = verifyTotpWithReplayCheck(
+                secretToTest,
+                candidateTotp.replace(/\s+/g, ""),
+                user.totpLastUsedCounter
+              );
+              if (replayCheck.valid && replayCheck.counter) {
+                mfaPassed = true;
+                await prisma.user.update({
+                  where: { id: user.id },
+                  data: { totpLastUsedCounter: replayCheck.counter },
+                });
+              } else if (!replayCheck.valid && replayCheck.error === "REPLAYED_COUNTER") {
+                return NextResponse.json(
+                  { error: "This authenticator code has already been used. Please wait for the next 30-second code." },
+                  { status: 400 }
+                );
+              }
+            }
           }
 
-          // If TOTP did not pass (or code was formatted as a recovery code), attempt recovery code consumption
+          // 2. Try Email OTP
+          if (!mfaPassed && candidateEmail && /^\d{6}$/.test(candidateEmail.replace(/\s+/g, ""))) {
+            const emailResult = await verifyAndConsumeEmailOtpAtomic(
+              user.id,
+              candidateEmail.replace(/\s+/g, "")
+            );
+            if (emailResult.valid) {
+              mfaPassed = true;
+            }
+          }
+
+          // 3. Try Recovery Code
           if (!mfaPassed) {
-            const testCode = candidateRecovery || candidateTotp;
+            const testCode = candidateRecovery || candidateTotp || candidateEmail;
             if (testCode) {
               const consumed = await verifyAndConsumeRecoveryCode(user.id, testCode);
               if (consumed) {
@@ -186,9 +265,12 @@ export async function POST(req: Request) {
             );
           }
 
-          // If user checked "Trust this device for 30 days", create TrustedDevice record and set cookie
-          if (Boolean(trustDevice)) {
+          sessionMfaVerified = true;
+
+          // If user checked "Trust this device for 30 days" (strictly students only, never staff)
+          if (Boolean(trustDevice) && !isPlatformStaffRole(user.role)) {
             try {
+              const { createTrustedDevice, setTrustedDeviceCookie } = await import("@/lib/trusted-device");
               const td = await createTrustedDevice(user.id, req);
               await setTrustedDeviceCookie(td.rawToken);
               registeredTrustedDevice = true;
@@ -199,7 +281,7 @@ export async function POST(req: Request) {
         }
       }
 
-      // 4. Server-Authoritative UserSession & Multi-Device Policy:
+      // 4. Server-Authoritative UserSession & Multi-Device Policy
       const { createServerSession } = await import("@/lib/session");
       const serverSession = await createServerSession(user.id, req);
 
@@ -219,20 +301,26 @@ export async function POST(req: Request) {
         data: userUpdateData,
       });
 
-      // Record login action in history
+      // Record login action in audit history
       await prisma.accountAction.create({
         data: {
           userId: updatedUser.id,
-          action: mfaSkippedViaTrustedDevice ? "LOGIN_MFA_SKIPPED_TRUSTED_DEVICE" : "LOGIN",
+          action: mfaSkippedViaTrustedDevice
+            ? "LOGIN_MFA_SKIPPED_TRUSTED_DEVICE"
+            : sessionMfaVerified
+            ? "LOGIN_MFA_VERIFIED"
+            : "LOGIN",
           reason: mfaSkippedViaTrustedDevice
             ? "User authenticated with password; MFA skipped via valid 30-day trusted device"
             : registeredTrustedDevice
             ? "User authenticated with password + MFA; registered new 30-day trusted device"
-            : "User authenticated successfully",
+            : sessionMfaVerified
+            ? "User authenticated with password + MFA"
+            : "User authenticated with password (grace period / optional)",
         },
       });
 
-      // 5. Set secure HTTP-only cookie with new session details
+      // 5. Set secure HTTP-only cookie with new session details and MFA assurance flag
       await setSessionCookie({
         userId: updatedUser.id,
         email: updatedUser.email,
@@ -242,6 +330,8 @@ export async function POST(req: Request) {
         sessionVersion: updatedUser.sessionVersion,
         sessionId: serverSession.sessionId,
         sessionToken: serverSession.sessionToken,
+        mfaVerified: sessionMfaVerified,
+        authTime: Math.floor(Date.now() / 1000),
       });
 
       const redirectTo = isStaff ? "/admin" : "/";
@@ -252,6 +342,7 @@ export async function POST(req: Request) {
         redirectTo,
         userName: updatedUser.name,
         mustChangePassword: updatedUser.mustChangePassword,
+        mfaVerified: sessionMfaVerified,
       });
 
       // Clear any pending/unverified status cookie now that user is actively logged in

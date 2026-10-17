@@ -5,6 +5,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tauri::{Emitter, Manager, State};
 
 #[cfg(target_os = "windows")]
@@ -130,10 +131,137 @@ pub struct LoopbackAuthResult {
     pub state: String,
 }
 
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct NativeVerifiedStaffSession {
+    pub user_id: String,
+    pub user_email: String,
+    pub user_role: String,
+    pub device_id: String,
+    pub device_status: String,
+    pub token_hash: String,
+    pub verified_at_secs: u64,
+    pub expires_at_secs: u64,
+    pub server_url: String,
+    pub last_server_check_secs: u64,
+    pub access_token: String,
+    pub is_simulated: bool,
+}
+
 pub struct AppState {
     pub sidecar_child: Mutex<Option<Child>>,
     pub active_job_id: Mutex<Option<String>>,
+    pub verified_session: Mutex<Option<NativeVerifiedStaffSession>>,
 }
+
+fn is_staff_role(role: &str) -> bool {
+    matches!(
+        role.to_ascii_uppercase().as_str(),
+        "FOUNDER"
+            | "SUPER_ADMIN"
+            | "ADMINISTRATOR"
+            | "ADMIN"
+            | "INSTRUCTOR"
+            | "TEACHING_ASSISTANT"
+            | "CONTENT_CREATOR"
+            | "CURRICULUM_MANAGER"
+            | "SUPPORT_SPECIALIST"
+            | "OPERATOR"
+    )
+}
+
+async fn check_command_auth(state: &State<'_, AppState>) -> Result<(), String> {
+    let (session, token, is_simulated) = {
+        let session_lock = state.verified_session.lock().map_err(|e| e.to_string())?;
+        match session_lock.as_ref() {
+            Some(s) => (s.clone(), s.access_token.clone(), s.is_simulated),
+            None => return Err("DESKTOP_AUTH_REQUIRED: Operation requires an active verified staff session.".to_string()),
+        }
+    };
+
+    let now_secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+
+    // 1. Absolute Token Expiration Check
+    if now_secs >= session.expires_at_secs {
+        let mut session_lock = state.verified_session.lock().map_err(|e| e.to_string())?;
+        *session_lock = None;
+        return Err("DESKTOP_AUTH_EXPIRED: Active staff session has expired. Please re-authenticate.".to_string());
+    }
+
+    // 2. Staff Role Enforcement
+    if !is_staff_role(&session.user_role) {
+        let mut session_lock = state.verified_session.lock().map_err(|e| e.to_string())?;
+        *session_lock = None;
+        return Err("DESKTOP_AUTH_FORBIDDEN: Account role does not have desktop staff privileges.".to_string());
+    }
+
+    // 3. Device Active Status Enforcement
+    if session.device_status != "ACTIVE" {
+        let mut session_lock = state.verified_session.lock().map_err(|e| e.to_string())?;
+        *session_lock = None;
+        return Err("DESKTOP_AUTH_REVOKED: Device authorization has been revoked.".to_string());
+    }
+
+    // 4. Fail-Closed Online Revalidation Strategy (every 60s) with Seamless Offline Continuity
+    if !is_simulated && now_secs.saturating_sub(session.last_server_check_secs) >= 60 {
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(3))
+            .build();
+
+        if let Ok(c) = client {
+            let me_url = format!("{}/api/desktop/me", session.server_url.trim_end_matches('/'));
+            match c.get(&me_url).header("Authorization", format!("Bearer {}", token)).send().await {
+                Ok(resp) => {
+                    let status = resp.status().as_u16();
+                    if status == 401 || status == 403 {
+                        // Server explicitly revoked session or device -> Fail closed immediately!
+                        {
+                            let mut session_lock = state.verified_session.lock().map_err(|e| e.to_string())?;
+                            *session_lock = None;
+                        }
+                        let p = get_app_data_dir().join("session.dat");
+                        if p.exists() {
+                            let _ = fs::remove_file(p);
+                        }
+                        return Err("DESKTOP_AUTH_REVOKED: Active session was revoked on the server.".to_string());
+                    } else if status == 200 {
+                        if let Ok(me_data) = resp.json::<DesktopMeResponse>().await {
+                            if let Some(dev) = me_data.device {
+                                if dev.status != "ACTIVE" {
+                                    {
+                                        let mut session_lock = state.verified_session.lock().map_err(|e| e.to_string())?;
+                                        *session_lock = None;
+                                    }
+                                    let p = get_app_data_dir().join("session.dat");
+                                    if p.exists() {
+                                        let _ = fs::remove_file(p);
+                                    }
+                                    return Err("DESKTOP_AUTH_REVOKED: Device trust status is no longer ACTIVE.".to_string());
+                                }
+                            }
+                        }
+                        // Update last_server_check_secs
+                        if let Ok(mut session_lock) = state.verified_session.lock() {
+                            if let Some(ref mut s) = *session_lock {
+                                s.last_server_check_secs = now_secs;
+                            }
+                        }
+                    }
+                    // If 5xx: Server temporary glitch, preserve session until expires_at_secs
+                }
+                Err(_) => {
+                    // Offline / Network unreachable: Do NOT break offline workflow!
+                    // Local GPU AI transcription continues safely until session.expires_at_secs
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct ScannedResourceItem {
@@ -631,6 +759,7 @@ async fn transcribe_media<R: tauri::Runtime>(
     state: State<'_, AppState>,
     request: TranscribeRequest,
 ) -> Result<TranscribeResult, String> {
+    check_command_auth(&state).await?;
     let python = get_sidecar_python_path();
     let script = get_sidecar_script_path();
 
@@ -741,9 +870,11 @@ async fn cancel_transcription(state: State<'_, AppState>, job_id: String) -> Res
 
 #[tauri::command]
 async fn export_subtitles(
+    state: State<'_, AppState>,
     target_path: String,
     content: String,
 ) -> Result<String, String> {
+    check_command_auth(&state).await?;
     let p = Path::new(&target_path);
     if let Some(parent) = p.parent() {
         let _ = fs::create_dir_all(parent);
@@ -774,8 +905,7 @@ async fn save_settings(settings: AppSettings) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
-async fn load_history() -> Result<Vec<HistoryEntry>, String> {
+async fn load_history_internal() -> Result<Vec<HistoryEntry>, String> {
     let p = get_app_data_dir().join("history.json");
     if p.exists() {
         let s = fs::read_to_string(&p).map_err(|e| e.to_string())?;
@@ -787,8 +917,15 @@ async fn load_history() -> Result<Vec<HistoryEntry>, String> {
 }
 
 #[tauri::command]
-async fn add_history_entry(entry: HistoryEntry) -> Result<(), String> {
-    let mut history = load_history().await?;
+async fn load_history(state: State<'_, AppState>) -> Result<Vec<HistoryEntry>, String> {
+    check_command_auth(&state).await?;
+    load_history_internal().await
+}
+
+#[tauri::command]
+async fn add_history_entry(state: State<'_, AppState>, entry: HistoryEntry) -> Result<(), String> {
+    check_command_auth(&state).await?;
+    let mut history = load_history_internal().await?;
     history.insert(0, entry);
     if history.len() > 100 {
         history.truncate(100);
@@ -800,7 +937,8 @@ async fn add_history_entry(entry: HistoryEntry) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn clear_history() -> Result<(), String> {
+async fn clear_history(state: State<'_, AppState>) -> Result<(), String> {
+    check_command_auth(&state).await?;
     let p = get_app_data_dir().join("history.json");
     if p.exists() {
         let _ = fs::remove_file(p);
@@ -809,7 +947,8 @@ async fn clear_history() -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn load_subtitle_queue() -> Result<serde_json::Value, String> {
+async fn load_subtitle_queue(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
+    check_command_auth(&state).await?;
     let p = get_app_data_dir().join("subtitle_queue.json");
     if p.exists() {
         let s = fs::read_to_string(&p).map_err(|e| e.to_string())?;
@@ -821,7 +960,8 @@ async fn load_subtitle_queue() -> Result<serde_json::Value, String> {
 }
 
 #[tauri::command]
-async fn save_subtitle_queue(queue: serde_json::Value) -> Result<(), String> {
+async fn save_subtitle_queue(state: State<'_, AppState>, queue: serde_json::Value) -> Result<(), String> {
+    check_command_auth(&state).await?;
     let p = get_app_data_dir().join("subtitle_queue.json");
     let json_str = serde_json::to_string_pretty(&queue).map_err(|e| e.to_string())?;
     fs::write(p, json_str.as_bytes()).map_err(|e| e.to_string())?;
@@ -829,7 +969,8 @@ async fn save_subtitle_queue(queue: serde_json::Value) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn clear_subtitle_queue() -> Result<(), String> {
+async fn clear_subtitle_queue(state: State<'_, AppState>) -> Result<(), String> {
+    check_command_auth(&state).await?;
     let p = get_app_data_dir().join("subtitle_queue.json");
     if p.exists() {
         let _ = fs::remove_file(p);
@@ -1134,8 +1275,237 @@ async fn start_auth_listener() -> Result<LoopbackAuthResult, String> {
     wait_for_auth_callback(Some(90)).await
 }
 
+#[derive(Debug, Deserialize)]
+struct DesktopSessionPayload {
+    #[serde(rename = "accessToken")]
+    access_token: Option<String>,
+    #[serde(rename = "expiresAt")]
+    expires_at: Option<u64>,
+    #[serde(rename = "isSimulated")]
+    is_simulated: Option<bool>,
+    user: Option<DesktopSessionUserPayload>,
+    device: Option<DesktopSessionDevicePayload>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DesktopSessionUserPayload {
+    id: Option<String>,
+    email: Option<String>,
+    role: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[allow(dead_code)]
+struct DesktopSessionDevicePayload {
+    id: Option<String>,
+    status: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DesktopMeResponse {
+    user: Option<DesktopMeUser>,
+    device: Option<DesktopMeDevice>,
+    #[allow(dead_code)]
+    capabilities: Option<serde_json::Value>,
+    #[allow(dead_code)]
+    error: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DesktopMeUser {
+    id: String,
+    #[allow(dead_code)]
+    name: Option<String>,
+    email: Option<String>,
+    role: String,
+    #[allow(dead_code)]
+    #[serde(rename = "isSuperAdmin")]
+    is_super_admin: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DesktopMeDevice {
+    id: String,
+    #[allow(dead_code)]
+    label: Option<String>,
+    status: String,
+}
+
+fn compute_sha256_hex(input: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(input.as_bytes());
+    format!("{:x}", hasher.finalize())
+}
+
 #[tauri::command]
-async fn save_secure_session(session_json: String) -> Result<(), String> {
+async fn save_secure_session(
+    session_json: String,
+    server_url: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let payload: DesktopSessionPayload = serde_json::from_str(&session_json)
+        .map_err(|e| format!("Invalid session JSON: {}", e))?;
+
+    let access_token = payload
+        .access_token
+        .as_deref()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "DESKTOP_AUTH_REQUIRED: Missing or empty access token in session payload.".to_string())?;
+
+    let effective_server_url = server_url
+        .as_deref()
+        .map(|s| s.trim_end_matches('/'))
+        .filter(|s| !s.is_empty())
+        .unwrap_or("https://edclipse.com");
+
+    let parsed_target = reqwest::Url::parse(effective_server_url)
+        .map_err(|e| format!("Invalid server URL '{}': {}", effective_server_url, e))?;
+
+    if !is_approved_destination(&parsed_target) {
+        return Err(format!(
+            "Security Policy: Target server URL '{}' is not an approved destination.",
+            effective_server_url
+        ));
+    }
+
+    let is_prod = parsed_target.host_str() == Some("edclipse.com")
+        || parsed_target.host_str().map(|h| h.ends_with(".edclipse.com")).unwrap_or(false);
+
+    let now_secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+
+    // Check simulated sessions: strictly prohibited in production
+    if payload.is_simulated == Some(true) {
+        if is_prod {
+            return Err("SECURITY_VIOLATION: Simulated sessions are strictly prohibited in production.".to_string());
+        }
+        let env_allow_mock = std::env::var("EDCLIPSE_DEV_MOCK_AUTH").is_ok()
+            || parsed_target.host_str() == Some("localhost")
+            || parsed_target.host_str() == Some("127.0.0.1");
+        if !env_allow_mock {
+            return Err("SECURITY_VIOLATION: Simulated sessions are only permitted for local isolated development.".to_string());
+        }
+
+        let expires_at_secs = payload.expires_at.map(|ms| ms / 1000).unwrap_or(now_secs + 900);
+        let verified = NativeVerifiedStaffSession {
+            user_id: payload.user.as_ref().and_then(|u| u.id.clone()).unwrap_or_else(|| "usr_mock_dev".to_string()),
+            user_email: payload.user.as_ref().and_then(|u| u.email.clone()).unwrap_or_else(|| "mock.staff@edclipse.com".to_string()),
+            user_role: payload.user.as_ref().and_then(|u| u.role.clone()).unwrap_or_else(|| "ADMINISTRATOR".to_string()),
+            device_id: payload.device.as_ref().and_then(|d| d.id.clone()).unwrap_or_else(|| "dev_mock".to_string()),
+            device_status: "ACTIVE".to_string(),
+            token_hash: compute_sha256_hex(access_token),
+            verified_at_secs: now_secs,
+            expires_at_secs,
+            server_url: effective_server_url.to_string(),
+            last_server_check_secs: now_secs,
+            access_token: access_token.to_string(),
+            is_simulated: true,
+        };
+
+        {
+            let mut session_lock = state.verified_session.lock().map_err(|e| e.to_string())?;
+            *session_lock = Some(verified);
+        }
+
+        let p = get_app_data_dir().join("session.dat");
+        fs::write(p, session_json.as_bytes()).map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+
+    // Authoritative Server Verification: GET /api/desktop/me
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(12))
+        .build()
+        .map_err(|e| format!("Failed to build HTTP client for session verification: {}", e))?;
+
+    let me_endpoint = format!("{}/api/desktop/me", effective_server_url);
+    let resp = client
+        .get(&me_endpoint)
+        .header("Authorization", format!("Bearer {}", access_token))
+        .send()
+        .await
+        .map_err(|e| format!("DESKTOP_AUTH_NETWORK_ERROR: Authoritative server check failed: {}", e))?;
+
+    let status = resp.status().as_u16();
+    if status == 401 || status == 403 {
+        // Token is invalid, expired, revoked, or non-staff
+        {
+            let mut session_lock = state.verified_session.lock().map_err(|e| e.to_string())?;
+            *session_lock = None;
+        }
+        let p = get_app_data_dir().join("session.dat");
+        if p.exists() {
+            let _ = fs::remove_file(p);
+        }
+        return Err(format!(
+            "DESKTOP_AUTH_REJECTED: Server rejected credentials with status {} (revoked, expired, or non-staff).",
+            status
+        ));
+    }
+
+    if status != 200 {
+        return Err(format!(
+            "DESKTOP_AUTH_SERVER_ERROR: Server returned unexpected status {} during session verification.",
+            status
+        ));
+    }
+
+    let me_data: DesktopMeResponse = resp
+        .json()
+        .await
+        .map_err(|e| format!("Failed to parse authoritative server session response: {}", e))?;
+
+    let me_user = me_data
+        .user
+        .ok_or_else(|| "DESKTOP_AUTH_INVALID: Server response missing user record.".to_string())?;
+
+    if !is_staff_role(&me_user.role) {
+        return Err(format!(
+            "DESKTOP_AUTH_FORBIDDEN: User role '{}' is not authorized for desktop operations.",
+            me_user.role
+        ));
+    }
+
+    let me_device = me_data
+        .device
+        .ok_or_else(|| "DESKTOP_AUTH_INVALID: Server response missing device trust record.".to_string())?;
+
+    if me_device.status != "ACTIVE" {
+        return Err(format!(
+            "DESKTOP_AUTH_REVOKED: Device status is '{}' (must be ACTIVE).",
+            me_device.status
+        ));
+    }
+
+    let expires_at_secs = payload
+        .expires_at
+        .map(|ms| ms / 1000)
+        .filter(|&secs| secs > now_secs)
+        .unwrap_or(now_secs + 900);
+
+    let verified = NativeVerifiedStaffSession {
+        user_id: me_user.id,
+        user_email: me_user.email.unwrap_or_default(),
+        user_role: me_user.role,
+        device_id: me_device.id,
+        device_status: me_device.status,
+        token_hash: compute_sha256_hex(access_token),
+        verified_at_secs: now_secs,
+        expires_at_secs,
+        server_url: effective_server_url.to_string(),
+        last_server_check_secs: now_secs,
+        access_token: access_token.to_string(),
+        is_simulated: false,
+    };
+
+    {
+        let mut session_lock = state.verified_session.lock().map_err(|e| e.to_string())?;
+        *session_lock = Some(verified);
+    }
+
     let p = get_app_data_dir().join("session.dat");
     fs::write(p, session_json.as_bytes()).map_err(|e| e.to_string())?;
     Ok(())
@@ -1153,13 +1523,37 @@ async fn load_secure_session() -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-async fn clear_secure_session() -> Result<(), String> {
+async fn clear_secure_session(state: State<'_, AppState>) -> Result<(), String> {
+    {
+        let mut session_lock = state.verified_session.lock().map_err(|e| e.to_string())?;
+        *session_lock = None;
+    }
     let p = get_app_data_dir().join("session.dat");
     if p.exists() {
         let _ = fs::remove_file(p);
     }
     Ok(())
 }
+
+#[tauri::command]
+async fn revalidate_native_session(
+    server_url: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<NativeVerifiedStaffSession, String> {
+    let p = get_app_data_dir().join("session.dat");
+    if !p.exists() {
+        let mut session_lock = state.verified_session.lock().map_err(|e| e.to_string())?;
+        *session_lock = None;
+        return Err("NO_SAVED_SESSION: No saved session file found.".to_string());
+    }
+    let content = fs::read_to_string(&p).map_err(|e| e.to_string())?;
+    save_secure_session(content, server_url, state.clone()).await?;
+    let session_lock = state.verified_session.lock().map_err(|e| e.to_string())?;
+    session_lock
+        .clone()
+        .ok_or_else(|| "DESKTOP_AUTH_FAILED: Session could not be verified.".to_string())
+}
+
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct ServerConnectivityResult {
@@ -1594,7 +1988,8 @@ fn classify_resource_type(ext: &str) -> &'static str {
 }
 
 #[tauri::command]
-async fn pick_course_folder() -> Result<Option<String>, String> {
+async fn pick_course_folder(state: State<'_, AppState>) -> Result<Option<String>, String> {
+    check_command_auth(&state).await?;
     #[cfg(target_os = "windows")]
     {
         tokio::task::spawn_blocking(|| {
@@ -1622,7 +2017,12 @@ async fn pick_course_folder() -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-async fn save_file_picker(default_name: String, filter: String) -> Result<Option<String>, String> {
+async fn save_file_picker(
+    state: State<'_, AppState>,
+    default_name: String,
+    filter: String,
+) -> Result<Option<String>, String> {
+    check_command_auth(&state).await?;
     #[cfg(target_os = "windows")]
     {
         tokio::task::spawn_blocking(move || {
@@ -1655,7 +2055,11 @@ async fn save_file_picker(default_name: String, filter: String) -> Result<Option
 }
 
 #[tauri::command]
-async fn open_in_file_explorer(target_path: String) -> Result<bool, String> {
+async fn open_in_file_explorer(
+    state: State<'_, AppState>,
+    target_path: String,
+) -> Result<bool, String> {
+    check_command_auth(&state).await?;
     #[cfg(target_os = "windows")]
     {
         tokio::task::spawn_blocking(move || {
@@ -1776,8 +2180,7 @@ fn collect_files_recursive(
     }
 }
 
-#[tauri::command]
-async fn scan_course_directory(dir_path: String) -> Result<ScannedCoursePackage, String> {
+async fn scan_course_directory_impl(dir_path: String) -> Result<ScannedCoursePackage, String> {
     tokio::task::spawn_blocking(move || {
         let root = Path::new(&dir_path);
         if !root.exists() {
@@ -2148,10 +2551,20 @@ async fn scan_course_directory(dir_path: String) -> Result<ScannedCoursePackage,
     .map_err(|e| format!("Directory scan task error: {}", e))?
 }
 
+#[tauri::command]
+async fn scan_course_directory(
+    state: State<'_, AppState>,
+    dir_path: String,
+) -> Result<ScannedCoursePackage, String> {
+    check_command_auth(&state).await?;
+    scan_course_directory_impl(dir_path).await
+}
+
 pub fn run() {
     let app_state = AppState {
         sidecar_child: Mutex::new(None),
         active_job_id: Mutex::new(None),
+        verified_session: Mutex::new(None),
     };
 
     tauri::Builder::default()
@@ -2174,7 +2587,9 @@ pub fn run() {
             save_secure_session,
             load_secure_session,
             clear_secure_session,
+            revalidate_native_session,
             check_server_connectivity,
+
             native_http_request,
             open_external_url,
             pick_course_folder,
@@ -2270,7 +2685,7 @@ mod tests {
         let _ = root_note.write_all(b"Course overview note");
 
         // Execute scan
-        let result = scan_course_directory(temp_dir.to_string_lossy().to_string()).await;
+        let result = scan_course_directory_impl(temp_dir.to_string_lossy().to_string()).await;
         assert!(result.is_ok(), "Scan should succeed");
         let pkg = result.unwrap();
 

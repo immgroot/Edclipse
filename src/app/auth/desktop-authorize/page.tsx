@@ -40,6 +40,25 @@ export default async function DesktopAuthorizePage({ searchParams }: PageProps) 
     redirect(`/login?returnUrl=${returnUrl}`);
   }
 
+  // Enforce MFA Assurance: If account has MFA configured or is under mandatory enforcement,
+  // ensure the browser session has completed Two-Factor Authentication
+  const { getSession } = await import("@/lib/auth-server");
+  const { getUserMfaPolicy } = await import("@/lib/mfa-policy");
+  const session = await getSession();
+  const policy = getUserMfaPolicy(user);
+
+  if (policy.status === "ENFORCED" || (policy.mfaConfigured && !session?.mfaVerified)) {
+    const sp = new URLSearchParams();
+    if (params.code_challenge) sp.set("code_challenge", params.code_challenge);
+    if (params.state) sp.set("state", params.state);
+    if (params.redirect_uri) sp.set("redirect_uri", params.redirect_uri);
+    if (params.client_device_id) sp.set("client_device_id", params.client_device_id);
+    if (params.device_label) sp.set("device_label", params.device_label);
+    const qs = sp.toString();
+    const returnUrl = encodeURIComponent(`/auth/desktop-authorize${qs ? `?${qs}` : ""}`);
+    redirect(`/login?returnUrl=${returnUrl}`);
+  }
+
   // Validate required PKCE parameters
   if (!params.code_challenge || !params.redirect_uri || !params.state) {
     return (

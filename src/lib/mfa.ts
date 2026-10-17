@@ -132,3 +132,45 @@ export function verifyTotpToken(secret: string, token: string): boolean {
 
   return false;
 }
+
+export interface TotpVerificationResult {
+  valid: boolean;
+  counter?: bigint;
+  error?: "INVALID_TOKEN" | "REPLAYED_COUNTER";
+}
+
+/**
+ * Verifies TOTP token with ±1 window and enforces counter monotonic advancement
+ * to prevent replay attacks within the 30-second time window.
+ */
+export function verifyTotpWithReplayCheck(
+  secret: string,
+  token: string,
+  lastUsedCounter?: bigint | number | null
+): TotpVerificationResult {
+  if (!secret || !token) return { valid: false, error: "INVALID_TOKEN" };
+  const cleanToken = token.trim().replace(/\s+/g, "");
+  if (cleanToken.length !== 6 || !/^\d{6}$/.test(cleanToken)) {
+    return { valid: false, error: "INVALID_TOKEN" };
+  }
+
+  const currentCounter = Math.floor(Date.now() / 1000 / 30);
+  const lastCounterBigInt =
+    lastUsedCounter !== undefined && lastUsedCounter !== null
+      ? BigInt(lastUsedCounter)
+      : null;
+
+  for (let delta = -1; delta <= 1; delta++) {
+    const stepCounter = BigInt(currentCounter + delta);
+    const expected = computeTotp(secret, Number(stepCounter));
+    if (crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(cleanToken))) {
+      if (lastCounterBigInt !== null && stepCounter <= lastCounterBigInt) {
+        return { valid: false, error: "REPLAYED_COUNTER" };
+      }
+      return { valid: true, counter: stepCounter };
+    }
+  }
+
+  return { valid: false, error: "INVALID_TOKEN" };
+}
+

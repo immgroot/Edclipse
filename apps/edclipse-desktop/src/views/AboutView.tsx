@@ -3,6 +3,7 @@ import { Sparkles, Code2, CheckCircle2 } from "lucide-react";
 import { HardwareInfo } from "../types";
 import { Card, CardHeader } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
+import { APP_VERSION, BUILD_ID, PLATFORM_TARGET } from "../version";
 
 interface AboutViewProps {
   hardware: HardwareInfo | null;
@@ -25,7 +26,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ hardware }) => {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <h1 className="text-xl font-bold text-content-primary">About Edclipse Desktop</h1>
-            <Badge variant="brand">v1.2.1</Badge>
+            <Badge variant="brand">v{APP_VERSION}</Badge>
           </div>
           <p className="text-xs text-content-secondary">
             Companion Windows Control Center & Local AI Subtitle Studio for the Edclipse 7.0 Learning Platform.
@@ -42,7 +43,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ hardware }) => {
           <div>
             <h2 className="text-base font-bold text-content-primary">Edclipse Desktop Control Center</h2>
             <p className="text-xs text-content-muted font-mono">
-              Build: 2026.10.16-v1.2.1 • Windows 10/11 x64
+              Build: {BUILD_ID} • {PLATFORM_TARGET}
             </p>
           </div>
         </div>

@@ -40,6 +40,22 @@ export async function POST(req: Request) {
       );
     }
 
+    // Enforce MFA Assurance: Staff connecting desktop must have verified Two-Factor Authentication
+    const { getSession } = await import("@/lib/auth-server");
+    const { getUserMfaPolicy } = await import("@/lib/mfa-policy");
+    const session = await getSession();
+    const policy = getUserMfaPolicy(user);
+
+    if (policy.status === "ENFORCED" || (policy.mfaConfigured && !session?.mfaVerified)) {
+      return NextResponse.json(
+        {
+          error: "MFA_REQUIRED",
+          message: "Two-Factor Authentication verification is required before connecting the Desktop Control Center.",
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     const { code_challenge, state, redirect_uri, client_device_id, device_label } = body;
 
