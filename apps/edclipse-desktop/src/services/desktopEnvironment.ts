@@ -92,7 +92,12 @@ export function getCurrentEnvironment(): DesktopEnvironment {
     }
   }
 
-  // 5. Default: Development (safe default to prevent accidental production mutations)
+  // 5. Packaged Desktop Production Build: Default to production backend
+  if (metaEnv?.PROD && !metaEnv?.DEV) {
+    return "production";
+  }
+
+  // 6. Default: Development (safe default for local dev server)
   return "development";
 }
 
