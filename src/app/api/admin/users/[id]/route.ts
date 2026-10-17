@@ -511,6 +511,19 @@ export async function PATCH(
       where: { userId: id, revokedAt: null },
       data: { revokedAt: new Date(), revokeReason: "ADMIN_FORCE_LOGOUT" },
     });
+    try {
+      if ((prisma as any).desktopDevice?.updateMany) {
+        await (prisma as any).desktopDevice.updateMany({
+          where: { userId: id, status: "ACTIVE" },
+          data: {
+            status: "REVOKED",
+            refreshTokenHash: null,
+            revokedAt: new Date(),
+            revokedReason: "ADMIN_FORCE_LOGOUT",
+          },
+        });
+      }
+    } catch {}
     actionsTaken.push("FORCE_LOGOUT");
 
     await prisma.accountAction.create({

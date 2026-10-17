@@ -29,6 +29,7 @@ import {
   getServerUrl,
 } from "../services/desktopEnvironment";
 import { clearVideoCache } from "../services/desktopVideo";
+import { refreshDesktopSession } from "../services/desktopAuth";
 import { Card, CardHeader } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { Select } from "../components/ui/Select";
@@ -47,7 +48,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   onUpdateSettings,
   session,
-  onSessionUpdate: _onSessionUpdate,
+  onSessionUpdate,
 }) => {
   const currentEnv = settings.environment || getCurrentEnvironment();
   const [formData, setFormData] = useState<AppSettings>({
@@ -66,7 +67,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsPinging(true);
     const target = env || formData.environment || getCurrentEnvironment();
     const url = target === "production" ? "https://edclipse.com" : "http://localhost:3000";
-    const res = await checkServerConnectivity(url, 4000, session?.accessToken);
+    let res = await checkServerConnectivity(url, 4000, session?.accessToken);
+
+    // If authentication is required and an active refresh token is available,
+    // automatically attempt a refresh and re-probe with the refreshed access token
+    if (res.state === "AUTHENTICATION_REQUIRED" && session?.refreshToken && !session?.isSimulated) {
+      try {
+        const refreshed = await refreshDesktopSession(session, url);
+        onSessionUpdate?.(refreshed, "AUTHENTICATED");
+        res = await checkServerConnectivity(url, 4000, refreshed.accessToken);
+      } catch {
+        onSessionUpdate?.(session, "SESSION_EXPIRED");
+      }
+    }
+
     setServerStatus(res);
     setIsPinging(false);
   };

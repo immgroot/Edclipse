@@ -4,6 +4,39 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.2.2] — 2026-10-17
+### Edclipse Platform & Desktop Control Center v1.2.2 Authentication & Session Stabilization
+
+#### Added
+- **Multi-Session Concurrency for Platform Staff (`src/lib/session.ts`)**:
+  - Implemented 5-session rolling window FIFO concurrency for platform staff (`FOUNDER`, `ADMINISTRATOR`, etc.).
+  - Prunes oldest session on 6th concurrent login, preventing session eviction loops across multiple workstations.
+  - Strictly preserves single-session enforcement (`SINGLE_DEVICE`) for students.
+- **Single-Flight Refresh Mutex (`apps/edclipse-desktop/src/services/desktopAuth.ts`)**:
+  - Implemented `activeRefreshPromise` single-flight mutex preventing concurrent refresh token rotation collisions.
+  - Collapses concurrent 401s across background threads into a single HTTP rotation request.
+- **Proactive Session Watchdog (`apps/edclipse-desktop/src/App.tsx`)**:
+  - Implemented 45-second lifecycle timer refreshing near-expiry access tokens ($< 2$ minutes) while app is active.
+- **Truth-in-UI Header Evaluation (`apps/edclipse-desktop/src/components/TitleBar.tsx`)**:
+  - Added real-time token expiration evaluation with amber "Session Expired" badge and click-to-reconnect handler.
+- **Dedicated Connectivity Probe Target (`apps/edclipse-desktop/src-tauri/src/lib.rs`, `apps/edclipse-desktop/src/views/SettingsView.tsx`)**:
+  - Pinned Tauri ping probe to lightweight `/api/desktop/me`.
+  - Added automatic token refresh and retry on `AUTHENTICATION_REQUIRED` in Settings view.
+
+#### Changed
+- **Server-Authoritative Desktop Consent (`src/app/auth/desktop-authorize/page.tsx`)**:
+  - Replaced client-side JWT extraction with `requireActiveUser()`.
+  - Added automatic dead session cookie purge (`cookieStore.delete(SESSION_COOKIE_NAME)`) before login redirect to eliminate circular redirect loops.
+- **Session Version Decoupling for Staff (`src/app/api/auth/login/route.ts`)**:
+  - Decoupled routine staff website logins from `sessionVersion` increments, enabling concurrent website and desktop sessions.
+  - Retained strict `sessionVersion` incrementing for students and global security revocations.
+- **Open-Redirect Hardening (`src/app/login/page.tsx`, `src/middleware.ts`)**:
+  - Added `!returnUrl.includes("\\")` to prevent WHATWG URL parser backslash protocol-relative open-redirect bypasses.
+- **SessionMonitor Route Exemption (`src/components/SessionMonitor.tsx`)**:
+  - Added `/auth/desktop-authorize` to `PUBLIC_ROUTES` to eliminate modal popup overlay during OAuth authorization.
+
+---
+
 ## [1.2.1] — 2026-10-17
 ### Edclipse Desktop Control Center v1.2.1 Forensic Fixes & Backend Optimization
 

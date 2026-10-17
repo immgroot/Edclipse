@@ -100,7 +100,8 @@ function LoginContent() {
         returnUrlParam &&
         returnUrlParam.startsWith("/") &&
         !returnUrlParam.startsWith("//") &&
-        !returnUrlParam.includes("://");
+        !returnUrlParam.includes("://") &&
+        !returnUrlParam.includes("\\");
 
       const destination = isSafeReturnUrl ? returnUrlParam : (data.redirectTo || "/");
       router.push(destination);

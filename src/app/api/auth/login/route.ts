@@ -206,7 +206,11 @@ export async function POST(req: Request) {
       const userUpdateData: any = {
         lastLoginAt: new Date(),
       };
-      if (user.devicePolicy !== "TWO_DEVICES") {
+      const isStaff = isPlatformStaffRole(user.role);
+      // Preserve SINGLE_DEVICE policy enforcement for students.
+      // For platform staff, routine web logins do not increment global sessionVersion,
+      // allowing authorized staff workstations and browsers to operate concurrently.
+      if (!isStaff && user.devicePolicy !== "TWO_DEVICES") {
         userUpdateData.sessionVersion = { increment: 1 };
       }
 
@@ -240,7 +244,6 @@ export async function POST(req: Request) {
         sessionToken: serverSession.sessionToken,
       });
 
-      const isStaff = isPlatformStaffRole(updatedUser.role);
       const redirectTo = isStaff ? "/admin" : "/";
 
       const response = NextResponse.json({

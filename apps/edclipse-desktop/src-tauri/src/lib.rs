@@ -1281,8 +1281,8 @@ async fn check_server_connectivity(
         });
     }
 
-    // 2. Probe desktop API gateway
-    let desktop_endpoint = format!("{}/api/desktop/videos/library", trimmed);
+    // 2. Probe desktop API gateway using lightweight server-authoritative session endpoint
+    let desktop_endpoint = format!("{}/api/desktop/me", trimmed);
     let mut desk_req = client.get(&desktop_endpoint);
     if let Some(ref token) = access_token {
         if !token.is_empty() {

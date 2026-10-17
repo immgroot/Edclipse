@@ -48,9 +48,17 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onOpenAuth,
 }) => {
   const isGpu = hardware?.gpu_detected && hardware?.gpu_verified;
-  const isAuthenticated = Boolean(session?.accessToken);
-  const isSimulated = Boolean(session?.isSimulated);
   const [envConfig, setEnvConfig] = React.useState(getEnvironmentConfig());
+  const [currentTime, setCurrentTime] = React.useState(Date.now());
+
+  React.useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const isExpired = Boolean(session?.expiresAt && currentTime > session.expiresAt);
+  const isAuthenticated = Boolean(session?.accessToken && !isExpired);
+  const isSimulated = Boolean(session?.isSimulated);
 
   React.useEffect(() => {
     const handleEnvChange = () => {
@@ -147,6 +155,15 @@ export const TitleBar: React.FC<TitleBarProps> = ({
               <span>Staff Connected</span>
             </div>
           )
+        ) : session?.accessToken && isExpired ? (
+          <div
+            onClick={onOpenAuth}
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-[10px] font-mono font-semibold cursor-pointer hover:bg-amber-500/20 transition-colors"
+            title="Staff Session Expired — Click to reconnect"
+          >
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span>Session Expired</span>
+          </div>
         ) : (
           <div
             onClick={onOpenAuth}

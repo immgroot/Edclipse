@@ -105,7 +105,7 @@ export async function middleware(req: NextRequest) {
         return NextResponse.redirect(new URL("/account-status", req.url));
       }
       const returnUrl = req.nextUrl.searchParams.get("returnUrl") || req.nextUrl.searchParams.get("from");
-      if (returnUrl && returnUrl.startsWith("/") && !returnUrl.startsWith("//") && !returnUrl.includes("://")) {
+      if (returnUrl && returnUrl.startsWith("/") && !returnUrl.startsWith("//") && !returnUrl.includes("://") && !returnUrl.includes("\\")) {
         return NextResponse.redirect(new URL(returnUrl, req.url));
       }
       if (isStaffRole(session.role)) {

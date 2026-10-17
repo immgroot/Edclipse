@@ -67,6 +67,28 @@ export async function POST(req: Request) {
     await revokeAllTrustedDevices(user.id, "PASSWORD_CHANGED");
     await clearTrustedDeviceCookie();
 
+    // Revoke all active desktop devices and previous browser sessions
+    try {
+      if ((prisma as any).desktopDevice?.updateMany) {
+        await (prisma as any).desktopDevice.updateMany({
+          where: { userId: user.id, status: "ACTIVE" },
+          data: {
+            status: "REVOKED",
+            refreshTokenHash: null,
+            revokedAt: new Date(),
+            revokedReason: "PASSWORD_CHANGED",
+          },
+        });
+      }
+      await prisma.userSession.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: {
+          revokedAt: new Date(),
+          revokeReason: "PASSWORD_CHANGED",
+        },
+      });
+    } catch {}
+
     // Update password, clear mustChangePassword, and increment sessionVersion
     const updated = await prisma.user.update({
       where: { id: user.id },

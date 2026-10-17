@@ -11,6 +11,7 @@ const PUBLIC_ROUTES = [
   "/pending-approval",
   "/verify-email",
   "/account-status",
+  "/auth/desktop-authorize",
 ];
 
 interface SessionEndedData {

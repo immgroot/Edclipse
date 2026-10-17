@@ -171,6 +171,21 @@ export async function POST(req: Request) {
         },
       });
 
+      // Revoke all active desktop devices for this user
+      try {
+        if ((prisma as any).desktopDevice?.updateMany) {
+          await (prisma as any).desktopDevice.updateMany({
+            where: { userId, status: "ACTIVE" },
+            data: {
+              status: "REVOKED",
+              refreshTokenHash: null,
+              revokedAt: new Date(),
+              revokedReason: "ADMIN_FORCE_LOGOUT",
+            },
+          });
+        }
+      } catch {}
+
       // Increment user's sessionVersion to invalidate any active JWT cookies
       await prisma.user.update({
         where: { id: userId },

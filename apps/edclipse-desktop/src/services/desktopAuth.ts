@@ -307,43 +307,59 @@ export async function initiateDesktopAuthorization(
   return session;
 }
 
+// Single-flight refresh mutex: Prevents concurrent refresh-token rotation race conditions
+let activeRefreshPromise: Promise<DesktopSession> | null = null;
+
 /**
  * Refreshes an active session using the stored refresh token.
+ * Protected by a single-flight mutex so concurrent 401s share a single refresh request.
  */
 export async function refreshDesktopSession(
   session: DesktopSession,
   serverUrl: string = getServerUrl()
 ): Promise<DesktopSession> {
-  const clientDeviceId = getOrCreateClientDeviceId();
-  let res: any;
-  try {
-    res = await desktopFetch(`${serverUrl}/api/desktop/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: {
-        refresh_token: session.refreshToken,
-        client_device_id: clientDeviceId,
-      },
-    });
-  } catch {
-    res = null;
+  if (activeRefreshPromise) {
+    return await activeRefreshPromise;
   }
 
-  if (!res || !res.ok) {
-    throw new Error("SESSION_REFRESH_FAILED");
-  }
+  activeRefreshPromise = (async () => {
+    try {
+      const clientDeviceId = getOrCreateClientDeviceId();
+      let res: any;
+      try {
+        res = await desktopFetch(`${serverUrl}/api/desktop/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: {
+            refresh_token: session.refreshToken,
+            client_device_id: clientDeviceId,
+          },
+        });
+      } catch {
+        res = null;
+      }
 
-  const data = res.data;
-  const updatedSession: DesktopSession = {
-    ...session,
-    accessToken: data.access_token,
-    refreshToken: data.refresh_token,
-    capabilities: data.capabilities || session.capabilities,
-    expiresAt: Date.now() + (data.expires_in || 900) * 1000,
-  };
+      if (!res || !res.ok) {
+        throw new Error("SESSION_REFRESH_FAILED");
+      }
 
-  await saveSecureSession(updatedSession);
-  return updatedSession;
+      const data = res.data;
+      const updatedSession: DesktopSession = {
+        ...session,
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token,
+        capabilities: data.capabilities || session.capabilities,
+        expiresAt: Date.now() + (data.expires_in || 900) * 1000,
+      };
+
+      await saveSecureSession(updatedSession);
+      return updatedSession;
+    } finally {
+      activeRefreshPromise = null;
+    }
+  })();
+
+  return await activeRefreshPromise;
 }
 
 /**

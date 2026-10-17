@@ -265,6 +265,31 @@ export const App: React.FC = () => {
     return () => window.removeEventListener("edclipse:environment-changed", handleEnvChanged);
   }, [session]);
 
+  // Proactive Session Lifecycle Watchdog: Automatically refreshes near-expiry access tokens
+  useEffect(() => {
+    if (!session || !session.refreshToken || session.isSimulated) return;
+
+    const checkAndRefresh = async () => {
+      if (!session.expiresAt) return;
+      const timeLeft = session.expiresAt - Date.now();
+      // If less than 2 minutes left (or expired), proactively refresh in background
+      if (timeLeft < 120_000) {
+        try {
+          const refreshed = await refreshDesktopSession(session);
+          setSession(refreshed);
+          setAuthState("AUTHENTICATED");
+        } catch {
+          if (Date.now() > session.expiresAt) {
+            setAuthState("SESSION_EXPIRED");
+          }
+        }
+      }
+    };
+
+    const interval = setInterval(checkAndRefresh, 45_000); // Check every 45s
+    return () => clearInterval(interval);
+  }, [session]);
+
 
   // Initial Data Fetch
   useEffect(() => {

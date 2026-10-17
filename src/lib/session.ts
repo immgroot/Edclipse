@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { prisma } from "@/lib/db";
 import { getTrustedClientIp, resolveGeoLocation, formatCountryName } from "@/lib/geoip";
+import { isPlatformStaffRole } from "@/lib/types";
 
 export interface DeviceMetadata {
   browserFamily: string;
@@ -109,17 +110,20 @@ export async function createServerSession(
 
   const runSessionCreation = async (db: any) => {
     let devicePolicy = "SINGLE_DEVICE";
+    let isStaff = false;
     if (typeof db.$queryRaw === "function") {
-      const lockedUsers: Array<{ id: string; devicePolicy: string | null }> = await db.$queryRaw`
-        SELECT id, "devicePolicy" FROM "User" WHERE id = ${userId} FOR UPDATE
+      const lockedUsers: Array<{ id: string; devicePolicy: string | null; role: string | null }> = await db.$queryRaw`
+        SELECT id, "devicePolicy", role FROM "User" WHERE id = ${userId} FOR UPDATE
       `;
       devicePolicy = lockedUsers[0]?.devicePolicy || "SINGLE_DEVICE";
+      isStaff = isPlatformStaffRole(lockedUsers[0]?.role || "");
     } else {
       const user = await db.user.findUnique({
         where: { id: userId },
-        select: { id: true, devicePolicy: true },
+        select: { id: true, devicePolicy: true, role: true },
       });
       devicePolicy = user?.devicePolicy || "SINGLE_DEVICE";
+      isStaff = isPlatformStaffRole(user?.role || "");
     }
 
     // Query currently active sessions (unrevoked and unexpired)
@@ -132,8 +136,21 @@ export async function createServerSession(
       orderBy: { createdAt: "asc" },
     });
 
-    if (devicePolicy === "SINGLE_DEVICE") {
-      // Revoke all existing sessions immediately
+    if (isStaff) {
+      // Platform Staff / Founder: Support up to 5 concurrent workstation & browser sessions.
+      // Revoke only the oldest session if the 5-session concurrency threshold is exceeded.
+      if (activeSessions.length >= 5) {
+        const oldestSession = activeSessions[0];
+        await db.userSession.update({
+          where: { id: oldestSession.id },
+          data: {
+            revokedAt: now,
+            revokeReason: "REPLACED_BY_NEW_LOGIN",
+          },
+        });
+      }
+    } else if (devicePolicy === "SINGLE_DEVICE") {
+      // Students (Strict SINGLE_DEVICE policy): Revoke all previous active sessions immediately
       if (activeSessions.length > 0) {
         await db.userSession.updateMany({
           where: {
@@ -147,7 +164,7 @@ export async function createServerSession(
         });
       }
     } else if (devicePolicy === "TWO_DEVICES") {
-      // If user already has 2 or more active sessions, revoke the oldest active session
+      // Students with TWO_DEVICES policy: If user already has 2 or more active sessions, revoke the oldest
       if (activeSessions.length >= 2) {
         const oldestSession = activeSessions[0];
         await db.userSession.update({

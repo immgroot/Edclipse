@@ -1,7 +1,7 @@
 import React from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { requireActiveUser, SESSION_COOKIE_NAME } from "@/lib/auth-server";
 import { checkStaffEligibility } from "@/lib/desktop-auth";
 import { DesktopAuthorizeClient } from "./DesktopAuthorizeClient";
 import { ShieldAlert } from "lucide-react";
@@ -18,10 +18,17 @@ interface PageProps {
 
 export default async function DesktopAuthorizePage({ searchParams }: PageProps) {
   const params = await searchParams;
-  const session = await getSession();
+  const { user, error } = await requireActiveUser();
 
-  // If unauthenticated, redirect to login with returnUrl
-  if (!session || !session.userId) {
+  // If unauthenticated, expired, or revoked, cleanly flush dead cookie and redirect to login with validated returnUrl
+  if (error || !user) {
+    try {
+      const cookieStore = await cookies();
+      cookieStore.delete(SESSION_COOKIE_NAME);
+    } catch {
+      // Ignore in non-cookie context
+    }
+
     const sp = new URLSearchParams();
     if (params.code_challenge) sp.set("code_challenge", params.code_challenge);
     if (params.state) sp.set("state", params.state);
@@ -61,7 +68,7 @@ export default async function DesktopAuthorizePage({ searchParams }: PageProps) 
   }
 
   // Check staff eligibility server-side
-  const eligibility = await checkStaffEligibility(session.userId);
+  const eligibility = await checkStaffEligibility(user.id);
 
   if (!eligibility.eligible || !eligibility.user) {
     return (
@@ -78,8 +85,8 @@ export default async function DesktopAuthorizePage({ searchParams }: PageProps) 
           </div>
           <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-left text-xs font-mono space-y-1">
             <div className="text-zinc-500">Authenticated Account:</div>
-            <div className="text-zinc-200 font-semibold">{session.email || session.userId}</div>
-            <div className="text-amber-400">Role: {session.role} (Ineligible for Desktop Staff Console)</div>
+            <div className="text-zinc-200 font-semibold">{user.email || user.id}</div>
+            <div className="text-amber-400">Role: {user.role} (Ineligible for Desktop Staff Console)</div>
           </div>
           <div className="pt-2">
             <a
