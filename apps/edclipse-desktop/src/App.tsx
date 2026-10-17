@@ -1,21 +1,23 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense, lazy } from "react";
 import { Sidebar } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
 import { OverviewView } from "./views/OverviewView";
-import { ActivityView } from "./views/ActivityView";
-import { SubtitleStudioView } from "./views/SubtitleStudioView";
-import { SubtitleQueueView } from "./views/SubtitleQueueView";
-import { ModelManagerView } from "./views/ModelManagerView";
-import { LocalHistoryView } from "./views/LocalHistoryView";
-import { HardwareStatusView } from "./views/HardwareStatusView";
-import { SettingsView } from "./views/SettingsView";
-import { RoadmapView } from "./views/RoadmapView";
-import { AboutView } from "./views/AboutView";
-import { StaffAuthView } from "./views/StaffAuthView";
-import { VideoLibraryView } from "./views/VideoLibraryView";
-import { CourseWorkspaceView } from "./views/CourseWorkspaceView";
-import { SmartCourseImporterView } from "./views/SmartCourseImporterView";
-import { CurriculumEditorView } from "./views/CurriculumEditorView";
+
+// Safe route-level lazy loading for heavy views
+const ActivityView = lazy(() => import("./views/ActivityView").then(m => ({ default: m.ActivityView })));
+const SubtitleStudioView = lazy(() => import("./views/SubtitleStudioView").then(m => ({ default: m.SubtitleStudioView })));
+const SubtitleQueueView = lazy(() => import("./views/SubtitleQueueView").then(m => ({ default: m.SubtitleQueueView })));
+const ModelManagerView = lazy(() => import("./views/ModelManagerView").then(m => ({ default: m.ModelManagerView })));
+const LocalHistoryView = lazy(() => import("./views/LocalHistoryView").then(m => ({ default: m.LocalHistoryView })));
+const HardwareStatusView = lazy(() => import("./views/HardwareStatusView").then(m => ({ default: m.HardwareStatusView })));
+const SettingsView = lazy(() => import("./views/SettingsView").then(m => ({ default: m.SettingsView })));
+const RoadmapView = lazy(() => import("./views/RoadmapView").then(m => ({ default: m.RoadmapView })));
+const AboutView = lazy(() => import("./views/AboutView").then(m => ({ default: m.AboutView })));
+const StaffAuthView = lazy(() => import("./views/StaffAuthView").then(m => ({ default: m.StaffAuthView })));
+const VideoLibraryView = lazy(() => import("./views/VideoLibraryView").then(m => ({ default: m.VideoLibraryView })));
+const CourseWorkspaceView = lazy(() => import("./views/CourseWorkspaceView").then(m => ({ default: m.CourseWorkspaceView })));
+const SmartCourseImporterView = lazy(() => import("./views/SmartCourseImporterView").then(m => ({ default: m.SmartCourseImporterView })));
+const CurriculumEditorView = lazy(() => import("./views/CurriculumEditorView").then(m => ({ default: m.CurriculumEditorView })));
 import { PlaceholderView } from "./components/ui/PlaceholderView";
 import { Modal } from "./components/ui/Modal";
 import { SearchInput } from "./components/ui/SearchInput";
@@ -54,6 +56,13 @@ import { abortAllDesktopRequests } from "./services/desktopHttp";
 import { LockedWelcomeScreen } from "./components/auth/LockedWelcomeScreen";
 import { clearVideoCache } from "./services/desktopVideo";
 import { ArrowRight, Subtitles, ShieldCheck, Activity, Cpu, Settings, Video, FolderTree, ListOrdered } from "lucide-react";
+
+const ViewLoadingFallback: React.FC = () => (
+  <div className="flex-1 flex flex-col items-center justify-center p-12 space-y-3 min-h-[300px]">
+    <div className="w-8 h-8 rounded-full border-2 border-brand/30 border-t-brand animate-spin" />
+    <span className="text-xs font-medium text-content-tertiary">Loading module...</span>
+  </div>
+);
 
 export const DEFAULT_MODELS: WhisperModelItem[] = [
   {
@@ -520,7 +529,8 @@ export const App: React.FC = () => {
 
         {/* Scrollable View Container */}
         <main className="flex-1 overflow-y-auto p-6 bg-app">
-          {activeView === "overview" && (
+          <Suspense fallback={<ViewLoadingFallback />}>
+            {activeView === "overview" && (
             <OverviewView
               onNavigate={handleSelectView}
               hardware={hardware}
@@ -731,6 +741,7 @@ export const App: React.FC = () => {
               onNavigateHome={() => handleSelectView("overview")}
             />
           )}
+          </Suspense>
         </main>
       </div>
 
