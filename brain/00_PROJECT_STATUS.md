@@ -1,0 +1,105 @@
+# Authoritative Master Project Status — EDCLIPSE
+
+**Last Updated:** October 17, 2026  
+**Auditor:** Antigravity AI Engineering Pair  
+**Baseline Git Branch:** `feat/edclipse-desktop-d3-4-hotfix-d3-5-importer`  
+**Production Commit SHA:** `962cdc7` / `9749deb`  
+**Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
+**Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
+
+---
+
+## 1. Subsystem Implementation & Deployment Lifecycle States
+
+This document establishes the authoritative status for every platform component across the 5 lifecycle gates:
+- **Local Implementation**: Written and exists in the local source code.
+- **Tested**: Verified by automated test suites or live hardware execution.
+- **Committed**: Recorded in the Git commit tree on the active branch.
+- **Merged**: Merged into the primary `main` branch.
+- **Deployed**: Active and serving traffic on production VPS `169.58.74.10`.
+
+| Subsystem Component | Local Impl | Tested | Committed | Merged to `main` | Deployed Prod | Operational Status & Notes |
+|---|:---:|:---:|:---:|:---:|:---:|---|
+| **Next.js Full-Stack Web App** | ✅ | ✅ | ✅ | ⚠️ | ✅ | Commit `962cdc7` live on Contabo VPS (`edclipse_web`). Ahead of `main` by 12 commits. |
+| **Dual-Method MFA (TOTP + Email)** | ✅ | ✅ | ✅ | ⚠️ | ✅ | 110/110 tests pass; TOTP QR scannable; Email OTP explicit dispatch; Step-Up active. |
+| **Session Concurrency Limits** | ✅ | ✅ | ✅ | ⚠️ | ✅ | Staff capped at 5 sessions; students 1 or 2 sessions; FIFO eviction active. |
+| **Sign Out Everywhere** | ✅ | ✅ | ✅ | ⚠️ | ✅ | Revokes all web sessions and all desktop devices; preserves current session. |
+| **Desktop OAuth 2.0 PKCE** | ✅ | ✅ | ✅ | ⚠️ | ✅ | System browser loopback on `127.0.0.1` / `localhost`; MFA assurance verified. |
+| **Desktop Remote Revocation** | ✅ | ✅ | ✅ | ⚠️ | ✅ | 60-second watchdog; fails closed immediately on revoked device (`401 DEVICE_REVOKED`). |
+| **Desktop Native Rust Core (v1.2.3)** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | 30 native commands in `lib.rs`; `cargo test` 4/4 pass; client runs locally on Windows. |
+| **Local Faster-Whisper Sidecar** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | RTX 5080 (16GB VRAM) CUDA verified; AMD Ryzen 9 9950X3D fallback; zero cloud fees. |
+| **Smart Course Importer** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Recursive directory scan, natural numeric sorting, DOS 8.3 matching, Bunny deduplication. |
+| **Subtitle Studio & Batch Queue** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Interactive cue editor, WebVTT/SRT generation, multi-file batch transcription queue. |
+| **Payments 5.0 Core & State Machine** | ✅ | ✅ | ✅ | ✅ | ✅ | Canonical order states, row locks (`SELECT FOR UPDATE`), multi-currency PKR/INR/USD. |
+| **Bank Wire Transfer Adapter** | ✅ | ✅ | ✅ | ✅ | ✅ | Platform bank accounts, wire transfer submission, administrative approval/rejection. |
+| **Safepay & NOWPayments Webhooks** | ✅ | ✅ | ✅ | ✅ | ✅ | HMAC signature checks, idempotent fulfillment, non-negative wallet balance constraint. |
+| **Support Desk & SLA Governance** | ✅ | ✅ | ✅ | ✅ | ✅ | Max 1 active unresolved ticket per student, row-level locks, SLA policy, saved views. |
+| **RBAC 4.0 Governance** | ✅ | ✅ | ✅ | ✅ | ✅ | Capability registry (4,221 lines), break-glass, temporary grants, sensitive approvals. |
+| **Storefront & Dynamic Homepage** | ✅ | ✅ | ✅ | ✅ | ✅ | Dynamic row builder, audience targeting engine, private LMS redirection for guests. |
+| **Bunny Stream Video CDN** | ✅ | ✅ | ✅ | ✅ | ✅ | Library 763761; SHA-256 presigned direct TUS uploads; dynamic anti-piracy watermarks. |
+| **PostgreSQL 16 Relational Schema** | ✅ | ✅ | ✅ | ⚠️ | ✅ | 78 models active in database; live verified backup preserved (`457 KB, 634 TOC items`). |
+| **Prisma Migration History** | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | Migrations 1–13 recorded; 14th Stage 3A DDL migration requires `prisma migrate resolve`. |
+| **Desktop Standalone Installer** | ❌ | ❌ | ❌ | ❌ | ❌ | Currently runs via developer build (`npm run tauri`); NSIS/MSI pipeline planned for Phase 4. |
+
+---
+
+## 2. Environment Verification Snapshot
+
+### Production Infrastructure (Contabo VPS `169.58.74.10`)
+- **Containers**:
+  - `edclipse_web` (Next.js 15.1.7 standalone container, healthy, uptime verified).
+  - `edclipse_postgres` (PostgreSQL 16-alpine, healthy, volume mounted on NVMe).
+  - `edclipse_caddy` (Caddy 2.8-alpine reverse proxy, healthy, automated TLS on port 443).
+- **Available Disk Space**: 18 GB available on root partition `/`.
+- **Live Database Backup**: `/home/edclipse/edclipse-backups/edclipse_prod_pre_master_hotfix_v2_20261017_175046.dump` (457 KB, 634 TOC items, integrity verified).
+- **Rollback Image**: `edclipse-web:rollback-pre-master-hotfix-v2-c14b3fc` (ID `2ecfbbf73bd1`).
+
+### Desktop Workstation Environment (Windows 11 x64)
+- **Primary GPU**: NVIDIA GeForce RTX 5080 (16,303 MB total VRAM, 14,738 MB free VRAM).
+- **Driver & Compute**: NVIDIA 617.42, cuBLAS 12, cuDNN 9, PyAV container decoding.
+- **CPU Fallback**: AMD Ryzen 9 9950X3D (32 logical cores, AVX2 / AVX-512).
+- **CTranslate2 Version**: 4.8.3 in `apps/edclipse-desktop/sidecar/venv`.
+- **Desktop Build Status**: `tsc && vite build` passing (1.94s, 0 errors, 0 warnings); bundle code-split into 126 kB initial entry + lazy views; `vitest run` passing (35/35 tests); `cargo test` passing (4/4).
+
+---
+
+## 3. Phase 1A Stabilization Status (Completed October 17, 2026)
+
+1. **Desktop Automated Test Suite**: COMPLETED. Configured Vitest + React Testing Library in `apps/edclipse-desktop`; 35/35 automated unit tests pass across 6 test files (`auth.test.ts`, `session.test.ts`, `http.test.ts`, `importer.test.ts`, `navigation.test.tsx`, `loading-error.test.tsx`).
+2. **Desktop Bundle Code-Splitting**: COMPLETED. Refactored `App.tsx` and `vite.config.ts` using `React.lazy()` with `<Suspense>` fallbacks; eliminated Vite >500 kB chunk warning; reduced initial entry bundle from 787.45 kB to 126.02 kB (84% reduction).
+3. **Rust Native Tests**: COMPLETED. `cargo test` passing 4/4 tests in `src-tauri`.
+4. **Git Synchronization Audit**: COMPLETED (Read-only). Evaluated 12-commit divergence (`ca8c7ac..962cdc7`); fast-forward merge plan prepared.
+5. **Prisma Migration History Audit**: COMPLETED (Read-only). Analyzed migration `20261017_phase3a_mfa_schema`; safe resolution command prepared.
+6. **Feature Claim Verification**: COMPLETED (Read-only). Verified bulk publish API, native vs web admin coverage gaps, standby asset handling, and standalone installer prerequisites.
+7. **Roadmap Correction**: COMPLETED. Established Desktop Control Center full native Admin Panel parity requirement (interim SSO) and removed speculative multi-tenancy.
+
+## 4. Phase 1B Release Preparation & Migration Safety Gate Status (Completed October 17, 2026)
+
+1. **Working Tree & Secret Audit**: COMPLETED. Inspected all 11 modified and 9 untracked files; verified zero private keys, passwords, or production secrets in diff. Identified `tsconfig.tsbuildinfo` as legacy tracked build cache to be untracked in next clean commit.
+2. **Git Synchronization Verification**: COMPLETED (Read-only). Confirmed `origin/main` (`ca8c7ac`) is a direct ancestor of `HEAD` (`962cdc7`); zero divergent commits on `main`; clean fast-forward merge (`git merge --ff-only`) guaranteed conflict-free.
+3. **Prisma Migration Safety Audit**: COMPLETED (Read-only). Audited `20261017_phase3a_mfa_schema`; verified that all tables, columns, indexes, constraints, and default values are already active in production PostgreSQL; verified that `migrate resolve --applied` is 100% non-destructive and safe.
+4. **Release Versioning Reconciliation**: COMPLETED. Formulated unified versioning proposal: tag production commit `962cdc7` as `v1.3.1-production`, tag Phase 1A/1B merge as `v1.3.2`, update root `package.json` to `edclipse-platform@1.3.1`, and bump Desktop Control Center from `1.2.3` to `1.3.2`.
+5. **Phase 1A Delivery Re-Verification**: COMPLETED. 35 Desktop Vitest tests (100%), 4 Rust native tests (100%), 110 root security regression tests (100%), and optimized build with 126 kB entry chunk re-verified.
+
+## 5. Operations Staged for Founder Authorization (Zero Mutations Executed)
+
+1. **Commit Phase 1A & 1B Artifacts on Feature Branch**:
+   ```bash
+   git rm --cached tsconfig.tsbuildinfo
+   git add apps/edclipse-desktop/ CHANGELOG.md README.md brain/ .gitignore
+   git commit -m "feat(desktop): Phase 1A stabilization - Vitest suite, bundle code-splitting & Phase 1B release gate"
+   ```
+2. **Fast-Forward Merge to `main`**:
+   ```bash
+   git checkout main
+   git merge --ff-only feat/edclipse-desktop-d3-4-hotfix-d3-5-importer
+   git tag -a v1.3.1-production -m "Production Release 1.3.1: Master Hotfix v2"
+   git tag -a v1.3.2 -m "Release 1.3.2: Phase 1A Stabilization & Phase 1B Foundation"
+   # git push origin main --tags (Awaiting explicit Founder instruction)
+   ```
+3. **Reconcile Migration Tracking in Production Container**:
+   ```bash
+   docker compose exec web npx prisma migrate resolve --applied "20261017_phase3a_mfa_schema"
+   docker compose exec web npx prisma migrate status
+   ```
+

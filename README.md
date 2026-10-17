@@ -229,11 +229,17 @@ flowchart TD
 
 ## 📚 Key Architectural Documentation
 
-- **Production Deployment & Rollback Runbook**: [`docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`](docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md)
-- **Payments 5.3.2 ADR**: [`docs/ADR_PAYMENTS_5_3_2_CROSS_CURRENCY_SETTLEMENT.md`](docs/ADR_PAYMENTS_5_3_2_CROSS_CURRENCY_SETTLEMENT.md)
-- **Payments 5.3.2 API Reference**: [`docs/PAYMENTS_5_3_2_API_DOCUMENTATION.md`](docs/PAYMENTS_5_3_2_API_DOCUMENTATION.md)
-- **GeoIP Trust Boundary Guide**: [`docs/DEPLOYMENT_GEOIP_TRUST_BOUNDARY.md`](docs/DEPLOYMENT_GEOIP_TRUST_BOUNDARY.md)
-- **Master Architectural Rules**: [`brain/00_MASTER_RULES.md`](brain/00_MASTER_RULES.md)
-- **Database Schema & Index Specification**: [`brain/02_DATABASE_SCHEMA.md`](brain/02_DATABASE_SCHEMA.md)
+- **Master Documentation Index & Sitemap**: [`brain/00_DOCUMENTATION_INDEX.md`](brain/00_DOCUMENTATION_INDEX.md)
+- **Authoritative Master Project Status**: [`brain/00_PROJECT_STATUS.md`](brain/00_PROJECT_STATUS.md)
+- **Unified Master Development Roadmap**: [`brain/01_UNIFIED_MASTER_ROADMAP.md`](brain/01_UNIFIED_MASTER_ROADMAP.md)
+- **Feature Implementation Inventory (15 Domains)**: [`brain/02_FEATURE_IMPLEMENTATION_INVENTORY.md`](brain/02_FEATURE_IMPLEMENTATION_INVENTORY.md)
+- **Website vs Desktop Integration Matrix**: [`brain/03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md`](brain/03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md)
+- **Master Architectural Rules & Invariants**: [`brain/00_MASTER_RULES.md`](brain/00_MASTER_RULES.md)
+- **System Architecture (Web + Desktop + AI)**: [`brain/01_ARCHITECTURE.md`](brain/01_ARCHITECTURE.md)
+- **Database Schema Specification (78 Models)**: [`brain/02_DATABASE_SCHEMA.md`](brain/02_DATABASE_SCHEMA.md)
+- **Authentication, Identity & MFA Specification**: [`brain/03_AUTHENTICATION_AND_ACCOUNTS.md`](brain/03_AUTHENTICATION_AND_ACCOUNTS.md)
+- **Testing, CI & Release Status**: [`brain/13_TESTING_AND_RELEASE_STATUS.md`](brain/13_TESTING_AND_RELEASE_STATUS.md)
+- **Security & Technical Debt Register**: [`brain/15_SECURITY_AND_TECHNICAL_DEBT_REGISTER.md`](brain/15_SECURITY_AND_TECHNICAL_DEBT_REGISTER.md)
 - **Changelog**: [`CHANGELOG.md`](CHANGELOG.md)
+- **Production Deployment & Rollback Runbook**: [`docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`](docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md)
 

@@ -1,0 +1,77 @@
+# Testing & Release Status Specification — EDCLIPSE
+
+**Audited Date:** October 17, 2026  
+**Auditor:** Antigravity AI Engineering Pair  
+**Baseline Git Branch:** `feat/edclipse-desktop-d3-4-hotfix-d3-5-importer`  
+**Production Commit SHA:** `962cdc7` / `9749deb`  
+**Target Host:** Contabo Cloud VPS (`169.58.74.10`)  
+
+---
+
+## 1. Automated Test Suite Inventory & Results
+
+The repository features comprehensive regression and security test suites:
+
+| Test Suite File | Domain | Test Type | Total Assertions | Pass Rate | Execution Command |
+|---|---|---|:---:|:---:|---|
+| [`test_auth_mfa_desktop_sessions_master_hotfix.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_auth_mfa_desktop_sessions_master_hotfix.ts) | Master Hotfix v2 | Unit / Mock Security | 64 | **64 / 64 (100%)** | `npx tsx tests/test_auth_mfa_desktop_sessions_master_hotfix.ts` |
+| [`test_focused_security_verification_hotfix_v2.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_focused_security_verification_hotfix_v2.ts) | Master Hotfix v2 | Focused Integration | 46 | **46 / 46 (100%)** | `npx tsx tests/test_focused_security_verification_hotfix_v2.ts` |
+| [`test_stage3c_predeployment_blockers.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_stage3c_predeployment_blockers.ts) | Stage 3C Deployment | Preflight Security | 17 | **17 / 17 (100%)** | `npx tsx tests/test_stage3c_predeployment_blockers.ts` |
+| [`test_mfa_dual_method_qr_fix.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_mfa_dual_method_qr_fix.ts) | Dual MFA & QR Code | Integration | 62 | **62 / 62 (100%)** | `npx tsx tests/test_mfa_dual_method_qr_fix.ts` |
+| [`test_phase3b_website_mfa_suite.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_phase3b_website_mfa_suite.ts) | Phase 3B Website MFA | Security Integration | 46 | **46 / 46 (100%)** | `npx tsx tests/test_phase3b_website_mfa_suite.ts` |
+| [`test_phase3a_mfa_security_suite.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_phase3a_mfa_security_suite.ts) | Phase 3A Core MFA | Crypto & Envelope | 35 | **35 / 35 (100%)** | `npx tsx tests/test_phase3a_mfa_security_suite.ts` |
+| [`test_qr_scan_verification.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_qr_scan_verification.ts) | QR Code Verification | jsQR Bit-for-Bit Decoder | 8 | **8 / 8 (100%)** | `npx tsx tests/test_qr_scan_verification.ts` |
+| `src-tauri/src/lib.rs` (Native Unit Tests) | Desktop Core | Rust Native | 4 | **4 / 4 (100%)** | `cargo test --manifest-path apps/edclipse-desktop/src-tauri/Cargo.toml` |
+| Desktop Vitest Suite (`src/test/*`) | Desktop Frontend (Auth, Session, HTTP, Importer, Navigation, Loading) | Vitest + RTL | 35 | **35 / 35 (100%)** | `npm test` (in `apps/edclipse-desktop`) |
+| Desktop Frontend Build (`tsc && vite build`)| Desktop UI & Code Splitting | TypeScript & Vite | 1992 modules | **0 Errors, 0 Warnings (100%)**| `npm run build` (in `apps/edclipse-desktop` — 126 kB entry) |
+
+---
+
+## 2. GitHub CI Workflow Status
+
+The GitHub CI pipeline is defined in [`.github/workflows/payments-postgresql-integration.yml`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/.github/workflows/payments-postgresql-integration.yml).
+- **Trigger**: Push to `main`, `feat/payments-*`, `feat/edclipse-*`, and PRs to `main`.
+- **Environment**: Ubuntu Latest with PostgreSQL 16-alpine container service.
+- **Automated Steps Executed in CI**:
+  1. TypeScript static type checking (`pnpm exec tsc --noEmit`).
+  2. JavaScript syntax check (`node --check prisma/seed.js`).
+  3. Prisma schema generation and push (`pnpm exec prisma db push --skip-generate`).
+  4. Database migration idempotency check (`scripts/validate_payments_5_3_2_migration.ts`).
+  5. Custom PostgreSQL invariants check (`scripts/apply_custom_postgres_invariants.ts`).
+  6. Payments 5.3.2 cross-currency integration suite (`scripts/test_payments_5_3_2.ts`).
+  7. Edclipse 7.0 Phase 1 security & concurrency suite (`scripts/test_edclipse_7_0_phase_1.ts`).
+  8. Edclipse 7.0 Phase 2 database & performance optimization suite (`scripts/test_edclipse_7_0_phase_2.ts`).
+  9. Edclipse 7.0 Phase 3 secure Bunny Stream delivery suite (`scripts/test_edclipse_7_0_phase_3.ts`).
+  10. PostgreSQL 16 index validity & foreign key coverage verification (`scripts/verify_phase2_indexes.ts`).
+  11. Real PostgreSQL 16 wallet atomicity tests (`scripts/test_wallet_real_postgres_integration.ts`).
+  12. Payment methods and top-up verification battery (`scripts/test_payment_methods_and_topup.ts`).
+  13. Next.js standalone production build (`pnpm run build`).
+  14. Secret isolation & zero leakage verification.
+
+**CI Gap Identified:** The desktop application build (`apps/edclipse-desktop`) and newer MFA regression suites (`tests/test_auth_mfa_*.ts`) are not yet integrated into the GitHub Actions matrix.
+
+---
+
+## 3. Git Branches, Releases & Production Rollback Readiness
+
+### 3.1 Git Branch Topology
+- **Active Branch**: `feat/edclipse-desktop-d3-4-hotfix-d3-5-importer`
+  - Current Commit: `962cdc7` / `9749deb` (synced with `origin`).
+  - Status: Working tree clean (only local build cache `tsconfig.tsbuildinfo`).
+- **Main Branch (`main`)**:
+  - Current Commit: `ca8c7ac` (Phase D3.4 release).
+  - Status: Behind active branch by 12 commits. Needs fast-forward PR in Phase 1.1.
+- **Git Tags**:
+  - Existing Tag: `v7.0-phase3-baseline`.
+  - Missing Tags: `v1.2.1`, `v1.2.2`, `v1.2.3`, `v1.3.1-production`.
+
+### 3.2 Production Deployment & Rollback Readiness
+- **Production Server**: Contabo VPS (`169.58.74.10`, Ubuntu 24.04).
+- **Active Image**: `edclipse-web:latest` built from commit `962cdc7` / `9749deb`.
+- **Rollback Image**: `edclipse-web:rollback-pre-master-hotfix-v2-c14b3fc` (Docker image ID `2ecfbbf73bd1`).
+- **Active Live Database Backup**:
+  - Path: `/home/edclipse/edclipse-backups/edclipse_prod_pre_master_hotfix_v2_20261017_175046.dump`
+  - Size: 457 KB, 634 TOC items.
+  - Verification: Restored and validated in isolated test database `edclipse_restore_verify_20261017_175046`.
+- **Disk Headroom**: 18 GB available disk space on root volume `/`.
+- **Rollback Policy**: Routine rollbacks must be container-only (`docker compose up -d edclipse_web:rollback-...`). Database snapshot restores are prohibited during routine releases to preserve live student financial transactions.

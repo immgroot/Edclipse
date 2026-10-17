@@ -1,0 +1,262 @@
+# Unified Master Development Roadmap (2026–2027) — EDCLIPSE
+
+**Document Type:** Living Master Platform Roadmap  
+**Scope:** Next.js Website, Desktop Control Center, Backend APIs, PostgreSQL Database  
+**Author:** Antigravity AI Engineering Pair  
+**Baseline Branch:** `feat/edclipse-desktop-d3-4-hotfix-d3-5-importer` (Commit `962cdc7`)  
+
+---
+
+## 1. Roadmap Architecture & Execution Principles
+
+This unified master roadmap bridges the Web Application, the Desktop Control Center, and the Shared Infrastructure. Every phase adheres to strict engineering invariants:
+
+1. **Zero Production Regressions**: Never compromise passing security suites (Dual MFA, 64-bit recovery codes, session limits, desktop remote revocation).
+2. **Local AI Sovereignty**: Preserve local NVIDIA RTX 5080 CUDA Faster-Whisper execution. Zero audio bytes or API fees may leak to cloud transcription services.
+3. **Database Idempotency**: All future migrations must be strictly non-destructive and backward-compatible.
+4. **Single Source of Truth**: Unify Git branches into `main` and centralize shared DTO interfaces.
+5. **Native Desktop Parity Requirement**: The Desktop Control Center must ultimately provide full native functional coverage of the website Admin Panel (Support Desk, Payments & Subscriptions, Staff & Access Matrix, Bank Accounts, Platform Audit Logs). Browser SSO deep-links are strictly an interim convenience while native consoles are engineered.
+
+```mermaid
+flowchart TD
+    subgraph Phase1 ["Phase 1: Stabilization & Tech Debt (P0 / Immediate)"]
+        P1_1["1.1 Git Branch Merge (Feature -> main)"]
+        P1_2["1.2 Prisma Migration Resolution"]
+        P1_3["1.3 Desktop Vitest Test Suite"]
+        P1_4["1.4 Desktop Bundle Code-Splitting"]
+    end
+
+    subgraph Phase2 ["Phase 2: Administrative Unification & Native Coverage (P1 / Weeks 2–4)"]
+        P2_1["2.1 Interim Web Admin SSO Quick Bridge"]
+        P2_2["2.2 Native Desktop Admin Consoles (Support, Payments, Staff)"]
+        P2_3["2.3 Shared DTO Contracts Monorepo Package"]
+        P2_4["2.4 Real-Time Session Revocation Telemetry"]
+    end
+
+    subgraph Phase3 ["Phase 3: Media & Authoring Scaling (P2 / Month 2)"]
+        P3_1["3.1 Subtitle Studio Multi-Language Translation"]
+        P3_2["3.2 Bunny Webhook Auto-Reconciliation"]
+        P3_3["3.3 Workspace Delta Sync & Quota Alerts"]
+    end
+
+    subgraph Phase4 ["Phase 4: Packaging & Enterprise Reliability (P3 / Months 3–4)"]
+        P4_1["4.1 Windows NSIS/MSI Standalone Installer"]
+        P4_2["4.2 Payment Reconciliation Automation & DLQ"]
+        P4_3["4.3 Enterprise Database Maintenance & Archive Automation"]
+    end
+
+    Phase1 --> Phase2
+    Phase2 --> Phase3
+    Phase3 --> Phase4
+```
+
+---
+
+## 2. Phase-by-Phase Execution Specifications
+
+### Phase 1: Repository Harmonization, Migration Alignment & Quality Assurance
+**Priority:** P0 (Immediate Next Sprint)  
+**Complexity:** Small to Medium  
+**Installer Required:** No  
+**Production Deployment Required:** No (Docker already running latest commit; only migration status update on VPS)  
+
+#### 1.1. Git Branch Convergence (`main` Fast-Forward)
+- **Scope & Goals**: Merge all 12 unmerged commits from `feat/edclipse-desktop-d3-4-hotfix-d3-5-importer` into `main` and tag `v1.3.1-production`.
+- **Existing Functionality to Preserve**: All Master Hotfix v2 and Stage 3C security commits (`962cdc7`, `9749deb`, `c14b3fc`, `be76eb6`).
+- **New Development**: Fast-forward pull request, git tag creation.
+- **Bugs & Technical Debt Resolved**: Eliminates git branch divergence where production ran code absent from `main`.
+- **Security Implications**: Ensures future builds from `main` include all MFA and session protections.
+- **API/Database Changes**: None.
+- **Tests & Acceptance**: Clean working tree; `git log main..origin/main` in sync; tag points to `962cdc7`.
+- **Dependencies & Risks**: Zero code conflict risk (feature branch is directly ahead of `main`).
+
+#### 1.2. Production PostgreSQL Migration Resolution
+- **Scope & Goals**: Formally record migration `20261017_phase3a_mfa_schema` in the `_prisma_migrations` table.
+- **Existing Functionality to Preserve**: All active Stage 3A MFA columns in PostgreSQL.
+- **New Development**: Execute `npx prisma migrate resolve --applied "20261017_phase3a_mfa_schema"` in production container.
+- **Bugs & Technical Debt Resolved**: Eliminates migration tracking mismatch (14 on disk vs 13 in DB).
+- **Security Implications**: Prevents future migration failures during Docker image rebuilds.
+- **API/Database Changes**: Adds 1 row to `_prisma_migrations`. Zero DDL changes.
+- **Tests & Acceptance**: `npx prisma migrate status` reports "Database schema is up to date".
+- **Dependencies & Risks**: Requires Contabo VPS SSH access; run during maintenance window.
+
+#### 1.3. Desktop Frontend Vitest Test Suite
+- **Scope & Goals**: Implement automated unit testing for React components and desktop service modules.
+- **Existing Functionality to Preserve**: All 15 views and 10 services in `apps/edclipse-desktop`.
+- **New Development**: Install `vitest`, `@testing-library/react`, `jsdom`; configure `"test": "vitest run"` in `package.json`.
+- **Bugs & Technical Debt Resolved**: Resolves `npm error Missing script: "test"` in `apps/edclipse-desktop`.
+- **Security Implications**: Prevents client-side regressions in desktop token refresh and PKCE code exchange.
+- **API/Database Changes**: None.
+- **Tests & Acceptance**: Automated test suite runs via `npm test` and passes with >80% coverage on services.
+- **Dependencies & Risks**: None.
+
+#### 1.4. Desktop Frontend Code-Splitting & Bundle Optimization
+- **Scope & Goals**: Eliminate the 787 kB monolithic bundle warning during `vite build`.
+- **Existing Functionality to Preserve**: Instant view switching across all 15 views.
+- **New Development**: Wrap non-critical views (`SubtitleStudioView`, `CourseWorkspaceView`, `SmartCourseImporterView`, `AboutView`, `RoadmapView`) in `React.lazy()` with `<Suspense>` fallback. Configure manual chunks in `vite.config.ts`.
+- **Bugs & Technical Debt Resolved**: Resolves Vite chunk size warning; reduces initial bundle to < 200 kB.
+- **Security Implications**: None.
+- **API/Database Changes**: None.
+- **Tests & Acceptance**: `npm run build` produces no chunk warnings; app launches in < 500ms.
+- **Dependencies & Risks**: None.
+
+---
+
+### Phase 2: Administrative Unification & Native Control Center Parity
+**Priority:** P1 (Weeks 2–4)  
+**Complexity:** Medium to Large  
+**Installer Required:** Optional developer update  
+**Production Deployment Required:** Yes (Web API additions)  
+
+#### 2.1. Interim Web Admin Single-Sign-On (SSO) Quick Bridge
+> [!IMPORTANT]
+> **Interim Convenience Only**: Browser SSO deep-links are strictly an interim convenience to provide immediate admin access during rollout. The permanent platform architecture requires the Desktop Control Center to provide full native functional coverage of all admin operations.
+
+- **Scope & Goals**: Allow staff using Desktop Control Center to transition into web admin consoles without re-authenticating while native views are constructed.
+- **Existing Functionality to Preserve**: 20 web admin consoles and desktop session security.
+- **New Development**:
+  - Add Quick Navigation dropdown in Desktop TitleBar: "Support Desk", "Payments", "Access Matrix", "Homepage Builder".
+  - Implement native command `open_admin_portal(target_path: String)` generating short-lived SSO token.
+  - Add `/api/auth/sso` endpoint on server validating token and establishing authenticated web session.
+- **Bugs & Technical Debt Resolved**: Eliminates friction of staff needing to separately log into web browser during transition.
+- **Security Implications**: SSO tokens are single-use, 60s TTL, and strictly bound to staff accounts with `mfaVerified: true`.
+- **API/Database Changes**: Add `/api/auth/sso` route.
+- **Tests & Acceptance**: Clicking "Support Desk" in Desktop opens default browser directly into `/admin/support` fully logged in.
+- **Dependencies & Risks**: Depends on Phase 1.1.
+
+#### 2.2. Native Desktop Admin Management Consoles
+- **Scope & Goals**: Build full native desktop implementations of core platform management consoles, eliminating browser dependencies for day-to-day operations.
+- **Native Modules to Deliver**:
+  1. **Support Desk & Ticket Triaging (`SupportDeskView.tsx`)**: Live ticket queue, canned responses, status toggling, and staff assignment.
+  2. **Payments & Subscriptions Ledger (`PaymentsLedgerView.tsx`)**: Real-time revenue reporting, transaction search, manual wire verification, refund actions.
+  3. **Staff Access Matrix & Device Manager (`AccessMatrixView.tsx`)**: Staff directory, role & permission assignments, instantaneous remote device revocation.
+  4. **Security Audit Log Explorer (`AuditLogsView.tsx`)**: Tamper-evident PostgreSQL audit trail search, staff action diffs, and security alert inspection.
+  5. **Bank Account Management (`BankAccountsView.tsx`)**: Manual payment destination management and currency mapping.
+- **Existing Functionality to Preserve**: Web Admin Panel equivalents; server-authoritative RBAC.
+- **New Development**: Dedicated Desktop views, desktop API endpoints (`/api/desktop/admin/*`), and UI navigation integration.
+- **Security Implications**: All desktop admin mutations require valid desktop session token, active device trust, and explicit capability checks.
+- **API/Database Changes**: Add `/api/desktop/admin/*` endpoints.
+- **Tests & Acceptance**: Staff can review tickets, verify wire receipts, and revoke compromised devices natively within the Desktop Control Center without opening a browser.
+- **Dependencies & Risks**: Shared contracts (Phase 2.3).
+
+#### 2.3. Shared Contract Layer (`packages/contracts`)
+- **Scope & Goals**: Eliminate type divergence between `src/lib/types.ts` and `apps/edclipse-desktop/src/types.ts`.
+- **Existing Functionality to Preserve**: All API endpoints and desktop services.
+- **New Development**: Create `packages/contracts/` workspace package exporting shared interfaces for RBAC, Video, Course, and Session models.
+- **Bugs & Technical Debt Resolved**: Eliminates duplicate TypeScript definitions across web and desktop.
+- **Security Implications**: Prevents type confusion and silent API contract drift.
+- **API/Database Changes**: None.
+- **Tests & Acceptance**: Both Next.js and Vite builds import from `@edclipse/contracts` without type errors.
+- **Dependencies & Risks**: None.
+
+#### 2.4. Real-Time Session Eviction Telemetry
+- **Scope & Goals**: Immediately notify desktop client when device is revoked or session is evicted from web `/account`.
+- **Existing Functionality to Preserve**: 60-second fallback polling watchdog.
+- **New Development**: Implement Server-Sent Events (SSE) stream (`/api/desktop/events`) pushing instant `DEVICE_REVOKED` notifications.
+- **Bugs & Technical Debt Resolved**: Decreases desktop revocation latency from 60 seconds to < 500ms.
+- **Security Implications**: Strengthens remote device revocation responsiveness.
+- **API/Database Changes**: Add `/api/desktop/events` route.
+- **Tests & Acceptance**: Revoking device on web locks desktop client within 500ms.
+- **Dependencies & Risks**: Depends on Phase 1.
+
+---
+
+### Phase 3: Media Scaling, Subtitle Studio & Authoring Hardening
+**Priority:** P2 (Month 2)  
+**Complexity:** Medium to Large  
+**Installer Required:** Yes (Desktop Subtitle Studio update)  
+**Production Deployment Required:** Yes (Bunny Webhook endpoint)  
+
+#### 3.1. Subtitle Studio Multi-Language Translation Pipeline
+- **Scope & Goals**: Support multi-language subtitle translation generated locally on RTX 5080 hardware.
+- **Existing Functionality to Preserve**: Single-language transcription and WebVTT/SRT export.
+- **New Development**:
+  - Expose Whisper translation task (`task="translate"`) in `apps/edclipse-desktop/sidecar/engine.py`.
+  - Add dual-language cue editor in `SubtitleStudioView.tsx`.
+  - Push multi-language captions (`en`, `ur`, `hi`, `ar`) directly to Bunny Stream captions API.
+- **Bugs & Technical Debt Resolved**: Enables multi-lingual course accessibility with zero cloud translation fees.
+- **Security Implications**: Preserves local GPU execution; zero audio or text leaked externally.
+- **API/Database Changes**: None.
+- **Tests & Acceptance**: Sidecar translates foreign audio into English subtitles; pushes to Bunny CDN successfully.
+- **Dependencies & Risks**: Local RTX 5080 VRAM budget (requires ~4GB for `large-v3` in `float16`).
+
+#### 3.2. Automated Video Transcoding Webhook Reconciliation
+- **Scope & Goals**: Automatically update lecture status and duration when Bunny CDN finishes 1080p transcoding.
+- **Existing Functionality to Preserve**: Manual video library sync.
+- **New Development**: Implement `/api/webhooks/bunny-stream` validating Bunny webhook authentication key.
+- **Bugs & Technical Debt Resolved**: Eliminates manual duration entry and lecture readiness polling.
+- **Security Implications**: Webhook signature verification prevents spoofed encoding notifications.
+- **API/Database Changes**: Add `/api/webhooks/bunny-stream` route.
+- **Tests & Acceptance**: Webhook event updates `Lecture.durationSeconds` and sets status to `READY`.
+- **Dependencies & Risks**: Bunny CDN webhook configuration.
+
+#### 3.3. Course Asset Versioning & Delta Sync
+- **Scope & Goals**: Support background delta synchronization for non-video course collateral (PDFs, ZIPs, slides).
+- **Existing Functionality to Preserve**: Local standby staging in workspace folders.
+- **New Development**: Implement resumable asset upload and versioning in `apps/edclipse-desktop/src/services/desktopWorkspace.ts`.
+- **Bugs & Technical Debt Resolved**: Eliminates manual file uploads; prevents duplicate cloud asset storage.
+- **Security Implications**: All asset downloads enforce student enrollment authorization.
+- **API/Database Changes**: Workspace asset API additions.
+- **Tests & Acceptance**: Modified slide decks sync as new `AssetVersion` records with SHA-256 hashes.
+- **Dependencies & Risks**: Phase 2.
+
+---
+
+### Phase 4: Enterprise Distribution, Installer Packaging & Commercial Scale
+**Priority:** P3 (Months 3–4)  
+**Complexity:** Large  
+**Installer Required:** Yes (Official Signed Release Installer)  
+**Production Deployment Required:** Yes (Payment reconciliation workers)  
+
+#### 4.1. Standalone Windows NSIS/MSI Installer Pipeline
+- **Scope & Goals**: Package Edclipse Desktop into a single, code-signed Windows installer.
+- **Existing Functionality to Preserve**: Developer runner (`npm run tauri`).
+- **New Development**:
+  - Configure GitHub Actions CI workflow building Tauri release bundles.
+  - Bundle embedded Python 3.12 runtime with pre-installed CTranslate2 and Faster-Whisper.
+  - Package NVIDIA CUDA runtime DLLs (cuBLAS 12, cuDNN 9) inside installer.
+  - Code-sign executable with organization certificate.
+- **Bugs & Technical Debt Resolved**: Eliminates developer prerequisites for non-technical instructors.
+- **Security Implications**: Eliminates Windows SmartScreen warnings and ensures binary integrity.
+- **API/Database Changes**: None.
+- **Tests & Acceptance**: Clean Windows 11 machine installs and runs desktop app with zero manual Python/CUDA setup.
+- **Dependencies & Risks**: Requires Windows code-signing certificate.
+
+#### 4.2. Commercial Payment Reconciliation Automation & DLQ
+- **Scope & Goals**: Automate manual wire transfer matching and implement dead-letter queue for failed webhooks.
+- **Existing Functionality to Preserve**: Manual bank transfer approval/rejection.
+- **New Development**:
+  - Bank statement CSV/MT940 parser suggesting matches for pending wire transfer orders.
+  - Exponential backoff retry worker and Dead-Letter Queue (DLQ) for failed payment fulfillment attempts.
+- **Bugs & Technical Debt Resolved**: Reduces manual administrative workload for billing staff.
+- **Security Implications**: Preserves pessimistic row-level locking during automated reconciliation.
+- **API/Database Changes**: Add `PaymentReconciliationBatch` and `PaymentDeadLetterJob` models.
+- **Tests & Acceptance**: Simulated statement upload matches 95% of pending transfer references accurately.
+- **Dependencies & Risks**: Phase 1 & 2.
+
+#### 4.3. Enterprise Database Maintenance & Archive Automation
+> [!NOTE]
+> **Single-Tenant Architectural Focus**: Speculative multi-tenancy has been removed from the primary roadmap per Founder directive. The platform remains strictly focused on single-tenant high-performance operations, with multi-tenancy requiring explicit future Founder authorization.
+
+- **Scope & Goals**: Automate database maintenance routines, audit trail partitioning, and cold-storage archiving for completed historical records.
+- **Existing Functionality to Preserve**: PostgreSQL 16 relational integrity and 78 Prisma models.
+- **New Development**:
+  - Implement automated time-partitioning for `AuditEvent`, `AuditLog`, and `StaffActivityLog`.
+  - Add scheduled background vacuum and index health monitoring.
+  - Implement automated cold-storage archiving to Bunny Storage for legacy audit logs older than 365 days.
+- **Bugs & Technical Debt Resolved**: Prevents unbounded PostgreSQL storage growth over multi-year operation.
+- **Security Implications**: Cold archives are cryptographically signed with HMAC tamper-verification before archival.
+- **API/Database Changes**: Partitioning configuration and archive worker cron.
+- **Tests & Acceptance**: Archive worker successfully moves logs older than 365 days to immutable compressed storage while preserving hot query performance.
+- **Dependencies & Risks**: Requires PostgreSQL 16 native partitioning.
+
+---
+
+## 3. Master Milestone & Priority Schedule
+
+| Milestone | Target Window | Complexity | Dependencies | Installer Req | Prod Deploy Req |
+|---|---|---|---|:---:|:---:|
+| **Phase 1: Stabilization & Tech Debt** | Sprint 1 (Immediate) | Small–Med | Clean Git tree | No | No |
+| **Phase 2: Administrative Unification & Native Coverage** | Sprint 2 (Weeks 2–4) | Med–Large | Phase 1 | Optional | Yes |
+| **Phase 3: Media Scaling & Authoring** | Sprint 3 (Month 2) | Med–Large | Phase 1 & 2 | Yes | Yes |
+| **Phase 4: Packaging & Enterprise Reliability** | Sprint 4 (Months 3–4) | Large | Phases 1, 2, 3 | Yes | Yes |

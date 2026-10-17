@@ -1,0 +1,191 @@
+# Complete Feature Implementation Inventory — EDCLIPSE
+
+**Audited Date:** October 17, 2026  
+**Auditor:** Antigravity AI Engineering Pair  
+**Baseline Git Branch:** `feat/edclipse-desktop-d3-4-hotfix-d3-5-importer` (Commit `962cdc7`)  
+
+---
+
+## 1. Feature Status Classification Standard
+
+Every platform capability is classified into one of six mutually exclusive statuses:
+- **`VERIFIED IMPLEMENTED`**: Fully implemented in the codebase and proven operational by automated test suites or live runtime evidence.
+- **`IMPLEMENTED BUT UNVERIFIED`**: Implemented in source code, but lacks automated tests or live runtime verification.
+- **`PARTIALLY IMPLEMENTED`**: Substantial implementation exists, but specific sub-features, integrations, or edge cases remain incomplete.
+- **`BROKEN`**: Implementation exists but fails execution or throws runtime errors.
+- **`PLANNED`**: Architected or documented as a future roadmap capability; no production code exists yet.
+- **`UNKNOWN`**: Insufficient code evidence or logs to verify status.
+
+---
+
+## 2. Forensic Feature Inventory Across 15 Domains
+
+### 1. Authentication, MFA, Session Limits & Device Revocation
+- **Status**: **`VERIFIED IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - `src/lib/mfa.ts`, `src/lib/mfa-policy.ts`, `src/lib/mfa-email.ts`, `src/lib/mfa-crypto.ts`, `src/lib/mfa-recovery.ts`
+  - `src/lib/session.ts`, `src/lib/auth-server.ts`, `src/lib/desktop-auth.ts`, `src/lib/trusted-device.ts`
+  - `src/app/api/auth/login/route.ts`, `src/app/api/auth/login/mfa/route.ts`, `src/app/api/auth/sessions/**`
+  - `apps/edclipse-desktop/src-tauri/src/lib.rs` (native command auth guard)
+- **Tests**:
+  - `tests/test_auth_mfa_desktop_sessions_master_hotfix.ts` (64/64 pass)
+  - `tests/test_focused_security_verification_hotfix_v2.ts` (46/46 pass)
+  - `tests/test_stage3c_predeployment_blockers.ts` (17/17 pass)
+  - `tests/test_phase3b_website_mfa_suite.ts` (46/46 pass)
+- **Known Gaps / Notes**: Active and deployed on production Contabo VPS. Migration tracking in `_prisma_migrations` requires registration.
+
+### 2. True Sign Out Everywhere versus Sign Out Other Devices
+- **Status**: **`VERIFIED IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - `src/app/api/auth/sessions/sign-out-everywhere/route.ts` (Revokes all web sessions + all desktop devices; preserves caller session)
+  - `src/app/api/auth/sessions/revoke-others/route.ts` (Revokes other web sessions; leaves desktop devices intact)
+  - `src/app/api/auth/sessions/revoke-all/route.ts` (Revokes all sessions including caller)
+  - `src/app/account/security/page.tsx` (UI controls and feedback badges)
+- **Tests**:
+  - `tests/test_auth_mfa_desktop_sessions_master_hotfix.ts` (Section 7 assertions)
+  - `tests/test_focused_security_verification_hotfix_v2.ts` (Section 1 assertion 1.10)
+- **Known Gaps / Notes**: Fully proven by integration suites; UI clearly delineates both actions.
+
+### 3. Staff RBAC, Permission Overrides & Support Escalation
+- **Status**: **`VERIFIED IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - `src/lib/permissions/capability-registry-4-0.ts` (4,221 lines; granular ENTRY, VIEW, DATA, and ACTION capabilities)
+  - `src/lib/permissions/service-4-0.ts`, `src/lib/permissions/effective-4-0.ts`, `src/lib/permissions/shadow-evaluator-4-0.ts`
+  - Models: `RolePermission`, `StaffPermissionOverride`, `StaffBranch`, `StaffRole`, `StaffTeam`, `TemporaryPermissionGrant`, `PermissionRequest`, `StaffDelegation`, `BreakGlassSession`, `SensitiveActionApproval`
+  - Admin consoles: `/admin/access-matrix`, `/admin/platform-team`, `/admin/support`
+- **Tests**:
+  - Validated in CI (`scripts/test_edclipse_7_0_phase_1.ts`) and RBAC 4.0 migration tests.
+- **Known Gaps / Notes**: Staff support escalation routes tickets based on effective staff capability (e.g. `account.region.change`).
+
+### 4. Desktop Integration with Website Admin Capabilities
+- **Status**: **`PARTIALLY IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - Integrated in Desktop: Smart Course Importer, Curriculum Editor, Course Workspace, Video Library, Subtitle Studio.
+  - Absent in Desktop: 16 of the 20 web admin consoles (Payments, Bank Accounts, Support Desk, Access Matrix, Platform Team, Homepage Builder, Loyalty, FAQ, etc.).
+- **Tests**:
+  - `apps/edclipse-desktop/src/views/` (15 views audited).
+- **Known Gaps / Notes**: Staff must use a web browser for non-media administrative workflows. Scheduled for Phase 2 SSO deep-linking.
+
+### 5. Desktop Course Importer, Curriculum & Bulk Publishing
+- **Status**: **`VERIFIED IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - `apps/edclipse-desktop/src/views/SmartCourseImporterView.tsx`, `apps/edclipse-desktop/src/services/desktopImporter.ts`
+  - `apps/edclipse-desktop/src-tauri/src/lib.rs` (`scan_course_directory`, natural sort, DOS 8.3 alias matching)
+  - `src/app/api/desktop/courses/import/route.ts` (699 lines; atomic course reconciliation, folder mirroring)
+  - `src/app/api/admin/curriculum/bulk-publish/route.ts`
+- **Tests**:
+  - Tauri `cargo test` passing (4/4 tests including synthetic directory scan).
+- **Known Gaps / Notes**: Educational resources (PDFs, ZIPs) staged locally in workspace folders in "STANDBY" mode to prevent unapproved cloud billing.
+
+### 6. Local GPU Transcription, Subtitle Editing & Translation
+- **Status**:
+  - Local GPU Transcription & Subtitle Editing: **`VERIFIED IMPLEMENTED`**
+  - Multi-Language Translation (`task="translate"`): **`PARTIALLY IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - `apps/edclipse-desktop/sidecar/engine.py` (Faster-Whisper + CTranslate2 4.8.3, cuBLAS 12, cuDNN 9, PyAV)
+  - `apps/edclipse-desktop/src/views/SubtitleStudioView.tsx`, `SubtitleQueueView.tsx`, `HardwareStatusView.tsx`
+  - Runtime probe confirmed NVIDIA GeForce RTX 5080 (16GB VRAM) and cuBLAS 12 operational.
+- **Tests**:
+  - Live hardware probe verified; `cargo test` passing.
+- **Known Gaps / Notes**: Sidecar engine supports `task="translate"`, but UI in Subtitle Studio defaults to transcription. Phase 3 roadmap item.
+
+### 7. Bunny Stream Playback, Upload, Storage & Delivery
+- **Status**: **`VERIFIED IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - `src/lib/bunny.ts` (1,428 lines, Bunny Stream client, signed embed tokens, webhook verification)
+  - `src/lib/bunny-storage-service.ts`, `src/lib/bunny-tus-client.ts`
+  - `apps/edclipse-desktop/src/services/desktopTusUploader.ts`, `desktopVideo.ts`
+  - Video streaming: `/api/video/[lectureId]`, `/api/embed/[lectureId]`
+  - Anti-piracy watermarking: `src/components/player/VideoWatermark.tsx` (`EDCLIPSE@<username>`)
+- **Tests**:
+  - Validated in CI (`scripts/test_edclipse_7_0_phase_3.ts`).
+- **Known Gaps / Notes**: Webhook auto-notification of finished 1080p transcoding (`/api/webhooks/bunny-stream`) scheduled for Phase 3.
+
+### 8. Regional PKR/INR/USD Pricing & Bank Settlement
+- **Status**: **`VERIFIED IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - `src/lib/payments/regional.ts` (`formatMoney`, region detection, currency binding)
+  - `src/lib/payments/bank-config.ts`, `src/lib/payments/availability.ts`
+  - `src/lib/payments/order-service-5-0.ts`, `src/lib/payments/fulfillment-service-5-0.ts`
+  - `src/app/api/admin/payments/bank-accounts/**`
+  - Models: `Order`, `PaymentAttempt`, `BankAccount`, `PaymentMethodAvailability`, `FxRateHistory`, `WalletEra`
+- **Tests**:
+  - Validated in CI (`scripts/test_payments_5_3_2.ts`, `scripts/validate_payments_5_3_2_migration.ts`).
+- **Known Gaps / Notes**: Wire transfer approval is manual; automated bank statement CSV/MT940 parser scheduled for Phase 4.
+
+### 9. Membership Plans, Monthly Credits & Course Redemption
+- **Status**: **`VERIFIED IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - `src/lib/subscription-resolver.ts`, `src/lib/membership-purchase.ts`, `src/lib/membership-comparison.ts`
+  - Models: `MembershipTier`, `SubscriptionPeriod`, `CourseAccessRule`, `Offer`, `LoyaltyTransaction`
+  - Admin consoles: `/admin/membership-tiers`, `/admin/offers`, `/admin/rewards`
+  - Routes: `/api/membership/tiers`, `/api/membership/purchase`, `/api/offers/**`, `/api/loyalty/**`
+- **Tests**:
+  - Integration tests in `scripts/test_payments_real_postgres_integration.ts`.
+- **Known Gaps / Notes**: Memberships renew via manual top-up, wallet credits, or promotional offers; automatic recurring billing is not active.
+
+### 10. Free, Paid, Credit-Only & Membership Course Entitlements
+- **Status**: **`VERIFIED IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - `src/lib/course-access-resolver.ts`, `src/lib/subscription-resolver.ts`, `src/lib/wallet.ts`
+  - Routes: `/api/courses/[slug]/enroll`, `/api/courses/[slug]/purchase`, `/api/offers/[id]/purchase-with-wallet`
+  - Dynamic free slot accounting via `consumesFreeSlot` and `allowanceCost`.
+- **Tests**:
+  - Tested in CI (`scripts/test_edclipse_7_0_phase_1.ts`).
+- **Known Gaps / Notes**: None. Server-side authorization blocks all unauthorized playback.
+
+### 11. Student Learning, Progress, Bookmarks & Reviews
+- **Status**: **`VERIFIED IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - `src/app/learn/[slug]/[lectureId]/page.tsx`, `LearnPlayerClient.tsx`
+  - `src/app/my-learning/page.tsx`, `src/app/my-learning/library/page.tsx`
+  - `src/app/bookmarks/page.tsx`, `src/app/notes/page.tsx`
+  - `src/components/player/VideoPlayer.tsx`, `LectureNotes.tsx`, `CourseSidebar.tsx`, `VideoWatermark.tsx`
+  - Routes: `/api/progress`, `/api/notes/**`, `/api/bookmarks`, `/api/courses/[slug]/reviews`
+- **Tests**:
+  - One-way progress completion invariant tested in CI (`scripts/test_edclipse_7_0_phase_1.ts`).
+- **Known Gaps / Notes**: None. Responsive player with dynamic watermarking is operational.
+
+### 12. Homepage Editor, Audience Targeting & Catalog Discovery
+- **Status**: **`VERIFIED IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - `src/app/page.tsx` (DiscoveryHomePage; private LMS gate)
+  - `src/lib/homepage-config.ts` (995 lines), `src/lib/audience-engine.ts`, `src/lib/homepage-validator.ts`
+  - `src/components/home/DiscoveryStorefront.tsx`
+  - `src/app/admin/homepage/page.tsx`
+- **Tests**:
+  - Validated in component tests and SSR rendering.
+- **Known Gaps / Notes**: Supports audience targeting across `GUESTS_ONLY`, `AUTHENTICATED_STUDENTS`, `NO_ACTIVE_MEMBERSHIP`, `ANY_ACTIVE_MEMBERSHIP`, and `SPECIFIC_TIER`.
+
+### 13. Website and Desktop UI/UX
+- **Status**: **`VERIFIED IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - Website: Next.js 15, React 19, Tailwind CSS 3.4, wide shell layout (`max-w-[1536px]` / `max-w-[1720px]`).
+  - Desktop: Tauri v2, React 19, Tailwind CSS 3.4, dark palette, custom TitleBar, 15 specialized views.
+- **Tests**:
+  - Desktop builds successfully (`tsc && vite build` in 1.94s, 0 errors, 0 warnings).
+  - Automated test suite passes (`npm test` in `apps/edclipse-desktop`: 35/35 passing).
+- **Known Gaps / Notes**: Desktop bundle size optimized via `React.lazy()` route splitting and Rollup manual chunking in Phase 1A; initial entry bundle reduced by 84% from 787.45 kB to 126.02 kB (31 kB gzip). Zero Vite chunk warnings.
+
+### 14. Desktop Installers, Dependencies, Signing & Updates
+- **Status**: **`PARTIALLY IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - Tauri config: `apps/edclipse-desktop/src-tauri/tauri.conf.json`
+  - Single version source of truth: `apps/edclipse-desktop/src/version.ts` (`1.2.3`)
+  - Runner script: `apps/edclipse-desktop/scripts/tauri-runner.cjs`
+- **Tests**:
+  - `cargo test` passing (4/4); `npm run build` passing.
+- **Known Gaps / Notes**: Standalone NSIS/MSI installer bundle, code-signing, and auto-updater are not yet configured; scheduled for Phase 4.
+
+### 15. Monitoring, Backups, Migrations & Production Operations
+- **Status**:
+  - Operations, Backups & Security: **`VERIFIED IMPLEMENTED`**
+  - Migration Tracking Table: **`PARTIALLY IMPLEMENTED`**
+- **Supporting Source Paths**:
+  - Contabo VPS (`169.58.74.10`), Ubuntu 24.04, Docker Compose.
+  - Backups in `/home/edclipse/edclipse-backups/` (`457 KB, 634 TOC items`).
+  - Container-level rollback images (`edclipse-web:rollback-*`).
+  - Caddy 2.8 reverse proxy with automatic TLS.
+- **Tests**:
+  - Production preflight verified 10/10 checks.
+- **Known Gaps / Notes**: Migration `20261017_phase3a_mfa_schema` was applied via direct idempotent DDL; requires `prisma migrate resolve --applied` to update `_prisma_migrations`.

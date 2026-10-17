@@ -4,6 +4,31 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.3.2-dev] — 2026-10-17
+### Phase 1A: Safe Stabilization & Development Foundation
+
+#### Added & Improved
+- **Desktop Automated Unit & Component Test Suite (`apps/edclipse-desktop/src/test/*`)**:
+  - Configured Vitest 5.0.5 and React Testing Library 16.3.3 for the Tauri desktop application with JSDOM.
+  - Implemented 35 passing tests across 6 dedicated test suites:
+    - `auth.test.ts`: RFC 7636 PKCE derivation, SHA-256 code challenge, persistent device ID generation, secure session load/save/clear.
+    - `session.test.ts`: 200 OK verification, 401 automatic token renewal, device revocation failure handling, single-flight refresh mutex, offline network error preservation, logout request cancellation.
+    - `http.test.ts`: JSON body auto-serialization, FormData header boundary handling, raw non-JSON response handling, global request cancellation (`abortAllDesktopRequests`).
+    - `importer.test.ts`: DOS 8.3 short filename alias matching (`match83Alias`), stem/number mismatch rejection, multi-factor duplicate classification (`VERIFIED`, `PROBABLE`, `CONFLICT`, `UNMATCHED`).
+    - `navigation.test.tsx`: Sidebar group rendering, view selection dispatch, course sub-menu collapsible toggle, authenticated vs unauthenticated staff pill states.
+    - `loading-error.test.tsx`: Locked welcome screen, loading states during session validation, error banner rendering, browser authorization progress, cancellation handling.
+- **Desktop Bundle Code-Splitting & Performance Optimization (`apps/edclipse-desktop/src/App.tsx`, `vite.config.ts`)**:
+  - Refactored `App.tsx` view loading using `React.lazy()` with unified `<Suspense>` loading fallback.
+  - Configured Rollup manual chunking separating `vendor-react` and `vendor-lucide`.
+  - Reduced initial JavaScript entry bundle from 787.45 kB (194.16 kB gzip) to 126.02 kB (31.44 kB gzip) — an **84.0% reduction** in cold-boot entry size.
+  - Completely eliminated Vite chunk size warning (>500 kB).
+- **Architecture & Master Roadmap Reconciliation (`brain/*`)**:
+  - Updated Master Roadmap Phase 2 & 3 with explicit requirement that the Desktop Control Center must ultimately provide full native functional coverage of the website Admin Panel (Support Desk, Payments, Staff & Permissions, Bank Accounts, Platform Audit Logs), with browser SSO deep-links designated strictly as an interim convenience.
+  - Removed speculative multi-tenancy from the primary roadmap per Founder directive.
+  - Synchronized `00_PROJECT_STATUS.md`, `01_UNIFIED_MASTER_ROADMAP.md`, `02_FEATURE_IMPLEMENTATION_INVENTORY.md`, `03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md`, `13_TESTING_AND_RELEASE_STATUS.md`, and `15_SECURITY_AND_TECHNICAL_DEBT_REGISTER.md`.
+
+---
+
 ## [1.3.1] — 2026-10-17
 ### Master Authentication, MFA, Device Sessions & Desktop Security Hotfix v2
 

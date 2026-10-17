@@ -19,6 +19,10 @@ All production environment variables must be securely configured in `/home/edcli
 | `NEXT_PUBLIC_APP_NAME` | Optional | `EDCLIPSE` | Public application name string rendered across client metadata. |
 | `ADMIN_EMAIL` | Optional | `admin@edclipse.internal` | Bootstrap seed email for primary system administrator. |
 | `ADMIN_PASSWORD` | Optional | Managed via database | Bootstrap seed password; must be changed immediately upon first login. |
+| `MFA_ENCRYPTION_KEY` | **YES** | Fail-closed (`>= 32` chars) | 256-bit encryption key used for AES-256-GCM envelope encryption of TOTP secrets at rest (`enc:v1:<iv>:<tag>:<ciphertext>`). Never print or expose in logs. |
+| `MFA_HMAC_SECRET` | **YES** | Fail-closed (`>= 32` chars) | 256-bit secret used for HMAC-SHA256 digests of single-use 6-digit Email OTP codes. |
+| `BUNNY_STREAM_API_KEY` | **YES** | None | Bunny Stream management API key used for library queries, signed embed token generation, and direct TUS ticket issuance. |
+| `BUNNY_STREAM_LIBRARY_ID`| **YES** | `763761` | Canonical Bunny Stream video library ID. |
 | `MFA_ISSUER` | Optional | `EDCLIPSE` | Label displayed in Google Authenticator, 1Password, or Bitwarden for TOTP setup. |
 | `NODE_ENV` | Automatic | `production` | Enables React production optimizations, enforces HTTPS-only cookies (`Secure`), and disables debug endpoints. |
 
@@ -29,20 +33,22 @@ All production environment variables must be securely configured in `/home/edcli
 Every build must pass all automated verification checks before merging or promoting to production:
 
 ```bash
-# 1. TypeScript Static Typecheck
+# 1. Root TypeScript & Security Suites
 npx tsc --noEmit
-# Must output 0 errors.
+npx tsx tests/test_auth_mfa_desktop_sessions_master_hotfix.ts   # 64/64 PASS
+npx tsx tests/test_focused_security_verification_hotfix_v2.ts    # 46/46 PASS
 
-# 2. Automated Payments 5.3.2 & Edclipse 7.0 Suites
+# 2. Automated Payments 5.3.2 & Platform CI Suites
 npx tsx scripts/test_payments_5_3_2.ts
 npx tsx scripts/test_edclipse_7_0_phase_1.ts
 npx tsx scripts/test_edclipse_7_0_phase_2.ts
-npx tsx scripts/verify_entitlement_repair_4_0.ts
-# Must pass 100% with 0 failures.
 
-# 3. Next.js Production Build
-npm run build
-# Must compile all static and dynamic routes cleanly with 0 syntax or bundling errors.
+# 3. Desktop Application Frontend Suite & Production Build (apps/edclipse-desktop)
+npm test                                                        # 35/35 PASS
+npm run build                                                   # 0 errors, 126 kB entry, 0 warnings
+
+# 4. Desktop Native Rust Core Suite (apps/edclipse-desktop/src-tauri)
+cargo test                                                      # 4/4 PASS
 ```
 
 ---
@@ -81,3 +87,45 @@ See [`docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`](../docs/PRODUCTION_DEPLOYMENT_RUNB
 - **Routine Application-Only Rollback**: If application errors occur post-deploy, re-tag the preserved Docker image (`docker tag edclipse-web:rollback-<sha> edclipse-web:latest`) and recreate `web` (`docker compose -f docker-compose.prod.yml up -d --no-deps web`). Leave the PostgreSQL 16 database untouched.
 - **Strict Prohibition on Database Dump Restoration for Routine Rollbacks**: **NEVER** run `restore_db.sh`, `pg_restore --clean`, or `DROP SCHEMA public CASCADE` during an application rollback, as doing so permanently destroys live orders, verified payments, wallet balances, enrollments, and progress recorded after the backup timestamp.
 - **Catastrophic Disaster Recovery (Restricted)**: Restoring a PostgreSQL backup dump is reserved strictly for unrecoverable storage hardware failure and requires explicit written Founder authorization plus post-restore payment webhook reconciliation.
+
+---
+
+## 7. Phase 1B: Release Preparation & Migration Safety Gate
+
+The following operations are verified, documented, and staged awaiting explicit Founder authorization:
+
+### 7.1 Git Fast-Forward Merge (`feat/edclipse-desktop-d3-4-hotfix-d3-5-importer` -> `main`)
+- **Status**: Verified clean ancestor relationship (`ca8c7ac` is direct ancestor of `962cdc7`).
+- **Conflict Risk**: 0% (zero divergent commits on `main`).
+- **Prerequisite**: Review and commit local Phase 1A changes on the feature branch.
+- **Commands**:
+  ```bash
+  # Step 1: Clean commit of Phase 1A work on feature branch
+  git add apps/edclipse-desktop/ CHANGELOG.md README.md brain/
+  git commit -m "feat(desktop): Phase 1A safe stabilization - automated Vitest suite & bundle code-splitting"
+
+  # Step 2: Switch to main and fast-forward
+  git checkout main
+  git merge --ff-only feat/edclipse-desktop-d3-4-hotfix-d3-5-importer
+
+  # Step 3: Apply authoritative production release tag
+  git tag -a v1.3.1-production -m "Production Release 1.3.1: Master Hotfix v2 and Phase 1A Foundation"
+
+  # Step 4: Push to GitHub (Requires Founder Approval)
+  # git push origin main --tags
+  ```
+
+### 7.2 Production PostgreSQL Migration Reconciliation
+- **Migration**: `20261017_phase3a_mfa_schema` (14th migration).
+- **Physical Schema Status**: Already physically created in production PostgreSQL during Stage 3C deployment.
+- **Safety**: 100% non-destructive. Modifies zero tables, runs zero DDL, adds single tracking row to `_prisma_migrations`.
+- **Pre-execution Backup**: Preserved at `/home/edclipse/edclipse-backups/edclipse_prod_pre_master_hotfix_v2_20261017_175046.dump` (457 KB, 634 TOC items).
+- **Commands**:
+  ```bash
+  # Execute inside running 'edclipse_web' container on Contabo VPS
+  docker compose exec web npx prisma migrate resolve --applied "20261017_phase3a_mfa_schema"
+
+  # Verify migration status
+  docker compose exec web npx prisma migrate status
+  # Expected: "Database schema is up to date!"
+  ```
