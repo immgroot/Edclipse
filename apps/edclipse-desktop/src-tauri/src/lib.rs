@@ -5,7 +5,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use serde::{Deserialize, Serialize};
-use tauri::{Emitter, State};
+use tauri::{Emitter, Manager, State};
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
@@ -907,6 +907,72 @@ async fn check_dependencies() -> Result<serde_json::Value, String> {
 
     let _ = child.kill();
     Ok(val["data"].clone())
+}
+
+#[tauri::command]
+async fn get_sample_audio_path<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<String, String> {
+    // 1. Try Tauri resource resolver
+    if let Ok(res_dir) = app.path().resource_dir() {
+        let candidates = [
+            res_dir.join("resources/sample_spoken.wav"),
+            res_dir.join("sample_spoken.wav"),
+        ];
+        for c in candidates {
+            if c.exists() && c.is_file() {
+                return Ok(c.to_string_lossy().to_string());
+            }
+        }
+    }
+
+    // 2. Check relative to current executable location
+    if let Ok(exe_path) = std::env::current_exe() {
+        for ancestor in exe_path.ancestors().take(8) {
+            let candidates = [
+                ancestor.join("resources/sample_spoken.wav"),
+                ancestor.join("sample_spoken.wav"),
+                ancestor.join("apps/edclipse-desktop/src-tauri/resources/sample_spoken.wav"),
+                ancestor.join("apps/edclipse-desktop/public/sample_spoken.wav"),
+                ancestor.join("scratch/sample_spoken.wav"),
+            ];
+            for c in candidates {
+                if c.exists() && c.is_file() {
+                    return Ok(c.to_string_lossy().to_string());
+                }
+            }
+        }
+    }
+
+    // 3. Check current working directory and ancestors
+    if let Ok(cwd) = std::env::current_dir() {
+        for ancestor in cwd.ancestors().take(8) {
+            let candidates = [
+                ancestor.join("apps/edclipse-desktop/src-tauri/resources/sample_spoken.wav"),
+                ancestor.join("apps/edclipse-desktop/public/sample_spoken.wav"),
+                ancestor.join("scratch/sample_spoken.wav"),
+                ancestor.join("resources/sample_spoken.wav"),
+                ancestor.join("sample_spoken.wav"),
+            ];
+            for c in candidates {
+                if c.exists() && c.is_file() {
+                    return Ok(c.to_string_lossy().to_string());
+                }
+            }
+        }
+    }
+
+    // 4. Check known development paths
+    let dev_candidates = [
+        PathBuf::from(r"E:\AI Ideas\Udemy AI Website\apps\edclipse-desktop\src-tauri\resources\sample_spoken.wav"),
+        PathBuf::from(r"E:\AI Ideas\Udemy AI Website\scratch\sample_spoken.wav"),
+        PathBuf::from(r"E:\AI Ideas\Udemy AI Website\apps\edclipse-desktop\public\sample_spoken.wav"),
+    ];
+    for c in dev_candidates {
+        if c.exists() && c.is_file() {
+            return Ok(c.to_string_lossy().to_string());
+        }
+    }
+
+    Err("Built-in sample audio file (sample_spoken.wav) could not be located on disk.".to_string())
 }
 
 fn decode_url_component(s: &str) -> String {
@@ -2119,6 +2185,7 @@ pub fn run() {
             save_subtitle_queue,
             clear_subtitle_queue,
             check_dependencies,
+            get_sample_audio_path,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Edclipse Desktop application");

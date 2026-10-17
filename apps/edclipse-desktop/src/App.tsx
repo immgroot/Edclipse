@@ -503,6 +503,8 @@ export const App: React.FC = () => {
             <SettingsView
               settings={settings}
               onUpdateSettings={handleUpdateSettings}
+              session={session}
+              onSessionUpdate={handleUpdateSession}
             />
           )}
 

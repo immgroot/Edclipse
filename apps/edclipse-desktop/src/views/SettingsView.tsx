@@ -18,7 +18,7 @@ import {
   AlertTriangle,
   HardDrive,
 } from "lucide-react";
-import { AppSettings } from "../types";
+import { AppSettings, DesktopSession, DesktopAuthState } from "../types";
 import { saveSettings } from "../services/tauri";
 import {
   getCurrentEnvironment,
@@ -39,11 +39,15 @@ export type SettingsTab = "GENERAL" | "CONNECTION" | "STORAGE" | "DEVELOPER";
 interface SettingsViewProps {
   settings: AppSettings;
   onUpdateSettings: (newSettings: AppSettings) => void;
+  session?: DesktopSession | null;
+  onSessionUpdate?: (newSession: DesktopSession | null, newState: DesktopAuthState) => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   onUpdateSettings,
+  session,
+  onSessionUpdate: _onSessionUpdate,
 }) => {
   const currentEnv = settings.environment || getCurrentEnvironment();
   const [formData, setFormData] = useState<AppSettings>({
@@ -62,14 +66,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsPinging(true);
     const target = env || formData.environment || getCurrentEnvironment();
     const url = target === "production" ? "https://edclipse.com" : "http://localhost:3000";
-    const res = await checkServerConnectivity(url);
+    const res = await checkServerConnectivity(url, 4000, session?.accessToken);
     setServerStatus(res);
     setIsPinging(false);
   };
 
   useEffect(() => {
     checkHealth();
-  }, [formData.environment]);
+  }, [formData.environment, session?.accessToken]);
 
   const handleEnvironmentChange = (env: DesktopEnvironment) => {
     clearVideoCache();

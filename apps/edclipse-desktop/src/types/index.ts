@@ -519,7 +519,9 @@ export interface CurriculumCourseItem {
   title: string;
   slug: string;
   status?: "DRAFT" | "PUBLISHED";
+  description?: string | null;
   sections: CurriculumSectionItem[];
+  resources?: any[];
 }
 
 export interface WorkspaceVideoContext {

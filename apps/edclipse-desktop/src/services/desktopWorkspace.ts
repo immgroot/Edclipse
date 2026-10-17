@@ -872,6 +872,52 @@ export async function checkCourseReadiness(
   );
 }
 
+export interface BulkSubtitlesResponse {
+  success: boolean;
+  courseId: string | null;
+  totalLectures: number;
+  lecturesWithSubtitlesCount: number;
+  missingSubtitlesCount: number;
+  coveragePercent: number;
+  captionsMap: Record<string, Array<{ srclang: string; label: string }>>;
+  details: Array<{
+    lectureId: string;
+    lectureTitle: string;
+    sortOrder: number;
+    sectionId: string;
+    sectionTitle: string;
+    bunnyVideoId: string | null;
+    hasBunnyCaptions: boolean;
+    hasWorkspaceTranscript: boolean;
+    hasCaptions: boolean;
+    captions: Array<{ srclang: string; label: string }>;
+    transcripts: Array<{
+      assetId: string;
+      title: string;
+      provider: string;
+      providerRef: string;
+      fileSize: number;
+    }>;
+  }>;
+}
+
+/**
+ * Fetches unified subtitle and caption tracks across all course lectures in a single call.
+ * Replaces N+1 serial HTTP queries with an atomic, token-refreshed request.
+ */
+export async function fetchBulkSubtitles(
+  session: DesktopSession,
+  courseId?: string,
+  options?: RequestOptions
+): Promise<BulkSubtitlesResponse> {
+  const query = courseId ? `?courseId=${encodeURIComponent(courseId)}` : "";
+  return await workspaceRequest<BulkSubtitlesResponse>(
+    `/api/desktop/curriculum/subtitles/bulk${query}`,
+    session,
+    { ...options, method: "GET" }
+  );
+}
+
 
 
 

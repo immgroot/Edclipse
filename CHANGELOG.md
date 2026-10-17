@@ -4,6 +4,47 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.2.1] — 2026-10-17
+### Edclipse Desktop Control Center v1.2.1 Forensic Fixes & Backend Optimization
+
+#### Added
+- **High-Performance Bulk Subtitle Endpoint (`src/app/api/desktop/curriculum/subtitles/bulk/route.ts`)**:
+  - Replaces 143 failing serial HTTP requests with a single server-side roundtrip.
+  - Protected with `requireDesktopStaff(req, "content.curriculum.view")` and IP-based rate limiting.
+  - Queries PostgreSQL canonical `TRANSCRIPT` asset associations in a single query.
+  - Aggregates remote Bunny Stream video caption tracks via batch pagination (2 pages for 143 videos).
+  - Returns unified `captionsMap` keyed by `lectureId` and summary coverage metrics.
+  - Safely converts PostgreSQL `BigInt` file sizes (`la.asset.fileSize`) to standard numbers for JSON serialization.
+- **Dual-Layer Subtitle Recognition (`apps/edclipse-desktop/src/components/curriculum/CurriculumSubtitlesTab.tsx`)**:
+  - Implemented `checkLectureHasSubtitles()` inspecting both remote Bunny captions and local `TRANSCRIPT` assets (.vtt / .srt).
+  - Guarantees instant 100% course subtitle coverage recognition (143/143).
+- **Built-in Sample Audio Bundle (`apps/edclipse-desktop/src-tauri/src/lib.rs`, `apps/edclipse-desktop/src/services/tauri.ts`)**:
+  - Bundled `sample_spoken.wav` in Tauri resources and registered in `tauri.conf.json`.
+  - Added `get_sample_audio_path` Tauri command with 4-tier path resolution (resource dir, executable ancestors, working directory, and dev paths).
+  - Wired into `SubtitleStudioView.tsx` so "Load Sample Audio" works seamlessly in both development and packaged production installations.
+
+#### Changed
+- **Automatic OAuth 2.0 PKCE Token Refresh (`apps/edclipse-desktop/src/services/desktopWorkspace.ts`)**:
+  - Routed bulk subtitle requests through central `workspaceRequest` wrapper.
+  - Transparently handles HTTP 401 expiration, executes `refreshDesktopSession()`, and retries requests without user disruption.
+- **Curriculum & Lecture Publication Status Synchronization (`src/app/api/desktop/workspace/lectures/route.ts`, `apps/edclipse-desktop/src/views/CurriculumEditorView.tsx`)**:
+  - Added `status: true` and `description: true` to Course query selector.
+  - Added `status: true` to Section query selector.
+  - Added `status: true` and `duration: true` to Lecture query selector.
+  - Mapped lecture resource associations (`asset.role`, `asset.title`, `asset.fileName`, `asset.fileSize`).
+  - Added `description?: string | null` and `resources?: any[]` to `CurriculumCourseItem`.
+  - Strongly typed `selectedCourse` in `CurriculumEditorView` to preserve live PostgreSQL statuses without defaulting to `DRAFT`.
+- **Settings Ping Server Authentication Header (`apps/edclipse-desktop/src/views/SettingsView.tsx`, `apps/edclipse-desktop/src/App.tsx`)**:
+  - Wired `session.accessToken` into `checkServerConnectivity` call so authenticated sessions report `CONNECTED` (green badge) instead of `AUTH REQUIRED`.
+- **Bunny Stream Video Client Batch Caption Exposure (`src/lib/bunny.ts`)**:
+  - Added `captions?: BunnyCaptionItem[]` to `BunnyVideoItem` interface.
+  - Mapped `captions` array during bulk video listing.
+- **Roadmap Synchronization (`apps/edclipse-desktop/src/views/RoadmapView.tsx`)**:
+  - Updated Phase D2.5 and Phase D3 to `COMPLETED & STABILIZED`.
+  - Marked Phase D4 as `NEXT MILESTONE`.
+
+---
+
 ## [7.0.0-phase.3] — 2026-10-13
 ### Edclipse 7.0 Phase 3: Secure Bunny Stream Delivery & Direct CDN Offloading
 

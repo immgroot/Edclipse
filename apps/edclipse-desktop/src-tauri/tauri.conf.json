@@ -31,7 +31,8 @@
     "active": true,
     "targets": "all",
     "resources": [
-      "../sidecar/engine.py"
+      "../sidecar/engine.py",
+      "resources/sample_spoken.wav"
     ],
     "icon": [
       "icons/32x32.png",

@@ -36,6 +36,7 @@ import {
   openPathInExplorer,
   addHistoryEntry,
   formatBytes,
+  getSampleAudioPath,
 } from "../services/tauri";
 import { uploadResource, linkAssetToLecture } from "../services/desktopWorkspace";
 import { getServerUrl } from "../services/desktopEnvironment";
@@ -144,18 +145,26 @@ export const SubtitleStudioView: React.FC<SubtitleStudioViewProps> = ({
   };
 
   // Quick preset sample for immediate testing
-  const handleLoadSampleFile = () => {
-    setSelectedFile({
-      path: "scratch/sample_spoken.wav",
-      name: "sample_spoken.wav (Built-in Audio Sample)",
-      size: 246274,
-      duration: 5.58,
-    });
-    setCues([]);
-    setStatusMessage({
-      type: "info",
-      text: "Loaded verified test sample: scratch/sample_spoken.wav",
-    });
+  const handleLoadSampleFile = async () => {
+    try {
+      const samplePath = await getSampleAudioPath();
+      setSelectedFile({
+        path: samplePath,
+        name: "sample_spoken.wav (Built-in Audio Sample)",
+        size: 246274,
+        duration: 5.58,
+      });
+      setCues([]);
+      setStatusMessage({
+        type: "info",
+        text: `Loaded verified test sample: ${samplePath}`,
+      });
+    } catch (err: any) {
+      setStatusMessage({
+        type: "error",
+        text: `Failed to locate sample audio: ${err?.message || err}`,
+      });
+    }
   };
 
   // Quick preset for authorized real lecture video (7.34 min)

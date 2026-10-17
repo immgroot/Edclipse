@@ -456,6 +456,7 @@ export interface BunnyVideoItem {
   storageSize: number;
   hasMP4Fallback: boolean;
   collectionId?: string | null;
+  captions?: BunnyCaptionItem[];
 }
 
 export interface ListBunnyVideosResult {
@@ -567,6 +568,12 @@ export async function listBunnyVideos(
         storageSize: typeof v.storageSize === "number" ? v.storageSize : 0,
         hasMP4Fallback: Boolean(v.hasMP4Fallback),
         collectionId: v.collectionId || null,
+        captions: Array.isArray(v.captions)
+          ? v.captions.map((c: any) => ({
+              srclang: String(c.srclang || "").trim().toLowerCase(),
+              label: String(c.label || c.srclang || "English").trim(),
+            })).filter((c: any) => Boolean(c.srclang))
+          : undefined,
       };
     });
 

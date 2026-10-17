@@ -28,6 +28,7 @@ import { subtitleQueue } from "../../services/subtitleQueue";
 import { pickCourseFolder, scanCourseDirectory, exportSubtitles } from "../../services/tauri";
 import { desktopFetch } from "../../services/desktopHttp";
 import { getServerUrl } from "../../services/desktopEnvironment";
+import { fetchBulkSubtitles } from "../../services/desktopWorkspace";
 import { Card } from "../ui/Card";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
@@ -57,7 +58,7 @@ export const CurriculumSubtitlesTab: React.FC<CurriculumSubtitlesTabProps> = ({
   session,
   hardware,
   models,
-  onSessionUpdate: _onSessionUpdate,
+  onSessionUpdate,
   onNavigateStudioWithVideo,
 }) => {
   // Queue state
@@ -114,11 +115,26 @@ export const CurriculumSubtitlesTab: React.FC<CurriculumSubtitlesTabProps> = ({
   const scanExistingRemoteCaptions = async () => {
     if (!session) return;
     setIsScanningRemote(true);
-    const newMap: RemoteCaptionMap = {};
     const serverUrl = getServerUrl();
 
     try {
-      // Check first 15 lectures concurrently to avoid rate limit spikes
+      // 1. High-speed atomic bulk subtitle query (with auto token refresh)
+      try {
+        const bulkRes = await fetchBulkSubtitles(session, course.id, { onSessionUpdate });
+        if (bulkRes && bulkRes.success && bulkRes.captionsMap) {
+          setRemoteCaptions((prev) => ({ ...prev, ...bulkRes.captionsMap }));
+          setStatusMessage({
+            type: "success",
+            text: `Verified subtitles across ${bulkRes.totalLectures} course lectures (${bulkRes.lecturesWithSubtitlesCount} with captions, ${bulkRes.missingSubtitlesCount} missing).`,
+          });
+          return;
+        }
+      } catch (bulkErr: any) {
+        console.warn("Bulk subtitles query failed, falling back to per-lecture query:", bulkErr);
+      }
+
+      // 2. Fallback per-lecture scan
+      const newMap: RemoteCaptionMap = {};
       const batchSize = 10;
       for (let i = 0; i < allLectures.length; i += batchSize) {
         const batch = allLectures.slice(i, i + batchSize);
@@ -203,16 +219,22 @@ export const CurriculumSubtitlesTab: React.FC<CurriculumSubtitlesTabProps> = ({
     }
   };
 
-  // Metric computations
-  const totalLectures = allLectures.length;
-  const lecturesWithCaptionsCount = allLectures.filter((lec) => {
+  // Subtitle detection helper checking both remote Bunny tracks and PostgreSQL workspace TRANSCRIPT/VTT assets
+  const checkLectureHasSubtitles = (lec: any): boolean => {
     const hasRemote = (remoteCaptions[lec.id] || []).length > 0;
     const hasWorkspace = ((lec as any).resources || []).some(
-      (r: any) => r.type === "NOTE" || (r.fileName && (r.fileName.endsWith(".vtt") || r.fileName.endsWith(".srt")))
+      (r: any) =>
+        r.role === "TRANSCRIPT" ||
+        r.type === "NOTE" ||
+        (r.fileName && (r.fileName.endsWith(".vtt") || r.fileName.endsWith(".srt"))) ||
+        (r.title && (r.title.endsWith(".vtt") || r.title.endsWith(".srt")))
     );
     return hasRemote || hasWorkspace;
-  }).length;
+  };
 
+  // Metric computations
+  const totalLectures = allLectures.length;
+  const lecturesWithCaptionsCount = allLectures.filter(checkLectureHasSubtitles).length;
   const lecturesMissingCaptionsCount = Math.max(0, totalLectures - lecturesWithCaptionsCount);
 
   // Active Job Telemetry
@@ -351,11 +373,7 @@ export const CurriculumSubtitlesTab: React.FC<CurriculumSubtitlesTabProps> = ({
         if (!matchTitle && !matchSec) return false;
       }
 
-      const hasRemote = (remoteCaptions[lec.id] || []).length > 0;
-      const hasWorkspace = ((lec as any).resources || []).some(
-        (r: any) => r.type === "NOTE" || (r.fileName && (r.fileName.endsWith(".vtt") || r.fileName.endsWith(".srt")))
-      );
-      const hasCaptions = hasRemote || hasWorkspace;
+      const hasCaptions = checkLectureHasSubtitles(lec);
 
       const job = queueJobs.find((j) => j.lectureId === lec.id);
 
@@ -671,7 +689,11 @@ export const CurriculumSubtitlesTab: React.FC<CurriculumSubtitlesTabProps> = ({
             const hasRemoteCaptions = (remoteCaptions[lec.id] || []).length > 0;
             const remoteTracks = remoteCaptions[lec.id] || [];
             const hasWorkspaceNote = ((lec as any).resources || []).some(
-              (r: any) => r.type === "NOTE" || (r.fileName && (r.fileName.endsWith(".vtt") || r.fileName.endsWith(".srt")))
+              (r: any) =>
+                r.role === "TRANSCRIPT" ||
+                r.type === "NOTE" ||
+                (r.fileName && (r.fileName.endsWith(".vtt") || r.fileName.endsWith(".srt"))) ||
+                (r.title && (r.title.endsWith(".vtt") || r.title.endsWith(".srt")))
             );
             const job = queueJobs.find((j) => j.lectureId === lec.id);
             const localFile = localVideoMap[lec.id];

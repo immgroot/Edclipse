@@ -473,3 +473,11 @@ export async function scanCourseDirectory(dirPath: string): Promise<ScannedCours
     warnings: [],
   };
 }
+
+export async function getSampleAudioPath(): Promise<string> {
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<string>("get_sample_audio_path");
+  }
+  return "scratch/sample_spoken.wav";
+}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   BookOpen,
   FolderTree,
@@ -339,7 +339,18 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
     }
   }, [selectedCourseId]);
 
-  const selectedCourse = courses.find((c) => c.id === selectedCourseId) || null;
+  const selectedCourse = useMemo<CurriculumCourseItem | null>(() => {
+    const fromList = courses.find((c) => c.id === selectedCourseId) || null;
+    if (!fromList) return null;
+    if (detailedCourse && detailedCourse.id === selectedCourseId) {
+      return {
+        ...fromList,
+        ...detailedCourse,
+        sections: (detailedCourse.sections || fromList.sections) as CurriculumCourseItem["sections"],
+      } as CurriculumCourseItem;
+    }
+    return fromList;
+  }, [courses, selectedCourseId, detailedCourse]);
 
   const showNotification = (msg: string) => {
     setSuccessMsg(msg);
