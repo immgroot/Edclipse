@@ -30,6 +30,8 @@ const REASON_MESSAGES: Record<string, string> = {
   membership_expired:
     "Your platform membership has expired. Please contact an administrator for renewal.",
   session_expired: "Your login session has expired. Please sign in again.",
+  mfa_required:
+    "Two-factor authentication is required to authorize this application. Please sign in to verify your identity.",
 };
 
 type MfaMethod = "TOTP" | "EMAIL" | "RECOVERY_CODE";
@@ -57,6 +59,7 @@ function LoginContent() {
   const [isStaffUser, setIsStaffUser] = useState(false);
 
   // Email OTP Cooldown & Dispatch State
+  const [emailDispatched, setEmailDispatched] = useState(false);
   const [emailSending, setEmailSending] = useState(false);
   const [emailCooldown, setEmailCooldown] = useState(0);
   const [emailSentNotice, setEmailSentNotice] = useState<string | null>(null);
@@ -109,12 +112,8 @@ function LoginContent() {
           setMaskedEmail(data.maskedEmail || null);
           const initialMethod = (data.preferredMethod as MfaMethod) || (data.methods?.[0] as MfaMethod) || "TOTP";
           setSelectedMethod(initialMethod);
+          setEmailDispatched(false);
           setIsLoading(false);
-
-          // If preferred method is EMAIL, dispatch first OTP automatically
-          if (initialMethod === "EMAIL") {
-            dispatchEmailOtp(data.mfaToken);
-          }
           return;
         }
 
@@ -223,6 +222,7 @@ function LoginContent() {
     setMfaToken(null);
     setMfaCode("");
     setEmailSentNotice(null);
+    setEmailDispatched(false);
     setIsLoading(false);
   };
 
@@ -396,7 +396,6 @@ function LoginContent() {
                     onClick={() => {
                       setSelectedMethod("EMAIL");
                       setMfaCode("");
-                      if (emailCooldown === 0) dispatchEmailOtp();
                     }}
                     className={`py-1.5 px-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1 cursor-pointer ${
                       selectedMethod === "EMAIL"
@@ -450,34 +449,69 @@ function LoginContent() {
               )}
 
               {selectedMethod === "EMAIL" && (
-                <>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-300">
-                      Code dispatched to: <strong>{maskedEmail || "your email"}</strong>
-                    </span>
-                    <button
-                      type="button"
-                      disabled={emailSending || emailCooldown > 0}
-                      onClick={() => dispatchEmailOtp()}
-                      className="text-violet-400 hover:text-violet-300 disabled:opacity-50 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                    >
-                      <RefreshCw className={`w-3 h-3 ${emailSending ? "animate-spin" : ""}`} />
-                      <span>{emailCooldown > 0 ? `Resend (${emailCooldown}s)` : "Resend code"}</span>
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={6}
-                    value={mfaCode}
-                    onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
-                    placeholder="000000"
-                    autoFocus
-                    required
-                    className="w-full bg-zinc-950 border border-zinc-700 focus:border-violet-500 rounded-xl px-4 py-3 text-center text-xl font-mono tracking-widest text-zinc-100"
-                  />
-                </>
+                <div className="space-y-3">
+                  {!emailDispatched ? (
+                    <div className="space-y-3 py-1">
+                      <p className="text-xs text-zinc-300 leading-relaxed">
+                        To sign in using Email OTP, click below to dispatch a single-use 6-digit verification code to:
+                      </p>
+                      <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-xs font-mono text-zinc-200 truncate">
+                          <Mail className="w-4 h-4 text-violet-400 shrink-0" />
+                          <span className="truncate">{maskedEmail || "your registered email"}</span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={emailSending}
+                          onClick={async () => {
+                            await dispatchEmailOtp();
+                            setEmailDispatched(true);
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-semibold shadow-md shadow-violet-600/20 transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+                        >
+                          {emailSending ? (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Mail className="w-3.5 h-3.5" />
+                          )}
+                          <span>{emailSending ? "Sending..." : "Send Code"}</span>
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-zinc-500 leading-relaxed">
+                        No email is sent until you click <strong>Send Code</strong>. The code expires in 5 minutes.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-zinc-300">
+                          Code dispatched to: <strong>{maskedEmail || "your email"}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          disabled={emailSending || emailCooldown > 0}
+                          onClick={() => dispatchEmailOtp()}
+                          className="text-violet-400 hover:text-violet-300 disabled:opacity-50 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                        >
+                          <RefreshCw className={`w-3 h-3 ${emailSending ? "animate-spin" : ""}`} />
+                          <span>{emailCooldown > 0 ? `Resend (${emailCooldown}s)` : "Resend code"}</span>
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={6}
+                        value={mfaCode}
+                        onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
+                        placeholder="000000"
+                        autoFocus
+                        required
+                        className="w-full bg-zinc-950 border border-zinc-700 focus:border-violet-500 rounded-xl px-4 py-3 text-center text-xl font-mono tracking-widest text-zinc-100"
+                      />
+                    </>
+                  )}
+                </div>
               )}
 
               {selectedMethod === "RECOVERY_CODE" && (
@@ -519,14 +553,22 @@ function LoginContent() {
             {/* Verify & Sign In Button */}
             <button
               type="submit"
-              disabled={!mfaCode.trim() || isLoading}
+              disabled={
+                !mfaCode.trim() ||
+                isLoading ||
+                (selectedMethod === "EMAIL" && !emailDispatched)
+              }
               className="w-full py-3 px-4 bg-violet-600 hover:bg-violet-500 active:scale-[0.99] disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-lg shadow-violet-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               {isLoading ? (
                 <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : (
                 <>
-                  <span>Verify & Sign In</span>
+                  <span>
+                    {selectedMethod === "EMAIL" && !emailDispatched
+                      ? "Send Code to Proceed"
+                      : "Verify & Sign In"}
+                  </span>
                   <ShieldCheck className="w-4 h-4" />
                 </>
               )}

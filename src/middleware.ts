@@ -102,13 +102,20 @@ export async function middleware(req: NextRequest) {
 
   // 5. Login & Register page routing
   if (pathname === "/login" || pathname === "/register") {
+    const returnUrl = req.nextUrl.searchParams.get("returnUrl") || req.nextUrl.searchParams.get("from");
+    const reason = req.nextUrl.searchParams.get("reason");
+    const reauth = req.nextUrl.searchParams.get("reauth");
+
+    // If visitor was directed to login with an explicit returnUrl, reason, or reauth directive,
+    // do NOT short-circuit redirect them back to the return destination (prevents infinite redirect loops
+    // when returning from desktop-authorize, MFA checkpoints, or expired sessions).
+    if (returnUrl || reason || reauth) {
+      return NextResponse.next();
+    }
+
     if (session) {
       if (session.status !== "ACTIVE" && !isStaffRole(session.role)) {
         return NextResponse.redirect(new URL("/account-status", req.url));
-      }
-      const returnUrl = req.nextUrl.searchParams.get("returnUrl") || req.nextUrl.searchParams.get("from");
-      if (returnUrl && returnUrl.startsWith("/") && !returnUrl.startsWith("//") && !returnUrl.includes("://") && !returnUrl.includes("\\")) {
-        return NextResponse.redirect(new URL(returnUrl, req.url));
       }
       if (isStaffRole(session.role)) {
         return NextResponse.redirect(new URL("/admin", req.url));

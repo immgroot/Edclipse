@@ -57,6 +57,20 @@ interface TrustedDeviceItem {
   isCurrent: boolean;
 }
 
+interface DesktopDeviceItem {
+  id: string;
+  clientDeviceId: string;
+  deviceLabel: string;
+  osVersion: string;
+  appVersion: string;
+  status: "ACTIVE" | "REVOKED";
+  isActive: boolean;
+  lastSeenAt: string;
+  enrolledAt?: string;
+  revokedAt?: string | null;
+  revokedReason?: string | null;
+}
+
 interface MfaPolicyStatus {
   status: "OPTIONAL" | "ENROLLED" | "GRACE_PERIOD" | "ENFORCED";
   isStaff: boolean;
@@ -117,8 +131,11 @@ export default function SecurityPage() {
   // MFA Unified Status
   const [mfaStatus, setMfaStatus] = useState<MfaStatusData | null>(null);
 
-  // TOTP Setup Modal State
+  // TOTP Setup Modal State (with Bug 5 Step-Up Verification support)
   const [isTotpModalOpen, setIsTotpModalOpen] = useState(false);
+  const [totpStage, setTotpStage] = useState<"STEP_UP" | "SHOW_QR">("SHOW_QR");
+  const [totpStepUpCode, setTotpStepUpCode] = useState("");
+  const [isSubmittingStepUp, setIsSubmittingStepUp] = useState(false);
   const [totpSetupData, setTotpSetupData] = useState<{
     secret: string;
     qrDataUrl: string;
@@ -138,10 +155,11 @@ export default function SecurityPage() {
   const [isEnablingEmail, setIsEnablingEmail] = useState(false);
   const [emailMfaError, setEmailMfaError] = useState("");
 
-  // Disable MFA Modal State
+  // Disable MFA Modal State (with Bug 6 Step-Up & Policy Enforced checks)
   const [isDisableModalOpen, setIsDisableModalOpen] = useState(false);
   const [disableMethod, setDisableMethod] = useState<"TOTP" | "EMAIL" | "ALL">("ALL");
   const [disablePassword, setDisablePassword] = useState("");
+  const [disableMfaCode, setDisableMfaCode] = useState("");
   const [isDisabling, setIsDisabling] = useState(false);
   const [disableError, setDisableError] = useState("");
 
@@ -153,12 +171,32 @@ export default function SecurityPage() {
   const [displayRecoveryCodes, setDisplayRecoveryCodes] = useState<string[] | null>(null);
   const [copiedAllRecovery, setCopiedAllRecovery] = useState(false);
 
-  // Sessions & Policy State
+  // Sessions & Policy State (Bug 4 Staff Multi-Session Support)
   const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [isStaffUser, setIsStaffUser] = useState(false);
+  const [effectivePolicy, setEffectivePolicy] = useState<string>("SINGLE_DEVICE");
+  const [maxAllowedSessions, setMaxAllowedSessions] = useState<number>(1);
   const [devicePolicy, setDevicePolicy] = useState<"SINGLE_DEVICE" | "TWO_DEVICES">("SINGLE_DEVICE");
   const [isUpdatingPolicy, setIsUpdatingPolicy] = useState(false);
   const [isRevokingSession, setIsRevokingSession] = useState<string | null>(null);
   const [isRevokingAllOther, setIsRevokingAllOther] = useState(false);
+
+  // Desktop Devices State (Bug 7 Authorized Desktop Applications)
+  const [desktopDevices, setDesktopDevices] = useState<DesktopDeviceItem[]>([]);
+  const [isRevokeDesktopModalOpen, setIsRevokeDesktopModalOpen] = useState(false);
+  const [revokeTargetDevice, setRevokeTargetDevice] = useState<DesktopDeviceItem | null>(null);
+  const [isRevokingAllDesktop, setIsRevokingAllDesktop] = useState(false);
+  const [revokeDesktopPassword, setRevokeDesktopPassword] = useState("");
+  const [revokeDesktopMfaCode, setRevokeDesktopMfaCode] = useState("");
+  const [isSubmittingDesktopRevocation, setIsSubmittingDesktopRevocation] = useState(false);
+  const [revokeDesktopError, setRevokeDesktopError] = useState("");
+
+  // Account-Wide Sign Out Everywhere State (Bug 7 / 8.7)
+  const [isSignOutEverywhereModalOpen, setIsSignOutEverywhereModalOpen] = useState(false);
+  const [signOutEverywherePassword, setSignOutEverywherePassword] = useState("");
+  const [signOutEverywhereMfaCode, setSignOutEverywhereMfaCode] = useState("");
+  const [isSigningOutEverywhere, setIsSigningOutEverywhere] = useState(false);
+  const [signOutEverywhereError, setSignOutEverywhereError] = useState("");
 
   // Trusted Devices State
   const [trustedDevices, setTrustedDevices] = useState<TrustedDeviceItem[]>([]);
@@ -180,22 +218,33 @@ export default function SecurityPage() {
   const fetchSecurityData = async () => {
     try {
       setLoading(true);
-      const [meRes, sessionsRes, policyRes, trustedRes, mfaRes] = await Promise.all([
+      const [meRes, sessionsRes, policyRes, trustedRes, mfaRes, desktopRes] = await Promise.all([
         fetch("/api/auth/me", { cache: "no-store" }),
         fetch("/api/auth/sessions", { cache: "no-store" }),
         fetch("/api/auth/device-policy", { cache: "no-store" }),
         fetch("/api/auth/trusted-devices", { cache: "no-store" }),
         fetch("/api/auth/mfa/status", { cache: "no-store" }),
+        fetch("/api/auth/desktop-devices", { cache: "no-store" }),
       ]);
 
       if (meRes.ok) {
         const meData = await meRes.json();
-        setUser(meData.user || meData);
+        const resolvedUser = meData.user || meData;
+        setUser(resolvedUser);
       }
 
       if (sessionsRes.ok) {
         const sData = await sessionsRes.json();
         setSessions(sData.sessions || []);
+        if (typeof sData.isStaff === "boolean") {
+          setIsStaffUser(sData.isStaff);
+        }
+        if (sData.effectivePolicy) {
+          setEffectivePolicy(sData.effectivePolicy);
+        }
+        if (sData.maxAllowedSessions) {
+          setMaxAllowedSessions(sData.maxAllowedSessions);
+        }
       }
 
       if (policyRes.ok) {
@@ -213,6 +262,17 @@ export default function SecurityPage() {
       if (mfaRes.ok) {
         const mData: MfaStatusData = await mfaRes.json();
         setMfaStatus(mData);
+        if (mData.policy?.isStaff) {
+          setIsStaffUser(true);
+        }
+      }
+
+      if (desktopRes.ok) {
+        const dData = await desktopRes.json();
+        setDesktopDevices(dData.devices || []);
+        if (typeof dData.isStaff === "boolean") {
+          setIsStaffUser(dData.isStaff);
+        }
       }
     } catch (err) {
       console.error("Failed to load security data:", err);
@@ -225,32 +285,66 @@ export default function SecurityPage() {
     fetchSecurityData();
   }, []);
 
-  // --- Handlers for TOTP ---
-  const handleOpenTotpModal = async () => {
+  // --- Handlers for TOTP (Bug 5: Step-Up verification on replace) ---
+  const requestTotpSetupSecret = async (mfaCodeParam?: string) => {
     try {
+      setIsSubmittingStepUp(true);
       setTotpError("");
-      setTotpCode("");
-      setTotpSetupData(null);
-      setIsTotpModalOpen(true);
 
-      const res = await fetch("/api/auth/mfa/setup", { method: "POST" });
+      const res = await fetch("/api/auth/mfa/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(mfaCodeParam ? { mfaCode: mfaCodeParam } : {}),
+      });
+
       const data = await res.json();
 
       if (!res.ok) {
+        if (data.code === "STEP_UP_MFA_REQUIRED") {
+          setTotpStage("STEP_UP");
+          setTotpError("Verification code required to modify two-factor configuration.");
+          return;
+        }
         setTotpError(data.error || "Failed to initialize Authenticator setup.");
         return;
       }
 
       setTotpSetupData(data);
+      setTotpStage("SHOW_QR");
     } catch {
       setTotpError("Network error. Please try again.");
+    } finally {
+      setIsSubmittingStepUp(false);
     }
+  };
+
+  const handleOpenTotpModal = async () => {
+    setTotpError("");
+    setTotpCode("");
+    setTotpStepUpCode("");
+    setTotpSetupData(null);
+    setIsTotpModalOpen(true);
+
+    if (mfaStatus?.mfaTotpEnabled) {
+      // Require step-up first before generating new secret
+      setTotpStage("STEP_UP");
+    } else {
+      setTotpStage("SHOW_QR");
+      await requestTotpSetupSecret();
+    }
+  };
+
+  const handleTotpStepUpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (totpStepUpCode.length !== 6) return;
+    await requestTotpSetupSecret(totpStepUpCode);
   };
 
   const handleCancelTotpSetup = async () => {
     setIsTotpModalOpen(false);
     setTotpSetupData(null);
     setTotpCode("");
+    setTotpStepUpCode("");
     setTotpError("");
     try {
       await fetch("/api/auth/mfa/setup", { method: "DELETE" });
@@ -294,15 +388,12 @@ export default function SecurityPage() {
     }
   };
 
-  // --- Handlers for Email 2FA ---
+  // --- Handlers for Email 2FA (No automatic dispatch on modal open) ---
   const handleOpenEmailModal = () => {
     setEmailMfaError("");
     setEmailCode("");
     setEmailSentNotice(null);
     setIsEmailModalOpen(true);
-    if (emailCooldown === 0) {
-      dispatchSetupEmailOtp();
-    }
   };
 
   const dispatchSetupEmailOtp = async () => {
@@ -388,10 +479,11 @@ export default function SecurityPage() {
     }
   };
 
-  // --- Handlers for Disabling MFA ---
+  // --- Handlers for Disabling MFA (Bug 6: Step-Up verification & Policy Enforced) ---
   const handleOpenDisableModal = (method: "TOTP" | "EMAIL" | "ALL") => {
     setDisableMethod(method);
     setDisablePassword("");
+    setDisableMfaCode("");
     setDisableError("");
     setIsDisableModalOpen(true);
   };
@@ -407,24 +499,141 @@ export default function SecurityPage() {
       const res = await fetch("/api/auth/mfa/disable", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: disablePassword, method: disableMethod }),
+        body: JSON.stringify({
+          password: disablePassword,
+          method: disableMethod,
+          mfaCode: disableMfaCode || undefined,
+        }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
-        setDisableError(data.error || "Failed to disable method. Please verify your password.");
+        setDisableError(data.error || "Failed to disable method. Please verify your credentials.");
         return;
       }
 
       setIsDisableModalOpen(false);
       setDisablePassword("");
+      setDisableMfaCode("");
       setNotice({ type: "success", message: data.message || "Two-factor authentication method disabled." });
       await fetchSecurityData();
     } catch {
       setDisableError("Network error. Please try again.");
     } finally {
       setIsDisabling(false);
+    }
+  };
+
+  // --- Handlers for Desktop Devices (Bug 7: Remote revocation from web) ---
+  const handleOpenRevokeDesktopModal = (device: DesktopDeviceItem | null, revokeAll: boolean = false) => {
+    setRevokeTargetDevice(device);
+    setIsRevokingAllDesktop(revokeAll);
+    setRevokeDesktopPassword("");
+    setRevokeDesktopMfaCode("");
+    setRevokeDesktopError("");
+    setIsRevokeDesktopModalOpen(true);
+  };
+
+  const handleConfirmDesktopRevocation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setIsSubmittingDesktopRevocation(true);
+      setRevokeDesktopError("");
+
+      let res: Response;
+      if (isRevokingAllDesktop) {
+        res = await fetch("/api/auth/desktop-devices/revoke-all", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            password: revokeDesktopPassword || undefined,
+            mfaCode: revokeDesktopMfaCode || undefined,
+          }),
+        });
+      } else if (revokeTargetDevice) {
+        res = await fetch("/api/auth/desktop-devices", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            deviceId: revokeTargetDevice.id,
+            password: revokeDesktopPassword || undefined,
+            mfaCode: revokeDesktopMfaCode || undefined,
+          }),
+        });
+      } else {
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) {
+        setRevokeDesktopError(data.error || "Verification failed. Please check your credentials.");
+        return;
+      }
+
+      setIsRevokeDesktopModalOpen(false);
+      setRevokeTargetDevice(null);
+      setRevokeDesktopPassword("");
+      setRevokeDesktopMfaCode("");
+      setNotice({
+        type: "success",
+        message:
+          data.message ||
+          (isRevokingAllDesktop
+            ? "All Desktop Control Center applications revoked."
+            : "Desktop device revoked successfully."),
+      });
+      await fetchSecurityData();
+    } catch {
+      setRevokeDesktopError("Network connection error. Please try again.");
+    } finally {
+      setIsSubmittingDesktopRevocation(false);
+    }
+  };
+
+  // --- Handlers for Sign Out Everywhere (Bug 7 / 8.7) ---
+  const handleOpenSignOutEverywhereModal = () => {
+    setSignOutEverywherePassword("");
+    setSignOutEverywhereMfaCode("");
+    setSignOutEverywhereError("");
+    setIsSignOutEverywhereModalOpen(true);
+  };
+
+  const handleConfirmSignOutEverywhere = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setIsSigningOutEverywhere(true);
+      setSignOutEverywhereError("");
+
+      const res = await fetch("/api/auth/sessions/sign-out-everywhere", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          password: signOutEverywherePassword || undefined,
+          mfaCode: signOutEverywhereMfaCode || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setSignOutEverywhereError(data.error || "Verification failed. Please check your credentials.");
+        return;
+      }
+
+      setIsSignOutEverywhereModalOpen(false);
+      setSignOutEverywherePassword("");
+      setSignOutEverywhereMfaCode("");
+      setNotice({
+        type: "success",
+        message:
+          data.message ||
+          "All other browser sessions, desktop applications, and trusted browsers signed out successfully.",
+      });
+      await fetchSecurityData();
+    } catch {
+      setSignOutEverywhereError("Network connection error. Please try again.");
+    } finally {
+      setIsSigningOutEverywhere(false);
     }
   };
 
@@ -939,7 +1148,7 @@ export default function SecurityPage() {
 
         {/* ================= SECTION 2: DEVICE POLICY & SESSIONS ================= */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-zinc-800">
-          {/* Device Sign-In Policy Card */}
+          {/* Device Sign-In Policy Card (Bug 4) */}
           <div className="p-6 sm:p-7 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl flex flex-col justify-between space-y-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -947,69 +1156,94 @@ export default function SecurityPage() {
                   <Laptop className="w-4 h-4 text-violet-400" />
                   <span>Device Sign-In Policy</span>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-violet-500/10 text-violet-300 border border-violet-500/30">
-                  {devicePolicy === "TWO_DEVICES" ? "MAX 2 DEVICES" : "SINGLE DEVICE"}
-                </span>
+                {isStaffUser || effectivePolicy === "STAFF_MULTI_SESSION" ? (
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                    STAFF MULTI-SESSION (MAX {maxAllowedSessions || 5})
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-violet-500/10 text-violet-300 border border-violet-500/30">
+                    {devicePolicy === "TWO_DEVICES" ? "MAX 2 DEVICES" : "SINGLE DEVICE"}
+                  </span>
+                )}
               </div>
 
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Control how many simultaneous devices you can remain signed into.
-              </p>
-
-              <div className="space-y-2 pt-1">
-                <label
-                  onClick={() => handleUpdateDevicePolicy("SINGLE_DEVICE")}
-                  className={`flex items-start gap-3 p-2.5 rounded-xl border cursor-pointer transition-colors ${
-                    devicePolicy === "SINGLE_DEVICE"
-                      ? "bg-violet-950/30 border-violet-700/60 text-zinc-100"
-                      : "bg-zinc-950/40 border-zinc-800 text-zinc-400 hover:border-zinc-700"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="devicePolicy"
-                    checked={devicePolicy === "SINGLE_DEVICE"}
-                    onChange={() => handleUpdateDevicePolicy("SINGLE_DEVICE")}
-                    className="mt-0.5 text-violet-600 focus:ring-violet-500"
-                  />
-                  <div className="text-xs">
-                    <span className="font-semibold block text-zinc-200">
-                      Single Device (Recommended)
-                    </span>
-                    <span className="text-[11px] text-zinc-400">
-                      Signing in from a new browser or device immediately logs out previous sessions.
-                    </span>
+              {isStaffUser || effectivePolicy === "STAFF_MULTI_SESSION" ? (
+                <div className="space-y-3 pt-1">
+                  <p className="text-xs text-zinc-300 leading-relaxed">
+                    Platform staff and administrative roles are granted up to {maxAllowedSessions || 5} concurrent browser sessions across administrative workstations and mobile devices. Concurrency limits are automatically managed.
+                  </p>
+                  <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800 text-xs space-y-2">
+                    <div className="flex items-center gap-2 text-emerald-400 font-semibold">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Multi-Device Administrative Access Active</span>
+                    </div>
+                    <p className="text-[11px] text-zinc-400 leading-relaxed">
+                      Single-device restrictions do not constrain staff workflows. If session concurrency exceeds {maxAllowedSessions || 5}, the least recently active session is evicted automatically.
+                    </p>
                   </div>
-                </label>
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs text-zinc-400 leading-relaxed">
+                    Control how many simultaneous devices you can remain signed into.
+                  </p>
 
-                <label
-                  onClick={() => handleUpdateDevicePolicy("TWO_DEVICES")}
-                  className={`flex items-start gap-3 p-2.5 rounded-xl border cursor-pointer transition-colors ${
-                    devicePolicy === "TWO_DEVICES"
-                      ? "bg-violet-950/30 border-violet-700/60 text-zinc-100"
-                      : "bg-zinc-950/40 border-zinc-800 text-zinc-400 hover:border-zinc-700"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="devicePolicy"
-                    checked={devicePolicy === "TWO_DEVICES"}
-                    onChange={() => handleUpdateDevicePolicy("TWO_DEVICES")}
-                    className="mt-0.5 text-violet-600 focus:ring-violet-500"
-                  />
-                  <div className="text-xs">
-                    <span className="font-semibold block text-zinc-200">
-                      Up to Two Devices
-                    </span>
-                    <span className="text-[11px] text-zinc-400">
-                      Stay signed in on 2 devices simultaneously (e.g. workstation + mobile).
-                    </span>
+                  <div className="space-y-2 pt-1">
+                    <label
+                      onClick={() => handleUpdateDevicePolicy("SINGLE_DEVICE")}
+                      className={`flex items-start gap-3 p-2.5 rounded-xl border cursor-pointer transition-colors ${
+                        devicePolicy === "SINGLE_DEVICE"
+                          ? "bg-violet-950/30 border-violet-700/60 text-zinc-100"
+                          : "bg-zinc-950/40 border-zinc-800 text-zinc-400 hover:border-zinc-700"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="devicePolicy"
+                        checked={devicePolicy === "SINGLE_DEVICE"}
+                        onChange={() => handleUpdateDevicePolicy("SINGLE_DEVICE")}
+                        className="mt-0.5 text-violet-600 focus:ring-violet-500"
+                      />
+                      <div className="text-xs">
+                        <span className="font-semibold block text-zinc-200">
+                          Single Device (Recommended)
+                        </span>
+                        <span className="text-[11px] text-zinc-400">
+                          Signing in from a new browser or device immediately logs out previous sessions.
+                        </span>
+                      </div>
+                    </label>
+
+                    <label
+                      onClick={() => handleUpdateDevicePolicy("TWO_DEVICES")}
+                      className={`flex items-start gap-3 p-2.5 rounded-xl border cursor-pointer transition-colors ${
+                        devicePolicy === "TWO_DEVICES"
+                          ? "bg-violet-950/30 border-violet-700/60 text-zinc-100"
+                          : "bg-zinc-950/40 border-zinc-800 text-zinc-400 hover:border-zinc-700"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="devicePolicy"
+                        checked={devicePolicy === "TWO_DEVICES"}
+                        onChange={() => handleUpdateDevicePolicy("TWO_DEVICES")}
+                        className="mt-0.5 text-violet-600 focus:ring-violet-500"
+                      />
+                      <div className="text-xs">
+                        <span className="font-semibold block text-zinc-200">
+                          Up to Two Devices
+                        </span>
+                        <span className="text-[11px] text-zinc-400">
+                          Stay signed in on 2 devices simultaneously (e.g. workstation + mobile).
+                        </span>
+                      </div>
+                    </label>
                   </div>
-                </label>
-              </div>
+                </>
+              )}
             </div>
 
-            {isUpdatingPolicy && (
+            {!isStaffUser && isUpdatingPolicy && (
               <div className="text-[11px] text-violet-400 flex items-center gap-1.5 animate-pulse">
                 <RefreshCw className="w-3 h-3 animate-spin" />
                 <span>Updating policy...</span>
@@ -1027,7 +1261,7 @@ export default function SecurityPage() {
                   <div className="flex items-center gap-2">
                     <Monitor className="w-4 h-4 text-violet-400" />
                     <h4 className="text-sm font-bold text-zinc-100">
-                      Active Devices &amp; Sessions ({activeSessions.length})
+                      Active Web Browser Sessions ({activeSessions.length})
                     </h4>
                   </div>
 
@@ -1043,7 +1277,7 @@ export default function SecurityPage() {
                       ) : (
                         <LogOut className="w-3.5 h-3.5" />
                       )}
-                      <span>Sign Out Other Devices</span>
+                      <span>Sign Out Other Browsers</span>
                     </button>
                   )}
                 </div>
@@ -1104,6 +1338,89 @@ export default function SecurityPage() {
             );
           })()}
         </div>
+
+        {/* ================= SECTION 3: AUTHORIZED DESKTOP APPLICATIONS (Bug 7) ================= */}
+        {isStaffUser && (
+          <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800">
+              <div className="flex items-center gap-2.5">
+                <Laptop className="w-5 h-5 text-violet-400" />
+                <div>
+                  <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+                    <span>Authorized Desktop Applications ({desktopDevices.filter((d) => d.isActive).length})</span>
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Edclipse Desktop Control Center installations linked to this account for local RTX AI inference and course ingestion.
+                  </p>
+                </div>
+              </div>
+
+              {desktopDevices.filter((d) => d.isActive).length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenRevokeDesktopModal(null, true)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Revoke All Desktop Applications</span>
+                </button>
+              )}
+            </div>
+
+            {desktopDevices.length === 0 ? (
+              <p className="text-xs text-zinc-500 py-3 text-center">
+                No Desktop Control Center applications currently linked. Launch the desktop app and select Sign In with Browser to link.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {desktopDevices.map((dev) => (
+                  <div
+                    key={dev.id}
+                    className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
+                      dev.isActive
+                        ? "bg-violet-950/20 border-violet-700/40"
+                        : "bg-zinc-950/60 border-zinc-800/80 opacity-60"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Laptop className={`w-4 h-4 shrink-0 ${dev.isActive ? "text-violet-400" : "text-zinc-500"}`} />
+                      <div className="min-w-0 text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-zinc-100 truncate">{dev.deviceLabel}</span>
+                          <span
+                            className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold border ${
+                              dev.isActive
+                                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                                : "bg-zinc-800 text-zinc-500 border-zinc-700"
+                            }`}
+                          >
+                            {dev.status}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-zinc-400 block mt-0.5">
+                          v{dev.appVersion} on {dev.osVersion} • Device ID: {dev.clientDeviceId}
+                        </span>
+                        <span className="text-[10px] text-zinc-500 block">
+                          Last seen: {new Date(dev.lastSeenAt).toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+
+                    {dev.isActive && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenRevokeDesktopModal(dev, false)}
+                        className="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-rose-300 hover:bg-rose-950/40 border border-transparent hover:border-rose-800/50 transition-colors cursor-pointer"
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 30-Day Trusted Devices Panel */}
         <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
@@ -1175,112 +1492,231 @@ export default function SecurityPage() {
             </div>
           )}
         </div>
+
+        {/* ================= SECTION 4: UNIFIED SESSIONS & ACCOUNT-WIDE SIGN OUT (Bug 7 / 8.7) ================= */}
+        <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800">
+            <div>
+              <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-rose-400" />
+                <span>Account-Wide Security &amp; Emergency Sign-Out</span>
+              </h3>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Revoke all active access credentials across web browsers, desktop applications, and trusted devices simultaneously.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleOpenSignOutEverywhereModal}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-950/50 transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Sign Out Everywhere</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-1">
+              <span className="font-bold text-zinc-200 block">1. Web Browser Sessions</span>
+              <p className="text-[11px] text-zinc-400 leading-relaxed">
+                Active Next.js browser sessions ({sessions.filter((s) => s.isActive !== false).length} active). Concurrency limited to {isStaffUser ? 5 : 2}.
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-1">
+              <span className="font-bold text-zinc-200 block">2. Desktop Applications</span>
+              <p className="text-[11px] text-zinc-400 leading-relaxed">
+                Tauri v2 native control centers ({desktopDevices.filter((d) => d.isActive).length} linked). Native tokens terminate upon revocation.
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-1">
+              <span className="font-bold text-zinc-200 block">3. 30-Day Trusted Browsers</span>
+              <p className="text-[11px] text-zinc-400 leading-relaxed">
+                Web-only MFA skip credentials ({trustedDevices.length} active). Invalidation forces 2FA on subsequent sign-ins.
+              </p>
+            </div>
+          </div>
+        </div>
       </main>
 
-      {/* ================= MODAL 1: TOTP SETUP ================= */}
+      {/* ================= MODAL 1: TOTP SETUP (Bug 5) ================= */}
       {isTotpModalOpen && (
         <Modal
           isOpen={isTotpModalOpen}
           onClose={handleCancelTotpSetup}
-          title="Configure Authenticator App (TOTP)"
+          title={
+            totpStage === "STEP_UP"
+              ? "Step-Up Verification Required"
+              : mfaStatus?.mfaTotpEnabled
+              ? "Replace Authenticator App (TOTP)"
+              : "Configure Authenticator App (TOTP)"
+          }
           maxWidth="max-w-md"
         >
           <div className="space-y-4">
-            <p className="text-xs text-zinc-300 leading-relaxed">
-              Scan this QR code with Google Authenticator, Microsoft Authenticator, 1Password, or Apple Passwords:
-            </p>
+            {totpStage === "STEP_UP" ? (
+              <form onSubmit={handleTotpStepUpSubmit} className="space-y-4">
+                <div className="p-3.5 rounded-xl bg-violet-500/10 border border-violet-500/20 text-xs text-violet-300 flex items-start gap-2.5">
+                  <ShieldAlert className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
+                  <p>
+                    <strong>Security Verification:</strong> Enter the 6-digit verification code from your current Authenticator App (or Email OTP if active) to authorize replacing your authenticator device.
+                  </p>
+                </div>
 
-            {totpSetupData?.qrDataUrl ? (
-              <div className="flex flex-col items-center justify-center p-4 bg-zinc-950 rounded-2xl border border-zinc-800">
-                <div className="p-3 bg-white rounded-xl shadow-md">
-                  <img
-                    src={totpSetupData.qrDataUrl}
-                    alt="Two-Factor Authentication QR Code"
-                    className="w-44 h-44 object-contain"
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Current 6-Digit Verification Code:
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    value={totpStepUpCode}
+                    onChange={(e) => setTotpStepUpCode(e.target.value.replace(/\D/g, ""))}
+                    placeholder="000000"
+                    required
+                    className="w-full text-center tracking-[0.3em] font-mono font-extrabold text-xl py-2.5 bg-zinc-950 border border-zinc-800 focus:border-violet-500 rounded-xl text-zinc-100"
                   />
                 </div>
-                <span className="text-[10px] text-zinc-500 font-mono mt-2">
-                  RFC 6238 Standard Matrix
-                </span>
-              </div>
-            ) : (
-              <div className="h-44 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-500 text-xs">
-                <RefreshCw className="w-5 h-5 animate-spin mr-2" />
-                Generating secure key...
-              </div>
-            )}
 
-            {totpSetupData?.secret && (
-              <div className="p-3 rounded-xl bg-zinc-950/70 border border-zinc-800 text-center space-y-1.5">
-                <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-500 block">
-                  Manual Entry Secret Key:
-                </span>
-                <div className="flex items-center justify-center gap-2">
-                  <code className="text-xs font-mono font-bold text-amber-300 tracking-wider">
-                    {totpSetupData.secret}
-                  </code>
+                {totpError && (
+                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                    <span>{totpError}</span>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-3 pt-2">
+                  <button
+                    type="submit"
+                    disabled={isSubmittingStepUp || totpStepUpCode.length !== 6}
+                    className="flex-1 py-2.5 px-4 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md shadow-violet-900/30 transition-all cursor-pointer"
+                  >
+                    {isSubmittingStepUp ? "Verifying..." : "Verify & Continue"}
+                  </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(totpSetupData.secret);
-                      setCopiedTotpSecret(true);
-                      setTimeout(() => setCopiedTotpSecret(false), 2000);
-                    }}
-                    className="p-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded transition-colors cursor-pointer"
-                    title="Copy Key"
+                    onClick={handleCancelTotpSetup}
+                    className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
                   >
-                    {copiedTotpSecret ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
+                    Cancel
                   </button>
                 </div>
-              </div>
+              </form>
+            ) : (
+              <>
+                <p className="text-xs text-zinc-300 leading-relaxed">
+                  Scan this QR code with Google Authenticator, Microsoft Authenticator, 1Password, or Apple Passwords:
+                </p>
+
+                {totpSetupData?.qrDataUrl ? (
+                  <div className="flex flex-col items-center justify-center p-4 bg-zinc-950 rounded-2xl border border-zinc-800">
+                    <div className="p-3 bg-white rounded-xl shadow-md">
+                      <img
+                        src={totpSetupData.qrDataUrl}
+                        alt="Two-Factor Authentication QR Code"
+                        className="w-44 h-44 object-contain"
+                      />
+                    </div>
+                    <span className="text-[10px] text-zinc-500 font-mono mt-2">
+                      RFC 6238 Standard Matrix
+                    </span>
+                  </div>
+                ) : totpError ? (
+                  <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs space-y-3 text-center">
+                    <div className="flex items-center justify-center gap-2 text-rose-300 font-semibold">
+                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                      <span>{totpError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => requestTotpSetupSecret(totpStepUpCode || undefined)}
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-900/40 hover:bg-rose-800/60 text-rose-200 border border-rose-700/50 cursor-pointer"
+                    >
+                      Retry Setup
+                    </button>
+                  </div>
+                ) : (
+                  <div className="h-44 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-center text-zinc-500 text-xs">
+                    <RefreshCw className="w-5 h-5 animate-spin mr-2" />
+                    Generating secure key...
+                  </div>
+                )}
+
+                {totpSetupData?.secret && (
+                  <div className="p-3 rounded-xl bg-zinc-950/70 border border-zinc-800 text-center space-y-1.5">
+                    <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-500 block">
+                      Manual Entry Secret Key:
+                    </span>
+                    <div className="flex items-center justify-center gap-2">
+                      <code className="text-xs font-mono font-bold text-amber-300 tracking-wider">
+                        {totpSetupData.secret}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(totpSetupData.secret);
+                          setCopiedTotpSecret(true);
+                          setTimeout(() => setCopiedTotpSecret(false), 2000);
+                        }}
+                        className="p-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded transition-colors cursor-pointer"
+                        title="Copy Key"
+                      >
+                        {copiedTotpSecret ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <form onSubmit={handleEnableTotp} className="space-y-4 pt-1">
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                      Enter the 6-digit verification code from your new app:
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={6}
+                      value={totpCode}
+                      onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
+                      placeholder="000000"
+                      required
+                      className="w-full text-center tracking-[0.3em] font-mono font-extrabold text-xl py-2.5 bg-zinc-950 border border-zinc-800 focus:border-violet-500 rounded-xl text-zinc-100"
+                    />
+                  </div>
+
+                  {totpError && totpSetupData && (
+                    <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                      <span>{totpError}</span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-3 pt-2">
+                    <button
+                      type="submit"
+                      disabled={isEnablingTotp || totpCode.length !== 6}
+                      className="flex-1 py-2.5 px-4 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md shadow-violet-900/30 transition-all cursor-pointer"
+                    >
+                      {isEnablingTotp ? "Verifying..." : "Verify & Enable"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCancelTotpSetup}
+                      className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </>
             )}
-
-            <form onSubmit={handleEnableTotp} className="space-y-4 pt-1">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
-                  Enter the 6-digit verification code from your app:
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={6}
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
-                  placeholder="000000"
-                  required
-                  className="w-full text-center tracking-[0.3em] font-mono font-extrabold text-xl py-2.5 bg-zinc-950 border border-zinc-800 focus:border-violet-500 rounded-xl text-zinc-100"
-                />
-              </div>
-
-              {totpError && (
-                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                  <span>{totpError}</span>
-                </div>
-              )}
-
-              <div className="flex items-center gap-3 pt-2">
-                <button
-                  type="submit"
-                  disabled={isEnablingTotp || totpCode.length !== 6}
-                  className="flex-1 py-2.5 px-4 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md shadow-violet-900/30 transition-all cursor-pointer"
-                >
-                  {isEnablingTotp ? "Verifying..." : "Verify & Enable"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCancelTotpSetup}
-                  className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
           </div>
         </Modal>
       )}
@@ -1472,64 +1908,256 @@ export default function SecurityPage() {
         </Modal>
       )}
 
-      {/* ================= MODAL 4: DISABLE MFA METHOD ================= */}
-      {isDisableModalOpen && (
+      {/* ================= MODAL 4: DISABLE MFA METHOD (Bug 6) ================= */}
+      {isDisableModalOpen && (() => {
+        const isStaff = Boolean(mfaStatus?.policy?.isStaff || isStaffUser);
+        const activeCount = (mfaStatus?.mfaTotpEnabled ? 1 : 0) + (mfaStatus?.mfaEmailEnabled ? 1 : 0);
+        const isOnlyActiveMethod = isStaff && activeCount <= 1;
+
+        return (
+          <Modal
+            isOpen={isDisableModalOpen}
+            onClose={() => setIsDisableModalOpen(false)}
+            title={`Disable ${disableMethod === "TOTP" ? "Authenticator App" : disableMethod === "EMAIL" ? "Email 2FA" : "Two-Factor Authentication"}`}
+            maxWidth="max-w-md"
+          >
+            <div className="space-y-4">
+              {isOnlyActiveMethod ? (
+                <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 space-y-2">
+                  <div className="flex items-center gap-2 font-bold text-rose-200">
+                    <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />
+                    <span>Mandatory Staff Security Policy</span>
+                  </div>
+                  <p className="leading-relaxed">
+                    Staff accounts (Founders, Administrators, Support Specialists, and Moderators) are required to maintain at least one active Two-Factor Authentication method.
+                  </p>
+                  <p className="leading-relaxed text-zinc-300">
+                    You cannot disable your only configured 2FA method ({disableMethod === "TOTP" ? "Authenticator App" : "Email 2FA"}). To change methods, configure an alternative method before disabling this one.
+                  </p>
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsDisableModalOpen(false)}
+                      className="w-full py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      Understood &amp; Close
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleDisableMfa} className="space-y-4">
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <p>
+                      {activeCount > 1
+                        ? `Your account has multiple 2FA methods enabled. Disabling ${disableMethod === "TOTP" ? "Authenticator App" : "Email 2FA"} will leave your remaining method active.`
+                        : "Disabling this method removes Two-Factor Authentication protection on login."}
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">
+                      Account Password:
+                    </label>
+                    <input
+                      type="password"
+                      value={disablePassword}
+                      onChange={(e) => setDisablePassword(e.target.value)}
+                      placeholder="Enter password"
+                      required
+                      className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 transition-colors"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">
+                      Current 2FA Code (Authenticator or Email):
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={6}
+                      value={disableMfaCode}
+                      onChange={(e) => setDisableMfaCode(e.target.value.replace(/\D/g, ""))}
+                      placeholder="000000"
+                      className="w-full text-center tracking-widest font-mono font-bold bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-sm text-zinc-100"
+                    />
+                  </div>
+
+                  {disableError && (
+                    <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                      <span>{disableError}</span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-3 pt-2">
+                    <button
+                      type="submit"
+                      disabled={isDisabling || !disablePassword}
+                      className="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md shadow-rose-950/40 transition-all cursor-pointer"
+                    >
+                      {isDisabling ? "Disabling..." : "Confirm & Disable"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsDisableModalOpen(false)}
+                      className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </Modal>
+        );
+      })()}
+
+      {/* ================= MODAL 5: REVOKE DESKTOP APPLICATION (Bug 7) ================= */}
+      {isRevokeDesktopModalOpen && (
         <Modal
-          isOpen={isDisableModalOpen}
-          onClose={() => setIsDisableModalOpen(false)}
-          title={`Disable ${disableMethod === "TOTP" ? "Authenticator App" : disableMethod === "EMAIL" ? "Email 2FA" : "Two-Factor Authentication"}`}
+          isOpen={isRevokeDesktopModalOpen}
+          onClose={() => setIsRevokeDesktopModalOpen(false)}
+          title={isRevokingAllDesktop ? "Revoke All Desktop Control Centers" : `Revoke ${revokeTargetDevice?.deviceLabel || "Desktop Device"}`}
           maxWidth="max-w-md"
         >
-          <div className="space-y-4">
+          <form onSubmit={handleConfirmDesktopRevocation} className="space-y-4">
             <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300 flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               <p>
-                {mfaStatus?.policy?.isStaff
-                  ? "Staff Policy Enforced: You cannot disable this method if it is your only active Two-Factor Authentication method."
-                  : "Disabling this method removes Two-Factor Authentication protection on login."}
+                {isRevokingAllDesktop
+                  ? "This will immediately revoke access for ALL linked Edclipse Desktop Control Centers. Active transcription and AI operations will terminate, and the desktop apps will lock."
+                  : `This will immediately revoke access for ${revokeTargetDevice?.deviceLabel || "this desktop installation"}. The desktop app will lock and require re-authentication.`}
               </p>
             </div>
 
-            <form onSubmit={handleDisableMfa} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Enter your account password to confirm:
-                </label>
-                <input
-                  type="password"
-                  value={disablePassword}
-                  onChange={(e) => setDisablePassword(e.target.value)}
-                  placeholder="Enter password"
-                  required
-                  className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 transition-colors"
-                />
-              </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">
+                Account Password:
+              </label>
+              <input
+                type="password"
+                value={revokeDesktopPassword}
+                onChange={(e) => setRevokeDesktopPassword(e.target.value)}
+                placeholder="Enter password"
+                className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              />
+            </div>
 
-              {disableError && (
-                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                  <span>{disableError}</span>
-                </div>
-              )}
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">
+                Current 2FA Code (Authenticator or Email):
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                value={revokeDesktopMfaCode}
+                onChange={(e) => setRevokeDesktopMfaCode(e.target.value.replace(/\D/g, ""))}
+                placeholder="000000"
+                className="w-full text-center tracking-widest font-mono font-bold bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-sm text-zinc-100"
+              />
+            </div>
 
-              <div className="flex items-center gap-3 pt-2">
-                <button
-                  type="submit"
-                  disabled={isDisabling || !disablePassword}
-                  className="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md shadow-rose-950/40 transition-all cursor-pointer"
-                >
-                  {isDisabling ? "Disabling..." : "Confirm & Disable"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsDisableModalOpen(false)}
-                  className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
+            {revokeDesktopError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>{revokeDesktopError}</span>
               </div>
-            </form>
-          </div>
+            )}
+
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="submit"
+                disabled={isSubmittingDesktopRevocation || (!revokeDesktopPassword && !revokeDesktopMfaCode)}
+                className="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md shadow-rose-950/40 transition-all cursor-pointer"
+              >
+                {isSubmittingDesktopRevocation ? "Revoking..." : "Confirm Revocation"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsRevokeDesktopModalOpen(false)}
+                className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* ================= MODAL 6: ACCOUNT-WIDE SIGN OUT EVERYWHERE (Bug 7 / 8.7) ================= */}
+      {isSignOutEverywhereModalOpen && (
+        <Modal
+          isOpen={isSignOutEverywhereModalOpen}
+          onClose={() => setIsSignOutEverywhereModalOpen(false)}
+          title="Account-Wide Sign Out Everywhere"
+          maxWidth="max-w-md"
+        >
+          <form onSubmit={handleConfirmSignOutEverywhere} className="space-y-4">
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <p>
+                <strong>Emergency Account Lockdown:</strong> This will immediately sign out all other web browsers, revoke all linked Desktop Control Centers, and clear all 30-day trusted browsers. Only this current browser session will remain active.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">
+                Account Password:
+              </label>
+              <input
+                type="password"
+                value={signOutEverywherePassword}
+                onChange={(e) => setSignOutEverywherePassword(e.target.value)}
+                placeholder="Enter password"
+                className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 transition-colors"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">
+                Current 2FA Code (Authenticator or Email):
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                value={signOutEverywhereMfaCode}
+                onChange={(e) => setSignOutEverywhereMfaCode(e.target.value.replace(/\D/g, ""))}
+                placeholder="000000"
+                className="w-full text-center tracking-widest font-mono font-bold bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-sm text-zinc-100"
+              />
+            </div>
+
+            {signOutEverywhereError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>{signOutEverywhereError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="submit"
+                disabled={isSigningOutEverywhere || (!signOutEverywherePassword && !signOutEverywhereMfaCode)}
+                className="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md shadow-rose-950/40 transition-all cursor-pointer"
+              >
+                {isSigningOutEverywhere ? "Signing Out Everywhere..." : "Sign Out Everywhere"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSignOutEverywhereModalOpen(false)}
+                className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
         </Modal>
       )}
     </div>

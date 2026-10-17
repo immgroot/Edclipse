@@ -39,10 +39,9 @@ export async function POST(req: Request) {
     });
 
     if (!result.success) {
-      const status = result.error === "DEVICE_REVOKED" || result.error === "STAFF_ACCESS_REVOKED" ? 403 : 401;
       return NextResponse.json(
         { error: result.error, message: "Session refresh failed." },
-        { status }
+        { status: 401 }
       );
     }
 

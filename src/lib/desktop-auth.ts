@@ -504,6 +504,29 @@ export async function refreshDesktopSession(params: {
   }
 
   if (!matchedDevice) {
+    // If device is explicitly revoked, report DEVICE_REVOKED rather than generic invalid token
+    try {
+      if ((prisma as any).desktopDevice?.findFirst) {
+        const revokedDev = await (prisma as any).desktopDevice.findFirst({
+          where: {
+            clientDeviceId: params.clientDeviceId,
+            status: "REVOKED",
+          },
+        });
+        if (revokedDev) {
+          return { success: false, error: "DEVICE_REVOKED" };
+        }
+      }
+    } catch {}
+
+    if (allowFallback) {
+      for (const dev of memoryDevices.values()) {
+        if (dev.clientDeviceId === params.clientDeviceId && dev.status === "REVOKED") {
+          return { success: false, error: "DEVICE_REVOKED" };
+        }
+      }
+    }
+
     return { success: false, error: "INVALID_OR_REVOKED_REFRESH_TOKEN" };
   }
 
@@ -753,18 +776,25 @@ export async function verifyDesktopAccessToken(token: string): Promise<{
     const clientDeviceId = payload.clientDeviceId as string;
     const device = await getDesktopDevice(userId, clientDeviceId);
 
+    // 1. Explicit remote revocation check (instant fail-closed for unexpired JWTs)
     if (device && device.status === "REVOKED") {
       return { valid: false, error: "DEVICE_REVOKED" };
     }
 
+    // 2. Staff eligibility check
     const eligibility = await checkStaffEligibility(userId);
     if (!eligibility.eligible || !eligibility.user) {
       return { valid: false, error: "STAFF_REVOKED" };
     }
 
-    // Verify sessionVersion matches
+    // 3. Verify sessionVersion matches (global password reset / session killswitch)
     if (eligibility.user.sessionVersion !== payload.sessionVersion) {
       return { valid: false, error: "TOKEN_EXPIRED" };
+    }
+
+    // 4. Missing / unregistered device record fails closed
+    if (!device) {
+      return { valid: false, error: "DEVICE_REVOKED" };
     }
 
     return {
@@ -818,8 +848,7 @@ export async function requireDesktopStaff(req: Request, requiredCapability?: str
   const verified = await verifyDesktopAccessToken(token);
 
   if (!verified.valid || !verified.user) {
-    const status = verified.error === "DEVICE_REVOKED" || verified.error === "STAFF_REVOKED" ? 403 : 401;
-    return { authorized: false, status, error: verified.error || "UNAUTHORIZED" };
+    return { authorized: false, status: 401, error: verified.error || "UNAUTHORIZED" };
   }
 
   const capabilities = await resolveStaffCapabilities(verified.user.id);

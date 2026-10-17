@@ -90,13 +90,19 @@ export async function GET() {
 
   const dbUser = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { devicePolicy: true },
+    select: { devicePolicy: true, role: true },
   });
+
+  const { isPlatformStaffRole } = await import("@/lib/types");
+  const isStaff = isPlatformStaffRole(dbUser?.role || user.role);
 
   return NextResponse.json({
     sessions: formattedSessions,
     activeCount,
     devicePolicy: dbUser?.devicePolicy || "SINGLE_DEVICE",
+    effectivePolicy: isStaff ? "STAFF_MULTI_SESSION" : (dbUser?.devicePolicy || "SINGLE_DEVICE"),
+    maxAllowedSessions: isStaff ? 5 : (dbUser?.devicePolicy === "TWO_DEVICES" ? 2 : 1),
+    isStaff,
   });
 }
 

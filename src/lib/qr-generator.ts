@@ -23,25 +23,33 @@ export interface QrOptions {
  * Generates an SVG string representation of a QR code for the given text.
  */
 export function generateQrSvg(text: string, size = 240, margin = 4): string {
-  const qr = QRCode.create(text, { errorCorrectionLevel: "M" });
-  const modSize = qr.modules.size;
-  const totalDim = modSize + margin * 2;
-  let path = "";
+  if (!text || typeof text !== "string") {
+    throw new Error("QR_GENERATOR_ERROR: Valid input text is required.");
+  }
+  try {
+    const qr = QRCode.create(text, { errorCorrectionLevel: "M" });
+    const modSize = qr.modules.size;
+    const totalDim = modSize + margin * 2;
+    let path = "";
 
-  for (let r = 0; r < modSize; r++) {
-    for (let c = 0; c < modSize; c++) {
-      if (qr.modules.get(r, c)) {
-        const x = c + margin;
-        const y = r + margin;
-        path += `M${x},${y}h1v1h-1z `;
+    for (let r = 0; r < modSize; r++) {
+      for (let c = 0; c < modSize; c++) {
+        if (qr.modules.get(r, c)) {
+          const x = c + margin;
+          const y = r + margin;
+          path += `M${x},${y}h1v1h-1z `;
+        }
       }
     }
-  }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalDim} ${totalDim}" width="${size}" height="${size}" shape-rendering="crispEdges">
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalDim} ${totalDim}" width="${size}" height="${size}" shape-rendering="crispEdges">
   <rect width="100%" height="100%" fill="#ffffff"/>
   <path d="${path.trim()}" fill="#000000"/>
 </svg>`;
+  } catch (err: any) {
+    console.error("QR Generation failed:", err);
+    throw new Error(`QR_GENERATION_FAILED: ${err?.message || "Failed to generate QR code"}`);
+  }
 }
 
 /**
