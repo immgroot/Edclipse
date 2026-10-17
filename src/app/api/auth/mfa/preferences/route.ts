@@ -32,6 +32,8 @@ export async function POST(req: Request) {
         id: true,
         mfaTotpEnabled: true,
         mfaEmailEnabled: true,
+        mfaSecretEncrypted: true,
+        mfaSecret: true,
         mfaEnabled: true,
       },
     });
@@ -40,7 +42,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    const hasTotp = Boolean(user.mfaTotpEnabled || user.mfaEnabled);
+    const hasTotp = Boolean(
+      user.mfaTotpEnabled ||
+      (user.mfaSecretEncrypted && user.mfaSecretEncrypted.length > 0) ||
+      (user.mfaSecret && user.mfaSecret.length > 0) ||
+      user.mfaEnabled
+    );
     const hasEmail = Boolean(user.mfaEmailEnabled);
 
     if (normalized === "TOTP" && !hasTotp) {

@@ -247,6 +247,16 @@ export default function SecurityPage() {
     }
   };
 
+  const handleCancelTotpSetup = async () => {
+    setIsTotpModalOpen(false);
+    setTotpSetupData(null);
+    setTotpCode("");
+    setTotpError("");
+    try {
+      await fetch("/api/auth/mfa/setup", { method: "DELETE" });
+    } catch {}
+  };
+
   const handleEnableTotp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (totpCode.length !== 6) return;
@@ -1171,7 +1181,7 @@ export default function SecurityPage() {
       {isTotpModalOpen && (
         <Modal
           isOpen={isTotpModalOpen}
-          onClose={() => setIsTotpModalOpen(false)}
+          onClose={handleCancelTotpSetup}
           title="Configure Authenticator App (TOTP)"
           maxWidth="max-w-md"
         >
@@ -1264,7 +1274,7 @@ export default function SecurityPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsTotpModalOpen(false)}
+                  onClick={handleCancelTotpSetup}
                   className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
                 >
                   Cancel

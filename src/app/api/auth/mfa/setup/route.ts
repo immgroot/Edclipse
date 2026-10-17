@@ -38,6 +38,8 @@ export async function GET(req: Request) {
       email: true,
       mfaTotpEnabled: true,
       mfaEnabled: true,
+      mfaSecretEncrypted: true,
+      mfaSecret: true,
       mfaPendingSecretEncrypted: true,
       mfaPendingSecret: true,
     },
@@ -80,7 +82,12 @@ export async function GET(req: Request) {
   const qr = generateMfaQrCode(otpAuthUrl);
 
   return NextResponse.json({
-    mfaEnabled: Boolean(user.mfaTotpEnabled || user.mfaEnabled),
+    mfaEnabled: Boolean(
+      user.mfaTotpEnabled ||
+      user.mfaSecretEncrypted ||
+      user.mfaSecret ||
+      user.mfaEnabled
+    ),
     secret: plainSecret,
     otpAuthUrl,
     qrSvg: qr.svg,
@@ -107,7 +114,13 @@ export async function POST(req: Request) {
   }
 
   // If replacing an already-configured authenticator app, require step-up MFA verification
-  if (user.mfaTotpEnabled) {
+  const hasExistingTotp = Boolean(
+    user.mfaTotpEnabled ||
+    user.mfaSecretEncrypted ||
+    user.mfaSecret
+  );
+
+  if (hasExistingTotp) {
     const { user: sessionUser } = await requireAuthenticatedUser();
     const body = await req.json().catch(() => ({}));
     const { verifyStepUpMfa } = await import("@/lib/mfa-policy");
@@ -145,5 +158,29 @@ export async function POST(req: Request) {
     otpAuthUrl,
     qrSvg: qr.svg,
     qrDataUrl: qr.dataUrl,
+  });
+}
+
+/**
+ * DELETE /api/auth/mfa/setup
+ * Securely invalidates and clears unverified pending MFA enrollment secrets.
+ */
+export async function DELETE(req: Request) {
+  const targetUserId = await resolveCallerUserId(req);
+  if (!targetUserId) {
+    return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+  }
+
+  await prisma.user.update({
+    where: { id: targetUserId },
+    data: {
+      mfaPendingSecret: null,
+      mfaPendingSecretEncrypted: null,
+    },
+  });
+
+  return NextResponse.json({
+    success: true,
+    message: "Pending MFA enrollment canceled and invalidated.",
   });
 }

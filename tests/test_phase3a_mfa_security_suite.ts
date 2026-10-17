@@ -151,13 +151,13 @@ async function runSuite() {
   const prevKey = process.env.MFA_ENCRYPTION_KEY;
   let productionFailedClosed = false;
   try {
-    process.env.NODE_ENV = "production";
+    (process.env as any).NODE_ENV = "production";
     delete process.env.MFA_ENCRYPTION_KEY;
     getMfaEncryptionKey();
   } catch (err: any) {
     productionFailedClosed = err.message.includes("MFA_SECURITY_CRITICAL");
   } finally {
-    process.env.NODE_ENV = prevEnv;
+    (process.env as any).NODE_ENV = prevEnv;
     if (prevKey) process.env.MFA_ENCRYPTION_KEY = prevKey;
   }
   assert(
@@ -301,7 +301,7 @@ async function runSuite() {
 
   // Simulates PostgreSQL row-level conditional updateMany:
   // updateMany({ where: { id, usedAt: null }, data: { usedAt: new Date() } })
-  async function simulateAtomicConsume(candidate: string): Promise<VerifyEmailOtpResult> {
+  async function simulateAtomicConsume(candidate: string): Promise<{ valid: boolean; error?: string }> {
     if (sharedOtpRecord.usedAt !== null) {
       return { valid: false, error: "CODE_ALREADY_USED" };
     }
@@ -320,8 +320,8 @@ async function runSuite() {
   const concurrentResults = await Promise.all(
     Array.from({ length: 10 }, () => simulateAtomicConsume("839201"))
   );
-  const successCount = concurrentResults.filter((r) => r.valid).length;
-  const alreadyUsedCount = concurrentResults.filter((r) => r.error === "CODE_ALREADY_USED").length;
+  const successCount = concurrentResults.filter((r: any) => r.valid).length;
+  const alreadyUsedCount = concurrentResults.filter((r: any) => r.error === "CODE_ALREADY_USED").length;
 
   assert(
     successCount === 1 && alreadyUsedCount === 9,

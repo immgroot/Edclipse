@@ -46,6 +46,8 @@ export async function GET(req: Request) {
         mfaEnabled: true,
         mfaTotpEnabled: true,
         mfaEmailEnabled: true,
+        mfaSecretEncrypted: true,
+        mfaSecret: true,
         mfaPreferredMethod: true,
         mfaEnforcementDeadline: true,
         mfaRecoveryCodes: true,
@@ -71,13 +73,20 @@ export async function GET(req: Request) {
       }
     }
 
+    const hasTotp = Boolean(
+      user.mfaTotpEnabled ||
+      (user.mfaSecretEncrypted && user.mfaSecretEncrypted.length > 0) ||
+      (user.mfaSecret && user.mfaSecret.length > 0) ||
+      (user.mfaEnabled && !user.mfaEmailEnabled)
+    );
+
     return NextResponse.json({
       success: true,
       userId: user.id,
       email: user.email,
       role: user.role,
       mfaEnabled: policy.mfaConfigured,
-      mfaTotpEnabled: Boolean(user.mfaTotpEnabled || (user.mfaEnabled && !user.mfaEmailEnabled)),
+      mfaTotpEnabled: hasTotp,
       mfaEmailEnabled: Boolean(user.mfaEmailEnabled),
       mfaPreferredMethod: policy.preferredMethod,
       activeMethods: policy.activeMethods,

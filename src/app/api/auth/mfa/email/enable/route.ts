@@ -123,10 +123,17 @@ export async function POST(req: Request) {
       storedHashedCodes = hashedCodes;
     }
 
+    const hasTotp = Boolean(
+      user.mfaTotpEnabled ||
+      (user.mfaSecretEncrypted && user.mfaSecretEncrypted.length > 0) ||
+      (user.mfaSecret && user.mfaSecret.length > 0)
+    );
+
     const updateData: any = {
       mfaEnabled: true,
       mfaEmailEnabled: true,
-      mfaPreferredMethod: user.mfaPreferredMethod || "EMAIL",
+      mfaTotpEnabled: hasTotp,
+      mfaPreferredMethod: user.mfaPreferredMethod || (hasTotp ? "TOTP" : "EMAIL"),
     };
 
     if (storedHashedCodes) {

@@ -322,7 +322,7 @@ async function runSuite() {
     "TOTP"
   );
   assert(
-    !staffOnlyTotp.allowed && staffOnlyTotp.reason?.includes("MFA_MANDATORY_CANNOT_DISABLE"),
+    !staffOnlyTotp.allowed && Boolean(staffOnlyTotp.reason?.includes("MFA_MANDATORY_CANNOT_DISABLE")),
     "4.1: Staff account with only TOTP active is strictly BLOCKED from disabling TOTP"
   );
 
@@ -336,7 +336,7 @@ async function runSuite() {
     "EMAIL"
   );
   assert(
-    !staffOnlyEmail.allowed && staffOnlyEmail.reason?.includes("MFA_MANDATORY_CANNOT_DISABLE"),
+    !staffOnlyEmail.allowed && Boolean(staffOnlyEmail.reason?.includes("MFA_MANDATORY_CANNOT_DISABLE")),
     "4.2: Staff account with only Email active is strictly BLOCKED from disabling Email"
   );
 

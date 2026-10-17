@@ -129,6 +129,8 @@ export function getUserMfaPolicy(user: {
   mfaEnabled?: boolean | null;
   mfaTotpEnabled?: boolean | null;
   mfaEmailEnabled?: boolean | null;
+  mfaSecretEncrypted?: string | null;
+  mfaSecret?: string | null;
   mfaPreferredMethod?: string | null;
   mfaEnforcementDeadline?: Date | string | null;
   createdAt?: Date | string | null;
@@ -145,7 +147,12 @@ export function getUserMfaPolicy(user: {
     role === "PLATFORM_ADMIN";
 
   // Determine active configured methods
-  const hasTotp = Boolean(user.mfaTotpEnabled || (user.mfaEnabled && !user.mfaEmailEnabled));
+  const hasTotp = Boolean(
+    user.mfaTotpEnabled ||
+    (user.mfaSecretEncrypted && user.mfaSecretEncrypted.length > 0) ||
+    (user.mfaSecret && user.mfaSecret.length > 0) ||
+    (user.mfaEnabled && !user.mfaEmailEnabled)
+  );
   const hasEmail = Boolean(user.mfaEmailEnabled);
   const mfaConfigured = hasTotp || hasEmail;
 
@@ -153,8 +160,14 @@ export function getUserMfaPolicy(user: {
   if (hasTotp) activeMethods.push("TOTP");
   if (hasEmail) activeMethods.push("EMAIL");
 
-  const preferred = (user.mfaPreferredMethod?.toUpperCase() as "TOTP" | "EMAIL") ||
-    (activeMethods.length > 0 ? activeMethods[0] : null);
+  let preferred: "TOTP" | "EMAIL" | null = null;
+  if (user.mfaPreferredMethod?.toUpperCase() === "TOTP" && hasTotp) {
+    preferred = "TOTP";
+  } else if (user.mfaPreferredMethod?.toUpperCase() === "EMAIL" && hasEmail) {
+    preferred = "EMAIL";
+  } else if (activeMethods.length > 0) {
+    preferred = activeMethods.includes("TOTP") ? "TOTP" : activeMethods[0];
+  }
 
   // 1. Students: Strictly optional
   if (!isStaff) {
@@ -242,6 +255,8 @@ export function canDisableMfaMethod(
     role?: string | null;
     mfaTotpEnabled?: boolean | null;
     mfaEmailEnabled?: boolean | null;
+    mfaSecretEncrypted?: string | null;
+    mfaSecret?: string | null;
     mfaEnabled?: boolean | null;
     mfaEnforcementDeadline?: Date | string | null;
     createdAt?: Date | string | null;
