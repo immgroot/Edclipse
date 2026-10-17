@@ -4,6 +4,28 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.3.1] — 2026-10-17
+### Master Authentication, MFA, Device Sessions & Desktop Security Hotfix v2
+
+#### Added & Fixed
+- **Desktop OAuth PKCE Stale-Cookie Recovery (`src/middleware.ts`, `src/app/login/page.tsx`)**:
+  - Middleware checks `returnUrl`, `reauth=1`, and `reason` parameters on `/login` to bypass automatic `/account` redirects for logged-in sessions, eliminating infinite redirect loops when linking the Desktop Control Center.
+- **Explicit Email OTP Dispatch Protection (`src/app/login/page.tsx`, `src/app/account/security/page.tsx`)**:
+  - Eliminated automatic email dispatch on MFA challenge presentation, tab navigation, and settings modal load. Email dispatch occurs strictly upon explicit user click on "Send Code", with a 60-second cooldown.
+- **RFC 6238 QR Code Reliability (`src/lib/qr-generator.ts`, `src/lib/mfa.ts`)**:
+  - Adopted industry-standard QR generator with high-contrast SVG module rendering, quiet zone compliance, and validated bit-for-bit with real `jsQR` decoders.
+- **Staff Multi-Session Policy (`src/lib/session.ts`, `src/app/api/auth/sessions/route.ts`)**:
+  - Supported up to 5 concurrent workstation and browser sessions for Founder and platform staff. FIFO eviction only triggers when exceeding 5 active sessions. Student `SINGLE_DEVICE` and `TWO_DEVICES` enforcement preserved.
+- **Authenticator App Step-Up Replacement (`src/lib/mfa-policy.ts`, `src/app/api/auth/mfa/setup/route.ts`)**:
+  - Replacing an active Authenticator app requires fresh step-up authorization. Pending secrets remain isolated and do not overwrite the active secret until verification succeeds.
+- **Staff Mandatory MFA Deactivation Block (`src/lib/mfa-policy.ts`, `src/app/account/security/page.tsx`)**:
+  - Enforced policy preventing staff accounts from removing their last remaining active MFA method (`MFA_MANDATORY_CANNOT_DISABLE`). Disabling an MFA method is permitted only when an alternative active method remains.
+- **Desktop Device Registry & Remote Web Revocation (`src/lib/desktop-auth.ts`, `src/app/api/auth/desktop-devices/route.ts`)**:
+  - Added desktop device management to `/account/security`. Workstations can be remotely revoked by the user, immediately invalidating unexpired 15-minute access JWTs with HTTP 401 `DEVICE_REVOKED` and locking the desktop client.
+  - Added `/api/auth/sessions/sign-out-everywhere` to revoke all active browser sessions (except the current session) and all desktop workstations simultaneously.
+
+---
+
 ## [1.3.0] — 2026-10-17
 ### Edclipse Platform Two-Factor Authentication (Phase 3A & Phase 3B Website Integration)
 
