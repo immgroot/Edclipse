@@ -88,6 +88,16 @@ export type AdminPortalKey =
   | "homepage"
   | "storefront";
 
+/**
+ * Account summary model used in cross-account conflict detection during SSO redemption.
+ */
+export interface SsoAccountInfo {
+  userId: string;
+  email?: string | null;
+  name?: string | null;
+  role: string;
+}
+
 export interface DesktopSsoTicketPayload {
   ticket: string;
   expiresInSeconds: number;
@@ -96,29 +106,84 @@ export interface DesktopSsoTicketPayload {
   browserUrl: string;
 }
 
+/**
+ * Request payload submitted by the browser client to redeem a Desktop SSO ticket.
+ * POST /api/auth/sso
+ */
 export interface SsoRedemptionRequest {
   ticket: string;
   confirmSwitch?: boolean;
 }
 
+/**
+ * Complete, authoritative response structure for POST /api/auth/sso.
+ * Reflects all runtime outcomes from Phase 2.1:
+ * 1. Direct session establishment (success: true, destination, mfaVerified)
+ * 2. Cross-account switch confirmation (success: false, requiresConfirmation: true, currentAccount, incomingAccount, destination)
+ * 3. MFA challenge required (success: true, requiresMfa: true, mfaToken, methods, preferredMethod, maskedEmail, destination)
+ * 4. Mandatory MFA setup required (success: true, requiresMfaSetup: true, setupToken, redirectTo, destination)
+ * 5. Error conditions (success: false, error, message)
+ */
 export interface SsoRedemptionResponse {
   success: boolean;
   destination?: string;
+  mfaVerified?: boolean;
+
+  // Cross-account conflict fields
+  requiresConfirmation?: boolean;
+  currentAccount?: SsoAccountInfo;
+  incomingAccount?: SsoAccountInfo;
+
+  // MFA verification challenge fields
   requiresMfa?: boolean;
   mfaToken?: string;
-  requiresConfirmation?: boolean;
+  methods?: string[];
+  preferredMethod?: string;
+  maskedEmail?: string;
+
+  // Mandatory MFA setup fields
+  requiresMfaSetup?: boolean;
+  setupToken?: string;
+  redirectTo?: string;
+
+  // Status & error messages
+  error?: string;
+  message?: string;
+
+  // Backwards-compatibility aliases
+  /** @deprecated Use currentAccount instead */
   currentUser?: {
     id: string;
     email?: string | null;
     name?: string | null;
     role: string;
   };
+  /** @deprecated Use incomingAccount instead */
   targetUser?: {
     id: string;
     email?: string | null;
     name?: string | null;
     role: string;
   };
+}
+
+/**
+ * Request payload for minting an SSO ticket from the desktop client.
+ * POST /api/desktop/auth/sso
+ */
+export interface DesktopSsoDispatchRequest {
+  destination?: string;
+}
+
+/**
+ * Response returned by POST /api/desktop/auth/sso.
+ */
+export interface DesktopSsoDispatchResponse {
+  success: boolean;
+  ssoPath?: string;
+  expiresInSeconds?: number;
+  destination?: string;
   error?: string;
-  code?: string;
+  message?: string;
+  requiredCapability?: string;
 }

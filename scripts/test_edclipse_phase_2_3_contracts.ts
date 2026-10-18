@@ -229,12 +229,12 @@ async function runBattery() {
           scanDir(fullPath);
         } else if (entry.isFile() && entry.name.endsWith(".ts")) {
           const content = fs.readFileSync(fullPath, "utf-8");
-          assert(!content.includes("process.env"), `process.env found in ${entry.name}`);
-          assert(!content.includes("prisma"), `prisma found in ${entry.name}`);
-          assert(!content.includes("DATABASE_URL"), `DATABASE_URL found in ${entry.name}`);
-          assert(!content.includes("jwtVerify"), `jwtVerify found in ${entry.name}`);
-          assert(!content.includes("SignJWT"), `SignJWT found in ${entry.name}`);
-          assert(!content.includes("fs."), `fs module found in ${entry.name}`);
+          assert(!/\bprocess\.env\b/.test(content), `process.env found in ${entry.name}`);
+          assert(!/\bprisma\b/i.test(content), `prisma found in ${entry.name}`);
+          assert(!/\bDATABASE_URL\b/.test(content), `DATABASE_URL found in ${entry.name}`);
+          assert(!/\bjwtVerify\b/.test(content), `jwtVerify found in ${entry.name}`);
+          assert(!/\bSignJWT\b/.test(content), `SignJWT found in ${entry.name}`);
+          assert(!/\bfrom\s+["']fs["']|\bfs\./.test(content), `fs module found in ${entry.name}`);
         }
       }
     };
@@ -244,14 +244,15 @@ async function runBattery() {
   // GATE 7: Dist & Declaration Output Integrity
   console.log("\n--- GATE 7: Dist & Declaration Output Integrity ---");
 
-  test("7.1 packages/contracts/dist contains compiled .d.ts files for all domains", () => {
+  test("7.1 packages/contracts builds cleanly and outputs .d.ts declarations with SSO models", () => {
     const contractsRoot = path.resolve(__dirname, "../packages/contracts");
     const distDir = path.resolve(contractsRoot, "dist");
-    if (!fs.existsSync(distDir) || !fs.existsSync(path.join(distDir, "index.d.ts"))) {
-      const isWin = process.platform === "win32";
-      const tscCmd = isWin ? "npx.cmd tsc --build" : "npx tsc --build";
-      execSync(tscCmd, { cwd: contractsRoot, stdio: "ignore" });
-    }
+    const isWin = process.platform === "win32";
+    const tscCmd = isWin ? "npx.cmd tsc -p tsconfig.json" : "npx tsc -p tsconfig.json";
+
+    // Always compile declarations to avoid trusting stale dist artifacts, surfacing compiler errors
+    execSync(tscCmd, { cwd: contractsRoot, encoding: "utf-8", stdio: "pipe" });
+
     assert(fs.existsSync(distDir), "dist directory missing");
     assert(fs.existsSync(path.join(distDir, "index.d.ts")), "index.d.ts missing");
     assert(fs.existsSync(path.join(distDir, "auth/index.d.ts")), "auth/index.d.ts missing");
@@ -261,6 +262,127 @@ async function runBattery() {
     assert(fs.existsSync(path.join(distDir, "support/index.d.ts")), "support/index.d.ts missing");
     assert(fs.existsSync(path.join(distDir, "payments/index.d.ts")), "payments/index.d.ts missing");
     assert(fs.existsSync(path.join(distDir, "common/index.d.ts")), "common/index.d.ts missing");
+
+    // Verify emitted declaration integrity for SSO contracts
+    const authDts = fs.readFileSync(path.join(distDir, "auth/index.d.ts"), "utf-8");
+    assert(authDts.includes("export interface SsoRedemptionResponse"), "SsoRedemptionResponse missing from auth/index.d.ts");
+    assert(authDts.includes("currentAccount?: SsoAccountInfo"), "currentAccount missing from auth/index.d.ts");
+    assert(authDts.includes("incomingAccount?: SsoAccountInfo"), "incomingAccount missing from auth/index.d.ts");
+    assert(authDts.includes("export interface DesktopSsoDispatchRequest"), "DesktopSsoDispatchRequest missing from auth/index.d.ts");
+    assert(authDts.includes("export interface DesktopSsoDispatchResponse"), "DesktopSsoDispatchResponse missing from auth/index.d.ts");
+  });
+
+  // GATE 8: SSO Contracts & Authoritative Runtime Parity
+  console.log("\n--- GATE 8: SSO Contracts & Authoritative Runtime Parity ---");
+
+  test("8.1 SsoRedemptionResponse accurately types all Phase 2.1 runtime outcomes without drift", () => {
+    // 1. Direct verified session
+    const directSuccess: Contracts.SsoRedemptionResponse = {
+      success: true,
+      destination: "/admin/support",
+      mfaVerified: true,
+    };
+    assert.strictEqual(directSuccess.success, true);
+    assert.strictEqual(directSuccess.mfaVerified, true);
+    assert.strictEqual(directSuccess.destination, "/admin/support");
+
+    // 2. Cross-account switch confirmation
+    const crossAccountConflict: Contracts.SsoRedemptionResponse = {
+      success: false,
+      requiresConfirmation: true,
+      currentAccount: {
+        userId: "usr_active_student_123",
+        email: "student@example.com",
+        name: "Student Account",
+        role: "STUDENT",
+      },
+      incomingAccount: {
+        userId: "usr_desktop_staff_456",
+        email: "staff@example.com",
+        name: "Founder Account",
+        role: "FOUNDER",
+      },
+      destination: "/admin/support",
+      message: "An active session for a different account was detected in this browser. Please confirm switching accounts.",
+    };
+    assert.strictEqual(crossAccountConflict.success, false);
+    assert.strictEqual(crossAccountConflict.requiresConfirmation, true);
+    assert.strictEqual(crossAccountConflict.currentAccount?.userId, "usr_active_student_123");
+    assert.strictEqual(crossAccountConflict.incomingAccount?.userId, "usr_desktop_staff_456");
+
+    // 3. MFA challenge required
+    const mfaChallenge: Contracts.SsoRedemptionResponse = {
+      success: true,
+      requiresMfa: true,
+      mfaToken: "synthetic_mfa_challenge_token_jwt",
+      methods: ["TOTP", "RECOVERY_CODE"],
+      preferredMethod: "TOTP",
+      maskedEmail: "s***@example.com",
+      destination: "/admin/payments",
+      message: "Two-factor authentication code is required.",
+    };
+    assert.strictEqual(mfaChallenge.success, true);
+    assert.strictEqual(mfaChallenge.requiresMfa, true);
+    assert.strictEqual(mfaChallenge.preferredMethod, "TOTP");
+
+    // 4. Mandatory MFA setup
+    const mfaSetup: Contracts.SsoRedemptionResponse = {
+      success: true,
+      requiresMfaSetup: true,
+      setupToken: "synthetic_mfa_setup_token_jwt",
+      redirectTo: "/auth/mfa/setup",
+      destination: "/admin/access-matrix",
+      message: "Two-factor authentication setup is mandatory for your staff account.",
+    };
+    assert.strictEqual(mfaSetup.success, true);
+    assert.strictEqual(mfaSetup.requiresMfaSetup, true);
+    assert.strictEqual(mfaSetup.redirectTo, "/auth/mfa/setup");
+
+    // 5. Error response
+    const errorResponse: Contracts.SsoRedemptionResponse = {
+      success: false,
+      error: "TICKET_ALREADY_USED",
+      message: "SSO ticket could not be redeemed.",
+    };
+    assert.strictEqual(errorResponse.success, false);
+    assert.strictEqual(errorResponse.error, "TICKET_ALREADY_USED");
+  });
+
+  test("8.2 SsoAccountInfo strictly enforces userId identifier matching Phase 2.1 API", () => {
+    const account: Contracts.SsoAccountInfo = {
+      userId: "usr_test_999",
+      email: "test@domain.com",
+      name: "Staff User",
+      role: "SUPPORT",
+    };
+    assert.strictEqual(account.userId, "usr_test_999");
+    assert("userId" in account, "SsoAccountInfo must have userId property");
+  });
+
+  test("8.3 DesktopSsoDispatch contracts match POST /api/desktop/auth/sso dispatch API", () => {
+    const dispatchReq: Contracts.DesktopSsoDispatchRequest = {
+      destination: "/admin/support",
+    };
+    assert.strictEqual(dispatchReq.destination, "/admin/support");
+
+    const dispatchSuccess: Contracts.DesktopSsoDispatchResponse = {
+      success: true,
+      ssoPath: "/auth/sso/redeem#ticket=test_raw_ticket_hex",
+      expiresInSeconds: 60,
+      destination: "/admin/support",
+    };
+    assert.strictEqual(dispatchSuccess.success, true);
+    assert(dispatchSuccess.ssoPath?.startsWith("/auth/sso/redeem#ticket="));
+    assert.strictEqual(dispatchSuccess.expiresInSeconds, 60);
+
+    const dispatchError: Contracts.DesktopSsoDispatchResponse = {
+      success: false,
+      error: "INSUFFICIENT_CAPABILITY",
+      requiredCapability: "CAN_VIEW_PAYMENTS",
+      message: "Staff member lacks permission to access destination (CAN_VIEW_PAYMENTS).",
+    };
+    assert.strictEqual(dispatchError.success, false);
+    assert.strictEqual(dispatchError.error, "INSUFFICIENT_CAPABILITY");
   });
 
   console.log("\n================================================================================");
