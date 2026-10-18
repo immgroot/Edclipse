@@ -4,6 +4,31 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.9.0-dev] — 2026-10-18 (Phase 2.3 Completed Locally — Branch `feat/desktop-admin-unification-phase2-3`)
+### Phase 2.3: Shared Contract Layer (`@edclipse/contracts`)
+
+#### Added & Enhanced (Canonical Shared Contract Layer)
+- **Monorepo Contracts Package (`packages/contracts`)**:
+  - Created `@edclipse/contracts` as a dedicated TypeScript package with domain subpaths: `./auth`, `./rbac`, `./curriculum`, `./video`, `./support`, `./payments`, `./common`.
+  - Configured dual-resolution setup: path mapping in Next.js `tsconfig.json` and Vite `resolve.alias` + desktop `tsconfig.json`, preserving `pnpm install --frozen-lockfile` and `npm ci` with zero lockfile churn.
+  - Configured standalone `tsc --build` declaration emission to `packages/contracts/dist/` (`.d.ts`, `.d.ts.map`, `.js`, `.js.map`).
+- **Domain Contracts Standardized**:
+  - `auth`: `SessionUser`, `DesktopSession`, `DesktopDeviceInfo`, `DesktopAuthState`, `StaffProfile`, SSO redemption DTOs, PKCE loopback DTOs.
+  - `rbac`: `CapabilityType`, `PresentationPolicy`, `CapabilitySensitivity`, `CapabilityDefinition`, `STAFF_ROLE_SET`, `isPlatformStaffRole`, `isSuperAdmin`, `isStaffBearingAccount`.
+  - `curriculum`: `CurriculumCourseItem`, `CurriculumSectionItem`, `CurriculumLectureItem`, `UnifiedAssetItem`, `WorkspaceFolderItem`, `WorkspaceItem`, Smart Importer DTOs.
+  - `video`: `VideoProcessingStatus`, `DesktopVideoItem`, `DesktopVideoUploadTicket`, `DesktopVideoUploadCompletion`, `ImporterQueueItem`, `ImporterQueueState`.
+  - `support`: `SupportCategory`, `SupportStatus`, `SupportPriority`, `SupportSlaStatus`, `SupportTicketSummaryDTO`, `SupportQueueCounts` matching the `SupportConversation` database schema (Phase 2.2 foundation).
+  - `payments`: `PaymentMethod`, `PaymentProvider`, `OrderStatus`, `BankAccountRecordDTO`, `PaymentLedgerRecordDTO`, `SUPPORTED_BANK_CURRENCIES` (Phase 2.4 foundation).
+  - `common`: `ApiResponse<T>`, `ApiErrorResponse`, `PaginatedResult<T>`.
+- **Non-Destructive Re-export Migration**:
+  - `src/lib/types.ts`: Re-exported canonical auth, RBAC, and tag types from `@edclipse/contracts`, preserving 100% backward compatibility for all web consumers.
+  - `apps/edclipse-desktop/src/types/index.ts`: Re-exported shared session, curriculum, video, workspace, and importer models from `@edclipse/contracts`, preserving local desktop UI & hardware types.
+- **Automated Verification Battery (`scripts/test_edclipse_phase_2_3_contracts.ts`)**:
+  - 16 automated tests across 7 verification gates passing 100% green.
+  - All existing regression suites verified: Phase 2.1 SSO (130/130), Phase 2E Stabilization (50/50), Phase 2D Upload Refresh (21/21), Phase 2B Hardening (29/29), Desktop Vitest (62/62), Next.js production build (36/36 routes), Desktop Vite build (1.98s, 0 errors), Semgrep SAST scan (90 rules, 0 findings), CodeRabbit review (16 files, 0 findings).
+
+---
+
 ## [1.8.0-dev] — 2026-10-18 (Merged to `main` — PR #22, Commit `bb2110a`)
 ### Phase 2.1: Interim Web Admin Single-Sign-On (SSO) Quick Bridge & Native Control Center Unification
 

@@ -174,15 +174,25 @@ flowchart TD
 - **Tests & Acceptance**: Staff can review tickets, verify wire receipts, and revoke compromised devices natively within the Desktop Control Center without opening a browser.
 - **Dependencies & Risks**: Shared contracts (Phase 2.3).
 
-#### 2.3. Shared Contract Layer (`packages/contracts`)
-- **Scope & Goals**: Eliminate type divergence between `src/lib/types.ts` and `apps/edclipse-desktop/src/types.ts`.
-- **Existing Functionality to Preserve**: All API endpoints and desktop services.
-- **New Development**: Create `packages/contracts/` workspace package exporting shared interfaces for RBAC, Video, Course, and Session models.
-- **Bugs & Technical Debt Resolved**: Eliminates duplicate TypeScript definitions across web and desktop.
-- **Security Implications**: Prevents type confusion and silent API contract drift.
-- **API/Database Changes**: None.
-- **Tests & Acceptance**: Both Next.js and Vite builds import from `@edclipse/contracts` without type errors.
-- **Dependencies & Risks**: None.
+#### 2.3. Shared Contract Layer (`@edclipse/contracts`) (COMPLETED LOCALLY)
+- **Status:** Completed Locally October 18, 2026. Ready for review.
+- **Scope & Goals**: Eliminate type divergence and duplicate model definitions between `src/lib/types.ts` and `apps/edclipse-desktop/src/types/index.ts`.
+- **Existing Functionality to Preserve**: All API endpoints and desktop services; zero lockfile churn (`pnpm install --frozen-lockfile` and `npm ci` untouched).
+- **Deliverables & Hardening**:
+  1. Created standalone package `@edclipse/contracts` in `packages/contracts/` with subpath exports: `./auth`, `./rbac`, `./curriculum`, `./video`, `./support`, `./payments`, `./common`.
+  2. Standalone TypeScript compilation emitting `.d.ts` declaration maps and bundles to `dist/`.
+  3. Configured dual-resolution architecture: TypeScript path mapping in Next.js `tsconfig.json` and Vite `resolve.alias` + desktop `tsconfig.json`.
+  4. Non-destructive re-exports from `src/lib/types.ts` and `apps/edclipse-desktop/src/types/index.ts`.
+  5. Established verified models for Support Desk and Payments Ledger ahead of Phase 2.2 and Phase 2.4.
+- **Automated Verification**:
+  - `scripts/test_edclipse_phase_2_3_contracts.ts`: 16/16 tests passing across all 7 gates.
+  - Phase 2.1 SSO test suite: 130/130 assertions passing.
+  - Desktop Vitest suite: 62/62 tests passing.
+  - Root `tsc --noEmit` and Desktop `tsc && vite build`: 0 errors.
+  - Next.js production build: 36/36 routes compiled, 0 errors.
+  - Semgrep SAST scan: 0 findings (90 rules).
+  - CodeRabbit review: 0 findings (16 files reviewed).
+- **Next Phase in Option A Sequence**: **Phase 2.2 Native Desktop Admin Consoles (`SupportDeskView.tsx`)**.
 
 #### 2.4. Real-Time Session Eviction Telemetry
 - **Scope & Goals**: Immediately notify desktop client when device is revoked or session is evicted from web `/account`.
