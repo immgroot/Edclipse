@@ -76,6 +76,9 @@ export const CourseWorkspaceSwitcher: React.FC<CourseWorkspaceSwitcherProps> = (
       return;
     }
 
+    // Clear stale activeCourse before resolving new activeCourseId
+    setActiveCourse((prev) => (prev?.id === activeCourseId ? prev : null));
+
     // Otherwise fetch this single course to display its title & badge
     async function resolveActiveCourse() {
       try {
@@ -93,10 +96,23 @@ export const CourseWorkspaceSwitcher: React.FC<CourseWorkspaceSwitcherProps> = (
     };
   }, [activeCourseId, session, courses, onSessionUpdate]);
 
+  // Clear course list, active course, and pagination if session becomes null
+  useEffect(() => {
+    if (!session) {
+      setCourses([]);
+      setActiveCourse(null);
+      setPagination(null);
+      setIsOpen(false);
+    }
+  }, [session]);
+
+  const latestCourseRequestRef = useRef<number>(0);
+
   // Fetch courses list
   const loadCourses = useCallback(
     async (targetPage: number, search: string, append = false) => {
       if (!session) return;
+      const requestId = ++latestCourseRequestRef.current;
       if (append) {
         setIsLoadingMore(true);
       } else {
@@ -110,6 +126,9 @@ export const CourseWorkspaceSwitcher: React.FC<CourseWorkspaceSwitcherProps> = (
           { page: targetPage, limit: 20, search: search.trim() || undefined },
           { onSessionUpdate }
         );
+
+        // Discard stale or superseded responses
+        if (requestId !== latestCourseRequestRef.current) return;
 
         if (append) {
           setCourses((prev) => {
@@ -125,10 +144,14 @@ export const CourseWorkspaceSwitcher: React.FC<CourseWorkspaceSwitcherProps> = (
           setPagination(res.pagination);
         }
       } catch (err: any) {
-        setError(err.message || "Failed to load courses");
+        if (requestId === latestCourseRequestRef.current) {
+          setError(err.message || "Failed to load courses");
+        }
       } finally {
-        setIsLoading(false);
-        setIsLoadingMore(false);
+        if (requestId === latestCourseRequestRef.current) {
+          setIsLoading(false);
+          setIsLoadingMore(false);
+        }
       }
     },
     [session, onSessionUpdate]
@@ -189,15 +212,17 @@ export const CourseWorkspaceSwitcher: React.FC<CourseWorkspaceSwitcherProps> = (
       e.preventDefault();
       setFocusedIndex((prev) => (prev <= 0 ? totalOptions - 1 : prev - 1));
     } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (focusedIndex === 0) {
-        // Master Library
-        onSelectCourseId(null);
-        setIsOpen(false);
-      } else if (focusedIndex > 0 && focusedIndex <= courses.length) {
-        const selected = courses[focusedIndex - 1];
-        onSelectCourseId(selected.id);
-        setIsOpen(false);
+      if (focusedIndex >= 0) {
+        e.preventDefault();
+        if (focusedIndex === 0) {
+          // Master Library
+          onSelectCourseId(null);
+          setIsOpen(false);
+        } else if (focusedIndex > 0 && focusedIndex <= courses.length) {
+          const selected = courses[focusedIndex - 1];
+          onSelectCourseId(selected.id);
+          setIsOpen(false);
+        }
       }
     }
   };

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from "react";
+import React, { useState, useEffect, useCallback, Suspense, lazy } from "react";
 import { Sidebar } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
 import { OverviewView } from "./views/OverviewView";
@@ -171,19 +171,22 @@ export const App: React.FC = () => {
     }
   }, [session?.user?.id]);
 
-  const handleSelectCourseId = (courseId: string | null) => {
-    setActiveCourseId(courseId);
-    try {
-      if (session?.user?.id) {
-        const userStorageKey = `edclipse_active_course_${session.user.id}`;
-        if (courseId) {
-          localStorage.setItem(userStorageKey, courseId);
-        } else {
-          localStorage.removeItem(userStorageKey);
+  const handleSelectCourseId = useCallback(
+    (courseId: string | null) => {
+      setActiveCourseId(courseId);
+      try {
+        if (session?.user?.id) {
+          const userStorageKey = `edclipse_active_course_${session.user.id}`;
+          if (courseId) {
+            localStorage.setItem(userStorageKey, courseId);
+          } else {
+            localStorage.removeItem(userStorageKey);
+          }
         }
-      }
-    } catch {}
-  };
+      } catch {}
+    },
+    [session?.user?.id]
+  );
 
   const isLightFromHash = typeof window !== "undefined" && window.location.hash.includes("theme=light");
 
@@ -479,6 +482,24 @@ export const App: React.FC = () => {
     setAuthState(newState);
   };
 
+  const handleWorkspaceSessionUpdate = useCallback((updated: DesktopSession) => {
+    setSession(updated);
+    setAuthState("AUTHENTICATED");
+  }, []);
+
+  const handleWorkspaceNavigateVideos = useCallback(() => {
+    handleSelectView("videos");
+  }, []);
+
+  const handleWorkspaceNavigateHome = useCallback(() => {
+    handleSelectView("overview");
+  }, []);
+
+  const handleWorkspaceNavigateStudioWithVideo = useCallback((ctx: WorkspaceVideoContext) => {
+    setStudioVideoContext(ctx);
+    handleSelectView("studio");
+  }, []);
+
   const handleSignOut = async () => {
     try {
       abortAllDesktopRequests();
@@ -666,13 +687,10 @@ export const App: React.FC = () => {
               session={session}
               activeCourseId={activeCourseId}
               onSelectCourseId={handleSelectCourseId}
-              onSessionUpdate={(updated) => handleUpdateSession(updated, "AUTHENTICATED")}
-              onNavigateVideos={() => handleSelectView("videos")}
-              onNavigateHome={() => handleSelectView("overview")}
-              onNavigateStudioWithVideo={(ctx) => {
-                setStudioVideoContext(ctx);
-                handleSelectView("studio");
-              }}
+              onSessionUpdate={handleWorkspaceSessionUpdate}
+              onNavigateVideos={handleWorkspaceNavigateVideos}
+              onNavigateHome={handleWorkspaceNavigateHome}
+              onNavigateStudioWithVideo={handleWorkspaceNavigateStudioWithVideo}
             />
           )}
 

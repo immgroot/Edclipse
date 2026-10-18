@@ -132,6 +132,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
   const [syncResult, setSyncResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [operationFeedback, setOperationFeedback] = useState<OperationFeedback | null>(null);
+  const [initRetryTrigger, setInitRetryTrigger] = useState<number>(0);
 
   // Stale-request prevention refs
   const initReqIdRef = useRef<number>(0);
@@ -170,21 +171,59 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
+  // Callback and session refs to ensure stable effect execution
+  const sessionRef = useRef(session);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  const onSelectCourseIdRef = useRef(onSelectCourseId);
+  useEffect(() => {
+    onSelectCourseIdRef.current = onSelectCourseId;
+  }, [onSelectCourseId]);
+
+  const onSessionUpdateRef = useRef(onSessionUpdate);
+  useEffect(() => {
+    onSessionUpdateRef.current = onSessionUpdate;
+  }, [onSessionUpdate]);
+
+  // Reset folder navigation, pagination, and asset selections only when the effective workspace actually changes
+  useEffect(() => {
+    setActiveFolderId(null);
+    setPage(1);
+    setSelectedAssetIds(new Set());
+  }, [activeWorkspaceId]);
+
   // Discover and initialize Canonical or Scoped Workspace
   useEffect(() => {
     let isMounted = true;
     async function initWorkspace() {
-      if (!session || !canAccessWorkspace) {
+      if (!sessionRef.current || !canAccessWorkspace) {
         setIsLoading(false);
+        setIsWorkspaceInitialized(false);
+        setActiveWorkspaceId(null);
+        setWorkspaceName("Master Course Library");
+        setFolderTree([]);
+        setAssets([]);
+        setChildFolders([]);
         return;
       }
 
+      const currentSession = sessionRef.current;
       const reqId = ++initReqIdRef.current;
+      // Invalidate previous workspace state during scope transitions
+      setIsWorkspaceInitialized(false);
+      setActiveWorkspaceId(null);
+      setFolderTree([]);
+      setAssets([]);
+      setChildFolders([]);
       setIsLoading(true);
       setError(null);
 
       try {
-        const wsRes = await fetchWorkspace(session, activeCourseId, { onSessionUpdate });
+        const wsRes = await fetchWorkspace(currentSession, activeCourseId, {
+          onSessionUpdate: (updated) => onSessionUpdateRef.current?.(updated),
+        });
         if (isMounted && reqId === initReqIdRef.current && wsRes?.workspace) {
           setActiveWorkspaceId(wsRes.workspace.id);
           if (wsRes.workspace.name) {
@@ -192,30 +231,46 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
           } else {
             setWorkspaceName(activeCourseId ? "Scoped Course Workspace" : "Master Course Library");
           }
-          setActiveFolderId(null);
-          setPage(1);
           setIsWorkspaceInitialized(true);
         }
       } catch (err: any) {
         console.warn("Workspace discovery fallback:", err);
         if (isMounted && reqId === initReqIdRef.current) {
-          // If a scoped course failed, surface a warning and fallback cleanly to Master Library
+          // If a scoped course failed, check if it's permanently gone (404/403) or transient
           if (activeCourseId) {
+            const isGone = err?.status === 404 || err?.status === 403;
             setOperationFeedback({
               type: "warning",
-              title: "Course Workspace Unavailable",
-              message: `Could not load scoped workspace for course. Reverting to Master Course Library.`,
+              title: isGone ? "Course Workspace Unavailable" : "Course Workspace Connection Warning",
+              message: isGone
+                ? "Course workspace not found or not accessible. Reverting to Master Course Library."
+                : "Could not reach the course workspace. Please check your connection and try again.",
               details: err.message,
             });
-            onSelectCourseId?.(null);
 
-            try {
-              const fallbackWs = await fetchWorkspace(session, null, { onSessionUpdate });
-              if (isMounted && reqId === initReqIdRef.current && fallbackWs?.workspace) {
-                setActiveWorkspaceId(fallbackWs.workspace.id);
-                setWorkspaceName(fallbackWs.workspace.name || "Master Course Library");
-              }
-            } catch {}
+            // Revert to Master Library ONLY if the course is confirmed inaccessible/deleted
+            if (isGone) {
+              onSelectCourseIdRef.current?.(null);
+
+              try {
+                const fallbackWs = await fetchWorkspace(currentSession, null, {
+                  onSessionUpdate: (updated) => onSessionUpdateRef.current?.(updated),
+                });
+                if (isMounted && reqId === initReqIdRef.current && fallbackWs?.workspace) {
+                  setActiveWorkspaceId(fallbackWs.workspace.id);
+                  setWorkspaceName(fallbackWs.workspace.name || "Master Course Library");
+                  setIsWorkspaceInitialized(true);
+                }
+              } catch {}
+            } else {
+              // On transient failures for a scoped course, do not leak previous workspace state
+              setActiveWorkspaceId(null);
+              setFolderTree([]);
+              setAssets([]);
+              setChildFolders([]);
+              setIsWorkspaceInitialized(false);
+              return;
+            }
           }
           setIsWorkspaceInitialized(true);
         }
@@ -229,7 +284,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [session, canAccessWorkspace, activeCourseId, onSessionUpdate, onSelectCourseId]);
+  }, [session?.user?.id, canAccessWorkspace, activeCourseId, initRetryTrigger]);
 
   // Load Folder Hierarchy & Tree
   const loadFolderTree = useCallback(async () => {
@@ -651,10 +706,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
       const isForbidden =
         err.status === 403 ||
         err.code === "INSUFFICIENT_PERMISSIONS" ||
-        err.code === "FORBIDDEN" ||
-        (typeof err.message === "string" &&
-          (err.message.includes("content.curriculum.video.delete_file") ||
-            err.message.includes("video")));
+        err.code === "FORBIDDEN";
 
       if (isForbidden) {
         setOperationFeedback({
@@ -666,11 +718,15 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
             "Zero assets were deleted. The entire batch was rejected atomically to protect curriculum videos from unauthorized deletion.",
         });
       } else {
+        const errorDetail =
+          typeof err.status === "number" && err.status > 0
+            ? "The request returned an HTTP error response, but the deletion result is not confirmed. Refresh the workspace to verify which assets remain."
+            : "The deletion result is unknown due to a network interruption or timeout. Refresh the workspace to verify which assets remain.";
         setOperationFeedback({
           type: "error",
           title: "Batch Deletion Failed",
           message: err.message || "Failed to delete assets globally.",
-          details: "No partial changes were committed.",
+          details: errorDetail,
         });
       }
     }
@@ -896,13 +952,26 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
                 )}
               </div>
             </div>
-            <button
-              onClick={() => setOperationFeedback(null)}
-              className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-colors shrink-0"
-              title="Dismiss notification"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {operationFeedback.title === "Course Workspace Connection Warning" && (
+                <button
+                  onClick={() => {
+                    setOperationFeedback(null);
+                    setInitRetryTrigger((prev) => prev + 1);
+                  }}
+                  className="px-2 py-1 text-[11px] font-medium rounded-md bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 dark:text-amber-100 transition-colors"
+                >
+                  Retry Connection
+                </button>
+              )}
+              <button
+                onClick={() => setOperationFeedback(null)}
+                className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-colors shrink-0"
+                title="Dismiss notification"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
 
