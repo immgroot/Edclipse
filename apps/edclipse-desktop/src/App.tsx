@@ -154,6 +154,36 @@ export const App: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [globalSearchTerm, setGlobalSearchTerm] = useState<string>("");
   const [studioVideoContext, setStudioVideoContext] = useState<WorkspaceVideoContext | null>(null);
+  const [activeCourseId, setActiveCourseId] = useState<string | null>(null);
+
+  // Per-User Active Course Persistence (Prevents cross-account leakage)
+  useEffect(() => {
+    if (!session?.user?.id) {
+      setActiveCourseId(null);
+      return;
+    }
+    try {
+      const userStorageKey = `edclipse_active_course_${session.user.id}`;
+      const savedCourseId = localStorage.getItem(userStorageKey);
+      setActiveCourseId(savedCourseId || null);
+    } catch {
+      setActiveCourseId(null);
+    }
+  }, [session?.user?.id]);
+
+  const handleSelectCourseId = (courseId: string | null) => {
+    setActiveCourseId(courseId);
+    try {
+      if (session?.user?.id) {
+        const userStorageKey = `edclipse_active_course_${session.user.id}`;
+        if (courseId) {
+          localStorage.setItem(userStorageKey, courseId);
+        } else {
+          localStorage.removeItem(userStorageKey);
+        }
+      }
+    } catch {}
+  };
 
   const isLightFromHash = typeof window !== "undefined" && window.location.hash.includes("theme=light");
 
@@ -630,10 +660,12 @@ export const App: React.FC = () => {
             />
           )}
 
-          {/* Course Workspace & Unified Asset Library (Phase D3.4) */}
+          {/* Course Workspace & Unified Asset Library (Phase D3.4 / 2C) */}
           {activeView === "workspace" && (
             <CourseWorkspaceView
               session={session}
+              activeCourseId={activeCourseId}
+              onSelectCourseId={handleSelectCourseId}
               onSessionUpdate={(updated) => handleUpdateSession(updated, "AUTHENTICATED")}
               onNavigateVideos={() => handleSelectView("videos")}
               onNavigateHome={() => handleSelectView("overview")}
@@ -662,7 +694,10 @@ export const App: React.FC = () => {
                   setStudioVideoContext(ctx);
                   handleSelectView("studio");
                 }}
-                onNavigateWorkspace={() => handleSelectView("workspace")}
+                onNavigateWorkspace={(courseId) => {
+                  if (courseId) handleSelectCourseId(courseId);
+                  handleSelectView("workspace");
+                }}
                 onNavigateImporter={() => handleSelectView("importer")}
                 onNavigateVideos={() => handleSelectView("videos")}
               />

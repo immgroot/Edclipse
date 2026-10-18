@@ -167,15 +167,33 @@ export async function fetchServerCapabilities(
 
 /**
  * Fetches the default workspace and its root folders.
+ * Optionally scoped to a specific courseId.
  */
 export async function fetchWorkspace(
   session: DesktopSession,
+  courseIdOrOptions?: string | null | RequestOptions,
   options?: RequestOptions
 ): Promise<{ success: boolean; workspace: WorkspaceItem }> {
+  let courseId: string | null = null;
+  let reqOptions: RequestOptions = {};
+
+  if (typeof courseIdOrOptions === "string" || courseIdOrOptions === null) {
+    courseId = courseIdOrOptions;
+    reqOptions = options || {};
+  } else if (typeof courseIdOrOptions === "object" && courseIdOrOptions !== null) {
+    reqOptions = courseIdOrOptions;
+  } else if (options) {
+    reqOptions = options;
+  }
+
+  const endpoint = courseId
+    ? `/api/desktop/workspace?courseId=${encodeURIComponent(courseId)}`
+    : "/api/desktop/workspace";
+
   return await workspaceRequest<{ success: boolean; workspace: WorkspaceItem }>(
-    "/api/desktop/workspace",
+    endpoint,
     session,
-    { ...options, method: "GET" }
+    { ...reqOptions, method: "GET" }
   );
 }
 

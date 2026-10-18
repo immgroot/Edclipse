@@ -4,6 +4,38 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.5.0-dev] — 2026-10-18
+### Phase 2C: Desktop Course Workspace Native UI/UX Parity
+
+#### Added & Enhanced (Desktop Course Workspace Parity)
+- **Course Workspace Switcher (`apps/edclipse-desktop/src/components/workspace/CourseWorkspaceSwitcher.tsx`)**:
+  - Implemented desktop-native Course Workspace Switcher embedded directly in the workspace explorer header.
+  - Automatically scopes the workspace to the active course's workspace while providing immediate 1-click switching back to the global Master Course Library.
+  - Searchable course selector with debounced queries filtering by title and slug.
+  - Paginated course catalog navigation ("Load More Courses") supporting arbitrarily large course catalogs without truncation or unbounded memory overhead.
+  - Full keyboard accessibility with support for ArrowUp / ArrowDown navigation, Enter selection, and Escape dismissal.
+- **Per-User Course Workspace Persistence (`apps/edclipse-desktop/src/App.tsx`)**:
+  - Bound active course selection to the authenticated user ID (`edclipse_active_course_${session.user.id}`), eliminating cross-account state leakage when multiple staff or instructors share a machine.
+  - Automatic graceful fallback to the Master Course Library when an account signs out, when switching users, or if a stored course ID is deleted or inaccessible.
+- **Race Condition & Stale Request Protection (`apps/edclipse-desktop/src/views/CourseWorkspaceView.tsx`)**:
+  - Integrated request sequence tracking (`initReqIdRef`, `treeReqIdRef`, `contentReqIdRef`) across workspace initialization, folder hierarchy tree traversal, and asset pagination.
+  - In-flight responses from previous course or folder switches are safely discarded when an out-of-order response resolves, preventing UI desynchronization.
+- **Dedicated In-View Operation Feedback Banner (`apps/edclipse-desktop/src/views/CourseWorkspaceView.tsx`)**:
+  - Added structured, non-blocking operation feedback banners (Success, Error, Warning, Info) replacing intrusive browser alert popups.
+  - Implemented explicit security guidance on HTTP 403 bulk video deletion failures: explains that deleting video assets requires `content.curriculum.video.delete_file` capability and confirms that "Zero assets were deleted. The entire batch was rejected atomically."
+  - Auto-dismisses transient success notifications after 6 seconds with permanent manual dismissal (`X`).
+- **Curriculum Editor Course Scoping Integration (`apps/edclipse-desktop/src/views/CurriculumEditorView.tsx`)**:
+  - Enhanced the "Open Course Workspace" action in Curriculum Editor to forward `selectedCourse.id`, transitioning directly to the scoped workspace for that syllabus without requiring manual search.
+- **Course-Scoped API Binding (`apps/edclipse-desktop/src/services/desktopWorkspace.ts`)**:
+  - Extended `fetchWorkspace(session, courseId, options)` to forward `?courseId=...`, retrieving or creating the designated course-scoped workspace.
+
+#### Added (Verification & Testing)
+- **Desktop Course Workspace Test Suite (`apps/edclipse-desktop/src/test/workspace-switcher.test.tsx`)**:
+  - 9 automated Vitest test cases validating default Master Library rendering, scoped course loading, dropdown selection, keyboard navigation, incremental catalog pagination, per-user storage isolation, HTTP 403 bulk video deletion feedback, and graceful fallback on deleted courses.
+  - 100% test pass rate across desktop Vitest suite (44/44 passed across 7 test files).
+
+---
+
 ## [1.4.0-dev] — 2026-10-18
 ### Phase 2B: Desktop API Hardening & Security Patching
 

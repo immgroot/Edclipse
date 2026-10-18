@@ -96,22 +96,22 @@ export const AssetCard: React.FC<AssetCardProps> = ({
       <div className="relative aspect-video w-full bg-surface-elevated flex items-center justify-center overflow-hidden">
         {/* Selection Checkbox */}
         {onToggleSelect && (
-          <div
-            className={`absolute top-2 right-2 z-20 transition-opacity duration-150 ${
+          <label
+            className={`absolute top-2 right-2 z-20 transition-opacity duration-150 cursor-pointer ${
               isSelected || hasActiveSelection ? "opacity-100" : "opacity-0 group-hover:opacity-100"
             }`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleSelect(asset.id);
-            }}
+            onClick={(e) => e.stopPropagation()}
           >
             <input
               type="checkbox"
               checked={Boolean(isSelected)}
-              onChange={() => {}}
+              onChange={(e) => {
+                e.stopPropagation();
+                onToggleSelect(asset.id);
+              }}
               className="w-4 h-4 rounded border-border-base text-brand focus:ring-brand cursor-pointer accent-brand"
             />
-          </div>
+          </label>
         )}
         {hasThumbnail ? (
           <img
