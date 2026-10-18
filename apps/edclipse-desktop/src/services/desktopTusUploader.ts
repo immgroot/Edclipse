@@ -54,6 +54,7 @@ export interface DesktopTusUploadOptions {
   ticket: DesktopVideoUploadTicket;
   chunkSize?: number;
   onProgress?: (progress: DesktopUploadProgress) => void;
+  onRefreshTicket?: () => Promise<DesktopVideoUploadTicket>;
   signal?: AbortSignal;
 }
 
@@ -184,15 +185,23 @@ export async function uploadToBunnyTusDirect(
     totalBytes: file.size,
   });
 
-  const endpoint = ticket.endpoint || "https://video.bunnycdn.com/tusupload";
+  let currentTicket = { ...ticket };
+  const endpoint = currentTicket.endpoint || "https://video.bunnycdn.com/tusupload";
 
   const authHeaders: Record<string, string> = {
-    AuthorizationSignature: ticket.signature,
-    AuthorizationExpire: String(ticket.expiration),
-    LibraryId: String(ticket.libraryId),
-    VideoId: String(ticket.videoId),
+    AuthorizationSignature: currentTicket.signature,
+    AuthorizationExpire: String(currentTicket.expiration),
+    LibraryId: String(currentTicket.libraryId),
+    VideoId: String(currentTicket.videoId),
     "Tus-Resumable": "1.0.0",
     "Upload-Length": String(file.size),
+  };
+
+  const syncAuthHeaders = () => {
+    authHeaders.AuthorizationSignature = currentTicket.signature;
+    authHeaders.AuthorizationExpire = String(currentTicket.expiration);
+    authHeaders.LibraryId = String(currentTicket.libraryId);
+    authHeaders.VideoId = String(currentTicket.videoId);
   };
 
   const metaParts: string[] = [];
@@ -209,12 +218,37 @@ export async function uploadToBunnyTusDirect(
     throw new Error("UPLOAD_ABORTED");
   }
 
+  // Check ticket expiry before initial HEAD probe
+  if (options.onRefreshTicket) {
+    const nowSecs = Math.floor(Date.now() / 1000);
+    if (currentTicket.expiration && currentTicket.expiration - nowSecs < 60) {
+      try {
+        currentTicket = await options.onRefreshTicket();
+        syncAuthHeaders();
+      } catch (refreshErr) {
+        console.warn("[TUS Uploader] Initial ticket refresh failed:", refreshErr);
+      }
+    }
+  }
+
   try {
-    const headRes = await fetch(endpoint, {
+    let headRes = await fetch(endpoint, {
       method: "HEAD",
       headers: authHeaders,
       signal,
     });
+
+    if ((headRes.status === 401 || headRes.status === 403) && options.onRefreshTicket) {
+      try {
+        currentTicket = await options.onRefreshTicket();
+        syncAuthHeaders();
+        headRes = await fetch(endpoint, {
+          method: "HEAD",
+          headers: authHeaders,
+          signal,
+        });
+      } catch {}
+    }
 
     if (headRes.ok) {
       const serverOffset = headRes.headers.get("Upload-Offset");
@@ -268,6 +302,19 @@ export async function uploadToBunnyTusDirect(
     const chunk = file.slice(offset, nextOffset);
     const chunkIndex = Math.floor(offset / chunkSize) + 1;
 
+    // Proactively refresh ticket if approaching expiration (within 60s)
+    if (options.onRefreshTicket) {
+      const nowSecs = Math.floor(Date.now() / 1000);
+      if (currentTicket.expiration && currentTicket.expiration - nowSecs < 60) {
+        try {
+          currentTicket = await options.onRefreshTicket();
+          syncAuthHeaders();
+        } catch (refreshErr) {
+          console.warn("[TUS Uploader] Proactive ticket refresh failed:", refreshErr);
+        }
+      }
+    }
+
     let retries = 3;
     let chunkUploaded = false;
     let lastError: Error | null = null;
@@ -302,13 +349,31 @@ export async function uploadToBunnyTusDirect(
             offset = nextOffset;
           }
           chunkUploaded = true;
+        } else if ((patchRes.status === 401 || patchRes.status === 403) && options.onRefreshTicket) {
+          retries--;
+          lastError = new Error(
+            `Bunny TUS rejected chunk ${chunkIndex}/${totalChunks} authorization (HTTP ${patchRes.status})`
+          );
+          if (retries === 0) {
+            throw lastError;
+          }
+          try {
+            currentTicket = await options.onRefreshTicket();
+            syncAuthHeaders();
+            await new Promise((r) => setTimeout(r, Math.min(4000, (4 - retries) * 1000)));
+            continue;
+          } catch (refreshErr) {
+            lastError = refreshErr instanceof Error ? refreshErr : new Error("Failed to refresh upload ticket");
+            if (retries === 0) throw lastError;
+            await new Promise((r) => setTimeout(r, Math.min(4000, (4 - retries) * 1000)));
+          }
         } else {
           retries--;
           lastError = new Error(
             `Bunny TUS server rejected chunk ${chunkIndex}/${totalChunks} (HTTP ${patchRes.status} ${patchRes.statusText})`
           );
           if (retries === 0) throw lastError;
-          await new Promise((r) => setTimeout(r, (4 - retries) * 1000));
+          await new Promise((r) => setTimeout(r, Math.min(4000, (4 - retries) * 1000)));
         }
       } catch (err: any) {
         if (signal?.aborted || err?.name === "AbortError") {
@@ -317,8 +382,12 @@ export async function uploadToBunnyTusDirect(
         retries--;
         lastError = err instanceof Error ? err : new Error(String(err));
         if (retries === 0) throw lastError;
-        await new Promise((r) => setTimeout(r, (4 - retries) * 1000));
+        await new Promise((r) => setTimeout(r, Math.min(4000, (4 - retries) * 1000)));
       }
+    }
+
+    if (!chunkUploaded) {
+      throw lastError ?? new Error(`Failed to upload chunk ${chunkIndex}/${totalChunks} after retries exhausted.`);
     }
 
     // Update Speed & ETA metrics
@@ -365,8 +434,8 @@ export async function uploadToBunnyTusDirect(
     success: true,
     totalBytes: file.size,
     resumedFromOffset,
-    videoId: ticket.videoId,
-    libraryId: ticket.libraryId,
+    videoId: currentTicket.videoId,
+    libraryId: currentTicket.libraryId,
   };
 }
 

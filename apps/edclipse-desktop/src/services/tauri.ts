@@ -13,6 +13,7 @@ import {
   WhisperModelItem,
   ScannedCoursePackage,
   SubtitleBatchJob,
+  ImporterQueueState,
 } from "../types";
 import { LECTURE_SEGMENTS, LECTURE_VTT, LECTURE_SRT } from "./lectureBenchmarkData";
 
@@ -381,6 +382,109 @@ export async function clearSubtitleQueue(): Promise<void> {
   }
   localStorage.removeItem("edclipse_desktop_subtitle_queue");
 }
+
+export async function loadImporterQueue(userId: string): Promise<ImporterQueueState> {
+  const defaultState: ImporterQueueState = {
+    version: 1,
+    userId,
+    updatedAt: new Date().toISOString(),
+    items: [],
+  };
+
+  if (!userId) return defaultState;
+
+  if (isTauriEnvironment()) {
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      const raw = await invoke<any>("load_importer_queue", { userId });
+      if (raw && typeof raw === "object" && Array.isArray(raw.items)) {
+        return {
+          version: typeof raw.version === "number" ? raw.version : 1,
+          userId: typeof raw.userId === "string" ? raw.userId : userId,
+          updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : new Date().toISOString(),
+          items: raw.items,
+        };
+      }
+    } catch (err) {
+      console.warn("[Edclipse Desktop] Failed to load native importer queue:", err);
+    }
+    return defaultState;
+  }
+
+  // Web / Test Fallback
+  if (typeof localStorage !== "undefined") {
+    const key = `edclipse_importer_queue_${userId}`;
+    const stored = localStorage.getItem(key);
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored);
+        if (parsed && Array.isArray(parsed.items)) {
+          return parsed;
+        }
+      } catch {}
+    }
+  }
+  return defaultState;
+}
+
+export async function saveImporterQueue(userId: string, queueState: ImporterQueueState): Promise<void> {
+  if (!userId) return;
+
+  const sanitizedState: ImporterQueueState = {
+    version: queueState.version || 1,
+    userId,
+    updatedAt: new Date().toISOString(),
+    items: (queueState.items || []).map((item) => ({
+      id: item.id,
+      courseTitle: item.courseTitle,
+      sectionTitle: item.sectionTitle,
+      lectureTitle: item.lectureTitle,
+      lectureIndex: item.lectureIndex,
+      sectionIndex: item.sectionIndex,
+      filePath: item.filePath,
+      fileSizeBytes: item.fileSizeBytes,
+      fileMtimeMs: item.fileMtimeMs,
+      bunnyVideoId: item.bunnyVideoId || null,
+      uploadEndpoint: item.uploadEndpoint || null,
+      bytesUploaded: item.bytesUploaded || 0,
+      progressPct: item.progressPct || 0,
+      status: item.status,
+      retryCount: item.retryCount || 0,
+      maxRetries: item.maxRetries || 5,
+      error: item.error || null,
+      startedAt: item.startedAt || null,
+      completedAt: item.completedAt || null,
+      updatedAt: item.updatedAt || new Date().toISOString(),
+    })),
+  };
+
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("save_importer_queue", { userId, queue: sanitizedState });
+    return;
+  }
+
+  if (typeof localStorage !== "undefined") {
+    const key = `edclipse_importer_queue_${userId}`;
+    localStorage.setItem(key, JSON.stringify(sanitizedState));
+  }
+}
+
+export async function clearImporterQueue(userId: string): Promise<void> {
+  if (!userId) return;
+
+  if (isTauriEnvironment()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("clear_importer_queue", { userId });
+    return;
+  }
+
+  if (typeof localStorage !== "undefined") {
+    const key = `edclipse_importer_queue_${userId}`;
+    localStorage.removeItem(key);
+  }
+}
+
 
 export async function checkDependencies(): Promise<any> {
   if (isTauriEnvironment()) {

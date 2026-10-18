@@ -7,6 +7,7 @@ import {
   generateBunnyUploadAuth,
   verifyBunnyUploadCompletion,
   isValidBunnyVideoId,
+  getBunnyVideoStatus,
 } from "@/lib/bunny";
 import { createAuditLog } from "@/lib/auth-server";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
@@ -76,7 +77,16 @@ export async function POST(req: NextRequest) {
     const parsed = await parseJsonBody(req);
     if (!parsed.ok) return parsed.response;
     const body = parsed.data;
-    const { title, fileSize, fileSizeBytes, fileType, libraryId: clientLibraryId } = body;
+    const {
+      title,
+      fileSize,
+      fileSizeBytes,
+      fileType,
+      libraryId: clientLibraryId,
+      existingVideoId,
+      courseId,
+      lectureId,
+    } = body;
     const effectiveSize =
       typeof fileSize === "number"
         ? fileSize
@@ -140,7 +150,208 @@ export async function POST(req: NextRequest) {
         ? title.replace(/<[^>]*>?/gm, "").trim().slice(0, 255) || "Untitled Desktop Video"
         : "Untitled Desktop Video";
 
-    // 5. Create Video Object in Bunny Stream via authenticated server REST call
+    // 5. Existing Video Ticket Refresh Pathway
+    if (existingVideoId) {
+      if (typeof existingVideoId !== "string" || !isValidBunnyVideoId(existingVideoId)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Invalid existingVideoId format. Must be a valid UUID GUID.",
+            code: "INVALID_VIDEO_ID",
+          },
+          { status: 400 }
+        );
+      }
+
+      // 5a. Verify Server-Side Ownership and Binding
+      const initiationAudit = await prisma.auditLog.findFirst({
+        where: {
+          action: "STAFF_DESKTOP_VIDEO_UPLOAD_INITIATED",
+          metadata: { contains: existingVideoId },
+        },
+      });
+
+      const isAdmin = auth.user.role === "ADMIN" || auth.user.role === "SUPER_ADMIN";
+
+      if (initiationAudit) {
+        const isOwner = initiationAudit.userId === auth.user.id;
+        if (!isOwner && !isAdmin) {
+          await createAuditLog({
+            action: "SECURITY_UNAUTHORIZED_ACCESS",
+            userId: auth.user.id,
+            adminId: auth.user.id,
+            metadata: {
+              endpoint: "POST /api/desktop/videos/upload",
+              attemptedAction: "REFRESH_VIDEO_UPLOAD_TICKET",
+              targetVideoId: existingVideoId,
+              originalOwnerId: initiationAudit.userId,
+              reason: "Attempted cross-user ticket refresh without administrative privilege",
+            },
+          });
+          return NextResponse.json(
+            {
+              success: false,
+              error: "Unauthorized: You do not own this upload and lack administrative privilege to refresh it.",
+              code: "UNAUTHORIZED_TICKET_REFRESH",
+            },
+            { status: 403 }
+          );
+        }
+      } else {
+        // Fallback: Verify independent database registration in Lecture or Asset
+        const existingLecture = await prisma.lecture.findFirst({
+          where: { bunnyVideoId: existingVideoId },
+          include: { section: true },
+        });
+        const existingAsset = await prisma.asset.findFirst({
+          where: { providerRef: existingVideoId },
+          include: { workspace: true },
+        });
+
+        if (!existingLecture && !existingAsset) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: "The specified existingVideoId is not recognized as an active or authorized upload on this platform.",
+              code: "VIDEO_NOT_RECOGNIZED",
+            },
+            { status: 404 }
+          );
+        }
+
+        // If no initiation audit record exists, ordinary staff CANNOT refresh tickets.
+        if (!isAdmin) {
+          await createAuditLog({
+            action: "SECURITY_UNAUTHORIZED_ACCESS",
+            userId: auth.user.id,
+            adminId: auth.user.id,
+            metadata: {
+              endpoint: "POST /api/desktop/videos/upload",
+              attemptedAction: "REFRESH_VIDEO_UPLOAD_TICKET_FALLBACK",
+              targetVideoId: existingVideoId,
+              reason: "Non-administrative staff attempted to refresh an upload ticket lacking an initiation ownership record.",
+            },
+          });
+          return NextResponse.json(
+            {
+              success: false,
+              error: "Unauthorized: Only administrators can refresh upload tickets for videos without an initiation ownership record.",
+              code: "UNAUTHORIZED_TICKET_REFRESH",
+            },
+            { status: 403 }
+          );
+        }
+
+        // Cross-course authorization guard
+        if (typeof courseId === "string" && courseId.trim().length > 0) {
+          const boundCourseId = existingLecture?.section?.courseId || existingAsset?.workspace?.courseId;
+          if (boundCourseId && boundCourseId !== courseId.trim()) {
+            await createAuditLog({
+              action: "SECURITY_UNAUTHORIZED_ACCESS",
+              userId: auth.user.id,
+              adminId: auth.user.id,
+              metadata: {
+                endpoint: "POST /api/desktop/videos/upload",
+                attemptedAction: "REFRESH_VIDEO_UPLOAD_TICKET_CROSS_COURSE",
+                targetVideoId: existingVideoId,
+                requestedCourseId: courseId,
+                boundCourseId,
+                reason: "Target video is bound to a different course curriculum.",
+              },
+            });
+            return NextResponse.json(
+              {
+                success: false,
+                error: "Cross-course authorization error: Target video belongs to a different course curriculum.",
+                code: "CROSS_COURSE_MISMATCH",
+              },
+              { status: 403 }
+            );
+          }
+        }
+      }
+
+      // 5b. Authoritative Bunny status check: ensure video exists and is not already completed
+      const bunnyStatus = await getBunnyVideoStatus(existingVideoId);
+      if (!bunnyStatus.success) {
+        if (bunnyStatus.httpStatus === 404) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: "The video entity does not exist on Bunny Stream.",
+              code: "VIDEO_NOT_FOUND",
+            },
+            { status: 404 }
+          );
+        }
+        return NextResponse.json(
+          {
+            success: false,
+            error: bunnyStatus.error || "Failed to verify video status with Bunny Stream.",
+            code: bunnyStatus.code || "BUNNY_API_FAILURE",
+          },
+          { status: 502 }
+        );
+      }
+
+      // If video has completed upload (rawStatusCode >= 1 and != 6), prevent re-uploading
+      if (
+        typeof bunnyStatus.rawStatusCode === "number" &&
+        bunnyStatus.rawStatusCode >= 1 &&
+        bunnyStatus.rawStatusCode !== 6
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "This video has already finished uploading and is processing or ready. New upload tickets cannot be issued for completed videos.",
+            code: "VIDEO_ALREADY_COMPLETED",
+            lifecycleStatus: bunnyStatus.status,
+          },
+          { status: 409 }
+        );
+      }
+
+      // 5c. Generate refreshed presigned upload ticket
+      const authResult = generateBunnyUploadAuth(existingVideoId);
+      if (!authResult.success || !authResult.signature || !authResult.libraryId) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: authResult.error || "Failed to generate upload authorization.",
+            code: "AUTH_GENERATION_FAILED",
+          },
+          { status: 500 }
+        );
+      }
+
+      await createAuditLog({
+        action: "STAFF_DESKTOP_VIDEO_UPLOAD_RESUMED",
+        userId: auth.user.id,
+        adminId: auth.user.id,
+        metadata: {
+          videoId: existingVideoId,
+          libraryId: authResult.libraryId,
+          title: sanitizedTitle,
+          fileSize: typeof effectiveSize === "number" ? effectiveSize : null,
+          deviceId: auth.device?.id || null,
+          ip,
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        videoId: existingVideoId,
+        libraryId: authResult.libraryId,
+        signature: authResult.signature,
+        expiration: authResult.expiration,
+        endpoint: authResult.endpoint || "https://video.bunnycdn.com/tusupload",
+        chunkSize: DEFAULT_CHUNK_SIZE,
+        maxUploadSizeBytes: MAX_UPLOAD_SIZE_BYTES,
+        isRefreshed: true,
+      });
+    }
+
+    // 6. Create New Video Object in Bunny Stream via authenticated server REST call
     const createResult = await createBunnyVideo(sanitizedTitle);
     if (!createResult.success || !createResult.videoId) {
       return NextResponse.json(

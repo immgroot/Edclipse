@@ -404,6 +404,7 @@ export async function createVideoUploadTicket(
     fileSize: number;
     fileType?: string;
     libraryId?: string;
+    existingVideoId?: string;
   },
   session: DesktopSession,
   onSessionUpdate?: (updated: DesktopSession) => void,

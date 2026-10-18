@@ -978,6 +978,154 @@ async fn clear_subtitle_queue(state: State<'_, AppState>) -> Result<(), String> 
     Ok(())
 }
 
+fn validate_user_id(user_id: &str) -> Result<(), String> {
+    if user_id.is_empty() || user_id.len() > 128 {
+        return Err("INVALID_USER_ID: User ID must be between 1 and 128 characters.".to_string());
+    }
+    if !user_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return Err("INVALID_USER_ID: User ID contains invalid characters. Path traversal prohibited.".to_string());
+    }
+    Ok(())
+}
+
+fn ensure_session_user_internal(session_user_id: Option<&str>, requested_user_id: &str) -> Result<(), String> {
+    match session_user_id {
+        Some(uid) => {
+            if uid != requested_user_id {
+                return Err(format!(
+                    "UNAUTHORIZED_SESSION_USER: Requested user_id '{}' does not match verified session user '{}'.",
+                    requested_user_id, uid
+                ));
+            }
+            Ok(())
+        }
+        None => Err("DESKTOP_AUTH_REQUIRED: Operation requires an active verified staff session.".to_string()),
+    }
+}
+
+fn ensure_session_user(state: &State<'_, AppState>, user_id: &str) -> Result<(), String> {
+    let session_lock = state.verified_session.lock().map_err(|e| e.to_string())?;
+    let active_id = session_lock.as_ref().map(|s| s.user_id.as_str());
+    ensure_session_user_internal(active_id, user_id)
+}
+
+#[tauri::command]
+async fn load_importer_queue(state: State<'_, AppState>, user_id: String) -> Result<serde_json::Value, String> {
+    check_command_auth(&state).await?;
+    validate_user_id(&user_id)?;
+    ensure_session_user(&state, &user_id)?;
+
+    let p = get_app_data_dir().join(format!("importer_queue_{}.json", user_id));
+    if p.exists() {
+        let s = fs::read_to_string(&p).map_err(|e| e.to_string())?;
+        match serde_json::from_str::<serde_json::Value>(&s) {
+            Ok(queue) => Ok(queue),
+            Err(e) => {
+                eprintln!("[Edclipse Rust] Corrupted importer queue for user {}: {}", user_id, e);
+                // CR-2D-3: Safely backup corrupted queue file before initializing recovery default
+                let timestamp = chrono::Utc::now().timestamp();
+                let mut backup = get_app_data_dir().join(format!(
+                    "importer_queue_{}.json.corrupted.{}",
+                    user_id,
+                    timestamp
+                ));
+                let mut counter = 1;
+                while backup.exists() {
+                    backup = get_app_data_dir().join(format!(
+                        "importer_queue_{}.json.corrupted.{}_{}",
+                        user_id,
+                        timestamp,
+                        counter
+                    ));
+                    counter += 1;
+                }
+                if let Err(ren_err) = fs::rename(&p, &backup) {
+                    eprintln!("[Edclipse Rust] Failed to rename corrupted queue file: {}", ren_err);
+                }
+
+                // Return default empty structure with recovery indicator
+                Ok(serde_json::json!({
+                    "version": 1,
+                    "userId": user_id,
+                    "updatedAt": chrono::Utc::now().to_rfc3339(),
+                    "items": [],
+                    "recoveredFromCorruption": true
+                }))
+            }
+        }
+    } else {
+        Ok(serde_json::json!({
+            "version": 1,
+            "userId": user_id,
+            "updatedAt": chrono::Utc::now().to_rfc3339(),
+            "items": []
+        }))
+    }
+}
+
+#[tauri::command]
+async fn save_importer_queue(
+    state: State<'_, AppState>,
+    user_id: String,
+    queue: serde_json::Value,
+) -> Result<(), String> {
+    check_command_auth(&state).await?;
+    validate_user_id(&user_id)?;
+    ensure_session_user(&state, &user_id)?;
+
+    // Atomic write pattern: write to .tmp, flush & sync, rename to .json
+    let data_dir = get_app_data_dir();
+    let tmp_path = data_dir.join(format!("importer_queue_{}.json.tmp", user_id));
+    let final_path = data_dir.join(format!("importer_queue_{}.json", user_id));
+
+    let json_str = serde_json::to_string_pretty(&queue).map_err(|e| e.to_string())?;
+
+    {
+        let mut file = fs::File::create(&tmp_path).map_err(|e| e.to_string())?;
+        file.write_all(json_str.as_bytes()).map_err(|e| e.to_string())?;
+        file.sync_all().map_err(|e| e.to_string())?;
+    }
+
+    let mut last_err = None;
+    for attempt in 0..3 {
+        match fs::rename(&tmp_path, &final_path) {
+            Ok(()) => {
+                last_err = None;
+                break;
+            }
+            Err(e) => {
+                last_err = Some(e);
+                std::thread::sleep(std::time::Duration::from_millis(50 * (attempt + 1)));
+            }
+        }
+    }
+    if let Some(e) = last_err {
+        return Err(format!("Failed to atomically commit queue file: {}", e));
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+async fn clear_importer_queue(state: State<'_, AppState>, user_id: String) -> Result<(), String> {
+    check_command_auth(&state).await?;
+    validate_user_id(&user_id)?;
+    ensure_session_user(&state, &user_id)?;
+
+    let data_dir = get_app_data_dir();
+    let final_path = data_dir.join(format!("importer_queue_{}.json", user_id));
+    let tmp_path = data_dir.join(format!("importer_queue_{}.json.tmp", user_id));
+
+    if final_path.exists() {
+        let _ = fs::remove_file(&final_path);
+    }
+    if tmp_path.exists() {
+        let _ = fs::remove_file(&tmp_path);
+    }
+    Ok(())
+}
+
+
 #[tauri::command]
 async fn check_dependencies() -> Result<serde_json::Value, String> {
     let python = get_sidecar_python_path();
@@ -2599,6 +2747,9 @@ pub fn run() {
             load_subtitle_queue,
             save_subtitle_queue,
             clear_subtitle_queue,
+            load_importer_queue,
+            save_importer_queue,
+            clear_importer_queue,
             check_dependencies,
             get_sample_audio_path,
         ])
@@ -2701,6 +2852,158 @@ mod tests {
 
         // Cleanup
         let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_validate_user_id_security_rules() {
+        // Valid user IDs
+        assert!(validate_user_id("usr_123456").is_ok());
+        assert!(validate_user_id("admin-test_01").is_ok());
+        assert!(validate_user_id("user123").is_ok());
+        assert!(validate_user_id("a").is_ok());
+
+        // Invalid: path traversal
+        assert!(validate_user_id("../etc/passwd").is_err());
+        assert!(validate_user_id("..\\windows\\system32").is_err());
+        assert!(validate_user_id("user/123").is_err());
+        assert!(validate_user_id("user\\123").is_err());
+        assert!(validate_user_id("user*name").is_err());
+        assert!(validate_user_id("user:1").is_err());
+
+        // Invalid: empty or too long
+        assert!(validate_user_id("").is_err());
+        let long_id = "a".repeat(129);
+        assert!(validate_user_id(&long_id).is_err());
+    }
+
+    #[test]
+    fn test_importer_queue_atomic_file_operations() {
+        let test_user = format!("test_user_{}", uuid::Uuid::new_v4().to_string().replace('-', ""));
+        assert!(validate_user_id(&test_user).is_ok());
+
+        let data_dir = get_app_data_dir();
+        let final_path = data_dir.join(format!("importer_queue_{}.json", test_user));
+        let tmp_path = data_dir.join(format!("importer_queue_{}.json.tmp", test_user));
+
+        // 1. Initial write to tmp and atomic rename
+        let payload = serde_json::json!({
+            "version": 1,
+            "userId": test_user,
+            "updatedAt": "2026-10-18T12:00:00Z",
+            "items": [
+                {
+                    "id": "qitem_1",
+                    "lectureId": "lec_1",
+                    "title": "Test Lecture",
+                    "filePath": "C:/videos/lec1.mp4",
+                    "fileSizeBytes": 1048576,
+                    "status": "pending",
+                    "retryCount": 0
+                }
+            ]
+        });
+
+        let json_str = serde_json::to_string_pretty(&payload).unwrap();
+        {
+            let mut f = File::create(&tmp_path).unwrap();
+            f.write_all(json_str.as_bytes()).unwrap();
+            f.sync_all().unwrap();
+        }
+        fs::rename(&tmp_path, &final_path).unwrap();
+
+        assert!(final_path.exists(), "Final queue file should exist");
+        assert!(!tmp_path.exists(), "Tmp file should be removed after rename");
+
+        // 2. Read and verify content
+        let content = fs::read_to_string(&final_path).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&content).unwrap();
+        assert_eq!(parsed["userId"], test_user);
+        assert_eq!(parsed["items"].as_array().unwrap().len(), 1);
+
+        // 3. Cleanup
+        let _ = fs::remove_file(&final_path);
+        assert!(!final_path.exists(), "Queue file should be cleaned up");
+    }
+
+    #[test]
+    fn test_ensure_session_user_authorization() {
+        // 1. Authorized: requested user matches verified session user
+        assert!(ensure_session_user_internal(Some("usr_alice_123"), "usr_alice_123").is_ok());
+
+        // 2. Unauthorized: requested user differs from verified session user
+        let mismatch_res = ensure_session_user_internal(Some("usr_alice_123"), "usr_bob_456");
+        assert!(mismatch_res.is_err());
+        let err_msg = mismatch_res.unwrap_err();
+        assert!(err_msg.contains("UNAUTHORIZED_SESSION_USER"));
+        assert!(err_msg.contains("usr_alice_123"));
+        assert!(err_msg.contains("usr_bob_456"));
+
+        // 3. Unauthenticated: no active session
+        let no_session_res = ensure_session_user_internal(None, "usr_alice_123");
+        assert!(no_session_res.is_err());
+        assert!(no_session_res.unwrap_err().contains("DESKTOP_AUTH_REQUIRED"));
+    }
+
+    #[test]
+    fn test_importer_queue_corrupted_backup_recovery() {
+        let test_user = format!("corrupt_test_{}", uuid::Uuid::new_v4().to_string().replace('-', ""));
+        let data_dir = get_app_data_dir();
+        let queue_file = data_dir.join(format!("importer_queue_{}.json", test_user));
+
+        // 1. Write corrupted non-JSON payload to queue file
+        fs::write(&queue_file, "{ corrupted JSON syntax: [unclosed").unwrap();
+        assert!(queue_file.exists());
+
+        // 2. Perform backup recovery rename logic
+        let timestamp = chrono::Utc::now().timestamp();
+        let mut backup = data_dir.join(format!(
+            "importer_queue_{}.json.corrupted.{}",
+            test_user,
+            timestamp
+        ));
+        let mut counter = 1;
+        while backup.exists() {
+            backup = data_dir.join(format!(
+                "importer_queue_{}.json.corrupted.{}_{}",
+                test_user,
+                timestamp,
+                counter
+            ));
+            counter += 1;
+        }
+
+        fs::rename(&queue_file, &backup).unwrap();
+
+        // 3. Verify original corrupted file was backed up and queue file is clear
+        assert!(!queue_file.exists(), "Original corrupted file should be renamed away");
+        assert!(backup.exists(), "Timestamped backup file should exist");
+        let backup_content = fs::read_to_string(&backup).unwrap();
+        assert_eq!(backup_content, "{ corrupted JSON syntax: [unclosed");
+
+        // 4. Verify a second corrupted backup does not overwrite first
+        fs::write(&queue_file, "{ second corrupted data").unwrap();
+        let mut backup2 = data_dir.join(format!(
+            "importer_queue_{}.json.corrupted.{}",
+            test_user,
+            timestamp
+        ));
+        let mut counter2 = 1;
+        while backup2.exists() {
+            backup2 = data_dir.join(format!(
+                "importer_queue_{}.json.corrupted.{}_{}",
+                test_user,
+                timestamp,
+                counter2
+            ));
+            counter2 += 1;
+        }
+        fs::rename(&queue_file, &backup2).unwrap();
+        assert!(backup2.exists(), "Second backup should exist without overwriting first");
+        assert_ne!(backup, backup2, "Backup paths must be distinct");
+
+        // 5. Cleanup test artifacts
+        let _ = fs::remove_file(&backup);
+        let _ = fs::remove_file(&backup2);
     }
 }
 
