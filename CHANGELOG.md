@@ -4,7 +4,19 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
-## [1.3.2-dev] — 2026-10-17
+## [1.3.2-dev] — 2026-10-18
+### Phase 1I: Private LMS Security Test Reconciliation & PR #17 Verification
+
+#### Fixed & Reconciled
+- **Private LMS Security Test Suite Reconciliation (`scripts/test_edclipse_7_0_phase_1.ts`)**:
+  - Reconciled historical Edclipse 7.0 Test Suite 3 assertions with the authoritative v1.2.1 Private LMS security model (`src/middleware.ts`, commit `8d75866`).
+  - Resolved outdated open storefront assumptions: verified that unauthenticated requests to `/`, `/courses`, `/courses/[slug]`, `/subscribe`, and `/faq` strictly redirect to `/login` (with destination preserved via `from=...`).
+  - Corrected unauthenticated API assertions: verified that private catalog, discovery, settings, and course reviews endpoints (`/api/faq`, `/api/settings`, `/api/membership-comparison`, `/api/courses/search`, `/api/courses`, `/api/membership/tiers`, `/api/courses/[slug]/reviews`) strictly return HTTP 401 Unauthorized.
+  - Reaffirmed and expanded public surface coverage: verified unauthenticated access permitted to legal, contact, and account recovery surfaces (`/terms`, `/privacy`, `/copyright`, `/contact`, `/admin/claim-owner`, `/auth/desktop-authorize`, `/auth/mfa/setup`, `/invite/*`, `/account-status`, `/pending-approval`, `/verify-email`, `/login`, `/register`, `/api/health`, `/api/contact`, `/api/admin/owner-claim/status`, `/api/desktop/capabilities`).
+  - Added active authenticated learner verification for `/`, `/courses`, and `/api/courses`.
+  - Expanded non-active learner restrictions (PENDING and SUSPENDED) and verified staff admin role routing to `/admin`.
+  - Zero modifications to production application code or middleware; `src/middleware.ts` remained completely untouched.
+
 ### Phase 1F: GitHub CI Failure Repair & Workspace Dependency Synchronization
 
 #### Fixed

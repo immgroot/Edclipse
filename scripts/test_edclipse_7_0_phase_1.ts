@@ -326,26 +326,25 @@ async function runTestSuite() {
   );
 
   // ============================================================================
-  // TEST SUITE 3: PRIORITY 2 — PUBLIC WEBSITE ROUTING POLICY
+  // TEST SUITE 3: PRIORITY 2 — PRIVATE LMS PLATFORM ROUTING POLICY (v1.2.1)
   // ============================================================================
-  console.log("\n--- TEST SUITE 3: PUBLIC WEBSITE ROUTING POLICY ---");
+  console.log("\n--- TEST SUITE 3: PRIVATE LMS PLATFORM ROUTING POLICY (v1.2.1) ---");
 
-  // 3.1 Public Marketing & Discovery Pages are accessible unauthenticated
+  // 3.1 Public Legal, Contact, Auth & Registration Surfaces (Accessible Unauthenticated)
   const publicPages = [
-    "/",
-    "/courses",
-    "/courses/foundations-of-software-security",
-    "/subscribe",
-    "/faq",
-    "/contact",
     "/terms",
     "/privacy",
     "/copyright",
+    "/contact",
+    "/admin/claim-owner",
+    "/auth/desktop-authorize",
+    "/auth/mfa/setup",
+    "/invite/token-12345",
     "/account-status",
     "/pending-approval",
     "/verify-email",
-    "/admin/claim-owner",
-    "/invite/token-12345",
+    "/login",
+    "/register",
   ];
 
   for (const pagePath of publicPages) {
@@ -357,18 +356,42 @@ async function runTestSuite() {
     );
   }
 
-  // 3.2 Public API Endpoints are accessible unauthenticated
+  // 3.2 Private LMS Marketing, Discovery, Catalog & Content Pages (Unauthenticated Visitors Redirected to Login)
+  // In a private learning platform (v1.2.1 commit 8d75866), /, /courses, /subscribe, and /faq are RESTRICTED.
+  const homeRes = await simulateMiddleware("/", "GET");
+  const homeLoc = homeRes.headers.get("location") || "";
+  assert(
+    homeRes.status === 307 && homeLoc.endsWith("/login"),
+    "Private LMS homepage / strictly redirects unauthenticated visitor to /login"
+  );
+
+  const privateContentPages = [
+    "/courses",
+    "/courses/foundations-of-software-security",
+    "/subscribe",
+    "/faq",
+  ];
+
+  for (const pagePath of privateContentPages) {
+    const res = await simulateMiddleware(pagePath, "GET");
+    const location = res.headers.get("location") || "";
+    const isRedirectToLogin =
+      res.status === 307 &&
+      location.includes("/login") &&
+      location.includes(`from=${encodeURIComponent(pagePath)}`);
+    assert(
+      isRedirectToLogin,
+      `Private LMS page ${pagePath} strictly redirects unauthenticated visitor to /login?from=...`,
+      `Status: ${res.status}, Location: ${location}`
+    );
+  }
+
+  // 3.3 Public API Endpoints (Accessible Unauthenticated)
   const publicApis = [
     "/api/health",
     "/api/contact",
-    "/api/faq",
-    "/api/settings",
-    "/api/membership-comparison",
-    "/api/courses/search",
-    "/api/courses",
-    "/api/courses/foundations-of-software-security",
-    "/api/membership/tiers",
     "/api/admin/owner-claim/status",
+    "/api/desktop/capabilities",
   ];
 
   for (const apiPath of publicApis) {
@@ -380,7 +403,27 @@ async function runTestSuite() {
     );
   }
 
-  // 3.3 Protected Student Surfaces strictly redirect unauthenticated visitors to login
+  // 3.4 Private LMS Discovery, Catalog, Membership & Settings APIs (Unauthenticated Access Blocked with 401)
+  const restrictedDiscoveryApis = [
+    "/api/faq",
+    "/api/settings",
+    "/api/membership-comparison",
+    "/api/courses/search",
+    "/api/courses",
+    "/api/courses/foundations-of-software-security",
+    "/api/membership/tiers",
+  ];
+
+  for (const apiPath of restrictedDiscoveryApis) {
+    const res = await simulateMiddleware(apiPath, "GET");
+    assert(
+      res.status === 401,
+      `Private LMS discovery/settings API ${apiPath} returns 401 Unauthorized when unauthenticated`,
+      `Status: ${res.status}`
+    );
+  }
+
+  // 3.5 Protected Student Surfaces strictly redirect unauthenticated visitors to login
   const protectedPages = [
     "/admin",
     "/admin/payments",
@@ -410,7 +453,7 @@ async function runTestSuite() {
     );
   }
 
-  // 3.4 Protected Student APIs return 401 Unauthorized JSON
+  // 3.6 Protected Student APIs return 401 Unauthorized JSON
   const protectedApis = [
     "/api/admin/users",
     "/api/checkout/create-attempt",
@@ -434,15 +477,17 @@ async function runTestSuite() {
     );
   }
 
-  // 3.4b Strict Explicit Course Subroute Policy in Middleware
-  const publicCourseReviewsRes = await simulateMiddleware("/api/courses/foundations-of-software-security/reviews", "GET");
+  // 3.7 Strict Explicit Course Subroute Policy in Middleware
+  // In a private platform, unauthenticated GET or POST to course reviews and lifecycle endpoints returns 401
+  const unauthCourseReviewsRes = await simulateMiddleware("/api/courses/foundations-of-software-security/reviews", "GET");
   assert(
-    publicCourseReviewsRes.status === 200 && !publicCourseReviewsRes.headers.get("location"),
-    "Middleware permits public GET /api/courses/[slug]/reviews without authentication"
+    unauthCourseReviewsRes.status === 401,
+    "Middleware strictly blocks unauthenticated GET /api/courses/[slug]/reviews with 401 Unauthorized"
   );
 
   const protectedCourseSubroutes = [
     { path: "/api/courses/foundations-of-software-security/reviews", method: "POST" },
+    { path: "/api/courses/foundations-of-software-security/reviews", method: "GET" },
     { path: "/api/courses/foundations-of-software-security/enroll", method: "POST" },
     { path: "/api/courses/foundations-of-software-security/enroll", method: "GET" },
     { path: "/api/courses/foundations-of-software-security/purchase", method: "POST" },
@@ -461,7 +506,34 @@ async function runTestSuite() {
     );
   }
 
-  // 3.5 Non-active (PENDING) student status restriction
+  // 3.8 Authenticated Active Learner Access to Private LMS Surfaces
+  const activeStudentToken = await signSessionToken({
+    userId: "usr_active_student_qa",
+    email: "student_qa@example.com",
+    role: "STUDENT",
+    status: "ACTIVE",
+    sessionVersion: 1,
+  });
+
+  const studentHomeRes = await simulateMiddleware("/", "GET", {}, activeStudentToken);
+  assert(
+    studentHomeRes.status === 200 && !studentHomeRes.headers.get("location"),
+    "Active authenticated student has unrestricted access to / (homepage)"
+  );
+
+  const studentCoursesRes = await simulateMiddleware("/courses", "GET", {}, activeStudentToken);
+  assert(
+    studentCoursesRes.status === 200 && !studentCoursesRes.headers.get("location"),
+    "Active authenticated student has unrestricted access to /courses (catalog)"
+  );
+
+  const studentCoursesApiRes = await simulateMiddleware("/api/courses", "GET", {}, activeStudentToken);
+  assert(
+    studentCoursesApiRes.status === 200 && !studentCoursesApiRes.headers.get("location"),
+    "Active authenticated student has unrestricted access to /api/courses"
+  );
+
+  // 3.9 Non-active (PENDING / SUSPENDED) student status restrictions
   const pendingToken = await signSessionToken({
     userId: "usr_pending_student",
     email: "pending@example.com",
@@ -480,6 +552,47 @@ async function runTestSuite() {
   assert(
     pendingApiRes.status === 403,
     "Pending student accessing protected API receives 403 Forbidden"
+  );
+
+  const suspendedToken = await signSessionToken({
+    userId: "usr_suspended_student",
+    email: "suspended@example.com",
+    role: "STUDENT",
+    status: "SUSPENDED",
+    sessionVersion: 1,
+  });
+
+  const suspendedPageRes = await simulateMiddleware("/courses", "GET", {}, suspendedToken);
+  assert(
+    suspendedPageRes.status === 307 && (suspendedPageRes.headers.get("location") || "").includes("/account-status"),
+    "Suspended student visiting platform content is redirected to /account-status"
+  );
+
+  const suspendedApiRes = await simulateMiddleware("/api/courses", "GET", {}, suspendedToken);
+  assert(
+    suspendedApiRes.status === 403,
+    "Suspended student accessing platform API receives 403 Forbidden"
+  );
+
+  // 3.10 Admin / Staff Role Routing
+  const staffAdminToken = await signSessionToken({
+    userId: "usr_staff_admin_qa",
+    email: "staff_qa@example.com",
+    role: "ADMIN",
+    status: "ACTIVE",
+    sessionVersion: 1,
+  });
+
+  const staffAdminPageRes = await simulateMiddleware("/admin", "GET", {}, staffAdminToken);
+  assert(
+    staffAdminPageRes.status === 200 && !staffAdminPageRes.headers.get("location"),
+    "Staff admin session is granted access to /admin without redirect"
+  );
+
+  const studentAdminAttemptRes = await simulateMiddleware("/admin", "GET", {}, activeStudentToken);
+  assert(
+    studentAdminAttemptRes.status === 307 && (studentAdminAttemptRes.headers.get("location") || "").endsWith("/"),
+    "Student session attempting /admin is redirected to /"
   );
 
   // ============================================================================
