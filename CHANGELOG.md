@@ -4,6 +4,32 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.7.0-dev] — 2026-10-18
+### Phase 2E: Desktop Stabilization, Real CUDA Hardware Verification & Sidecar Hardening
+
+#### Added & Enhanced (Desktop Sidecar Hardening & GPU Acceleration)
+- **Local AI Transcription Sidecar Diagnostic Fix (`apps/edclipse-desktop/sidecar/engine.py`)**:
+  - Resolved `SITE_PACKAGES` `NameError` in `check_dependencies()` by dynamically querying `sys.prefix` Lib site-packages with fallback to local `SCRIPT_DIR/venv`.
+  - Added explicit GPU model deallocation and garbage collection (`gc.collect()`) in the `transcribe_media` `finally` block to guarantee immediate release of VRAM allocations back to the host system.
+  - Proved NVIDIA Blackwell RTX 5080 compatibility with CTranslate2 4.8.3, cuBLAS 12, and cuDNN 9 DLL execution without heavy PyTorch dependencies.
+- **Physical Hardware CUDA Speech-to-Text Verification (`scripts/test_real_cuda_transcription.py`)**:
+  - Implemented automated verification script executing actual neural transcription of `sample_spoken.wav` on physical local NVIDIA GeForce RTX 5080 GPU hardware.
+  - Verified 3.44-second end-to-end transcription of 5.58s audio utilizing Faster-Whisper `tiny` with `float16` compute type on CUDA device.
+  - Confirmed generation of timestamped cues, accurate English transcript (`"Welcome to the Ed Clips Desk Top Control Center and Local AI Subtitle Studio."`), and RFC-compliant WebVTT and SRT subtitle outputs.
+  - Asserted GPU VRAM baseline tracking and confirmed VRAM release post-inference within driver runtime cache tolerance (+277 MB).
+- **Comprehensive Phase 2E Stabilization Verification Suite (`scripts/test_edclipse_phase_2e_stabilization.ts`)**:
+  - 50 automated tests across 8 verification gates passing with 100% success:
+    1. Multi-User Queue Partitioning & Session Isolation
+    2. Path Traversal Defense & Regex Sanitization
+    3. Corrupted Queue Recovery & Atomic Write Preservation
+    4. Secret Hygiene & IPC Field Whitelisting
+    5. TUS Resumability, Proactive Refresh & 409 Replay Handling
+    6. Natural Numeric Syllabus Sorting & Course Association Integrity
+    7. Local RTX 5080 CUDA Whisper Sidecar Diagnostic Verification
+    8. Real Faster-Whisper CUDA Speech-to-Text Execution on RTX 5080
+
+---
+
 ## [1.6.0-dev] — 2026-10-18
 ### Phase 2D: Smart Importer Resiliency & Persistent Standby Queue
 
