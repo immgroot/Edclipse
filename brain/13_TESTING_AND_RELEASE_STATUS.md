@@ -32,6 +32,7 @@ The repository features comprehensive regression and security test suites:
 The GitHub CI pipeline is defined in [`.github/workflows/payments-postgresql-integration.yml`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/.github/workflows/payments-postgresql-integration.yml).
 - **Trigger**: Push to `main`, `feat/payments-*`, `feat/edclipse-*`, and PRs to `main`.
 - **Environment**: Ubuntu Latest with PostgreSQL 16-alpine container service.
+- **Dependency Installation**: Runs `pnpm install --frozen-lockfile` (root) and `npm --prefix apps/edclipse-desktop ci` (desktop app, populated from `package-lock.json`).
 - **Automated Steps Executed in CI**:
   1. TypeScript static type checking (`pnpm exec tsc --noEmit`).
   2. JavaScript syntax check (`node --check prisma/seed.js`).
@@ -48,7 +49,7 @@ The GitHub CI pipeline is defined in [`.github/workflows/payments-postgresql-int
   13. Next.js standalone production build (`pnpm run build`).
   14. Secret isolation & zero leakage verification.
 
-**CI Gap Identified:** The desktop application build (`apps/edclipse-desktop`) and newer MFA regression suites (`tests/test_auth_mfa_*.ts`) are not yet integrated into the GitHub Actions matrix.
+**Phase 1F Resolution:** Resolved the `@tauri-apps/api/core` TS2307 type resolution error on clean runners by ensuring desktop workspace dependencies are installed via `npm --prefix apps/edclipse-desktop ci` during CI dependency installation.
 
 ---
 

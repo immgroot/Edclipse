@@ -5,6 +5,14 @@ All notable architectural, security, financial, and performance changes to the *
 ---
 
 ## [1.3.2-dev] — 2026-10-17
+### Phase 1F: GitHub CI Failure Repair & Workspace Dependency Synchronization
+
+#### Fixed
+- **GitHub Actions Clean-Install Dependency Resolution (`.github/workflows/payments-postgresql-integration.yml`)**:
+  - Resolved build failure where clean GitHub Actions runners failed during `pnpm exec tsc --noEmit` with `TS2307: Cannot find module '@tauri-apps/api/core' or its corresponding type declarations` in desktop service files.
+  - Root Cause: CI workflow executed `pnpm install --frozen-lockfile` at root without installing the workspace dependencies for `apps/edclipse-desktop` (which uses `package-lock.json`). When root `tsc --noEmit` traversed into `tests/test_d3_3_2_connection_fix_suite.ts` and followed imports into desktop services, module resolution failed because `apps/edclipse-desktop/node_modules` was absent on clean runners.
+  - Fix: Updated the CI `Install dependencies` step to run `npm --prefix apps/edclipse-desktop ci` alongside `pnpm install --frozen-lockfile`, guaranteeing exact, immutable installation of desktop dependencies from `package-lock.json` on clean runners without modifying application code or suppressing TypeScript checks.
+
 ### Phase 1A: Safe Stabilization & Development Foundation
 
 #### Added & Improved

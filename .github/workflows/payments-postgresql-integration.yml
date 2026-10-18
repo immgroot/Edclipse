@@ -67,7 +67,9 @@ jobs:
           cache: "pnpm"
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: |
+          pnpm install --frozen-lockfile
+          npm --prefix apps/edclipse-desktop ci
 
       - name: TypeScript Static Type Check
         run: pnpm exec tsc --noEmit
