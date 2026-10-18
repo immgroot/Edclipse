@@ -29,6 +29,7 @@ This document establishes the authoritative status for every platform component 
 | **Desktop Native Rust Core (v1.2.3)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | 30 native commands in `lib.rs`; `cargo test` 4/4 pass; client runs locally on Windows. |
 | **Local Faster-Whisper Sidecar** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | RTX 5080 (16GB VRAM) CUDA verified; AMD Ryzen 9 9950X3D fallback; zero cloud fees. |
 | **Desktop Course Workspace** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Scoped switcher, per-user state, folder hierarchy, Bunny sync, in-view banners (PR #19). |
+| **Web Admin SSO Quick Bridge (Phase 2.1)** | ✅ | ✅ | ⚠️ (Branch: PR #22) | ❌ | ❌ | 130/130 tests pass across 12 gates; atomic DB claim, honest MFA assurance, cross-account handoff defense, middleware whitelist, zero DB migrations. |
 | **Smart Course Importer** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Recursive directory scan, natural numeric sorting, DOS 8.3 matching, Bunny deduplication. |
 | **Subtitle Studio & Batch Queue** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Interactive cue editor, WebVTT/SRT generation, multi-file batch transcription queue. |
 | **Payments 5.0 Core & State Machine** | ✅ | ✅ | ✅ | ✅ | ✅ | Canonical order states, row locks (`SELECT FOR UPDATE`), multi-currency PKR/INR/USD. |

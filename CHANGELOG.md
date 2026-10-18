@@ -4,6 +4,49 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.8.0-dev] — 2026-10-18
+### Phase 2.1: Interim Web Admin Single-Sign-On (SSO) Quick Bridge & Native Control Center Unification
+
+#### Added & Enhanced (Single-Sign-On Bridge & Unified Administration)
+- **High-Security Desktop SSO Ticket Service (`src/lib/desktop-auth.ts`)**:
+  - Implemented `createDesktopSsoTicket()`: mints 256-bit entropy random tickets (`edc_sso_<64hex>`) with SHA-256 database hashing and strict 60-second time-to-live (TTL).
+  - Reused existing PostgreSQL table `DesktopAuthCode` (`codeChallenge = "SSO_BRIDGE"`, `redirectUri = destination`), achieving zero schema migrations or table alterations.
+  - Implemented `redeemDesktopSsoTicket()`: atomic check-and-mark-used pattern preventing replay attacks, enforcing active device status, validating active staff eligibility, and re-validating destination RBAC 4.0 capabilities at redemption time.
+  - Implemented strict destination allowlisting (`isValidAdminDestination`): restricts destinations strictly to explicit allowed admin console paths without regex fallback, blocking open redirects, protocol-relative URIs (`//evil.com`), `javascript:`/`data:` schemes, external URLs, and unmapped paths.
+  - Added deterministic destination capability mapping (`getRequiredCapabilityForDestination`): bounds `/admin/support` to `support.ticket.view`, `/admin/payments` to `commerce.payments.view`, `/admin/access-matrix` to `commerce.matrix.view`, `/admin/health` to `system.health.view`, and `/admin/audit` to `security.audit.view`.
+- **Zero-Leakage Browser Handoff & Backend Endpoints (`src/app/auth/sso/redeem/page.tsx`, `src/app/api/auth/sso/route.ts`, `src/app/api/desktop/auth/sso/route.ts`)**:
+  - `POST /api/desktop/auth/sso`: Authenticates desktop bearer token, applies rate limiting (`RATE_LIMIT_CONFIGS.login`), enforces destination allowlist and destination RBAC 4.0 capability, mints 60s ticket, and dispatches browser bridge path using client-side URL fragment (`/auth/sso/redeem#ticket=...`).
+  - `/auth/sso/redeem`: Dedicated client-side handoff page that extracts ticket strictly from URL fragment (RFC 3986, never sent to server in GET requests), immediately scrubs ticket from URL and browser history via `history.replaceState`, executes frame-busting against clickjacking, and dispatches redemption via HTTP POST.
+  - `POST /api/auth/sso`: Atomically redeems ticket received in JSON body (zero query parameters), signs authentic Next.js session token (`signSessionToken`) with `SessionUser` claims, sets secure HTTP-only `private_lms_session` cookie (SameSite=Lax), logs `STAFF_DESKTOP_SSO_BRIDGE_REDEEMED`, and returns authorized destination.
+  - `GET /api/auth/sso`: Strictly disallowed (HTTP 405 / 303 redirect) to prevent credential leakage in browser URLs, navigation history, server access logs, or Referer headers.
+- **Desktop Client SSO Service & Native UI Integration (`apps/edclipse-desktop`)**:
+  - Created `apps/edclipse-desktop/src/services/desktopAdminSso.ts`: defines `ADMIN_PORTALS` registry, client-side capability checking, and browser dispatch service via Tauri shell.
+  - Created `apps/edclipse-desktop/src/components/AdminQuickNav.tsx`: accessible dropdown in desktop `TitleBar` providing 1-click SSO jumping to Support Desk, Payments, Access Matrix, and System Health with live loading feedback.
+  - Created `apps/edclipse-desktop/src/views/AdminPortalBridgeView.tsx`: dedicated bridge view with server capability checks (`CAPABILITY GRANTED` / `CAPABILITY REQUIRED`), security architecture explanation, and one-click launch button.
+  - Updated `apps/edclipse-desktop/src/components/Sidebar.tsx`: added native navigation items under `PLATFORM MANAGEMENT` for Support Desk, Payments & Invoices, Access Matrix, and System Health.
+  - Updated `apps/edclipse-desktop/src/App.tsx`: registered `"support"`, `"access-matrix"`, `"health"` views and added administration items to Global Quick Search (`Ctrl+K`).
+- **Phase 2.1 Final SSO Security Hardening & Zero-Trust Verification**:
+  - **Atomic Conditional DB Claim (`src/lib/desktop-auth.ts`)**: Every database-backed ticket requires conditional single-use claim (`count === 1`, `usedAt: null`). In-memory fallback strictly isolated to test/dev and NEVER bypasses a failed, missing, or throwing database claim (fails closed with `DATABASE_ERROR`). Added `claimTicket: false` non-destructive pre-validation option.
+  - **Honest MFA & Session Assurance (`src/app/api/auth/sso/route.ts`)**: Fabricates zero MFA claims. Accounts requiring MFA (`policy.mfaConfigured` or `policy.status === "ENFORCED"`) are issued an authentic `mfaToken` (`signMfaChallengeToken`) and routed to the platform's supported MFA verification flow (`POST /api/auth/login/mfa`) unless the browser already holds an active, verified MFA session with matching `sessionVersion` for that exact user.
+  - **Cross-Account Browser Handoff Defense (`src/app/api/auth/sso/route.ts`, `src/app/auth/sso/redeem/page.tsx`)**: Inspects existing browser session cookie. If the browser holds an active session for a different user account, prevents silent account substitution by presenting an interactive Account Switch Confirmation prompt displaying current and incoming user credentials before claiming the ticket.
+  - **Public Page Middleware Whitelist (`src/middleware.ts`)**: Whitelisted `pathname === "/auth/sso/redeem"` in `isPublicPage` to ensure unauthenticated browsers can access the fragment landing page without premature redirect to `/login`.
+- **Comprehensive Phase 2.1 Regression Test Suite (`scripts/test_edclipse_phase_2_1_sso.ts`)**:
+  - 130 automated tests across 12 verification gates passing with 100% success rate:
+    1. Ticket Generation Guard & Rate Limiting
+    2. Destination Allowlisting & Open Redirect Defense
+    3. Server-Side RBAC 4.0 Capability Enforcement
+    4. Atomic Single-Use Redemption & Replay Protection (POST-only)
+    5. Time-To-Live (60s TTL) Expiration Defense
+    6. Device Revocation & Staff Suspension Invalidation
+    7. Client-Side Capability Mapping & Architecture Invariants
+    8. Redemption-Time RBAC Revalidation & Safe Browser Handoff
+    9. Atomic Database Claim & Concurrency Race Condition Invariants (5 parallel simultaneous claims)
+    10. Honest MFA & Session Assurance Invariants (MFA token challenge, established MFA preservation, sessionVersion validation)
+    11. Cross-Account Browser Handoff Defense (confirmation prompt, account switch confirmation, clean handoff)
+    12. Public Route Whitelist & Middleware Verification (source inspection & live Next.js middleware execution)
+
+---
+
 ## [1.7.0-dev] — 2026-10-18
 ### Phase 2E: Desktop Stabilization, Real CUDA Hardware Verification & Sidecar Hardening
 

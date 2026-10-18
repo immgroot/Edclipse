@@ -94,6 +94,7 @@ export async function middleware(req: NextRequest) {
     pathname === "/contact" ||
     pathname === "/admin/claim-owner" ||
     pathname === "/auth/desktop-authorize" ||
+    pathname === "/auth/sso/redeem" ||
     pathname === "/auth/mfa/setup" ||
     pathname.startsWith("/auth/mfa/setup") ||
     pathname.startsWith("/invite");
