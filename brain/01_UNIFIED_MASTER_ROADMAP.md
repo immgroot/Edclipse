@@ -108,6 +108,28 @@ flowchart TD
 **Installer Required:** Optional developer update  
 **Production Deployment Required:** Yes (Web API additions)  
 
+#### 2A. Desktop Curriculum Workspace Native Expansion & API Forensic Audit (COMPLETED)
+- **Status:** Completed October 18, 2026.
+- **Findings:** Identified VULN-01 (bulk asset deletion authorization bypass), PERF-01 (unbounded curriculum queries), and ROBUST-01 (unsafe JSON parsing).
+
+#### 2B. Desktop API Hardening & Security Remediation (COMPLETED & MERGED — PR #18)
+- **Status:** Completed & Merged into `main` (commit `23d1de7`).
+- **Deliverables:** Fixed VULN-01 (atomic 403 on missing video delete capability), PERF-01 (bounded lectures, single-course fast path), and ROBUST-01 (RFC-compliant JSON body parsing across 14 endpoints). 29/29 tests pass.
+
+#### 2C. Desktop Course Workspace Native UI/UX Parity (COMPLETED & MERGED — PR #19)
+- **Status:** Completed & Merged into `main` (commit `5cbdb68`).
+- **Deliverables:** Course workspace switcher, per-user course persistence, monotonic request sequence tracking, structured in-view notification banners, Curriculum Editor syllabus launch, and resolution of all CodeRabbit findings (CR-FIX-1 through CR-FIX-7). 51/51 tests pass.
+
+#### 2D. Smart Course Importer Persistence & Resumability (APPROVED — READY FOR IMPLEMENTATION)
+- **Status:** Architecture Approved by Founder; Ready for Implementation.
+- **Safeguards & Pillars:**
+  1. Native Tauri local persistence in OS app data directory per authenticated user (`importer_queue_<userId>.json`).
+  2. Zero-credential storage invariant strictly enforced.
+  3. Genuine byte-level resume via Bunny Stream TUS protocol (server `Upload-Offset` retrieval via HTTP `HEAD`).
+  4. Backend upload endpoint enhancement (`POST /api/desktop/videos/upload`) with optional `existingVideoId` and server-side authorization check.
+  5. Bounded queue concurrency (maximum 2 simultaneous uploads) with exponential backoff and network reconnection triggers.
+  6. Pre-implementation test matrix and verification plan prepared.
+
 #### 2.1. Interim Web Admin Single-Sign-On (SSO) Quick Bridge
 > [!IMPORTANT]
 > **Interim Convenience Only**: Browser SSO deep-links are strictly an interim convenience to provide immediate admin access during rollout. The permanent platform architecture requires the Desktop Control Center to provide full native functional coverage of all admin operations.

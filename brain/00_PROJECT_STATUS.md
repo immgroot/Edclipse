@@ -2,7 +2,7 @@
 
 **Last Updated:** October 18, 2026  
 **Auditor:** Antigravity AI Engineering Pair  
-**Baseline Git Branch:** `main` (commit `fe81801`)  
+**Baseline Git Branch:** `main` (commit `5cbdb68`)  
 **Production Commit SHA:** `962cdc7` / `9749deb`  
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
@@ -28,6 +28,7 @@ This document establishes the authoritative status for every platform component 
 | **Desktop Remote Revocation** | ✅ | ✅ | ✅ | ✅ | ✅ | 60-second watchdog; fails closed immediately on revoked device (`401 DEVICE_REVOKED`). |
 | **Desktop Native Rust Core (v1.2.3)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | 30 native commands in `lib.rs`; `cargo test` 4/4 pass; client runs locally on Windows. |
 | **Local Faster-Whisper Sidecar** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | RTX 5080 (16GB VRAM) CUDA verified; AMD Ryzen 9 9950X3D fallback; zero cloud fees. |
+| **Desktop Course Workspace** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Scoped switcher, per-user state, folder hierarchy, Bunny sync, in-view banners (PR #19). |
 | **Smart Course Importer** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Recursive directory scan, natural numeric sorting, DOS 8.3 matching, Bunny deduplication. |
 | **Subtitle Studio & Batch Queue** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Interactive cue editor, WebVTT/SRT generation, multi-file batch transcription queue. |
 | **Payments 5.0 Core & State Machine** | ✅ | ✅ | ✅ | ✅ | ✅ | Canonical order states, row locks (`SELECT FOR UPDATE`), multi-currency PKR/INR/USD. |
@@ -114,7 +115,7 @@ This document establishes the authoritative status for every platform component 
    - `scripts/test_edclipse_phase_2b_hardening.ts`: 29/29 tests pass (100% pass rate).
    - Zero TypeScript compiler errors across root and desktop projects.
 
-## 8. Phase 2C Desktop Course Workspace Native UI/UX Parity Status (Completed October 18, 2026)
+## 8. Phase 2C Desktop Course Workspace Native UI/UX Parity Status (Completed & Merged October 18, 2026)
 
 1. **Course Workspace Switcher**:
    - Implemented `CourseWorkspaceSwitcher.tsx` directly in the header of the Desktop Course Workspace.
@@ -124,7 +125,7 @@ This document establishes the authoritative status for every platform component 
    - Complete keyboard accessibility (ArrowDown, ArrowUp, Enter, Escape).
 2. **Per-User Course Persistence**:
    - Stored course selection is partitioned per user (`edclipse_active_course_${session.user.id}`), eliminating cross-account leakage.
-   - Graceful fallback to Master Course Library upon user sign out, switching accounts, or when encountering a deleted/inaccessible course.
+   - Graceful fallback to Master Course Library upon user sign out, switching accounts, or when encountering a permanently deleted/inaccessible course.
 3. **Race Condition & Stale Request Protection**:
    - Monotonic request tracking (`initReqIdRef`, `treeReqIdRef`, `contentReqIdRef`) implemented across workspace initialization, folder tree loading, and asset pagination.
    - Discards out-of-order responses from preceding in-flight requests during rapid user navigation.
@@ -133,19 +134,40 @@ This document establishes the authoritative status for every platform component 
    - Enforced explicit, reassuring guidance on HTTP 403 bulk video deletion failures: confirms that video removal requires `content.curriculum.video.delete_file` and guarantees that zero assets were deleted (atomic reject-all).
 5. **Curriculum Editor Syllabus Integration**:
    - "Open Course Workspace" button in Curriculum Editor forwards `selectedCourse.id`, navigating directly to the targeted course workspace.
-6. **Automated Verification**:
-   - Desktop Vitest Suite: 44/44 tests pass across 7 test files (including 9 new Phase 2C tests in `workspace-switcher.test.tsx`).
+6. **CodeRabbit Review Findings Fully Resolved (CR-FIX-1 through CR-FIX-7)**:
+   - Request sequencing in `CourseWorkspaceSwitcher` preventing out-of-order search replacement.
+   - Explicit status/code checks in `CourseWorkspaceView` for bulk deletion errors.
+   - Preservation of `activeCourseId` and `localStorage` on transient network/5xx failures.
+   - Decoupled folder navigation and pagination across session token refreshes.
+   - Callback and session memoization in `App.tsx`.
+   - "Retry Connection" button in `CourseWorkspaceView` triggering `initWorkspace` retry via `initRetryTrigger`.
+   - Invalidation of previous workspace state on scope transition, purging course state in `CourseWorkspaceSwitcher` on session null, and preserving native Enter on buttons.
+7. **Automated Verification**:
+   - Desktop Vitest Suite: 51/51 tests pass across 7 test files (including 16 tests in `workspace-switcher.test.tsx`).
    - Phase 2B Hardening Suite: 29/29 tests pass.
    - Root TypeScript check (`tsc --noEmit`): 0 errors.
-   - Desktop Production Build (`tsc && vite build`): Succeeded in 1.97s, 0 errors.
+   - Desktop Production Build (`tsc && vite build`): Succeeded in 2.02s, 0 errors.
    - Next.js Production Build (`pnpm run build`): Succeeded across all 35 static/dynamic routes.
-   - Semgrep SAST: 0 findings (89 rules checked).
-7. **GitHub Delivery & CI Verification**:
-   - Branch: `feat/desktop-course-workspace-phase2c` (commit `276b5ac`).
-   - Pull Request: [PR #19](https://github.com/immgroot/Edclipse/pull/19).
-   - GitHub Actions CI Run: `39128940514` (27/27 steps passed, 100% green).
-   - CodeRabbit Review: 4 actionable findings (2 minor, 2 major) audited and documented for Founder confirmation.
-   - Phase 2D Status: Forensic planning completed; `EDCLIPSE_PHASE_2D_PLANNING_PROPOSAL.md` prepared; implementation paused awaiting Founder approval.
+   - Semgrep SAST: 0 findings (210 rules evaluated).
+8. **GitHub Delivery & Merge**:
+   - Branch: `feat/desktop-course-workspace-phase2c` (commits `276b5ac` and `64688eb`).
+   - Pull Request: [PR #19](https://github.com/immgroot/Edclipse/pull/19) — **MERGED & CLOSED**.
+   - GitHub Actions CI Run for PR #19: `39132010730` (Status: `completed`, Conclusion: `success`, 100% green).
+   - Merge Commit on `main`: `5cbdb687cba00a9944f63e9feb92d64deb109a69`.
+   - Local `main` synchronized with `origin/main` via fast-forward merge.
+
+## 9. Phase 2D Smart Course Importer Persistence & Resumability Readiness Status
+
+1. **Status**: ARCHITECTURALLY APPROVED BY FOUNDER — READY FOR IMPLEMENTATION.
+2. **Implementation Scope**:
+   - Native Tauri queue storage in OS app data directory per authenticated user (`importer_queue_<userId>.json`).
+   - Zero-credential storage invariant strictly enforced.
+   - Genuine byte-level resume via Bunny Stream TUS protocol (server `Upload-Offset` retrieval via HTTP `HEAD`).
+   - Backend upload endpoint enhancement (`POST /api/desktop/videos/upload`) with optional `existingVideoId` and server-side authorization check.
+   - Bounded queue concurrency (maximum 2 simultaneous uploads) with exponential backoff and network reconnection triggers.
+   - Pre-implementation test matrix and verification plan prepared.
+3. **Safety Gate**: Implementation paused; awaiting explicit Founder authorization before writing code.
+
 
 
 
