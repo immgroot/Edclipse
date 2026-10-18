@@ -2,7 +2,7 @@
 
 **Last Updated:** October 18, 2026  
 **Auditor:** Antigravity AI Engineering Pair  
-**Baseline Git Branch:** `main` (commit `dbf5fad`)  
+**Baseline Git Branch:** `main` (commit `72ae28a`)  
 **Production Commit SHA:** `962cdc7` / `9749deb`  
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
@@ -187,10 +187,10 @@ This document establishes the authoritative status for every platform component 
    - Post-Merge GitHub Actions CI on `main`: Run `39138599551` (Status: `completed`, Conclusion: `success`, 100% green).
    - Local `main` synchronized with `origin/main` via fast-forward update.
 
-## 10. Phase 2E Desktop System Stabilization & Hardware Verification Status (COMPLETED & PREPARED FOR PR REVIEW)
+## 10. Phase 2E Desktop System Stabilization & Hardware Verification Status (COMPLETED & MERGED — PR #21)
 
-1. **Status**: COMPLETED, FULLY VERIFIED ON REAL HARDWARE, PREPARED FOR GITHUB PR REVIEW.
-2. **Implementation & Fixes**:
+1. **Status**: COMPLETED, FULLY VERIFIED ON REAL HARDWARE, DELIVERED & MERGED INTO MAIN.
+2. **Implementation Scope Delivered**:
    - **Sidecar Diagnostic Fix (`apps/edclipse-desktop/sidecar/engine.py`)**: Resolved `SITE_PACKAGES` `NameError` in `check_dependencies()` with dynamic path discovery across python prefix and venv.
    - **Sidecar VRAM Deallocation**: Added explicit model reference deletion and `gc.collect()` in `transcribe_media` `finally` block, ensuring immediate GPU resource recovery.
    - **Physical CUDA Speech-to-Text Verification (`scripts/test_real_cuda_transcription.py`)**: Executed actual Faster-Whisper neural transcription on local NVIDIA GeForce RTX 5080 (16GB VRAM) using `sample_spoken.wav`. Completed in 3.44s with 99.1% English detection, exact transcript, WebVTT/SRT generation, and VRAM release.
@@ -205,7 +205,37 @@ This document establishes the authoritative status for every platform component 
    - **Desktop Production Build (`tsc && vite build`)**: Succeeded in 2.08s, 0 errors.
    - **Semgrep SAST Security Scan**: 0 findings (452 rules).
    - **CodeRabbit Security & Code Review**: 0 findings.
-4. **Verification Boundary Matrix**:
-   - **Automated Verification**: 100% green across all unit, integration, and security suites (170+ tests).
-   - **Real Hardware Verification**: Physical NVIDIA RTX 5080 Blackwell GPU and AMD Ryzen 9 9950X3D local inference verified.
-   - **Remaining Live-Provider Gates**: Production Bunny CDN video publishing, production VPS deployment, and production database migrations remain safely gated and unexecuted per founder safety rules.
+4. **GitHub Delivery & Merge**:
+   - Branch: `feat/desktop-stabilization-phase2e` (commit `abf7051`).
+   - Pull Request: [PR #21](https://github.com/immgroot/Edclipse/pull/21) — **MERGED & CLOSED**.
+   - Merge Commit on `main`: `72ae28af15ad8f7408a0b0e38d50ce6618e5eb13`.
+   - Post-Merge GitHub Actions CI on `main`: Run `39144938098` (Status: `completed`, Conclusion: `success`, 100% green).
+   - Local `main` synchronized with `origin/main` via fast-forward update.
+
+## 11. Outstanding Desktop Release-Readiness Gates (Unexecuted / Gated Behind Explicit Founder Authorization)
+
+The following verification gates represent outstanding real-world validation requirements that are deliberately kept pending and unexecuted without explicit founder sign-off:
+
+1. **Gate 1 — Real Bunny Stream Interrupted-Upload Recovery**:
+   - *Status*: PENDING FOUNDER AUTHORIZATION (Non-destructive safety invariant).
+   - *Scope*: Perform an actual multi-gigabyte video upload against the live Bunny Stream CDN using an authorized disposable test library; sever network connection mid-stream; restart client; verify byte-offset resumption and presigned token refresh without data loss.
+2. **Gate 2 — Standalone Windows Packaged Application Launch & Recovery**:
+   - *Status*: PENDING PACKAGING PIPELINE RUN.
+   - *Scope*: Compile native `.msi` / `.exe` installer via `cargo tauri build`; install on clean Windows testing target without developer tools; verify cold start, native sidecar bootstrap, and crash recovery.
+3. **Gate 3 — Actual Multi-Account Session Switching & Queue Isolation**:
+   - *Status*: PENDING LIVE MULTI-USER WORKSTATION TEST.
+   - *Scope*: Authenticate as Instructor A, enqueue 5 standby items, sign out, authenticate as Instructor B; verify zero queue crossover; re-authenticate as Instructor A and confirm standby queue recovery.
+4. **Gate 4 — Extended CUDA Stress & Multi-File Batch Transcription**:
+   - *Status*: PENDING HARDWARE BENCHMARK BATCH.
+   - *Scope*: Execute continuous multi-hour batch transcription on RTX 5080 using the batch queue with diverse lecture audio formats; monitor VRAM fragmentation and thermal stability over 50+ consecutive jobs.
+
+## 12. Next Milestone — Phase 2 Administrative Unification (Phases 2.1–2.4) Readiness & Planning Audit
+
+1. **Objective**: Eliminate administrative fragmentation between the web portal and the Desktop Control Center, delivering full native parity for support ticketing, payments ledger, access control, and audit logging while maintaining interim SSO bridging.
+2. **Key Subphases**:
+   - **Phase 2.1**: Interim Web Admin Single-Sign-On (SSO) Quick Bridge (60s TTL, single-use, MFA-verified).
+   - **Phase 2.2**: Native Desktop Admin Management Consoles (`SupportDeskView`, `PaymentsLedgerView`, `AccessMatrixView`, `AuditLogsView`, `BankAccountsView`).
+   - **Phase 2.3**: Shared Contract Layer (`packages/contracts`) eliminating web/desktop type divergence.
+   - **Phase 2.4**: Real-Time Session Eviction Telemetry (`/api/desktop/events` SSE stream, <500ms device lock).
+3. **Safety Invariants**: No production deployment, no database schema mutations, no unsolicited toolkit installs.
+

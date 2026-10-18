@@ -26,7 +26,16 @@ All notable architectural, security, financial, and performance changes to the *
     5. TUS Resumability, Proactive Refresh & 409 Replay Handling
     6. Natural Numeric Syllabus Sorting & Course Association Integrity
     7. Local RTX 5080 CUDA Whisper Sidecar Diagnostic Verification
-    8. Real Faster-Whisper CUDA Speech-to-Text Execution on RTX 5080
+- **GitHub Delivery & Merge (PR #21)**:
+  - Merged into `main` at commit `72ae28af15ad8f7408a0b0e38d50ce6618e5eb13`.
+  - Post-merge GitHub Actions CI run `39144938098` passed with 100% green status.
+  - Zero unresolved review findings or security alerts across CodeRabbit and Semgrep.
+
+#### Outstanding Desktop Release-Readiness Gates (Gated Behind Separate Founder Authorization)
+- **Gate 1 — Real Bunny Stream Interrupted-Upload Recovery**: Resumption testing against live Bunny CDN using disposable test resources (strictly gated behind separate founder approval).
+- **Gate 2 — Standalone Windows Packaged App Launch**: Validation of compiled installer binaries (`.msi` / `.exe`) under fresh Windows user profiles without dev dependencies.
+- **Gate 3 — Physical Multi-Account Session Switching**: Live workstation queue switching across distinct instructor accounts asserting persistent standby queue isolation.
+- **Gate 4 — Extended CUDA Stress & Multi-File Batching**: Extended transcription runs under multi-hour batch load with continuous VRAM telemetry on the RTX 5080.
 
 ---
 
