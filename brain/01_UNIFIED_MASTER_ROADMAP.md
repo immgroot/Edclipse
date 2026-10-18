@@ -120,15 +120,18 @@ flowchart TD
 - **Status:** Completed & Merged into `main` (commit `5cbdb68`).
 - **Deliverables:** Course workspace switcher, per-user course persistence, monotonic request sequence tracking, structured in-view notification banners, Curriculum Editor syllabus launch, and resolution of all CodeRabbit findings (CR-FIX-1 through CR-FIX-7). 51/51 tests pass.
 
-#### 2D. Smart Course Importer Persistence & Resumability (APPROVED — READY FOR IMPLEMENTATION)
-- **Status:** Architecture Approved by Founder; Ready for Implementation.
-- **Safeguards & Pillars:**
-  1. Native Tauri local persistence in OS app data directory per authenticated user (`importer_queue_<userId>.json`).
-  2. Zero-credential storage invariant strictly enforced.
-  3. Genuine byte-level resume via Bunny Stream TUS protocol (server `Upload-Offset` retrieval via HTTP `HEAD`).
-  4. Backend upload endpoint enhancement (`POST /api/desktop/videos/upload`) with optional `existingVideoId` and server-side authorization check.
-  5. Bounded queue concurrency (maximum 2 simultaneous uploads) with exponential backoff and network reconnection triggers.
-  6. Pre-implementation test matrix and verification plan prepared.
+#### 2D. Smart Course Importer Persistence & Resumability (COMPLETED & MERGED — PR #20)
+- **Status:** Completed & Merged into `main` (commit `dbf5fad`).
+- **Deliverables:** Native Tauri user-isolated queue persistence with session binding, regex path traversal guards, atomic disk sync, and corrupted backup recovery; secure upload ticket refresh endpoint with server-side ownership verification and Bunny 409 replay protection; resumable TUS 1.0.0 protocol with proactive (<60s) and reactive (401/403) token refresh and backoff; desktop queue manager with concurrency limit of 2; Smart Importer UI integration with Standby Queue badge, decoupled controls, and bi-directional scan synchronization. 21 backend tests, 8 Rust tests, 62 Vitest tests all green.
+
+#### 2E. Desktop System Stabilization & Hardware Verification Gate (AWAITING FOUNDER SIGN-OFF)
+- **Status:** Architecture & Testing Plan Formulated; Awaiting Founder Sign-Off.
+- **Objectives:**
+  1. Live end-to-end integration and real-world network interruption recovery against Bunny Stream CDN.
+  2. Multi-user concurrent queue isolation and active session switching validation.
+  3. Windows 11 desktop integration and standalone packaging audit (`cargo tauri build`).
+  4. Local RTX 5080 CUDA Whisper transcription queue throughput and memory stress tests.
+  5. Cross-subsystem verification (Curriculum Editor, Smart Importer, Course Workspace, Subtitle Studio).
 
 #### 2.1. Interim Web Admin Single-Sign-On (SSO) Quick Bridge
 > [!IMPORTANT]

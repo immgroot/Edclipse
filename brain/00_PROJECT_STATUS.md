@@ -2,7 +2,7 @@
 
 **Last Updated:** October 18, 2026  
 **Auditor:** Antigravity AI Engineering Pair  
-**Baseline Git Branch:** `main` (commit `5cbdb68`)  
+**Baseline Git Branch:** `main` (commit `dbf5fad`)  
 **Production Commit SHA:** `962cdc7` / `9749deb`  
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
@@ -156,17 +156,42 @@ This document establishes the authoritative status for every platform component 
    - Merge Commit on `main`: `5cbdb687cba00a9944f63e9feb92d64deb109a69`.
    - Local `main` synchronized with `origin/main` via fast-forward merge.
 
-## 9. Phase 2D Smart Course Importer Persistence & Resumability Readiness Status
+## 9. Phase 2D Smart Course Importer Persistence & Resumability Status (COMPLETED & MERGED — PR #20)
 
-1. **Status**: ARCHITECTURALLY APPROVED BY FOUNDER — READY FOR IMPLEMENTATION.
-2. **Implementation Scope**:
-   - Native Tauri queue storage in OS app data directory per authenticated user (`importer_queue_<userId>.json`).
-   - Zero-credential storage invariant strictly enforced.
-   - Genuine byte-level resume via Bunny Stream TUS protocol (server `Upload-Offset` retrieval via HTTP `HEAD`).
-   - Backend upload endpoint enhancement (`POST /api/desktop/videos/upload`) with optional `existingVideoId` and server-side authorization check.
+1. **Status**: COMPLETED, VERIFIED, DELIVERED & MERGED INTO MAIN.
+2. **Implementation Scope Delivered**:
+   - Native Tauri queue storage in OS app data directory isolated strictly per authenticated user (`importer_queue_<userId>.json`).
+   - Strict session binding guard (`ensure_session_user`) preventing cross-user queue tampering.
+   - User ID regex validation (`^[a-zA-Z0-9_\-]+$`) blocking arbitrary filesystem directory traversal.
+   - Atomic `.tmp` file write with disk synchronization (`sync_all`) and safe rename retry loop.
+   - Automatic corruption recovery: unreadable files safely backed up to `.corrupted.<timestamp>`.
+   - Zero-credential storage invariant strictly enforced via IPC field whitelisting.
+   - Genuine byte-level resume via Bunny Stream TUS 1.0.0 protocol (server `Upload-Offset` retrieval via HTTP `HEAD`).
+   - Proactive (<60s) and reactive (401/403) upload ticket refresh with finite retries (max 3) and bounded backoff.
+   - Backend upload endpoint enhancement (`POST /api/desktop/videos/upload`) with `existingVideoId`, capability checks, server-side ownership verification, administrative DB fallback, and 409 completed replay protection.
    - Bounded queue concurrency (maximum 2 simultaneous uploads) with exponential backoff and network reconnection triggers.
-   - Pre-implementation test matrix and verification plan prepared.
-3. **Safety Gate**: Implementation paused; awaiting explicit Founder authorization before writing code.
+   - Smart Importer UI integration with Standby Queue badge, decoupled panel controls, and bi-directional scan synchronization.
+3. **Automated Verification**:
+   - Phase 2D Backend Upload Refresh Suite: 21/21 tests pass (100% green).
+   - Phase 2B API Hardening Regression Suite: 29/29 tests pass (100% green).
+   - Rust Tauri Core Unit Tests: 8/8 tests pass (100% green).
+   - Desktop Vitest Test Suite: 62/62 tests pass across 8 test files (100% green).
+   - Root TypeScript check (`tsc --noEmit`): 0 errors.
+   - Desktop Production Build (`vite build`): Succeeded in 2.11s, 0 errors.
+   - Next.js 15.5.26 Production Build (`pnpm run build`): Succeeded, 0 errors.
+4. **GitHub Delivery & Merge**:
+   - Branch: `feat/desktop-smart-importer-phase2d` (commit `591c627`).
+   - Pull Request: [PR #20](https://github.com/immgroot/Edclipse/pull/20) — **MERGED & CLOSED**.
+   - GitHub Actions CI Run for PR #20: `39137986515` (Status: `completed`, Conclusion: `success`, 100% green).
+   - Merge Commit on `main`: `dbf5fad48a5e8fee38a42b5a406e646997a97508`.
+   - Post-Merge GitHub Actions CI on `main`: Run `39138599551` (Status: `completed`, Conclusion: `success`, 100% green).
+   - Local `main` synchronized with `origin/main` via fast-forward update.
+
+## 10. Phase 2E Desktop System Stabilization & Hardware Verification Readiness Status
+
+1. **Status**: AWAITING FOUNDER AUTHORIZATION FOR PHASE 2E PLANNING & EXECUTION.
+2. **Objective**: Conduct comprehensive real-world end-to-end integration testing, live hardware execution (RTX 5080 + Ryzen 9 9950X3D), packaging readiness, and cross-subsystem stabilization across all Phase 2 desktop capabilities before opening Phase 3 or Phase 2.1.
+3. **Safety Invariants**: No production deployments, no database schema mutations, no unsolicited toolkit installs.
 
 
 
