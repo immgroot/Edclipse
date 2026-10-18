@@ -1076,18 +1076,37 @@ export async function createDesktopSsoTicket(params: {
 /**
  * Atomically redeems a single-use Desktop SSO Ticket, enforcing expiry, single-use,
  * device validity, and staff status.
+ *
+ * Guarantees:
+ * 1. Every database-backed ticket strictly requires a successful conditional database claim (usedAt: null).
+ * 2. In-memory fallback CANNOT bypass a failed, missing, or unavailable database claim.
+ * 3. Supports claimTicket: false for non-destructive pre-validation (e.g. cross-account conflict checks).
  */
-export async function redeemDesktopSsoTicket(rawTicket: string): Promise<{
+export async function redeemDesktopSsoTicket(
+  rawTicket: string,
+  options?: { claimTicket?: boolean }
+): Promise<{
   valid: boolean;
-  error?: "INVALID_TICKET" | "EXPIRED_TICKET" | "TICKET_ALREADY_USED" | "STAFF_REVOKED" | "DEVICE_REVOKED" | "INSUFFICIENT_CAPABILITY" | "INVALID_DESTINATION";
+  error?:
+    | "INVALID_TICKET"
+    | "EXPIRED_TICKET"
+    | "TICKET_ALREADY_USED"
+    | "STAFF_REVOKED"
+    | "DEVICE_REVOKED"
+    | "INSUFFICIENT_CAPABILITY"
+    | "INVALID_DESTINATION"
+    | "DATABASE_ERROR"
+    | "DATABASE_UNAVAILABLE";
   user?: any;
   destination?: string;
   clientDeviceId?: string;
+  claimed?: boolean;
 }> {
   if (!rawTicket || typeof rawTicket !== "string") {
     return { valid: false, error: "INVALID_TICKET" };
   }
 
+  const shouldClaim = options?.claimTicket ?? true;
   const ticketHash = hashToken(rawTicket);
   const now = new Date();
   const allowFallback = isMemoryFallbackAllowed();
@@ -1124,13 +1143,14 @@ export async function redeemDesktopSsoTicket(rawTicket: string): Promise<{
         fromDb = true;
       }
     }
-  } catch (err) {
+  } catch (err: any) {
     if (!allowFallback) {
-      return { valid: false, error: "INVALID_TICKET" };
+      console.error("[SSO Bridge] Database lookup error:", err);
+      return { valid: false, error: "DATABASE_ERROR" };
     }
   }
 
-  // 2. Check in-memory store if DB lookup did not match and fallback is allowed
+  // 2. Check in-memory store ONLY if DB did not find a record AND fallback is allowed
   if (!matchedRecord && allowFallback) {
     const mem = memorySsoTickets.get(ticketHash);
     if (mem) {
@@ -1142,6 +1162,7 @@ export async function redeemDesktopSsoTicket(rawTicket: string): Promise<{
         expiresAt: mem.expiresAt,
         usedAt: mem.usedAt || null,
       };
+      fromDb = false;
     }
   }
 
@@ -1149,7 +1170,7 @@ export async function redeemDesktopSsoTicket(rawTicket: string): Promise<{
     return { valid: false, error: "INVALID_TICKET" };
   }
 
-  // 3. Replay Protection: Check if already used
+  // 3. Replay Protection: Check if already marked used
   if (matchedRecord.usedAt != null) {
     return { valid: false, error: "TICKET_ALREADY_USED" };
   }
@@ -1164,50 +1185,13 @@ export async function redeemDesktopSsoTicket(rawTicket: string): Promise<{
     return { valid: false, error: "INVALID_DESTINATION" };
   }
 
-  // 6. Atomic Mark as Used (conditional update prevents double redemption)
-  if (allowFallback) {
-    const mem = memorySsoTickets.get(ticketHash);
-    if (mem) {
-      if (mem.usedAt != null) return { valid: false, error: "TICKET_ALREADY_USED" };
-      mem.usedAt = now; // synchronous claim before any await
-    }
-  }
-
-  let claimed = false;
-  let dbClaimAttempted = false;
-  try {
-    if (fromDb && (prisma as any).desktopAuthCode?.updateMany) {
-      const res = await (prisma as any).desktopAuthCode.updateMany({
-        where: {
-          id: matchedRecord.id,
-          codeChallenge: "SSO_BRIDGE",
-          usedAt: null,
-          expiresAt: { gt: now },
-        },
-        data: { usedAt: now },
-      });
-      dbClaimAttempted = true;
-      claimed = res.count === 1;
-    }
-  } catch (err) {
-    if (!allowFallback) return { valid: false, error: "INVALID_TICKET" };
-  }
-
-  if (dbClaimAttempted) {
-    if (!claimed) {
-      return { valid: false, error: "TICKET_ALREADY_USED" };
-    }
-  } else if (!allowFallback && !claimed) {
-    return { valid: false, error: "TICKET_ALREADY_USED" };
-  }
-
-  // 7. Verify user eligibility
+  // 6. User Eligibility Verification
   const eligibility = await checkStaffEligibility(matchedRecord.userId);
   if (!eligibility.eligible || !eligibility.user) {
     return { valid: false, error: "STAFF_REVOKED" };
   }
 
-  // 8. Revalidate destination RBAC capabilities at redemption time
+  // 7. Revalidate destination RBAC capabilities at redemption time
   const requiredCap = getRequiredCapabilityForDestination(matchedRecord.destination);
   const isSuper =
     eligibility.user.role === "SUPER_ADMIN" ||
@@ -1221,7 +1205,7 @@ export async function redeemDesktopSsoTicket(rawTicket: string): Promise<{
     }
   }
 
-  // 9. Verify device exists and is ACTIVE
+  // 8. Verify client device exists and is ACTIVE
   const device = matchedRecord.clientDeviceId
     ? await getDesktopDevice(matchedRecord.userId, matchedRecord.clientDeviceId)
     : null;
@@ -1229,11 +1213,73 @@ export async function redeemDesktopSsoTicket(rawTicket: string): Promise<{
     return { valid: false, error: "DEVICE_REVOKED" };
   }
 
+  // 9. If non-claiming pre-validation was requested (e.g. cross-account conflict check), return without consuming ticket
+  if (!shouldClaim) {
+    return {
+      valid: true,
+      user: eligibility.user,
+      destination: matchedRecord.destination,
+      clientDeviceId: matchedRecord.clientDeviceId,
+      claimed: false,
+    };
+  }
+
+  // 10. Atomic Single-Use Claim
+  let claimed = false;
+  if (fromDb) {
+    try {
+      if (!(prisma as any).desktopAuthCode?.updateMany) {
+        return { valid: false, error: "DATABASE_UNAVAILABLE" };
+      }
+      const res = await (prisma as any).desktopAuthCode.updateMany({
+        where: {
+          id: matchedRecord.id,
+          codeChallenge: "SSO_BRIDGE",
+          usedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { usedAt: now },
+      });
+      if (res.count !== 1) {
+        return { valid: false, error: "TICKET_ALREADY_USED" };
+      }
+      claimed = true;
+    } catch (err: any) {
+      console.error("[SSO Bridge] Database atomic claim error:", err);
+      // Strictly fail closed. In-memory fallback CANNOT bypass a failed database claim!
+      return { valid: false, error: "DATABASE_ERROR" };
+    }
+  } else {
+    // Pure in-memory fallback (strictly isolated to test/dev environment)
+    if (!allowFallback) {
+      return { valid: false, error: "DATABASE_UNAVAILABLE" };
+    }
+    const mem = memorySsoTickets.get(ticketHash);
+    if (!mem || mem.usedAt != null) {
+      return { valid: false, error: "TICKET_ALREADY_USED" };
+    }
+    mem.usedAt = now;
+    claimed = true;
+  }
+
+  if (!claimed) {
+    return { valid: false, error: "TICKET_ALREADY_USED" };
+  }
+
+  // Keep in-memory cache synchronized in test/dev environment
+  if (allowFallback) {
+    const mem = memorySsoTickets.get(ticketHash);
+    if (mem) {
+      mem.usedAt = now;
+    }
+  }
+
   return {
     valid: true,
     user: eligibility.user,
     destination: matchedRecord.destination,
     clientDeviceId: matchedRecord.clientDeviceId,
+    claimed: true,
   };
 }
 

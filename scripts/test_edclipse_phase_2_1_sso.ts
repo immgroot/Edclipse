@@ -97,6 +97,28 @@ const mockPrisma: any = {
         staffBranch: u.staffBranchId ? { code: u.staffBranchId, ceilingJson: null } : null,
       };
     },
+    update: async (args: any) => {
+      let targetId = args?.where?.id;
+      let u = targetId ? db.users.get(targetId) : null;
+      if (!u && args?.where?.email) {
+        for (const candidate of db.users.values()) {
+          if (candidate.email === args.where.email) {
+            u = candidate;
+            targetId = candidate.id;
+            break;
+          }
+        }
+      }
+      if (!u) throw new Error("User not found");
+      const updated = { ...u, ...args.data };
+      db.users.set(targetId, updated);
+      return updated;
+    },
+  },
+  accountAction: {
+    create: async (args: any) => {
+      return { id: `act_${crypto.randomBytes(6).toString("hex")}`, createdAt: new Date(), ...args.data };
+    },
   },
   desktopDevice: {
     findUnique: async (args: any) => {
@@ -255,7 +277,9 @@ async function runPhase21TestSuite() {
   } = await import("../src/lib/desktop-auth");
   const { POST: desktopSsoRoute } = await import("../src/app/api/desktop/auth/sso/route");
   const { POST: webSsoPostRoute, GET: webSsoGetRoute } = await import("../src/app/api/auth/sso/route");
-  const { verifySessionToken } = await import("../src/lib/auth-server");
+  const { signSessionToken, verifySessionToken } = await import("../src/lib/auth-server");
+  const { verifyMfaChallengeToken, verifyMfaSetupToken } = await import("../src/lib/tokens");
+  const { middleware } = await import("../src/middleware");
 
   // Setup Test Fixtures
   const superAdminUser = {
@@ -308,6 +332,43 @@ async function runPhase21TestSuite() {
     sessionVersion: 1,
   };
   db.users.set(suspendedUser.id, suspendedUser);
+
+  const studentUser = {
+    id: "usr_student_005",
+    email: "student@edclipse.com",
+    name: "Alex Student",
+    role: "STUDENT",
+    status: "ACTIVE",
+    sessionVersion: 1,
+  };
+  db.users.set(studentUser.id, studentUser);
+
+  const mfaStaffUser = {
+    id: "usr_staff_mfa_006",
+    email: "mfastaff@edclipse.com",
+    name: "MFA Secure SuperAdmin",
+    role: "SUPER_ADMIN",
+    status: "ACTIVE",
+    staffStatus: "ACTIVE",
+    superAdminClaimedAt: new Date(),
+    mfaTotpEnabled: true,
+    mfaSecret: "JBSWY3DPEHPK3PXP",
+    sessionVersion: 1,
+  };
+  db.users.set(mfaStaffUser.id, mfaStaffUser);
+
+  const unenrolledStaffUser = {
+    id: "usr_staff_unenrolled_007",
+    email: "unenrolled@edclipse.com",
+    name: "Unenrolled Staff",
+    role: "ADMIN",
+    status: "ACTIVE",
+    staffStatus: "ACTIVE",
+    staffRoleId: "ADMIN",
+    mfaEnforcementDeadline: new Date(Date.now() - 3600 * 1000), // 1 hour ago
+    sessionVersion: 1,
+  };
+  db.users.set(unenrolledStaffUser.id, unenrolledStaffUser);
 
   // Active Device Fixtures
   const activeDeviceKey = "device_wkstn_1_usr_staff_support_002";
@@ -370,6 +431,48 @@ async function runPhase21TestSuite() {
     deviceId: "dev_003",
     clientDeviceId: "device_mod_1",
     sessionVersion: moderatorUser.sessionVersion,
+  });
+
+  const mfaDeviceKey = "device_mfa_1_usr_staff_mfa_006";
+  db.devices.set(mfaDeviceKey, {
+    id: "dev_006",
+    clientDeviceId: "device_mfa_1",
+    userId: mfaStaffUser.id,
+    deviceLabel: "MFA Workstation",
+    status: "ACTIVE",
+  });
+
+  const mfaDesktopAccessToken = await signDesktopAccessToken({
+    userId: mfaStaffUser.id,
+    email: mfaStaffUser.email,
+    role: mfaStaffUser.role,
+    deviceId: "dev_006",
+    clientDeviceId: "device_mfa_1",
+    sessionVersion: mfaStaffUser.sessionVersion,
+  });
+
+  const unenrolledDeviceKey = "device_unenrolled_1_usr_staff_unenrolled_007";
+  db.devices.set(unenrolledDeviceKey, {
+    id: "dev_007",
+    clientDeviceId: "device_unenrolled_1",
+    userId: unenrolledStaffUser.id,
+    deviceLabel: "Unenrolled Workstation",
+    status: "ACTIVE",
+  });
+
+  const unenrolledDesktopAccessToken = await signDesktopAccessToken({
+    userId: unenrolledStaffUser.id,
+    email: unenrolledStaffUser.email,
+    role: unenrolledStaffUser.role,
+    deviceId: "dev_007",
+    clientDeviceId: "device_unenrolled_1",
+    sessionVersion: unenrolledStaffUser.sessionVersion,
+  });
+
+  db.staffOverrides.set("override_mfa_payments", {
+    userId: mfaStaffUser.id,
+    permission: "commerce.payments.view",
+    effect: "ALLOW",
   });
 
   // =========================================================================
@@ -575,7 +678,7 @@ async function runPhase21TestSuite() {
     assert(sessionPayload !== null, "Signed session JWT passes cryptographic verification");
     assert(sessionPayload?.userId === supportStaffUser.id, "Session user ID matches authenticated desktop staff");
     assert(sessionPayload?.role === "SUPPORT", "Session role matches staff role");
-    assert(sessionPayload?.mfaVerified === true, "Session marks mfaVerified: true for trusted device bridge");
+    assert(sessionPayload?.mfaVerified === false, "Session honestly sets mfaVerified: false for staff account without MFA configured");
   }
 
   // Verify audit event persisted
@@ -748,6 +851,352 @@ async function runPhase21TestSuite() {
   assert(tamperedRes.status === 400, "Ticket with invalid destination fails closed at redemption");
   const tamperedData = await tamperedRes.json();
   assert(tamperedData.error === "INVALID_DESTINATION", "Error code is INVALID_DESTINATION at redemption time");
+
+  // =========================================================================
+  // GATE 9: Atomic Database Claim & Concurrency Race Condition Invariants
+  // =========================================================================
+  console.log("\n--- Gate 9: Atomic Database Claim & Concurrency Race Condition Invariants ---");
+
+  // 9.1: Concurrent Simultaneous Redemptions (5 parallel requests against exact same ticket)
+  const concurrentTicket = await createDesktopSsoTicket({
+    userId: supportStaffUser.id,
+    clientDeviceId: "device_wkstn_1",
+    destination: "/admin/support",
+  });
+
+  const concurrentRequests = Array.from({ length: 5 }, () =>
+    webSsoPostRoute(
+      new NextRequest("http://localhost:3000/api/auth/sso", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-forwarded-for": "10.0.9.1" },
+        body: JSON.stringify({ ticket: concurrentTicket }),
+      })
+    )
+  );
+
+  const concurrentResponses = await Promise.all(concurrentRequests);
+  const successResponses = concurrentResponses.filter((r) => r.status === 200);
+  const conflictResponses = concurrentResponses.filter((r) => r.status === 400);
+
+  assert(successResponses.length === 1, "Exactly one concurrent redemption request succeeds with HTTP 200 OK");
+  assert(conflictResponses.length === 4, "Remaining 4 concurrent redemption requests fail closed with HTTP 400 Bad Request");
+
+  for (const conflictRes of conflictResponses) {
+    const conflictBody = await conflictRes.json();
+    assert(conflictBody.error === "TICKET_ALREADY_USED", "Concurrent rejected request returns TICKET_ALREADY_USED");
+  }
+
+  // 9.2: Database Claim Failure Closed (No In-Memory Bypass on DB Error)
+  const dbErrorTicket = await createDesktopSsoTicket({
+    userId: supportStaffUser.id,
+    clientDeviceId: "device_wkstn_1",
+    destination: "/admin/support",
+  });
+
+  const originalUpdateMany = mockPrisma.desktopAuthCode.updateMany;
+  mockPrisma.desktopAuthCode.updateMany = async () => {
+    throw new Error("P2024: Timed out fetching a connection from the pool");
+  };
+
+  const dbErrorReq = new NextRequest("http://localhost:3000/api/auth/sso", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-forwarded-for": "10.0.9.2" },
+    body: JSON.stringify({ ticket: dbErrorTicket }),
+  });
+  const dbErrorRes = await webSsoPostRoute(dbErrorReq);
+  assert(dbErrorRes.status === 400, "Database claim failure fails closed with HTTP 400");
+  const dbErrorData = await dbErrorRes.json();
+  assert(dbErrorData.error === "DATABASE_ERROR", "Error code is DATABASE_ERROR, confirming zero in-memory bypass");
+  assert(!dbErrorRes.headers.get("set-cookie")?.includes("private_lms_session"), "Zero session cookie issued when DB claim throws");
+
+  mockPrisma.desktopAuthCode.updateMany = originalUpdateMany;
+
+  // 9.3: Non-claiming precheck (claimTicket: false) preserves ticket for subsequent claim
+  const precheckTicket = await createDesktopSsoTicket({
+    userId: supportStaffUser.id,
+    clientDeviceId: "device_wkstn_1",
+    destination: "/admin/support",
+  });
+
+  const precheckResult = await redeemDesktopSsoTicket(precheckTicket, { claimTicket: false });
+  assert(precheckResult.valid === true, "Precheck validates ticket successfully");
+  assert(precheckResult.claimed === false, "Precheck does NOT consume single-use ticket");
+
+  const postPrecheckClaim = await redeemDesktopSsoTicket(precheckTicket, { claimTicket: true });
+  assert(postPrecheckClaim.valid === true, "Ticket successfully claimed after precheck");
+  assert(postPrecheckClaim.claimed === true, "Ticket marked claimed after explicit claim");
+
+  const replayAfterPrecheckClaim = await redeemDesktopSsoTicket(precheckTicket, { claimTicket: true });
+  assert(replayAfterPrecheckClaim.valid === false, "Subsequent claim attempt rejected as already used");
+  assert(replayAfterPrecheckClaim.error === "TICKET_ALREADY_USED", "Error is TICKET_ALREADY_USED");
+
+  // =========================================================================
+  // GATE 10: Honest MFA & Session Assurance Invariants
+  // =========================================================================
+  console.log("\n--- Gate 10: Honest MFA & Session Assurance Invariants ---");
+
+  // 10.1: MFA-enrolled staff account without browser MFA assurance yields MFA challenge
+  const mfaTicket = await createDesktopSsoTicket({
+    userId: mfaStaffUser.id,
+    clientDeviceId: "device_mfa_1",
+    destination: "/admin/payments",
+  });
+
+  const mfaRedeemReq = new NextRequest("http://localhost:3000/api/auth/sso", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-forwarded-for": "10.0.10.1" },
+    body: JSON.stringify({ ticket: mfaTicket }),
+  });
+  const mfaRedeemRes = await webSsoPostRoute(mfaRedeemReq);
+  assert(mfaRedeemRes.status === 200, "MFA challenge returns HTTP 200 OK");
+  const mfaRedeemData = await mfaRedeemRes.json();
+  assert(mfaRedeemData.success === true, "Response reports success: true");
+  assert(mfaRedeemData.requiresMfa === true, "Response requiresMfa: true for MFA-enrolled staff");
+  assert(Boolean(mfaRedeemData.mfaToken), "Response includes purpose-bound mfaToken");
+  assert(mfaRedeemData.destination === "/admin/payments", "Preserves target destination /admin/payments");
+  assert(!mfaRedeemRes.headers.get("set-cookie")?.includes("private_lms_session"), "Zero session cookie issued prior to MFA verification");
+
+  // 10.2: Verify purpose-bound mfaToken cryptographic integrity
+  const verifiedChallenge = await verifyMfaChallengeToken(mfaRedeemData.mfaToken);
+  assert(verifiedChallenge !== null, "Cryptographically verifies signed MFA challenge token");
+  assert(verifiedChallenge?.userId === mfaStaffUser.id, "MFA challenge token bound to correct user ID");
+
+  // 10.3: Established browser MFA assurance is preserved without redundant challenge
+  const establishedMfaSessionToken = await signSessionToken({
+    userId: mfaStaffUser.id,
+    email: mfaStaffUser.email,
+    role: mfaStaffUser.role as any,
+    name: mfaStaffUser.name,
+    status: "ACTIVE",
+    sessionVersion: 1,
+    mfaVerified: true,
+  });
+
+  const mfaVerifiedTicket = await createDesktopSsoTicket({
+    userId: mfaStaffUser.id,
+    clientDeviceId: "device_mfa_1",
+    destination: "/admin/payments",
+  });
+
+  const establishedMfaReq = new NextRequest("http://localhost:3000/api/auth/sso", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-forwarded-for": "10.0.10.3",
+      Cookie: `private_lms_session=${establishedMfaSessionToken}`,
+    },
+    body: JSON.stringify({ ticket: mfaVerifiedTicket }),
+  });
+  const establishedMfaRes = await webSsoPostRoute(establishedMfaReq);
+  assert(establishedMfaRes.status === 200, "Redemption with established MFA assurance returns HTTP 200");
+  const establishedMfaData = await establishedMfaRes.json();
+  assert(establishedMfaData.requiresMfa === undefined, "Does not prompt for redundant MFA when already established in browser");
+  assert(establishedMfaData.destination === "/admin/payments", "Directly targets destination");
+
+  const establishedCookie = establishedMfaRes.headers.get("set-cookie") || "";
+  const establishedMatch = establishedCookie.match(/private_lms_session=([^;]+)/);
+  assert(Boolean(establishedMatch), "Issues session cookie");
+  if (establishedMatch) {
+    const establishedPayload = await verifySessionToken(establishedMatch[1]);
+    assert(establishedPayload?.mfaVerified === true, "Session honestly preserves mfaVerified: true from established browser state");
+  }
+
+  // 10.4: Mandatory MFA-enforced unenrolled account (post-deadline) routes to setup
+  const unenrolledTicket = await createDesktopSsoTicket({
+    userId: unenrolledStaffUser.id,
+    clientDeviceId: "device_unenrolled_1",
+    destination: "/admin",
+  });
+
+  const unenrolledReq = new NextRequest("http://localhost:3000/api/auth/sso", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-forwarded-for": "10.0.10.4" },
+    body: JSON.stringify({ ticket: unenrolledTicket }),
+  });
+  const unenrolledRes = await webSsoPostRoute(unenrolledReq);
+  assert(unenrolledRes.status === 200, "Unenrolled enforced staff returns HTTP 200");
+  const unenrolledData = await unenrolledRes.json();
+  assert(unenrolledData.requiresMfaSetup === true, "Requires MFA setup for unenrolled post-deadline staff");
+  assert(unenrolledData.redirectTo === "/auth/mfa/setup", "Redirects to /auth/mfa/setup");
+  assert(Boolean(unenrolledData.setupToken), "Issues setup token");
+  assert(!unenrolledRes.headers.get("set-cookie")?.includes("private_lms_session"), "Zero session cookie issued for unenrolled staff");
+
+  // 10.5: Stale/revoked sessionVersion in browser cannot bypass MFA challenge
+  const revokedMfaSessionToken = await signSessionToken({
+    userId: mfaStaffUser.id,
+    email: mfaStaffUser.email,
+    role: mfaStaffUser.role as any,
+    name: mfaStaffUser.name,
+    status: "ACTIVE",
+    sessionVersion: 99, // Revoked/mismatched session version (user is at sessionVersion 1)
+    mfaVerified: true,
+  });
+
+  const revokedSessionTicket = await createDesktopSsoTicket({
+    userId: mfaStaffUser.id,
+    clientDeviceId: "device_mfa_1",
+    destination: "/admin/payments",
+  });
+
+  const revokedMfaReq = new NextRequest("http://localhost:3000/api/auth/sso", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-forwarded-for": "10.0.10.5",
+      Cookie: `private_lms_session=${revokedMfaSessionToken}`,
+    },
+    body: JSON.stringify({ ticket: revokedSessionTicket }),
+  });
+  const revokedMfaRes = await webSsoPostRoute(revokedMfaReq);
+  assert(revokedMfaRes.status === 200, "Redemption with revoked session version returns HTTP 200 challenge");
+  const revokedMfaData = await revokedMfaRes.json();
+  assert(revokedMfaData.requiresMfa === true, "Revoked session version strictly requires MFA challenge (cannot bypass MFA)");
+
+  // =========================================================================
+  // GATE 11: Cross-Account Browser Handoff Defense
+  // =========================================================================
+  console.log("\n--- Gate 11: Cross-Account Browser Handoff Defense ---");
+
+  // 11.1: Browser holds active session for different account -> requires explicit confirmation
+  const studentSessionToken = await signSessionToken({
+    userId: studentUser.id,
+    email: studentUser.email,
+    role: studentUser.role as any,
+    name: studentUser.name,
+    status: "ACTIVE",
+    sessionVersion: 1,
+    mfaVerified: false,
+  });
+
+  const crossAccountTicket = await createDesktopSsoTicket({
+    userId: supportStaffUser.id,
+    clientDeviceId: "device_wkstn_1",
+    destination: "/admin/support",
+  });
+
+  const crossAccountReq = new NextRequest("http://localhost:3000/api/auth/sso", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-forwarded-for": "10.0.11.1",
+      Cookie: `private_lms_session=${studentSessionToken}`,
+    },
+    body: JSON.stringify({ ticket: crossAccountTicket }),
+  });
+  const crossAccountRes = await webSsoPostRoute(crossAccountReq);
+  assert(crossAccountRes.status === 200, "Cross-account mismatch returns HTTP 200 with confirmation request");
+  const crossAccountData = await crossAccountRes.json();
+  assert(crossAccountData.requiresConfirmation === true, "Response signals requiresConfirmation: true");
+  assert(crossAccountData.currentAccount?.userId === studentUser.id, "currentAccount identifies existing browser session");
+  assert(crossAccountData.currentAccount?.email === studentUser.email, "currentAccount includes student email");
+  assert(crossAccountData.incomingAccount?.userId === supportStaffUser.id, "incomingAccount identifies desktop staff identity");
+  assert(crossAccountData.incomingAccount?.email === supportStaffUser.email, "incomingAccount includes staff email");
+  assert(crossAccountData.destination === "/admin/support", "Destination targets /admin/support");
+  assert(!crossAccountRes.headers.get("set-cookie")?.includes("private_lms_session"), "Existing browser session cookie NOT overwritten");
+
+  // 11.2: Ticket remains unconsumed after confirmation request (can be redeemed with confirmSwitch: true)
+  const confirmSwitchReq = new NextRequest("http://localhost:3000/api/auth/sso", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-forwarded-for": "10.0.11.2",
+      Cookie: `private_lms_session=${studentSessionToken}`,
+    },
+    body: JSON.stringify({ ticket: crossAccountTicket, confirmSwitch: true }),
+  });
+  const confirmSwitchRes = await webSsoPostRoute(confirmSwitchReq);
+  assert(confirmSwitchRes.status === 200, "Redemption with confirmSwitch: true succeeds");
+  const confirmSwitchData = await confirmSwitchRes.json();
+  assert(confirmSwitchData.success === true, "Response indicates success: true");
+  assert(confirmSwitchData.destination === "/admin/support", "Destination is /admin/support");
+
+  const switchedCookieHeader = confirmSwitchRes.headers.get("set-cookie") || "";
+  assert(switchedCookieHeader.includes("private_lms_session"), "Sets new session cookie for incoming account");
+  const switchedMatch = switchedCookieHeader.match(/private_lms_session=([^;]+)/);
+  if (switchedMatch) {
+    const switchedPayload = await verifySessionToken(switchedMatch[1]);
+    assert(switchedPayload?.userId === supportStaffUser.id, "Session cookie now belongs to supportStaffUser (account switch verified)");
+  }
+
+  // 11.3: Replay with confirmSwitch: true fails (ticket was consumed)
+  const confirmReplayReq = new NextRequest("http://localhost:3000/api/auth/sso", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-forwarded-for": "10.0.11.3",
+      Cookie: `private_lms_session=${studentSessionToken}`,
+    },
+    body: JSON.stringify({ ticket: crossAccountTicket, confirmSwitch: true }),
+  });
+  const confirmReplayRes = await webSsoPostRoute(confirmReplayReq);
+  assert(confirmReplayRes.status === 400, "Replaying confirmed switch fails with HTTP 400");
+  const confirmReplayData = await confirmReplayRes.json();
+  assert(confirmReplayData.error === "TICKET_ALREADY_USED", "Error is TICKET_ALREADY_USED");
+
+  // 11.4: Matching account in browser requires zero confirmation prompt
+  const supportSessionToken = await signSessionToken({
+    userId: supportStaffUser.id,
+    email: supportStaffUser.email,
+    role: supportStaffUser.role as any,
+    name: supportStaffUser.name,
+    status: "ACTIVE",
+    sessionVersion: 1,
+    mfaVerified: false,
+  });
+
+  const matchingTicket = await createDesktopSsoTicket({
+    userId: supportStaffUser.id,
+    clientDeviceId: "device_wkstn_1",
+    destination: "/admin/support",
+  });
+
+  const matchingReq = new NextRequest("http://localhost:3000/api/auth/sso", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-forwarded-for": "10.0.11.4",
+      Cookie: `private_lms_session=${supportSessionToken}`,
+    },
+    body: JSON.stringify({ ticket: matchingTicket }),
+  });
+  const matchingRes = await webSsoPostRoute(matchingReq);
+  assert(matchingRes.status === 200, "Matching account handoff returns HTTP 200");
+  const matchingData = await matchingRes.json();
+  assert(matchingData.requiresConfirmation === undefined, "Zero confirmation prompt for matching account session");
+  assert(matchingData.destination === "/admin/support", "Destination targets /admin/support");
+
+  // =========================================================================
+  // GATE 12: Public Route Whitelist & Middleware Verification
+  // =========================================================================
+  console.log("\n--- Gate 12: Public Route Whitelist & Middleware Verification ---");
+
+  // 12.1: Inspect middleware source file for /auth/sso/redeem whitelist
+  const middlewarePath = path.resolve(__dirname, "..", "src", "middleware.ts");
+  const middlewareSrc = fs.readFileSync(middlewarePath, "utf-8");
+  assert(
+    middlewareSrc.includes('pathname === "/auth/sso/redeem"'),
+    "src/middleware.ts explicitly includes /auth/sso/redeem in isPublicPage whitelist"
+  );
+
+  // 12.2: Live execution of middleware on unauthenticated /auth/sso/redeem passes through (status 200, no redirect)
+  const unauthRedeemReq = new NextRequest("http://localhost:3000/auth/sso/redeem");
+  const unauthRedeemRes = await middleware(unauthRedeemReq);
+  assert(unauthRedeemRes.status === 200, "Unauthenticated request to /auth/sso/redeem passes through with HTTP 200");
+  assert(unauthRedeemRes.headers.get("location") === null, "Unauthenticated request to /auth/sso/redeem is NOT redirected to /login");
+
+  // 12.3: Live execution of middleware on protected route redirects unauthenticated visitor to login
+  const unauthAdminReq = new NextRequest("http://localhost:3000/admin/support");
+  const unauthAdminRes = await middleware(unauthAdminReq);
+  assert(unauthAdminRes.status === 307, "Unauthenticated request to /admin/support returns HTTP 307 redirect");
+  assert(
+    unauthAdminRes.headers.get("location")?.includes("/login") === true,
+    "Unauthenticated request to /admin/support redirects to /login"
+  );
+
+  // 12.4: Live execution of middleware on POST /api/auth/sso passes through (public API whitelist)
+  const unauthApiReq = new NextRequest("http://localhost:3000/api/auth/sso", { method: "POST" });
+  const unauthApiRes = await middleware(unauthApiReq);
+  assert(unauthApiRes.status === 200, "POST /api/auth/sso passes through middleware via public API whitelist");
 
   // Final Summary
   console.log("\n======================================================================");

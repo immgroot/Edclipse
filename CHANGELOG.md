@@ -25,8 +25,13 @@ All notable architectural, security, financial, and performance changes to the *
   - Created `apps/edclipse-desktop/src/views/AdminPortalBridgeView.tsx`: dedicated bridge view with server capability checks (`CAPABILITY GRANTED` / `CAPABILITY REQUIRED`), security architecture explanation, and one-click launch button.
   - Updated `apps/edclipse-desktop/src/components/Sidebar.tsx`: added native navigation items under `PLATFORM MANAGEMENT` for Support Desk, Payments & Invoices, Access Matrix, and System Health.
   - Updated `apps/edclipse-desktop/src/App.tsx`: registered `"support"`, `"access-matrix"`, `"health"` views and added administration items to Global Quick Search (`Ctrl+K`).
+- **Phase 2.1 Final SSO Security Hardening & Zero-Trust Verification**:
+  - **Atomic Conditional DB Claim (`src/lib/desktop-auth.ts`)**: Every database-backed ticket requires conditional single-use claim (`count === 1`, `usedAt: null`). In-memory fallback strictly isolated to test/dev and NEVER bypasses a failed, missing, or throwing database claim (fails closed with `DATABASE_ERROR`). Added `claimTicket: false` non-destructive pre-validation option.
+  - **Honest MFA & Session Assurance (`src/app/api/auth/sso/route.ts`)**: Fabricates zero MFA claims. Accounts requiring MFA (`policy.mfaConfigured` or `policy.status === "ENFORCED"`) are issued an authentic `mfaToken` (`signMfaChallengeToken`) and routed to the platform's supported MFA verification flow (`POST /api/auth/login/mfa`) unless the browser already holds an active, verified MFA session with matching `sessionVersion` for that exact user.
+  - **Cross-Account Browser Handoff Defense (`src/app/api/auth/sso/route.ts`, `src/app/auth/sso/redeem/page.tsx`)**: Inspects existing browser session cookie. If the browser holds an active session for a different user account, prevents silent account substitution by presenting an interactive Account Switch Confirmation prompt displaying current and incoming user credentials before claiming the ticket.
+  - **Public Page Middleware Whitelist (`src/middleware.ts`)**: Whitelisted `pathname === "/auth/sso/redeem"` in `isPublicPage` to ensure unauthenticated browsers can access the fragment landing page without premature redirect to `/login`.
 - **Comprehensive Phase 2.1 Regression Test Suite (`scripts/test_edclipse_phase_2_1_sso.ts`)**:
-  - 71 automated tests across 8 verification gates passing with 100% success rate:
+  - 130 automated tests across 12 verification gates passing with 100% success rate:
     1. Ticket Generation Guard & Rate Limiting
     2. Destination Allowlisting & Open Redirect Defense
     3. Server-Side RBAC 4.0 Capability Enforcement
@@ -35,6 +40,10 @@ All notable architectural, security, financial, and performance changes to the *
     6. Device Revocation & Staff Suspension Invalidation
     7. Client-Side Capability Mapping & Architecture Invariants
     8. Redemption-Time RBAC Revalidation & Safe Browser Handoff
+    9. Atomic Database Claim & Concurrency Race Condition Invariants (5 parallel simultaneous claims)
+    10. Honest MFA & Session Assurance Invariants (MFA token challenge, established MFA preservation, sessionVersion validation)
+    11. Cross-Account Browser Handoff Defense (confirmation prompt, account switch confirmation, clean handoff)
+    12. Public Route Whitelist & Middleware Verification (source inspection & live Next.js middleware execution)
 
 ---
 
