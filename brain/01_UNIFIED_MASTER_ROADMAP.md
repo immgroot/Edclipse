@@ -174,8 +174,8 @@ flowchart TD
 - **Tests & Acceptance**: Staff can review tickets, verify wire receipts, and revoke compromised devices natively within the Desktop Control Center without opening a browser.
 - **Dependencies & Risks**: Shared contracts (Phase 2.3).
 
-#### 2.3. Shared Contract Layer (`@edclipse/contracts`) (COMPLETED LOCALLY)
-- **Status:** Completed Locally October 18, 2026. Ready for review.
+#### 2.3. Shared Contract Layer (`@edclipse/contracts`) (MERGED TO MAIN)
+- **Status:** Merged to `main` October 18, 2026 (PR #23, Merge Commit `b52695fc06a99196ed72f265b90afe409eb88546`).
 - **Scope & Goals**: Eliminate type divergence and duplicate model definitions between `src/lib/types.ts` and `apps/edclipse-desktop/src/types/index.ts`.
 - **Existing Functionality to Preserve**: All API endpoints and desktop services; zero lockfile churn (`pnpm install --frozen-lockfile` and `npm ci` untouched).
 - **Deliverables & Hardening**:
@@ -184,14 +184,17 @@ flowchart TD
   3. Configured dual-resolution architecture: TypeScript path mapping in Next.js `tsconfig.json` and Vite `resolve.alias` + desktop `tsconfig.json`.
   4. Non-destructive re-exports from `src/lib/types.ts` and `apps/edclipse-desktop/src/types/index.ts`.
   5. Established verified models for Support Desk and Payments Ledger ahead of Phase 2.2 and Phase 2.4.
+  6. Enforced exact SSO runtime parity with `POST /api/auth/sso` and `POST /api/desktop/auth/sso` (Gate 8).
 - **Automated Verification**:
-  - `scripts/test_edclipse_phase_2_3_contracts.ts`: 16/16 tests passing across all 7 gates.
+  - `scripts/test_edclipse_phase_2_3_contracts.ts`: 19/19 tests passing across all 8 gates.
   - Phase 2.1 SSO test suite: 130/130 assertions passing.
+  - Phase 2E Stabilization test suite: 50/50 assertions passing.
   - Desktop Vitest suite: 62/62 tests passing.
   - Root `tsc --noEmit` and Desktop `tsc && vite build`: 0 errors.
   - Next.js production build: 36/36 routes compiled, 0 errors.
   - Semgrep SAST scan: 0 findings (90 rules).
-  - CodeRabbit review: 0 findings (16 files reviewed).
+  - CodeRabbit review: 0 findings (19 files reviewed).
+  - Post-merge GitHub Actions CI (Run #86): Success on `main`.
 - **Next Phase in Option A Sequence**: **Phase 2.2 Native Desktop Admin Consoles (`SupportDeskView.tsx`)**.
 
 #### 2.4. Real-Time Session Eviction Telemetry

@@ -4,7 +4,7 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
-## [1.9.0-dev] — 2026-10-18 (Phase 2.3 Completed Locally — Branch `feat/desktop-admin-unification-phase2-3`)
+## [1.9.0-dev] — 2026-10-18 (Merged to `main` — PR #23, Merge Commit `b52695f`)
 ### Phase 2.3: Shared Contract Layer (`@edclipse/contracts`)
 
 #### Added & Enhanced (Canonical Shared Contract Layer)
@@ -12,8 +12,12 @@ All notable architectural, security, financial, and performance changes to the *
   - Created `@edclipse/contracts` as a dedicated TypeScript package with domain subpaths: `./auth`, `./rbac`, `./curriculum`, `./video`, `./support`, `./payments`, `./common`.
   - Configured dual-resolution setup: path mapping in Next.js `tsconfig.json` and Vite `resolve.alias` + desktop `tsconfig.json`, preserving `pnpm install --frozen-lockfile` and `npm ci` with zero lockfile churn.
   - Configured standalone `tsc --build` declaration emission to `packages/contracts/dist/` (`.d.ts`, `.d.ts.map`, `.js`, `.js.map`).
+- **SSO Contract Drift Correction & Authoritative API Parity**:
+  - Standardized `SsoAccountInfo` (`userId`, `email`, `name`, `role`) and `SsoRedemptionResponse` in `@edclipse/contracts/auth` to precisely match the runtime behavior of `POST /api/auth/sso` across all 4 operational outcomes (direct verified session, cross-account switch confirmation, MFA verification challenge, and mandatory MFA enrollment).
+  - Added `DesktopSsoDispatchRequest` and `DesktopSsoDispatchResponse` matching `POST /api/desktop/auth/sso`.
+  - Maintained deprecated aliases (`currentUser`, `targetUser`) for backward compatibility.
 - **Domain Contracts Standardized**:
-  - `auth`: `SessionUser`, `DesktopSession`, `DesktopDeviceInfo`, `DesktopAuthState`, `StaffProfile`, SSO redemption DTOs, PKCE loopback DTOs.
+  - `auth`: `SessionUser`, `DesktopSession`, `DesktopDeviceInfo`, `DesktopAuthState`, `StaffProfile`, `SsoAccountInfo`, `SsoRedemptionRequest`, `SsoRedemptionResponse`, `DesktopSsoDispatchRequest`, `DesktopSsoDispatchResponse`.
   - `rbac`: `CapabilityType`, `PresentationPolicy`, `CapabilitySensitivity`, `CapabilityDefinition`, `STAFF_ROLE_SET`, `isPlatformStaffRole`, `isSuperAdmin`, `isStaffBearingAccount`.
   - `curriculum`: `CurriculumCourseItem`, `CurriculumSectionItem`, `CurriculumLectureItem`, `UnifiedAssetItem`, `WorkspaceFolderItem`, `WorkspaceItem`, Smart Importer DTOs.
   - `video`: `VideoProcessingStatus`, `DesktopVideoItem`, `DesktopVideoUploadTicket`, `DesktopVideoUploadCompletion`, `ImporterQueueItem`, `ImporterQueueState`.
@@ -24,8 +28,9 @@ All notable architectural, security, financial, and performance changes to the *
   - `src/lib/types.ts`: Re-exported canonical auth, RBAC, and tag types from `@edclipse/contracts`, preserving 100% backward compatibility for all web consumers.
   - `apps/edclipse-desktop/src/types/index.ts`: Re-exported shared session, curriculum, video, workspace, and importer models from `@edclipse/contracts`, preserving local desktop UI & hardware types.
 - **Automated Verification Battery (`scripts/test_edclipse_phase_2_3_contracts.ts`)**:
-  - 16 automated tests across 7 verification gates passing 100% green.
-  - All existing regression suites verified: Phase 2.1 SSO (130/130), Phase 2E Stabilization (50/50), Phase 2D Upload Refresh (21/21), Phase 2B Hardening (29/29), Desktop Vitest (62/62), Next.js production build (36/36 routes), Desktop Vite build (1.98s, 0 errors), Semgrep SAST scan (90 rules, 0 findings), CodeRabbit review (16 files, 0 findings).
+  - 19 automated tests across 8 verification gates passing 100% green.
+  - All existing regression suites verified: Phase 2.1 SSO (130/130), Phase 2E Stabilization (50/50), Phase 2D Upload Refresh (21/21), Phase 2B Hardening (29/29), Desktop Vitest (62/62), Next.js production build (36/36 routes), Desktop Vite build (1.81s, 0 errors), Semgrep SAST scan (90 rules, 0 findings), CodeRabbit review (19 files, 0 findings).
+  - Post-merge GitHub Actions CI (Run #86) verified successful on `main`.
 
 ---
 

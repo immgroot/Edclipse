@@ -2,7 +2,7 @@
 
 **Last Updated:** October 18, 2026  
 **Auditor:** Antigravity AI Engineering Pair  
-**Baseline Git Branch:** `main` (commit `bb2110a`)  
+**Baseline Git Branch:** `main` (commit `b52695f`)  
 **Production Commit SHA:** `962cdc7` / `9749deb`  
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
@@ -30,7 +30,7 @@ This document establishes the authoritative status for every platform component 
 | **Local Faster-Whisper Sidecar** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | RTX 5080 (16GB VRAM) CUDA verified; AMD Ryzen 9 9950X3D fallback; zero cloud fees. |
 | **Desktop Course Workspace** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Scoped switcher, per-user state, folder hierarchy, Bunny sync, in-view banners (PR #19). |
 | **Web Admin SSO Quick Bridge (Phase 2.1)** | ✅ | ✅ | ✅ | ✅ | ❌ | Merged to `main` (PR #22, commit `bb2110a`). 130/130 tests pass across 12 gates; atomic conditional DB claim, honest MFA assurance, cross-account handoff confirmation, middleware public route whitelist, zero DB migrations. |
-| **Shared Contract Layer (@edclipse/contracts)** | ✅ | ✅ | ⚠️ (Local Branch) | ❌ | ❌ | Implemented in packages/contracts; 16/16 contract battery passes; 0 errors in Next.js & Vite builds; CodeRabbit 0 findings; non-destructive re-exports. |
+| **Shared Contract Layer (@edclipse/contracts)** | ✅ | ✅ | ✅ | ✅ | ❌ | Merged to `main` (PR #23, commit `b52695f`). Implemented in `packages/contracts`; 19/19 contract tests pass across 8 gates; SSO parity enforced; 0 errors in Next.js & Vite builds; CodeRabbit 0 findings; non-destructive re-exports. |
 | **Smart Course Importer** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Recursive directory scan, natural numeric sorting, DOS 8.3 matching, Bunny deduplication. |
 | **Subtitle Studio & Batch Queue** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Interactive cue editor, WebVTT/SRT generation, multi-file batch transcription queue. |
 | **Payments 5.0 Core & State Machine** | ✅ | ✅ | ✅ | ✅ | ✅ | Canonical order states, row locks (`SELECT FOR UPDATE`), multi-currency PKR/INR/USD. |
@@ -275,27 +275,28 @@ The following verification gates represent outstanding real-world validation req
      - `src/lib/types.ts`: Re-exports canonical auth, RBAC, and tag types from `@edclipse/contracts`.
      - `apps/edclipse-desktop/src/types/index.ts`: Re-exports shared session, curriculum, video, workspace, and importer models from `@edclipse/contracts`, preserving local desktop UI types.
 3. **Automated Verification**:
-   - **Phase 2.3 Contract Suite (`scripts/test_edclipse_phase_2_3_contracts.ts`)**: 16/16 tests passing across all 7 gates (100% green).
+   - **Phase 2.3 Contract Suite (`scripts/test_edclipse_phase_2_3_contracts.ts`)**: 19/19 tests passing across all 8 gates (100% green).
    - **Phase 2.1 SSO Battery (`scripts/test_edclipse_phase_2_1_sso.ts`)**: 130/130 assertions pass.
    - **Phase 2E Stabilization (`scripts/test_edclipse_phase_2e_stabilization.ts`)**: 50/50 tests pass.
    - **Phase 2D Upload Refresh (`scripts/test_edclipse_phase_2d_upload_refresh.ts`)**: 21/21 tests pass.
    - **Phase 2B API Hardening (`scripts/test_edclipse_phase_2b_hardening.ts`)**: 29/29 tests pass.
    - **Desktop Vitest Suite**: 62/62 tests pass across 8 test files.
    - **Root Next.js TypeScript (`tsc --noEmit`)**: 0 errors.
-   - **Desktop Production Build (`tsc && vite build`)**: Succeeded in 1.98s, 0 errors.
+   - **Desktop Production Build (`tsc && vite build`)**: Succeeded in 1.81s, 0 errors.
    - **Root Next.js Production Build (`next build`)**: 36/36 routes compiled, 0 errors.
    - **Semgrep Security SAST Scan**: 0 findings (90 rules).
-   - **CodeRabbit Local CLI Review**: 0 findings across 16 reviewed files.
-4. **Git Branch**:
-   - Branch: `feat/desktop-admin-unification-phase2-3` (Local).
+   - **CodeRabbit Review**: 0 findings across 19 reviewed files.
+   - **Post-Merge GitHub Actions CI (Run #86)**: Successful on `main`.
+4. **Git Branch & Merged Status**:
+   - Merged to `main` via PR #23 (Merge Commit `b52695fc06a99196ed72f265b90afe409eb88546`).
 
 ## 14. Next Milestone — Phase 2.2 Native Desktop Admin Consoles (`SupportDeskView.tsx`)
 
 1. **Objective**: Build the full native Desktop Support Desk management console (`SupportDeskView.tsx`) using the canonical contracts in `@edclipse/contracts/support`, delivering ticket queue triaging, canned responses, status toggling, staff assignment, and SLA timers directly inside the Desktop Control Center.
 2. **Sequence (Option A)**:
    - Phase 2.1 (Interim Web Admin SSO Quick Bridge) — **MERGED (PR #22)**.
-   - Phase 2.3 (Shared Contract Layer `@edclipse/contracts`) — **COMPLETED LOCALLY (Awaiting Review)**.
-   - **Phase 2.2 (Native Support Desk Management Console)** — **NEXT**.
+   - Phase 2.3 (Shared Contract Layer `@edclipse/contracts`) — **MERGED (PR #23)**.
+   - **Phase 2.2 (Native Support Desk Management Console)** — **NEXT (Ready for Implementation)**.
    - Phase 2.4 (Native Payments & Bank Accounts Ledger Console) — **QUEUED**.
 
 
