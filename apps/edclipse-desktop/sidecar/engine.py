@@ -22,6 +22,7 @@ import signal
 import platform
 import subprocess
 import threading
+import gc
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -217,9 +218,13 @@ def list_models():
 def check_dependencies():
     """Returns detailed diagnostics of runtime libraries, CUDA DLLs, and Python environment."""
     dll_status = {}
-    if os.path.isdir(SITE_PACKAGES):
+    site_packages = os.path.join(sys.prefix, "Lib", "site-packages")
+    if not os.path.isdir(site_packages):
+        site_packages = os.path.join(SCRIPT_DIR, "venv", "Lib", "site-packages")
+
+    if os.path.isdir(site_packages):
         for nvidia_sub in ["cublas", "cudnn", "cuda_nvrtc"]:
-            dll_dir = os.path.join(SITE_PACKAGES, "nvidia", nvidia_sub, "bin")
+            dll_dir = os.path.join(site_packages, "nvidia", nvidia_sub, "bin")
             if os.path.isdir(dll_dir):
                 dlls = [f for f in os.listdir(dll_dir) if f.endswith(".dll")]
                 dll_status[nvidia_sub] = {
@@ -480,6 +485,13 @@ def transcribe_media(job_id: str, input_path: str, model_name: str, device: str,
             "error_type": type(e).__name__,
         })
     finally:
+        # Explicitly release Faster-Whisper model and invoke garbage collection for GPU VRAM release
+        if "model" in locals():
+            try:
+                del model
+            except Exception:
+                pass
+        gc.collect()
         # Cleanup temporary audio files
         if temp_wav_path and os.path.exists(temp_wav_path):
             try:

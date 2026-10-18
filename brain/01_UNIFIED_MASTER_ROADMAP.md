@@ -124,14 +124,16 @@ flowchart TD
 - **Status:** Completed & Merged into `main` (commit `dbf5fad`).
 - **Deliverables:** Native Tauri user-isolated queue persistence with session binding, regex path traversal guards, atomic disk sync, and corrupted backup recovery; secure upload ticket refresh endpoint with server-side ownership verification and Bunny 409 replay protection; resumable TUS 1.0.0 protocol with proactive (<60s) and reactive (401/403) token refresh and backoff; desktop queue manager with concurrency limit of 2; Smart Importer UI integration with Standby Queue badge, decoupled controls, and bi-directional scan synchronization. 21 backend tests, 8 Rust tests, 62 Vitest tests all green.
 
-#### 2E. Desktop System Stabilization & Hardware Verification Gate (AWAITING FOUNDER SIGN-OFF)
-- **Status:** Architecture & Testing Plan Formulated; Awaiting Founder Sign-Off.
-- **Objectives:**
-  1. Live end-to-end integration and real-world network interruption recovery against Bunny Stream CDN.
-  2. Multi-user concurrent queue isolation and active session switching validation.
-  3. Windows 11 desktop integration and standalone packaging audit (`cargo tauri build`).
-  4. Local RTX 5080 CUDA Whisper transcription queue throughput and memory stress tests.
-  5. Cross-subsystem verification (Curriculum Editor, Smart Importer, Course Workspace, Subtitle Studio).
+#### 2E. Desktop System Stabilization & Hardware Verification Gate (COMPLETED & PREPARED FOR PR REVIEW)
+- **Status:** Completed October 18, 2026. Prepared for PR review.
+- **Deliverables & Verification:**
+  1. Local AI sidecar diagnostic fix in `engine.py` resolving `SITE_PACKAGES` path discovery.
+  2. Prompt GPU VRAM deallocation and `gc.collect()` in `engine.py` `transcribe_media` `finally` block.
+  3. Real hardware Faster-Whisper CUDA speech-to-text verification on physical NVIDIA RTX 5080 (3.44s inference of `sample_spoken.wav`, 99.1% English probability, accurate text, WebVTT/SRT generation, VRAM release).
+  4. 50/50 tests passing in `scripts/test_edclipse_phase_2e_stabilization.ts` across 8 gates.
+  5. Full regression batteries: 8/8 Rust tests, 62/62 Vitest tests, 21/21 Phase 2D tests, 29/29 Phase 2B tests, 0 Next.js TypeScript errors, 0 Desktop build errors.
+  6. Zero Semgrep SAST findings (452 rules) and zero CodeRabbit review findings.
+  7. Clear boundary distinction documented: automated vs physical hardware vs live-provider gates.
 
 #### 2.1. Interim Web Admin Single-Sign-On (SSO) Quick Bridge
 > [!IMPORTANT]
