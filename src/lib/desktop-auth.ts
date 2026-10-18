@@ -52,10 +52,23 @@ export interface DesktopDeviceRecord {
   revokedReason: string | null;
 }
 
-// Global Store for Ephemeral Auth Codes & Device Registry (Multi-worker & Hot-reload Resilient)
+export interface DesktopSsoTicketRecord {
+  id: string;
+  ticketHash: string;
+  userId: string;
+  clientDeviceId: string;
+  deviceLabel: string;
+  destination: string;
+  expiresAt: Date;
+  usedAt: Date | null;
+  createdAt: Date;
+}
+
+// Global Store for Ephemeral Auth Codes, SSO Tickets & Device Registry (Multi-worker & Hot-reload Resilient)
 const globalStore = globalThis as unknown as {
   __edclipseDesktopAuthCodes?: Map<string, DesktopAuthCodeRecord>;
   __edclipseDesktopDevices?: Map<string, DesktopDeviceRecord>;
+  __edclipseDesktopSsoTickets?: Map<string, DesktopSsoTicketRecord>;
 };
 
 if (!globalStore.__edclipseDesktopAuthCodes) {
@@ -64,9 +77,13 @@ if (!globalStore.__edclipseDesktopAuthCodes) {
 if (!globalStore.__edclipseDesktopDevices) {
   globalStore.__edclipseDesktopDevices = new Map<string, DesktopDeviceRecord>();
 }
+if (!globalStore.__edclipseDesktopSsoTickets) {
+  globalStore.__edclipseDesktopSsoTickets = new Map<string, DesktopSsoTicketRecord>();
+}
 
 const memoryAuthCodes = globalStore.__edclipseDesktopAuthCodes;
 const memoryDevices = globalStore.__edclipseDesktopDevices;
+const memorySsoTickets = globalStore.__edclipseDesktopSsoTickets;
 
 /**
  * Strict Production Invariant:
@@ -929,5 +946,294 @@ export function safeJsonParse<T = any>(val: any, fallback: T = {} as T): T {
   } catch {
     return fallback;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2.1: Desktop Web Admin Single-Sign-On (SSO) Quick Bridge
+// ---------------------------------------------------------------------------
+
+export const DESKTOP_SSO_TICKET_TTL_MS = 60 * 1000; // 60 seconds
+
+const ADMIN_DESTINATION_CAPABILITIES: Record<string, string | null> = {
+  "/admin": null, // General authenticated staff access
+  "/admin/support": "support.ticket.view",
+  "/admin/payments": "commerce.payments.view",
+  "/admin/access-matrix": "commerce.matrix.view",
+  "/admin/health": "system.health.view",
+  "/admin/audit": "security.audit.view",
+  "/admin/courses": "content.curriculum.view",
+  "/admin/users": "users.directory.view",
+  "/admin/platform-team": "staff.roster.view",
+  "/admin/homepage": "content.curriculum.view",
+  "/admin/settings": "system.health.view",
+  "/admin/membership-tiers": "commerce.matrix.view",
+  "/admin/features": "system.health.view",
+  "/admin/faq": "support.ticket.view",
+};
+
+const ALLOWED_ADMIN_DESTINATIONS = new Set(Object.keys(ADMIN_DESTINATION_CAPABILITIES));
+
+/**
+ * Validates that an SSO destination strictly matches explicit, allowlisted internal /admin routes.
+ * Blocks open redirects, protocol-relative schemes, query strings, control characters, and unmapped paths.
+ */
+export function isValidAdminDestination(dest: string): boolean {
+  if (!dest || typeof dest !== "string") return false;
+  const clean = dest.trim();
+  if (
+    clean.includes("//") ||
+    clean.includes("\\") ||
+    clean.includes("?") ||
+    clean.includes("#") ||
+    /[\r\n\t]/.test(clean)
+  ) {
+    return false;
+  }
+  return ALLOWED_ADMIN_DESTINATIONS.has(clean);
+}
+
+/**
+ * Maps an allowed admin destination to its required RBAC capability.
+ */
+export function getRequiredCapabilityForDestination(dest: string): string | null {
+  if (!dest || typeof dest !== "string") return null;
+  const clean = dest.trim();
+  if (!ALLOWED_ADMIN_DESTINATIONS.has(clean)) return null;
+  return ADMIN_DESTINATION_CAPABILITIES[clean] ?? null;
+}
+
+/**
+ * Generates and stores a single-use Desktop SSO Authorization Ticket (60s TTL).
+ */
+export async function createDesktopSsoTicket(params: {
+  userId: string;
+  clientDeviceId: string;
+  destination: string;
+  deviceLabel?: string;
+}): Promise<string> {
+  const destination = typeof params.destination === "string" ? params.destination.trim() : "";
+  if (!isValidAdminDestination(destination)) {
+    throw new Error("INVALID_SSO_DESTINATION");
+  }
+
+  const rawTicket = `edc_sso_${generateRandomToken(32)}`;
+  const ticketHash = hashToken(rawTicket);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + DESKTOP_SSO_TICKET_TTL_MS);
+
+  const record: DesktopSsoTicketRecord = {
+    id: `sso_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    ticketHash,
+    userId: params.userId,
+    clientDeviceId: params.clientDeviceId,
+    deviceLabel: params.deviceLabel || "Desktop SSO Bridge",
+    destination,
+    expiresAt,
+    usedAt: null,
+    createdAt: now,
+  };
+
+  const allowFallback = isMemoryFallbackAllowed();
+
+  if (!allowFallback) {
+    if (!(prisma as any).desktopAuthCode?.create) {
+      throw new Error("CRITICAL_SECURITY_ERROR: DesktopAuthCode persistent store unavailable");
+    }
+    await (prisma as any).desktopAuthCode.create({
+      data: {
+        codeHash: ticketHash,
+        codeChallenge: "SSO_BRIDGE",
+        userId: params.userId,
+        clientDeviceId: params.clientDeviceId,
+        deviceLabel: params.deviceLabel || "Desktop SSO Bridge",
+        redirectUri: destination,
+        expiresAt,
+      },
+    });
+  } else {
+    try {
+      if ((prisma as any).desktopAuthCode?.create) {
+        await (prisma as any).desktopAuthCode.create({
+          data: {
+            codeHash: ticketHash,
+            codeChallenge: "SSO_BRIDGE",
+            userId: params.userId,
+            clientDeviceId: params.clientDeviceId,
+            deviceLabel: params.deviceLabel || "Desktop SSO Bridge",
+            redirectUri: destination,
+            expiresAt,
+            usedAt: null,
+          },
+        });
+      }
+    } catch {}
+    memorySsoTickets.set(ticketHash, record);
+  }
+
+  return rawTicket;
+}
+
+/**
+ * Atomically redeems a single-use Desktop SSO Ticket, enforcing expiry, single-use,
+ * device validity, and staff status.
+ */
+export async function redeemDesktopSsoTicket(rawTicket: string): Promise<{
+  valid: boolean;
+  error?: "INVALID_TICKET" | "EXPIRED_TICKET" | "TICKET_ALREADY_USED" | "STAFF_REVOKED" | "DEVICE_REVOKED" | "INSUFFICIENT_CAPABILITY" | "INVALID_DESTINATION";
+  user?: any;
+  destination?: string;
+  clientDeviceId?: string;
+}> {
+  if (!rawTicket || typeof rawTicket !== "string") {
+    return { valid: false, error: "INVALID_TICKET" };
+  }
+
+  const ticketHash = hashToken(rawTicket);
+  const now = new Date();
+  const allowFallback = isMemoryFallbackAllowed();
+
+  let matchedRecord: {
+    id: string;
+    userId: string;
+    clientDeviceId: string;
+    destination: string;
+    expiresAt: Date;
+    usedAt: Date | null;
+  } | null = null;
+  let fromDb = false;
+
+  // 1. Try DB lookup first
+  try {
+    if ((prisma as any).desktopAuthCode?.findFirst) {
+      const dbRecord = await (prisma as any).desktopAuthCode.findFirst({
+        where: {
+          codeHash: ticketHash,
+          codeChallenge: "SSO_BRIDGE",
+        },
+      });
+
+      if (dbRecord) {
+        matchedRecord = {
+          id: dbRecord.id,
+          userId: dbRecord.userId,
+          clientDeviceId: dbRecord.clientDeviceId,
+          destination: dbRecord.redirectUri,
+          expiresAt: dbRecord.expiresAt,
+          usedAt: dbRecord.usedAt || null,
+        };
+        fromDb = true;
+      }
+    }
+  } catch (err) {
+    if (!allowFallback) {
+      return { valid: false, error: "INVALID_TICKET" };
+    }
+  }
+
+  // 2. Check in-memory store if DB lookup did not match and fallback is allowed
+  if (!matchedRecord && allowFallback) {
+    const mem = memorySsoTickets.get(ticketHash);
+    if (mem) {
+      matchedRecord = {
+        id: mem.id,
+        userId: mem.userId,
+        clientDeviceId: mem.clientDeviceId,
+        destination: mem.destination,
+        expiresAt: mem.expiresAt,
+        usedAt: mem.usedAt || null,
+      };
+    }
+  }
+
+  if (!matchedRecord) {
+    return { valid: false, error: "INVALID_TICKET" };
+  }
+
+  // 3. Replay Protection: Check if already used
+  if (matchedRecord.usedAt != null) {
+    return { valid: false, error: "TICKET_ALREADY_USED" };
+  }
+
+  // 4. Expiration Check (60s TTL)
+  if (now > matchedRecord.expiresAt) {
+    return { valid: false, error: "EXPIRED_TICKET" };
+  }
+
+  // 5. Destination Validation Defense-in-Depth
+  if (!isValidAdminDestination(matchedRecord.destination)) {
+    return { valid: false, error: "INVALID_DESTINATION" };
+  }
+
+  // 6. Atomic Mark as Used (conditional update prevents double redemption)
+  if (allowFallback) {
+    const mem = memorySsoTickets.get(ticketHash);
+    if (mem) {
+      if (mem.usedAt != null) return { valid: false, error: "TICKET_ALREADY_USED" };
+      mem.usedAt = now; // synchronous claim before any await
+    }
+  }
+
+  let claimed = false;
+  let dbClaimAttempted = false;
+  try {
+    if (fromDb && (prisma as any).desktopAuthCode?.updateMany) {
+      const res = await (prisma as any).desktopAuthCode.updateMany({
+        where: {
+          id: matchedRecord.id,
+          codeChallenge: "SSO_BRIDGE",
+          usedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { usedAt: now },
+      });
+      dbClaimAttempted = true;
+      claimed = res.count === 1;
+    }
+  } catch (err) {
+    if (!allowFallback) return { valid: false, error: "INVALID_TICKET" };
+  }
+
+  if (dbClaimAttempted) {
+    if (!claimed) {
+      return { valid: false, error: "TICKET_ALREADY_USED" };
+    }
+  } else if (!allowFallback && !claimed) {
+    return { valid: false, error: "TICKET_ALREADY_USED" };
+  }
+
+  // 7. Verify user eligibility
+  const eligibility = await checkStaffEligibility(matchedRecord.userId);
+  if (!eligibility.eligible || !eligibility.user) {
+    return { valid: false, error: "STAFF_REVOKED" };
+  }
+
+  // 8. Revalidate destination RBAC capabilities at redemption time
+  const requiredCap = getRequiredCapabilityForDestination(matchedRecord.destination);
+  const isSuper =
+    eligibility.user.role === "SUPER_ADMIN" ||
+    eligibility.user.role === "FOUNDER" ||
+    eligibility.user.superAdminClaimedAt != null;
+
+  if (requiredCap && !isSuper) {
+    const caps = await resolveStaffCapabilities(eligibility.user.id);
+    if (!caps || !caps[requiredCap]) {
+      return { valid: false, error: "INSUFFICIENT_CAPABILITY" };
+    }
+  }
+
+  // 9. Verify device exists and is ACTIVE
+  const device = matchedRecord.clientDeviceId
+    ? await getDesktopDevice(matchedRecord.userId, matchedRecord.clientDeviceId)
+    : null;
+  if (!device || device.status !== "ACTIVE") {
+    return { valid: false, error: "DEVICE_REVOKED" };
+  }
+
+  return {
+    valid: true,
+    user: eligibility.user,
+    destination: matchedRecord.destination,
+    clientDeviceId: matchedRecord.clientDeviceId,
+  };
 }
 

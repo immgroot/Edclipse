@@ -23,6 +23,7 @@ import {
   GraduationCap,
   ListOrdered,
   Layers,
+  LifeBuoy,
 } from "lucide-react";
 import {
   ActiveView,
@@ -135,6 +136,38 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: "PLATFORM MANAGEMENT",
       items: [
         {
+          id: "support",
+          label: "Support Desk",
+          icon: LifeBuoy,
+          badge: "SSO",
+          badgeVariant: "brand",
+          requiredCapability: "support.ticket.view",
+        },
+        {
+          id: "payments",
+          label: "Payments & Invoices",
+          icon: CreditCard,
+          badge: "SSO",
+          badgeVariant: "brand",
+          requiredCapability: "commerce.payments.view",
+        },
+        {
+          id: "access-matrix",
+          label: "Access Matrix",
+          icon: Layers,
+          badge: "SSO",
+          badgeVariant: "brand",
+          requiredCapability: "commerce.matrix.view",
+        },
+        {
+          id: "health",
+          label: "System Health",
+          icon: Activity,
+          badge: "SSO",
+          badgeVariant: "brand",
+          requiredCapability: "system.health.view",
+        },
+        {
           id: "students",
           label: "Students & Enrollments",
           icon: Users,
@@ -142,15 +175,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           badgeVariant: "neutral",
           isPlaceholder: true,
           requiredCapability: "users.directory.view",
-        },
-        {
-          id: "payments",
-          label: "Payments & Memberships",
-          icon: CreditCard,
-          badge: "Plan",
-          badgeVariant: "neutral",
-          isPlaceholder: true,
-          requiredCapability: "commerce.payments.view",
         },
         {
           id: "auth",
@@ -163,9 +187,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           id: "audit",
           label: "Audit Logs",
           icon: FileText,
-          badge: "D4",
+          badge: "SSO",
           badgeVariant: "neutral",
-          isPlaceholder: true,
           requiredCapability: "security.audit.view",
         },
       ],

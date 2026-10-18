@@ -18,6 +18,7 @@ const VideoLibraryView = lazy(() => import("./views/VideoLibraryView").then(m =>
 const CourseWorkspaceView = lazy(() => import("./views/CourseWorkspaceView").then(m => ({ default: m.CourseWorkspaceView })));
 const SmartCourseImporterView = lazy(() => import("./views/SmartCourseImporterView").then(m => ({ default: m.SmartCourseImporterView })));
 const CurriculumEditorView = lazy(() => import("./views/CurriculumEditorView").then(m => ({ default: m.CurriculumEditorView })));
+const AdminPortalBridgeView = lazy(() => import("./views/AdminPortalBridgeView").then(m => ({ default: m.AdminPortalBridgeView })));
 import { PlaceholderView } from "./components/ui/PlaceholderView";
 import { Modal } from "./components/ui/Modal";
 import { SearchInput } from "./components/ui/SearchInput";
@@ -55,7 +56,7 @@ import { getServerUrl } from "./services/desktopEnvironment";
 import { abortAllDesktopRequests } from "./services/desktopHttp";
 import { LockedWelcomeScreen } from "./components/auth/LockedWelcomeScreen";
 import { clearVideoCache } from "./services/desktopVideo";
-import { ArrowRight, Subtitles, ShieldCheck, Activity, Cpu, Settings, Video, FolderTree, ListOrdered } from "lucide-react";
+import { ArrowRight, Subtitles, ShieldCheck, Activity, Cpu, Settings, Video, FolderTree, ListOrdered, LifeBuoy, CreditCard, Layers } from "lucide-react";
 
 const ViewLoadingFallback: React.FC = () => (
   <div className="flex-1 flex flex-col items-center justify-center p-12 space-y-3 min-h-[300px]">
@@ -125,6 +126,9 @@ const VALID_VIEWS: ActiveView[] = [
   "importer",
   "students",
   "payments",
+  "support",
+  "access-matrix",
+  "health",
   "auth",
   "audit",
   "hardware",
@@ -524,6 +528,11 @@ export const App: React.FC = () => {
     { title: "Local History", view: "history" as ActiveView, icon: Activity, section: "CONTENT" },
     { title: "Neural Models", view: "models" as ActiveView, icon: Cpu, section: "CONTENT" },
     { title: "Staff & Identity", view: "auth" as ActiveView, icon: ShieldCheck, section: "ADMINISTRATION" },
+    { title: "Support Desk & SLA", view: "support" as ActiveView, icon: LifeBuoy, section: "ADMINISTRATION" },
+    { title: "Payments & Invoices", view: "payments" as ActiveView, icon: CreditCard, section: "ADMINISTRATION" },
+    { title: "Access Matrix & Pricing", view: "access-matrix" as ActiveView, icon: Layers, section: "ADMINISTRATION" },
+    { title: "System Health Telemetry", view: "health" as ActiveView, icon: Activity, section: "ADMINISTRATION" },
+    { title: "Security Audit Trail", view: "audit" as ActiveView, icon: Activity, section: "ADMINISTRATION" },
     { title: "Application Settings", view: "settings" as ActiveView, icon: Settings, section: "SYSTEM" },
   ].filter((item) =>
     globalSearchTerm.trim() === ""
@@ -736,6 +745,42 @@ export const App: React.FC = () => {
             />
           )}
 
+          {activeView === "support" && (
+            <AdminPortalBridgeView
+              portalId="support"
+              session={session}
+              onNavigateHome={() => handleSelectView("overview")}
+              onOpenAuth={() => handleSelectView("auth")}
+            />
+          )}
+
+          {activeView === "payments" && (
+            <AdminPortalBridgeView
+              portalId="payments"
+              session={session}
+              onNavigateHome={() => handleSelectView("overview")}
+              onOpenAuth={() => handleSelectView("auth")}
+            />
+          )}
+
+          {activeView === "access-matrix" && (
+            <AdminPortalBridgeView
+              portalId="access-matrix"
+              session={session}
+              onNavigateHome={() => handleSelectView("overview")}
+              onOpenAuth={() => handleSelectView("auth")}
+            />
+          )}
+
+          {activeView === "health" && (
+            <AdminPortalBridgeView
+              portalId="health"
+              session={session}
+              onNavigateHome={() => handleSelectView("overview")}
+              onOpenAuth={() => handleSelectView("auth")}
+            />
+          )}
+
           {activeView === "audit" && (
             typeof window !== "undefined" && window.location.hash.includes("demo_denied") ? (
               <PermissionDeniedState
@@ -744,19 +789,11 @@ export const App: React.FC = () => {
                 onBack={() => handleSelectView("overview")}
               />
             ) : (
-              <PlaceholderView
-                title="Platform Security Audit Logs"
-                targetPhase="Phase D4"
-                requiredCapability="security.audit.view"
-                description="Centralized inspection of platform mutation records, staff override changes, payment actions, and device authorizations."
-                features={[
-                  "Immutable PostgreSQL audit event stream with tamper verification",
-                  "Filter by actor, action type, IP address, and target resource",
-                  "Detailed JSON metadata diff inspection for administrative operations",
-                  "Strict founder-only audit integrity invariants",
-                ]}
-                isAllowed={Boolean(session?.capabilities?.["security.audit.view"])}
+              <AdminPortalBridgeView
+                portalId="audit"
+                session={session}
                 onNavigateHome={() => handleSelectView("overview")}
+                onOpenAuth={() => handleSelectView("auth")}
               />
             )
           )}
@@ -774,23 +811,6 @@ export const App: React.FC = () => {
                 "Zero client-side data caching of sensitive PII",
               ]}
               isAllowed={Boolean(session?.capabilities?.["users.directory.view"])}
-              onNavigateHome={() => handleSelectView("overview")}
-            />
-          )}
-
-          {activeView === "payments" && (
-            <PlaceholderView
-              title="Commerce & Payment Ledger"
-              targetPhase="Future Milestone"
-              requiredCapability="commerce.payments.view"
-              description="Platform transaction history, subscription receipts, manual payment records, and wallet top-ups."
-              features={[
-                "Real-time payment receipt ledger with transaction status",
-                "Process subscription verification and refund triggers",
-                "Wallet balance adjustment audits",
-                "Direct integration with Stripe / payment gateway webhooks",
-              ]}
-              isAllowed={Boolean(session?.capabilities?.["commerce.payments.view"])}
               onNavigateHome={() => handleSelectView("overview")}
             />
           )}

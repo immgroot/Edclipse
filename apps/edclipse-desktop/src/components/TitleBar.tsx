@@ -3,6 +3,7 @@ import { Sun, Moon, Shield, RefreshCw, Search, ShieldCheck, Globe, AlertTriangle
 import { HardwareInfo, ActiveView, DesktopSession } from "../types";
 import { getEnvironmentConfig } from "../services/desktopEnvironment";
 import { APP_VERSION } from "../version";
+import { AdminQuickNav } from "./AdminQuickNav";
 
 interface TitleBarProps {
   activeView: ActiveView;
@@ -29,9 +30,12 @@ const VIEW_BREADCRUMBS: Record<ActiveView, { section: string; page: string }> = 
   curriculum: { section: "CONTENT", page: "Curriculum Manager (Phase D4)" },
   importer: { section: "CONTENT MANAGEMENT", page: "Smart Course Importer (Phase D3.5)" },
   students: { section: "MANAGEMENT", page: "Students (Future)" },
-  payments: { section: "MANAGEMENT", page: "Payments (Future)" },
+  payments: { section: "ADMINISTRATION", page: "Payments & Invoices (SSO)" },
+  support: { section: "ADMINISTRATION", page: "Support Desk (SSO)" },
+  "access-matrix": { section: "ADMINISTRATION", page: "Access Matrix (SSO)" },
+  health: { section: "ADMINISTRATION", page: "System Health (SSO)" },
   auth: { section: "ADMINISTRATION", page: "Staff & Identity" },
-  audit: { section: "ADMINISTRATION", page: "Audit Logs (Phase D4)" },
+  audit: { section: "ADMINISTRATION", page: "Security Audit Trail (SSO)" },
   hardware: { section: "SYSTEM", page: "Hardware & Resources" },
   settings: { section: "SYSTEM", page: "Application Settings" },
   roadmap: { section: "SYSTEM", page: "Product Roadmap" },
@@ -136,6 +140,11 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             <RefreshCw className={`w-3 h-3 ${isRefreshing ? "animate-spin text-amber-500" : ""}`} />
           </button>
         </div>
+
+        {/* Admin Quick Nav SSO Bridge (When staff is authenticated) */}
+        {isAuthenticated && (
+          <AdminQuickNav session={session} onOpenAuth={onOpenAuth} />
+        )}
 
         {/* Security / Connection Pill with Truth-in-UI */}
         {isAuthenticated ? (
