@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireDesktopStaff } from "@/lib/desktop-auth";
+import { requireDesktopStaff, safeJsonParse } from "@/lib/desktop-auth";
 import { removeAssetPlacement } from "@/lib/workspace-service";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 
@@ -67,7 +67,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       asset: {
         ...asset,
         fileSize: Number(asset.fileSize),
-        metadata: typeof asset.metadata === "string" ? JSON.parse(asset.metadata) : asset.metadata,
+        metadata: safeJsonParse(asset.metadata, {}),
       },
     });
   } catch (error: any) {
@@ -99,9 +99,12 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     } else {
       const targetAsset = await prisma.asset.findUnique({
         where: { id: assetId },
-        select: { type: true },
+        select: { type: true, isDeleted: true },
       });
-      if (targetAsset?.type === "VIDEO") {
+      if (!targetAsset || targetAsset.isDeleted) {
+        return NextResponse.json({ success: false, error: "Asset not found." }, { status: 404 });
+      }
+      if (targetAsset.type === "VIDEO") {
         requiredCap = "content.curriculum.video.delete_file";
       }
     }

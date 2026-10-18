@@ -1,8 +1,8 @@
 # Authoritative Master Project Status — EDCLIPSE
 
-**Last Updated:** October 17, 2026  
+**Last Updated:** October 18, 2026  
 **Auditor:** Antigravity AI Engineering Pair  
-**Baseline Git Branch:** `feat/edclipse-desktop-d3-4-hotfix-d3-5-importer`  
+**Baseline Git Branch:** `main` (commit `fe81801`)  
 **Production Commit SHA:** `962cdc7` / `9749deb`  
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
@@ -20,14 +20,14 @@ This document establishes the authoritative status for every platform component 
 
 | Subsystem Component | Local Impl | Tested | Committed | Merged to `main` | Deployed Prod | Operational Status & Notes |
 |---|:---:|:---:|:---:|:---:|:---:|---|
-| **Next.js Full-Stack Web App** | ✅ | ✅ | ✅ | ⚠️ | ✅ | Commit `962cdc7` live on Contabo VPS (`edclipse_web`). Ahead of `main` by 12 commits. |
-| **Dual-Method MFA (TOTP + Email)** | ✅ | ✅ | ✅ | ⚠️ | ✅ | 110/110 tests pass; TOTP QR scannable; Email OTP explicit dispatch; Step-Up active. |
-| **Session Concurrency Limits** | ✅ | ✅ | ✅ | ⚠️ | ✅ | Staff capped at 5 sessions; students 1 or 2 sessions; FIFO eviction active. |
-| **Sign Out Everywhere** | ✅ | ✅ | ✅ | ⚠️ | ✅ | Revokes all web sessions and all desktop devices; preserves current session. |
-| **Desktop OAuth 2.0 PKCE** | ✅ | ✅ | ✅ | ⚠️ | ✅ | System browser loopback on `127.0.0.1` / `localhost`; MFA assurance verified. |
-| **Desktop Remote Revocation** | ✅ | ✅ | ✅ | ⚠️ | ✅ | 60-second watchdog; fails closed immediately on revoked device (`401 DEVICE_REVOKED`). |
-| **Desktop Native Rust Core (v1.2.3)** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | 30 native commands in `lib.rs`; `cargo test` 4/4 pass; client runs locally on Windows. |
-| **Local Faster-Whisper Sidecar** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | RTX 5080 (16GB VRAM) CUDA verified; AMD Ryzen 9 9950X3D fallback; zero cloud fees. |
+| **Next.js Full-Stack Web App** | ✅ | ✅ | ✅ | ✅ | ✅ | Merged to `main` (PR #17). Hardened Desktop APIs in Phase 2B. |
+| **Dual-Method MFA (TOTP + Email)** | ✅ | ✅ | ✅ | ✅ | ✅ | 110/110 tests pass; TOTP QR scannable; Email OTP explicit dispatch; Step-Up active. |
+| **Session Concurrency Limits** | ✅ | ✅ | ✅ | ✅ | ✅ | Staff capped at 5 sessions; students 1 or 2 sessions; FIFO eviction active. |
+| **Sign Out Everywhere** | ✅ | ✅ | ✅ | ✅ | ✅ | Revokes all web sessions and all desktop devices; preserves current session. |
+| **Desktop OAuth 2.0 PKCE** | ✅ | ✅ | ✅ | ✅ | ✅ | System browser loopback on `127.0.0.1` / `localhost`; MFA assurance verified. |
+| **Desktop Remote Revocation** | ✅ | ✅ | ✅ | ✅ | ✅ | 60-second watchdog; fails closed immediately on revoked device (`401 DEVICE_REVOKED`). |
+| **Desktop Native Rust Core (v1.2.3)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | 30 native commands in `lib.rs`; `cargo test` 4/4 pass; client runs locally on Windows. |
+| **Local Faster-Whisper Sidecar** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | RTX 5080 (16GB VRAM) CUDA verified; AMD Ryzen 9 9950X3D fallback; zero cloud fees. |
 | **Smart Course Importer** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Recursive directory scan, natural numeric sorting, DOS 8.3 matching, Bunny deduplication. |
 | **Subtitle Studio & Batch Queue** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Interactive cue editor, WebVTT/SRT generation, multi-file batch transcription queue. |
 | **Payments 5.0 Core & State Machine** | ✅ | ✅ | ✅ | ✅ | ✅ | Canonical order states, row locks (`SELECT FOR UPDATE`), multi-currency PKR/INR/USD. |
@@ -78,28 +78,40 @@ This document establishes the authoritative status for every platform component 
 1. **Working Tree & Secret Audit**: COMPLETED. Inspected all 11 modified and 9 untracked files; verified zero private keys, passwords, or production secrets in diff. Identified `tsconfig.tsbuildinfo` as legacy tracked build cache to be untracked in next clean commit.
 2. **Git Synchronization Verification**: COMPLETED (Read-only). Confirmed `origin/main` (`ca8c7ac`) is a direct ancestor of `HEAD` (`962cdc7`); zero divergent commits on `main`; clean fast-forward merge (`git merge --ff-only`) guaranteed conflict-free.
 3. **Prisma Migration Safety Audit**: COMPLETED (Read-only). Audited `20261017_phase3a_mfa_schema`; verified that all tables, columns, indexes, constraints, and default values are already active in production PostgreSQL; verified that `migrate resolve --applied` is 100% non-destructive and safe.
-4. **Release Versioning Reconciliation**: COMPLETED. Formulated unified versioning proposal: tag production commit `962cdc7` as `v1.3.1-production`, tag Phase 1A/1B merge as `v1.3.2`, update root `package.json` to `edclipse-platform@1.3.1`, and bump Desktop Control Center from `1.2.3` to `1.3.2`.
+4. **Release Versioning Reconciliation**: COMPLETED. Tagged Phase 1 merge as `v1.3.2`.
 5. **Phase 1A Delivery Re-Verification**: COMPLETED. 35 Desktop Vitest tests (100%), 4 Rust native tests (100%), 110 root security regression tests (100%), and optimized build with 126 kB entry chunk re-verified.
 
-## 5. Operations Staged for Founder Authorization (Zero Mutations Executed)
+## 5. Phase 1K PR Merge & Synchronization Status (Completed October 18, 2026)
 
-1. **Commit Phase 1A & 1B Artifacts on Feature Branch**:
-   ```bash
-   git rm --cached tsconfig.tsbuildinfo
-   git add apps/edclipse-desktop/ CHANGELOG.md README.md brain/ .gitignore
-   git commit -m "feat(desktop): Phase 1A stabilization - Vitest suite, bundle code-splitting & Phase 1B release gate"
-   ```
-2. **Fast-Forward Merge to `main`**:
-   ```bash
-   git checkout main
-   git merge --ff-only feat/edclipse-desktop-d3-4-hotfix-d3-5-importer
-   git tag -a v1.3.1-production -m "Production Release 1.3.1: Master Hotfix v2"
-   git tag -a v1.3.2 -m "Release 1.3.2: Phase 1A Stabilization & Phase 1B Foundation"
-   # git push origin main --tags (Awaiting explicit Founder instruction)
-   ```
-3. **Reconcile Migration Tracking in Production Container**:
-   ```bash
-   docker compose exec web npx prisma migrate resolve --applied "20261017_phase3a_mfa_schema"
-   docker compose exec web npx prisma migrate status
-   ```
+1. **Pull Request #17 Merged**: Merged `fix/ci-desktop-tauri-resolution` into `main` at commit `fe81801`.
+2. **CI Pipeline Green**: Verified GitHub Actions CI run `39103816654` passing completely across all 4 jobs.
+3. **Foreign Key Index Verification**: 3 leading-column B-tree indexes deployed for `Folder.parentId`, `WorkspaceUploadJob.targetFolderId`, and `WorkspaceUploadJob.assetId`.
+4. **Security Model Alignment**: Reconciled private LMS routing invariants against v1.2.1 middleware.
+
+## 6. Phase 2A Forensic Audit Status (Completed October 18, 2026)
+
+1. **Forensic Audit Complete**: Audited existing Tauri v2 Desktop client, React workspace views, state management, and all 16 backend desktop endpoints.
+2. **Defect Identification**:
+   - VULN-01: Bulk asset deletion authorization bypass.
+   - PERF-01: Unbounded curriculum lecture queries.
+   - ROBUST-01: Unsafe JSON parsing and silent fallbacks.
+3. **Implementation Plan Approved**: Founder approved Phase 2B API hardening and security remediation.
+
+## 7. Phase 2B Desktop API Hardening & Security Patching Status (Completed October 18, 2026)
+
+1. **VULN-01 Bulk Deletion Invariant Enforced**:
+   - `POST /api/desktop/workspace/assets/bulk` strictly requires `content.curriculum.video.delete_file` when deleting video assets.
+   - Mixed batches (Document + Video) are atomic: rejected with 403 Forbidden with zero partial deletions if caller lacks video capability.
+   - Full parity established with single-asset deletion (`DELETE /api/desktop/workspace/assets/[id]`).
+2. **PERF-01 Bounded Lectures & Scoping**:
+   - `GET /api/desktop/workspace/lectures` supports fast-path single-course query (`?courseId=...`).
+   - Multi-course queries are bounded (default `limit=50`, maximum 100) with deterministic ordering and keyword search (`?search=...`).
+   - Desktop client service `fetchCurriculumCourses` updated with full backward compatibility.
+3. **ROBUST-01 RFC-Compliant JSON Parsing**:
+   - Implemented `parseJsonBody` across all 14 desktop mutation handlers, returning explicit 400 Bad Request (`INVALID_JSON`) on malformed bodies.
+   - Implemented `safeJsonParse` preventing metadata corruption panics.
+4. **Automated QA Suite Passing**:
+   - `scripts/test_edclipse_phase_2b_hardening.ts`: 29/29 tests pass (100% pass rate).
+   - Zero TypeScript compiler errors across root and desktop projects.
+
 

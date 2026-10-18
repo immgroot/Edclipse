@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireDesktopStaff, revokeDesktopDevice } from "@/lib/desktop-auth";
+import { requireDesktopStaff, revokeDesktopDevice, parseJsonBody } from "@/lib/desktop-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json().catch(() => ({}));
+    const parsed = await parseJsonBody(req, { allowEmpty: true });
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     const reason = body?.reason || "USER_REVOKED_DEVICE";
 
     await revokeDesktopDevice(auth.user.id, auth.device.id, reason);

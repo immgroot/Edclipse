@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireDesktopStaff } from "@/lib/desktop-auth";
+import { requireDesktopStaff, parseJsonBody } from "@/lib/desktop-auth";
 import {
   isBunnyConfigured,
   createBunnyVideo,
@@ -73,7 +73,9 @@ export async function POST(req: NextRequest) {
     }
 
     // 4. Parse & Validate Payload
-    const body = await req.json().catch(() => ({}));
+    const parsed = await parseJsonBody(req);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     const { title, fileSize, fileSizeBytes, fileType, libraryId: clientLibraryId } = body;
     const effectiveSize =
       typeof fileSize === "number"
@@ -235,7 +237,9 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const body = await req.json().catch(() => ({}));
+    const parsed = await parseJsonBody(req);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     const { videoId, libraryId: clientLibraryId } = body;
 
     if (!videoId || !isValidBunnyVideoId(videoId)) {

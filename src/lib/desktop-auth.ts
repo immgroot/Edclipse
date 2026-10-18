@@ -15,6 +15,7 @@ import { getJwtSecret } from "@/lib/auth-secrets";
 import { isPlatformStaffRole, isStaffBearingAccount, UserRole } from "@/lib/types";
 import { loadUserContext40 } from "@/lib/permissions/service-4-0";
 import { evaluateAllEffectiveCapabilities40 } from "@/lib/permissions/effective-4-0";
+import { NextResponse } from "next/server";
 
 export const DESKTOP_AUTH_CODE_TTL_MS = 120 * 1000; // 2 minutes
 export const DESKTOP_ACCESS_TOKEN_TTL = "15m";
@@ -872,3 +873,61 @@ export async function requireDesktopStaff(req: Request, requiredCapability?: str
     capabilities,
   };
 }
+
+/**
+ * Safely parses the JSON body of an incoming HTTP request.
+ * Returns { ok: true, data } on success, or { ok: false, response } with an explicit 400 Bad Request on malformed JSON or non-object payloads.
+ */
+export async function parseJsonBody<T = any>(
+  req: Request,
+  options?: { allowEmpty?: boolean }
+): Promise<{ ok: true; data: T } | { ok: false; response: NextResponse }> {
+  try {
+    const text = await req.text();
+    if (!text || !text.trim()) {
+      if (options?.allowEmpty) {
+        return { ok: true, data: {} as T };
+      }
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { success: false, error: "INVALID_JSON", message: "Request body cannot be empty." },
+          { status: 400 }
+        ),
+      };
+    }
+    const data = JSON.parse(text);
+    if (data === null || typeof data !== "object") {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { success: false, error: "INVALID_JSON", message: "Request body must be a valid JSON object." },
+          { status: 400 }
+        ),
+      };
+    }
+    return { ok: true, data };
+  } catch {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { success: false, error: "INVALID_JSON", message: "Malformed JSON payload in request body." },
+        { status: 400 }
+      ),
+    };
+  }
+}
+
+/**
+ * Safely parses a JSON string or returns fallback without throwing SyntaxError.
+ */
+export function safeJsonParse<T = any>(val: any, fallback: T = {} as T): T {
+  if (val === null || val === undefined) return fallback;
+  if (typeof val !== "string") return val as T;
+  try {
+    return JSON.parse(val) as T;
+  } catch {
+    return fallback;
+  }
+}
+

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { refreshDesktopSession } from "@/lib/desktop-auth";
+import { refreshDesktopSession, parseJsonBody } from "@/lib/desktop-auth";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json().catch(() => ({}));
+    const parsed = await parseJsonBody(req);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     const { refresh_token, client_device_id } = body;
 
     if (!refresh_token || typeof refresh_token !== "string") {
