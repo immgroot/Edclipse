@@ -157,7 +157,7 @@ flowchart TD
   7. Public route whitelist in `src/middleware.ts` for `/auth/sso/redeem`.
 - **Automated Verification**: 130/130 tests passing in `scripts/test_edclipse_phase_2_1_sso.ts` across 12 gates; 62/62 Vitest tests passing; 0 TypeScript errors.
 - **Merge Commit on `main`**: `bb2110a30005ca8171f2ba98cf70ca98135be36d` (PR #22).
-- **Next Phase in Option A Sequence**: **Phase 2.3 Shared Contract Layer (`packages/contracts`)**.
+- **Option A Sequence Status**: Followed by Phase 2.3 (`@edclipse/contracts`, PR #23). Active next development phase is **Phase 2.2 Native Desktop Admin Management Consoles**.
 
 #### 2.2. Native Desktop Admin Management Consoles
 - **Scope & Goals**: Build full native desktop implementations of core platform management consoles, eliminating browser dependencies for day-to-day operations.
