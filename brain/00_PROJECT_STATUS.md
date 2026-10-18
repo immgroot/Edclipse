@@ -114,4 +114,38 @@ This document establishes the authoritative status for every platform component 
    - `scripts/test_edclipse_phase_2b_hardening.ts`: 29/29 tests pass (100% pass rate).
    - Zero TypeScript compiler errors across root and desktop projects.
 
+## 8. Phase 2C Desktop Course Workspace Native UI/UX Parity Status (Completed October 18, 2026)
+
+1. **Course Workspace Switcher**:
+   - Implemented `CourseWorkspaceSwitcher.tsx` directly in the header of the Desktop Course Workspace.
+   - Automatically scopes the workspace to the active course's workspace with 1-click return to the global Master Course Library.
+   - Fully searchable course dropdown with debounced keyword query filtering across title and slug.
+   - Bounded, paginated catalog navigation ("Load More Courses") avoiding unbounded memory pressure.
+   - Complete keyboard accessibility (ArrowDown, ArrowUp, Enter, Escape).
+2. **Per-User Course Persistence**:
+   - Stored course selection is partitioned per user (`edclipse_active_course_${session.user.id}`), eliminating cross-account leakage.
+   - Graceful fallback to Master Course Library upon user sign out, switching accounts, or when encountering a deleted/inaccessible course.
+3. **Race Condition & Stale Request Protection**:
+   - Monotonic request tracking (`initReqIdRef`, `treeReqIdRef`, `contentReqIdRef`) implemented across workspace initialization, folder tree loading, and asset pagination.
+   - Discards out-of-order responses from preceding in-flight requests during rapid user navigation.
+4. **Dedicated In-View Operation Feedback Banner**:
+   - Replaced browser alert dialogs with structured, in-view dismissible notification banners (Success, Warning, Error, Info).
+   - Enforced explicit, reassuring guidance on HTTP 403 bulk video deletion failures: confirms that video removal requires `content.curriculum.video.delete_file` and guarantees that zero assets were deleted (atomic reject-all).
+5. **Curriculum Editor Syllabus Integration**:
+   - "Open Course Workspace" button in Curriculum Editor forwards `selectedCourse.id`, navigating directly to the targeted course workspace.
+6. **Automated Verification**:
+   - Desktop Vitest Suite: 44/44 tests pass across 7 test files (including 9 new Phase 2C tests in `workspace-switcher.test.tsx`).
+   - Phase 2B Hardening Suite: 29/29 tests pass.
+   - Root TypeScript check (`tsc --noEmit`): 0 errors.
+   - Desktop Production Build (`tsc && vite build`): Succeeded in 1.97s, 0 errors.
+   - Next.js Production Build (`pnpm run build`): Succeeded across all 35 static/dynamic routes.
+   - Semgrep SAST: 0 findings (89 rules checked).
+7. **GitHub Delivery & CI Verification**:
+   - Branch: `feat/desktop-course-workspace-phase2c` (commit `276b5ac`).
+   - Pull Request: [PR #19](https://github.com/immgroot/Edclipse/pull/19).
+   - GitHub Actions CI Run: `39128940514` (27/27 steps passed, 100% green).
+   - CodeRabbit Review: 4 actionable findings (2 minor, 2 major) audited and documented for Founder confirmation.
+   - Phase 2D Status: Forensic planning completed; `EDCLIPSE_PHASE_2D_PLANNING_PROPOSAL.md` prepared; implementation paused awaiting Founder approval.
+
+
 

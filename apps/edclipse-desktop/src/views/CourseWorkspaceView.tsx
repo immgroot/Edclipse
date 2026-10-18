@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { FolderTreeView } from "../components/workspace/FolderTreeView";
 import { AssetCard } from "../components/workspace/AssetCard";
 import { AssetTableView } from "../components/workspace/AssetTableView";
@@ -11,6 +11,7 @@ import { ResourceUploadModal } from "../components/workspace/ResourceUploadModal
 import { StandbyReconciliationModal } from "../components/workspace/StandbyReconciliationModal";
 import { LinkLectureModal } from "../components/workspace/LinkLectureModal";
 import { VideoPreviewModal } from "../components/VideoPreviewModal";
+import { CourseWorkspaceSwitcher } from "../components/workspace/CourseWorkspaceSwitcher";
 import { SearchInput } from "../components/ui/SearchInput";
 import { Button } from "../components/ui/Button";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -57,8 +58,17 @@ import {
   Move,
 } from "lucide-react";
 
+export interface OperationFeedback {
+  type: "success" | "error" | "warning" | "info";
+  title: string;
+  message: string;
+  details?: string;
+}
+
 export interface CourseWorkspaceViewProps {
   session: DesktopSession | null;
+  activeCourseId?: string | null;
+  onSelectCourseId?: (courseId: string | null) => void;
   onSessionUpdate?: (updated: DesktopSession) => void;
   onNavigateVideos?: () => void;
   onNavigateHome?: () => void;
@@ -67,6 +77,8 @@ export interface CourseWorkspaceViewProps {
 
 export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
   session,
+  activeCourseId = null,
+  onSelectCourseId,
   onSessionUpdate,
   onNavigateVideos: _onNavigateVideos,
   onNavigateHome,
@@ -119,6 +131,23 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
   const [isSyncingBunny, setIsSyncingBunny] = useState<boolean>(false);
   const [syncResult, setSyncResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [operationFeedback, setOperationFeedback] = useState<OperationFeedback | null>(null);
+  const [initRetryTrigger, setInitRetryTrigger] = useState<number>(0);
+
+  // Stale-request prevention refs
+  const initReqIdRef = useRef<number>(0);
+  const treeReqIdRef = useRef<number>(0);
+  const contentReqIdRef = useRef<number>(0);
+
+  // Auto-dismiss transient feedback
+  useEffect(() => {
+    if (operationFeedback && (operationFeedback.type === "success" || operationFeedback.type === "info")) {
+      const timer = setTimeout(() => {
+        setOperationFeedback(null);
+      }, 6000);
+      return () => clearTimeout(timer);
+    }
+  }, [operationFeedback]);
 
   // Modal State
   const [isCreateFolderOpen, setIsCreateFolderOpen] = useState<boolean>(false);
@@ -142,40 +171,134 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  // Discover Canonical Workspace first
+  // Callback and session refs to ensure stable effect execution
+  const sessionRef = useRef(session);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  const onSelectCourseIdRef = useRef(onSelectCourseId);
+  useEffect(() => {
+    onSelectCourseIdRef.current = onSelectCourseId;
+  }, [onSelectCourseId]);
+
+  const onSessionUpdateRef = useRef(onSessionUpdate);
+  useEffect(() => {
+    onSessionUpdateRef.current = onSessionUpdate;
+  }, [onSessionUpdate]);
+
+  // Reset folder navigation, pagination, and asset selections only when the effective workspace actually changes
+  useEffect(() => {
+    setActiveFolderId(null);
+    setPage(1);
+    setSelectedAssetIds(new Set());
+  }, [activeWorkspaceId]);
+
+  // Discover and initialize Canonical or Scoped Workspace
   useEffect(() => {
     let isMounted = true;
     async function initWorkspace() {
-      if (!session || !canAccessWorkspace) {
+      if (!sessionRef.current || !canAccessWorkspace) {
         setIsLoading(false);
+        setIsWorkspaceInitialized(false);
+        setActiveWorkspaceId(null);
+        setWorkspaceName("Master Course Library");
+        setFolderTree([]);
+        setAssets([]);
+        setChildFolders([]);
         return;
       }
+
+      const currentSession = sessionRef.current;
+      const reqId = ++initReqIdRef.current;
+      // Invalidate previous workspace state during scope transitions
+      setIsWorkspaceInitialized(false);
+      setActiveWorkspaceId(null);
+      setFolderTree([]);
+      setAssets([]);
+      setChildFolders([]);
+      setIsLoading(true);
+      setError(null);
+
       try {
-        const wsRes = await fetchWorkspace(session, { onSessionUpdate });
-        if (isMounted && wsRes?.workspace) {
+        const wsRes = await fetchWorkspace(currentSession, activeCourseId, {
+          onSessionUpdate: (updated) => onSessionUpdateRef.current?.(updated),
+        });
+        if (isMounted && reqId === initReqIdRef.current && wsRes?.workspace) {
           setActiveWorkspaceId(wsRes.workspace.id);
-          if (wsRes.workspace.name) setWorkspaceName(wsRes.workspace.name);
+          if (wsRes.workspace.name) {
+            setWorkspaceName(wsRes.workspace.name);
+          } else {
+            setWorkspaceName(activeCourseId ? "Scoped Course Workspace" : "Master Course Library");
+          }
           setIsWorkspaceInitialized(true);
         }
       } catch (err: any) {
         console.warn("Workspace discovery fallback:", err);
-        if (isMounted) setIsWorkspaceInitialized(true);
+        if (isMounted && reqId === initReqIdRef.current) {
+          // If a scoped course failed, check if it's permanently gone (404/403) or transient
+          if (activeCourseId) {
+            const isGone = err?.status === 404 || err?.status === 403;
+            setOperationFeedback({
+              type: "warning",
+              title: isGone ? "Course Workspace Unavailable" : "Course Workspace Connection Warning",
+              message: isGone
+                ? "Course workspace not found or not accessible. Reverting to Master Course Library."
+                : "Could not reach the course workspace. Please check your connection and try again.",
+              details: err.message,
+            });
+
+            // Revert to Master Library ONLY if the course is confirmed inaccessible/deleted
+            if (isGone) {
+              onSelectCourseIdRef.current?.(null);
+
+              try {
+                const fallbackWs = await fetchWorkspace(currentSession, null, {
+                  onSessionUpdate: (updated) => onSessionUpdateRef.current?.(updated),
+                });
+                if (isMounted && reqId === initReqIdRef.current && fallbackWs?.workspace) {
+                  setActiveWorkspaceId(fallbackWs.workspace.id);
+                  setWorkspaceName(fallbackWs.workspace.name || "Master Course Library");
+                  setIsWorkspaceInitialized(true);
+                }
+              } catch {}
+            } else {
+              // On transient failures for a scoped course, do not leak previous workspace state
+              setActiveWorkspaceId(null);
+              setFolderTree([]);
+              setAssets([]);
+              setChildFolders([]);
+              setIsWorkspaceInitialized(false);
+              return;
+            }
+          }
+          setIsWorkspaceInitialized(true);
+        }
+      } finally {
+        if (isMounted && reqId === initReqIdRef.current) {
+          setIsLoading(false);
+        }
       }
     }
     initWorkspace();
-    return () => { isMounted = false; };
-  }, [session, canAccessWorkspace, onSessionUpdate]);
+    return () => {
+      isMounted = false;
+    };
+  }, [session?.user?.id, canAccessWorkspace, activeCourseId, initRetryTrigger]);
 
   // Load Folder Hierarchy & Tree
   const loadFolderTree = useCallback(async () => {
     if (!session || !canAccessWorkspace || !isWorkspaceInitialized) return;
+    const reqId = ++treeReqIdRef.current;
     try {
       const res = await fetchFolders(session, null, activeWorkspaceId, { onSessionUpdate });
-      if (res && res.folders) {
+      if (reqId === treeReqIdRef.current && res && res.folders) {
         setFolderTree(res.folders);
       }
     } catch (err: any) {
-      console.error("Failed to load folder tree:", err);
+      if (reqId === treeReqIdRef.current) {
+        console.error("Failed to load folder tree:", err);
+      }
     }
   }, [session, canAccessWorkspace, isWorkspaceInitialized, activeWorkspaceId, onSessionUpdate]);
 
@@ -187,6 +310,7 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
       return;
     }
 
+    const reqId = ++contentReqIdRef.current;
     setIsLoading(true);
     setError(null);
 
@@ -194,14 +318,15 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
       // 1. Fetch current folder details & breadcrumbs if in a folder
       if (activeFolderId) {
         const folderRes = await fetchFolders(session, activeFolderId, activeWorkspaceId, { onSessionUpdate });
+        if (reqId !== contentReqIdRef.current) return;
         setActiveFolder(folderRes.parentFolder || null);
         setChildFolders(folderRes.folders || []);
         setBreadcrumbs(folderRes.breadcrumbs || []);
       } else {
+        const rootRes = await fetchFolders(session, null, activeWorkspaceId, { onSessionUpdate });
+        if (reqId !== contentReqIdRef.current) return;
         setActiveFolder(null);
         setBreadcrumbs([{ id: "root", name: "All Files", depth: 0 }]);
-        // In root, child folders are the root folders
-        const rootRes = await fetchFolders(session, null, activeWorkspaceId, { onSessionUpdate });
         setChildFolders(rootRes.folders || []);
       }
 
@@ -219,14 +344,20 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
         { onSessionUpdate }
       );
 
+      if (reqId !== contentReqIdRef.current) return;
+
       const incomingAssets = assetRes?.items || (assetRes as any)?.assets || [];
       setAssets(incomingAssets);
       setTotalAssets(assetRes?.totalItems ?? (assetRes as any)?.totalCount ?? incomingAssets.length);
     } catch (err: any) {
-      setError(err.message || "Failed to load workspace assets.");
+      if (reqId === contentReqIdRef.current) {
+        setError(err.message || "Failed to load workspace assets.");
+      }
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      if (reqId === contentReqIdRef.current) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
     }
   }, [session, canAccessWorkspace, isWorkspaceInitialized, activeWorkspaceId, activeFolderId, debouncedSearch, typeFilter, page, onSessionUpdate]);
 
@@ -513,10 +644,19 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
     if (!session) return;
     try {
       await bulkPlaceAssets(session, assetIds, targetFolderId, { onSessionUpdate });
+      setOperationFeedback({
+        type: "success",
+        title: "Assets Placed Successfully",
+        message: `Organized ${assetIds.length} asset(s) into target folder.`,
+      });
       handleRefresh();
       setSelectedAssetIds(new Set());
     } catch (err: any) {
-      alert(err.message || "Failed to place assets into folder.");
+      setOperationFeedback({
+        type: "error",
+        title: "Batch Placement Failed",
+        message: err.message || "Failed to place assets into folder.",
+      });
     }
   };
 
@@ -529,10 +669,19 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
 
     try {
       await bulkUnlinkFolderPlacements(session, Array.from(selectedAssetIds), activeFolderId, { onSessionUpdate });
+      setOperationFeedback({
+        type: "success",
+        title: "Folder Placements Removed",
+        message: `Unlinked ${selectedAssetIds.size} asset(s) from current folder. Canonical assets remain intact in the library.`,
+      });
       handleRefresh();
       setSelectedAssetIds(new Set());
     } catch (err: any) {
-      alert(err.message || "Failed to unlink assets from folder.");
+      setOperationFeedback({
+        type: "error",
+        title: "Folder Unlink Failed",
+        message: err.message || "Failed to unlink assets from folder.",
+      });
     }
   };
 
@@ -544,11 +693,42 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
     if (!confirm) return;
 
     try {
-      await bulkDeleteAssets(session, Array.from(selectedAssetIds), { onSessionUpdate });
+      const res = await bulkDeleteAssets(session, Array.from(selectedAssetIds), { onSessionUpdate });
+      const count = res.count !== undefined ? res.count : selectedAssetIds.size;
+      setOperationFeedback({
+        type: "success",
+        title: "Assets Deleted Permanently",
+        message: `Permanently removed ${count} asset(s) and cleared associated folder & lecture references.`,
+      });
       handleRefresh();
       setSelectedAssetIds(new Set());
     } catch (err: any) {
-      alert(err.message || "Failed to delete assets globally.");
+      const isForbidden =
+        err.status === 403 ||
+        err.code === "INSUFFICIENT_PERMISSIONS" ||
+        err.code === "FORBIDDEN";
+
+      if (isForbidden) {
+        setOperationFeedback({
+          type: "error",
+          title: "Batch Video Deletion Prohibited (Security Protection)",
+          message:
+            "One or more selected assets are videos which require the 'content.curriculum.video.delete_file' permission to delete.",
+          details:
+            "Zero assets were deleted. The entire batch was rejected atomically to protect curriculum videos from unauthorized deletion.",
+        });
+      } else {
+        const errorDetail =
+          typeof err.status === "number" && err.status > 0
+            ? "The request returned an HTTP error response, but the deletion result is not confirmed. Refresh the workspace to verify which assets remain."
+            : "The deletion result is unknown due to a network interruption or timeout. Refresh the workspace to verify which assets remain.";
+        setOperationFeedback({
+          type: "error",
+          title: "Batch Deletion Failed",
+          message: err.message || "Failed to delete assets globally.",
+          details: errorDetail,
+        });
+      }
     }
   };
 
@@ -599,44 +779,60 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
       {/* Right Pane: Asset Explorer & Workspace Management */}
       <div className="flex-1 flex flex-col h-full overflow-hidden bg-app">
         {/* Top Header & Breadcrumb Row */}
-        <div className="p-4 border-b border-border-base bg-surface flex items-center justify-between gap-4 shrink-0">
-          {/* Breadcrumb Navigation */}
-          <div className="flex items-center gap-1.5 text-xs min-w-0 flex-1">
-            <button
-              onClick={() => {
+        <div className="p-3.5 sm:p-4 border-b border-border-base bg-surface flex flex-wrap md:flex-nowrap items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            {/* Scoped Course / Master Library Switcher */}
+            <CourseWorkspaceSwitcher
+              session={session}
+              activeCourseId={activeCourseId || null}
+              onSelectCourseId={(id) => {
+                onSelectCourseId?.(id);
                 setActiveFolderId(null);
                 setPage(1);
               }}
-              className={`hover:text-brand transition-colors font-medium ${
-                activeFolderId === null ? "text-brand font-semibold" : "text-content-secondary"
-              }`}
-            >
-              All Files (Root)
-            </button>
+              onSessionUpdate={onSessionUpdate}
+            />
 
-            {breadcrumbs.filter((b) => b.id !== "root").map((crumb) => (
-              <React.Fragment key={crumb.id}>
-                <ChevronRight className="w-3.5 h-3.5 text-content-muted shrink-0" />
-                <button
-                  onClick={() => {
-                    setActiveFolderId(crumb.id);
-                    setPage(1);
-                  }}
-                  className={`hover:text-brand transition-colors truncate max-w-[180px] ${
-                    activeFolderId === crumb.id ? "text-brand font-semibold" : "text-content-secondary"
-                  }`}
-                  title={crumb.name}
-                >
-                  {crumb.name}
-                </button>
-              </React.Fragment>
-            ))}
+            <div className="h-4 w-px bg-border-base hidden sm:block shrink-0" />
 
-            {activeFolder && (
-              <span className="text-content-muted font-mono text-[11px] ml-1">
-                ({activeFolder.itemCount || 0} items)
-              </span>
-            )}
+            {/* Breadcrumb Navigation */}
+            <div className="flex items-center gap-1.5 text-xs min-w-0 flex-1 overflow-x-auto py-0.5">
+              <button
+                onClick={() => {
+                  setActiveFolderId(null);
+                  setPage(1);
+                }}
+                className={`hover:text-brand transition-colors font-medium shrink-0 ${
+                  activeFolderId === null ? "text-brand font-semibold" : "text-content-secondary"
+                }`}
+              >
+                All Files (Root)
+              </button>
+
+              {breadcrumbs.filter((b) => b.id !== "root").map((crumb) => (
+                <React.Fragment key={crumb.id}>
+                  <ChevronRight className="w-3.5 h-3.5 text-content-muted shrink-0" />
+                  <button
+                    onClick={() => {
+                      setActiveFolderId(crumb.id);
+                      setPage(1);
+                    }}
+                    className={`hover:text-brand transition-colors truncate max-w-[180px] shrink-0 ${
+                      activeFolderId === crumb.id ? "text-brand font-semibold" : "text-content-secondary"
+                    }`}
+                    title={crumb.name}
+                  >
+                    {crumb.name}
+                  </button>
+                </React.Fragment>
+              ))}
+
+              {activeFolder && (
+                <span className="text-content-muted font-mono text-[11px] ml-1 shrink-0">
+                  ({activeFolder.itemCount || 0} items)
+                </span>
+              )}
+            </div>
           </div>
 
           {/* Action Buttons */}
@@ -716,6 +912,66 @@ export const CourseWorkspaceView: React.FC<CourseWorkspaceViewProps> = ({
           <div className="px-4 py-2 bg-rose-500/10 border-b border-rose-500/20 text-rose-400 text-xs flex items-center gap-2 shrink-0">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
+          </div>
+        )}
+
+        {/* Dedicated In-View Operation Feedback Banner */}
+        {operationFeedback && (
+          <div
+            className={`mx-4 mt-3 p-3.5 rounded-xl border flex items-start justify-between gap-3 shadow-sm transition-all animate-in fade-in slide-in-from-top-2 duration-150 shrink-0 ${
+              operationFeedback.type === "success"
+                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200"
+                : operationFeedback.type === "warning"
+                ? "bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200"
+                : operationFeedback.type === "info"
+                ? "bg-sky-500/10 border-sky-500/30 text-sky-900 dark:text-sky-200"
+                : "bg-rose-500/10 border-rose-500/30 text-rose-900 dark:text-rose-200"
+            }`}
+            role="alert"
+          >
+            <div className="flex items-start gap-2.5">
+              {operationFeedback.type === "success" && (
+                <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+              )}
+              {operationFeedback.type === "warning" && (
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              )}
+              {operationFeedback.type === "info" && (
+                <CloudLightning className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
+              )}
+              {operationFeedback.type === "error" && (
+                <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+              )}
+              <div className="text-xs space-y-0.5">
+                <p className="font-semibold">{operationFeedback.title}</p>
+                <p className="opacity-90">{operationFeedback.message}</p>
+                {operationFeedback.details && (
+                  <p className="text-[11px] font-mono mt-1 pt-1 border-t border-current/20 opacity-80">
+                    {operationFeedback.details}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {operationFeedback.title === "Course Workspace Connection Warning" && (
+                <button
+                  onClick={() => {
+                    setOperationFeedback(null);
+                    setInitRetryTrigger((prev) => prev + 1);
+                  }}
+                  className="px-2 py-1 text-[11px] font-medium rounded-md bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 dark:text-amber-100 transition-colors"
+                >
+                  Retry Connection
+                </button>
+              )}
+              <button
+                onClick={() => setOperationFeedback(null)}
+                className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-colors shrink-0"
+                title="Dismiss notification"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
 

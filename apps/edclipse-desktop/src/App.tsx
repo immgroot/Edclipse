@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from "react";
+import React, { useState, useEffect, useCallback, Suspense, lazy } from "react";
 import { Sidebar } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
 import { OverviewView } from "./views/OverviewView";
@@ -154,6 +154,39 @@ export const App: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [globalSearchTerm, setGlobalSearchTerm] = useState<string>("");
   const [studioVideoContext, setStudioVideoContext] = useState<WorkspaceVideoContext | null>(null);
+  const [activeCourseId, setActiveCourseId] = useState<string | null>(null);
+
+  // Per-User Active Course Persistence (Prevents cross-account leakage)
+  useEffect(() => {
+    if (!session?.user?.id) {
+      setActiveCourseId(null);
+      return;
+    }
+    try {
+      const userStorageKey = `edclipse_active_course_${session.user.id}`;
+      const savedCourseId = localStorage.getItem(userStorageKey);
+      setActiveCourseId(savedCourseId || null);
+    } catch {
+      setActiveCourseId(null);
+    }
+  }, [session?.user?.id]);
+
+  const handleSelectCourseId = useCallback(
+    (courseId: string | null) => {
+      setActiveCourseId(courseId);
+      try {
+        if (session?.user?.id) {
+          const userStorageKey = `edclipse_active_course_${session.user.id}`;
+          if (courseId) {
+            localStorage.setItem(userStorageKey, courseId);
+          } else {
+            localStorage.removeItem(userStorageKey);
+          }
+        }
+      } catch {}
+    },
+    [session?.user?.id]
+  );
 
   const isLightFromHash = typeof window !== "undefined" && window.location.hash.includes("theme=light");
 
@@ -449,6 +482,24 @@ export const App: React.FC = () => {
     setAuthState(newState);
   };
 
+  const handleWorkspaceSessionUpdate = useCallback((updated: DesktopSession) => {
+    setSession(updated);
+    setAuthState("AUTHENTICATED");
+  }, []);
+
+  const handleWorkspaceNavigateVideos = useCallback(() => {
+    handleSelectView("videos");
+  }, []);
+
+  const handleWorkspaceNavigateHome = useCallback(() => {
+    handleSelectView("overview");
+  }, []);
+
+  const handleWorkspaceNavigateStudioWithVideo = useCallback((ctx: WorkspaceVideoContext) => {
+    setStudioVideoContext(ctx);
+    handleSelectView("studio");
+  }, []);
+
   const handleSignOut = async () => {
     try {
       abortAllDesktopRequests();
@@ -630,17 +681,16 @@ export const App: React.FC = () => {
             />
           )}
 
-          {/* Course Workspace & Unified Asset Library (Phase D3.4) */}
+          {/* Course Workspace & Unified Asset Library (Phase D3.4 / 2C) */}
           {activeView === "workspace" && (
             <CourseWorkspaceView
               session={session}
-              onSessionUpdate={(updated) => handleUpdateSession(updated, "AUTHENTICATED")}
-              onNavigateVideos={() => handleSelectView("videos")}
-              onNavigateHome={() => handleSelectView("overview")}
-              onNavigateStudioWithVideo={(ctx) => {
-                setStudioVideoContext(ctx);
-                handleSelectView("studio");
-              }}
+              activeCourseId={activeCourseId}
+              onSelectCourseId={handleSelectCourseId}
+              onSessionUpdate={handleWorkspaceSessionUpdate}
+              onNavigateVideos={handleWorkspaceNavigateVideos}
+              onNavigateHome={handleWorkspaceNavigateHome}
+              onNavigateStudioWithVideo={handleWorkspaceNavigateStudioWithVideo}
             />
           )}
 
@@ -662,7 +712,10 @@ export const App: React.FC = () => {
                   setStudioVideoContext(ctx);
                   handleSelectView("studio");
                 }}
-                onNavigateWorkspace={() => handleSelectView("workspace")}
+                onNavigateWorkspace={(courseId) => {
+                  if (courseId) handleSelectCourseId(courseId);
+                  handleSelectView("workspace");
+                }}
                 onNavigateImporter={() => handleSelectView("importer")}
                 onNavigateVideos={() => handleSelectView("videos")}
               />

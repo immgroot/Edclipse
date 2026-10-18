@@ -70,7 +70,7 @@ interface CurriculumEditorViewProps {
   models?: WhisperModelItem[];
   onSessionUpdate?: (updated: DesktopSession) => void;
   onNavigateStudioWithVideo?: (context: WorkspaceVideoContext) => void;
-  onNavigateWorkspace?: () => void;
+  onNavigateWorkspace?: (courseId?: string) => void;
   onNavigateImporter?: () => void;
   onNavigateVideos?: () => void;
 }
@@ -1955,7 +1955,12 @@ export const CurriculumEditorView: React.FC<CurriculumEditorViewProps> = ({
                   </p>
                 </div>
                 {onNavigateWorkspace && (
-                  <Button variant="secondary" size="sm" onClick={onNavigateWorkspace} leftIcon={<FolderTree className="w-3.5 h-3.5" />}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onNavigateWorkspace(selectedCourse?.id)}
+                    leftIcon={<FolderTree className="w-3.5 h-3.5" />}
+                  >
                     Open Course Workspace
                   </Button>
                 )}
