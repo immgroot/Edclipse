@@ -4,6 +4,51 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.6.0-dev] — 2026-10-18
+### Phase 2D: Smart Importer Resiliency & Persistent Standby Queue
+
+#### Added & Enhanced (Smart Importer Resiliency & Durability)
+- **Native User-Partitioned Standby Queue (`apps/edclipse-desktop/src-tauri/src/lib.rs`, `apps/edclipse-desktop/src/services/tauri.ts`)**:
+  - Implemented native JSON persistence in Tauri application data directory isolated strictly per authenticated user (`importer_queue_<userId>.json`).
+  - Added strict user ID path traversal protection (`^[a-zA-Z0-9_\-]+$`, 1–128 characters) in Rust core, blocking arbitrary filesystem navigation.
+  - Implemented atomic `.tmp` write, disk synchronization (`sync_all`), and rename pattern with safe retry logic to prevent corruption from abrupt shutdowns, antivirus file locks, or power failures.
+  - Implemented automatic corruption recovery: unreadable or malformed queue files are safely renamed to timestamped backup files (`.corrupted.<timestamp>`) without data loss, initializing a clean empty queue.
+  - Bound all queue persistence operations (`load_importer_queue`, `save_importer_queue`, `clear_importer_queue`) to Tauri runtime's verified session state, blocking cross-user spoofing.
+  - Enforced strict property whitelisting in IPC serialization layer (`saveImporterQueue`), ensuring zero tokens, passwords, authorization headers, or sensitive secrets leak to disk.
+- **Backend Secure Upload Ticket Refresh (`src/app/api/desktop/videos/upload/route.ts`)**:
+  - Extended upload endpoint to accept `existingVideoId` parameter for resumable video imports.
+  - Enforced capability guard `content.curriculum.video.upload` via `hasCapability()`.
+  - Added server-side ownership verification against `STAFF_DESKTOP_VIDEO_UPLOAD_INITIATED` audit logs with administrative fallback for `ADMIN` and `SUPER_ADMIN` requiring verified database registration (`Lecture` or `Asset`) and course association match (`CROSS_COURSE_MISMATCH` check).
+  - Added horizontal privilege escalation defense: unauthorized cross-user refresh attempts are rejected with HTTP 403 `UNAUTHORIZED_TICKET_REFRESH` and automatically logged to `SECURITY_UNAUTHORIZED_ACCESS` audit trail.
+  - Added authoritative Bunny Stream lifecycle verification via `getBunnyVideoStatus`: returns HTTP 404 `VIDEO_NOT_FOUND` if deleted, HTTP 502 for upstream failures, and HTTP 409 `VIDEO_ALREADY_COMPLETED` if upload is already finished (`rawStatusCode >= 1 && rawStatusCode !== 6`), preventing corrupting re-upload attempts.
+  - Implemented fresh SHA-256 presigned upload authorization generation with updated expiration timestamps and recorded `STAFF_DESKTOP_VIDEO_UPLOAD_RESUMED` audit events.
+- **TUS 1.0.0 Resumable Transfer Protocol (`apps/edclipse-desktop/src/services/desktopTusUploader.ts`, `apps/edclipse-desktop/src/services/desktopVideo.ts`)**:
+  - Implemented byte-offset resumption using HTTP `HEAD` probe against Bunny TUS endpoint.
+  - Added proactive expiration checking (<60 seconds remaining) before `HEAD` probe and `PATCH` chunks, refreshing upload tickets transparently without resetting byte offsets.
+  - Added reactive ticket refreshing on HTTP 401/403 responses during chunk transfer with finite retry budget (max 3 retries per chunk) and bounded exponential backoff.
+- **Desktop Queue Manager Service (`apps/edclipse-desktop/src/services/desktopQueueManager.ts`)**:
+  - Implemented bounded background worker pool hard-capped at 2 parallel uploads (`MAX_QUEUE_CONCURRENCY`).
+  - Implemented exponential backoff with jitter (2s, 4s, 8s, 16s, 32s + 0–500ms) for transient network failures up to 5 attempts (`MAX_QUEUE_RETRIES`).
+  - Added local file integrity checking (verifies file existence and exact byte length before upload).
+  - Added network awareness: automatically pauses transfers when offline and resumes when connectivity is restored.
+  - Added comprehensive item and queue controls: Pause, Resume, Retry, Cancel, Remove, Clear Completed.
+- **Smart Importer UI Integration (`apps/edclipse-desktop/src/views/SmartCourseImporterView.tsx`)**:
+  - Added top header Standby Queue toggle badge displaying active and total queue counts.
+  - Decoupled queue panel render state to allow instructors to minimize/close the panel while background uploads continue unimpeded.
+  - Added "Enqueue Unmatched Lectures to Queue" button in Actions card for batch importing unmatched syllabus lectures, correctly filtering out excluded sections.
+  - Added collapsible Standby Queue panel rendering aggregate metrics (Total, Standby, Uploading, Completed, Failed, Paused, Overall Progress %) and per-item progress bars.
+  - Added bi-directional scan synchronization: completed queue uploads automatically update scanned package lectures to `VERIFIED` with corresponding Bunny video IDs.
+
+#### Added (Verification & Testing)
+- **Phase 2D Backend Upload Refresh Regression Suite (`scripts/test_edclipse_phase_2d_upload_refresh.ts`)**:
+  - 21 automated tests covering authentication guards, UUID format validation, path traversal defense, ownership verification, horizontal privilege escalation protection, admin fallback with DB verification, cross-course mismatch protection, Bunny lifecycle checks (404, 409, 200), audit logs, and backward compatibility (100% green).
+- **Desktop Importer Queue Vitest Suite (`apps/edclipse-desktop/src/test/importer-queue.test.ts`)**:
+  - 11 automated Vitest tests validating per-user queue isolation, secret hygiene, bounded concurrency, TUS byte-offset resumption, proactive ticket refresh, reactive 401/403 refresh with retry exhaustion and backoff, file size integrity checking, and 409 completed video handling (100% green).
+- **Rust Tauri Core Unit Tests (`apps/edclipse-desktop/src-tauri/src/lib.rs`)**:
+  - 8 automated unit tests validating regex user ID security, atomic write, disk sync, safe rename retry, corrupted backup recovery, session user authorization, and resource classification (8/8 tests passing).
+
+---
+
 ## [1.5.0-dev] — 2026-10-18
 ### Phase 2C: Desktop Course Workspace Native UI/UX Parity
 

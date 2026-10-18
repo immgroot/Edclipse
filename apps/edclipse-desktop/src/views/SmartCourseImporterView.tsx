@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Folder,
   FolderOpen,
@@ -11,6 +11,10 @@ import {
   Layers,
   RefreshCw,
   Play,
+  Pause,
+  RotateCcw,
+  Trash2,
+  ListOrdered,
   UploadCloud,
   X,
   FileCheck,
@@ -36,7 +40,9 @@ import {
   ScannedCoursePackage,
   ActiveView,
   UploadHistoryEntry,
+  ImporterQueueState,
 } from "../types";
+import { desktopQueueManager, QueueStats } from "../services/desktopQueueManager";
 import { formatBytes, openPathInExplorer } from "../services/tauri";
 import {
   browseCourseFolder,
@@ -110,6 +116,69 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
     title: string;
   } | null>(null);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+
+  // Persistent Standby Upload Queue State (Phase 2D)
+  const [queueState, setQueueState] = useState<ImporterQueueState>(desktopQueueManager.getState());
+  const [queueStats, setQueueStats] = useState<QueueStats>(desktopQueueManager.getStats());
+  const [showQueuePanel, setShowQueuePanel] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (session) {
+      desktopQueueManager.init(session);
+    }
+    const unsubscribe = desktopQueueManager.subscribe((qState) => {
+      setQueueState(qState);
+      setQueueStats(desktopQueueManager.getStats());
+
+      // Sync completed uploads into active scannedPackage
+      setScannedPackage((currentPkg) => {
+        if (!currentPkg) return null;
+        let modified = false;
+        const updated = JSON.parse(JSON.stringify(currentPkg)) as ScannedCoursePackage;
+        for (const item of qState.items) {
+          if (item.status === "COMPLETED" && item.bunnyVideoId) {
+            for (const sec of updated.sections) {
+              for (const lec of sec.lectures) {
+                if (lec.absolute_path === item.filePath && !lec.matchedBunnyVideoId) {
+                  lec.matchedBunnyVideoId = item.bunnyVideoId;
+                  lec.status = "matched";
+                  lec.matchClassification = "VERIFIED";
+                  lec.matchReason = "Uploaded via Persistent Standby Queue";
+                  modified = true;
+                }
+              }
+            }
+          }
+        }
+        return modified ? updated : currentPkg;
+      });
+    });
+    return () => unsubscribe();
+  }, [session]);
+
+  const unmatchedLectures = scannedPackage
+    ? scannedPackage.sections
+        .filter((s) => !s.excluded)
+        .flatMap((s) =>
+          s.lectures
+            .filter((l) => !l.excluded && !l.matchedBunnyVideoId)
+            .map((l) => ({
+              courseTitle: scannedPackage.course_title,
+              sectionTitle: s.clean_title,
+              lectureTitle: l.clean_title,
+              lectureIndex: l.lecture_index,
+              sectionIndex: s.section_index,
+              filePath: l.absolute_path,
+              fileSizeBytes: l.file_size_bytes,
+            }))
+        )
+    : [];
+
+  const handleEnqueueUnmatched = async () => {
+    if (unmatchedLectures.length === 0) return;
+    await desktopQueueManager.enqueueItems(unmatchedLectures);
+    setShowQueuePanel(true);
+  };
 
   const handleUploadSuccessForLecture = (entry: UploadHistoryEntry) => {
     if (uploadingLectureTarget && scannedPackage) {
@@ -453,6 +522,17 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
         </div>
 
         <div className="flex items-center gap-2">
+          {queueStats.total > 0 && (
+            <Button
+              variant={showQueuePanel ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => setShowQueuePanel((prev) => !prev)}
+              leftIcon={<ListOrdered className="w-3.5 h-3.5 text-amber-500" />}
+              title={showQueuePanel ? "Hide Standby Queue panel (transfers continue in background)" : "Open Standby Queue panel"}
+            >
+              Standby Queue ({queueStats.uploading > 0 ? `${queueStats.uploading} uploading` : `${queueStats.total}`})
+            </Button>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -1342,6 +1422,19 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
                   Export Course Manifest (.json)
                 </Button>
 
+                {/* Enqueue Unmatched to Standby Queue */}
+                {unmatchedLectures.length > 0 && (
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    className="w-full justify-center border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+                    onClick={handleEnqueueUnmatched}
+                    leftIcon={<UploadCloud className="w-4 h-4 text-amber-500" />}
+                  >
+                    Enqueue Unmatched ({unmatchedLectures.length}) to Queue
+                  </Button>
+                )}
+
                 {/* Import to Edclipse Backend */}
                 <Button
                   variant="primary"
@@ -1588,6 +1681,197 @@ export const SmartCourseImporterView: React.FC<SmartCourseImporterViewProps> = (
             </div>
           </Card>
         </div>
+      )}
+
+      {/* STANDBY UPLOAD QUEUE PANEL (Phase 2D) */}
+      {showQueuePanel && (
+        <Card className="p-4 space-y-4 border-amber-500/30 bg-surface-elevated shadow-lg">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border-subtle">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                <ListOrdered className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-content-primary">
+                    Persistent Standby Upload Queue
+                  </h3>
+                  <Badge variant={queueStats.uploading > 0 ? "brand" : "neutral"} size="sm">
+                    {queueStats.uploading > 0 ? `${queueStats.uploading} Uploading` : "Idle"}
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-content-muted">
+                  Resilient background worker with native Tauri persistence, TUS resumability, and automatic rate limiting.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {queueStats.uploading > 0 ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => desktopQueueManager.pauseQueue()}
+                  leftIcon={<Pause className="w-3.5 h-3.5 text-amber-500" />}
+                >
+                  Pause Queue
+                </Button>
+              ) : queueStats.standby > 0 || queueStats.paused > 0 ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => desktopQueueManager.resumeQueue()}
+                  leftIcon={<Play className="w-3.5 h-3.5" />}
+                >
+                  Resume Queue
+                </Button>
+              ) : null}
+
+              {queueStats.completed > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => desktopQueueManager.clearCompleted()}
+                >
+                  Clear Completed ({queueStats.completed})
+                </Button>
+              )}
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => desktopQueueManager.clearAll()}
+                title="Clear all queue items"
+              >
+                <Trash2 className="w-3.5 h-3.5 text-content-muted hover:text-rose-500" />
+              </Button>
+
+              <button
+                type="button"
+                onClick={() => setShowQueuePanel(false)}
+                className="p-1 rounded text-content-muted hover:text-content-primary"
+                title="Hide queue panel (transfers will continue in background)"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Aggregate Progress Bar */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-mono">
+              <span className="text-content-secondary">
+                {formatBytes(queueStats.uploadedBytes)} of {formatBytes(queueStats.totalBytes)} ({queueStats.overallProgressPct}%)
+              </span>
+              <span className="text-content-muted">
+                {queueStats.completed} completed • {queueStats.failed} failed • {queueStats.standby} standby
+              </span>
+            </div>
+            <div className="w-full bg-surface rounded-full h-2 overflow-hidden border border-border-subtle">
+              <div
+                className="bg-amber-500 h-2 rounded-full transition-all duration-300"
+                style={{ width: `${queueStats.overallProgressPct}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Queue Item Rows */}
+          <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+            {queueState.items.map((item) => (
+              <div
+                key={item.id}
+                className="p-2.5 rounded-xl bg-surface border border-border-subtle flex items-center justify-between gap-3 text-xs"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Film className="w-3.5 h-3.5 text-brand shrink-0" />
+                    <span className="font-semibold text-content-primary truncate" title={item.lectureTitle}>
+                      {item.lectureTitle}
+                    </span>
+                    <span className="text-[10px] text-content-muted font-mono shrink-0">
+                      ({formatBytes(item.fileSizeBytes)})
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3 text-[10px] text-content-muted font-mono">
+                    <span className="truncate">{item.sectionTitle}</span>
+                    {item.bunnyVideoId && (
+                      <span className="text-brand shrink-0">
+                        GUID: {item.bunnyVideoId.slice(0, 8)}...
+                      </span>
+                    )}
+                    {item.error && (
+                      <span className="text-rose-500 truncate" title={item.error}>
+                        {item.error}
+                      </span>
+                    )}
+                  </div>
+
+                  {item.status === "UPLOADING" && (
+                    <div className="w-full bg-surface-elevated rounded-full h-1 overflow-hidden mt-1">
+                      <div
+                        className="bg-brand h-1 rounded-full transition-all duration-200"
+                        style={{ width: `${item.progressPct}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {/* Status Badge */}
+                  <Badge
+                    variant={
+                      item.status === "COMPLETED"
+                        ? "success"
+                        : item.status === "UPLOADING" || item.status === "PROCESSING"
+                        ? "brand"
+                        : item.status === "PAUSED"
+                        ? "warning"
+                        : item.status === "FAILED"
+                        ? "danger"
+                        : "neutral"
+                    }
+                    size="sm"
+                  >
+                    {item.status} {item.status === "UPLOADING" ? `${item.progressPct}%` : ""}
+                  </Badge>
+
+                  {/* Row Actions */}
+                  {item.status === "UPLOADING" && (
+                    <button
+                      type="button"
+                      onClick={() => desktopQueueManager.pauseItem(item.id)}
+                      className="p-1 rounded text-content-muted hover:text-amber-500"
+                      title="Pause upload"
+                    >
+                      <Pause className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
+                  {(item.status === "PAUSED" || item.status === "FAILED") && (
+                    <button
+                      type="button"
+                      onClick={() => desktopQueueManager.retryItem(item.id)}
+                      className="p-1 rounded text-content-muted hover:text-brand"
+                      title="Retry upload"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => desktopQueueManager.removeItem(item.id)}
+                    className="p-1 rounded text-content-muted hover:text-rose-500"
+                    title="Remove from queue"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
       )}
 
       {/* Manual Match GUID Modal */}

@@ -322,6 +322,7 @@ export interface DesktopVideoUploadTicket {
   endpoint: string;
   chunkSize: number;
   maxUploadSizeBytes: number;
+  isRefreshed?: boolean;
   error?: string;
   code?: string;
 }
@@ -599,6 +600,42 @@ export interface CourseImportJobProgress {
   percent: number;
 }
 
+export type QueueItemStatus =
+  | "STANDBY"
+  | "UPLOADING"
+  | "PROCESSING"
+  | "COMPLETED"
+  | "PAUSED"
+  | "FAILED"
+  | "CANCELLED";
 
+export interface ImporterQueueItem {
+  id: string; // Unique queue item GUID
+  courseTitle: string;
+  sectionTitle: string;
+  lectureTitle: string;
+  lectureIndex: number;
+  sectionIndex: number;
+  filePath: string;
+  fileSizeBytes: number;
+  fileMtimeMs?: number;
+  // Bunny Stream metadata (No JWTs or secrets!)
+  bunnyVideoId?: string | null;
+  uploadEndpoint?: string | null;
+  bytesUploaded: number;
+  progressPct: number;
+  status: QueueItemStatus;
+  retryCount: number;
+  maxRetries: number;
+  error?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  updatedAt: string;
+}
 
-
+export interface ImporterQueueState {
+  version: number;
+  userId: string;
+  updatedAt: string;
+  items: ImporterQueueItem[];
+}
