@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireDesktopStaff } from "@/lib/desktop-auth";
+import { requireDesktopStaff, parseJsonBody } from "@/lib/desktop-auth";
 import { listBunnyVideos, isBunnyConfigured } from "@/lib/bunny";
 import { getOrCreateAssetAndPlace, getOrCreateDefaultWorkspace } from "@/lib/workspace-service";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
@@ -32,7 +32,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json().catch(() => ({}));
+    const parsed = await parseJsonBody(req, { allowEmpty: true });
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     const { workspaceId: reqWorkspaceId, folderId } = body;
 
     const workspace = reqWorkspaceId

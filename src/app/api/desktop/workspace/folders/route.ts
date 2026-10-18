@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireDesktopStaff } from "@/lib/desktop-auth";
+import { requireDesktopStaff, parseJsonBody } from "@/lib/desktop-auth";
 import { getFolderHierarchy, createFolder, getOrCreateDefaultWorkspace } from "@/lib/workspace-service";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 
@@ -60,7 +60,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
     }
 
-    const body = await req.json();
+    const parsed = await parseJsonBody(req);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     let { workspaceId, name, parentId, color, icon } = body;
 
     if (!name) {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireDesktopStaff } from "@/lib/desktop-auth";
+import { prisma } from "@/lib/db";
+import { requireDesktopStaff, parseJsonBody } from "@/lib/desktop-auth";
 import {
   bulkPlaceAssets,
   bulkUnlinkFolderPlacements,
@@ -22,17 +23,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "TOO_MANY_REQUESTS" }, { status: 429 });
     }
 
-    const body = await req.json();
-    const { action, assetIds, folderId } = body;
-
-    const requiredCap = action === "BULK_DELETE_GLOBALLY"
-      ? "content.curriculum.attachments.delete"
-      : "content.curriculum.sections.reorder";
-
-    const auth = await requireDesktopStaff(req, requiredCap);
-    if (!auth.authorized || !auth.user) {
-      return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
+    const parsed = await parseJsonBody(req);
+    if (!parsed.ok) {
+      return parsed.response;
     }
+    const body = parsed.data;
+    const { action, assetIds, folderId } = body;
 
     if (!Array.isArray(assetIds) || assetIds.length === 0) {
       return NextResponse.json(
@@ -41,8 +37,55 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Verify all assetIds are valid strings
+    if (assetIds.some((id) => typeof id !== "string" || !id.trim())) {
+      return NextResponse.json(
+        { success: false, error: "All assetIds must be non-empty strings." },
+        { status: 400 }
+      );
+    }
+
+    if (action === "BULK_DELETE_GLOBALLY") {
+      // 1. Mandatory baseline authorization: attachments.delete
+      const auth = await requireDesktopStaff(req, "content.curriculum.attachments.delete");
+      if (!auth.authorized || !auth.user) {
+        return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
+      }
+
+      // 2. VULN-01: Audit all target assets in the batch.
+      // If any asset is a VIDEO, require explicit 'content.curriculum.video.delete_file' authority.
+      const targetAssets = await prisma.asset.findMany({
+        where: { id: { in: assetIds }, isDeleted: false },
+        select: { id: true, type: true },
+      });
+
+      const hasVideo = targetAssets.some((a) => a.type === "VIDEO");
+      if (hasVideo && !auth.capabilities?.["content.curriculum.video.delete_file"]) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "INSUFFICIENT_CAPABILITY:content.curriculum.video.delete_file",
+            message: "Bulk deletion includes video assets which require the 'content.curriculum.video.delete_file' capability.",
+          },
+          { status: 403 }
+        );
+      }
+
+      const result = await bulkDeleteAssets({
+        assetIds,
+        actorId: auth.user.id,
+        actorEmail: auth.user.email || undefined,
+      });
+      return NextResponse.json(result);
+    }
+
     if (action === "BULK_PLACE") {
-      if (!folderId) {
+      const auth = await requireDesktopStaff(req, "content.curriculum.sections.reorder");
+      if (!auth.authorized || !auth.user) {
+        return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
+      }
+
+      if (!folderId || typeof folderId !== "string") {
         return NextResponse.json(
           { success: false, error: "folderId is required for BULK_PLACE." },
           { status: 400 }
@@ -58,7 +101,12 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "BULK_UNLINK_FOLDER") {
-      if (!folderId) {
+      const auth = await requireDesktopStaff(req, "content.curriculum.sections.reorder");
+      if (!auth.authorized || !auth.user) {
+        return NextResponse.json({ success: false, error: auth.error || "UNAUTHORIZED" }, { status: auth.status || 401 });
+      }
+
+      if (!folderId || typeof folderId !== "string") {
         return NextResponse.json(
           { success: false, error: "folderId is required for BULK_UNLINK_FOLDER." },
           { status: 400 }
@@ -67,15 +115,6 @@ export async function POST(req: NextRequest) {
       const result = await bulkUnlinkFolderPlacements({
         assetIds,
         folderId,
-        actorId: auth.user.id,
-        actorEmail: auth.user.email || undefined,
-      });
-      return NextResponse.json(result);
-    }
-
-    if (action === "BULK_DELETE_GLOBALLY") {
-      const result = await bulkDeleteAssets({
-        assetIds,
         actorId: auth.user.id,
         actorEmail: auth.user.email || undefined,
       });

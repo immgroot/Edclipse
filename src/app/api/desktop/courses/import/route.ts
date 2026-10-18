@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireDesktopStaff } from "@/lib/desktop-auth";
+import { requireDesktopStaff, parseJsonBody } from "@/lib/desktop-auth";
 import { createAuditLog } from "@/lib/auth-server";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 import { getOrCreateDefaultWorkspace } from "@/lib/workspace-service";
@@ -90,7 +90,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body: CourseImportPayload = await req.json().catch(() => ({}));
+    const parsed = await parseJsonBody<CourseImportPayload>(req);
+    if (!parsed.ok) return parsed.response;
+    const body: CourseImportPayload = parsed.data;
     const { title, sections } = body;
 
     if (!title || !title.trim()) {

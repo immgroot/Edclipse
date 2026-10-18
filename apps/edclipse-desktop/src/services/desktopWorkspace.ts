@@ -547,16 +547,45 @@ export function getResourceDownloadUrl(assetId: string, expiresInSeconds: number
   )}&expires=${expires}`;
 }
 
+export interface FetchCurriculumCoursesOptions {
+  courseId?: string;
+  page?: number;
+  limit?: number;
+  search?: string;
+}
+
 /**
  * Fetches structured course curriculum with sections and lectures for asset linking.
+ * Supports course-scoping (?courseId=...) and bounded pagination (?page=1&limit=50&search=...).
  */
 export async function fetchCurriculumCourses(
   session: DesktopSession,
-  courseId?: string,
+  courseIdOrOptions?: string | FetchCurriculumCoursesOptions,
   options?: RequestOptions
-): Promise<{ success: boolean; courses: CurriculumCourseItem[] }> {
-  const query = courseId ? `?courseId=${encodeURIComponent(courseId)}` : "";
-  return await workspaceRequest<{ success: boolean; courses: CurriculumCourseItem[] }>(
+): Promise<{
+  success: boolean;
+  courses: CurriculumCourseItem[];
+  pagination?: {
+    page: number;
+    limit: number;
+    totalCourses: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+}> {
+  const params = new URLSearchParams();
+  if (typeof courseIdOrOptions === "string") {
+    if (courseIdOrOptions) params.set("courseId", courseIdOrOptions);
+  } else if (courseIdOrOptions && typeof courseIdOrOptions === "object") {
+    if (courseIdOrOptions.courseId) params.set("courseId", courseIdOrOptions.courseId);
+    if (courseIdOrOptions.page) params.set("page", String(courseIdOrOptions.page));
+    if (courseIdOrOptions.limit) params.set("limit", String(courseIdOrOptions.limit));
+    if (courseIdOrOptions.search) params.set("search", courseIdOrOptions.search);
+  }
+
+  const query = params.toString() ? `?${params.toString()}` : "";
+  return await workspaceRequest(
     `/api/desktop/workspace/lectures${query}`,
     session,
     { ...options, method: "GET" }

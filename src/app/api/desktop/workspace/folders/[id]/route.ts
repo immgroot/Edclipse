@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireDesktopStaff } from "@/lib/desktop-auth";
+import { requireDesktopStaff, parseJsonBody } from "@/lib/desktop-auth";
 import { moveFolder, renameFolder, deleteFolder } from "@/lib/workspace-service";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 
@@ -18,7 +18,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!rate.success) {
       return NextResponse.json({ success: false, error: "TOO_MANY_REQUESTS" }, { status: 429 });
     }
-    const body = await req.json();
+    const parsed = await parseJsonBody(req);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     const { action, name, newParentId } = body;
 
     const requiredCap = action === "MOVE"

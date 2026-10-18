@@ -1,4 +1,5 @@
 import { prisma } from "./db";
+import { safeJsonParse } from "./desktop-auth";
 
 export const MAX_FOLDER_DEPTH = 8;
 
@@ -541,7 +542,7 @@ export async function listWorkspaceAssets(options: {
     assets: assets.map((a) => ({
       ...a,
       fileSize: Number(a.fileSize),
-      metadata: typeof a.metadata === "string" ? JSON.parse(a.metadata) : a.metadata,
+      metadata: safeJsonParse(a.metadata, {}),
     })),
     totalCount,
     page,

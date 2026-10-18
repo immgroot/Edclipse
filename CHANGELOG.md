@@ -4,6 +4,66 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.4.0-dev] — 2026-10-18
+### Phase 2B: Desktop API Hardening & Security Patching
+
+#### Fixed & Hardened (Security — VULN-01)
+- **Bulk Asset Deletion Authorization Invariant Hardening (`src/app/api/desktop/workspace/assets/bulk/route.ts`)**:
+  - Eliminated authorization bypass where staff holding only `content.curriculum.attachments.delete` could bulk-delete `VIDEO` assets (which strictly require `content.curriculum.video.delete_file` on single-asset deletion).
+  - Enforced atomic pre-flight audit of all target assets in the bulk deletion batch: if any target asset is of type `VIDEO`, the endpoint strictly verifies that the actor holds `content.curriculum.video.delete_file`.
+  - Enforced atomic reject-all semantics for mixed batches: if an actor attempts to delete a mixed batch (e.g. 1 Document + 1 Video) without holding video deletion authority, the entire request fails immediately with HTTP 403 Forbidden and ZERO assets are deleted (eliminating partial deletion vulnerabilities).
+  - Maintained full parity between bulk deletion and single asset deletion (`src/app/api/desktop/workspace/assets/[id]/route.ts`).
+
+#### Optimized & Scaled (Performance — PERF-01)
+- **Bounded Curriculum Retrieval & Course-Scoped Pagination (`src/app/api/desktop/workspace/lectures/route.ts`, `apps/edclipse-desktop/src/services/desktopWorkspace.ts`)**:
+  - Eliminated unbounded multi-course curriculum retrieval (previously loaded every course, section, lecture, and asset in the database in a single query).
+  - Added single-course scoped lookup fast-path (`GET /api/desktop/workspace/lectures?courseId=...`), querying only the targeted course and its curriculum hierarchy.
+  - Added bounded pagination (`page`, `limit`) with default page size 50 and safe maximum clamped to 100.
+  - Added keyword search filtering (`?search=...`) across course title and slug with deterministic ordering.
+  - Added structured pagination metadata (`page`, `limit`, `totalCourses`, `totalPages`, `hasNextPage`, `hasPrevPage`).
+  - Maintained 100% backward compatibility with desktop client contract (`associationsCount`, `resources`, `hasVideo`, `bunnyVideoId`).
+  - Updated desktop client service `fetchCurriculumCourses` to support both string `courseId` parameter and structured `{ courseId?, page?, limit?, search? }` query options.
+
+#### Improved & Hardened (Robustness — ROBUST-01)
+- **Safe RFC-Compliant JSON Parsing & Error Handling (`src/lib/desktop-auth.ts`, `src/lib/workspace-service.ts`, Desktop API Routes)**:
+  - Implemented `parseJsonBody<T>(req, options)` in `src/lib/desktop-auth.ts`, catching `SyntaxError` from malformed JSON payloads and returning RFC-compliant HTTP 400 Bad Request with `{ success: false, error: "INVALID_JSON" }` instead of unhandled HTTP 500 crashes.
+  - Validated that parsed payloads are non-null objects, rejecting primitive JSON strings/numbers/booleans.
+  - Supported `allowEmpty: true` on permissive mutation endpoints (`/sync-bunny`, `/device/revoke`), defaulting to `{}`.
+  - Implemented `safeJsonParse<T>(value, fallback)` utility across `workspace-service.ts` and asset routes, safely recovering from corrupted database JSON metadata strings without crashing API handlers.
+  - Hardened all 14 Desktop API mutation handlers with `parseJsonBody`:
+    - `POST /api/desktop/workspace/assets/bulk`
+    - `POST /api/desktop/workspace/assets`
+    - `POST /api/desktop/workspace/assets/link`
+    - `POST /api/desktop/workspace/folders`
+    - `PATCH /api/desktop/workspace/folders/[id]`
+    - `POST /api/desktop/workspace/sync-bunny`
+    - `POST /api/desktop/curriculum`
+    - `POST /api/desktop/courses/import`
+    - `POST /api/desktop/videos/upload`
+    - `PATCH /api/desktop/videos/upload`
+    - `POST /api/desktop/device/revoke`
+    - `POST /api/desktop/auth/token`
+    - `POST /api/desktop/auth/refresh`
+    - `POST /api/desktop/auth/authorize`
+
+#### Added (Verification & Testing)
+- **Phase 2B Hardening Test Suite (`scripts/test_edclipse_phase_2b_hardening.ts`)**:
+  - Implemented 29 automated test cases covering Gate 1 (VULN-01 Bulk Deletion Invariants), Gate 2 (PERF-01 Bounded Lectures & Scoping), and Gate 3 (ROBUST-01 Safe JSON Parsing).
+  - 100% test pass rate (29/29 passed, 0 failed).
+  - Added hermetic in-memory mock fallback enabling offline execution without active PostgreSQL daemon.
+
+---
+
+## [1.3.2] — 2026-10-18
+### Phase 1K: Controlled PR Merge, Main Synchronization & CI Verification
+
+#### Merged & Synchronized
+- Merged Pull Request #17 (`fix/ci-desktop-tauri-resolution`) into `main` at commit `fe81801`.
+- Clean merge with zero conflicts and zero divergence; synchronized local `main` with `origin/main`.
+- Verified GitHub Actions CI run `39103816654` passing completely across all 4 build, typecheck, unit test, and PostgreSQL integration jobs.
+
+---
+
 ## [1.3.2-dev] — 2026-10-18
 ### Phase 1J: Desktop Workspace Foreign Key Index Repair & CI Verification
 

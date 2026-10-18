@@ -4,6 +4,7 @@ import {
   checkStaffEligibility,
   createDesktopAuthCode,
   isValidLoopbackRedirectUri,
+  parseJsonBody,
 } from "@/lib/desktop-auth";
 import { rateLimit, getClientIp, RATE_LIMIT_CONFIGS } from "@/lib/rate-limit";
 
@@ -56,7 +57,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json().catch(() => ({}));
+    const parsed = await parseJsonBody(req);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     const { code_challenge, state, redirect_uri, client_device_id, device_label } = body;
 
     if (!code_challenge || typeof code_challenge !== "string" || code_challenge.length < 40) {
