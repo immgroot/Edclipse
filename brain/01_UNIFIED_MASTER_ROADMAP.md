@@ -140,21 +140,24 @@ flowchart TD
   3. *Actual Multi-Account Session Switching*: Live multi-user workstation queue isolation verification.
   4. *Extended CUDA Stress & Multi-File Batching*: Continuous multi-hour batch load with VRAM telemetry on RTX 5080.
 
-#### 2.1. Interim Web Admin Single-Sign-On (SSO) Quick Bridge
+#### 2.1. Interim Web Admin Single-Sign-On (SSO) Quick Bridge (COMPLETED & MERGED — PR #22)
 > [!IMPORTANT]
 > **Interim Convenience Only**: Browser SSO deep-links are strictly an interim convenience to provide immediate admin access during rollout. The permanent platform architecture requires the Desktop Control Center to provide full native functional coverage of all admin operations.
 
+- **Status:** Completed October 18, 2026. Merged into `main` (commit `bb2110a`).
 - **Scope & Goals**: Allow staff using Desktop Control Center to transition into web admin consoles without re-authenticating while native views are constructed.
 - **Existing Functionality to Preserve**: 20 web admin consoles and desktop session security.
-- **New Development**:
-  - Add Quick Navigation dropdown in Desktop TitleBar: "Support Desk", "Payments", "Access Matrix", "Homepage Builder".
-  - Implement native command `open_admin_portal(target_path: String)` generating short-lived SSO token.
-  - Add `/api/auth/sso` endpoint on server validating token and establishing authenticated web session.
-- **Bugs & Technical Debt Resolved**: Eliminates friction of staff needing to separately log into web browser during transition.
-- **Security Implications**: SSO tokens are single-use, 60s TTL, and strictly bound to staff accounts with `mfaVerified: true`.
-- **API/Database Changes**: Add `/api/auth/sso` route.
-- **Tests & Acceptance**: Clicking "Support Desk" in Desktop opens default browser directly into `/admin/support` fully logged in.
-- **Dependencies & Risks**: Depends on Phase 1.1.
+- **Deliverables & Hardening**:
+  1. Quick Navigation dropdown in Desktop TitleBar and Sidebar: Support Desk, Payments, Access Matrix, System Health, Platform Audit, Homepage Builder, Dynamic Storefront.
+  2. Native command `open_admin_portal` and dedicated `AdminPortalBridgeView` generating short-lived SSO ticket via secure POST endpoint `/api/desktop/auth/sso`.
+  3. Atomic DB conditional claim (`updateMany` with `count === 1` and `usedAt: null`), fail-closed on DB errors, zero in-memory fallback bypass in production.
+  4. Honest MFA assurance via `getUserMfaPolicy()`, generating challenge tokens (`mfaToken`) for 2FA-enabled accounts and verifying session version matching.
+  5. URL fragment delivery (`#ssoTicket=...`) preventing credential exposure to server access logs or HTTP referrers, with immediate `window.history.replaceState` scrubbing.
+  6. Cross-account conflict interception in browser requiring explicit user confirmation before switching authenticated accounts.
+  7. Public route whitelist in `src/middleware.ts` for `/auth/sso/redeem`.
+- **Automated Verification**: 130/130 tests passing in `scripts/test_edclipse_phase_2_1_sso.ts` across 12 gates; 62/62 Vitest tests passing; 0 TypeScript errors.
+- **Merge Commit on `main`**: `bb2110a30005ca8171f2ba98cf70ca98135be36d` (PR #22).
+- **Next Phase in Option A Sequence**: **Phase 2.3 Shared Contract Layer (`packages/contracts`)**.
 
 #### 2.2. Native Desktop Admin Management Consoles
 - **Scope & Goals**: Build full native desktop implementations of core platform management consoles, eliminating browser dependencies for day-to-day operations.

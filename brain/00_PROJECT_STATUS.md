@@ -2,7 +2,7 @@
 
 **Last Updated:** October 18, 2026  
 **Auditor:** Antigravity AI Engineering Pair  
-**Baseline Git Branch:** `main` (commit `72ae28a`)  
+**Baseline Git Branch:** `main` (commit `bb2110a`)  
 **Production Commit SHA:** `962cdc7` / `9749deb`  
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
@@ -29,7 +29,7 @@ This document establishes the authoritative status for every platform component 
 | **Desktop Native Rust Core (v1.2.3)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | 30 native commands in `lib.rs`; `cargo test` 4/4 pass; client runs locally on Windows. |
 | **Local Faster-Whisper Sidecar** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | RTX 5080 (16GB VRAM) CUDA verified; AMD Ryzen 9 9950X3D fallback; zero cloud fees. |
 | **Desktop Course Workspace** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Scoped switcher, per-user state, folder hierarchy, Bunny sync, in-view banners (PR #19). |
-| **Web Admin SSO Quick Bridge (Phase 2.1)** | ✅ | ✅ | ⚠️ (Branch: PR #22) | ❌ | ❌ | 130/130 tests pass across 12 gates; atomic DB claim, honest MFA assurance, cross-account handoff defense, middleware whitelist, zero DB migrations. |
+| **Web Admin SSO Quick Bridge (Phase 2.1)** | ✅ | ✅ | ✅ | ✅ | ❌ | Merged to `main` (PR #22, commit `bb2110a`). 130/130 tests pass across 12 gates; atomic conditional DB claim, honest MFA assurance, cross-account handoff confirmation, middleware public route whitelist, zero DB migrations. |
 | **Smart Course Importer** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Recursive directory scan, natural numeric sorting, DOS 8.3 matching, Bunny deduplication. |
 | **Subtitle Studio & Batch Queue** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Interactive cue editor, WebVTT/SRT generation, multi-file batch transcription queue. |
 | **Payments 5.0 Core & State Machine** | ✅ | ✅ | ✅ | ✅ | ✅ | Canonical order states, row locks (`SELECT FOR UPDATE`), multi-currency PKR/INR/USD. |
@@ -213,7 +213,29 @@ This document establishes the authoritative status for every platform component 
    - Post-Merge GitHub Actions CI on `main`: Run `39144938098` (Status: `completed`, Conclusion: `success`, 100% green).
    - Local `main` synchronized with `origin/main` via fast-forward update.
 
-## 11. Outstanding Desktop Release-Readiness Gates (Unexecuted / Gated Behind Explicit Founder Authorization)
+## 11. Phase 2.1 Web Admin SSO Quick Bridge & Administrative Navigation Status (COMPLETED & MERGED — PR #22)
+
+1. **Status**: COMPLETED, FULLY TESTED & HARDENED (130/130 TESTS PASSING ACROSS 12 GATES), DELIVERED & MERGED INTO MAIN.
+2. **Implementation Scope Delivered**:
+   - **Atomic Conditional DB Claim (`src/lib/desktop-auth.ts`)**: Enforced strict `updateMany` conditional claim (`usedAt: null`), fail-closed on DB errors (`DATABASE_ERROR`), zero in-memory fallback bypass on failed DB queries, added non-destructive precheck (`claimTicket: false`).
+   - **Honest MFA Assurance & Challenge (`src/app/api/auth/sso/route.ts`)**: Evaluates user MFA policy (`getUserMfaPolicy`); never fabricates MFA assertions; generates secure challenge token (`mfaToken`) for 2FA-enabled accounts; enforces session version matching (`claimedUser.sessionVersion === existingSession.sessionVersion`).
+   - **Cross-Account Session Defense (`src/app/auth/sso/redeem/page.tsx`)**: Intercepts active browser session mismatch; requires explicit confirmation modal before switching; provides inline TOTP code redemption against `POST /api/auth/login/mfa`; cleans ticket fragment via `window.history.replaceState`.
+   - **Middleware Public Route Access (`src/middleware.ts`)**: Whitelisted `/auth/sso/redeem` to allow unauthenticated ticket delivery without interception.
+   - **Native Desktop Admin Portal Bridge (`apps/edclipse-desktop/src/views/AdminPortalBridgeView.tsx`)**: Secure external browser launcher (`openUrl`) with ticket generation, fallback direct link, and role-based capability awareness.
+3. **Automated Verification**:
+   - **Comprehensive SSO Test Battery (`scripts/test_edclipse_phase_2_1_sso.ts`)**: 130/130 tests passing across 12 gates (100% green).
+   - **Desktop Vitest Suite**: 62/62 tests pass across 8 test files.
+   - **Semgrep SAST Security Scan**: 0 findings (210 rules).
+   - **CodeRabbit Automated Review**: 0 new uncommitted findings.
+   - **Root Next.js TypeScript (`tsc --noEmit`)**: 0 errors.
+   - **Desktop Production Build (`tsc && vite build`)**: Succeeded in 2.05s, 0 errors.
+4. **GitHub Delivery & Merge**:
+   - Branch: `feat/desktop-admin-unification-phase2-1` (commit `7a48c8a`).
+   - Pull Request: [PR #22](https://github.com/immgroot/Edclipse/pull/22) — **MERGED & CLOSED**.
+   - Merge Commit on `main`: `bb2110a30005ca8171f2ba98cf70ca98135be36d` (`bb2110a`).
+   - Local `main` synchronized with `origin/main`. Working tree clean.
+
+## 12. Outstanding Desktop Release-Readiness Gates (Unexecuted / Gated Behind Explicit Founder Authorization)
 
 The following verification gates represent outstanding real-world validation requirements that are deliberately kept pending and unexecuted without explicit founder sign-off:
 
@@ -230,13 +252,17 @@ The following verification gates represent outstanding real-world validation req
    - *Status*: PENDING HARDWARE BENCHMARK BATCH.
    - *Scope*: Execute continuous multi-hour batch transcription on RTX 5080 using the batch queue with diverse lecture audio formats; monitor VRAM fragmentation and thermal stability over 50+ consecutive jobs.
 
-## 12. Next Milestone — Phase 2 Administrative Unification (Phases 2.1–2.4) Readiness & Planning Audit
+## 13. Next Milestone — Phase 2.3 Shared Contract Layer (`packages/contracts`) Architecture Proposal
 
-1. **Objective**: Eliminate administrative fragmentation between the web portal and the Desktop Control Center, delivering full native parity for support ticketing, payments ledger, access control, and audit logging while maintaining interim SSO bridging.
-2. **Key Subphases**:
-   - **Phase 2.1**: Interim Web Admin Single-Sign-On (SSO) Quick Bridge (60s TTL, single-use, MFA-verified).
-   - **Phase 2.2**: Native Desktop Admin Management Consoles (`SupportDeskView`, `PaymentsLedgerView`, `AccessMatrixView`, `AuditLogsView`, `BankAccountsView`).
-   - **Phase 2.3**: Shared Contract Layer (`packages/contracts`) eliminating web/desktop type divergence.
-   - **Phase 2.4**: Real-Time Session Eviction Telemetry (`/api/desktop/events` SSE stream, <500ms device lock).
-3. **Safety Invariants**: No production deployment, no database schema mutations, no unsolicited toolkit installs.
+1. **Objective**: Eliminate administrative fragmentation and schema drift between the web portal and the Desktop Control Center by creating a canonical shared TypeScript contract layer (`@edclipse/contracts`), establishing the shared DTO foundation for Phase 2.2 (Native Support Desk Parity) and Phase 2.4 (Native Payments Parity).
+2. **Sequence (Option A)**:
+   - Phase 2.1 (Interim Web Admin SSO Quick Bridge) — **MERGED (PR #22)**.
+   - **Phase 2.3 (Shared Contract Layer `packages/contracts`)** — **NEXT (Proposal Prepared)**.
+   - Phase 2.2 (Native Support Desk Management Console) — **QUEUED**.
+   - Phase 2.4 (Native Payments & Bank Accounts Ledger Console) — **QUEUED**.
+3. **Safety Invariants**:
+   - Zero production deployment to VPS `169.58.74.10`.
+   - Zero production database mutations (pure TypeScript / DTO contract layer).
+   - Non-destructive re-export strategy ensuring existing `src/lib/types.ts` and `apps/edclipse-desktop/src/types/index.ts` remain 100% backwards-compatible.
+
 

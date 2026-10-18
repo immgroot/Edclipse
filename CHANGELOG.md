@@ -4,7 +4,7 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
-## [1.8.0-dev] — 2026-10-18
+## [1.8.0-dev] — 2026-10-18 (Merged to `main` — PR #22, Commit `bb2110a`)
 ### Phase 2.1: Interim Web Admin Single-Sign-On (SSO) Quick Bridge & Native Control Center Unification
 
 #### Added & Enhanced (Single-Sign-On Bridge & Unified Administration)
