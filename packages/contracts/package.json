@@ -1,0 +1,58 @@
+{
+  "name": "@edclipse/contracts",
+  "version": "1.0.0",
+  "description": "Edclipse canonical TypeScript contracts, DTOs, and schemas shared between web and desktop",
+  "private": true,
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./auth": {
+      "types": "./src/auth/index.ts",
+      "import": "./src/auth/index.ts",
+      "default": "./src/auth/index.ts"
+    },
+    "./rbac": {
+      "types": "./src/rbac/index.ts",
+      "import": "./src/rbac/index.ts",
+      "default": "./src/rbac/index.ts"
+    },
+    "./curriculum": {
+      "types": "./src/curriculum/index.ts",
+      "import": "./src/curriculum/index.ts",
+      "default": "./src/curriculum/index.ts"
+    },
+    "./video": {
+      "types": "./src/video/index.ts",
+      "import": "./src/video/index.ts",
+      "default": "./src/video/index.ts"
+    },
+    "./support": {
+      "types": "./src/support/index.ts",
+      "import": "./src/support/index.ts",
+      "default": "./src/support/index.ts"
+    },
+    "./payments": {
+      "types": "./src/payments/index.ts",
+      "import": "./src/payments/index.ts",
+      "default": "./src/payments/index.ts"
+    },
+    "./common": {
+      "types": "./src/common/index.ts",
+      "import": "./src/common/index.ts",
+      "default": "./src/common/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc --build",
+    "clean": "tsc --build --clean"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

@@ -1,85 +1,36 @@
-export type CanonicalStaffRole =
-  | "SUPPORT"
-  | "MODERATOR"
-  | "HEAD_MODERATOR"
-  | "ADMINISTRATOR"
-  | "HEAD_ADMINISTRATOR"
-  | "CO_FOUNDER"
-  | "FOUNDER";
+import type {
+  CanonicalStaffRole,
+  PlatformStaffRole,
+  UserRole,
+  AccountStatus,
+  MembershipType,
+  SessionUser,
+  TagData,
+} from "@edclipse/contracts";
 
-export type PlatformStaffRole =
-  | "SUPER_ADMIN"
-  | "PLATFORM_ADMIN"
-  | "BILLING_ADMIN"
-  | "SUPPORT_AGENT"
-  | CanonicalStaffRole;
+import {
+  isPlatformStaffRole,
+  isSuperAdmin,
+  isStaffBearingAccount,
+  STAFF_ROLE_SET,
+} from "@edclipse/contracts";
 
-export type UserRole = "STUDENT" | "ADMIN" | PlatformStaffRole;
-export type AccountStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "REJECTED";
-export type MembershipType = "NORMAL" | "UNLIMITED";
+export type {
+  CanonicalStaffRole,
+  PlatformStaffRole,
+  UserRole,
+  AccountStatus,
+  MembershipType,
+  SessionUser,
+  TagData,
+};
 
-const STAFF_ROLE_SET = new Set([
-  "ADMIN",
-  "SUPER_ADMIN",
-  "PLATFORM_ADMIN",
-  "BILLING_ADMIN",
-  "SUPPORT_AGENT",
-  "SUPPORT",
-  "MODERATOR",
-  "HEAD_MODERATOR",
-  "ADMINISTRATOR",
-  "HEAD_ADMINISTRATOR",
-  "CO_FOUNDER",
-  "FOUNDER",
-]);
-
-export function isPlatformStaffRole(role?: string | null): boolean {
-  if (!role) return false;
-  return STAFF_ROLE_SET.has(role);
-}
-
-export function isSuperAdmin(role?: string | null): boolean {
-  return role === "SUPER_ADMIN" || role === "FOUNDER";
-}
-
-/**
- * Authoritative predicate to determine if a User account holds staff-bearing authority.
- *
- * An ordinary student account with schema default staffStatus: "ACTIVE", null staffBranchId,
- * null staffRoleId, and null superAdminClaimedAt is NOT a staff-bearing account.
- *
- * An account is staff-bearing if:
- * 1. Has durable Founder / Super Admin claim (superAdminClaimedAt !== null)
- * 2. Has non-STUDENT platform role (e.g., FOUNDER, SUPPORT, ADMINISTRATOR, etc.)
- * 3. Is assigned to a staff role (staffRoleId !== null)
- * 4. Is assigned to a staff branch (staffBranchId !== null)
- */
-export function isStaffBearingAccount(user?: {
-  role?: string | null;
-  staffRoleId?: string | null;
-  staffBranchId?: string | null;
-  superAdminClaimedAt?: Date | string | null;
-} | null): boolean {
-  if (!user) return false;
-  if (user.superAdminClaimedAt != null) return true;
-  if (user.role && user.role !== "STUDENT") return true;
-  if (user.staffRoleId != null) return true;
-  if (user.staffBranchId != null) return true;
-  return false;
-}
-
-export interface SessionUser {
-  userId: string;
-  email?: string | null;
-  role: UserRole;
-  name?: string | null;
-  status?: AccountStatus;
-  sessionVersion?: number;
-  sessionId?: string | null;
-  sessionToken?: string | null;
-  mfaVerified?: boolean;
-  authTime?: number;
-}
+export {
+  isPlatformStaffRole,
+  isSuperAdmin,
+  isStaffBearingAccount,
+  STAFF_ROLE_SET,
+};
 
 export type VideoProvider = "bunny" | "direct" | "r2" | "youtube" | "vimeo" | "google-drive";
 
@@ -90,13 +41,6 @@ export interface LectureProgress {
   lastWatchedAt: string;
 }
 
-export interface TagData {
-  id: string;
-  name: string;
-  slug: string;
-  color?: string | null;
-  courseCount?: number;
-}
 
 export interface LectureItemData {
   id: string;

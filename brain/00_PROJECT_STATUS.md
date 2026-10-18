@@ -30,6 +30,7 @@ This document establishes the authoritative status for every platform component 
 | **Local Faster-Whisper Sidecar** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | RTX 5080 (16GB VRAM) CUDA verified; AMD Ryzen 9 9950X3D fallback; zero cloud fees. |
 | **Desktop Course Workspace** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Scoped switcher, per-user state, folder hierarchy, Bunny sync, in-view banners (PR #19). |
 | **Web Admin SSO Quick Bridge (Phase 2.1)** | ✅ | ✅ | ✅ | ✅ | ❌ | Merged to `main` (PR #22, commit `bb2110a`). 130/130 tests pass across 12 gates; atomic conditional DB claim, honest MFA assurance, cross-account handoff confirmation, middleware public route whitelist, zero DB migrations. |
+| **Shared Contract Layer (@edclipse/contracts)** | ✅ | ✅ | ⚠️ (Local Branch) | ❌ | ❌ | Implemented in packages/contracts; 16/16 contract battery passes; 0 errors in Next.js & Vite builds; CodeRabbit 0 findings; non-destructive re-exports. |
 | **Smart Course Importer** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Recursive directory scan, natural numeric sorting, DOS 8.3 matching, Bunny deduplication. |
 | **Subtitle Studio & Batch Queue** | ✅ | ✅ | ✅ | ⚠️ | ❌ (Client) | Interactive cue editor, WebVTT/SRT generation, multi-file batch transcription queue. |
 | **Payments 5.0 Core & State Machine** | ✅ | ✅ | ✅ | ✅ | ✅ | Canonical order states, row locks (`SELECT FOR UPDATE`), multi-currency PKR/INR/USD. |
@@ -252,17 +253,50 @@ The following verification gates represent outstanding real-world validation req
    - *Status*: PENDING HARDWARE BENCHMARK BATCH.
    - *Scope*: Execute continuous multi-hour batch transcription on RTX 5080 using the batch queue with diverse lecture audio formats; monitor VRAM fragmentation and thermal stability over 50+ consecutive jobs.
 
-## 13. Next Milestone — Phase 2.3 Shared Contract Layer (`packages/contracts`) Architecture Proposal
+## 13. Phase 2.3 Shared Contract Layer (`packages/contracts`) Implementation Status (COMPLETED LOCALLY)
 
-1. **Objective**: Eliminate administrative fragmentation and schema drift between the web portal and the Desktop Control Center by creating a canonical shared TypeScript contract layer (`@edclipse/contracts`), establishing the shared DTO foundation for Phase 2.2 (Native Support Desk Parity) and Phase 2.4 (Native Payments Parity).
+1. **Status**: COMPLETED LOCALLY, FULLY TESTED & VERIFIED, CODERABBIT CLEAN (0 FINDINGS), READY FOR FOUNDER REVIEW.
+2. **Implementation Scope Delivered**:
+   - **Canonical Package `@edclipse/contracts` (`packages/contracts`)**:
+     - Subpath exports: `./auth`, `./rbac`, `./curriculum`, `./video`, `./support`, `./payments`, `./common`.
+     - Standalone build system: `packages/contracts/tsconfig.json` compiling declarations and bundles to `dist/`.
+   - **Domain Coverage**:
+     - *Auth & Identity*: `SessionUser`, `DesktopSession`, `DesktopDeviceInfo`, `DesktopAuthState`, SSO & Loopback DTOs.
+     - *RBAC 4.0*: `CapabilityType`, `CapabilityDefinition`, `STAFF_ROLE_SET`, `isPlatformStaffRole`, `isSuperAdmin`, `isStaffBearingAccount`.
+     - *Curriculum & Workspace*: `CurriculumCourseItem`, `CurriculumSectionItem`, `CurriculumLectureItem`, `UnifiedAssetItem`, `WorkspaceFolderItem`, `WorkspaceItem`, Importer DTOs.
+     - *Video CDN & TUS*: `VideoProcessingStatus`, `DesktopVideoItem`, `DesktopVideoUploadTicket`, `ImporterQueueItem`, `ImporterQueueState`.
+     - *Support Desk (Phase 2.2 Foundation)*: `SupportCategory`, `SupportStatus`, `SupportPriority`, `SupportSlaStatus`, `SupportTicketSummaryDTO`.
+     - *Payments (Phase 2.4 Foundation)*: `PaymentMethod`, `PaymentProvider`, `OrderStatus`, `BankAccountRecordDTO`, `PaymentLedgerRecordDTO`, `SUPPORTED_BANK_CURRENCIES`.
+     - *Common API Envelopes*: `ApiResponse<T>`, `ApiErrorResponse`, `PaginatedResult<T>`.
+   - **Zero Lockfile Churn & Resolution**:
+     - Root Next.js resolves via `tsconfig.json` path mapping (`@edclipse/contracts/*`). `pnpm install --frozen-lockfile` untouched.
+     - Desktop Vite resolves via `apps/edclipse-desktop/tsconfig.json` and `vite.config.ts` alias. `npm ci` untouched.
+   - **Non-Destructive Re-export Migration**:
+     - `src/lib/types.ts`: Re-exports canonical auth, RBAC, and tag types from `@edclipse/contracts`.
+     - `apps/edclipse-desktop/src/types/index.ts`: Re-exports shared session, curriculum, video, workspace, and importer models from `@edclipse/contracts`, preserving local desktop UI types.
+3. **Automated Verification**:
+   - **Phase 2.3 Contract Suite (`scripts/test_edclipse_phase_2_3_contracts.ts`)**: 16/16 tests passing across all 7 gates (100% green).
+   - **Phase 2.1 SSO Battery (`scripts/test_edclipse_phase_2_1_sso.ts`)**: 130/130 assertions pass.
+   - **Phase 2E Stabilization (`scripts/test_edclipse_phase_2e_stabilization.ts`)**: 50/50 tests pass.
+   - **Phase 2D Upload Refresh (`scripts/test_edclipse_phase_2d_upload_refresh.ts`)**: 21/21 tests pass.
+   - **Phase 2B API Hardening (`scripts/test_edclipse_phase_2b_hardening.ts`)**: 29/29 tests pass.
+   - **Desktop Vitest Suite**: 62/62 tests pass across 8 test files.
+   - **Root Next.js TypeScript (`tsc --noEmit`)**: 0 errors.
+   - **Desktop Production Build (`tsc && vite build`)**: Succeeded in 1.98s, 0 errors.
+   - **Root Next.js Production Build (`next build`)**: 36/36 routes compiled, 0 errors.
+   - **Semgrep Security SAST Scan**: 0 findings (90 rules).
+   - **CodeRabbit Local CLI Review**: 0 findings across 16 reviewed files.
+4. **Git Branch**:
+   - Branch: `feat/desktop-admin-unification-phase2-3` (Local).
+
+## 14. Next Milestone — Phase 2.2 Native Desktop Admin Consoles (`SupportDeskView.tsx`)
+
+1. **Objective**: Build the full native Desktop Support Desk management console (`SupportDeskView.tsx`) using the canonical contracts in `@edclipse/contracts/support`, delivering ticket queue triaging, canned responses, status toggling, staff assignment, and SLA timers directly inside the Desktop Control Center.
 2. **Sequence (Option A)**:
    - Phase 2.1 (Interim Web Admin SSO Quick Bridge) — **MERGED (PR #22)**.
-   - **Phase 2.3 (Shared Contract Layer `packages/contracts`)** — **NEXT (Proposal Prepared)**.
-   - Phase 2.2 (Native Support Desk Management Console) — **QUEUED**.
+   - Phase 2.3 (Shared Contract Layer `@edclipse/contracts`) — **COMPLETED LOCALLY (Awaiting Review)**.
+   - **Phase 2.2 (Native Support Desk Management Console)** — **NEXT**.
    - Phase 2.4 (Native Payments & Bank Accounts Ledger Console) — **QUEUED**.
-3. **Safety Invariants**:
-   - Zero production deployment to VPS `169.58.74.10`.
-   - Zero production database mutations (pure TypeScript / DTO contract layer).
-   - Non-destructive re-export strategy ensuring existing `src/lib/types.ts` and `apps/edclipse-desktop/src/types/index.ts` remain 100% backwards-compatible.
+
 
 

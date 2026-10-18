@@ -17,8 +17,10 @@
     "noFallthroughCasesInSwitch": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["src/*"],
+      "@edclipse/contracts": ["../../packages/contracts/src/index.ts"],
+      "@edclipse/contracts/*": ["../../packages/contracts/src/*"]
     }
   },
-  "include": ["src"]
+  "include": ["src", "../../packages/contracts/src/**/*"]
 }
