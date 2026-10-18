@@ -4,7 +4,38 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
-## [1.3.2-dev] — 2026-10-17
+## [1.3.2-dev] — 2026-10-18
+### Phase 1J: Desktop Workspace Foreign Key Index Repair & CI Verification
+
+#### Fixed & Optimized
+- **Leading-Column B-Tree Foreign Key Index Coverage (`prisma/schema.prisma`, migration `20261018120000_desktop_workspace_foreign_key_indexes`)**:
+  - Resolved 3 unindexed foreign keys identified by the Edclipse 7.0 Phase 2 Database & Performance Optimization test suite (`scripts/test_edclipse_7_0_phase_2.ts` Gate 1 audit against `pg_constraint` and `pg_index`):
+    - Added `@@index([parentId])` to `model Folder` (providing leading-column B-tree index coverage for the self-referential hierarchy foreign key; previously only covered as column 1 in composite index `[workspaceId, parentId]`).
+    - Added `@@index([targetFolderId])` to `model WorkspaceUploadJob` (providing leading-column index for folder foreign key).
+    - Added `@@index([assetId])` to `model WorkspaceUploadJob` (providing leading-column index for asset foreign key).
+  - Created idempotent, 100% additive SQL migration `prisma/migrations/20261018120000_desktop_workspace_foreign_key_indexes/migration.sql` with `CREATE INDEX IF NOT EXISTS`.
+  - Zero table alterations, column type changes, data mutations, or locking regressions. Formatted and validated cleanly with Prisma v6.19.3.
+
+### Phase 1I: Private LMS Security Test Reconciliation & PR #17 Verification
+
+#### Fixed & Reconciled
+- **Private LMS Security Test Suite Reconciliation (`scripts/test_edclipse_7_0_phase_1.ts`)**:
+  - Reconciled historical Edclipse 7.0 Test Suite 3 assertions with the authoritative v1.2.1 Private LMS security model (`src/middleware.ts`, commit `8d75866`).
+  - Resolved outdated open storefront assumptions: verified that unauthenticated requests to `/`, `/courses`, `/courses/[slug]`, `/subscribe`, and `/faq` strictly redirect to `/login` (with destination preserved via `from=...`).
+  - Corrected unauthenticated API assertions: verified that private catalog, discovery, settings, and course reviews endpoints (`/api/faq`, `/api/settings`, `/api/membership-comparison`, `/api/courses/search`, `/api/courses`, `/api/membership/tiers`, `/api/courses/[slug]/reviews`) strictly return HTTP 401 Unauthorized.
+  - Reaffirmed and expanded public surface coverage: verified unauthenticated access permitted to legal, contact, and account recovery surfaces (`/terms`, `/privacy`, `/copyright`, `/contact`, `/admin/claim-owner`, `/auth/desktop-authorize`, `/auth/mfa/setup`, `/invite/*`, `/account-status`, `/pending-approval`, `/verify-email`, `/login`, `/register`, `/api/health`, `/api/contact`, `/api/admin/owner-claim/status`, `/api/desktop/capabilities`).
+  - Added active authenticated learner verification for `/`, `/courses`, and `/api/courses`.
+  - Expanded non-active learner restrictions (PENDING and SUSPENDED) and verified staff admin role routing to `/admin`.
+  - Zero modifications to production application code or middleware; `src/middleware.ts` remained completely untouched.
+
+### Phase 1F: GitHub CI Failure Repair & Workspace Dependency Synchronization
+
+#### Fixed
+- **GitHub Actions Clean-Install Dependency Resolution (`.github/workflows/payments-postgresql-integration.yml`)**:
+  - Resolved build failure where clean GitHub Actions runners failed during `pnpm exec tsc --noEmit` with `TS2307: Cannot find module '@tauri-apps/api/core' or its corresponding type declarations` in desktop service files.
+  - Root Cause: CI workflow executed `pnpm install --frozen-lockfile` at root without installing the workspace dependencies for `apps/edclipse-desktop` (which uses `package-lock.json`). When root `tsc --noEmit` traversed into `tests/test_d3_3_2_connection_fix_suite.ts` and followed imports into desktop services, module resolution failed because `apps/edclipse-desktop/node_modules` was absent on clean runners.
+  - Fix: Updated the CI `Install dependencies` step to run `npm --prefix apps/edclipse-desktop ci` alongside `pnpm install --frozen-lockfile`, guaranteeing exact, immutable installation of desktop dependencies from `package-lock.json` on clean runners without modifying application code or suppressing TypeScript checks.
+
 ### Phase 1A: Safe Stabilization & Development Foundation
 
 #### Added & Improved

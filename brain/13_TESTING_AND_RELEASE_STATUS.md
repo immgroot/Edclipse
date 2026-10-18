@@ -24,6 +24,8 @@ The repository features comprehensive regression and security test suites:
 | `src-tauri/src/lib.rs` (Native Unit Tests) | Desktop Core | Rust Native | 4 | **4 / 4 (100%)** | `cargo test --manifest-path apps/edclipse-desktop/src-tauri/Cargo.toml` |
 | Desktop Vitest Suite (`src/test/*`) | Desktop Frontend (Auth, Session, HTTP, Importer, Navigation, Loading) | Vitest + RTL | 35 | **35 / 35 (100%)** | `npm test` (in `apps/edclipse-desktop`) |
 | Desktop Frontend Build (`tsc && vite build`)| Desktop UI & Code Splitting | TypeScript & Vite | 1992 modules | **0 Errors, 0 Warnings (100%)**| `npm run build` (in `apps/edclipse-desktop` — 126 kB entry) |
+| [`test_edclipse_7_0_phase_1.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/scripts/test_edclipse_7_0_phase_1.ts) | Phase 1 Security & Concurrency | Integration / Middleware / Crypto | 106 | **Reconciled with v1.2.1 Private LMS** | `pnpm exec tsx scripts/test_edclipse_7_0_phase_1.ts` |
+| [`test_edclipse_7_0_phase_2.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/scripts/test_edclipse_7_0_phase_2.ts) | Phase 2 DB & Performance | PostgreSQL Invariants & Indexes | 127 | **100% Leading-Column B-Tree FK Coverage** | `pnpm exec tsx scripts/test_edclipse_7_0_phase_2.ts` |
 
 ---
 
@@ -32,6 +34,7 @@ The repository features comprehensive regression and security test suites:
 The GitHub CI pipeline is defined in [`.github/workflows/payments-postgresql-integration.yml`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/.github/workflows/payments-postgresql-integration.yml).
 - **Trigger**: Push to `main`, `feat/payments-*`, `feat/edclipse-*`, and PRs to `main`.
 - **Environment**: Ubuntu Latest with PostgreSQL 16-alpine container service.
+- **Dependency Installation**: Runs `pnpm install --frozen-lockfile` (root) and `npm --prefix apps/edclipse-desktop ci` (desktop app, populated from `package-lock.json`).
 - **Automated Steps Executed in CI**:
   1. TypeScript static type checking (`pnpm exec tsc --noEmit`).
   2. JavaScript syntax check (`node --check prisma/seed.js`).
@@ -48,7 +51,11 @@ The GitHub CI pipeline is defined in [`.github/workflows/payments-postgresql-int
   13. Next.js standalone production build (`pnpm run build`).
   14. Secret isolation & zero leakage verification.
 
-**CI Gap Identified:** The desktop application build (`apps/edclipse-desktop`) and newer MFA regression suites (`tests/test_auth_mfa_*.ts`) are not yet integrated into the GitHub Actions matrix.
+**Phase 1F Resolution:** Resolved the `@tauri-apps/api/core` TS2307 type resolution error on clean runners by ensuring desktop workspace dependencies are installed via `npm --prefix apps/edclipse-desktop ci` during CI dependency installation.
+
+**Phase 1I Reconciliation:** Reconciled historical Edclipse 7.0 Phase 1 test suite assertions in `scripts/test_edclipse_7_0_phase_1.ts` to reflect the active, deployed v1.2.1 Private LMS security contract (`src/middleware.ts`, commit `8d75866`), ensuring CI asserts 307 redirects to login for unauthenticated page visits, HTTP 401 for unauthenticated catalog/discovery API requests, and permits legitimate public and authenticated student/staff access.
+
+**Phase 1J Resolution:** Resolved 3 unindexed foreign keys identified by Step 15 Gate 1 of the Phase 2 test suite (`Folder.parentId`, `WorkspaceUploadJob.targetFolderId`, and `WorkspaceUploadJob.assetId`). Added standalone leading-column B-tree index declarations in `prisma/schema.prisma` and created idempotent additive SQL migration `prisma/migrations/20261018120000_desktop_workspace_foreign_key_indexes/migration.sql`.
 
 ---
 
