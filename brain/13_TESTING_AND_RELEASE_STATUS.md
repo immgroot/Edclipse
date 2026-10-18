@@ -25,6 +25,7 @@ The repository features comprehensive regression and security test suites:
 | Desktop Vitest Suite (`src/test/*`) | Desktop Frontend (Auth, Session, HTTP, Importer, Navigation, Loading) | Vitest + RTL | 35 | **35 / 35 (100%)** | `npm test` (in `apps/edclipse-desktop`) |
 | Desktop Frontend Build (`tsc && vite build`)| Desktop UI & Code Splitting | TypeScript & Vite | 1992 modules | **0 Errors, 0 Warnings (100%)**| `npm run build` (in `apps/edclipse-desktop` — 126 kB entry) |
 | [`test_edclipse_7_0_phase_1.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/scripts/test_edclipse_7_0_phase_1.ts) | Phase 1 Security & Concurrency | Integration / Middleware / Crypto | 106 | **Reconciled with v1.2.1 Private LMS** | `pnpm exec tsx scripts/test_edclipse_7_0_phase_1.ts` |
+| [`test_edclipse_7_0_phase_2.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/scripts/test_edclipse_7_0_phase_2.ts) | Phase 2 DB & Performance | PostgreSQL Invariants & Indexes | 127 | **100% Leading-Column B-Tree FK Coverage** | `pnpm exec tsx scripts/test_edclipse_7_0_phase_2.ts` |
 
 ---
 
@@ -53,6 +54,8 @@ The GitHub CI pipeline is defined in [`.github/workflows/payments-postgresql-int
 **Phase 1F Resolution:** Resolved the `@tauri-apps/api/core` TS2307 type resolution error on clean runners by ensuring desktop workspace dependencies are installed via `npm --prefix apps/edclipse-desktop ci` during CI dependency installation.
 
 **Phase 1I Reconciliation:** Reconciled historical Edclipse 7.0 Phase 1 test suite assertions in `scripts/test_edclipse_7_0_phase_1.ts` to reflect the active, deployed v1.2.1 Private LMS security contract (`src/middleware.ts`, commit `8d75866`), ensuring CI asserts 307 redirects to login for unauthenticated page visits, HTTP 401 for unauthenticated catalog/discovery API requests, and permits legitimate public and authenticated student/staff access.
+
+**Phase 1J Resolution:** Resolved 3 unindexed foreign keys identified by Step 15 Gate 1 of the Phase 2 test suite (`Folder.parentId`, `WorkspaceUploadJob.targetFolderId`, and `WorkspaceUploadJob.assetId`). Added standalone leading-column B-tree index declarations in `prisma/schema.prisma` and created idempotent additive SQL migration `prisma/migrations/20261018120000_desktop_workspace_foreign_key_indexes/migration.sql`.
 
 ---
 

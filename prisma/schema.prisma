@@ -8,112 +8,112 @@ datasource db {
 }
 
 model User {
-  id                     String       @id @default(cuid())
-  email                  String?      @unique
-  passwordHash           String?
-  role                   String       @default("STUDENT") // "STUDENT" or "ADMIN"
-  name                   String?
-  status                 String       @default("PENDING") // "PENDING", "ACTIVE", "SUSPENDED", "REJECTED"
-  sessionVersion         Int          @default(1)
-  mustChangePassword     Boolean      @default(false)
-  lastLoginAt            DateTime?
+  id                 String    @id @default(cuid())
+  email              String?   @unique
+  passwordHash       String?
+  role               String    @default("STUDENT") // "STUDENT" or "ADMIN"
+  name               String?
+  status             String    @default("PENDING") // "PENDING", "ACTIVE", "SUSPENDED", "REJECTED"
+  sessionVersion     Int       @default(1)
+  mustChangePassword Boolean   @default(false)
+  lastLoginAt        DateTime?
 
   // Verification & Account Lifecycle
-  emailVerifiedAt        DateTime?
-  rejectionReason        String?
-  rejectedAt             DateTime?
-  rejectedByAdminId      String?
-  suspensionReason       String?
-  suspendedAt            DateTime?
-  suspendedByAdminId     String?
+  emailVerifiedAt    DateTime?
+  rejectionReason    String?
+  rejectedAt         DateTime?
+  rejectedByAdminId  String?
+  suspensionReason   String?
+  suspendedAt        DateTime?
+  suspendedByAdminId String?
 
   // Administrator & Staff MFA (Stage 3A Multi-Factor Authentication)
-  mfaEnabled                 Boolean      @default(false)
-  mfaSecret                  String?
-  mfaPendingSecret           String?
-  mfaType                    String?
-  mfaPreferredMethod         String?      // "TOTP" | "EMAIL"
-  mfaSecretEncrypted         String?      // AES-256-GCM encrypted Base32 TOTP secret (enc:v1:<iv>:<tag>:<ciphertext>)
-  mfaPendingSecretEncrypted  String?      // AES-256-GCM encrypted pending secret during enrollment
-  totpLastUsedCounter        BigInt?      // Monotonic 30s counter step of last verified TOTP code (replay defense)
-  mfaEmailEnabled            Boolean      @default(false)
-  mfaTotpEnabled             Boolean      @default(false)
-  mfaRecoveryCodes           String?      // JSON array of bcrypt-hashed single-use recovery codes
+  mfaEnabled                  Boolean   @default(false)
+  mfaSecret                   String?
+  mfaPendingSecret            String?
+  mfaType                     String?
+  mfaPreferredMethod          String? // "TOTP" | "EMAIL"
+  mfaSecretEncrypted          String? // AES-256-GCM encrypted Base32 TOTP secret (enc:v1:<iv>:<tag>:<ciphertext>)
+  mfaPendingSecretEncrypted   String? // AES-256-GCM encrypted pending secret during enrollment
+  totpLastUsedCounter         BigInt? // Monotonic 30s counter step of last verified TOTP code (replay defense)
+  mfaEmailEnabled             Boolean   @default(false)
+  mfaTotpEnabled              Boolean   @default(false)
+  mfaRecoveryCodes            String? // JSON array of bcrypt-hashed single-use recovery codes
   mfaRecoveryCodesGeneratedAt DateTime?
-  mfaEnforcementDeadline     DateTime?    // 14-day staff grace period enforcement deadline
-  superAdminClaimedAt        DateTime?
-  ownerClaimTokenHash        String?      @unique
-  ownerClaimPendingEmail     String?
-  ownerClaimExpiresAt        DateTime?
+  mfaEnforcementDeadline      DateTime? // 14-day staff grace period enforcement deadline
+  superAdminClaimedAt         DateTime?
+  ownerClaimTokenHash         String?   @unique
+  ownerClaimPendingEmail      String?
+  ownerClaimExpiresAt         DateTime?
 
   // Membership configuration
-  membershipType         String       @default("NONE") // "NONE", "NORMAL", "UNLIMITED"
-  membershipStartedAt    DateTime?
-  membershipExpiresAt    DateTime?
+  membershipType      String    @default("NONE") // "NONE", "NORMAL", "UNLIMITED"
+  membershipStartedAt DateTime?
+  membershipExpiresAt DateTime?
 
   // Free course allowance
-  freeCourseAllowance    Int          @default(0)
-  isUnlimitedFreeCourses Boolean      @default(false)
+  freeCourseAllowance    Int     @default(0)
+  isUnlimitedFreeCourses Boolean @default(false)
 
   // Free trial configuration & state
-  trialUsed              Boolean      @default(false)
-  trialCourseId          String?
-  trialStartedAt         DateTime?
-  trialExpiresAt         DateTime?
-  trialStatus            String       @default("ELIGIBLE") // "ELIGIBLE", "ACTIVE", "USED", "EXPIRED", "ADMIN_BLOCKED", "REVIEW_REQUIRED"
-  trialCourseLimitOverride Int?
-  trialDurationDaysOverride Int?
+  trialUsed                  Boolean   @default(false)
+  trialCourseId              String?
+  trialStartedAt             DateTime?
+  trialExpiresAt             DateTime?
+  trialStatus                String    @default("ELIGIBLE") // "ELIGIBLE", "ACTIVE", "USED", "EXPIRED", "ADMIN_BLOCKED", "REVIEW_REQUIRED"
+  trialCourseLimitOverride   Int?
+  trialDurationDaysOverride  Int?
   trialDurationValueOverride Int?
-  trialDurationUnitOverride  String?      // "HOURS" | "DAYS"
+  trialDurationUnitOverride  String? // "HOURS" | "DAYS"
   trialDurationValueSnapshot Int?
-  trialDurationUnitSnapshot  String?      // "HOURS" | "DAYS"
+  trialDurationUnitSnapshot  String? // "HOURS" | "DAYS"
   trialCourseLimitSnapshot   Int?
-  trialAbuseScore        Int          @default(0)
-  trialAbuseFlags        String?      // JSON array of detected abuse signals
+  trialAbuseScore            Int       @default(0)
+  trialAbuseFlags            String? // JSON array of detected abuse signals
 
   // Referral & Loyalty
-  referralCode           String?      @unique
-  referredByCode         String?
-  loyaltyPoints          Int          @default(0)
+  referralCode   String? @unique
+  referredByCode String?
+  loyaltyPoints  Int     @default(0)
 
   // Regional Pricing & Location
-  pricingRegion          String       @default("GLOBAL") // "PK" | "IN" | "GLOBAL"
+  pricingRegion               String  @default("GLOBAL") // "PK" | "IN" | "GLOBAL"
   detectedRegistrationCountry String?
 
-  createdAt              DateTime     @default(now())
-  updatedAt              DateTime     @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  progress               Progress[]
-  notes                  Note[]
-  bookmarks              Bookmark[]
-  enrollments            Enrollment[]
-  payments               Payment[]
-  orders                 Order[]
-  auditLogs              AuditLog[]
-  verificationTokens     EmailVerificationToken[]
-  accountActions         AccountAction[]
-  subscriptionPeriods    SubscriptionPeriod[]
-  loyaltyTransactions    LoyaltyTransaction[]
-  notifications          Notification[]
+  progress            Progress[]
+  notes               Note[]
+  bookmarks           Bookmark[]
+  enrollments         Enrollment[]
+  payments            Payment[]
+  orders              Order[]
+  auditLogs           AuditLog[]
+  verificationTokens  EmailVerificationToken[]
+  accountActions      AccountAction[]
+  subscriptionPeriods SubscriptionPeriod[]
+  loyaltyTransactions LoyaltyTransaction[]
+  notifications       Notification[]
   // Student Wallet
-  walletBalanceMinor     Int          @default(0)
-  walletCurrency         String       @default("USD") // "USD" | "PKR" | "INR"
-  walletTransactions     WalletTransaction[]
+  walletBalanceMinor  Int                      @default(0)
+  walletCurrency      String                   @default("USD") // "USD" | "PKR" | "INR"
+  walletTransactions  WalletTransaction[]
 
   // Multi-device session control
-  devicePolicy           String       @default("SINGLE_DEVICE") // "SINGLE_DEVICE" or "TWO_DEVICES"
-  sessions               UserSession[]
+  devicePolicy String        @default("SINGLE_DEVICE") // "SINGLE_DEVICE" or "TWO_DEVICES"
+  sessions     UserSession[]
 
-  referralsSent          Referral[]   @relation("ReferralsSent")
-  referralReceived       Referral?    @relation("ReferralReceived")
+  referralsSent          Referral[]                @relation("ReferralsSent")
+  referralReceived       Referral?                 @relation("ReferralReceived")
   rewardRedemptions      RewardRedemption[]
   staffOverrides         StaffPermissionOverride[]
   supportConversations   SupportConversation[]
-  assignedSupportTickets SupportConversation[]      @relation("StaffAssignedTickets")
+  assignedSupportTickets SupportConversation[]     @relation("StaffAssignedTickets")
   supportMessages        SupportMessage[]
-  supportAttachments    SupportAttachment[]
+  supportAttachments     SupportAttachment[]
   featureOverrides       FeatureOverride[]
-  createdInvitations     PlatformInvitation[]       @relation("StaffInviter")
+  createdInvitations     PlatformInvitation[]      @relation("StaffInviter")
   trustedDevices         TrustedDevice[]
   desktopAuthCodes       DesktopAuthCode[]
   desktopDevices         DesktopDevice[]
@@ -125,28 +125,28 @@ model User {
   walletEras             WalletEra[]
 
   // Staff Operations 2.0 Hierarchy & RBAC
-  staffBranchId          String?
-  staffBranch            StaffBranch?               @relation("BranchMembers", fields: [staffBranchId], references: [id], onDelete: SetNull)
-  staffRoleId            String?
-  staffRole              StaffRole?                 @relation("RoleMembers", fields: [staffRoleId], references: [id], onDelete: SetNull)
-  staffStatus            String                     @default("ACTIVE") // "ACTIVE", "SUSPENDED", "REMOVED"
-  staffRemovalReason     String?
-  staffSuspensionReason  String?
-  staffTeamMemberships   StaffTeamMembership[]
-  temporaryPermissions   TemporaryPermissionGrant[] @relation("TargetStaffGrants")
+  staffBranchId               String?
+  staffBranch                 StaffBranch?               @relation("BranchMembers", fields: [staffBranchId], references: [id], onDelete: SetNull)
+  staffRoleId                 String?
+  staffRole                   StaffRole?                 @relation("RoleMembers", fields: [staffRoleId], references: [id], onDelete: SetNull)
+  staffStatus                 String                     @default("ACTIVE") // "ACTIVE", "SUSPENDED", "REMOVED"
+  staffRemovalReason          String?
+  staffSuspensionReason       String?
+  staffTeamMemberships        StaffTeamMembership[]
+  temporaryPermissions        TemporaryPermissionGrant[] @relation("TargetStaffGrants")
   grantedTemporaryPermissions TemporaryPermissionGrant[] @relation("GrantorUser")
   revokedTemporaryPermissions TemporaryPermissionGrant[] @relation("RevokerUser")
-  permissionRequests     PermissionRequest[]        @relation("StaffPermissionRequests")
-  reviewedPermissionRequests PermissionRequest[]    @relation("ReviewerUser")
-  delegationsSent        StaffDelegation[]          @relation("DelegatorUser")
-  delegationsReceived    StaffDelegation[]          @relation("DelegateUser")
-  sensitiveActionsRequested SensitiveActionApproval[] @relation("ApprovalRequester")
-  sensitiveActionsApproved SensitiveActionApproval[] @relation("ApprovalReviewer")
-  breakGlassSessions     BreakGlassSession[]
-  availability           StaffAvailability?
-  savedSupportViews      SavedSupportView[]
-  ledTeams               StaffTeam[]                @relation("TeamLead")
-  isBreakGlassEligible   Boolean                    @default(false)
+  permissionRequests          PermissionRequest[]        @relation("StaffPermissionRequests")
+  reviewedPermissionRequests  PermissionRequest[]        @relation("ReviewerUser")
+  delegationsSent             StaffDelegation[]          @relation("DelegatorUser")
+  delegationsReceived         StaffDelegation[]          @relation("DelegateUser")
+  sensitiveActionsRequested   SensitiveActionApproval[]  @relation("ApprovalRequester")
+  sensitiveActionsApproved    SensitiveActionApproval[]  @relation("ApprovalReviewer")
+  breakGlassSessions          BreakGlassSession[]
+  availability                StaffAvailability?
+  savedSupportViews           SavedSupportView[]
+  ledTeams                    StaffTeam[]                @relation("TeamLead")
+  isBreakGlassEligible        Boolean                    @default(false)
 
   @@index([staffBranchId])
   @@index([staffRoleId])
@@ -155,29 +155,29 @@ model User {
 }
 
 model Course {
-  id                 String       @id @default(cuid())
+  id                 String          @id @default(cuid())
   title              String
-  slug               String       @unique
+  slug               String          @unique
   description        String?
   thumbnailUrl       String?
-  category           String?      // Legacy string mirror; synchronized with categoryRel
+  category           String? // Legacy string mirror; synchronized with categoryRel
   categoryId         String?
   categoryRel        CourseCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  tags               String?      // e.g. "Security, Linux, Networking"
-  status             String       @default("PUBLISHED") // "DRAFT", "PUBLISHED", "ARCHIVED"
-  sortOrder          Int          @default(0)
-  priceMinor         Int          @default(0) // In minor currency units (cents), e.g. 500 = $5.00, 0 = Free
-  currency           String       @default("USD")
-  pricePKRMinor      Int?         // Regional price override for Pakistan (in PKR Paisa)
-  priceINRMinor      Int?         // Regional price override for India (in INR Paise)
-  salePriceMinor     Int?         // Promotional sale price in USD cents
-  salePricePKRMinor  Int?         // Promotional sale price in PKR Paisa
-  salePriceINRMinor  Int?         // Promotional sale price in INR Paise
-  saleStartsAt       DateTime?    // Promotional sale window start
-  saleEndsAt         DateTime?    // Promotional sale window end
-  accessDurationDays Int          @default(90) // Default paid access duration (3 months = 90 days)
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
+  tags               String? // e.g. "Security, Linux, Networking"
+  status             String          @default("PUBLISHED") // "DRAFT", "PUBLISHED", "ARCHIVED"
+  sortOrder          Int             @default(0)
+  priceMinor         Int             @default(0) // In minor currency units (cents), e.g. 500 = $5.00, 0 = Free
+  currency           String          @default("USD")
+  pricePKRMinor      Int? // Regional price override for Pakistan (in PKR Paisa)
+  priceINRMinor      Int? // Regional price override for India (in INR Paise)
+  salePriceMinor     Int? // Promotional sale price in USD cents
+  salePricePKRMinor  Int? // Promotional sale price in PKR Paisa
+  salePriceINRMinor  Int? // Promotional sale price in INR Paise
+  saleStartsAt       DateTime? // Promotional sale window start
+  saleEndsAt         DateTime? // Promotional sale window end
+  accessDurationDays Int             @default(90) // Default paid access duration (3 months = 90 days)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
 
   sections           Section[]
   notes              Note[]
@@ -201,44 +201,44 @@ model Course {
 }
 
 model Section {
-  id          String    @id @default(cuid())
+  id          String   @id @default(cuid())
   courseId    String
-  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   title       String
   description String?
-  sortOrder   Int       @default(0)
-  status      String    @default("PUBLISHED") // "DRAFT", "PUBLISHED"
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  sortOrder   Int      @default(0)
+  status      String   @default("PUBLISHED") // "DRAFT", "PUBLISHED"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  lectures    Lecture[]
+  lectures Lecture[]
 
   @@index([courseId, status, sortOrder])
 }
 
 model Lecture {
-  id            String       @id @default(cuid())
-  sectionId     String
-  section       Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  title         String
-  description   String?
-  videoProvider String       @default("bunny") // "bunny", "direct", "r2", "youtube", "vimeo"
-  videoUrl      String
-  videoMetadata String?
-  bunnyVideoId  String?
+  id             String   @id @default(cuid())
+  sectionId      String
+  section        Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  videoProvider  String   @default("bunny") // "bunny", "direct", "r2", "youtube", "vimeo"
+  videoUrl       String
+  videoMetadata  String?
+  bunnyVideoId   String?
   bunnyLibraryId String?
-  googleDriveId String?      // Deprecated legacy field; pending production cleanup approval
-  duration      Int          @default(0) // In seconds
-  thumbnailUrl  String?
-  sortOrder     Int          @default(0)
-  status        String       @default("PUBLISHED") // "DRAFT", "PUBLISHED"
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  googleDriveId  String? // Deprecated legacy field; pending production cleanup approval
+  duration       Int      @default(0) // In seconds
+  thumbnailUrl   String?
+  sortOrder      Int      @default(0)
+  status         String   @default("PUBLISHED") // "DRAFT", "PUBLISHED"
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  progress      Progress[]
-  notes         Note[]
-  bookmarks     Bookmark[]
-  attachments   Attachment[]
+  progress            Progress[]
+  notes               Note[]
+  bookmarks           Bookmark[]
+  attachments         Attachment[]
   lectureAssociations LectureAssociation[]
 
   @@index([sectionId, status, sortOrder])
@@ -270,7 +270,7 @@ model Note {
   courseId  String
   course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   content   String
-  timestamp Float?   // In seconds (optional video timestamp)
+  timestamp Float? // In seconds (optional video timestamp)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -301,7 +301,7 @@ model Attachment {
   lecture   Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
   title     String
   fileUrl   String
-  fileType  String   // "pdf", "zip", "code", "image", "doc", "link"
+  fileType  String // "pdf", "zip", "code", "image", "doc", "link"
   fileSize  String?
   createdAt DateTime @default(now())
 
@@ -309,32 +309,32 @@ model Attachment {
 }
 
 model SiteSetting {
-  id                        String   @id @default("default")
-  siteName                  String   @default("Edclipse")
-  siteDescription           String   @default("Premium learning. Within reach.")
-  tagline                   String   @default("Premium learning. Within reach.")
-  defaultPlaybackSpeed      Float    @default(1.0)
-  autoplayNext              Boolean  @default(true)
-  videoWatermarkEnabled     Boolean  @default(true)
-  discordSupportUrl         String?  @default("https://discord.gg/edclipse")
-  discordInviteUrl          String?  @default("https://discord.gg/edclipse")
-  discordButtonLabel        String   @default("Join Discord")
-  discordEnabled            Boolean  @default(true)
-  supportEnabled            Boolean  @default(true)
-  supportDisplayName        String   @default("Edclipse Support")
-  supportEmail              String?  @default("support@edclipse.com")
-  supportOfflineMessage     String?  @default("Our support team will reply when available.")
-  footerEnabled             Boolean  @default(true)
-  copyrightText             String?  @default("© 2026 Edclipse. All rights reserved.")
-  contactEmail              String?  @default("support@edclipse.com")
+  id                        String    @id @default("default")
+  siteName                  String    @default("Edclipse")
+  siteDescription           String    @default("Premium learning. Within reach.")
+  tagline                   String    @default("Premium learning. Within reach.")
+  defaultPlaybackSpeed      Float     @default(1.0)
+  autoplayNext              Boolean   @default(true)
+  videoWatermarkEnabled     Boolean   @default(true)
+  discordSupportUrl         String?   @default("https://discord.gg/edclipse")
+  discordInviteUrl          String?   @default("https://discord.gg/edclipse")
+  discordButtonLabel        String    @default("Join Discord")
+  discordEnabled            Boolean   @default(true)
+  supportEnabled            Boolean   @default(true)
+  supportDisplayName        String    @default("Edclipse Support")
+  supportEmail              String?   @default("support@edclipse.com")
+  supportOfflineMessage     String?   @default("Our support team will reply when available.")
+  footerEnabled             Boolean   @default(true)
+  copyrightText             String?   @default("© 2026 Edclipse. All rights reserved.")
+  contactEmail              String?   @default("support@edclipse.com")
   contactMessage            String?
   paymentInstructions       String?
   paymentTicketInstructions String?
   // Free Trial configuration
-  trialEnabled              Boolean  @default(true)
-  trialDurationValue        Int      @default(3)
-  trialDurationUnit         String   @default("DAYS") // "HOURS" | "DAYS"
-  trialDurationDays         Int      @default(3)      // Legacy backwards-compatible mirror
+  trialEnabled              Boolean   @default(true)
+  trialDurationValue        Int       @default(3)
+  trialDurationUnit         String    @default("DAYS") // "HOURS" | "DAYS"
+  trialDurationDays         Int       @default(3) // Legacy backwards-compatible mirror
   // Bank Transfer Configuration
   bankTransferEnabled       Boolean   @default(false)
   bankName                  String?
@@ -343,16 +343,16 @@ model SiteSetting {
   bankIban                  String?
   bankSwiftCode             String?
   bankRaastId               String?
-  bankCurrency              String?   // Explicit currency for legacy fallback ("USD" | "PKR" | "INR"); null = unverified
+  bankCurrency              String? // Explicit currency for legacy fallback ("USD" | "PKR" | "INR"); null = unverified
   bankCurrencyVerified      Boolean   @default(false) // Must be explicitly true for legacy fallback in currency-specific checkout
   // Payments 5.2: Pricing Mode & Admin-Configured FX Rate Conversion (MANUAL is strict default; NOT a live market-rate feed)
   pricingMode               String    @default("MANUAL") // "MANUAL" | "AUTO_FX" (Admin-Configured FX Rate Conversion)
   fxBaseCurrency            String    @default("USD")
   fxRatePKR                 Float?
   fxRateINR                 Float?
-  fxRatePKRMicros           Int?      // Fixed-point integer micro-units (1 USD = fxRatePKRMicros / 1,000,000 PKR)
-  fxRateINRMicros           Int?      // Fixed-point integer micro-units (1 USD = fxRateINRMicros / 1,000,000 INR)
-  fxProvider                String?   // Provenance identifier (e.g. "ADMIN_CONFIGURED_RATE")
+  fxRatePKRMicros           Int? // Fixed-point integer micro-units (1 USD = fxRatePKRMicros / 1,000,000 PKR)
+  fxRateINRMicros           Int? // Fixed-point integer micro-units (1 USD = fxRateINRMicros / 1,000,000 INR)
+  fxProvider                String? // Provenance identifier (e.g. "ADMIN_CONFIGURED_RATE")
   fxRatesUpdatedAt          DateTime?
   fxMaxAgeMinutes           Int       @default(1440)
   fxRoundingMode            String    @default("NEAREST_UNIT") // "WHOLE_MAJOR" | "NEAREST_UNIT" | "EXACT_MINOR"
@@ -366,15 +366,15 @@ model SiteSetting {
 }
 
 model FxRateHistory {
-  id             String    @id @default(cuid())
-  baseCurrency   String    @default("USD")
-  targetCurrency String    // "PKR" | "INR"
+  id             String   @id @default(cuid())
+  baseCurrency   String   @default("USD")
+  targetCurrency String // "PKR" | "INR"
   rate           Float
   rateMicros     Int
-  source         String    // "ADMIN_MANUAL", "OPEN_EXCHANGE_RATES", "MANUAL_OVERRIDE", etc.
+  source         String // "ADMIN_MANUAL", "OPEN_EXCHANGE_RATES", "MANUAL_OVERRIDE", etc.
   adminId        String?
   reason         String?
-  createdAt      DateTime  @default(now())
+  createdAt      DateTime @default(now())
 
   @@index([targetCurrency])
   @@index([createdAt])
@@ -388,7 +388,7 @@ model Enrollment {
   course               Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
   enrollmentType       String              @default("FREE_ALLOWANCE") // "FREE_ALLOWANCE", "PAID", "ADMIN_COMPLIMENTARY", "ADMIN_FREE", "ADMIN_PAID", "MANUAL", "FREE_COURSE"
   grantedAt            DateTime            @default(now())
-  expiresAt            DateTime?           // null if unlimited
+  expiresAt            DateTime? // null if unlimited
   isUnlimited          Boolean             @default(false)
   status               String              @default("ACTIVE") // "ACTIVE", "REVOKED", "EXPIRED"
   consumesFreeSlot     Boolean             @default(true)
@@ -413,29 +413,29 @@ model Enrollment {
 }
 
 model Payment {
-  id                    String               @id @default(cuid())
+  id                    String          @id @default(cuid())
   userId                String?
-  user                  User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user                  User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   courseId              String?
-  course                Course?              @relation(fields: [courseId], references: [id], onDelete: SetNull)
-  orderNumber           String?              @unique
+  course                Course?         @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  orderNumber           String?         @unique
   offerId               String?
-  offer                 Offer?               @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  offer                 Offer?          @relation(fields: [offerId], references: [id], onDelete: SetNull)
   tierId                String?
-  tier                  MembershipTier?      @relation(fields: [tierId], references: [id], onDelete: SetNull)
+  tier                  MembershipTier? @relation(fields: [tierId], references: [id], onDelete: SetNull)
   offerNameSnapshot     String?
   regularPriceSnapshot  Int?
   purchasePriceSnapshot Int?
   durationDaysSnapshot  Int?
   allowanceSnapshot     Int?
   loyaltyBonusSnapshot  Int?
-  amountMinor           Int                  // in minor units (e.g. cents)
-  currency              String               @default("USD")
-  pricingRegion         String?              // "PK" | "IN" | "GLOBAL"
-  regionalRuleSnapshot  String?              // Snapshot description or JSON of applied regional rule
-  purpose               String               @default("COURSE_PURCHASE") // "WALLET_CREDIT", "COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "MANUAL"
-  status                String               @default("MANUALLY_VERIFIED") // "PENDING", "PAID", "FAILED", "REFUNDED", "MANUALLY_VERIFIED", "VOIDED", "AWAITING_PAYMENT", "UNDER_REVIEW", "VERIFIED", "REJECTED", "CANCELLED"
-  paymentMethod         String               @default("MANUAL") // "MANUAL", "CASH", "TRANSFER", "EXTERNAL", "STRIPE", "WALLET"
+  amountMinor           Int // in minor units (e.g. cents)
+  currency              String          @default("USD")
+  pricingRegion         String? // "PK" | "IN" | "GLOBAL"
+  regionalRuleSnapshot  String? // Snapshot description or JSON of applied regional rule
+  purpose               String          @default("COURSE_PURCHASE") // "WALLET_CREDIT", "COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "MANUAL"
+  status                String          @default("MANUALLY_VERIFIED") // "PENDING", "PAID", "FAILED", "REFUNDED", "MANUALLY_VERIFIED", "VOIDED", "AWAITING_PAYMENT", "UNDER_REVIEW", "VERIFIED", "REJECTED", "CANCELLED"
+  paymentMethod         String          @default("MANUAL") // "MANUAL", "CASH", "TRANSFER", "EXTERNAL", "STRIPE", "WALLET"
   externalReference     String?
   notes                 String?
   rejectionReason       String?
@@ -452,28 +452,28 @@ model Payment {
   verifiedByAdminId     String?
   // Canceled lifecycle tracking
   canceledAt            DateTime?
-  canceledBy            String?              // userId or adminId
-  cancellationSource    String?              // "USER" | "ADMIN" | "PAYMENT_PROVIDER" | "SYSTEM"
+  canceledBy            String? // userId or adminId
+  cancellationSource    String? // "USER" | "ADMIN" | "PAYMENT_PROVIDER" | "SYSTEM"
   cancellationReason    String?
   // Bin (Soft Delete) lifecycle tracking
-  isBinned              Boolean              @default(false)
+  isBinned              Boolean         @default(false)
   binnedAt              DateTime?
   binnedByAdminId       String?
   binReason             String?
-  previousStatus        String?              // Preserves previous state for accurate restore
-  createdAt             DateTime             @default(now())
-  updatedAt             DateTime             @updatedAt
+  previousStatus        String? // Preserves previous state for accurate restore
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
 
-  enrollments           Enrollment[]
-  subscriptionPeriods   SubscriptionPeriod[]
-  referrals             Referral[]
-  walletTransactions    WalletTransaction[]
-  walletEraId           String?
-  walletEra             WalletEra?           @relation(fields: [walletEraId], references: [id], onDelete: SetNull)
-  orderId               String?
-  order                 Order?               @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  paymentAttemptId      String?
-  paymentAttempt        PaymentAttempt?      @relation(fields: [paymentAttemptId], references: [id], onDelete: SetNull)
+  enrollments         Enrollment[]
+  subscriptionPeriods SubscriptionPeriod[]
+  referrals           Referral[]
+  walletTransactions  WalletTransaction[]
+  walletEraId         String?
+  walletEra           WalletEra?           @relation(fields: [walletEraId], references: [id], onDelete: SetNull)
+  orderId             String?
+  order               Order?               @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  paymentAttemptId    String?
+  paymentAttempt      PaymentAttempt?      @relation(fields: [paymentAttemptId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([courseId])
@@ -489,29 +489,29 @@ model Payment {
 }
 
 model Order {
-  id                    String                @id @default(cuid())
-  orderNumber           String                @unique
+  id                    String          @id @default(cuid())
+  orderNumber           String          @unique
   userId                String
-  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  purpose               String                // "COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "WALLET_TOP_UP"
-  status                String                @default("PENDING") // "PENDING", "PROCESSING", "PAID", "FULFILLED", "CANCELLED", "EXPIRED", "FAILED", "REFUNDED"
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose               String // "COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "WALLET_TOP_UP"
+  status                String          @default("PENDING") // "PENDING", "PROCESSING", "PAID", "FULFILLED", "CANCELLED", "EXPIRED", "FAILED", "REFUNDED"
   courseId              String?
-  course                Course?               @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  course                Course?         @relation(fields: [courseId], references: [id], onDelete: SetNull)
   tierId                String?
-  tier                  MembershipTier?       @relation(fields: [tierId], references: [id], onDelete: SetNull)
+  tier                  MembershipTier? @relation(fields: [tierId], references: [id], onDelete: SetNull)
   offerId               String?
-  offer                 Offer?                @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  offer                 Offer?          @relation(fields: [offerId], references: [id], onDelete: SetNull)
   productTitleSnapshot  String?
-  amountMinor           Int                   // Authoritative FIAT order currency amount in integer minor units (USD cents, PKR paisa, INR paise). Never cryptocurrency units.
-  currency              String                @default("USD")
-  pricingRegion         String?               // "PK", "IN", "GLOBAL"
-  regionalRuleSnapshot  String?               // Snapshot description or JSON of applied regional rule
-  settlementAmountMinor Int?                  // Locked local settlement amount in minor units when paying a base-currency order in another currency (e.g. USD -> PKR)
-  settlementCurrency    String?               // Locked local settlement currency ("USD" | "PKR" | "INR" | "XTR")
-  fxRateMicros          Int?                  // Fixed-point conversion rate (1 base unit = fxRateMicros / 1,000,000 settlement units)
-  fxRateSource          String?               // Provenance of FX rate ("ADMIN_CONFIGURED_RATE", "MANUAL_REGIONAL_PRICE_PKR", etc.)
-  fxRoundingMode        String?               // Rounding mode applied ("WHOLE_MAJOR", "EXACT_MINOR", etc.)
-  quoteExpiresAt        DateTime?             // Expiration timestamp for locked FX conversion quote
+  amountMinor           Int // Authoritative FIAT order currency amount in integer minor units (USD cents, PKR paisa, INR paise). Never cryptocurrency units.
+  currency              String          @default("USD")
+  pricingRegion         String? // "PK", "IN", "GLOBAL"
+  regionalRuleSnapshot  String? // Snapshot description or JSON of applied regional rule
+  settlementAmountMinor Int? // Locked local settlement amount in minor units when paying a base-currency order in another currency (e.g. USD -> PKR)
+  settlementCurrency    String? // Locked local settlement currency ("USD" | "PKR" | "INR" | "XTR")
+  fxRateMicros          Int? // Fixed-point conversion rate (1 base unit = fxRateMicros / 1,000,000 settlement units)
+  fxRateSource          String? // Provenance of FX rate ("ADMIN_CONFIGURED_RATE", "MANUAL_REGIONAL_PRICE_PKR", etc.)
+  fxRoundingMode        String? // Rounding mode applied ("WHOLE_MAJOR", "EXACT_MINOR", etc.)
+  quoteExpiresAt        DateTime? // Expiration timestamp for locked FX conversion quote
   expiresAt             DateTime?
   paidAt                DateTime?
   fulfilledAt           DateTime?
@@ -520,12 +520,12 @@ model Order {
   refundedAt            DateTime?
   refundReason          String?
   notes                 String?
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
 
-  paymentAttempts       PaymentAttempt[]
-  payments              Payment[]
-  webhookEvents         PaymentWebhookEvent[]
+  paymentAttempts PaymentAttempt[]
+  payments        Payment[]
+  webhookEvents   PaymentWebhookEvent[]
 
   @@index([userId])
   @@index([courseId])
@@ -538,46 +538,46 @@ model Order {
 }
 
 model PaymentAttempt {
-  id                    String                @id @default(cuid())
-  orderId               String
-  order                 Order                 @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  attemptNumber         Int                   @default(1)
-  method                String                // "WALLET", "CARD", "TELEGRAM_STARS", "CRYPTO", "BANK_TRANSFER"
-  subMethod             String?               // Granular catalog method key ("BANK_TRANSFER_USD", "BANK_TRANSFER_PKR", "JAZZCASH_PKR", "EASYPAISA_PKR", "SADAPAY_PKR", "BANK_TRANSFER_INR", etc.)
-  provider              String                // "EDCLIPSE_WALLET", "SAFEPAY", "NOWPAYMENTS", "TELEGRAM", "MANUAL_BANK_TRANSFER"
-  providerPaymentId     String?               // External gateway session, tracker, charge, or invoice ID
-  status                String                @default("PENDING") // "PENDING", "AWAITING_PAYMENT", "PROCESSING", "PAID", "FAILED", "EXPIRED", "CANCELLED", "UNDERPAID", "OVERPAID"
-  amountMinor           Int                   // Requested minor currency amount (authoritative order base currency minor units)
-  currency              String                // Requested currency (authoritative order base currency)
-  baseAmountMinor       Int?                  // Immutable base order amount in minor units (e.g. 399 for $3.99 USD)
-  baseCurrency          String?               // Immutable base order currency (e.g. "USD")
-  settlementAmountMinor Int?                  // Immutable quoted payable amount in settlement currency minor units (e.g. 111700 for Rs 1,117 PKR)
-  settlementCurrency    String?               // Immutable quoted settlement currency ("USD" | "PKR" | "INR" | "XTR")
-  fxRateMicros          Int?                  // Fixed-point conversion rate (1 base unit = fxRateMicros / 1,000,000 settlement units)
-  fxRateSource          String?               // Provenance of FX rate ("ADMIN_CONFIGURED_RATE", "MANUAL_REGIONAL_PRICE_PKR", etc.)
-  fxRoundingMode        String?               // Rounding mode applied ("WHOLE_MAJOR", "EXACT_MINOR", etc.)
-  paidAmountMinor       Int?                  // Actual confirmed paid amount (minor units)
-  paidCurrency          String?               // Actual confirmed paid currency
-  providerMetadata      String?               // Strictly sanitized JSON string (zero secrets/tokens/card data)
-  quoteExpiresAt        DateTime?
-  failureCode           String?
-  failureReason         String?
-  paidAt                DateTime?
-  receiptUrl              String?               // Authenticated retrieval endpoint URL
-  receiptKey              String?               // Secure private storage object key / path
-  bankAccountId           String?               // Selected receiving BankAccount ID
-  bankAccount             BankAccount?          @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
-  bankAccountSnapshot     String?               // Immutable JSON snapshot of selected bank account + reference + amount + currency
-  settledAmountMinor      Int?                  // Verified actual settled amount in minor units
-  settledCurrency         String?               // Verified actual settled currency ("USD" | "PKR" | "INR")
-  settlementReference     String?               @unique // Verified external bank statement / transaction reference (unique across attempts)
-  fundsVerifiedByAdminId  String?               // Staff actor who verified actual settled funds
-  fundsVerifiedAt         DateTime?             // Timestamp of staff funds verification
-  createdAt               DateTime              @default(now())
-  updatedAt               DateTime              @updatedAt
+  id                     String       @id @default(cuid())
+  orderId                String
+  order                  Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  attemptNumber          Int          @default(1)
+  method                 String // "WALLET", "CARD", "TELEGRAM_STARS", "CRYPTO", "BANK_TRANSFER"
+  subMethod              String? // Granular catalog method key ("BANK_TRANSFER_USD", "BANK_TRANSFER_PKR", "JAZZCASH_PKR", "EASYPAISA_PKR", "SADAPAY_PKR", "BANK_TRANSFER_INR", etc.)
+  provider               String // "EDCLIPSE_WALLET", "SAFEPAY", "NOWPAYMENTS", "TELEGRAM", "MANUAL_BANK_TRANSFER"
+  providerPaymentId      String? // External gateway session, tracker, charge, or invoice ID
+  status                 String       @default("PENDING") // "PENDING", "AWAITING_PAYMENT", "PROCESSING", "PAID", "FAILED", "EXPIRED", "CANCELLED", "UNDERPAID", "OVERPAID"
+  amountMinor            Int // Requested minor currency amount (authoritative order base currency minor units)
+  currency               String // Requested currency (authoritative order base currency)
+  baseAmountMinor        Int? // Immutable base order amount in minor units (e.g. 399 for $3.99 USD)
+  baseCurrency           String? // Immutable base order currency (e.g. "USD")
+  settlementAmountMinor  Int? // Immutable quoted payable amount in settlement currency minor units (e.g. 111700 for Rs 1,117 PKR)
+  settlementCurrency     String? // Immutable quoted settlement currency ("USD" | "PKR" | "INR" | "XTR")
+  fxRateMicros           Int? // Fixed-point conversion rate (1 base unit = fxRateMicros / 1,000,000 settlement units)
+  fxRateSource           String? // Provenance of FX rate ("ADMIN_CONFIGURED_RATE", "MANUAL_REGIONAL_PRICE_PKR", etc.)
+  fxRoundingMode         String? // Rounding mode applied ("WHOLE_MAJOR", "EXACT_MINOR", etc.)
+  paidAmountMinor        Int? // Actual confirmed paid amount (minor units)
+  paidCurrency           String? // Actual confirmed paid currency
+  providerMetadata       String? // Strictly sanitized JSON string (zero secrets/tokens/card data)
+  quoteExpiresAt         DateTime?
+  failureCode            String?
+  failureReason          String?
+  paidAt                 DateTime?
+  receiptUrl             String? // Authenticated retrieval endpoint URL
+  receiptKey             String? // Secure private storage object key / path
+  bankAccountId          String? // Selected receiving BankAccount ID
+  bankAccount            BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  bankAccountSnapshot    String? // Immutable JSON snapshot of selected bank account + reference + amount + currency
+  settledAmountMinor     Int? // Verified actual settled amount in minor units
+  settledCurrency        String? // Verified actual settled currency ("USD" | "PKR" | "INR")
+  settlementReference    String?      @unique // Verified external bank statement / transaction reference (unique across attempts)
+  fundsVerifiedByAdminId String? // Staff actor who verified actual settled funds
+  fundsVerifiedAt        DateTime? // Timestamp of staff funds verification
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
 
-  webhookEvents           PaymentWebhookEvent[]
-  legacyPayments          Payment[]
+  webhookEvents  PaymentWebhookEvent[]
+  legacyPayments Payment[]
 
   @@unique([orderId, attemptNumber])
   @@unique([provider, providerPaymentId])
@@ -591,31 +591,31 @@ model PaymentAttempt {
 }
 
 model BankAccount {
-  id                String           @id @default(cuid())
-  nickname          String?          // e.g. "Meezan PKR Primary", "Wise USD Wire"
-  bankName          String           // Institution name
-  accountTitle      String           // Beneficiary / Account title
-  accountNumber     String?          // Domestic account number
-  iban              String?          // International IBAN
-  swiftCode         String?          // SWIFT / BIC code
-  raastId           String?          // Pakistan Raast ID / Alias
-  routingNumber     String?          // US ABA routing / India IFSC / Sort code
-  localMethod       String?          // e.g. "RAAST", "UPI", "IMPS", "NEFT", "ACH", "WIRE", "JAZZCASH", "EASYPAISA", "SADAPAY"
-  currency          String           @default("PKR") // "USD" | "PKR" | "INR"
-  instructions      String?          // Custom instructions for this account
-  currencyVerified  Boolean          @default(false) // Explicit confirmation that this bank supports receiving this currency
-  isEnabled         Boolean          @default(false) // Disabled by default!
-  isDefault         Boolean          @default(false) // Default account for its currency
-  isArchived        Boolean          @default(false) // Soft-archived to protect historical payment references
+  id                String    @id @default(cuid())
+  nickname          String? // e.g. "Meezan PKR Primary", "Wise USD Wire"
+  bankName          String // Institution name
+  accountTitle      String // Beneficiary / Account title
+  accountNumber     String? // Domestic account number
+  iban              String? // International IBAN
+  swiftCode         String? // SWIFT / BIC code
+  raastId           String? // Pakistan Raast ID / Alias
+  routingNumber     String? // US ABA routing / India IFSC / Sort code
+  localMethod       String? // e.g. "RAAST", "UPI", "IMPS", "NEFT", "ACH", "WIRE", "JAZZCASH", "EASYPAISA", "SADAPAY"
+  currency          String    @default("PKR") // "USD" | "PKR" | "INR"
+  instructions      String? // Custom instructions for this account
+  currencyVerified  Boolean   @default(false) // Explicit confirmation that this bank supports receiving this currency
+  isEnabled         Boolean   @default(false) // Disabled by default!
+  isDefault         Boolean   @default(false) // Default account for its currency
+  isArchived        Boolean   @default(false) // Soft-archived to protect historical payment references
   archivedAt        DateTime?
   archivedByAdminId String?
-  displayOrder      Int              @default(0)
+  displayOrder      Int       @default(0)
   createdByAdminId  String?
   updatedByAdminId  String?
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
-  paymentAttempts   PaymentAttempt[]
+  paymentAttempts PaymentAttempt[]
 
   @@index([currency, isEnabled, isArchived])
   @@index([isArchived, displayOrder])
@@ -624,17 +624,17 @@ model BankAccount {
 model PaymentMethodAvailability {
   id                   String    @id @default(cuid())
   methodKey            String    @unique // "WALLET_USD" | "CARD_SAFEPAY" | "CRYPTO_NOWPAYMENTS" | "BANK_TRANSFER_USD" | "BANK_TRANSFER_PKR" | "JAZZCASH_PKR" | "EASYPAISA_PKR" | "SADAPAY_PKR" | "BANK_TRANSFER_INR" | "TELEGRAM_STARS_XTR" | "DISCORD_TICKET"
-  method               String    // "WALLET" | "CARD" | "CRYPTO" | "BANK_TRANSFER" | "TELEGRAM_STARS" | "DISCORD_TICKET"
-  subMethod            String?   // "BANK_TRANSFER_USD" | "BANK_TRANSFER_PKR" | "JAZZCASH_PKR" | "EASYPAISA_PKR" | "SADAPAY_PKR" | "BANK_TRANSFER_INR" | null
+  method               String // "WALLET" | "CARD" | "CRYPTO" | "BANK_TRANSFER" | "TELEGRAM_STARS" | "DISCORD_TICKET"
+  subMethod            String? // "BANK_TRANSFER_USD" | "BANK_TRANSFER_PKR" | "JAZZCASH_PKR" | "EASYPAISA_PKR" | "SADAPAY_PKR" | "BANK_TRANSFER_INR" | null
   currency             String    @default("USD") // "USD" | "PKR" | "INR" | "XTR" | "MULTI"
   displayName          String
   category             String    @default("MANUAL_TRANSFER") // "WALLET" | "ONLINE_GATEWAY" | "MANUAL_TRANSFER" | "TELEGRAM_STARS" | "FALLBACK"
   adminStatus          String    @default("AVAILABLE") // "AVAILABLE" | "COMING_SOON" | "UNDER_MAINTENANCE" | "CURRENTLY_UNAVAILABLE" | "HIDDEN"
-  customMessage        String?   // Admin-configurable public explanation for non-available statuses
+  customMessage        String? // Admin-configurable public explanation for non-available statuses
   maintenanceStartsAt  DateTime? // Optional scheduled maintenance start timestamp (UTC)
   maintenanceEndsAt    DateTime? // Optional scheduled maintenance end/resume timestamp (UTC)
   maintenanceTimezone  String?   @default("UTC") // Admin display timezone for scheduled maintenance
-  starsPriceConfigJson String?   // JSON configuration for explicit Telegram Stars (XTR) pricing
+  starsPriceConfigJson String? // JSON configuration for explicit Telegram Stars (XTR) pricing
   displayOrder         Int       @default(0)
   updatedByAdminId     String?
   createdAt            DateTime  @default(now())
@@ -646,21 +646,21 @@ model PaymentMethodAvailability {
 }
 
 model PaymentWebhookEvent {
-  id                    String                @id @default(cuid())
-  provider              String                // e.g. "SAFEPAY", "NOWPAYMENTS", "TELEGRAM", "MANUAL_BANK_TRANSFER"
-  eventId               String                // Unique event ID from provider or deterministic deduplication ID
-  eventType             String                // e.g. "payment.succeeded", "invoice.confirmed"
-  status                String                @default("RECEIVED") // "RECEIVED", "PROCESSED", "IGNORED", "FAILED"
-  orderId               String?
-  order                 Order?                @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  paymentAttemptId      String?
-  paymentAttempt        PaymentAttempt?       @relation(fields: [paymentAttemptId], references: [id], onDelete: SetNull)
-  sanitizedPayload      String                // Redacted operational payload (JSON) - NEVER stores authorization/secrets/PAN
-  attempts              Int                   @default(0)
-  processedAt           DateTime?
-  failureReason         String?
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
+  id               String          @id @default(cuid())
+  provider         String // e.g. "SAFEPAY", "NOWPAYMENTS", "TELEGRAM", "MANUAL_BANK_TRANSFER"
+  eventId          String // Unique event ID from provider or deterministic deduplication ID
+  eventType        String // e.g. "payment.succeeded", "invoice.confirmed"
+  status           String          @default("RECEIVED") // "RECEIVED", "PROCESSED", "IGNORED", "FAILED"
+  orderId          String?
+  order            Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  paymentAttemptId String?
+  paymentAttempt   PaymentAttempt? @relation(fields: [paymentAttemptId], references: [id], onDelete: SetNull)
+  sanitizedPayload String // Redacted operational payload (JSON) - NEVER stores authorization/secrets/PAN
+  attempts         Int             @default(0)
+  processedAt      DateTime?
+  failureReason    String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
   @@unique([provider, eventId])
   @@index([provider])
@@ -671,23 +671,23 @@ model PaymentWebhookEvent {
 }
 
 model WalletTransaction {
-  id                 String    @id @default(cuid())
-  userId             String
-  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  amountMinor        Int       // positive for credit, negative for debit
-  currency           String    @default("USD")
-  type               String    // "ADMIN_CREDIT", "ADMIN_DEBIT", "PAYMENT_CREDIT", "COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "REFUND", "REVERSAL", "ADJUSTMENT"
-  status             String    @default("COMPLETED") // "COMPLETED", "VOIDED"
-  source             String?   // "MANUAL_PAYMENT", "ADMIN_ADJUSTMENT", "STUDENT_CHECKOUT"
-  referenceId        String?   // paymentId, courseId, subscriptionPeriodId
-  paymentId          String?
-  payment            Payment?  @relation(fields: [paymentId], references: [id], onDelete: SetNull)
-  description        String?
-  createdByAdminId   String?
-  walletEraId        String?
-  walletEra          WalletEra? @relation(fields: [walletEraId], references: [id], onDelete: SetNull)
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  id               String     @id @default(cuid())
+  userId           String
+  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amountMinor      Int // positive for credit, negative for debit
+  currency         String     @default("USD")
+  type             String // "ADMIN_CREDIT", "ADMIN_DEBIT", "PAYMENT_CREDIT", "COURSE_PURCHASE", "SUBSCRIPTION_PURCHASE", "REFUND", "REVERSAL", "ADJUSTMENT"
+  status           String     @default("COMPLETED") // "COMPLETED", "VOIDED"
+  source           String? // "MANUAL_PAYMENT", "ADMIN_ADJUSTMENT", "STUDENT_CHECKOUT"
+  referenceId      String? // paymentId, courseId, subscriptionPeriodId
+  paymentId        String?
+  payment          Payment?   @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  description      String?
+  createdByAdminId String?
+  walletEraId      String?
+  walletEra        WalletEra? @relation(fields: [walletEraId], references: [id], onDelete: SetNull)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
 
   @@index([userId])
   @@index([userId, createdAt])
@@ -699,22 +699,22 @@ model WalletTransaction {
 }
 
 model WalletEra {
-  id                  String              @id @default(cuid())
+  id                  String    @id @default(cuid())
   userId              String
-  user                User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  eraNumber           Int                 @default(1)
-  region              String              // "PK", "IN", "GLOBAL"
-  currency            String              // "PKR", "INR", "USD"
-  openedAt            DateTime            @default(now())
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eraNumber           Int       @default(1)
+  region              String // "PK", "IN", "GLOBAL"
+  currency            String // "PKR", "INR", "USD"
+  openedAt            DateTime  @default(now())
   closedAt            DateTime?
-  closingBalanceMinor Int?                @default(0)
+  closingBalanceMinor Int?      @default(0)
   reason              String?
   adminId             String?
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
-  transactions        WalletTransaction[]
-  payments            Payment[]
+  transactions WalletTransaction[]
+  payments     Payment[]
 
   @@unique([userId, eraNumber])
   @@index([userId])
@@ -723,14 +723,14 @@ model WalletEra {
 
 model AuditLog {
   id        String   @id @default(cuid())
-  action    String   // e.g. "USER_APPROVED", "USER_SUSPENDED", "MEMBERSHIP_EXTENDED", "COURSE_GRANTED", "FORCE_LOGOUT", etc.
-  userId    String?  // Target user
-  adminId   String?  // Acting administrator
-  courseId  String?  // If applicable
-  metadata  String?  // JSON string
+  action    String // e.g. "USER_APPROVED", "USER_SUSPENDED", "MEMBERSHIP_EXTENDED", "COURSE_GRANTED", "FORCE_LOGOUT", etc.
+  userId    String? // Target user
+  adminId   String? // Acting administrator
+  courseId  String? // If applicable
+  metadata  String? // JSON string
   createdAt DateTime @default(now())
 
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([action])
@@ -751,14 +751,14 @@ model EmailVerificationToken {
 }
 
 model AccountAction {
-  id                 String    @id @default(cuid())
+  id                 String   @id @default(cuid())
   userId             String
-  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  action             String    // "APPROVED", "REJECTED", "SUSPENDED", "UNSUSPENDED", "FORCE_LOGOUT", "MEMBERSHIP_EXPIRED", "MEMBERSHIP_EXTENDED", "COURSE_GRANTED", "COURSE_REVOKED", "PASSWORD_RESET"
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action             String // "APPROVED", "REJECTED", "SUSPENDED", "UNSUSPENDED", "FORCE_LOGOUT", "MEMBERSHIP_EXPIRED", "MEMBERSHIP_EXTENDED", "COURSE_GRANTED", "COURSE_REVOKED", "PASSWORD_RESET"
   reason             String?
   performedByAdminId String?
-  metadata           String?   // JSON string
-  createdAt          DateTime  @default(now())
+  metadata           String? // JSON string
+  createdAt          DateTime @default(now())
 
   @@index([userId])
   @@index([action])
@@ -766,30 +766,30 @@ model AccountAction {
 }
 
 model MembershipTier {
-  id                  String               @id @default(cuid())
-  name                String               // e.g. "Standard Pass", "Pro Access", "Unlimited Membership"
-  slug                String               @unique // e.g. "standard", "pro", "unlimited"
-  description         String?
-  priceMinor          Int                  @default(0) // In cents (e.g. 599 = $5.99)
-  currency            String               @default("USD")
-  pricePKRMinor       Int?                 // Regional price override for Pakistan (in PKR Paisa)
-  priceINRMinor       Int?                 // Regional price override for India (in INR Paise)
-  durationDays        Int                  @default(30)
-  courseAllowance     Int                  @default(3)
-  isUnlimited         Boolean              @default(false)
-  accessMode          String               @default("SELECTED_COURSE_RULES") // "SELECTED_COURSE_RULES", "ALL_PUBLISHED_COURSES_INCLUDED", "UNLIMITED_ALLOWANCE"
-  benefits            String               @default("[]") // JSON string array of features
-  displayOrder        Int                  @default(0)
-  isActive            Boolean              @default(true)
-  isFeatured          Boolean              @default(false)
-  badgeText           String?              // e.g. "POPULAR", "BEST VALUE"
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
+  id              String   @id @default(cuid())
+  name            String // e.g. "Standard Pass", "Pro Access", "Unlimited Membership"
+  slug            String   @unique // e.g. "standard", "pro", "unlimited"
+  description     String?
+  priceMinor      Int      @default(0) // In cents (e.g. 599 = $5.99)
+  currency        String   @default("USD")
+  pricePKRMinor   Int? // Regional price override for Pakistan (in PKR Paisa)
+  priceINRMinor   Int? // Regional price override for India (in INR Paise)
+  durationDays    Int      @default(30)
+  courseAllowance Int      @default(3)
+  isUnlimited     Boolean  @default(false)
+  accessMode      String   @default("SELECTED_COURSE_RULES") // "SELECTED_COURSE_RULES", "ALL_PUBLISHED_COURSES_INCLUDED", "UNLIMITED_ALLOWANCE"
+  benefits        String   @default("[]") // JSON string array of features
+  displayOrder    Int      @default(0)
+  isActive        Boolean  @default(true)
+  isFeatured      Boolean  @default(false)
+  badgeText       String? // e.g. "POPULAR", "BEST VALUE"
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  subscriptions       SubscriptionPeriod[]
-  payments            Payment[]
-  orders              Order[]
-  courseAccessRules   CourseAccessRule[]
+  subscriptions     SubscriptionPeriod[]
+  payments          Payment[]
+  orders            Order[]
+  courseAccessRules CourseAccessRule[]
 
   @@index([slug])
   @@index([isActive])
@@ -797,19 +797,19 @@ model MembershipTier {
 }
 
 model CourseAccessRule {
-  id                 String          @id @default(cuid())
-  courseId           String
-  course             Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  tierId             String?         // null means Free Tier / Everyone
-  tier               MembershipTier? @relation(fields: [tierId], references: [id], onDelete: Cascade)
-  isIncluded         Boolean         @default(false) // Included with this tier without consuming allowance
-  isAllowanceEligible Boolean        @default(false) // Can be redeemed using membership allowance credit
-  allowanceCost      Int             @default(1)     // Allowance slots consumed (default 1)
-  isPurchasable      Boolean         @default(true)
-  priceOverrideMinor Int?            // Custom price in cents for this tier (or null to use course default)
-  isTrialEligible    Boolean         @default(true)
-  createdAt          DateTime        @default(now())
-  updatedAt          DateTime        @updatedAt
+  id                  String          @id @default(cuid())
+  courseId            String
+  course              Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  tierId              String? // null means Free Tier / Everyone
+  tier                MembershipTier? @relation(fields: [tierId], references: [id], onDelete: Cascade)
+  isIncluded          Boolean         @default(false) // Included with this tier without consuming allowance
+  isAllowanceEligible Boolean         @default(false) // Can be redeemed using membership allowance credit
+  allowanceCost       Int             @default(1) // Allowance slots consumed (default 1)
+  isPurchasable       Boolean         @default(true)
+  priceOverrideMinor  Int? // Custom price in cents for this tier (or null to use course default)
+  isTrialEligible     Boolean         @default(true)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
   @@unique([courseId, tierId])
   @@index([courseId])
@@ -817,69 +817,69 @@ model CourseAccessRule {
 }
 
 model Offer {
-  id                  String               @id @default(cuid())
-  name                String               // e.g. "Welcome Offer", "Standard Membership"
+  id                  String    @id @default(cuid())
+  name                String // e.g. "Welcome Offer", "Standard Membership"
   internalDescription String?
   studentDescription  String?
-  badge               String?              // e.g. "WELCOME OFFER", "MOST POPULAR", "SPECIAL"
-  status              String               @default("ACTIVE") // "DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"
-  durationDays        Int                  @default(45)
-  baseAllowance       Int                  @default(3)
-  bonusAllowance      Int                  @default(0)
-  priceMinor          Int                  @default(0)
-  currency            String               @default("USD")
-  bonusLoyaltyPoints  Int                  @default(0)
-  eligibility         String               @default("EVERYONE") // "FIRST_SUBSCRIPTION_ONLY", "RETURNING_SUBSCRIBERS", "EVERYONE"
+  badge               String? // e.g. "WELCOME OFFER", "MOST POPULAR", "SPECIAL"
+  status              String    @default("ACTIVE") // "DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"
+  durationDays        Int       @default(45)
+  baseAllowance       Int       @default(3)
+  bonusAllowance      Int       @default(0)
+  priceMinor          Int       @default(0)
+  currency            String    @default("USD")
+  bonusLoyaltyPoints  Int       @default(0)
+  eligibility         String    @default("EVERYONE") // "FIRST_SUBSCRIPTION_ONLY", "RETURNING_SUBSCRIBERS", "EVERYONE"
   startDate           DateTime?
   endDate             DateTime?
   maxRedemptions      Int?
-  perUserLimit        Int                  @default(1)
-  redemptionCount     Int                  @default(0)
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
+  perUserLimit        Int       @default(1)
+  redemptionCount     Int       @default(0)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
-  subscriptions       SubscriptionPeriod[]
-  payments            Payment[]
-  orders              Order[]
+  subscriptions SubscriptionPeriod[]
+  payments      Payment[]
+  orders        Order[]
 
   @@index([status])
   @@index([eligibility])
 }
 
 model SubscriptionPeriod {
-  id                     String       @id @default(cuid())
-  userId                 String
-  user                   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  offerId                String?
-  offer                  Offer?          @relation(fields: [offerId], references: [id], onDelete: SetNull)
-  tierId                 String?
-  tier                   MembershipTier? @relation(fields: [tierId], references: [id], onDelete: SetNull)
-  status                 String          @default("ACTIVE") // "ACTIVE", "EXPIRED", "CANCELLED", "REVOKED", "REFUNDED"
-  startedAt              DateTime        @default(now())
-  expiresAt              DateTime
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  offerId   String?
+  offer     Offer?          @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  tierId    String?
+  tier      MembershipTier? @relation(fields: [tierId], references: [id], onDelete: SetNull)
+  status    String          @default("ACTIVE") // "ACTIVE", "EXPIRED", "CANCELLED", "REVOKED", "REFUNDED"
+  startedAt DateTime        @default(now())
+  expiresAt DateTime
 
   // Benefit snapshots
   offerNameSnapshot      String
   tierNameSnapshot       String?
   durationDaysSnapshot   Int
   baseAllowanceSnapshot  Int
-  bonusAllowanceSnapshot Int          @default(0)
+  bonusAllowanceSnapshot Int     @default(0)
   totalAllowanceSnapshot Int
-  priceSnapshot          Int          @default(0)
-  currencySnapshot       String       @default("USD")
+  priceSnapshot          Int     @default(0)
+  currencySnapshot       String  @default("USD")
 
-  source                 String       @default("PURCHASE") // "PURCHASE", "ADMIN_OVERRIDE", "REWARD_REDEMPTION", "WELCOME_BONUS"
-  paymentId              String?
-  payment                Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
-  notes                  String?
-  refundedAt             DateTime?
-  refundReason           String?
-  refundedByAdminId      String?
-  createdAt              DateTime     @default(now())
-  updatedAt              DateTime     @updatedAt
+  source            String    @default("PURCHASE") // "PURCHASE", "ADMIN_OVERRIDE", "REWARD_REDEMPTION", "WELCOME_BONUS"
+  paymentId         String?
+  payment           Payment?  @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  notes             String?
+  refundedAt        DateTime?
+  refundReason      String?
+  refundedByAdminId String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
-  enrollments            Enrollment[]
-  rewardRedemptions      RewardRedemption[]
+  enrollments       Enrollment[]
+  rewardRedemptions RewardRedemption[]
 
   @@index([userId])
   @@index([userId, status, expiresAt])
@@ -894,8 +894,8 @@ model LoyaltyTransaction {
   id           String   @id @default(cuid())
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  pointsDelta  Int      // positive for earned, negative for spent/reversed
-  type         String   // "REFERRAL_REWARD", "PURCHASE_REWARD", "PROMOTION_BONUS", "REWARD_REDEMPTION", "ADMIN_ADJUSTMENT", "REVERSAL"
+  pointsDelta  Int // positive for earned, negative for spent/reversed
+  type         String // "REFERRAL_REWARD", "PURCHASE_REWARD", "PROMOTION_BONUS", "REWARD_REDEMPTION", "ADMIN_ADJUSTMENT", "REVERSAL"
   source       String?
   reference    String?
   description  String?
@@ -928,26 +928,26 @@ model Referral {
 }
 
 model Reward {
-  id              String             @id @default(cuid())
+  id              String   @id @default(cuid())
   name            String
   description     String?
-  badge           String?            // "POPULAR", "LIMITED", "VIP", etc.
+  badge           String? // "POPULAR", "LIMITED", "VIP", etc.
   icon            String?
-  costPoints      Int                @default(250)
-  rewardType      String             @default("FREE_SUBSCRIPTION") // "FREE_SUBSCRIPTION", "CUSTOM"
-  fulfillmentType String             @default("AUTOMATIC") // "AUTOMATIC", "MANUAL"
-  value           Int                @default(45) // duration in days for subscription or custom value
-  durationDays    Int                @default(45)
-  courseAllowance Int                @default(3)
-  instructions    String?            // Redemption instructions for student
-  displayOrder    Int                @default(0)
-  status          String             @default("ACTIVE") // "DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"
+  costPoints      Int      @default(250)
+  rewardType      String   @default("FREE_SUBSCRIPTION") // "FREE_SUBSCRIPTION", "CUSTOM"
+  fulfillmentType String   @default("AUTOMATIC") // "AUTOMATIC", "MANUAL"
+  value           Int      @default(45) // duration in days for subscription or custom value
+  durationDays    Int      @default(45)
+  courseAllowance Int      @default(3)
+  instructions    String? // Redemption instructions for student
+  displayOrder    Int      @default(0)
+  status          String   @default("ACTIVE") // "DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"
   maxRedemptions  Int?
-  redemptionCount Int                @default(0)
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
+  redemptionCount Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  redemptions     RewardRedemption[]
+  redemptions RewardRedemption[]
 
   @@index([status])
   @@index([displayOrder])
@@ -1027,24 +1027,24 @@ model FAQ {
 }
 
 model UserSession {
-  id              String    @id @default(cuid())
-  sessionToken    String    @unique
-  userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  browserFamily   String?   // e.g. "Chrome", "Safari", "Firefox", "Edge"
-  osFamily        String?   // e.g. "Windows", "macOS", "Linux", "iOS", "Android"
-  deviceCategory  String?   // e.g. "Desktop", "Mobile", "Tablet"
-  countryCode     String?   // e.g. "PK", "US", "AE"
-  countryName     String?   // e.g. "Pakistan", "United States", "UAE"
-  city            String?   // e.g. "Karachi", "New York", "London"
-  ipAddress       String?   // For admin/security audit only; never exposed in student UI
-  userAgent       String?
-  lastSeenAt      DateTime  @default(now())
-  expiresAt       DateTime
-  revokedAt       DateTime?
-  revokeReason    String?   // "REPLACED_BY_NEW_LOGIN", "USER_LOGOUT", "USER_REVOKED_REMOTE", "USER_REVOKED_ALL", "ADMIN_FORCE_LOGOUT", "PASSWORD_CHANGED"
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  sessionToken   String    @unique
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  browserFamily  String? // e.g. "Chrome", "Safari", "Firefox", "Edge"
+  osFamily       String? // e.g. "Windows", "macOS", "Linux", "iOS", "Android"
+  deviceCategory String? // e.g. "Desktop", "Mobile", "Tablet"
+  countryCode    String? // e.g. "PK", "US", "AE"
+  countryName    String? // e.g. "Pakistan", "United States", "UAE"
+  city           String? // e.g. "Karachi", "New York", "London"
+  ipAddress      String? // For admin/security audit only; never exposed in student UI
+  userAgent      String?
+  lastSeenAt     DateTime  @default(now())
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  revokeReason   String? // "REPLACED_BY_NEW_LOGIN", "USER_LOGOUT", "USER_REVOKED_REMOTE", "USER_REVOKED_ALL", "ADMIN_FORCE_LOGOUT", "PASSWORD_CHANGED"
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([userId])
   @@index([sessionToken])
@@ -1058,8 +1058,8 @@ model UserSession {
 
 model RolePermission {
   id         String   @id @default(cuid())
-  role       String   // "PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT"
-  permission String   // e.g. "users.view", "payments.verify"
+  role       String // "PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT"
+  permission String // e.g. "users.view", "payments.verify"
   enabled    Boolean  @default(true)
   updatedAt  DateTime @updatedAt
 
@@ -1071,8 +1071,8 @@ model StaffPermissionOverride {
   id               String   @id @default(cuid())
   userId           String
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  permission       String   // e.g. "wallet.adjust"
-  effect           String   // "ALLOW" or "DENY"
+  permission       String // e.g. "wallet.adjust"
+  effect           String // "ALLOW" or "DENY"
   reason           String?
   createdByAdminId String?
   updatedAt        DateTime @updatedAt
@@ -1084,7 +1084,7 @@ model StaffPermissionOverride {
 model PlatformInvitation {
   id               String    @id @default(cuid())
   email            String
-  role             String    // "PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT" (NEVER SUPER_ADMIN)
+  role             String // "PLATFORM_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT" (NEVER SUPER_ADMIN)
   tokenHash        String    @unique
   note             String?
   invitedByAdminId String
@@ -1093,7 +1093,7 @@ model PlatformInvitation {
   expiresAt        DateTime
   acceptedAt       DateTime?
   acceptedByUserId String?
-  branchCode       String?   // "PLATFORM", "BILLING", "SUPPORT"
+  branchCode       String? // "PLATFORM", "BILLING", "SUPPORT"
   primaryTeamCode  String?
   revokedAt        DateTime?
   revokedByAdminId String?
@@ -1111,56 +1111,56 @@ model PlatformInvitation {
 // ------------------------------------------------------------------------------
 
 model StaffBranch {
-  id          String      @id @default(cuid())
-  code        String      @unique // "PLATFORM", "BILLING", "SUPPORT"
-  name        String      // "Platform", "Billing", "Support"
+  id          String   @id @default(cuid())
+  code        String   @unique // "PLATFORM", "BILLING", "SUPPORT"
+  name        String // "Platform", "Billing", "Support"
   description String?
-  ceilingJson String      // JSON array of permitted permission codes (the branch ceiling)
+  ceilingJson String // JSON array of permitted permission codes (the branch ceiling)
   adminUserId String?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  roles       StaffRole[]
-  teams       StaffTeam[]
-  members     User[]      @relation("BranchMembers")
+  roles   StaffRole[]
+  teams   StaffTeam[]
+  members User[]      @relation("BranchMembers")
 }
 
 model StaffRole {
-  id             String         @id @default(cuid())
-  code           String         @unique // e.g. "PLATFORM_ADMIN", "SUPPORT_AGENT", etc.
-  name           String         // "Platform Administrator", "Support Agent"
+  id             String      @id @default(cuid())
+  code           String      @unique // e.g. "PLATFORM_ADMIN", "SUPPORT_AGENT", etc.
+  name           String // "Platform Administrator", "Support Agent"
   description    String?
   branchId       String
-  branch         StaffBranch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  hierarchyLevel Int            @default(100) // Lower number = higher authority (e.g. 10=Admin, 20=Manager, 30=Senior, 40=Agent)
-  isSystemRole   Boolean        @default(false)
-  isArchived     Boolean        @default(false)
+  branch         StaffBranch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  hierarchyLevel Int         @default(100) // Lower number = higher authority (e.g. 10=Admin, 20=Manager, 30=Senior, 40=Agent)
+  isSystemRole   Boolean     @default(false)
+  isArchived     Boolean     @default(false)
   parentRoleId   String?
-  parentRole     StaffRole?     @relation("RoleHierarchy", fields: [parentRoleId], references: [id], onDelete: SetNull)
-  childRoles     StaffRole[]    @relation("RoleHierarchy")
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  parentRole     StaffRole?  @relation("RoleHierarchy", fields: [parentRoleId], references: [id], onDelete: SetNull)
+  childRoles     StaffRole[] @relation("RoleHierarchy")
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
-  members        User[]         @relation("RoleMembers")
+  members User[] @relation("RoleMembers")
 
   @@index([branchId])
   @@index([parentRoleId])
 }
 
 model StaffTeam {
-  id                 String                @id @default(cuid())
-  code               String                @unique // e.g. "technical-support", "billing-support", "general-support"
-  name               String                // e.g. "Technical Support"
+  id                 String      @id @default(cuid())
+  code               String      @unique // e.g. "technical-support", "billing-support", "general-support"
+  name               String // e.g. "Technical Support"
   description        String?
   branchId           String
-  branch             StaffBranch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  branch             StaffBranch @relation(fields: [branchId], references: [id], onDelete: Restrict)
   teamLeadId         String?
-  teamLead           User?                 @relation("TeamLead", fields: [teamLeadId], references: [id], onDelete: SetNull)
-  isArchived         Boolean               @default(false)
-  assignmentStrategy String                @default("MANUAL") // "MANUAL", "ROUND_ROBIN", "LEAST_ACTIVE"
-  roundRobinCursor   Int                   @default(0)
-  createdAt          DateTime              @default(now())
-  updatedAt          DateTime              @updatedAt
+  teamLead           User?       @relation("TeamLead", fields: [teamLeadId], references: [id], onDelete: SetNull)
+  isArchived         Boolean     @default(false)
+  assignmentStrategy String      @default("MANUAL") // "MANUAL", "ROUND_ROBIN", "LEAST_ACTIVE"
+  roundRobinCursor   Int         @default(0)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
 
   memberships StaffTeamMembership[]
   tickets     SupportConversation[] @relation("TeamTickets")
@@ -1171,14 +1171,14 @@ model StaffTeam {
 }
 
 model StaffTeamMembership {
-  id         String    @id @default(cuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  teamId     String
-  team       StaffTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  isPrimary  Boolean   @default(false)
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId    String
+  team      StaffTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  isPrimary Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@unique([userId, teamId])
   @@index([userId])
@@ -1186,20 +1186,20 @@ model StaffTeamMembership {
 }
 
 model TemporaryPermissionGrant {
-  id           String    @id @default(cuid())
-  userId       String
-  user         User      @relation("TargetStaffGrants", fields: [userId], references: [id], onDelete: Cascade)
-  permission   String
-  reason       String
-  expiresAt    DateTime
-  grantorId    String
-  grantor      User      @relation("GrantorUser", fields: [grantorId], references: [id], onDelete: Cascade)
-  status       String    @default("ACTIVE") // "ACTIVE", "EXPIRED", "REVOKED"
-  revokedAt    DateTime?
-  revokedById  String?
-  revokedBy    User?     @relation("RevokerUser", fields: [revokedById], references: [id], onDelete: SetNull)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation("TargetStaffGrants", fields: [userId], references: [id], onDelete: Cascade)
+  permission  String
+  reason      String
+  expiresAt   DateTime
+  grantorId   String
+  grantor     User      @relation("GrantorUser", fields: [grantorId], references: [id], onDelete: Cascade)
+  status      String    @default("ACTIVE") // "ACTIVE", "EXPIRED", "REVOKED"
+  revokedAt   DateTime?
+  revokedById String?
+  revokedBy   User?     @relation("RevokerUser", fields: [revokedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   @@index([userId, status])
   @@index([grantorId])
@@ -1214,7 +1214,7 @@ model PermissionRequest {
   permission      String
   reason          String
   durationMinutes Int       @default(120) // Duration in minutes (0 = permanent request)
-  contextRef      String?   // e.g. "Ticket #w6la8m"
+  contextRef      String? // e.g. "Ticket #w6la8m"
   status          String    @default("PENDING") // "PENDING", "APPROVED", "DENIED", "CANCELLED", "EXPIRED"
   reviewedById    String?
   reviewedBy      User?     @relation("ReviewerUser", fields: [reviewedById], references: [id], onDelete: SetNull)
@@ -1229,19 +1229,19 @@ model PermissionRequest {
 }
 
 model StaffDelegation {
-  id           String    @id @default(cuid())
-  delegatorId  String
-  delegator    User      @relation("DelegatorUser", fields: [delegatorId], references: [id], onDelete: Cascade)
-  delegateId   String
-  delegate     User      @relation("DelegateUser", fields: [delegateId], references: [id], onDelete: Cascade)
-  scope        String    // JSON array of delegated permission strings
-  reason       String
-  startsAt     DateTime  @default(now())
-  expiresAt    DateTime
-  status       String    @default("ACTIVE") // "ACTIVE", "EXPIRED", "REVOKED"
-  revokedAt    DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id          String    @id @default(cuid())
+  delegatorId String
+  delegator   User      @relation("DelegatorUser", fields: [delegatorId], references: [id], onDelete: Cascade)
+  delegateId  String
+  delegate    User      @relation("DelegateUser", fields: [delegateId], references: [id], onDelete: Cascade)
+  scope       String // JSON array of delegated permission strings
+  reason      String
+  startsAt    DateTime  @default(now())
+  expiresAt   DateTime
+  status      String    @default("ACTIVE") // "ACTIVE", "EXPIRED", "REVOKED"
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   @@index([delegateId, status])
   @@index([delegatorId])
@@ -1249,23 +1249,23 @@ model StaffDelegation {
 }
 
 model BreakGlassSession {
-  id         String    @id @default(cuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reason     String
-  scope      String    // JSON array of activated permissions
-  startsAt   DateTime  @default(now())
-  expiresAt  DateTime
-  endedAt    DateTime?
-  createdAt  DateTime  @default(now())
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason    String
+  scope     String // JSON array of activated permissions
+  startsAt  DateTime  @default(now())
+  expiresAt DateTime
+  endedAt   DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId])
 }
 
 model SensitiveActionApproval {
   id             String    @id @default(cuid())
-  actionType     String    // e.g. "LARGE_WALLET_CREDIT", "PAYMENT_REFUND", "CRITICAL_FEATURE_TOGGLE"
-  payloadJson    String    // Serialized execution parameters
+  actionType     String // e.g. "LARGE_WALLET_CREDIT", "PAYMENT_REFUND", "CRITICAL_FEATURE_TOGGLE"
+  payloadJson    String // Serialized execution parameters
   reason         String
   requesterId    String
   requester      User      @relation("ApprovalRequester", fields: [requesterId], references: [id], onDelete: Cascade)
@@ -1283,12 +1283,12 @@ model SensitiveActionApproval {
 }
 
 model StaffAvailability {
-  id           String    @id @default(cuid())
-  userId       String    @unique
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status       String    @default("AVAILABLE") // "AVAILABLE", "BUSY", "AWAY", "OFFLINE"
-  statusNote   String?
-  updatedAt    DateTime  @updatedAt
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status     String   @default("AVAILABLE") // "AVAILABLE", "BUSY", "AWAY", "OFFLINE"
+  statusNote String?
+  updatedAt  DateTime @updatedAt
 }
 
 model SavedSupportView {
@@ -1319,17 +1319,17 @@ model SlaPolicy {
 }
 
 model SupportConversation {
-  id                    String              @id @default(cuid())
+  id                    String     @id @default(cuid())
   userId                String
-  user                  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   subject               String
-  category              String              // "ACCOUNT", "COURSE_VIDEO", "PAYMENT", "WALLET", "SUBSCRIPTION", "TECHNICAL", "OTHER"
-  status                String              @default("OPEN") // "OPEN", "WAITING_FOR_USER", "WAITING_FOR_SUPPORT", "RESOLVED", "CLOSED"
-  priority              String              @default("NORMAL")
+  category              String // "ACCOUNT", "COURSE_VIDEO", "PAYMENT", "WALLET", "SUBSCRIPTION", "TECHNICAL", "OTHER"
+  status                String     @default("OPEN") // "OPEN", "WAITING_FOR_USER", "WAITING_FOR_SUPPORT", "RESOLVED", "CLOSED"
+  priority              String     @default("NORMAL")
   assignedToStaffId     String?
-  assignedStaff         User?               @relation("StaffAssignedTickets", fields: [assignedToStaffId], references: [id], onDelete: SetNull)
+  assignedStaff         User?      @relation("StaffAssignedTickets", fields: [assignedToStaffId], references: [id], onDelete: SetNull)
   teamId                String?
-  team                  StaffTeam?          @relation("TeamTickets", fields: [teamId], references: [id], onDelete: SetNull)
+  team                  StaffTeam? @relation("TeamTickets", fields: [teamId], references: [id], onDelete: SetNull)
   relatedOrderId        String?
   relatedPaymentId      String?
   relatedCourseId       String?
@@ -1340,15 +1340,15 @@ model SupportConversation {
   firstResponseTarget   DateTime?
   resolutionTarget      DateTime?
   firstResponseAt       DateTime?
-  slaStatus             String              @default("ON_TRACK") // "ON_TRACK", "APPROACHING_BREACH", "BREACHED"
+  slaStatus             String     @default("ON_TRACK") // "ON_TRACK", "APPROACHING_BREACH", "BREACHED"
   handoverSummary       String?
   lastHandoverAt        DateTime?
   lastHandoverByStaffId String?
-  createdAt             DateTime            @default(now())
-  updatedAt             DateTime            @updatedAt
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
 
-  messages              SupportMessage[]
-  attachments           SupportAttachment[]
+  messages    SupportMessage[]
+  attachments SupportAttachment[]
 
   @@index([userId])
   @@index([userId, updatedAt])
@@ -1371,7 +1371,7 @@ model SupportMessage {
   isInternalNote Boolean             @default(false)
   createdAt      DateTime            @default(now())
 
-  attachments    SupportAttachment[]
+  attachments SupportAttachment[]
 
   @@index([conversationId])
   @@index([conversationId, isInternalNote, createdAt])
@@ -1389,7 +1389,7 @@ model SupportAttachment {
   uploadedBy     User                @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
   filename       String
   originalName   String
-  mimeType       String              // image/jpeg, image/png, image/webp
+  mimeType       String // image/jpeg, image/png, image/webp
   fileSizeBytes  Int
   storagePath    String
   isPurged       Boolean             @default(false)
@@ -1406,16 +1406,16 @@ model SupportAttachment {
 }
 
 model FeatureDefinition {
-  key              String            @id
+  key              String   @id
   name             String
   description      String?
-  enabled          Boolean           @default(true)
-  isKillSwitch     Boolean           @default(false)
+  enabled          Boolean  @default(true)
+  isKillSwitch     Boolean  @default(false)
   killReason       String?
   updatedByAdminId String?
-  updatedAt        DateTime          @updatedAt
+  updatedAt        DateTime @updatedAt
 
-  overrides        FeatureOverride[]
+  overrides FeatureOverride[]
 }
 
 model FeatureOverride {
@@ -1440,16 +1440,16 @@ model TrustedDevice {
   userId          String
   user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   tokenHash       String    @unique
-  deviceLabel     String?   // e.g. "Chrome on Windows"
-  browser         String?   // e.g. "Chrome"
-  operatingSystem String?   // e.g. "Windows"
-  ipAddress       String?   // For security auditing
+  deviceLabel     String? // e.g. "Chrome on Windows"
+  browser         String? // e.g. "Chrome"
+  operatingSystem String? // e.g. "Windows"
+  ipAddress       String? // For security auditing
   userAgent       String?
   createdAt       DateTime  @default(now())
   expiresAt       DateTime
   lastUsedAt      DateTime  @default(now())
   revokedAt       DateTime?
-  revokeReason    String?   // "USER_REMOVED", "USER_REMOVED_ALL", "MFA_DISABLED", "MFA_RESET", "PASSWORD_CHANGED"
+  revokeReason    String? // "USER_REMOVED", "USER_REMOVED_ALL", "MFA_DISABLED", "MFA_RESET", "PASSWORD_CHANGED"
 
   @@index([userId])
   @@index([tokenHash])
@@ -1458,14 +1458,14 @@ model TrustedDevice {
 }
 
 model Tag {
-  id        String      @id @default(cuid())
-  name      String      // Display name, e.g. "Cybersecurity", "Beginner"
-  slug      String      @unique // Normalized lowercase unique slug, e.g. "cybersecurity"
-  color     String?     // Optional accent color, e.g. "violet", "emerald", "amber", "cyan", "rose"
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  id        String   @id @default(cuid())
+  name      String // Display name, e.g. "Cybersecurity", "Beginner"
+  slug      String   @unique // Normalized lowercase unique slug, e.g. "cybersecurity"
+  color     String? // Optional accent color, e.g. "violet", "emerald", "amber", "cyan", "rose"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  courses   CourseTag[]
+  courses CourseTag[]
 
   @@index([slug])
 }
@@ -1513,7 +1513,7 @@ model CourseCategory {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  courses      Course[]
+  courses Course[]
 
   @@index([slug])
   @@index([displayOrder])
@@ -1521,17 +1521,17 @@ model CourseCategory {
 }
 
 model HomepageRow {
-  id           String              @id @default(cuid())
+  id           String   @id @default(cuid())
   title        String
   subtitle     String?
-  rowType      String              @default("CURATED_COURSES") // "CURATED_COURSES", "FEATURED_TIERS", "CATEGORY_SHOWCASE", "RECENTLY_VIEWED", "RECOMMENDED"
-  displayOrder Int                 @default(0)
-  isActive     Boolean             @default(true)
+  rowType      String   @default("CURATED_COURSES") // "CURATED_COURSES", "FEATURED_TIERS", "CATEGORY_SHOWCASE", "RECENTLY_VIEWED", "RECOMMENDED"
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
   configJson   String?
-  createdAt    DateTime            @default(now())
-  updatedAt    DateTime            @updatedAt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  rowCourses   HomepageRowCourse[]
+  rowCourses HomepageRowCourse[]
 
   @@index([displayOrder])
   @@index([isActive])
@@ -1552,19 +1552,19 @@ model HomepageRowCourse {
 }
 
 model CourseReview {
-  id               String    @id @default(cuid())
+  id               String   @id @default(cuid())
   courseId         String
-  course           Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course           Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   userId           String
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  rating           Int       // 1 to 5
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating           Int // 1 to 5
   title            String?
   content          String
-  verificationType String    @default("VERIFIED_PURCHASE") // "VERIFIED_PURCHASE", "VERIFIED_LEARNER", "UNVERIFIED"
-  status           String    @default("PUBLISHED") // "PENDING", "PUBLISHED", "HIDDEN"
-  helpfulCount     Int       @default(0)
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  verificationType String   @default("VERIFIED_PURCHASE") // "VERIFIED_PURCHASE", "VERIFIED_LEARNER", "UNVERIFIED"
+  status           String   @default("PUBLISHED") // "PENDING", "PUBLISHED", "HIDDEN"
+  helpfulCount     Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@unique([courseId, userId])
   @@index([courseId])
@@ -1600,16 +1600,16 @@ model CourseWishlist {
 }
 
 model LearningTrack {
-  id           String        @id @default(cuid())
+  id           String   @id @default(cuid())
   title        String
-  slug         String        @unique
+  slug         String   @unique
   description  String?
-  icon         String?       // Lucide icon name or image URL
-  color        String?       // Brand color/gradient tag
-  displayOrder Int           @default(0)
-  isActive     Boolean       @default(true)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  icon         String? // Lucide icon name or image URL
+  color        String? // Brand color/gradient tag
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   trackCourses TrackCourse[]
 
@@ -1663,47 +1663,48 @@ model Folder {
   parent      Folder?   @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
   subfolders  Folder[]  @relation("FolderHierarchy")
   name        String
-  path        String    // Materialized path (e.g., "/Section 1/Subfolder/")
+  path        String // Materialized path (e.g., "/Section 1/Subfolder/")
   depth       Int       @default(0) // Safe limit <= 8
-  color       String?   // Accent color token (e.g., "#8b5cf6")
-  icon        String?   // Icon identifier
+  color       String? // Accent color token (e.g., "#8b5cf6")
+  icon        String? // Icon identifier
   sortOrder   Int       @default(0)
   isDeleted   Boolean   @default(false)
   deletedAt   DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  placements  AssetPlacement[]
-  uploadJobs  WorkspaceUploadJob[]
+  placements AssetPlacement[]
+  uploadJobs WorkspaceUploadJob[]
 
   @@index([workspaceId, parentId])
+  @@index([parentId])
   @@index([path])
   @@index([isDeleted])
 }
 
 model Asset {
-  id                 String   @id @default(cuid())
-  workspaceId        String
-  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  title              String
-  type               String   // "VIDEO", "DOCUMENT", "IMAGE", "ARCHIVE", "AUDIO", "NOTE", "OTHER"
-  provider           String   @default("bunny_stream") // "bunny_stream", "bunny_storage", "local"
-  providerRef        String   // Canonical Bunny Video GUID or Storage Object Path
-  providerLibraryId  String?  // e.g. "763761"
-  fileName           String?
-  fileSize           BigInt   @default(0)
-  mimeType           String?
-  extension          String?
-  duration           Float    @default(0) // Duration in seconds
-  width              Int      @default(0)
-  height             Int      @default(0)
-  thumbnailUrl       String?
-  status             String   @default("READY") // "READY", "PROCESSING", "UPLOADING", "FAILED", "ARCHIVED"
-  metadata           String?  // JSON metadata (resolution, bitrate, hashes, etc.)
-  isDeleted          Boolean  @default(false)
-  deletedAt          DateTime?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  id                String    @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  title             String
+  type              String // "VIDEO", "DOCUMENT", "IMAGE", "ARCHIVE", "AUDIO", "NOTE", "OTHER"
+  provider          String    @default("bunny_stream") // "bunny_stream", "bunny_storage", "local"
+  providerRef       String // Canonical Bunny Video GUID or Storage Object Path
+  providerLibraryId String? // e.g. "763761"
+  fileName          String?
+  fileSize          BigInt    @default(0)
+  mimeType          String?
+  extension         String?
+  duration          Float     @default(0) // Duration in seconds
+  width             Int       @default(0)
+  height            Int       @default(0)
+  thumbnailUrl      String?
+  status            String    @default("READY") // "READY", "PROCESSING", "UPLOADING", "FAILED", "ARCHIVED"
+  metadata          String? // JSON metadata (resolution, bitrate, hashes, etc.)
+  isDeleted         Boolean   @default(false)
+  deletedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   placements          AssetPlacement[]
   courseAssociations  CourseAssociation[]
@@ -1747,15 +1748,15 @@ model CourseAssociation {
 }
 
 model LectureAssociation {
-  id                 String   @id @default(cuid())
-  lectureId          String
-  lecture            Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
-  assetId            String
-  asset              Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  role               String   @default("PRIMARY_VIDEO") // "PRIMARY_VIDEO", "ATTACHMENT_PDF", "EXERCISE_ZIP", "TRANSCRIPT"
-  isDownloadable     Boolean  @default(false)
-  studentVisibility  Boolean  @default(true)
-  createdAt          DateTime @default(now())
+  id                String   @id @default(cuid())
+  lectureId         String
+  lecture           Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  assetId           String
+  asset             Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  role              String   @default("PRIMARY_VIDEO") // "PRIMARY_VIDEO", "ATTACHMENT_PDF", "EXERCISE_ZIP", "TRANSCRIPT"
+  isDownloadable    Boolean  @default(false)
+  studentVisibility Boolean  @default(true)
+  createdAt         DateTime @default(now())
 
   @@unique([lectureId, assetId])
   @@index([lectureId])
@@ -1796,16 +1797,18 @@ model WorkspaceUploadJob {
   updatedAt      DateTime  @updatedAt
 
   @@index([workspaceId, status])
+  @@index([targetFolderId])
+  @@index([assetId])
 }
 
 model WorkspaceAuditEvent {
   id          String    @id @default(cuid())
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  action      String    // "FOLDER_CREATE", "FOLDER_MOVE", "FOLDER_RENAME", "FOLDER_DELETE", "ASSET_LINK", "ASSET_UNLINK"
-  entityType  String    // "FOLDER", "ASSET", "PLACEMENT", "LECTURE_LINK"
+  action      String // "FOLDER_CREATE", "FOLDER_MOVE", "FOLDER_RENAME", "FOLDER_DELETE", "ASSET_LINK", "ASSET_UNLINK"
+  entityType  String // "FOLDER", "ASSET", "PLACEMENT", "LECTURE_LINK"
   entityId    String
-  details     String?   // JSON structured audit parameters
+  details     String? // JSON structured audit parameters
   actorId     String?
   actorEmail  String?
   ipAddress   String?
@@ -1820,17 +1823,17 @@ model WorkspaceAuditEvent {
 // ==============================================================================
 
 model DesktopAuthCode {
-  id              String    @id @default(cuid())
-  codeHash        String    @unique
-  codeChallenge   String
-  userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  clientDeviceId  String
-  deviceLabel     String
-  redirectUri     String
-  expiresAt       DateTime
-  usedAt          DateTime?
-  createdAt       DateTime  @default(now())
+  id             String    @id @default(cuid())
+  codeHash       String    @unique
+  codeChallenge  String
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientDeviceId String
+  deviceLabel    String
+  redirectUri    String
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime  @default(now())
 
   @@index([codeHash])
   @@index([expiresAt])
@@ -1865,8 +1868,8 @@ model MfaEmailCode {
   id            String    @id @default(cuid())
   userId        String
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  codeHash      String    // HMAC-SHA256 hex digest computed with MFA_HMAC_SECRET
-  expiresAt     DateTime  // 5-minute TTL
+  codeHash      String // HMAC-SHA256 hex digest computed with MFA_HMAC_SECRET
+  expiresAt     DateTime // 5-minute TTL
   attemptsCount Int       @default(0)
   maxAttempts   Int       @default(5)
   usedAt        DateTime?
@@ -1875,4 +1878,3 @@ model MfaEmailCode {
   @@index([userId, expiresAt])
   @@index([codeHash])
 }
-

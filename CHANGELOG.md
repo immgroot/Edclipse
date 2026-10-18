@@ -5,6 +5,17 @@ All notable architectural, security, financial, and performance changes to the *
 ---
 
 ## [1.3.2-dev] — 2026-10-18
+### Phase 1J: Desktop Workspace Foreign Key Index Repair & CI Verification
+
+#### Fixed & Optimized
+- **Leading-Column B-Tree Foreign Key Index Coverage (`prisma/schema.prisma`, migration `20261018120000_desktop_workspace_foreign_key_indexes`)**:
+  - Resolved 3 unindexed foreign keys identified by the Edclipse 7.0 Phase 2 Database & Performance Optimization test suite (`scripts/test_edclipse_7_0_phase_2.ts` Gate 1 audit against `pg_constraint` and `pg_index`):
+    - Added `@@index([parentId])` to `model Folder` (providing leading-column B-tree index coverage for the self-referential hierarchy foreign key; previously only covered as column 1 in composite index `[workspaceId, parentId]`).
+    - Added `@@index([targetFolderId])` to `model WorkspaceUploadJob` (providing leading-column index for folder foreign key).
+    - Added `@@index([assetId])` to `model WorkspaceUploadJob` (providing leading-column index for asset foreign key).
+  - Created idempotent, 100% additive SQL migration `prisma/migrations/20261018120000_desktop_workspace_foreign_key_indexes/migration.sql` with `CREATE INDEX IF NOT EXISTS`.
+  - Zero table alterations, column type changes, data mutations, or locking regressions. Formatted and validated cleanly with Prisma v6.19.3.
+
 ### Phase 1I: Private LMS Security Test Reconciliation & PR #17 Verification
 
 #### Fixed & Reconciled
