@@ -20,6 +20,7 @@ const SmartCourseImporterView = lazy(() => import("./views/SmartCourseImporterVi
 const CurriculumEditorView = lazy(() => import("./views/CurriculumEditorView").then(m => ({ default: m.CurriculumEditorView })));
 const AdminPortalBridgeView = lazy(() => import("./views/AdminPortalBridgeView").then(m => ({ default: m.AdminPortalBridgeView })));
 const SupportDeskView = lazy(() => import("./views/SupportDeskView").then(m => ({ default: m.SupportDeskView })));
+const PaymentsLedgerView = lazy(() => import("./views/PaymentsLedgerView").then(m => ({ default: m.PaymentsLedgerView })));
 import { PlaceholderView } from "./components/ui/PlaceholderView";
 import { Modal } from "./components/ui/Modal";
 import { SearchInput } from "./components/ui/SearchInput";
@@ -755,8 +756,7 @@ export const App: React.FC = () => {
           )}
 
           {activeView === "payments" && (
-            <AdminPortalBridgeView
-              portalId="payments"
+            <PaymentsLedgerView
               session={session}
               onNavigateHome={() => handleSelectView("overview")}
               onOpenAuth={() => handleSelectView("auth")}

@@ -4,6 +4,43 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.11.0-dev] — 2026-10-19 (Local Implementation — Branch `feat/desktop-admin-phase2-4-payments`)
+### Phase 2.4: Native Desktop Payments & Bank Accounts Console (Read-Only Foundation)
+
+#### Added & Enhanced (Read-Only Financial Management Foundation)
+- **Shared Financial Contract Layer Extensions (`packages/contracts/src/payments/index.ts`)**:
+  - Extended `@edclipse/contracts/payments` with canonical DTOs: `PaymentAttemptDTO`, `PaymentLedgerOrderDTO`, `FinancialCurrencyTotalsDTO`, `PaymentLedgerSummaryDTO`, `PaymentLedgerFilterParams`, `WireTransferQueueItemDTO`, `DesktopPaymentOrdersResponse`, `PaymentOrderDetailResponse`, `WireQueueResponse`, `DesktopBankAccountsResponse`.
+  - Re-exported clean DTOs in `apps/edclipse-desktop/src/types/index.ts`.
+- **Read-Only Desktop Financial APIs (`src/app/api/desktop/admin/`)**:
+  - `GET /api/desktop/admin/payments`: Bounded paginated order ledger query (1-100 per page) with status, payment method, currency, search, and date range filters; aggregates integer-minor metrics per currency (`PKR`, `USD`, `INR`) with zero cross-currency mixing.
+  - `GET /api/desktop/admin/payments/[id]`: Detailed order inspector returning line items, settlement FX metadata, product/pricing region snapshot, customer identity, and full chronological payment attempts.
+  - `GET /api/desktop/admin/payments/wire-queue`: Dedicated verification queue for manual wire transfer orders with status `UNDER_REVIEW`, sorted in FIFO order (oldest first).
+  - `GET /api/desktop/admin/bank-accounts`: Institutional bank account inspection with capability-driven masking; masks `accountNumber` and `iban` with bullets unless the session holds `commerce.payments.edit_details` or SuperAdmin standing.
+- **Desktop Financial Client Service (`apps/edclipse-desktop/src/services/desktopPayments.ts`)**:
+  - Typed client API wrapper with Bearer token authentication, 401 token auto-refresh, device/staff revocation handling, typed `PaymentPermissionDeniedError` on 403, and simulated offline fallback.
+- **Native Payments & Bank Accounts Console (`apps/edclipse-desktop/src/views/PaymentsLedgerView.tsx` & `BankAccountsView.tsx`)**:
+  - Responsive multi-pane financial console featuring KPI summary cards by currency, status and method filters, order detail drawer, wire verification queue with deposit slip receipt preview modal, and institutional bank rails inspector.
+  - Wired into `apps/edclipse-desktop/src/App.tsx`, replacing the placeholder bridge for the `payments` route with `"Native"` sidebar badge.
+- **Sensitive Financial Mutations Architecture Proposal (`EDCLIPSE_PHASE_2_4_MUTATIONS_PLANNING_PROPOSAL.md`)**:
+  - Designed future write-enabled financial mutations under strict 4-Eyes dual-authorization, transaction-level PostgreSQL advisory locks (`pg_advisory_xact_lock`), zero floating-point arithmetic, hardware-tied staff authentication, and immutable audit logging.
+  - Verified zero mutation endpoints or database writes exist in Phase 2.4.
+- **CodeRabbit Remediations & Security Hardening**:
+  - *Historical Bank Snapshot Masking*: Applied `sanitizeBankSnapshot` across `GET /api/desktop/admin/payments`, `[id]`, and `wire-queue`; masks `accountNumber` and `iban` with bullets unless caller has `commerce.payments.edit_details` or SuperAdmin standing.
+  - *Settlement Currency Bucketing*: Separated gross pricing currency (`o.currency`) and settlement currency (`o.settlementCurrency`), guaranteeing PKR, USD, and INR values are never mixed.
+  - *Session Refresh Failure Isolation*: Isolated `clearSecureSession` strictly to refresh token rejection in `desktopPayments.ts`, preserving session on 403 or aborts.
+  - *Mock Financial Data Isolation*: Restricted offline mock fallbacks in `desktopPayments.ts` to `session.isSimulated === true`.
+  - *Search Debouncing & AbortController*: Added 300ms debounce, in-flight request cancellation, and `selectedOrderIdRef` stale-response isolation to `PaymentsLedgerView.tsx`.
+  - *Backlog Count Accuracy*: Derived `WireQueueResponse.totalCount` via `prisma.paymentAttempt.count` query in parallel with `take: 100` findMany.
+- **Automated Verification & Integrity Gates**:
+  - `scripts/test_edclipse_phase_2_4_payments.ts`: All 8/8 security & financial integrity gates passed (100% green).
+  - Desktop Vitest: All 10/10 test files and 83/83 tests passed (including 10/10 in `apps/edclipse-desktop/src/test/payments.test.tsx`).
+  - Next.js production build: 36/36 routes compiled cleanly with 0 type errors.
+  - Desktop Vite build: Clean production bundle in 1.96s with 0 errors.
+  - Semgrep SAST: 0 findings across 10 scanned targets with 76 rules.
+  - CodeRabbit CLI: 0 blocking issues.
+
+---
+
 ## [1.10.0-dev] — 2026-10-19 (Merged to `main` — PR #24, Merge Commit `a169527`)
 ### Phase 2.2: Native Desktop Support Desk Console
 

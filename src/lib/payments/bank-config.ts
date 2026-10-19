@@ -165,6 +165,46 @@ export function maskBankIdentifier(
   return "••••";
 }
 
+/**
+ * Sanitizes a stored JSON bank account snapshot.
+ * When `canViewRawCredentials` is false, masks `accountNumber` and `iban`
+ * using authoritative maskBankIdentifier, preventing exposure of sensitive banking credentials.
+ * Preserves non-sensitive reconciliation metadata (bankName, accountTitle, currency, instructions, swiftCode, raastId, etc.).
+ */
+export function sanitizeBankSnapshot(
+  snapshot: any,
+  canViewRawCredentials = false
+): any {
+  if (!snapshot) {
+    return null;
+  }
+  let parsed = snapshot;
+  if (typeof snapshot === "string") {
+    try {
+      parsed = JSON.parse(snapshot);
+    } catch {
+      return null;
+    }
+  }
+  if (!parsed || typeof parsed !== "object") {
+    return null;
+  }
+  if (canViewRawCredentials) {
+    return parsed;
+  }
+
+  const accountNumber = parsed.accountNumber || null;
+  const iban = parsed.iban || null;
+
+  return {
+    ...parsed,
+    accountNumber: parsed.maskedAccountNumber || maskBankIdentifier(accountNumber),
+    maskedAccountNumber: parsed.maskedAccountNumber || maskBankIdentifier(accountNumber),
+    iban: parsed.maskedIban || maskBankIdentifier(iban, { isIban: true }),
+    maskedIban: parsed.maskedIban || maskBankIdentifier(iban, { isIban: true }),
+  };
+}
+
 export function normalizeBankCurrency(currency?: string | null): SupportedBankCurrency {
   const upper = (currency || "").trim().toUpperCase();
   if (upper === "USD" || upper === "PKR" || upper === "INR") {
