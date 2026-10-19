@@ -315,36 +315,85 @@ export async function initiateDesktopAuthorization(
   return session;
 }
 
-// Single-flight refresh mutex: Prevents concurrent refresh-token rotation race conditions
-let activeRefreshPromise: Promise<DesktopSession> | null = null;
+// Single-flight refresh mutex & epoch tracking: Prevents concurrent refresh-token rotation race conditions and stale session resurrection
+interface ActiveRefreshState {
+  promise: Promise<DesktopSession>;
+  userId: string;
+  refreshToken: string;
+  epoch: number;
+}
+
+let activeRefresh: ActiveRefreshState | null = null;
+let globalRefreshEpoch = 0;
+
+/**
+ * Safely cancels or invalidates pending single-flight refresh operations.
+ * If target filters are provided, only cancels if the active refresh matches them.
+ * This guarantees cancellation cannot accidentally invalidate a newer session's refresh.
+ */
+export function cancelActiveSessionRefresh(target?: {
+  userId?: string;
+  refreshToken?: string;
+}): void {
+  if (!activeRefresh) return;
+
+  if (target) {
+    if (target.userId && activeRefresh.userId !== target.userId) {
+      return;
+    }
+    if (target.refreshToken && activeRefresh.refreshToken !== target.refreshToken) {
+      return;
+    }
+  }
+
+  // Increment epoch to invalidate in-flight resolution callbacks
+  globalRefreshEpoch++;
+  activeRefresh = null;
+}
 
 /**
  * Refreshes an active session using the stored refresh token.
  * Protected by a single-flight mutex so concurrent 401s share a single refresh request.
+ * Monotonically incremented epoch guarantees cancelled refreshes never resurrect revoked sessions.
  */
 export async function refreshDesktopSession(
   session: DesktopSession,
   serverUrl: string = getServerUrl()
 ): Promise<DesktopSession> {
-  if (activeRefreshPromise) {
-    return await activeRefreshPromise;
+  const currentUserId = session.user?.id || "";
+  const currentRefreshToken = session.refreshToken || "";
+
+  // If a refresh is already in-flight for this EXACT same session/user, share the single flight
+  if (
+    activeRefresh &&
+    activeRefresh.userId === currentUserId &&
+    activeRefresh.refreshToken === currentRefreshToken
+  ) {
+    return await activeRefresh.promise;
   }
 
-  activeRefreshPromise = (async () => {
+  const thisEpoch = ++globalRefreshEpoch;
+  const clientDeviceId = getOrCreateClientDeviceId();
+
+  const promise = (async () => {
     try {
-      const clientDeviceId = getOrCreateClientDeviceId();
       let res: any;
       try {
         res = await desktopFetch(`${serverUrl}/api/desktop/auth/refresh`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: {
-            refresh_token: session.refreshToken,
+            refresh_token: currentRefreshToken,
             client_device_id: clientDeviceId,
           },
         });
       } catch {
         res = null;
+      }
+
+      // Check if this refresh was cancelled or superseded while waiting for network
+      if (globalRefreshEpoch !== thisEpoch) {
+        throw new Error("SESSION_REFRESH_CANCELLED");
       }
 
       if (!res || !res.ok) {
@@ -360,14 +409,28 @@ export async function refreshDesktopSession(
         expiresAt: Date.now() + (data.expires_in || 900) * 1000,
       };
 
+      // Double-check cancellation before persisting credentials to disk
+      if (globalRefreshEpoch !== thisEpoch) {
+        throw new Error("SESSION_REFRESH_CANCELLED");
+      }
+
       await saveSecureSession(updatedSession);
       return updatedSession;
     } finally {
-      activeRefreshPromise = null;
+      if (activeRefresh?.epoch === thisEpoch) {
+        activeRefresh = null;
+      }
     }
   })();
 
-  return await activeRefreshPromise;
+  activeRefresh = {
+    promise,
+    userId: currentUserId,
+    refreshToken: currentRefreshToken,
+    epoch: thisEpoch,
+  };
+
+  return await promise;
 }
 
 /**
@@ -377,6 +440,9 @@ export async function logoutDesktopSession(
   session: DesktopSession | null,
   serverUrl: string = getServerUrl()
 ): Promise<void> {
+  cancelActiveSessionRefresh(
+    session ? { userId: session.user?.id } : undefined
+  );
   abortAllDesktopRequests();
   if (session && session.accessToken) {
     await desktopFetch(`${serverUrl}/api/desktop/auth/logout`, {
@@ -397,6 +463,9 @@ export async function revokeCurrentDevice(
   session: DesktopSession | null,
   serverUrl: string = getServerUrl()
 ): Promise<void> {
+  cancelActiveSessionRefresh(
+    session ? { userId: session.user?.id } : undefined
+  );
   abortAllDesktopRequests();
   if (session && session.accessToken) {
     await desktopFetch(`${serverUrl}/api/desktop/device/revoke`, {
@@ -473,7 +542,10 @@ export async function validateDesktopSession(
         } else if (retryRes.status === 401) {
           return { valid: false, reason: "REVOKED_OR_EXPIRED" };
         }
-      } catch (refreshErr) {
+      } catch (refreshErr: any) {
+        if (refreshErr?.message === "SESSION_REFRESH_CANCELLED") {
+          return { valid: false, reason: "REFRESH_CANCELLED" };
+        }
         return { valid: false, reason: "REFRESH_FAILED" };
       }
     }

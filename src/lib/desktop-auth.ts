@@ -16,6 +16,7 @@ import { isPlatformStaffRole, isStaffBearingAccount, UserRole } from "@/lib/type
 import { loadUserContext40 } from "@/lib/permissions/service-4-0";
 import { evaluateAllEffectiveCapabilities40 } from "@/lib/permissions/effective-4-0";
 import { NextResponse } from "next/server";
+import { notifyDeviceRevocation, notifyStaffRevocation } from "@/lib/desktop-events";
 
 export const DESKTOP_AUTH_CODE_TTL_MS = 120 * 1000; // 2 minutes
 export const DESKTOP_ACCESS_TOKEN_TTL = "15m";
@@ -641,7 +642,32 @@ export async function revokeDesktopDevice(userId: string, deviceId: string, reas
   let revoked = false;
   const allowFallback = isMemoryFallbackAllowed();
 
-  // 1. Update in DB if available
+  // 1. Resolve clientDeviceId if database or memory record is present
+  let targetClientDeviceId = deviceId;
+  if (allowFallback) {
+    for (const dev of memoryDevices.values()) {
+      if (dev.userId === userId && (dev.id === deviceId || dev.clientDeviceId === deviceId)) {
+        targetClientDeviceId = dev.clientDeviceId;
+        break;
+      }
+    }
+  }
+  try {
+    if ((prisma as any).desktopDevice?.findFirst) {
+      const existing = await (prisma as any).desktopDevice.findFirst({
+        where: {
+          userId,
+          OR: [{ id: deviceId }, { clientDeviceId: deviceId }],
+        },
+        select: { clientDeviceId: true },
+      });
+      if (existing?.clientDeviceId) {
+        targetClientDeviceId = existing.clientDeviceId;
+      }
+    }
+  } catch {}
+
+  // 2. Update in DB if available
   try {
     if ((prisma as any).desktopDevice?.updateMany) {
       const res = await (prisma as any).desktopDevice.updateMany({
@@ -668,7 +694,7 @@ export async function revokeDesktopDevice(userId: string, deviceId: string, reas
     }
   }
 
-  // 2. Update in-memory map ONLY if fallback allowed
+  // 3. Update in-memory map ONLY if fallback allowed
   if (allowFallback) {
     for (const dev of memoryDevices.values()) {
       if (dev.userId === userId && (dev.id === deviceId || dev.clientDeviceId === deviceId)) {
@@ -680,6 +706,9 @@ export async function revokeDesktopDevice(userId: string, deviceId: string, reas
       }
     }
   }
+
+  // 4. Dispatch real-time revocation event via Desktop Event Hub (Phase 2.5)
+  notifyDeviceRevocation(userId, targetClientDeviceId, reason);
 
   return revoked;
 }

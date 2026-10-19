@@ -48,6 +48,7 @@ import {
   loadSecureSession,
   clearSecureSession,
   refreshDesktopSession,
+  cancelActiveSessionRefresh,
   validateDesktopSession,
   logoutDesktopSession,
   MOCK_STAFF_PROFILE,
@@ -56,6 +57,7 @@ import {
 } from "./services/desktopAuth";
 import { getServerUrl } from "./services/desktopEnvironment";
 import { abortAllDesktopRequests } from "./services/desktopHttp";
+import { startDesktopEventStream, stopDesktopEventStream } from "./services/desktopEvents";
 import { LockedWelcomeScreen } from "./components/auth/LockedWelcomeScreen";
 import { clearVideoCache } from "./services/desktopVideo";
 import { ArrowRight, Subtitles, ShieldCheck, Activity, Cpu, Settings, Video, FolderTree, ListOrdered, LifeBuoy, CreditCard, Layers } from "lucide-react";
@@ -162,6 +164,16 @@ export const App: React.FC = () => {
   const [studioVideoContext, setStudioVideoContext] = useState<WorkspaceVideoContext | null>(null);
   const [activeCourseId, setActiveCourseId] = useState<string | null>(null);
 
+  // Monotonic Session Generation / Revocation Epoch:
+  // Invalidates pending asynchronous callbacks across revocation, logout, or account switching
+  const sessionEpochRef = React.useRef<number>(0);
+  // Live session ref ensures asynchronous verification compares against current state rather than stale closures
+  const sessionRef = React.useRef<DesktopSession | null>(session);
+
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
   // Per-User Active Course Persistence (Prevents cross-account leakage)
   useEffect(() => {
     if (!session?.user?.id) {
@@ -241,6 +253,7 @@ export const App: React.FC = () => {
     async function initSession() {
       setIsCheckingSession(true);
       setAuthError(null);
+      const capturedEpoch = sessionEpochRef.current;
       try {
         if (typeof window !== "undefined" && window.location.hash.includes("auto_auth")) {
           const isDenied = window.location.hash.includes("denied");
@@ -253,19 +266,27 @@ export const App: React.FC = () => {
             capabilities: isDenied ? {} : MOCK_STAFF_CAPABILITIES,
             isSimulated: true,
           };
-          setSession(devSession);
-          setAuthState("AUTHENTICATED");
+          if (sessionEpochRef.current === capturedEpoch) {
+            setSession(devSession);
+            setAuthState("AUTHENTICATED");
+          }
           return;
         }
 
         const saved = await loadSecureSession();
+        if (sessionEpochRef.current !== capturedEpoch) return;
+
         if (saved && saved.accessToken) {
           const result = await validateDesktopSession(saved, getServerUrl());
+          if (sessionEpochRef.current !== capturedEpoch) return;
+
           if (result.valid) {
             const activeSess = result.session || saved;
             setSession(activeSess);
             setAuthState("AUTHENTICATED");
           } else {
+            sessionEpochRef.current += 1;
+            cancelActiveSessionRefresh({ userId: saved.user?.id });
             await clearSecureSession();
             setSession(null);
             setAuthState("SESSION_EXPIRED");
@@ -315,10 +336,26 @@ export const App: React.FC = () => {
   useEffect(() => {
     const handleWindowFocus = async () => {
       if (!session || session.isSimulated || authState !== "AUTHENTICATED") return;
+      const capturedEpoch = sessionEpochRef.current;
+      const capturedUserId = session.user?.id;
+      const capturedToken = session.accessToken;
+
       try {
         const result = await validateDesktopSession(session, getServerUrl());
+        if (
+          sessionEpochRef.current !== capturedEpoch ||
+          !sessionRef.current ||
+          sessionRef.current.user?.id !== capturedUserId ||
+          sessionRef.current.accessToken !== capturedToken
+        ) {
+          return;
+        }
+
         if (!result.valid) {
           console.warn("Session revoked during background focus check. Halting active operations.");
+          sessionEpochRef.current += 1;
+          cancelActiveSessionRefresh({ userId: capturedUserId });
+          stopDesktopEventStream();
           abortAllDesktopRequests();
           try {
             await cancelTranscription("active");
@@ -345,6 +382,10 @@ export const App: React.FC = () => {
       const newEnv = e.detail;
       clearVideoCache();
       if (newEnv === "production" && session?.isSimulated) {
+        sessionEpochRef.current += 1;
+        cancelActiveSessionRefresh();
+        stopDesktopEventStream();
+        abortAllDesktopRequests();
         clearSecureSession();
         setSession(null);
         setAuthState("SIGNED_OUT");
@@ -356,19 +397,43 @@ export const App: React.FC = () => {
 
   // Proactive Session Lifecycle Watchdog: Automatically refreshes near-expiry access tokens
   useEffect(() => {
-    if (!session || !session.refreshToken || session.isSimulated) return;
+    if (!session || !session.refreshToken || session.isSimulated || authState !== "AUTHENTICATED") return;
 
     const checkAndRefresh = async () => {
       if (!session.expiresAt) return;
       const timeLeft = session.expiresAt - Date.now();
       // If less than 2 minutes left (or expired), proactively refresh in background
       if (timeLeft < 120_000) {
+        const capturedEpoch = sessionEpochRef.current;
+        const capturedUserId = session.user?.id;
+        const capturedToken = session.refreshToken;
+
         try {
           const refreshed = await refreshDesktopSession(session);
+
+          // Epoch and live identity check: verify epoch hasn't moved and session ref still matches
+          if (
+            sessionEpochRef.current !== capturedEpoch ||
+            !sessionRef.current ||
+            sessionRef.current.user?.id !== capturedUserId ||
+            sessionRef.current.refreshToken !== capturedToken
+          ) {
+            console.warn("[AUTH RACE PREVENTION] Discarding stale refreshed session after revocation/epoch change.");
+            return;
+          }
+
           setSession(refreshed);
           setAuthState("AUTHENTICATED");
-        } catch {
-          if (Date.now() > session.expiresAt) {
+        } catch (err: any) {
+          if (err?.message === "SESSION_REFRESH_CANCELLED") {
+            console.warn("[AUTH RACE PREVENTION] Refresh was cancelled. Discarding.");
+            return;
+          }
+          if (
+            sessionEpochRef.current === capturedEpoch &&
+            sessionRef.current?.user?.id === capturedUserId &&
+            Date.now() > session.expiresAt
+          ) {
             setAuthState("SESSION_EXPIRED");
           }
         }
@@ -377,7 +442,54 @@ export const App: React.FC = () => {
 
     const interval = setInterval(checkAndRefresh, 45_000); // Check every 45s
     return () => clearInterval(interval);
-  }, [session]);
+  }, [session, authState]);
+
+  // Real-Time Telemetry & Session Revocation Watchdog (Phase 2.5 SSE Stream)
+  useEffect(() => {
+    if (!session || !session.accessToken || session.isSimulated || authState !== "AUTHENTICATED") {
+      stopDesktopEventStream();
+      return;
+    }
+
+    startDesktopEventStream(
+      session,
+      {
+        onRevocation: (event) => {
+          console.warn(`[DESKTOP REVOCATION]: Authoritative event received: ${event.type}. Locking workstation.`);
+          sessionEpochRef.current += 1;
+          cancelActiveSessionRefresh({
+            userId: sessionRef.current?.user?.id || session?.user?.id,
+            refreshToken: sessionRef.current?.refreshToken || session?.refreshToken,
+          });
+          stopDesktopEventStream();
+          abortAllDesktopRequests();
+          try {
+            cancelTranscription("active");
+          } catch {}
+          clearSecureSession().catch(() => {});
+          setSession(null);
+          setAuthState(event.type === "DEVICE_REVOKED" ? "DEVICE_REVOKED" : "SESSION_EXPIRED");
+          setAuthError(
+            event.type === "DEVICE_REVOKED"
+              ? "This workstation hardware token has been remotely revoked by an administrator."
+              : event.type === "STAFF_REVOKED"
+              ? "Staff control center access has been revoked for this account."
+              : event.type === "ACCOUNT_SUSPENDED"
+              ? "Your account has been suspended. Please contact platform administration."
+              : "Your session has been terminated. Please sign in again."
+          );
+        },
+        onCapabilitiesUpdated: (newCapabilities) => {
+          setSession((prev) => (prev && prev.accessToken ? { ...prev, capabilities: newCapabilities } : null));
+        },
+      },
+      getServerUrl()
+    );
+
+    return () => {
+      stopDesktopEventStream();
+    };
+  }, [session?.user?.id, session?.accessToken, authState]);
 
 
   // Initial Data Fetch
@@ -484,6 +596,13 @@ export const App: React.FC = () => {
   };
 
   const handleUpdateSession = async (newSession: DesktopSession | null, newState: DesktopAuthState) => {
+    if (newState !== "AUTHENTICATED" || newSession?.user?.id !== session?.user?.id) {
+      sessionEpochRef.current += 1;
+      cancelActiveSessionRefresh();
+    }
+    if (authState !== "AUTHENTICATED" && newState === "AUTHENTICATED" && !newSession?.accessToken) {
+      return;
+    }
     setSession(newSession);
     setAuthState(newState);
   };
@@ -507,12 +626,20 @@ export const App: React.FC = () => {
   }, []);
 
   const handleSignOut = async () => {
+    sessionEpochRef.current += 1;
+    const currentSession = sessionRef.current || session;
+    cancelActiveSessionRefresh(
+      currentSession
+        ? { userId: currentSession.user?.id, refreshToken: currentSession.refreshToken }
+        : undefined
+    );
     try {
+      stopDesktopEventStream();
       abortAllDesktopRequests();
       try {
         await cancelTranscription("active");
       } catch {}
-      await logoutDesktopSession(session, getServerUrl());
+      await logoutDesktopSession(currentSession, getServerUrl());
     } finally {
       await clearSecureSession();
       setSession(null);
@@ -551,6 +678,8 @@ export const App: React.FC = () => {
         initialError={authError}
         serverUrl={getServerUrl()}
         onLoginSuccess={async (newSession) => {
+          sessionEpochRef.current += 1;
+          cancelActiveSessionRefresh();
           setSession(newSession);
           setAuthState("AUTHENTICATED");
           setAuthError(null);

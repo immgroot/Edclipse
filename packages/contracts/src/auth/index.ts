@@ -187,3 +187,37 @@ export interface DesktopSsoDispatchResponse {
   message?: string;
   requiredCapability?: string;
 }
+
+/**
+ * Real-Time Desktop Session & Device Telemetry Event Types (Phase 2.5)
+ */
+export type DesktopTelemetryEventType =
+  | "CONNECTED"
+  | "PING"
+  | "DEVICE_REVOKED"
+  | "STAFF_REVOKED"
+  | "ACCOUNT_SUSPENDED"
+  | "SESSION_TERMINATED"
+  | "CAPABILITIES_UPDATED";
+
+/**
+ * Standard Server-Sent Events (SSE) Telemetry Payload for Desktop Control Center.
+ * Delivered via GET /api/desktop/events.
+ */
+export interface DesktopTelemetryEvent {
+  type: DesktopTelemetryEventType;
+  userId: string;
+  clientDeviceId?: string;
+  timestamp: number;
+  reason?: string;
+  capabilities?: Record<string, boolean>;
+}
+
+/**
+ * Client-Side Connection Lifecycle Status for Desktop Telemetry Stream.
+ */
+export type DesktopEventStreamStatus =
+  | "DISCONNECTED"
+  | "CONNECTING"
+  | "CONNECTED"
+  | "RECONNECTING";
