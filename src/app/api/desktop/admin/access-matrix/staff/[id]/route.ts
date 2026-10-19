@@ -16,6 +16,7 @@ import {
   DesktopDeviceItemDTO,
   StaffOverrideDTO,
   StaffTemporaryGrantDTO,
+  isStaffBearingAccount,
 } from "@edclipse/contracts/rbac";
 
 export const dynamic = "force-dynamic";
@@ -110,6 +111,8 @@ export async function GET(
         role: true,
         status: true,
         staffStatus: true,
+        staffRoleId: true,
+        staffBranchId: true,
         mfaEnabled: true,
         superAdminClaimedAt: true,
         createdAt: true,
@@ -148,7 +151,7 @@ export async function GET(
       },
     });
 
-    if (!targetUser) {
+    if (!targetUser || !isStaffBearingAccount(targetUser as any)) {
       return NextResponse.json(
         {
           success: false,
@@ -223,7 +226,7 @@ export async function GET(
       appVersion: d.appVersion,
       ipAddress: canViewSensitiveSecurity ? d.ipAddress : "[REDACTED]",
       status: d.status,
-      lastSeenAt: d.lastSeenAt ? new Date(d.lastSeenAt).toISOString() : new Date().toISOString(),
+      lastSeenAt: d.lastSeenAt ? new Date(d.lastSeenAt).toISOString() : null,
       createdAt: d.createdAt ? new Date(d.createdAt).toISOString() : new Date().toISOString(),
       revokedAt: d.revokedAt ? new Date(d.revokedAt).toISOString() : null,
       revokedReason: d.revokedReason || null,

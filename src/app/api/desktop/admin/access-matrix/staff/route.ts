@@ -7,6 +7,30 @@ import {
   StaffDirectoryItemDTO,
 } from "@edclipse/contracts/rbac";
 
+const STAFF_DIRECTORY_ROLES = [
+  "FOUNDER",
+  "CO_FOUNDER",
+  "HEAD_ADMINISTRATOR",
+  "ADMINISTRATOR",
+  "HEAD_MODERATOR",
+  "MODERATOR",
+  "SUPPORT",
+  "SUPER_ADMIN",
+  "ADMIN",
+  "PLATFORM_ADMIN",
+  "BILLING_ADMIN",
+  "SUPPORT_AGENT",
+  "PLATFORM_MANAGER",
+  "CONTENT_MANAGER",
+  "PLATFORM_MODERATOR",
+  "BILLING_MANAGER",
+  "PAYMENTS_SPECIALIST",
+  "BILLING_SUPPORT",
+  "SUPPORT_ADMIN",
+  "SUPPORT_MANAGER",
+  "SENIOR_SUPPORT_AGENT",
+] as const;
+
 export const dynamic = "force-dynamic";
 
 /**
@@ -76,29 +100,7 @@ export async function GET(req: NextRequest) {
         { staffBranchId: { not: null } },
         {
           role: {
-            in: [
-              "FOUNDER",
-              "CO_FOUNDER",
-              "HEAD_ADMINISTRATOR",
-              "ADMINISTRATOR",
-              "HEAD_MODERATOR",
-              "MODERATOR",
-              "SUPPORT",
-              "SUPER_ADMIN",
-              "ADMIN",
-              "PLATFORM_ADMIN",
-              "BILLING_ADMIN",
-              "SUPPORT_AGENT",
-              "PLATFORM_MANAGER",
-              "CONTENT_MANAGER",
-              "PLATFORM_MODERATOR",
-              "BILLING_MANAGER",
-              "PAYMENTS_SPECIALIST",
-              "BILLING_SUPPORT",
-              "SUPPORT_ADMIN",
-              "SUPPORT_MANAGER",
-              "SENIOR_SUPPORT_AGENT",
-            ],
+            in: [...STAFF_DIRECTORY_ROLES],
           },
         },
       ],
@@ -213,20 +215,6 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    const knownRoles = [
-      "FOUNDER",
-      "CO_FOUNDER",
-      "HEAD_ADMINISTRATOR",
-      "ADMINISTRATOR",
-      "HEAD_MODERATOR",
-      "MODERATOR",
-      "SUPPORT",
-      "SUPER_ADMIN",
-      "PLATFORM_ADMIN",
-      "BILLING_ADMIN",
-      "SUPPORT_AGENT",
-    ];
-
     const response: DesktopStaffDirectoryResponse = {
       success: true,
       staff,
@@ -235,7 +223,7 @@ export async function GET(req: NextRequest) {
       pageSize,
       totalPages: Math.max(1, Math.ceil(totalCount / pageSize)),
       branches: allBranches,
-      roles: knownRoles,
+      roles: [...STAFF_DIRECTORY_ROLES],
     };
 
     return NextResponse.json(response);

@@ -138,7 +138,7 @@ export interface DesktopDeviceItemDTO {
   appVersion: string | null;
   ipAddress: string | null;
   status: "ACTIVE" | "REVOKED";
-  lastSeenAt: string;
+  lastSeenAt: string | null;
   createdAt: string;
   revokedAt: string | null;
   revokedReason: string | null;

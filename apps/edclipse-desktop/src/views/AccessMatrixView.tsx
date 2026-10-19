@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   Users,
   Shield,
@@ -91,26 +91,76 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
     revoked: 0,
   });
 
-  // Loading & Error States
+  // Loading & Partitioned Error States
   const [isLoadingDirectory, setIsLoadingDirectory] = useState<boolean>(true);
   const [isLoadingProfile, setIsLoadingProfile] = useState<boolean>(false);
   const [isLoadingDevices, setIsLoadingDevices] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [directoryError, setDirectoryError] = useState<string | null>(null);
+  const [devicesError, setDevicesError] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [ssoError, setSsoError] = useState<string | null>(null);
   const [isDenied, setIsDenied] = useState<boolean>(false);
   const [isSsoLaunching, setIsSsoLaunching] = useState<boolean>(false);
 
-  // Load Staff Directory
-  const loadDirectory = useCallback(async () => {
+  // Search Debouncing (300ms) to prevent race conditions on rapid keystrokes
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState<string>(searchQuery);
+  const [debouncedDevicesSearch, setDebouncedDevicesSearch] = useState<string>(devicesSearch);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedDevicesSearch(devicesSearch);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [devicesSearch]);
+
+  // Stale profile request cancellation ref
+  const profileAbortRef = useRef<AbortController | null>(null);
+
+  // Account switching invalidation: clear state, pending requests, and previous errors when session user changes
+  useEffect(() => {
+    profileAbortRef.current?.abort();
+    profileAbortRef.current = null;
+    setSelectedStaffId(null);
+    setSelectedProfile(null);
+    setDirectoryError(null);
+    setDevicesError(null);
+    setProfileError(null);
+    setSsoError(null);
+    setIsDenied(false); // Finding 2: Reset isDenied so new session re-evaluates permissions
+  }, [session?.user?.id]);
+
+  // Component unmount cleanup: abort in-flight profile requests
+  useEffect(() => {
+    return () => {
+      profileAbortRef.current?.abort();
+      profileAbortRef.current = null;
+    };
+  }, []);
+
+  // Load Staff Directory with cancellation and debounced search
+  const loadDirectory = useCallback(async (signal?: AbortSignal) => {
     if (!session || !canViewMatrix) return;
     setIsLoadingDirectory(true);
-    setError(null);
+    setDirectoryError(null);
     try {
-      const res = await fetchStaffDirectory(session, {
-        search: searchQuery.trim() || undefined,
-        role: roleFilter !== "ALL" ? roleFilter : undefined,
-        branch: branchFilter !== "ALL" ? branchFilter : undefined,
-        status: statusFilter !== "ALL" ? statusFilter : undefined,
-      });
+      const res = await fetchStaffDirectory(
+        session,
+        {
+          search: debouncedSearchQuery.trim() || undefined,
+          role: roleFilter !== "ALL" ? roleFilter : undefined,
+          branch: branchFilter !== "ALL" ? branchFilter : undefined,
+          status: statusFilter !== "ALL" ? statusFilter : undefined,
+        },
+        { signal }
+      );
+      if (signal?.aborted) return;
       if (res.success) {
         setStaffList(res.staff);
         setTotalStaff(res.total);
@@ -118,26 +168,36 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
         if (res.roles?.length) setRoles(res.roles);
       }
     } catch (err: any) {
+      if (err.name === "AbortError" || err.message === "REQUEST_ABORTED" || signal?.aborted) {
+        return; // Stale query aborted, ignore
+      }
       if (err instanceof AccessMatrixPermissionDeniedError) {
         setIsDenied(true);
       } else {
-        setError(err.message || "Failed to load staff directory.");
+        setDirectoryError(err.message || "Failed to load staff directory.");
       }
     } finally {
-      setIsLoadingDirectory(false);
+      if (!signal?.aborted) {
+        setIsLoadingDirectory(false);
+      }
     }
-  }, [session, canViewMatrix, searchQuery, roleFilter, branchFilter, statusFilter]);
+  }, [session, canViewMatrix, debouncedSearchQuery, roleFilter, branchFilter, statusFilter]);
 
-  // Load Devices Inventory
-  const loadDevices = useCallback(async () => {
+  // Load Devices Inventory with cancellation and debounced search
+  const loadDevices = useCallback(async (signal?: AbortSignal) => {
     if (!session || !canViewMatrix) return;
     setIsLoadingDevices(true);
-    setError(null);
+    setDevicesError(null);
     try {
-      const res = await fetchDesktopDevices(session, {
-        status: devicesStatusFilter,
-        search: devicesSearch.trim() || undefined,
-      });
+      const res = await fetchDesktopDevices(
+        session,
+        {
+          status: devicesStatusFilter,
+          search: debouncedDevicesSearch.trim() || undefined,
+        },
+        { signal }
+      );
+      if (signal?.aborted) return;
       if (res.success) {
         setDevicesList(res.devices);
         setDeviceStats({
@@ -147,59 +207,84 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
         });
       }
     } catch (err: any) {
+      if (err.name === "AbortError" || err.message === "REQUEST_ABORTED" || signal?.aborted) {
+        return; // Stale query aborted, ignore
+      }
       if (err instanceof AccessMatrixPermissionDeniedError) {
         setIsDenied(true);
       } else {
-        setError(err.message || "Failed to load trusted devices.");
+        setDevicesError(err.message || "Failed to load trusted devices.");
       }
     } finally {
-      setIsLoadingDevices(false);
+      if (!signal?.aborted) {
+        setIsLoadingDevices(false);
+      }
     }
-  }, [session, canViewMatrix, devicesStatusFilter, devicesSearch]);
+  }, [session, canViewMatrix, devicesStatusFilter, debouncedDevicesSearch]);
 
-  // Load Staff Detail
-  const loadStaffProfile = useCallback(async (staffId: string) => {
+  // Load Staff Detail with cancellation and race-condition target verification
+  const loadStaffProfile = useCallback(async (staffId: string, signal?: AbortSignal) => {
     if (!session || !canViewMatrix) return;
     setIsLoadingProfile(true);
-    setError(null);
+    setProfileError(null);
     try {
-      const res = await fetchStaffDetail(session, staffId);
+      const res = await fetchStaffDetail(session, staffId, { signal });
+      if (signal?.aborted) return;
       if (res.success && res.profile) {
-        setSelectedProfile(res.profile);
+        // Finding 1 Invariant: Verify returned profile matches current target before committing to state
+        if (res.profile.user.id === staffId) {
+          setSelectedProfile(res.profile);
+        }
       }
     } catch (err: any) {
-      setError(err.message || "Failed to load staff access profile.");
+      if (err.name === "AbortError" || err.message === "REQUEST_ABORTED" || signal?.aborted) {
+        return;
+      }
+      setProfileError(err.message || "Failed to load staff access profile.");
     } finally {
-      setIsLoadingProfile(false);
+      if (!signal?.aborted) {
+        setIsLoadingProfile(false);
+      }
     }
   }, [session, canViewMatrix]);
 
   useEffect(() => {
+    const controller = new AbortController();
     if (activeMainTab === "DIRECTORY") {
-      loadDirectory();
+      loadDirectory(controller.signal);
     } else if (activeMainTab === "DEVICES") {
-      loadDevices();
+      loadDevices(controller.signal);
     }
+    return () => {
+      controller.abort();
+    };
   }, [activeMainTab, loadDirectory, loadDevices]);
 
   const handleSelectStaff = (staffId: string) => {
+    profileAbortRef.current?.abort();
+    const controller = new AbortController();
+    profileAbortRef.current = controller;
     setSelectedStaffId(staffId);
     setProfileSubTab("CAPABILITIES");
-    loadStaffProfile(staffId);
+    loadStaffProfile(staffId, controller.signal);
   };
 
   const handleBackToDirectory = () => {
+    profileAbortRef.current?.abort();
+    profileAbortRef.current = null;
     setSelectedStaffId(null);
     setSelectedProfile(null);
+    setProfileError(null);
   };
 
   const handleLaunchWebSso = async () => {
     if (!session || isSsoLaunching) return;
     setIsSsoLaunching(true);
+    setSsoError(null);
     try {
       await launchAdminPortal("/admin/access-matrix", session);
     } catch (err: any) {
-      setError(err.message || "Failed to launch Web Admin Single-Sign-On.");
+      setSsoError(err.message || "Failed to launch Web Admin Single-Sign-On.");
     } finally {
       setIsSsoLaunching(false);
     }
@@ -217,7 +302,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
     if (capabilityStatusFilter === "ALLOWED") {
       items = items.filter((c) => c.allowed);
     } else if (capabilityStatusFilter === "LOCKED") {
-      items = items.filter((c) => !c.allowed);
+      items = items.filter((c) => c.presentation === "LOCKED");
     } else if (capabilityStatusFilter === "OVERRIDDEN") {
       items = items.filter((c) => c.individualOverride !== "DEFAULT" || c.temporaryActive);
     }
@@ -285,13 +370,15 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
           <Button
             variant="outline"
             size="sm"
-            onClick={activeMainTab === "DIRECTORY" ? loadDirectory : loadDevices}
-            disabled={isLoadingDirectory || isLoadingDevices}
+            onClick={() => (activeMainTab === "DIRECTORY" ? loadDirectory() : loadDevices())}
+            disabled={activeMainTab === "DIRECTORY" ? isLoadingDirectory : isLoadingDevices}
             className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 mr-1.5 ${
-                isLoadingDirectory || isLoadingDevices ? "animate-spin text-indigo-400" : ""
+                (activeMainTab === "DIRECTORY" ? isLoadingDirectory : isLoadingDevices)
+                  ? "animate-spin text-indigo-400"
+                  : ""
               }`}
             />
             Sync State
@@ -360,15 +447,15 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
         </div>
       )}
 
-      {/* Global Error Banner */}
-      {error && (
+      {/* Global SSO Error Banner */}
+      {ssoError && (
         <div className="mx-6 mt-4 p-3 bg-rose-950/40 border border-rose-800 rounded-lg flex items-center justify-between text-xs text-rose-300 shrink-0">
           <div className="flex items-center space-x-2">
             <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-            <span>{error}</span>
+            <span>{ssoError}</span>
           </div>
           <button
-            onClick={() => setError(null)}
+            onClick={() => setSsoError(null)}
             className="text-rose-400 hover:text-rose-200 font-mono text-xs"
           >
             Dismiss
@@ -460,16 +547,16 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                         <span>Deriving staff access directory from authoritative store...</span>
                       </td>
                     </tr>
-                  ) : error ? (
+                  ) : directoryError ? (
                     <tr>
                       <td colSpan={6} className="py-12 text-center text-rose-400">
                         <AlertCircle className="w-8 h-8 mx-auto text-rose-500 mb-2" />
                         <p className="font-medium text-rose-300">Failed to load staff directory</p>
-                        <p className="text-slate-400 text-xs mt-1">{error}</p>
+                        <p className="text-slate-400 text-xs mt-1">{directoryError}</p>
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={loadDirectory}
+                          onClick={() => loadDirectory()}
                           className="mt-3 border-rose-800 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 text-xs"
                         >
                           Retry
@@ -602,7 +689,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => loadStaffProfile(selectedStaffId)}
+                  onClick={() => selectedStaffId && handleSelectStaff(selectedStaffId)}
                   disabled={isLoadingProfile}
                   className="border-slate-700 bg-slate-800 text-slate-300 text-xs py-1"
                 >
@@ -622,16 +709,16 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                   Evaluating permanent invariants, branch ceilings, personal overrides, and DAG dependencies.
                 </p>
               </div>
-            ) : error || !selectedProfile ? (
+            ) : profileError || !selectedProfile ? (
               <div className="py-20 text-center text-rose-400">
                 <AlertCircle className="w-8 h-8 mx-auto text-rose-500 mb-3" />
                 <p className="font-medium text-rose-300">
-                  {error || "Staff access profile could not be loaded."}
+                  {profileError || "Staff access profile could not be loaded."}
                 </p>
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => selectedStaffId && loadStaffProfile(selectedStaffId)}
+                  onClick={() => selectedStaffId && handleSelectStaff(selectedStaffId)}
                   className="mt-4 border-rose-800 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 text-xs"
                 >
                   Retry Resolution Engine
@@ -1021,10 +1108,10 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
 
                               <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-400 border-t border-slate-800/80 pt-2">
                                 <div>
-                                  OS: <span className="text-slate-200">{dev.osVersion || "Windows"}</span>
+                                  OS: <span className="text-slate-200">{dev.osVersion || "Unknown"}</span>
                                 </div>
                                 <div>
-                                  App Version: <span className="text-slate-200 font-mono">{dev.appVersion || "1.2.1"}</span>
+                                  App Version: <span className="text-slate-200 font-mono">{dev.appVersion || "Unknown"}</span>
                                 </div>
                                 <div>
                                   Registered:{" "}
@@ -1035,7 +1122,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                                 <div>
                                   Last Seen:{" "}
                                   <span className="text-slate-200">
-                                    {new Date(dev.lastSeenAt).toLocaleTimeString()}
+                                    {dev.lastSeenAt ? new Date(dev.lastSeenAt).toLocaleString() : "Never seen"}
                                   </span>
                                 </div>
                                 <div>
@@ -1122,16 +1209,16 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                         <span>Querying trusted device posture and telemetry...</span>
                       </td>
                     </tr>
-                  ) : error ? (
+                  ) : devicesError ? (
                     <tr>
                       <td colSpan={6} className="py-12 text-center text-rose-400">
                         <AlertCircle className="w-8 h-8 mx-auto text-rose-500 mb-2" />
                         <p className="font-medium text-rose-300">Failed to load device inventory</p>
-                        <p className="text-slate-400 text-xs mt-1">{error}</p>
+                        <p className="text-slate-400 text-xs mt-1">{devicesError}</p>
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={loadDevices}
+                          onClick={() => loadDevices()}
                           className="mt-3 border-rose-800 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 text-xs"
                         >
                           Retry
@@ -1156,7 +1243,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
                             <div>
                               <div className="font-semibold text-slate-200">{dev.deviceLabel}</div>
                               <div className="text-slate-400 text-[11px] font-mono">
-                                {dev.osVersion || "Windows"} • App v{dev.appVersion || "1.2.1"}
+                                {dev.osVersion || "Unknown OS"} • App {dev.appVersion ? `v${dev.appVersion}` : "version unknown"}
                               </div>
                               <div className="text-slate-500 text-[10px] font-mono">
                                 ID: {dev.clientDeviceId}
@@ -1198,7 +1285,7 @@ export const AccessMatrixView: React.FC<AccessMatrixViewProps> = ({
 
                         <td className="py-3 px-4">
                           <div className="text-slate-300 text-[11px]">
-                            Last Seen: {new Date(dev.lastSeenAt).toLocaleString()}
+                            Last Seen: {dev.lastSeenAt ? new Date(dev.lastSeenAt).toLocaleString() : "Never seen"}
                           </div>
                           <div className="text-slate-500 text-[10px]">
                             Enrolled: {new Date(dev.createdAt).toLocaleDateString()}

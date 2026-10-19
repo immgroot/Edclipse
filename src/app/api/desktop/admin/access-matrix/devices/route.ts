@@ -110,7 +110,7 @@ export async function GET(req: NextRequest) {
         appVersion: d.appVersion,
         ipAddress: canViewSensitiveSecurity ? d.ipAddress : "[REDACTED]",
         status: d.status,
-        lastSeenAt: d.lastSeenAt ? new Date(d.lastSeenAt).toISOString() : new Date().toISOString(),
+        lastSeenAt: d.lastSeenAt ? new Date(d.lastSeenAt).toISOString() : null,
         createdAt: d.createdAt ? new Date(d.createdAt).toISOString() : new Date().toISOString(),
         revokedAt: d.revokedAt ? new Date(d.revokedAt).toISOString() : null,
         revokedReason: d.revokedReason || null,

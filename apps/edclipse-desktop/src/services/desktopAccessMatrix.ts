@@ -431,8 +431,12 @@ async function requestAccessMatrixApi<T>(
   const serverUrl = getServerUrl();
 
   // If running in simulated mode, bypass network and return simulated responses
-  if (isSimulated || !session?.accessToken) {
+  if (isSimulated) {
     return handleSimulatedRequest<T>(path);
+  }
+
+  if (!session?.accessToken) {
+    throw new AccessMatrixSessionExpiredError();
   }
 
   const url = `${serverUrl}${path}`;
@@ -453,11 +457,6 @@ async function requestAccessMatrixApi<T>(
     if (netErr.name === "AbortError" || netErr.message === "REQUEST_ABORTED") {
       throw netErr;
     }
-    // In dev / test, if server is down, fallback to simulated
-    if (process.env.NODE_ENV !== "production") {
-      console.warn(`[AccessMatrix Service] Server unreachable at ${serverUrl}, falling back to simulated data:`, netErr);
-      return handleSimulatedRequest<T>(path);
-    }
     throw new AccessMatrixApiError(
       `Failed to connect to Edclipse server at ${serverUrl}.`,
       0,
@@ -467,7 +466,7 @@ async function requestAccessMatrixApi<T>(
 
   // 1. Handle 401 Unauthorized (Expired token or revoked device)
   if (response.status === 401) {
-    const errData = typeof response.data === "object" ? response.data : {};
+    const errData = response.data && typeof response.data === "object" ? response.data : {};
     const errCode = typeof errData.error === "string" ? errData.error : "";
     const errMsg = typeof errData.message === "string" ? errData.message : "Unauthorized.";
 
@@ -494,6 +493,17 @@ async function requestAccessMatrixApi<T>(
       ) {
         await clearSecureSession();
         throw new AccessMatrixDeviceRevokedError();
+      }
+      if (refreshErr?.message === "SESSION_REFRESH_CANCELLED") {
+        throw refreshErr;
+      }
+      const status = refreshErr?.status;
+      if (status !== 401 && status !== 403) {
+        throw new AccessMatrixApiError(
+          "Unable to renew desktop session. Check connectivity and retry.",
+          status || 0,
+          "NETWORK_ERROR"
+        );
       }
       await clearSecureSession();
       throw new AccessMatrixSessionExpiredError();
@@ -526,7 +536,7 @@ async function requestAccessMatrixApi<T>(
 
   // 2. Handle 403 Forbidden
   if (response.status === 403) {
-    const errData = typeof response.data === "object" ? response.data : {};
+    const errData = response.data && typeof response.data === "object" ? response.data : {};
     const errCode = typeof errData.error === "string" ? errData.error : "";
     const errMsg = typeof errData.message === "string" ? errData.message : "Forbidden.";
 

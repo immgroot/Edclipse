@@ -117,6 +117,17 @@ const mockPrisma: any = {
           const inList = args.where.id.in as string[];
           results = results.filter((u) => inList.includes(u.id));
         }
+        if (args.where.OR && Array.isArray(args.where.OR)) {
+          results = results.filter((u) => {
+            return args.where.OR.some((sub: any) => {
+              if (sub.role?.not === "STUDENT") return u.role !== "STUDENT";
+              if (sub.staffRoleId?.not === null) return u.staffRoleId != null;
+              if (sub.staffBranchId?.not === null) return u.staffBranchId != null;
+              if (sub.superAdminClaimedAt?.not === null) return u.superAdminClaimedAt != null;
+              return false;
+            });
+          });
+        }
         if (args.where.AND && Array.isArray(args.where.AND)) {
           for (const cond of args.where.AND) {
             if (cond.OR && Array.isArray(cond.OR)) {
@@ -383,6 +394,23 @@ function seedTestData() {
     lastLoginAt: null,
   });
 
+  // 5. Pure Student Account (Non-Staff)
+  db.users.set("usr_student", {
+    id: "usr_student",
+    name: "Alice Student",
+    email: "alice@student.org",
+    role: "STUDENT",
+    status: "ACTIVE",
+    staffStatus: "INACTIVE",
+    mfaEnabled: false,
+    superAdminClaimedAt: null,
+    sessionVersion: 1,
+    staffBranchId: null,
+    staffRoleId: null,
+    createdAt: new Date("2026-04-01T00:00:00Z"),
+    lastLoginAt: new Date(),
+  });
+
   // Devices
   db.devices.set("usr_founder:dev_founder_primary", {
     id: "d_founder_1",
@@ -450,6 +478,23 @@ function seedTestData() {
     createdAt: new Date("2026-03-01T00:00:00Z"),
     revokedAt: new Date("2026-04-01T12:00:00Z"),
     revokedReason: "Replaced with company-issued hardware",
+  });
+
+  db.devices.set("usr_founder:dev_never_seen", {
+    id: "d_never_seen",
+    userId: "usr_founder",
+    clientDeviceId: "dev_never_seen",
+    deviceLabel: "Backup Spare Workstation",
+    osVersion: "Windows 11 Pro",
+    appVersion: "1.2.3",
+    ipAddress: null,
+    status: "ACTIVE",
+    refreshTokenHash: "hash_spare_123",
+    refreshTokenExpiresAt: new Date(Date.now() + 86400000 * 30),
+    lastSeenAt: null, // Device has never checked in
+    createdAt: new Date("2026-10-10T00:00:00Z"),
+    revokedAt: null,
+    revokedReason: null,
   });
 }
 
@@ -654,6 +699,17 @@ async function runPhase26Tests() {
       params: Promise.resolve({ id: "nonexistent_id" }),
     });
     assert(resNotFound.status === 404, "Nonexistent staff ID returns 404 Not Found");
+
+    // Negative Authorization: Querying pure student account MUST return 404 (CodeRabbit Finding 1)
+    const reqStudent = new NextRequest("http://localhost/api/desktop/admin/access-matrix/staff/usr_student", {
+      headers: { authorization: `Bearer ${founderToken}` },
+    });
+    const resStudent = await staffDetailRoute.GET(reqStudent, {
+      params: Promise.resolve({ id: "usr_student" }),
+    });
+    assert(resStudent.status === 404, "Targeting non-staff (STUDENT) account returns 404 Not Found");
+    const dataStudent = await resStudent.json();
+    assert(dataStudent.error === "NOT_FOUND", "Student query error is sanitized NOT_FOUND");
   }
 
   // --------------------------------------------------------------------------
@@ -691,6 +747,11 @@ async function runPhase26Tests() {
       dataDevicesRedacted.devices.length >= 1,
       "Filtered devices query by userId returns matching workstation"
     );
+
+    // Finding 4: Verify device that never checked in honestly preserves lastSeenAt as null (not defaulted to current timestamp)
+    const neverSeenDev = dataDevices.devices.find((d: any) => d.clientDeviceId === "dev_never_seen");
+    assert(neverSeenDev, "Device with null lastSeenAt found in inventory");
+    assert(neverSeenDev.lastSeenAt === null, "Device lastSeenAt is honestly preserved as null without defaulting to current time");
   }
 
   // --------------------------------------------------------------------------
@@ -730,13 +791,14 @@ async function runPhase26Tests() {
   {
     const clientService = await import("../apps/edclipse-desktop/src/services/desktopAccessMatrix");
 
-    // Simulated directory call
-    const simDir = await clientService.fetchStaffDirectory(null);
-    assert(simDir.success === true, "fetchStaffDirectory handles null session via simulated fallback");
+    // Simulated directory call with explicit isSimulated: true
+    const simSession = { isSimulated: true } as any;
+    const simDir = await clientService.fetchStaffDirectory(simSession);
+    assert(simDir.success === true, "fetchStaffDirectory handles explicit simulated session");
     assert(simDir.staff.length > 0, "Simulated staff directory returns mock staff records");
 
     // Simulated staff detail call
-    const simDetail = await clientService.fetchStaffDetail(null, "usr_founder_01");
+    const simDetail = await clientService.fetchStaffDetail(simSession, "usr_founder_01");
     assert(simDetail.success === true, "fetchStaffDetail handles simulated query for founder");
     assert(simDetail.profile?.user.id === "usr_founder_01", "Simulated profile matches requested ID");
     assert(
@@ -745,9 +807,45 @@ async function runPhase26Tests() {
     );
 
     // Simulated devices call
-    const simDevices = await clientService.fetchDesktopDevices(null);
+    const simDevices = await clientService.fetchDesktopDevices(simSession);
     assert(simDevices.success === true, "fetchDesktopDevices handles simulated query");
     assert(simDevices.devices.length > 0, "Simulated devices returns mock workstation records");
+
+    // Invariant: Non-simulated session without accessToken MUST throw AccessMatrixSessionExpiredError
+    let nonSimExpiredThrown = false;
+    try {
+      await clientService.fetchStaffDirectory(null);
+    } catch (e: any) {
+      if (e instanceof clientService.AccessMatrixSessionExpiredError) {
+        nonSimExpiredThrown = true;
+      }
+    }
+    assert(nonSimExpiredThrown, "fetchStaffDirectory with null session fails closed with AccessMatrixSessionExpiredError");
+
+    let realSessionNoTokenThrown = false;
+    try {
+      await clientService.fetchStaffDirectory({ isSimulated: false, accessToken: "" } as any);
+    } catch (e: any) {
+      if (e instanceof clientService.AccessMatrixSessionExpiredError) {
+        realSessionNoTokenThrown = true;
+      }
+    }
+    assert(realSessionNoTokenThrown, "Real staff session without accessToken fails closed with AccessMatrixSessionExpiredError");
+
+    // Invariant: Real staff session hitting an unreachable server MUST throw AccessMatrixApiError, NEVER mock data
+    let realSessionNetErrThrown = false;
+    try {
+      await clientService.fetchStaffDirectory({
+        isSimulated: false,
+        accessToken: "real_token_123",
+        user: { id: "real_user" },
+      } as any);
+    } catch (e: any) {
+      if (e instanceof clientService.AccessMatrixApiError) {
+        realSessionNetErrThrown = true;
+      }
+    }
+    assert(realSessionNetErrThrown, "Real staff session fails closed on network error with AccessMatrixApiError");
   }
 
   // --------------------------------------------------------------------------
@@ -842,11 +940,11 @@ async function runPhase26Tests() {
       };
 
       const reqProfileErr = new NextRequest(
-        "http://localhost/api/desktop/admin/access-matrix/staff/usr_founder_01",
+        "http://localhost/api/desktop/admin/access-matrix/staff/usr_billing",
         { headers: { authorization: `Bearer ${founderToken}` } }
       );
       const resProfileErr = await staffDetailRoute.GET(reqProfileErr, {
-        params: Promise.resolve({ id: "usr_founder_01" }),
+        params: Promise.resolve({ id: "usr_billing" }),
       });
       assert(
         resProfileErr.status === 500,

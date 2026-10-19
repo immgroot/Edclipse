@@ -416,4 +416,266 @@ describe("Phase 2.6: AccessMatrixView Native Desktop Component", () => {
     const retryButtons = screen.getAllByRole("button", { name: /retry/i });
     expect(retryButtons.length).toBeGreaterThan(0);
   });
+
+  it("ensures independent error states: device failure does not leak into directory view or global banner", async () => {
+    vi.spyOn(accessMatrixService, "fetchDesktopDevices").mockRejectedValueOnce(
+      new Error("Device inventory database unreachable")
+    );
+
+    render(
+      <AccessMatrixView
+        session={mockSuperAdminSession}
+        onNavigateHome={vi.fn()}
+      />
+    );
+
+    // Initial directory load succeeds
+    await waitFor(() => {
+      expect(screen.getByText("Dr. Alexander Wright")).toBeInTheDocument();
+    });
+
+    // Switch to devices tab, which fails
+    const devicesTab = screen.getByText("Remote Device Manager");
+    fireEvent.click(devicesTab);
+
+    await waitFor(() => {
+      expect(screen.getByText("Failed to load device inventory")).toBeInTheDocument();
+    });
+
+    // Invariant: Global SSO banner must NOT be visible for device error
+    expect(screen.queryByText("Dismiss")).not.toBeInTheDocument();
+
+    // Switch back to Directory tab
+    const dirTab = screen.getByText("Staff Directory");
+    fireEvent.click(dirTab);
+
+    // Invariant: Directory table must NOT display "Failed to load device inventory"
+    await waitFor(() => {
+      expect(screen.getByText("Dr. Alexander Wright")).toBeInTheDocument();
+      expect(screen.queryByText("Failed to load device inventory")).not.toBeInTheDocument();
+    });
+  });
+
+  it("debounces staff search input and passes AbortSignal for stale request cancellation", async () => {
+    const fetchSpy = vi.spyOn(accessMatrixService, "fetchStaffDirectory");
+
+    render(
+      <AccessMatrixView
+        session={mockSuperAdminSession}
+        onNavigateHome={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalled();
+    });
+    fetchSpy.mockClear();
+
+    const searchInput = screen.getByPlaceholderText(/search staff by name/i);
+    // Rapidly type 3 characters
+    fireEvent.change(searchInput, { target: { value: "a" } });
+    fireEvent.change(searchInput, { target: { value: "al" } });
+    fireEvent.change(searchInput, { target: { value: "ale" } });
+
+    // Immediately after typing, fetch should NOT have fired yet due to 300ms debounce
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // After 350ms, fetch should fire once with the final debounced query
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ search: "ale" }),
+        expect.objectContaining({ signal: expect.any(Object) })
+      );
+    }, { timeout: 1000 });
+  });
+
+  it("resets profile inspector selection and partitioned error states upon account switching", async () => {
+    const { rerender } = render(
+      <AccessMatrixView
+        session={mockSuperAdminSession}
+        onNavigateHome={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Marcus Vance")).toBeInTheDocument();
+    });
+
+    // Click Marcus Vance to open profile inspector
+    fireEvent.click(screen.getByText("Marcus Vance"));
+
+    await waitFor(() => {
+      expect(screen.getByText("Return to Staff Directory")).toBeInTheDocument();
+    });
+
+    // Re-render with a switched user account session
+    const switchedSession: DesktopSession = {
+      ...mockSuperAdminSession,
+      user: {
+        id: "usr_operator_02",
+        name: "Second Admin",
+        email: "second.admin@edclipse.org",
+        role: "SUPER_ADMIN",
+        isSuperAdmin: true,
+      },
+    };
+
+    rerender(
+      <AccessMatrixView
+        session={switchedSession}
+        onNavigateHome={vi.fn()}
+      />
+    );
+
+    // Invariant: Profile drawer is closed, returning to staff directory
+    await waitFor(() => {
+      expect(screen.queryByText("Return to Staff Directory")).not.toBeInTheDocument();
+      expect(screen.getByText("Staff Directory")).toBeInTheDocument();
+    });
+  });
+
+  it("aborts in-flight profile requests and prevents out-of-order race conditions when switching staff", async () => {
+    let resolveStaffA: (value: any) => void;
+    const staffAPromise = new Promise((resolve) => {
+      resolveStaffA = resolve;
+    });
+
+    const mockFounderProfile: StaffAccessProfileDTO = {
+      ...mockBillingProfile,
+      user: {
+        ...mockBillingProfile.user,
+        id: "usr_founder_01",
+        name: "Dr. Alexander Wright",
+        role: "FOUNDER",
+      },
+      capabilityItems: [
+        {
+          ...mockBillingProfile.capabilityItems[0],
+          id: "founder.exclusive.view",
+          name: "Founder Exclusive Capability",
+        },
+      ],
+    };
+
+    vi.spyOn(accessMatrixService, "fetchStaffDetail").mockImplementation(
+      async (_session, staffId, options) => {
+        if (staffId === "usr_founder_01") {
+          await staffAPromise;
+          if (options?.signal?.aborted) {
+            throw new Error("REQUEST_ABORTED");
+          }
+          return { success: true, profile: mockFounderProfile };
+        }
+        return { success: true, profile: mockBillingProfile };
+      }
+    );
+
+    render(
+      <AccessMatrixView
+        session={mockSuperAdminSession}
+        onNavigateHome={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Dr. Alexander Wright")).toBeInTheDocument();
+    });
+
+    // 1. Click Staff A (Founder), whose request is delayed
+    fireEvent.click(screen.getByText("Dr. Alexander Wright"));
+
+    // 2. Click Return to directory
+    const returnBtn = await screen.findByText("Return to Staff Directory");
+    fireEvent.click(returnBtn);
+
+    // 3. Immediately click Staff B (Marcus Vance), whose request resolves immediately
+    await waitFor(() => {
+      expect(screen.getByText("Marcus Vance")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText("Marcus Vance"));
+
+    await waitFor(() => {
+      expect(screen.getByText("Execute Customer Refunds")).toBeInTheDocument();
+    });
+
+    // 4. Now resolve Staff A's stale delayed request
+    resolveStaffA!({ success: true, profile: mockFounderProfile });
+    await staffAPromise;
+    await new Promise((r) => setTimeout(r, 0));
+
+    // Invariant: Staff B's profile must NOT be overwritten by Staff A's stale response
+    expect(screen.getByText("Execute Customer Refunds")).toBeInTheDocument();
+    expect(screen.queryByText("Founder Exclusive Capability")).not.toBeInTheDocument();
+  });
+
+  it("resets isDenied permission-denied state when switching from unprivileged to privileged account", async () => {
+    // 1. Initial render with unprivileged session (denied state)
+    const { rerender } = render(
+      <AccessMatrixView
+        session={mockUnprivilegedSession}
+        onNavigateHome={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("staff.roster.view")).toBeInTheDocument();
+
+    // 2. Re-render with privileged session
+    rerender(
+      <AccessMatrixView
+        session={mockSuperAdminSession}
+        onNavigateHome={vi.fn()}
+      />
+    );
+
+    // Invariant: isDenied is reset, and Staff Directory is displayed
+    await waitFor(() => {
+      expect(screen.queryByText("staff.roster.view")).not.toBeInTheDocument();
+      expect(screen.getByText("Dr. Alexander Wright")).toBeInTheDocument();
+    });
+  });
+
+  it("renders 'Never seen' when device lastSeenAt is null", async () => {
+    const mockDeviceNeverSeen: DesktopDeviceItemDTO = {
+      id: "dev_never",
+      userId: "usr_founder_01",
+      userName: "Dr. Alexander Wright",
+      userEmail: "founder@edclipse.org",
+      userRole: "FOUNDER",
+      clientDeviceId: "dev_brand_new",
+      deviceLabel: "Unboxed Workstation",
+      osVersion: "Windows 11",
+      appVersion: "1.2.3",
+      ipAddress: "[REDACTED]",
+      status: "ACTIVE",
+      lastSeenAt: null, // Device never checked in
+      createdAt: "2026-10-19T00:00:00.000Z",
+      revokedAt: null,
+      revokedReason: null,
+    };
+
+    vi.spyOn(accessMatrixService, "fetchDesktopDevices").mockResolvedValueOnce({
+      success: true,
+      devices: [mockDeviceNeverSeen],
+      total: 1,
+      activeCount: 1,
+      revokedCount: 0,
+    });
+
+    render(
+      <AccessMatrixView
+        session={mockSuperAdminSession}
+        onNavigateHome={vi.fn()}
+      />
+    );
+
+    const devicesTab = screen.getByText("Remote Device Manager");
+    fireEvent.click(devicesTab);
+
+    await waitFor(() => {
+      expect(screen.getByText("Unboxed Workstation")).toBeInTheDocument();
+      expect(screen.getByText(/Last Seen: Never seen/i)).toBeInTheDocument();
+    });
+  });
 });

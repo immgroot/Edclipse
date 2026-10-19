@@ -378,6 +378,7 @@ export async function refreshDesktopSession(
   const promise = (async () => {
     try {
       let res: any;
+      let fetchError: any = null;
       try {
         res = await desktopFetch(`${serverUrl}/api/desktop/auth/refresh`, {
           method: "POST",
@@ -387,8 +388,9 @@ export async function refreshDesktopSession(
             client_device_id: clientDeviceId,
           },
         });
-      } catch {
+      } catch (err: any) {
         res = null;
+        fetchError = err;
       }
 
       // Check if this refresh was cancelled or superseded while waiting for network
@@ -397,7 +399,11 @@ export async function refreshDesktopSession(
       }
 
       if (!res || !res.ok) {
-        throw new Error("SESSION_REFRESH_FAILED");
+        const err: any = new Error("SESSION_REFRESH_FAILED");
+        err.status = res?.status ?? 0;
+        err.data = res?.data;
+        err.cause = fetchError;
+        throw err;
       }
 
       const data = res.data;
