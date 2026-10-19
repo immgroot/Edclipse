@@ -4,7 +4,7 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
-## [1.12.0-dev] — 2026-10-19 (Local Implementation & Security Remediation — Branch `feat/desktop-admin-phase2-5-session-events`)
+## [1.12.0-dev] — 2026-10-19 (Merged to `main` — PR #26, Merge Commit `96f2a66`)
 ### Phase 2.5: Real-Time Session & Device Revocation Telemetry (Server-Sent Events)
 
 #### Added & Enhanced (Real-Time Security Telemetry Foundation)
@@ -35,6 +35,8 @@ All notable architectural, security, financial, and performance changes to the *
   - Desktop Vite build: Clean bundle in 2.05s.
   - Semgrep SAST: 0 findings across 210 rules.
   - CodeRabbit CLI: 0 findings across 13 reviewed files (all findings remediated).
+  - GitHub Actions Post-Merge CI: Run #97 PASSED on `main`.
+  - Merged via PR #26 (Merge Commit `96f2a6654a5444df402cada9a5b155667b62b65e`).
 
 ---
 

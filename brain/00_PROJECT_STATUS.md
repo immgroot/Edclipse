@@ -38,7 +38,7 @@ This document establishes the authoritative status for every platform component 
 | **Safepay & NOWPayments Webhooks** | ✅ | ✅ | ✅ | ✅ | ✅ | HMAC signature checks, idempotent fulfillment, non-negative wallet balance constraint. |
 | **Native Desktop Support Desk (Phase 2.2)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Native console in `SupportDeskView.tsx` & `/api/desktop/admin/support/*`. Merged to `main` via PR #24 (Commit `a169527`). 28/28 tests pass across 7 gates; 73/73 Vitest tests pass across 9 test files; 0 build errors; Semgrep SAST 0 findings; Post-merge CI Run #90 green. |
 | **Native Desktop Payments & Bank Accounts Console (Phase 2.4)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Read-only foundation: Merged to `main` via PR #25 (Commit `c4cbc56`). `/api/desktop/admin/payments/*`, `wire-queue`, `bank-accounts`; `PaymentsLedgerView` & `BankAccountsView`; multi-currency integer-minor totals; sensitive identifier masking (`sanitizeBankSnapshot`); 8/8 gates pass; Vitest 83/83 pass across 10 files; 0 build errors; Semgrep 0 findings; dual-auth mutations architecture proposal drafted; 5 CodeRabbit remediations verified; Post-merge CI Run #94 green. |
-| **Real-Time Session Eviction Telemetry (Phase 2.5)** | ✅ | ✅ | ❌ | ❌ | ❌ (Client) | Local implementation & remediation complete: `/api/desktop/events` (SSE), `desktop-events.ts` event hub, `desktopEvents.ts` client stream reader; monotonic `sessionEpochRef` & cancellation preventing resurrection races; measured latency in-process p50 0.02ms, max 0.08ms (<500ms ceiling); loopback <30ms; DB reconciliation 2.5s fallback; 9/9 gates pass; Vitest 101/101 pass across 11 files; Next.js 37 routes clean; Semgrep 0 findings; CodeRabbit 0 findings; ready for PR and founder review. |
+| **Real-Time Session Eviction Telemetry (Phase 2.5)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Merged to `main` via PR #26 (Commit `96f2a66`). `/api/desktop/events` (SSE), `desktop-events.ts` event hub, `desktopEvents.ts` client stream reader; monotonic `sessionEpochRef` & cancellation preventing resurrection races; measured latency in-process p50 0.02ms, max 0.08ms (<500ms ceiling); loopback <30ms; DB reconciliation 2.5s fallback; 9/9 gates pass; Vitest 101/101 pass across 11 files; Next.js 37 routes clean; Semgrep 0 findings; CodeRabbit 0 findings; Post-merge CI Run #97 green. |
 | **RBAC 4.0 Governance** | ✅ | ✅ | ✅ | ✅ | ✅ | Capability registry (4,221 lines), break-glass, temporary grants, sensitive approvals. |
 | **Storefront & Dynamic Homepage** | ✅ | ✅ | ✅ | ✅ | ✅ | Dynamic row builder, audience targeting engine, private LMS redirection for guests. |
 | **Bunny Stream Video CDN** | ✅ | ✅ | ✅ | ✅ | ✅ | Library 763761; SHA-256 presigned direct TUS uploads; dynamic anti-piracy watermarks. |
@@ -337,7 +337,7 @@ The following verification gates represent outstanding real-world validation req
    - 8/8 security gates passed, 83/83 Vitest tests passed, 0 build errors, 0 Semgrep findings, 5 CodeRabbit remediations verified.
    - Dual-authorization architecture proposal for mutations documented in `EDCLIPSE_PHASE_2_4_MUTATIONS_PLANNING_PROPOSAL.md`.
 
-## 16. Current Milestone — Phase 2.5 (Real-Time Session Eviction Telemetry)
+## 16. Completed Milestone — Phase 2.5 (Real-Time Session Eviction Telemetry)
 
 1. **Objective**: Immediately notify desktop client when device is revoked, staff privileges are removed, or session is evicted from web `/account` via Server-Sent Events (SSE).
 2. **Key Architectural Components**:
@@ -358,10 +358,23 @@ The following verification gates represent outstanding real-world validation req
    - End-to-end loopback lockout: < 30 ms.
    - Database reconciliation fallback: 2.5s.
    - WAN network latency to Contabo VPS (`169.58.74.10`): Pending live deployment verification.
-5. **Git Baseline & Branch**:
-   - Branch: `feat/desktop-admin-phase2-5-session-events`
-   - Base commit on `main`: `3863b63`
-   - PR targeting `main` ready for submission and founder review.
+5. **Delivery & Merged Status**:
+   - Merged to `main` via PR #26 (Merge Commit `96f2a6654a5444df402cada9a5b155667b62b65e`).
+   - Post-merge GitHub Actions CI Run #97 PASSED on `main`.
+   - Local `main` synchronized with `origin/main`; working tree clean.
+   - Zero production mutations, zero database migrations.
+
+## 17. Next Milestone — Phase 2.6 (Staff Access Matrix & Remote Device Revocation Console)
+
+1. **Objective**: Native desktop administration of staff roles, capability matrix, and workstation hardware device revocation console directly in the Desktop Control Center.
+2. **Phase 2 Sequence (Option A)**:
+   - Phase 2.1 (Interim Web Admin SSO Quick Bridge) — **MERGED (PR #22)**.
+   - Phase 2.3 (Shared Contract Layer `@edclipse/contracts`) — **MERGED (PR #23)**.
+   - Phase 2.2 (Native Support Desk Management Console) — **MERGED (PR #24)**.
+   - Phase 2.4 (Native Payments & Bank Accounts Ledger Console) — **MERGED (PR #25)**.
+   - Phase 2.5 (Real-Time Session Eviction Telemetry) — **MERGED (PR #26)**.
+   - **Phase 2.6 (Staff Access Matrix & Remote Device Revocation)** — **NEXT IN QUEUE (Ready for Architecture / Planning)**.
+   - Phase 2.7 (Security Audit Log Explorer) — **QUEUED**.
 
 
 

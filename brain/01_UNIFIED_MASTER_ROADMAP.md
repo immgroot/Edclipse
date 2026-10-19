@@ -216,8 +216,8 @@ flowchart TD
   10. Full verification: 8/8 gates in `scripts/test_edclipse_phase_2_4_payments.ts` passing; 83/83 Vitest tests passing; clean TypeScript, Vite build, Next.js build; 0 Semgrep SAST findings; 0 CodeRabbit CLI issues.
 - **Dependencies & Risks**: Built upon Phase 2.3 `@edclipse/contracts/payments`.
 
-#### 2.5. Real-Time Session Eviction Telemetry (REMEDIATION & VERIFICATION COMPLETE — PENDING MERGE REVIEW)
-- **Status:** Local implementation and security remediation complete on branch `feat/desktop-admin-phase2-5-session-events`. All CodeRabbit findings resolved (0 findings). Ready for GitHub delivery and founder review.
+#### 2.5. Real-Time Session Eviction Telemetry (MERGED TO MAIN — PR #26)
+- **Status:** Merged into `main` via PR #26 (Merge Commit `96f2a6654a5444df402cada9a5b155667b62b65e`). Post-merge GitHub Actions CI Run #97 PASSED.
 - **Scope & Goals**: Immediately notify desktop client when device is revoked, staff privileges are removed, or session is evicted from web `/account`.
 - **Existing Functionality to Preserve**: 45/60-second fallback polling watchdog; fail-closed device trust.
 - **Deliverables & Verification**:
