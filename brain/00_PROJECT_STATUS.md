@@ -1,8 +1,8 @@
 # Authoritative Master Project Status — EDCLIPSE
 
-**Last Updated:** October 18, 2026  
+**Last Updated:** October 19, 2026  
 **Auditor:** Antigravity AI Engineering Pair  
-**Baseline Git Branch:** `main` (commit `b52695f`)  
+**Baseline Git Branch:** `main` (commit `c4cbc56`)  
 **Production Commit SHA:** `962cdc7` / `9749deb`  
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
@@ -37,7 +37,7 @@ This document establishes the authoritative status for every platform component 
 | **Bank Wire Transfer Adapter** | ✅ | ✅ | ✅ | ✅ | ✅ | Platform bank accounts, wire transfer submission, administrative approval/rejection. |
 | **Safepay & NOWPayments Webhooks** | ✅ | ✅ | ✅ | ✅ | ✅ | HMAC signature checks, idempotent fulfillment, non-negative wallet balance constraint. |
 | **Native Desktop Support Desk (Phase 2.2)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Native console in `SupportDeskView.tsx` & `/api/desktop/admin/support/*`. Merged to `main` via PR #24 (Commit `a169527`). 28/28 tests pass across 7 gates; 73/73 Vitest tests pass across 9 test files; 0 build errors; Semgrep SAST 0 findings; Post-merge CI Run #90 green. |
-| **Native Desktop Payments & Bank Accounts Console (Phase 2.4)** | ✅ | ✅ | ❌ | ❌ | ❌ (Client) | Read-only foundation: `/api/desktop/admin/payments/*`, `wire-queue`, `bank-accounts`; `PaymentsLedgerView` & `BankAccountsView`; multi-currency integer-minor totals; sensitive identifier masking (`sanitizeBankSnapshot`); 8/8 gates pass; Vitest 83/83 pass across 10 files; 0 build errors; Semgrep 0 findings; dual-auth mutations architecture proposal drafted; 5 CodeRabbit remediations verified. Ready for PR delivery. |
+| **Native Desktop Payments & Bank Accounts Console (Phase 2.4)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Read-only foundation: Merged to `main` via PR #25 (Commit `c4cbc56`). `/api/desktop/admin/payments/*`, `wire-queue`, `bank-accounts`; `PaymentsLedgerView` & `BankAccountsView`; multi-currency integer-minor totals; sensitive identifier masking (`sanitizeBankSnapshot`); 8/8 gates pass; Vitest 83/83 pass across 10 files; 0 build errors; Semgrep 0 findings; dual-auth mutations architecture proposal drafted; 5 CodeRabbit remediations verified; Post-merge CI Run #94 green. |
 | **RBAC 4.0 Governance** | ✅ | ✅ | ✅ | ✅ | ✅ | Capability registry (4,221 lines), break-glass, temporary grants, sensitive approvals. |
 | **Storefront & Dynamic Homepage** | ✅ | ✅ | ✅ | ✅ | ✅ | Dynamic row builder, audience targeting engine, private LMS redirection for guests. |
 | **Bunny Stream Video CDN** | ✅ | ✅ | ✅ | ✅ | ✅ | Library 763761; SHA-256 presigned direct TUS uploads; dynamic anti-piracy watermarks. |

@@ -199,13 +199,21 @@ flowchart TD
   - Post-merge GitHub Actions CI (Run #86): Success on `main`.
 - **Next Phase in Option A Sequence**: **Phase 2.2 Native Desktop Support Desk Console (`SupportDeskView.tsx`)**.
 
-#### 2.4. Native Payments & Bank Accounts Ledger Console
+#### 2.4. Native Payments & Bank Accounts Ledger Console (MERGED TO MAIN)
+- **Status:** Merged to `main` October 19, 2026 (PR #25, Merge Commit `c4cbc56ff6d96beef4811aa417422f6dbc1135c5`). Post-merge GitHub Actions CI Run #94 PASSED (100% green).
 - **Scope & Goals**: Build full native desktop implementations of Payments Ledger (`PaymentsLedgerView.tsx`) and Bank Account Manager (`BankAccountsView.tsx`).
-- **Existing Functionality to Preserve**: Web Admin Payments & Wire Transfer consoles; canonical order states; row locks.
-- **New Development**: Native desktop payment ledger view, transaction search, manual wire verification, refund workflow, bank account configuration, desktop endpoints (`/api/desktop/admin/payments/*`).
-- **Security Implications**: Dual-authorization on refunds, tamper-evident audit logs, capability gating (`payments.manage`, `banking.manage`).
-- **API/Database Changes**: Added `/api/desktop/admin/payments/*` and `/api/desktop/admin/bank-accounts/*`. Zero schema migrations.
-- **Tests & Acceptance**: Automated test battery validating ledger queries, manual wire approvals, and RBAC enforcement.
+- **Existing Functionality to Preserve**: Web Admin Payments & Wire Transfer consoles; canonical order states; row locks; Payments 5.x state machine.
+- **Deliverables & Verification**:
+  1. Standalone package extension `@edclipse/contracts/payments` with canonical DTOs.
+  2. Read-only desktop API endpoints (`/api/desktop/admin/payments`, `[id]`, `wire-queue`, `bank-accounts`) enforcing desktop auth, device trust, and RBAC 4.0 capability checks.
+  3. Single centralized `resolveSettlementFinancials` helper in `src/lib/payments/bank-config.ts` enforcing strict source-currency matching for amounts and currencies.
+  4. Multi-currency integer-minor totals (PKR paisa, USD cents, INR paise) with zero cross-currency mixing, separating pricing commitments from confirmed settled funds, and never defaulting missing currency metadata.
+  5. Capability-driven banking identifier masking (`sanitizeBankSnapshot`) across all response endpoints.
+  6. Strict mock data isolation in `desktopPayments.ts`, preventing simulated fallbacks for real staff sessions.
+  7. FIFO manual wire transfer review queue with receipt slip inspector and unredacted IBANs for credentialed staff.
+  8. Responsive native UI in `PaymentsLedgerView.tsx` and `BankAccountsView.tsx` with search debouncing, request cancellation, and drawer race-condition isolation.
+  9. Sensitive financial mutations architecture proposal (`EDCLIPSE_PHASE_2_4_MUTATIONS_PLANNING_PROPOSAL.md`) with 4-Eyes dual-authorization, PostgreSQL advisory locks, and zero mutations enabled in Phase 2.4.
+  10. Full verification: 8/8 gates in `scripts/test_edclipse_phase_2_4_payments.ts` passing; 83/83 Vitest tests passing; clean TypeScript, Vite build, Next.js build; 0 Semgrep SAST findings; 0 CodeRabbit CLI issues.
 - **Dependencies & Risks**: Built upon Phase 2.3 `@edclipse/contracts/payments`.
 
 #### 2.5. Real-Time Session Eviction Telemetry

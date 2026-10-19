@@ -4,7 +4,7 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
-## [1.11.0-dev] — 2026-10-19 (Local Implementation — Branch `feat/desktop-admin-phase2-4-payments`)
+## [1.11.0-dev] — 2026-10-19 (Merged to `main` — PR #25, Merge Commit `c4cbc56`)
 ### Phase 2.4: Native Desktop Payments & Bank Accounts Console (Read-Only Foundation)
 
 #### Added & Enhanced (Read-Only Financial Management Foundation)
