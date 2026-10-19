@@ -232,8 +232,8 @@ flowchart TD
   9. Preserved all 4 physical release-readiness gates (Bunny upload resume, standalone Windows packaging, multi-account switching, RTX 5080 CUDA stress).
 - **Dependencies & Risks**: Builds upon Phase 2.1 SSO, Phase 2.3 `@edclipse/contracts`, and Phase 2.4 read-only foundation.
 
-#### 2.6. Native Staff Access Matrix & Remote Device Manager (LOCAL FOUNDATION COMPLETE)
-- **Status:** Local development complete on branch `feat/desktop-admin-phase2-6-access-matrix`. Ready for founder review.
+#### 2.6. Native Staff Access Matrix & Remote Device Manager (MERGED TO MAIN — PR #27)
+- **Status:** Merged into `main` via PR #27 (Merge Commit `0931b9eaeebf6c1417f61b0403182d1ee757ab94`). Post-merge GitHub Actions CI Run #101 PASSED.
 - **Scope & Goals**: Build full native desktop implementations of Staff Directory, RBAC 4.0 Capability Inspector, and Remote Trusted-Device Manager (`AccessMatrixView.tsx`).
 - **Existing Functionality to Preserve**: Web RBAC 4.0 management console; capability registry (4,221 lines); per-user overrides; staff standing and suspension mechanisms; trusted device registration and revocation services.
 - **Deliverables & Verification**:
