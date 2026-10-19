@@ -695,6 +695,63 @@ function setupFixtures() {
     receiptKey: null,
     createdAt: new Date("2026-10-18T16:01:00.000Z"),
   });
+
+  // Incomplete Historical Record 1: FULFILLED with missing currency metadata (Must NOT default to USD)
+  db.orders.set("ord_corrupt_no_cur_004", {
+    id: "ord_corrupt_no_cur_004",
+    orderNumber: "ORD-2026-00496",
+    userId: "usr_student_hamza",
+    courseId: "crs_nextjs_ai",
+    purpose: "COURSE_PURCHASE",
+    status: "FULFILLED",
+    amountMinor: 50000,
+    currency: "", // Missing currency: must NOT default to USD
+    settlementAmountMinor: null,
+    settlementCurrency: null,
+    productTitleSnapshot: "Corrupt Historical Record",
+    pricingRegion: "GLOBAL",
+    createdAt: new Date("2026-10-18T17:00:00.000Z"),
+    paidAt: new Date("2026-10-18T17:01:00.000Z"),
+    fulfilledAt: new Date("2026-10-18T17:01:05.000Z"),
+  });
+
+  // Incomplete Historical Record 2: FULFILLED with cross-currency conflict but missing settlement amount
+  db.orders.set("ord_incomplete_cross_005", {
+    id: "ord_incomplete_cross_005",
+    orderNumber: "ORD-2026-00497",
+    userId: "usr_student_elena",
+    courseId: "crs_microservices",
+    purpose: "COURSE_PURCHASE",
+    status: "FULFILLED",
+    amountMinor: 10000,
+    currency: "USD",
+    settlementAmountMinor: null, // Missing settlement amount: must NOT fall back to amountMinor into PKR
+    settlementCurrency: "PKR",
+    productTitleSnapshot: "Incomplete Cross-Currency Record",
+    pricingRegion: "GLOBAL",
+    createdAt: new Date("2026-10-18T18:00:00.000Z"),
+    paidAt: new Date("2026-10-18T18:01:00.000Z"),
+    fulfilledAt: new Date("2026-10-18T18:01:05.000Z"),
+  });
+
+  // Failed Order: Must NEVER be classified as settled revenue
+  db.orders.set("ord_failed_006", {
+    id: "ord_failed_006",
+    orderNumber: "ORD-2026-00498",
+    userId: "usr_student_hamza",
+    courseId: "crs_nextjs_ai",
+    purpose: "COURSE_PURCHASE",
+    status: "FAILED",
+    amountMinor: 8000,
+    currency: "USD",
+    settlementAmountMinor: 8000,
+    settlementCurrency: "USD",
+    productTitleSnapshot: "Failed Checkout",
+    pricingRegion: "GLOBAL",
+    createdAt: new Date("2026-10-18T19:00:00.000Z"),
+    paidAt: null,
+    fulfilledAt: null,
+  });
 }
 
 // Runner
@@ -880,8 +937,8 @@ async function runBattery() {
     if (!data.success || !Array.isArray(data.orders)) {
       throw new Error("Gate 4 Failed: Expected success and array of orders");
     }
-    if (data.totalCount !== 3) {
-      throw new Error(`Gate 4 Failed: Expected 3 orders, got ${data.totalCount}`);
+    if (data.totalCount !== 6) {
+      throw new Error(`Gate 4 Failed: Expected 6 orders, got ${data.totalCount}`);
     }
     if (data.underReviewCount !== 1) {
       throw new Error(`Gate 4 Failed: Expected 1 under review, got ${data.underReviewCount}`);
@@ -895,24 +952,34 @@ async function runBattery() {
     if (!pkrTotal || !usdTotal || !inrTotal) {
       throw new Error("Gate 4 Failed: Missing per-currency totals for PKR, USD, or INR");
     }
-    // Cross-Currency Invariant Verification:
-    // ord_cross_pkr_usd_003 is priced in PKR (25,000,000 minor = 250,000 PKR), but settled in USD (90,000 minor = $900.00 USD).
-    // ord_card_usd_002 is priced in USD (9,900 minor = $99.00 USD), and settled in USD (9,900 minor = $99.00 USD).
+    // Strict Financial Integrity & Cross-Currency Invariants:
+    // 1. ord_cross_pkr_usd_003: priced in PKR (25,000,000 minor), settled in USD (90,000 minor).
+    // 2. ord_card_usd_002: priced in USD (9,900 minor), settled in USD (9,900 minor).
+    // 3. ord_corrupt_no_cur_004: FULFILLED with empty currency -> must NOT default to USD!
+    // 4. ord_incomplete_cross_005: priced in USD (10,000 minor), settlement PKR with null settlement amount -> must NOT fall back to PKR settled!
+    // 5. ord_failed_006: FAILED order -> must NOT be counted in fulfilled metrics.
+    // 6. ord_wire_pkr_001: PROCESSING order -> must NOT be counted in fulfilled metrics.
     if (pkrTotal.totalMinor !== 25000000) {
       throw new Error(`Gate 4 Failed: Expected PKR totalMinor 25000000, got ${pkrTotal.totalMinor}`);
     }
     if (pkrTotal.settledMinor !== 0) {
-      throw new Error(`Gate 4 Failed: Expected PKR settledMinor 0 (cross-border order settled in USD, not PKR!), got ${pkrTotal.settledMinor}`);
+      throw new Error(`Gate 4 Failed: Expected PKR settledMinor 0 (incomplete cross-border and USD-settled orders must NOT contaminate PKR settled!), got ${pkrTotal.settledMinor}`);
     }
-    if (usdTotal.totalMinor !== 9900) {
-      throw new Error(`Gate 4 Failed: Expected USD totalMinor 9900, got ${usdTotal.totalMinor}`);
+    if (usdTotal.totalMinor !== 19900) {
+      throw new Error(`Gate 4 Failed: Expected USD totalMinor 19900 (9900 + 10000), got ${usdTotal.totalMinor}`);
     }
     if (usdTotal.settledMinor !== 99900) {
       throw new Error(`Gate 4 Failed: Expected USD settledMinor 99900 (9900 + 90000), got ${usdTotal.settledMinor}`);
     }
-    console.log("  ✔ Ledger returned 3 orders with bounded pagination and under-review count.");
+    if (inrTotal.totalMinor !== 0 || inrTotal.settledMinor !== 0) {
+      throw new Error(`Gate 4 Failed: Expected INR totalMinor and settledMinor 0, got ${inrTotal.totalMinor} / ${inrTotal.settledMinor}`);
+    }
+    console.log("  ✔ Ledger returned 6 orders with bounded pagination and under-review count.");
     console.log("  ✔ Multi-currency metrics calculated strictly in integer minor units without floating-point math.");
     console.log("  ✔ Cross-currency settlement separation verified (PKR gross order bucketed separately from USD settlement).");
+    console.log("  ✔ Missing currency metadata safely handled without defaulting to USD.");
+    console.log("  ✔ Incomplete cross-currency record safely excluded from settled revenue without invalid fallback.");
+    console.log("  ✔ Pending and failed orders safely excluded from fulfilled revenue metrics.");
     passedGates++;
   }
 
@@ -967,6 +1034,25 @@ async function runBattery() {
       throw new Error(`Gate 5.2 Failed: Expected 404 for missing order, got ${res404.status}`);
     }
     console.log("  ✔ Missing order returns clean HTTP 404 ORDER_NOT_FOUND");
+
+    // 5.3 Corrupt historical record with empty currency metadata -> safe non-defaulting
+    const corruptReq = new NextRequest("http://localhost/api/desktop/admin/payments/ord_corrupt_no_cur_004", {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    const resCorrupt = await paymentDetailRoute.GET(corruptReq, {
+      params: Promise.resolve({ id: "ord_corrupt_no_cur_004" }),
+    });
+    const dataCorrupt = await resCorrupt.json();
+    if (!dataCorrupt.success || !dataCorrupt.order) {
+      throw new Error("Gate 5.3 Failed: Expected order detail for corrupt order");
+    }
+    if (dataCorrupt.order.amountFormatted !== "—" || dataCorrupt.order.settlementAmountFormatted !== "—") {
+      throw new Error(`Gate 5.3 Failed: Expected '—' placeholder for missing currency, got ${dataCorrupt.order.amountFormatted}`);
+    }
+    if (dataCorrupt.order.settlementAmountMinor !== 0) {
+      throw new Error(`Gate 5.3 Failed: Expected 0 settlementAmountMinor when currency is unknown, got ${dataCorrupt.order.settlementAmountMinor}`);
+    }
+    console.log("  ✔ Corrupt order with missing currency does not default to USD in detail inspector.");
     passedGates++;
   }
 

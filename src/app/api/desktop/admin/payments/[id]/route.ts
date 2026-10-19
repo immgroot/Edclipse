@@ -7,7 +7,7 @@ import {
   PaymentLedgerOrderDTO,
   PaymentAttemptDTO,
 } from "@edclipse/contracts/payments";
-import { sanitizeBankSnapshot } from "@/lib/payments/bank-config";
+import { sanitizeBankSnapshot, resolveSettlementFinancials } from "@/lib/payments/bank-config";
 
 export const dynamic = "force-dynamic";
 
@@ -114,6 +114,11 @@ export async function GET(
         ? sanitizeBankSnapshot(att.bankAccountSnapshot, canViewRawCredentials)
         : null;
 
+      const {
+        attemptSettlementCurrency: attSettlementCur,
+        attemptSettlementAmountMinor: attSettlementAmountMinor,
+      } = resolveSettlementFinancials({ order, attempt: att });
+
       return {
         id: att.id,
         orderId: att.orderId,
@@ -124,13 +129,15 @@ export async function GET(
         status: att.status as any,
         bankAccountId: att.bankAccountId || null,
         bankAccountSnapshot: sanitizedBankSnapshot,
-        settlementAmountMinor: att.settlementAmountMinor ?? order.amountMinor ?? 0,
-        settlementCurrency: att.settlementCurrency || order.currency || "USD",
-        settlementAmountFormatted: formatMoney({
-          amountMinor: att.settlementAmountMinor ?? order.amountMinor ?? 0,
-          currency: att.settlementCurrency || order.currency || "USD",
-          showFree: false,
-        }),
+        settlementAmountMinor: attSettlementAmountMinor,
+        settlementCurrency: attSettlementCur,
+        settlementAmountFormatted: attSettlementCur
+          ? formatMoney({
+              amountMinor: attSettlementAmountMinor,
+              currency: attSettlementCur,
+              showFree: false,
+            })
+          : "—",
         fxRateMicros: att.fxRateMicros ? String(att.fxRateMicros) : null,
         fxRateSource: att.fxRateSource || null,
         fxRoundingMode: att.fxRoundingMode || null,
@@ -149,18 +156,14 @@ export async function GET(
 
     const latestAttemptDTO = formattedAttempts[0] || null;
 
-    const expectedSettlementCurrency = (
-      latestAttemptDTO?.settlementCurrency ||
-      order.settlementCurrency ||
-      order.currency ||
-      "USD"
-    ).toUpperCase();
-
-    const expectedSettlementAmountMinor =
-      latestAttemptDTO?.settlementAmountMinor ??
-      order.settlementAmountMinor ??
-      order.amountMinor ??
-      0;
+    const {
+      orderCurrency: orderCur,
+      expectedSettlementCurrency,
+      expectedSettlementAmountMinor,
+    } = resolveSettlementFinancials({
+      order,
+      attempt: order.paymentAttempts[0] || null,
+    });
 
     const formattedOrder = {
       id: order.id,
@@ -169,18 +172,22 @@ export async function GET(
       status: order.status as any,
       amountMinor: order.amountMinor,
       currency: order.currency,
-      amountFormatted: formatMoney({
-        amountMinor: order.amountMinor,
-        currency: order.currency,
-        showFree: false,
-      }),
+      amountFormatted: orderCur
+        ? formatMoney({
+            amountMinor: order.amountMinor,
+            currency: orderCur,
+            showFree: false,
+          })
+        : "—",
       settlementAmountMinor: expectedSettlementAmountMinor,
       settlementCurrency: expectedSettlementCurrency,
-      settlementAmountFormatted: formatMoney({
-        amountMinor: expectedSettlementAmountMinor,
-        currency: expectedSettlementCurrency,
-        showFree: false,
-      }),
+      settlementAmountFormatted: expectedSettlementCurrency
+        ? formatMoney({
+            amountMinor: expectedSettlementAmountMinor,
+            currency: expectedSettlementCurrency,
+            showFree: false,
+          })
+        : "—",
       subMethod: latestAttemptDTO?.subMethod || null,
       productTitle:
         order.productTitleSnapshot ||

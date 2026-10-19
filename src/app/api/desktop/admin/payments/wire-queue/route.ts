@@ -6,7 +6,7 @@ import {
   WireQueueResponse,
   WireTransferQueueItemDTO,
 } from "@edclipse/contracts/payments";
-import { sanitizeBankSnapshot } from "@/lib/payments/bank-config";
+import { sanitizeBankSnapshot, resolveSettlementFinancials } from "@/lib/payments/bank-config";
 
 export const dynamic = "force-dynamic";
 
@@ -99,15 +99,11 @@ export async function GET(req: NextRequest) {
         : null;
 
       const order = att.order;
-      const expectedSettlementCurrency = (
-        att.settlementCurrency ||
-        order.settlementCurrency ||
-        order.currency ||
-        "USD"
-      ).toUpperCase();
-
-      const expectedSettlementAmountMinor =
-        att.settlementAmountMinor ?? order.settlementAmountMinor ?? order.amountMinor ?? 0;
+      const {
+        orderCurrency: orderCur,
+        expectedSettlementCurrency,
+        expectedSettlementAmountMinor,
+      } = resolveSettlementFinancials({ order: att.order, attempt: att });
 
       return {
         orderId: order.id,
@@ -127,18 +123,22 @@ export async function GET(req: NextRequest) {
           "Order",
         amountMinor: order.amountMinor,
         currency: order.currency,
-        amountFormatted: formatMoney({
-          amountMinor: order.amountMinor,
-          currency: order.currency,
-          showFree: false,
-        }),
+        amountFormatted: orderCur
+          ? formatMoney({
+              amountMinor: order.amountMinor,
+              currency: orderCur,
+              showFree: false,
+            })
+          : "—",
         settlementAmountMinor: expectedSettlementAmountMinor,
         settlementCurrency: expectedSettlementCurrency,
-        settlementAmountFormatted: formatMoney({
-          amountMinor: expectedSettlementAmountMinor,
-          currency: expectedSettlementCurrency,
-          showFree: false,
-        }),
+        settlementAmountFormatted: expectedSettlementCurrency
+          ? formatMoney({
+              amountMinor: expectedSettlementAmountMinor,
+              currency: expectedSettlementCurrency,
+              showFree: false,
+            })
+          : "—",
         bankAccountId: att.bankAccountId || null,
         bankAccountSnapshot: sanitizedBankSnapshot,
         settlementReference: att.settlementReference || null,

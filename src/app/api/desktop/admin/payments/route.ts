@@ -9,7 +9,7 @@ import {
   FinancialCurrencyTotalsDTO,
   SUPPORTED_BANK_CURRENCIES,
 } from "@edclipse/contracts/payments";
-import { sanitizeBankSnapshot } from "@/lib/payments/bank-config";
+import { sanitizeBankSnapshot, resolveSettlementFinancials } from "@/lib/payments/bank-config";
 
 export const dynamic = "force-dynamic";
 
@@ -189,39 +189,148 @@ export async function GET(req: NextRequest) {
       prisma.order.findMany({
         where: { status: "FULFILLED" },
         select: {
+          id: true,
+          status: true,
           amountMinor: true,
           currency: true,
           settlementAmountMinor: true,
           settlementCurrency: true,
+          paymentAttempts: {
+            where: { status: { in: ["PAID", "OVERPAID"] } },
+            select: {
+              settledAmountMinor: true,
+              settledCurrency: true,
+              paidAmountMinor: true,
+              paidCurrency: true,
+              settlementAmountMinor: true,
+              settlementCurrency: true,
+            },
+            orderBy: { attemptNumber: "desc" },
+            take: 1,
+          },
         },
       }),
     ]);
 
     // Build per-currency totals safely with integer minor units
+    // Map key: ISO 4217 Currency Code (e.g. "USD", "PKR", "INR")
     const currencyTotalsMap = new Map<
       string,
       { totalMinor: number; settledMinor: number; count: number }
     >();
 
-    // Initialize all supported currencies to guarantee consistent display
+    // Initialize all supported platform bank currencies to guarantee consistent display
     for (const cur of SUPPORTED_BANK_CURRENCIES) {
       currencyTotalsMap.set(cur, { totalMinor: 0, settledMinor: 0, count: 0 });
     }
 
+    /**
+     * Financial Aggregation Invariants (Payments 5.x):
+     * 1. Count actual settled revenue ONLY when authoritative fulfilled state is confirmed.
+     * 2. Separate order/pricing commitments from actual settled funds (never mix currencies).
+     * 3. Use actual settlement currency for settled totals; never default missing metadata to USD.
+     * 4. Handle incomplete historical records explicitly without inventing currency or revenue.
+     * 5. Preserve integer-minor arithmetic and precision without floating-point conversion.
+     */
     for (const o of fulfilledOrdersForTotals) {
-      const orderCur = (o.currency || "USD").toUpperCase();
-      const settleCur = (o.settlementCurrency || o.currency || "USD").toUpperCase();
+      // 1. Authoritative Fulfillment State Guard
+      if (o.status !== "FULFILLED") {
+        continue;
+      }
 
-      // Bucket gross order amount by order currency
-      const orderBucket = currencyTotalsMap.get(orderCur) || { totalMinor: 0, settledMinor: 0, count: 0 };
-      orderBucket.totalMinor += o.amountMinor || 0;
-      orderBucket.count += 1;
-      currencyTotalsMap.set(orderCur, orderBucket);
+      // 2. Pricing / Order Commitment Attribution
+      // Validate currency: do NOT default missing/empty currency to "USD"
+      const rawOrderCur = typeof o.currency === "string" ? o.currency.trim().toUpperCase() : "";
+      if (rawOrderCur && typeof o.amountMinor === "number" && Number.isSafeInteger(o.amountMinor) && o.amountMinor >= 0) {
+        const orderBucket = currencyTotalsMap.get(rawOrderCur) || { totalMinor: 0, settledMinor: 0, count: 0 };
+        orderBucket.totalMinor += o.amountMinor;
+        orderBucket.count += 1;
+        currencyTotalsMap.set(rawOrderCur, orderBucket);
+      }
 
-      // Bucket settled amount by authoritative settlement currency (never mix currencies!)
-      const settleBucket = currencyTotalsMap.get(settleCur) || { totalMinor: 0, settledMinor: 0, count: 0 };
-      settleBucket.settledMinor += o.settlementAmountMinor ?? o.amountMinor ?? 0;
-      currencyTotalsMap.set(settleCur, settleBucket);
+      // 3. Authoritative Settled Revenue Attribution
+      // Determine confirmed settled currency and minor units using strict provenance
+      const latestAttempt = o.paymentAttempts?.[0] || null;
+      let settledCur: string | null = null;
+      let settledAmount: number | null = null;
+
+      // Priority 1: Verified settled funds from staff verification or gateway settlement
+      if (
+        typeof latestAttempt?.settledAmountMinor === "number" &&
+        Number.isSafeInteger(latestAttempt.settledAmountMinor) &&
+        latestAttempt.settledAmountMinor >= 0 &&
+        typeof latestAttempt.settledCurrency === "string" &&
+        latestAttempt.settledCurrency.trim()
+      ) {
+        settledCur = latestAttempt.settledCurrency.trim().toUpperCase();
+        settledAmount = latestAttempt.settledAmountMinor;
+      }
+      // Priority 2: Confirmed paid funds from external gateway attempt
+      else if (
+        typeof latestAttempt?.paidAmountMinor === "number" &&
+        Number.isSafeInteger(latestAttempt.paidAmountMinor) &&
+        latestAttempt.paidAmountMinor >= 0 &&
+        typeof latestAttempt.paidCurrency === "string" &&
+        latestAttempt.paidCurrency.trim()
+      ) {
+        settledCur = latestAttempt.paidCurrency.trim().toUpperCase();
+        settledAmount = latestAttempt.paidAmountMinor;
+      }
+      // Priority 3: Order-level locked settlement quote (when explicitly provided)
+      else if (
+        typeof o.settlementAmountMinor === "number" &&
+        Number.isSafeInteger(o.settlementAmountMinor) &&
+        o.settlementAmountMinor >= 0 &&
+        typeof o.settlementCurrency === "string" &&
+        o.settlementCurrency.trim()
+      ) {
+        settledCur = o.settlementCurrency.trim().toUpperCase();
+        settledAmount = o.settlementAmountMinor;
+      }
+      // Priority 4: Attempt-level locked settlement quote (when explicitly provided)
+      else if (
+        typeof latestAttempt?.settlementAmountMinor === "number" &&
+        Number.isSafeInteger(latestAttempt.settlementAmountMinor) &&
+        latestAttempt.settlementAmountMinor >= 0 &&
+        typeof latestAttempt?.settlementCurrency === "string" &&
+        latestAttempt.settlementCurrency.trim()
+      ) {
+        settledCur = latestAttempt.settlementCurrency.trim().toUpperCase();
+        settledAmount = latestAttempt.settlementAmountMinor;
+      }
+      // Priority 5: Base-currency order fulfilled without currency conversion
+      else if (
+        rawOrderCur &&
+        typeof o.amountMinor === "number" &&
+        Number.isSafeInteger(o.amountMinor) &&
+        o.amountMinor >= 0
+      ) {
+        // Ensure there is no cross-currency conflict where a settlement currency was declared
+        // but its amount is missing. Incomplete cross-currency records must NOT fall back to base amount.
+        const orderSettleCur = typeof o.settlementCurrency === "string" ? o.settlementCurrency.trim().toUpperCase() : null;
+        const attemptSettleCur = typeof latestAttempt?.settlementCurrency === "string" ? latestAttempt.settlementCurrency.trim().toUpperCase() : null;
+
+        const hasCrossCurrencyConflict =
+          (orderSettleCur && orderSettleCur !== rawOrderCur) ||
+          (attemptSettleCur && attemptSettleCur !== rawOrderCur);
+
+        if (!hasCrossCurrencyConflict) {
+          settledCur = rawOrderCur;
+          settledAmount = o.amountMinor;
+        }
+      }
+
+      // 4. Attribute confirmed settled funds to the exact settlement currency bucket
+      if (
+        settledCur &&
+        typeof settledAmount === "number" &&
+        Number.isSafeInteger(settledAmount) &&
+        settledAmount >= 0
+      ) {
+        const settleBucket = currencyTotalsMap.get(settledCur) || { totalMinor: 0, settledMinor: 0, count: 0 };
+        settleBucket.settledMinor += settledAmount;
+        currencyTotalsMap.set(settledCur, settleBucket);
+      }
     }
 
     const currencyTotals: FinancialCurrencyTotalsDTO[] = Array.from(
@@ -257,15 +366,13 @@ export async function GET(req: NextRequest) {
         ? sanitizeBankSnapshot(latestAttempt.bankAccountSnapshot, canViewRawCredentials)
         : null;
 
-      const expectedSettlementCurrency = (
-        latestAttempt?.settlementCurrency ||
-        o.settlementCurrency ||
-        o.currency ||
-        "USD"
-      ).toUpperCase();
-
-      const expectedSettlementAmountMinor =
-        latestAttempt?.settlementAmountMinor ?? o.settlementAmountMinor ?? o.amountMinor ?? 0;
+      const {
+        orderCurrency: orderCur,
+        expectedSettlementCurrency,
+        expectedSettlementAmountMinor,
+        attemptSettlementCurrency: attemptSettlementCur,
+        attemptSettlementAmountMinor,
+      } = resolveSettlementFinancials({ order: o, attempt: latestAttempt });
 
       const latestAttemptDTO: PaymentAttemptDTO | null = latestAttempt
         ? {
@@ -278,13 +385,15 @@ export async function GET(req: NextRequest) {
             status: latestAttempt.status as any,
             bankAccountId: latestAttempt.bankAccountId || null,
             bankAccountSnapshot: sanitizedBankSnapshot,
-            settlementAmountMinor: latestAttempt.settlementAmountMinor ?? o.amountMinor ?? 0,
-            settlementCurrency: latestAttempt.settlementCurrency || o.currency || "USD",
-            settlementAmountFormatted: formatMoney({
-              amountMinor: latestAttempt.settlementAmountMinor ?? o.amountMinor ?? 0,
-              currency: latestAttempt.settlementCurrency || o.currency || "USD",
-              showFree: false,
-            }),
+            settlementAmountMinor: attemptSettlementAmountMinor,
+            settlementCurrency: attemptSettlementCur,
+            settlementAmountFormatted: attemptSettlementCur
+              ? formatMoney({
+                  amountMinor: attemptSettlementAmountMinor,
+                  currency: attemptSettlementCur,
+                  showFree: false,
+                })
+              : "—",
             fxRateMicros: latestAttempt.fxRateMicros ? String(latestAttempt.fxRateMicros) : null,
             fxRateSource: latestAttempt.fxRateSource || null,
             fxRoundingMode: latestAttempt.fxRoundingMode || null,
@@ -312,18 +421,22 @@ export async function GET(req: NextRequest) {
         status: o.status as any,
         amountMinor: o.amountMinor,
         currency: o.currency,
-        amountFormatted: formatMoney({
-          amountMinor: o.amountMinor,
-          currency: o.currency,
-          showFree: false,
-        }),
+        amountFormatted: orderCur
+          ? formatMoney({
+              amountMinor: o.amountMinor,
+              currency: orderCur,
+              showFree: false,
+            })
+          : "—",
         settlementAmountMinor: expectedSettlementAmountMinor,
         settlementCurrency: expectedSettlementCurrency,
-        settlementAmountFormatted: formatMoney({
-          amountMinor: expectedSettlementAmountMinor,
-          currency: expectedSettlementCurrency,
-          showFree: false,
-        }),
+        settlementAmountFormatted: expectedSettlementCurrency
+          ? formatMoney({
+              amountMinor: expectedSettlementAmountMinor,
+              currency: expectedSettlementCurrency,
+              showFree: false,
+            })
+          : "—",
         subMethod: latestAttempt?.subMethod || null,
         productTitle:
           o.productTitleSnapshot ||
