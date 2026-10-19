@@ -36,7 +36,7 @@ This document establishes the authoritative status for every platform component 
 | **Payments 5.0 Core & State Machine** | ✅ | ✅ | ✅ | ✅ | ✅ | Canonical order states, row locks (`SELECT FOR UPDATE`), multi-currency PKR/INR/USD. |
 | **Bank Wire Transfer Adapter** | ✅ | ✅ | ✅ | ✅ | ✅ | Platform bank accounts, wire transfer submission, administrative approval/rejection. |
 | **Safepay & NOWPayments Webhooks** | ✅ | ✅ | ✅ | ✅ | ✅ | HMAC signature checks, idempotent fulfillment, non-negative wallet balance constraint. |
-| **Native Desktop Support Desk (Phase 2.2)** | ✅ | ✅ | ❌ | ❌ | ❌ (Client) | Implemented in `SupportDeskView.tsx` and `/api/desktop/admin/support/*`. 28/28 tests pass across 7 gates; 73/73 Vitest tests pass across 9 test files (11/11 in support-desk.test.tsx); 0 Next.js / Desktop build errors; Semgrep SAST 0 findings; all CodeRabbit remediations and secondary response privacy hardening verified. Ready for controlled merge of PR #24. |
+| **Native Desktop Support Desk (Phase 2.2)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Native console in `SupportDeskView.tsx` & `/api/desktop/admin/support/*`. Merged to `main` via PR #24 (Commit `a169527`). 28/28 tests pass across 7 gates; 73/73 Vitest tests pass across 9 test files; 0 build errors; Semgrep SAST 0 findings; Post-merge CI Run #90 green. |
 | **RBAC 4.0 Governance** | ✅ | ✅ | ✅ | ✅ | ✅ | Capability registry (4,221 lines), break-glass, temporary grants, sensitive approvals. |
 | **Storefront & Dynamic Homepage** | ✅ | ✅ | ✅ | ✅ | ✅ | Dynamic row builder, audience targeting engine, private LMS redirection for guests. |
 | **Bunny Stream Video CDN** | ✅ | ✅ | ✅ | ✅ | ✅ | Library 763761; SHA-256 presigned direct TUS uploads; dynamic anti-piracy watermarks. |
@@ -290,9 +290,9 @@ The following verification gates represent outstanding real-world validation req
 4. **Git Branch & Merged Status**:
    - Merged to `main` via PR #23 (Merge Commit `b52695fc06a99196ed72f265b90afe409eb88546`).
 
-## 14. Phase 2.2 Native Desktop Support Desk Console Implementation Status (LOCAL IMPLEMENTATION, CODERABBIT REMEDIATION & VERIFICATION COMPLETE)
+## 14. Phase 2.2 Native Desktop Support Desk Console (MERGED TO MAIN — PR #24)
 
-1. **Status**: LOCALLY IMPLEMENTED, CODERABBIT-REMEDIATED & VERIFIED ON BRANCH `feat/desktop-admin-phase2-2-support-desk`. READY FOR COMMIT, PUSH & PULL REQUEST.
+1. **Status**: MERGED TO MAIN on October 19, 2026 via PR #24 (Merge Commit `a169527591bef8cde49e2946c6414de1c095c210`). Post-merge GitHub Actions CI Run #90 PASSED (100% green).
 2. **Implementation Scope Delivered**:
    - **Shared Contract Layer Extensions (`packages/contracts/src/support/index.ts`)**:
      - Extended canonical support contracts: `SupportTicketDetailDTO`, `SupportTicketReplyDTO`, `SupportStaffAssignmentOption`, `SupportQueueFilterParams`, `SupportTicketReplyRequest`, `SupportTicketStatusUpdateRequest`.
@@ -300,7 +300,7 @@ The following verification gates represent outstanding real-world validation req
    - **Secure Desktop Staff Support APIs (`src/app/api/desktop/admin/support/`)**:
      - `GET /api/desktop/admin/support`: Paginated queue with bounded page sizes, ticket counts, SLA status calculations, and search.
      - `GET /api/desktop/admin/support/[id]`: Ticket detail with strict internal note confidentiality filtering; hides `isInternalNote: true` from unauthorized viewers.
-     - `PATCH /api/desktop/admin/support/[id]`: Ticket status, priority, and assignment updates with granular RBAC checks, strict reopen rules, and atomic compare-and-swap (CAS) concurrency validation (`expectedPreviousAssigneeId`).
+     - `PATCH /api/desktop/admin/support/[id]`: Ticket status, priority, and assignment updates with granular RBAC checks, strict reopen rules, atomic compare-and-swap (CAS) concurrency validation (`expectedPreviousAssigneeId`), and sanitized counts (`messagesCount` / `attachmentsCount`).
      - `POST /api/desktop/admin/support/[id]/reply`: Public replies (auto-transitions status to `WAITING_FOR_USER`) vs internal notes (preserves status, restricted to authorized staff); input boolean validation; interactive transaction status CAS protection; full audit trail logging.
      - `GET /api/desktop/admin/support/staff`: Active staff directory filtered by `STAFF_ROLE_SET` with active workload counts.
    - **Desktop Client Support Service (`apps/edclipse-desktop/src/services/desktopSupportDesk.ts`)**:
@@ -317,22 +317,27 @@ The following verification gates represent outstanding real-world validation req
    - **Phase 2D Secure Upload Refresh Suite**: 21/21 tests passing.
    - **Phase 2B Hardening Suite**: 29/29 tests passing.
    - **Root Next.js TypeScript (`tsc --noEmit`)**: 0 errors.
-   - **Desktop Production Build (`tsc && vite build`)**: Succeeded in 1.88s, 0 errors.
+   - **Desktop Production Build (`tsc && vite build`)**: Succeeded in 1.90s, 0 errors.
    - **Root Next.js Production Build (`next build`)**: 36/36 routes compiled, 0 errors.
    - **Semgrep Static Security SAST (`p/r2c-security-audit`, `p/typescript`)**: 0 findings across 34 files with 89 rules.
-   - **CodeRabbit Review**: All findings fully remediated and verified.
-4. **Git Branch & Local State**:
-   - Working tree clean on local feature branch `feat/desktop-admin-phase2-2-support-desk`.
+   - **CodeRabbit & Security Remediations**: All findings fully remediated, verified, and merged.
+   - **Post-Merge GitHub Actions CI**: Run #90 PASSED on `main`.
+4. **Git Branch & Merged Status**:
+   - Merged to `main` via PR #24 (Merge Commit `a169527591bef8cde49e2946c6414de1c095c210`).
+   - Working tree clean and synchronized with `origin/main`.
    - Zero production mutations, zero database migrations.
 
-## 15. Next Milestone — Authorized Git Delivery & Phase 2.4 (Native Payments & Bank Accounts Ledger Console)
+## 15. Next Milestone — Phase 2.4 (Native Payments & Bank Accounts Ledger Console)
 
-1. **Next Immediate Step**: Commit changes to `feat/desktop-admin-phase2-2-support-desk`, push to remote, open Pull Request targeting `main`, and verify GitHub Actions CI.
+1. **Objective**: Build the native desktop implementations for Payments & Subscriptions Ledger (`PaymentsLedgerView.tsx`) and Bank Account Management (`BankAccountsView.tsx`) directly inside the Desktop Control Center.
 2. **Phase 2 Sequence (Option A)**:
    - Phase 2.1 (Interim Web Admin SSO Quick Bridge) — **MERGED (PR #22)**.
    - Phase 2.3 (Shared Contract Layer `@edclipse/contracts`) — **MERGED (PR #23)**.
-   - **Phase 2.2 (Native Support Desk Management Console)** — **LOCAL IMPLEMENTATION, CODERABBIT REMEDIATION & VERIFICATION COMPLETE**.
-   - Phase 2.4 (Native Payments & Bank Accounts Ledger Console) — **NEXT IN QUEUE**.
+   - Phase 2.2 (Native Support Desk Management Console) — **MERGED (PR #24)**.
+   - **Phase 2.4 (Native Payments & Bank Accounts Ledger Console)** — **NEXT IN QUEUE (Ready for Architecture / Planning)**.
+   - Phase 2.5 (Real-Time Session Eviction Telemetry) — **QUEUED**.
+   - Phase 2.6 (Staff Access Matrix & Remote Device Revocation) — **QUEUED**.
+   - Phase 2.7 (Security Audit Log Explorer) — **QUEUED**.
 
 
 

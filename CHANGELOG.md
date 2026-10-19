@@ -4,8 +4,8 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
-## [Unreleased]
-### Phase 2.2: Native Desktop Support Desk Console (`feat/desktop-admin-phase2-2-support-desk`)
+## [1.10.0-dev] — 2026-10-19 (Merged to `main` — PR #24, Merge Commit `a169527`)
+### Phase 2.2: Native Desktop Support Desk Console
 
 #### Added & Enhanced (Native Desktop Administration & Support Console)
 - **Shared Contract Layer Extensions (`packages/contracts/src/support/index.ts`)**:
