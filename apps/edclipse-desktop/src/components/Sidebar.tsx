@@ -147,7 +147,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           id: "payments",
           label: "Payments & Invoices",
           icon: CreditCard,
-          badge: "SSO",
+          badge: "Native",
           badgeVariant: "brand",
           requiredCapability: "commerce.payments.view",
         },

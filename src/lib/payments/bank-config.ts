@@ -165,6 +165,140 @@ export function maskBankIdentifier(
   return "••••";
 }
 
+/**
+ * Sanitizes a stored JSON bank account snapshot.
+ * When `canViewRawCredentials` is false, masks `accountNumber` and `iban`
+ * using authoritative maskBankIdentifier, preventing exposure of sensitive banking credentials.
+ * Preserves non-sensitive reconciliation metadata (bankName, accountTitle, currency, instructions, swiftCode, raastId, etc.).
+ */
+export function sanitizeBankSnapshot(
+  snapshot: any,
+  canViewRawCredentials = false
+): any {
+  if (!snapshot) {
+    return null;
+  }
+  let parsed = snapshot;
+  if (typeof snapshot === "string") {
+    try {
+      parsed = JSON.parse(snapshot);
+    } catch {
+      return null;
+    }
+  }
+  if (!parsed || typeof parsed !== "object") {
+    return null;
+  }
+  if (canViewRawCredentials) {
+    return parsed;
+  }
+
+  const accountNumber = parsed.accountNumber || null;
+  const iban = parsed.iban || null;
+
+  return {
+    ...parsed,
+    accountNumber: parsed.maskedAccountNumber || maskBankIdentifier(accountNumber),
+    maskedAccountNumber: parsed.maskedAccountNumber || maskBankIdentifier(accountNumber),
+    iban: parsed.maskedIban || maskBankIdentifier(iban, { isIban: true }),
+    maskedIban: parsed.maskedIban || maskBankIdentifier(iban, { isIban: true }),
+  };
+}
+
+/**
+ * Resolves authoritative settlement currency and expected settlement amount (minor units)
+ * for a payment order and its payment attempt, strictly enforcing currency isolation and
+ * preventing cross-currency fallback leakage across all payment routes.
+ */
+export function resolveSettlementFinancials(params: {
+  order: {
+    currency?: string | null;
+    amountMinor?: number | null;
+    settlementCurrency?: string | null;
+    settlementAmountMinor?: number | null;
+  };
+  attempt?: {
+    currency?: string | null;
+    settlementCurrency?: string | null;
+    settlementAmountMinor?: number | null;
+  } | null;
+}): {
+  orderCurrency: string;
+  expectedSettlementCurrency: string;
+  expectedSettlementAmountMinor: number;
+  attemptSettlementCurrency: string;
+  attemptSettlementAmountMinor: number;
+} {
+  const { order, attempt } = params;
+
+  const orderCur = (order.currency || "").trim().toUpperCase();
+  const orderSettleCur = (order.settlementCurrency || "").trim().toUpperCase();
+  const attRawSettleCur = (attempt?.settlementCurrency || "").trim().toUpperCase();
+
+  // 1. Attempt settlement currency: explicit attempt currency -> order settlement currency -> order base currency
+  const attemptSettlementCurrency = attRawSettleCur || orderSettleCur || orderCur;
+
+  // 2. Attempt settlement amount: strictly require source currency to match target settlement currency
+  let attemptSettlementAmountMinor = 0;
+  if (typeof attempt?.settlementAmountMinor === "number" && attempt.settlementAmountMinor >= 0) {
+    attemptSettlementAmountMinor = attempt.settlementAmountMinor;
+  } else if (
+    attemptSettlementCurrency &&
+    orderSettleCur === attemptSettlementCurrency &&
+    typeof order.settlementAmountMinor === "number" &&
+    order.settlementAmountMinor >= 0
+  ) {
+    attemptSettlementAmountMinor = order.settlementAmountMinor;
+  } else if (
+    attemptSettlementCurrency &&
+    orderCur === attemptSettlementCurrency &&
+    typeof order.amountMinor === "number" &&
+    order.amountMinor >= 0
+  ) {
+    attemptSettlementAmountMinor = order.amountMinor;
+  } else {
+    attemptSettlementAmountMinor = 0;
+  }
+
+  // 3. Expected overall order settlement currency: explicit attempt currency -> order settlement currency -> order base currency
+  const expectedSettlementCurrency = attRawSettleCur || orderSettleCur || orderCur;
+
+  // 4. Expected overall order settlement amount: strictly require source currency to match expectedSettlementCurrency
+  let expectedSettlementAmountMinor = 0;
+  if (
+    expectedSettlementCurrency &&
+    attRawSettleCur === expectedSettlementCurrency &&
+    typeof attempt?.settlementAmountMinor === "number" &&
+    attempt.settlementAmountMinor > 0
+  ) {
+    expectedSettlementAmountMinor = attempt.settlementAmountMinor;
+  } else if (
+    expectedSettlementCurrency &&
+    orderSettleCur === expectedSettlementCurrency &&
+    typeof order.settlementAmountMinor === "number" &&
+    order.settlementAmountMinor >= 0
+  ) {
+    expectedSettlementAmountMinor = order.settlementAmountMinor;
+  } else if (
+    expectedSettlementCurrency &&
+    orderCur === expectedSettlementCurrency &&
+    typeof order.amountMinor === "number" &&
+    order.amountMinor >= 0
+  ) {
+    expectedSettlementAmountMinor = order.amountMinor;
+  } else {
+    expectedSettlementAmountMinor = 0;
+  }
+
+  return {
+    orderCurrency: orderCur,
+    expectedSettlementCurrency,
+    expectedSettlementAmountMinor,
+    attemptSettlementCurrency,
+    attemptSettlementAmountMinor,
+  };
+}
+
 export function normalizeBankCurrency(currency?: string | null): SupportedBankCurrency {
   const upper = (currency || "").trim().toUpperCase();
   if (upper === "USD" || upper === "PKR" || upper === "INR") {
