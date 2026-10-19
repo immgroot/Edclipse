@@ -204,6 +204,9 @@ export type {
   DesktopSsoTicketPayload,
   SsoRedemptionRequest,
   SsoRedemptionResponse,
+  DesktopTelemetryEventType,
+  DesktopTelemetryEvent,
+  DesktopEventStreamStatus,
 
   // RBAC Roles & Capabilities
   UserRole,

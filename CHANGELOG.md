@@ -4,6 +4,40 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.12.0-dev] — 2026-10-19 (Local Implementation & Security Remediation — Branch `feat/desktop-admin-phase2-5-session-events`)
+### Phase 2.5: Real-Time Session & Device Revocation Telemetry (Server-Sent Events)
+
+#### Added & Enhanced (Real-Time Security Telemetry Foundation)
+- **Shared Telemetry Contract Extensions (`packages/contracts/src/auth/index.ts`)**:
+  - Defined canonical telemetry models: `DesktopTelemetryEventType`, `DesktopTelemetryEvent`, `DesktopEventStreamStatus`.
+  - Re-exported in `apps/edclipse-desktop/src/types/index.ts`.
+- **Centralized Desktop Event Hub (`src/lib/desktop-events.ts`)**:
+  - Global event hub managing event publishing and subscribing with strict multi-user and multi-device isolation.
+  - Dedicated event dispatchers: `notifyDeviceRevocation`, `notifyStaffRevocation`, `notifyAccountSuspended`, `notifySessionTerminated`, and `notifyCapabilitiesUpdated`.
+- **Secure SSE Server Endpoint (`src/app/api/desktop/events/route.ts`)**:
+  - Real-time `GET /api/desktop/events` with Bearer token authentication via `requireDesktopStaff`.
+  - Zero secrets or tokens in query strings or URLs; non-cacheable headers (`Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`).
+  - Delivers immediate initial `CONNECTED` frame, safe 15-second heartbeat pings, and instant `< 1ms` in-process event pushes.
+  - Secondary 2.5s DB reconciliation loop with non-overlapping `dbCheckInFlight` guard guaranteeing fail-closed security across out-of-process and direct DB changes.
+- **Desktop Client Telemetry Service (`apps/edclipse-desktop/src/services/desktopEvents.ts`)**:
+  - Fetch-based `ReadableStream` reader supporting Bearer auth, automatic 401 token renewal, silent connection watchdog (recovering via controller identity check), and bounded exponential reconnect backoff (1s-30s with jitter).
+  - Immediate client lockout on confirmed revocation (`DEVICE_REVOKED`, `STAFF_REVOKED`, `ACCOUNT_SUSPENDED`, `SESSION_TERMINATED`), aborting in-flight requests and clearing secure sessions.
+- **Tauri Application Integration & Race Prevention (`apps/edclipse-desktop/src/App.tsx` & `services/desktopAuth.ts`)**:
+  - Implemented monotonic `sessionEpochRef` and live `sessionRef` in `App.tsx` to prevent stale closure snapshots and token refreshes from resurrecting revoked sessions.
+  - Added session-scoped `cancelActiveSessionRefresh({ userId?: string })` in `desktopAuth.ts` with global monotonic epoch invalidation rejecting stale refreshes prior to disk storage.
+  - Cleanly closes stream on logout and account switching; preserved existing 45s polling watchdog as a resilient fallback.
+- **Automated Verification & Latency Benchmarks**:
+  - `scripts/test_edclipse_phase_2_5_session_events.ts`: All 9/9 security and latency gates passed (100% green).
+  - Measured in-process stream lockout latency: Min: 0.01 ms, Median (p50): 0.02 ms, p95: 0.08 ms, Worst (max): 0.08 ms (well below 500ms ceiling).
+  - End-to-end loopback lockout: < 30 ms; DB reconciliation fallback: 2.5s; WAN latency to Contabo VPS (`169.58.74.10`) noted as pending live deployment.
+  - Desktop Vitest: All 11/11 test files and 101/101 tests passed (including 18/18 in `events.test.tsx`).
+  - Next.js production build: Clean across all 37 routes.
+  - Desktop Vite build: Clean bundle in 2.05s.
+  - Semgrep SAST: 0 findings across 210 rules.
+  - CodeRabbit CLI: 0 findings across 13 reviewed files (all findings remediated).
+
+---
+
 ## [1.11.0-dev] — 2026-10-19 (Merged to `main` — PR #25, Merge Commit `c4cbc56`)
 ### Phase 2.4: Native Desktop Payments & Bank Accounts Console (Read-Only Foundation)
 

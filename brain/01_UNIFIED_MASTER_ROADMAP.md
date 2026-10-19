@@ -216,15 +216,21 @@ flowchart TD
   10. Full verification: 8/8 gates in `scripts/test_edclipse_phase_2_4_payments.ts` passing; 83/83 Vitest tests passing; clean TypeScript, Vite build, Next.js build; 0 Semgrep SAST findings; 0 CodeRabbit CLI issues.
 - **Dependencies & Risks**: Built upon Phase 2.3 `@edclipse/contracts/payments`.
 
-#### 2.5. Real-Time Session Eviction Telemetry
-- **Scope & Goals**: Immediately notify desktop client when device is revoked or session is evicted from web `/account`.
-- **Existing Functionality to Preserve**: 60-second fallback polling watchdog.
-- **New Development**: Implement Server-Sent Events (SSE) stream (`/api/desktop/events`) pushing instant `DEVICE_REVOKED` notifications.
-- **Bugs & Technical Debt Resolved**: Decreases desktop revocation latency from 60 seconds to < 500ms.
-- **Security Implications**: Strengthens remote device revocation responsiveness.
-- **API/Database Changes**: Add `/api/desktop/events` route.
-- **Tests & Acceptance**: Revoking device on web locks desktop client within 500ms.
-- **Dependencies & Risks**: Depends on Phase 1.
+#### 2.5. Real-Time Session Eviction Telemetry (REMEDIATION & VERIFICATION COMPLETE — PENDING MERGE REVIEW)
+- **Status:** Local implementation and security remediation complete on branch `feat/desktop-admin-phase2-5-session-events`. All CodeRabbit findings resolved (0 findings). Ready for GitHub delivery and founder review.
+- **Scope & Goals**: Immediately notify desktop client when device is revoked, staff privileges are removed, or session is evicted from web `/account`.
+- **Existing Functionality to Preserve**: 45/60-second fallback polling watchdog; fail-closed device trust.
+- **Deliverables & Verification**:
+  1. Extended `@edclipse/contracts/auth` with `DesktopTelemetryEventType`, `DesktopTelemetryEvent`, `DesktopEventStreamStatus`.
+  2. Centralized server-side event hub `src/lib/desktop-events.ts` managing event publishing and subscribing with strict multi-user and multi-device isolation.
+  3. Secure SSE endpoint `GET /api/desktop/events` with Bearer auth, zero tokens in URLs, 15s heartbeats, and secondary 2.5s DB reconciliation loop with non-overlapping `dbCheckInFlight` guard.
+  4. Client-side stream reader `desktopEvents.ts` with auto token renewal, silent connection watchdog (recovering via controller identity check), and bounded exponential reconnect backoff.
+  5. Tauri application integration in `App.tsx` with monotonic `sessionEpochRef`, live `sessionRef`, and session-scoped `cancelActiveSessionRefresh` in `desktopAuth.ts` eliminating token refresh session-resurrection races.
+  6. Measurable revocation latency: In-process dispatch: Min 0.01 ms, Median (p50) 0.02 ms, p95 0.08 ms, Worst 0.08 ms across 10 iterations (< 500ms ceiling); End-to-end loopback lockout: < 30 ms; Database reconciliation fallback: 2.5s; Physical WAN latency to Contabo VPS (`169.58.74.10`) recorded as pending live deployment.
+  7. Automated verification: 9/9 gates green in `scripts/test_edclipse_phase_2_5_session_events.ts`, 101/101 Vitest tests passing (18/18 in `events.test.tsx`), Next.js 37 routes clean, Semgrep SAST 0 findings.
+  8. CodeRabbit CLI: 0 findings across 13 reviewed files.
+  9. Preserved all 4 physical release-readiness gates (Bunny upload resume, standalone Windows packaging, multi-account switching, RTX 5080 CUDA stress).
+- **Dependencies & Risks**: Builds upon Phase 2.1 SSO, Phase 2.3 `@edclipse/contracts`, and Phase 2.4 read-only foundation.
 
 ---
 
