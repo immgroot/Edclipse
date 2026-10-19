@@ -149,7 +149,9 @@ export async function GET(req: NextRequest) {
           _count: {
             select: {
               messages: canViewInternalNotes ? true : { where: { isInternalNote: false } },
-              attachments: true,
+              attachments: canViewInternalNotes
+                ? true
+                : { where: { OR: [{ messageId: null }, { message: { isInternalNote: false } }] } },
             },
           },
         },

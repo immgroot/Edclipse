@@ -172,7 +172,7 @@ flowchart TD
 - **New Development**: Dedicated Desktop views, desktop API endpoints (`/api/desktop/admin/*`), and UI navigation integration.
 - **Security Implications**: All desktop admin mutations require valid desktop session token, active device trust, and explicit capability checks.
 - **API/Database Changes**: Added `/api/desktop/admin/support/*` endpoints. Zero DB schema migrations.
-- **Tests & Acceptance**: Staff can review tickets, reply publicly, leave confidential internal notes, adjust priority/status, and reassign tickets natively within the Desktop Control Center. 26/26 integration tests passing, 73/73 Vitest tests passing across 9 test files (11/11 in support-desk.test.tsx), Semgrep SAST 0 findings. All CodeRabbit remediations applied and verified.
+- **Tests & Acceptance**: Staff can review tickets, reply publicly, leave confidential internal notes, adjust priority/status, and reassign tickets natively within the Desktop Control Center. 28/28 integration tests passing across 7 gates, 73/73 Vitest tests passing across 9 test files (11/11 in support-desk.test.tsx), Semgrep SAST 0 findings. All CodeRabbit remediations and secondary response privacy hardening verified. Ready for controlled merge of PR #24.
 - **Dependencies & Risks**: Shared contracts (Phase 2.3).
 
 

@@ -154,9 +154,18 @@ const mockPrisma: any = {
         res.attachments = Array.from(db.attachments.values()).filter((a) => a.conversationId === t.id);
       }
       if (args.include?._count) {
+        const msgs = Array.from(db.messages.values()).filter((m) => m.conversationId === t.id);
+        const atts = Array.from(db.attachments.values()).filter((a) => a.conversationId === t.id);
+        const filterInternalMsgs = args?.include?._count?.select?.messages?.where?.isInternalNote === false;
+        const msgCount = filterInternalMsgs ? msgs.filter((m) => !m.isInternalNote).length : msgs.length;
+        const filterInternalAtts = Boolean(args?.include?._count?.select?.attachments?.where);
+        const internalNoteMsgIds = new Set(msgs.filter((m) => m.isInternalNote).map((m) => m.id));
+        const attCount = filterInternalAtts
+          ? atts.filter((a) => !a.messageId || !internalNoteMsgIds.has(a.messageId)).length
+          : atts.length;
         res._count = {
-          messages: Array.from(db.messages.values()).filter((m) => m.conversationId === t.id).length,
-          attachments: Array.from(db.attachments.values()).filter((a) => a.conversationId === t.id).length,
+          messages: msgCount,
+          attachments: attCount,
         };
       }
       return res;
@@ -201,6 +210,11 @@ const mockPrisma: any = {
         const atts = Array.from(db.attachments.values()).filter((a) => a.conversationId === c.id);
         const filterInternal = args?.include?._count?.select?.messages?.where?.isInternalNote === false;
         const msgCount = filterInternal ? msgs.filter((m) => !m.isInternalNote).length : msgs.length;
+        const filterInternalAtts = Boolean(args?.include?._count?.select?.attachments?.where);
+        const internalNoteMsgIds = new Set(msgs.filter((m) => m.isInternalNote).map((m) => m.id));
+        const attCount = filterInternalAtts
+          ? atts.filter((a) => !a.messageId || !internalNoteMsgIds.has(a.messageId)).length
+          : atts.length;
         return {
           ...c,
           user: user || { id: c.userId, name: "Student", email: "student@test.com" },
@@ -209,7 +223,7 @@ const mockPrisma: any = {
           messages: msgs.filter((m) => !m.isInternalNote).slice(-1),
           _count: {
             messages: msgCount,
-            attachments: atts.length,
+            attachments: attCount,
           },
         };
       });
@@ -322,6 +336,7 @@ const mockPrisma: any = {
           { permission: "support.desk.queue.view", effect: "ALLOW" },
           { permission: "support.ticket.view", effect: "ALLOW" },
           { permission: "support.ticket.reply", effect: "ALLOW" },
+          { permission: "support.ticket.priority.change", effect: "ALLOW" },
         ];
       }
       return [];
@@ -728,6 +743,61 @@ async function runSupportDeskBattery() {
       ticketRestricted.messagesCount <= ticketAuth.messagesCount,
       `Restricted staff messagesCount (${ticketRestricted.messagesCount}) must exclude internal notes`
     );
+  });
+
+  await test("3.5 Staff WITHOUT internal note capability sees filtered attachmentsCount in queue", async () => {
+    const reqAuth = new NextRequest("http://localhost:3000/api/desktop/admin/support", {
+      headers: { Authorization: `Bearer ${tokenAgent}` },
+    });
+    const resAuth = await getQueueHandler(reqAuth);
+    const dataAuth = await resAuth.json();
+    const ticketAuth = dataAuth.tickets.find((t: any) => t.id === ticket1.id);
+    assert(ticketAuth != null, "Ticket must exist in queue");
+
+    const reqRestricted = new NextRequest("http://localhost:3000/api/desktop/admin/support", {
+      headers: { Authorization: `Bearer ${tokenRestricted}` },
+    });
+    const resRestricted = await getQueueHandler(reqRestricted);
+    const dataRestricted = await resRestricted.json();
+    const ticketRestricted = dataRestricted.tickets.find((t: any) => t.id === ticket1.id);
+    assert(ticketRestricted != null, "Ticket must exist in queue");
+
+    // Authorized staff sees 1 attachment (the one on the internal note)
+    assert(ticketAuth.attachmentsCount === 1, `Expected authorized attachmentsCount to be 1, got ${ticketAuth.attachmentsCount}`);
+    // Restricted staff MUST see 0 attachments
+    assert(
+      ticketRestricted.attachmentsCount === 0,
+      `SECURITY LEAK! Restricted staff saw ${ticketRestricted.attachmentsCount} attachments from internal notes in queue!`
+    );
+  });
+
+  await test("3.6 Staff WITHOUT internal note capability receives filtered counts in PATCH response", async () => {
+    const req = new NextRequest(`http://localhost:3000/api/desktop/admin/support/${ticket1.id}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${tokenRestricted}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ priority: "NORMAL" }),
+    });
+    const res = await patchTicketHandler(req, { params: Promise.resolve({ id: ticket1.id }) });
+    assert(res.status === 200, `Expected 200, got ${res.status}`);
+    const data = await res.json();
+    assert(data.success === true, "Expected success: true");
+
+    // Secondary response verification: PATCH response counts must NOT leak internal note data
+    assert(
+      data.ticket.messagesCount === 1,
+      `SECURITY LEAK! Restricted staff received messagesCount ${data.ticket.messagesCount} in PATCH response (should be 1)!`
+    );
+    assert(
+      data.ticket.attachmentsCount === 0,
+      `SECURITY LEAK! Restricted staff received attachmentsCount ${data.ticket.attachmentsCount} in PATCH response (should be 0)!`
+    );
+
+    // Revert priority back for subsequent tests
+    ticket1.priority = "HIGH";
+    db.conversations.set(ticket1.id, ticket1);
   });
 
   // ==========================================================================
@@ -1175,9 +1245,13 @@ async function runSupportDeskBattery() {
     );
 
     // Verify metadata structure
-    const updateLog = db.auditLogs.find((l) => l.action === "DESKTOP_SUPPORT_TICKET_UPDATE");
-    assert(updateLog.metadata != null, "Metadata must not be null");
-    assert(updateLog.adminId === supportAgent.id, "Admin ID must match actor");
+    const agentUpdateLog = db.auditLogs.find((l) => l.action === "DESKTOP_SUPPORT_TICKET_UPDATE" && l.adminId === supportAgent.id);
+    assert(agentUpdateLog != null, "Audit log for supportAgent update must exist");
+    assert(agentUpdateLog.metadata != null, "Metadata must not be null");
+
+    const restrictedUpdateLog = db.auditLogs.find((l) => l.action === "DESKTOP_SUPPORT_TICKET_UPDATE" && l.adminId === restrictedStaff.id);
+    assert(restrictedUpdateLog != null, "Audit log for restrictedStaff update must exist");
+    assert(restrictedUpdateLog.metadata != null, "Metadata must not be null");
   });
 
   // Summary

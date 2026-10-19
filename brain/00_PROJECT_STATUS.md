@@ -36,7 +36,7 @@ This document establishes the authoritative status for every platform component 
 | **Payments 5.0 Core & State Machine** | ✅ | ✅ | ✅ | ✅ | ✅ | Canonical order states, row locks (`SELECT FOR UPDATE`), multi-currency PKR/INR/USD. |
 | **Bank Wire Transfer Adapter** | ✅ | ✅ | ✅ | ✅ | ✅ | Platform bank accounts, wire transfer submission, administrative approval/rejection. |
 | **Safepay & NOWPayments Webhooks** | ✅ | ✅ | ✅ | ✅ | ✅ | HMAC signature checks, idempotent fulfillment, non-negative wallet balance constraint. |
-| **Native Desktop Support Desk (Phase 2.2)** | ✅ | ✅ | ❌ | ❌ | ❌ (Client) | Implemented in `SupportDeskView.tsx` and `/api/desktop/admin/support/*`. 26/26 tests pass across 7 gates; 73/73 Vitest tests pass across 9 test files (11/11 in support-desk.test.tsx); 0 Next.js / Desktop build errors; Semgrep SAST 0 findings; all CodeRabbit remediations applied and verified. Ready for commit, push, and PR. |
+| **Native Desktop Support Desk (Phase 2.2)** | ✅ | ✅ | ❌ | ❌ | ❌ (Client) | Implemented in `SupportDeskView.tsx` and `/api/desktop/admin/support/*`. 28/28 tests pass across 7 gates; 73/73 Vitest tests pass across 9 test files (11/11 in support-desk.test.tsx); 0 Next.js / Desktop build errors; Semgrep SAST 0 findings; all CodeRabbit remediations and secondary response privacy hardening verified. Ready for controlled merge of PR #24. |
 | **RBAC 4.0 Governance** | ✅ | ✅ | ✅ | ✅ | ✅ | Capability registry (4,221 lines), break-glass, temporary grants, sensitive approvals. |
 | **Storefront & Dynamic Homepage** | ✅ | ✅ | ✅ | ✅ | ✅ | Dynamic row builder, audience targeting engine, private LMS redirection for guests. |
 | **Bunny Stream Video CDN** | ✅ | ✅ | ✅ | ✅ | ✅ | Library 763761; SHA-256 presigned direct TUS uploads; dynamic anti-piracy watermarks. |
@@ -309,7 +309,7 @@ The following verification gates represent outstanding real-world validation req
      - Responsive split-pane console featuring queue status tabs, priority/category filters, search, race-condition defense (`activeTicketIdRef` + `AbortController`), request sequence counter (`queueReqSeqRef`), `reloadNonce` fetch triggers on unchanged IDs, student context banner, optimistic concurrency alerts, chronological message thread, reply/internal note composer, and web SSO portal launch fallback.
      - Lazy-loaded in `apps/edclipse-desktop/src/App.tsx`, replacing the Phase 2.1 placeholder bridge.
 3. **Automated Verification**:
-   - **Integration Test Suite (`scripts/test_edclipse_phase_2_2_support_desk.ts`)**: 26/26 tests passing across 7 gates (100% green).
+   - **Integration Test Suite (`scripts/test_edclipse_phase_2_2_support_desk.ts`)**: 28/28 tests passing across 7 gates (100% green).
    - **Desktop Vitest Suite**: 73/73 tests passing across 9 test files (including 11 unit tests in `apps/edclipse-desktop/src/test/support-desk.test.tsx`).
    - **Phase 2.1 SSO Test Suite**: 130/130 assertions passing.
    - **Phase 2.3 Contract Suite**: 19/19 tests passing.

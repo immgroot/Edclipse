@@ -22,9 +22,10 @@ All notable architectural, security, financial, and performance changes to the *
 - **Native Desktop Support Desk View (`apps/edclipse-desktop/src/views/SupportDeskView.tsx`)**:
   - Responsive split-pane console featuring status tabs, search & filters, race condition protection (`activeTicketIdRef` + `AbortController`), student context banner, chronological message thread, reply & note composer, and web SSO portal launch fallback.
   - Lazy-loaded in `apps/edclipse-desktop/src/App.tsx`, replacing the Phase 2.1 placeholder bridge.
-- **Automated Verification & CodeRabbit Remediations**:
+- **Automated Verification & Security Hardening**:
   - Remediated all CodeRabbit review findings: reloadNonce retry handling on unchanged ticket ID, scoped DOM test selectors with data-testid panes, 401/403 desktop API error parsing, strict platform staff assignee validation (`isPlatformStaffRole`), priority capability binding (`support.ticket.priority.change`), queue response sequence counter (`queueReqSeqRef`), atomic compare-and-swap (CAS) concurrency for assignee changes (`updateMany`), strict reopen enforcement (`support.ticket.reopen`), and resolution metadata cleanup.
-  - `scripts/test_edclipse_phase_2_2_support_desk.ts`: 26/26 tests passing across 7 hermetic verification gates.
+  - Hardened secondary response confidentiality: filtered attachments count in queue `_count` and both messages & attachments count in `PATCH` response `_count` to prevent unauthorized staff from inferring internal note existence or note attachment counts.
+  - `scripts/test_edclipse_phase_2_2_support_desk.ts`: 28/28 tests passing across 7 hermetic verification gates.
   - Desktop Vitest: 73/73 tests passing across 9 test files (including 11/11 in `apps/edclipse-desktop/src/test/support-desk.test.tsx`).
   - Next.js and Vite builds 100% clean (0 errors, 36/36 routes generated).
   - Semgrep SAST: 0 findings across 34 files with 89 rules.

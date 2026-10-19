@@ -536,13 +536,24 @@ export async function PATCH(
       );
     }
 
+    const canViewInternalNotes = Boolean(
+      isSuper || (auth.capabilities && auth.capabilities["support.ticket.internal_notes.view"])
+    );
+
     const updated = await prisma.supportConversation.findUniqueOrThrow({
       where: { id },
       include: {
         user: { select: { id: true, name: true, email: true } },
         assignedStaff: { select: { id: true, name: true, email: true, role: true } },
         team: { select: { id: true, name: true, code: true } },
-        _count: { select: { messages: true, attachments: true } },
+        _count: {
+          select: {
+            messages: canViewInternalNotes ? true : { where: { isInternalNote: false } },
+            attachments: canViewInternalNotes
+              ? true
+              : { where: { OR: [{ messageId: null }, { message: { isInternalNote: false } }] } },
+          },
+        },
       },
     });
 
