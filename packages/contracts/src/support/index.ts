@@ -77,10 +77,105 @@ export interface SupportQueueCounts {
   URGENT_HIGH: number;
 }
 
+export interface SupportTicketPagination {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface SupportTicketFilterParams {
+  status?: string;
+  priority?: string;
+  category?: string;
+  assignedTo?: string;
+  slaStatus?: string;
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface StaffMemberOptionDTO {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+  activeTicketsCount?: number;
+}
+
+export interface SupportTicketDetailDTO {
+  id: string;
+  reference: string;
+  subject: string;
+  category: SupportCategory;
+  status: SupportStatus;
+  priority: SupportPriority;
+  slaStatus: SupportSlaStatus;
+  calculatedSlaStatus?: SupportSlaDisplayStatus;
+  user: {
+    id: string;
+    name: string | null;
+    email: string | null;
+    status?: string | null;
+    membershipType?: string | null;
+    createdAt?: string;
+  };
+  assignedStaff: {
+    id: string;
+    name: string | null;
+    email: string | null;
+    role: string;
+  } | null;
+  team: {
+    id: string;
+    name: string;
+    code: string;
+  } | null;
+  messages: SupportMessageDTO[];
+  attachments: SupportAttachmentDTO[];
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt?: string | null;
+  resolvedByStaffId?: string | null;
+  firstResponseTarget?: string | null;
+  resolutionTarget?: string | null;
+  firstResponseAt?: string | null;
+  isUnreadForStaff: boolean;
+}
+
+export interface SupportTicketDetailResponse {
+  success: boolean;
+  ticket?: SupportTicketDetailDTO;
+  error?: string;
+  code?: string;
+}
+
+export interface SupportReplyRequest {
+  body: string;
+  isInternalNote?: boolean;
+  statusUpdate?: SupportStatus;
+}
+
+export interface SupportStatusUpdateRequest {
+  status?: SupportStatus;
+  priority?: SupportPriority;
+  assignedToStaffId?: string | null;
+  expectedPreviousAssigneeId?: string | null;
+}
+
+export interface SupportActionResponse {
+  success: boolean;
+  message?: string;
+  ticket?: SupportTicketDetailDTO | SupportTicketSummaryDTO;
+  error?: string;
+  code?: string;
+}
+
 export interface SupportTicketListResponse {
   success: boolean;
   queueCounts: SupportQueueCounts;
   tickets: SupportTicketSummaryDTO[];
+  pagination?: SupportTicketPagination;
   error?: string;
   code?: string;
 }

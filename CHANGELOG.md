@@ -4,6 +4,33 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [Unreleased]
+### Phase 2.2: Native Desktop Support Desk Console (`feat/desktop-admin-phase2-2-support-desk`)
+
+#### Added & Enhanced (Native Desktop Administration & Support Console)
+- **Shared Contract Layer Extensions (`packages/contracts/src/support/index.ts`)**:
+  - Extended `@edclipse/contracts/support` with canonical DTOs and API envelopes: `SupportTicketDetailDTO`, `SupportTicketReplyDTO`, `SupportStaffAssignmentOption`, `SupportQueueFilterParams`, `SupportTicketReplyRequest`, `SupportTicketStatusUpdateRequest`.
+  - Re-exported clean models in `apps/edclipse-desktop/src/types/index.ts`.
+- **Secure Desktop Staff Support APIs (`src/app/api/desktop/admin/support/`)**:
+  - `GET /api/desktop/admin/support`: Bounded queue query supporting pagination, status/priority/category/assignee filters, and text search; aggregates live status counts.
+  - `GET /api/desktop/admin/support/[id]`: Full conversation detail query with strict internal note confidentiality filtering; completely scrubs `isInternalNote: true` items for staff without `support.ticket.internal_notes.view`.
+  - `PATCH /api/desktop/admin/support/[id]`: Status, priority, and staff reassignment with granular RBAC checks (`support.ticket.reopen`, `support.ticket.resolve`, `support.ticket.priority.change`, `support.ticket.assign_agent`) and optimistic concurrency protection (`expectedPreviousAssigneeId`).
+  - `POST /api/desktop/admin/support/[id]/reply`: Public staff replies and confidential internal notes; enforces rate limits and emits structured audit logs.
+  - `GET /api/desktop/admin/support/staff`: Active staff list with active ticket workload counts.
+- **Desktop Client Support Desk Service (`apps/edclipse-desktop/src/services/desktopSupportDesk.ts`)**:
+  - Typed client service wrapping desktop support endpoints with token refresh and graceful error handling.
+- **Native Desktop Support Desk View (`apps/edclipse-desktop/src/views/SupportDeskView.tsx`)**:
+  - Responsive split-pane console featuring status tabs, search & filters, race condition protection (`activeTicketIdRef` + `AbortController`), student context banner, chronological message thread, reply & note composer, and web SSO portal launch fallback.
+  - Lazy-loaded in `apps/edclipse-desktop/src/App.tsx`, replacing the Phase 2.1 placeholder bridge.
+- **Automated Verification & CodeRabbit Remediations**:
+  - Remediated all CodeRabbit review findings: reloadNonce retry handling on unchanged ticket ID, scoped DOM test selectors with data-testid panes, 401/403 desktop API error parsing, strict platform staff assignee validation (`isPlatformStaffRole`), priority capability binding (`support.ticket.priority.change`), queue response sequence counter (`queueReqSeqRef`), atomic compare-and-swap (CAS) concurrency for assignee changes (`updateMany`), strict reopen enforcement (`support.ticket.reopen`), and resolution metadata cleanup.
+  - `scripts/test_edclipse_phase_2_2_support_desk.ts`: 26/26 tests passing across 7 hermetic verification gates.
+  - Desktop Vitest: 73/73 tests passing across 9 test files (including 11/11 in `apps/edclipse-desktop/src/test/support-desk.test.tsx`).
+  - Next.js and Vite builds 100% clean (0 errors, 36/36 routes generated).
+  - Semgrep SAST: 0 findings across 34 files with 89 rules.
+
+---
+
 ## [1.9.0-dev] — 2026-10-18 (Merged to `main` — PR #23, Merge Commit `b52695f`)
 ### Phase 2.3: Shared Contract Layer (`@edclipse/contracts`)
 

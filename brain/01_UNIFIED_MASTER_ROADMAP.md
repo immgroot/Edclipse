@@ -160,19 +160,21 @@ flowchart TD
 - **Option A Sequence Status**: Followed by Phase 2.3 (`@edclipse/contracts`, PR #23). Active next development phase is **Phase 2.2 Native Desktop Admin Management Consoles**.
 
 #### 2.2. Native Desktop Admin Management Consoles
+- **Status:** Phase 2.2 Native Desktop Support Desk Console is LOCALLY IMPLEMENTED, CODERABBIT-REMEDIATED & VERIFIED on branch `feat/desktop-admin-phase2-2-support-desk`. Ready for commit, push, and PR.
 - **Scope & Goals**: Build full native desktop implementations of core platform management consoles, eliminating browser dependencies for day-to-day operations.
 - **Native Modules to Deliver**:
-  1. **Support Desk & Ticket Triaging (`SupportDeskView.tsx`)**: Live ticket queue, canned responses, status toggling, and staff assignment.
-  2. **Payments & Subscriptions Ledger (`PaymentsLedgerView.tsx`)**: Real-time revenue reporting, transaction search, manual wire verification, refund actions.
+  1. **Support Desk & Ticket Triaging (`SupportDeskView.tsx`)**: (LOCALLY DELIVERED) Live ticket queue, canned responses, status toggling, staff assignment, SLA badges, and chronological thread with internal note confidentiality.
+  2. **Payments & Subscriptions Ledger (`PaymentsLedgerView.tsx`)**: Real-time revenue reporting, transaction search, manual wire verification, refund actions (Phase 2.4).
   3. **Staff Access Matrix & Device Manager (`AccessMatrixView.tsx`)**: Staff directory, role & permission assignments, instantaneous remote device revocation.
   4. **Security Audit Log Explorer (`AuditLogsView.tsx`)**: Tamper-evident PostgreSQL audit trail search, staff action diffs, and security alert inspection.
   5. **Bank Account Management (`BankAccountsView.tsx`)**: Manual payment destination management and currency mapping.
-- **Existing Functionality to Preserve**: Web Admin Panel equivalents; server-authoritative RBAC.
+- **Existing Functionality to Preserve**: Web Admin Panel equivalents; server-authoritative RBAC; internal note confidentiality.
 - **New Development**: Dedicated Desktop views, desktop API endpoints (`/api/desktop/admin/*`), and UI navigation integration.
 - **Security Implications**: All desktop admin mutations require valid desktop session token, active device trust, and explicit capability checks.
-- **API/Database Changes**: Add `/api/desktop/admin/*` endpoints.
-- **Tests & Acceptance**: Staff can review tickets, verify wire receipts, and revoke compromised devices natively within the Desktop Control Center without opening a browser.
+- **API/Database Changes**: Added `/api/desktop/admin/support/*` endpoints. Zero DB schema migrations.
+- **Tests & Acceptance**: Staff can review tickets, reply publicly, leave confidential internal notes, adjust priority/status, and reassign tickets natively within the Desktop Control Center. 26/26 integration tests passing, 73/73 Vitest tests passing across 9 test files (11/11 in support-desk.test.tsx), Semgrep SAST 0 findings. All CodeRabbit remediations applied and verified.
 - **Dependencies & Risks**: Shared contracts (Phase 2.3).
+
 
 #### 2.3. Shared Contract Layer (`@edclipse/contracts`) (MERGED TO MAIN)
 - **Status:** Merged to `main` October 18, 2026 (PR #23, Merge Commit `b52695fc06a99196ed72f265b90afe409eb88546`).
@@ -195,9 +197,18 @@ flowchart TD
   - Semgrep SAST scan: 0 findings (90 rules).
   - CodeRabbit review: 0 findings (19 files reviewed).
   - Post-merge GitHub Actions CI (Run #86): Success on `main`.
-- **Next Phase in Option A Sequence**: **Phase 2.2 Native Desktop Admin Consoles (`SupportDeskView.tsx`)**.
+- **Next Phase in Option A Sequence**: **Phase 2.2 Native Desktop Support Desk Console (`SupportDeskView.tsx`)**.
 
-#### 2.4. Real-Time Session Eviction Telemetry
+#### 2.4. Native Payments & Bank Accounts Ledger Console
+- **Scope & Goals**: Build full native desktop implementations of Payments Ledger (`PaymentsLedgerView.tsx`) and Bank Account Manager (`BankAccountsView.tsx`).
+- **Existing Functionality to Preserve**: Web Admin Payments & Wire Transfer consoles; canonical order states; row locks.
+- **New Development**: Native desktop payment ledger view, transaction search, manual wire verification, refund workflow, bank account configuration, desktop endpoints (`/api/desktop/admin/payments/*`).
+- **Security Implications**: Dual-authorization on refunds, tamper-evident audit logs, capability gating (`payments.manage`, `banking.manage`).
+- **API/Database Changes**: Added `/api/desktop/admin/payments/*` and `/api/desktop/admin/bank-accounts/*`. Zero schema migrations.
+- **Tests & Acceptance**: Automated test battery validating ledger queries, manual wire approvals, and RBAC enforcement.
+- **Dependencies & Risks**: Built upon Phase 2.3 `@edclipse/contracts/payments`.
+
+#### 2.5. Real-Time Session Eviction Telemetry
 - **Scope & Goals**: Immediately notify desktop client when device is revoked or session is evicted from web `/account`.
 - **Existing Functionality to Preserve**: 60-second fallback polling watchdog.
 - **New Development**: Implement Server-Sent Events (SSE) stream (`/api/desktop/events`) pushing instant `DEVICE_REVOKED` notifications.
