@@ -155,9 +155,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           id: "access-matrix",
           label: "Access Matrix",
           icon: Layers,
-          badge: "SSO",
+          badge: "Native",
           badgeVariant: "brand",
-          requiredCapability: "commerce.matrix.view",
+          requiredCapability: "staff.roster.view",
         },
         {
           id: "health",

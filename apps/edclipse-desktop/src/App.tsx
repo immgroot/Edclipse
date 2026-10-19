@@ -21,6 +21,7 @@ const CurriculumEditorView = lazy(() => import("./views/CurriculumEditorView").t
 const AdminPortalBridgeView = lazy(() => import("./views/AdminPortalBridgeView").then(m => ({ default: m.AdminPortalBridgeView })));
 const SupportDeskView = lazy(() => import("./views/SupportDeskView").then(m => ({ default: m.SupportDeskView })));
 const PaymentsLedgerView = lazy(() => import("./views/PaymentsLedgerView").then(m => ({ default: m.PaymentsLedgerView })));
+const AccessMatrixView = lazy(() => import("./views/AccessMatrixView").then(m => ({ default: m.AccessMatrixView })));
 import { PlaceholderView } from "./components/ui/PlaceholderView";
 import { Modal } from "./components/ui/Modal";
 import { SearchInput } from "./components/ui/SearchInput";
@@ -893,8 +894,7 @@ export const App: React.FC = () => {
           )}
 
           {activeView === "access-matrix" && (
-            <AdminPortalBridgeView
-              portalId="access-matrix"
+            <AccessMatrixView
               session={session}
               onNavigateHome={() => handleSelectView("overview")}
               onOpenAuth={() => handleSelectView("auth")}

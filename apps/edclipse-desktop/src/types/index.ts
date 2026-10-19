@@ -216,6 +216,17 @@ export type {
   PresentationPolicy,
   CapabilitySensitivity,
   CapabilityDefinition,
+  StaffDirectoryItemDTO,
+  StaffOverrideDTO,
+  StaffTemporaryGrantDTO,
+  DesktopDeviceItemDTO,
+  EffectiveCapabilityItemDTO,
+  StaffAccessProfileDTO,
+  DesktopStaffDirectoryResponse,
+  DesktopStaffDetailResponse,
+  DesktopDevicesResponse,
+  StaffDirectoryFilterParams,
+  DesktopDevicesFilterParams,
 
   // Video CDN & Upload Tickets
   VideoProcessingStatus,
