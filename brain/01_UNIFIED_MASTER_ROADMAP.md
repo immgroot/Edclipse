@@ -232,6 +232,23 @@ flowchart TD
   9. Preserved all 4 physical release-readiness gates (Bunny upload resume, standalone Windows packaging, multi-account switching, RTX 5080 CUDA stress).
 - **Dependencies & Risks**: Builds upon Phase 2.1 SSO, Phase 2.3 `@edclipse/contracts`, and Phase 2.4 read-only foundation.
 
+#### 2.6. Native Staff Access Matrix & Remote Device Manager (LOCAL FOUNDATION COMPLETE)
+- **Status:** Local development complete on branch `feat/desktop-admin-phase2-6-access-matrix`. Ready for founder review.
+- **Scope & Goals**: Build full native desktop implementations of Staff Directory, RBAC 4.0 Capability Inspector, and Remote Trusted-Device Manager (`AccessMatrixView.tsx`).
+- **Existing Functionality to Preserve**: Web RBAC 4.0 management console; capability registry (4,221 lines); per-user overrides; staff standing and suspension mechanisms; trusted device registration and revocation services.
+- **Deliverables & Verification**:
+  1. Extended `@edclipse/contracts/rbac` with canonical DTOs for staff directory, effective capabilities, temporary elevations, and device inventories.
+  2. Read-only desktop API endpoints (`/api/desktop/admin/access-matrix/staff`, `[id]`, `devices`) enforcing desktop auth, device trust, and RBAC 4.0 capability checks (`staff.roster.view` / `commerce.matrix.view`).
+  3. Authoritative full 360 RBAC 4.0 capability evaluation via `loadUserContext40` and `evaluateAllEffectiveCapabilities40`, detailing role defaults, explicit grants/denials, temporary elevations, and branch ceilings.
+  4. Platform-wide and staff-specific device inventory with field-level privacy masking (IP redacted unless holding `staff.security.view`; refresh token hashes and device secrets omitted).
+  5. Responsive native UI in `AccessMatrixView.tsx` with search debouncing, multi-tab navigation, capability filter/search, and remote device inventory.
+  6. Explicit mutation safety: `MUTATIONS_DISABLED` warning banner, disabled mutation buttons with explanatory tooltips, and SSO Web Bridge fallback button (`launchAdminPortal`).
+  7. Sensitive mutations architecture proposal (`EDCLIPSE_PHASE_2_6_MUTATIONS_PLANNING_PROPOSAL.md`) detailing 4-Eyes dual-authorization, `StaffMutationRequest` model, emergency break-glass procedure for claimed Founder with step-up MFA, PostgreSQL advisory locks, and Phase 2.5 SSE telemetry dispatch (`notifyCapabilitiesUpdated`, `notifyDeviceRevocation`, `notifyStaffRevocation`). Zero mutations enabled in Phase 2.6.
+  8. Full verification: 68/68 integration assertions in `scripts/test_edclipse_phase_2_6_access_matrix.ts` passing across all 9 gates; 13/13 Vitest tests in `access-matrix.test.tsx` passing; 114/114 full desktop Vitest tests passing; clean TypeScript and production builds; 0 Semgrep SAST findings.
+  9. CodeRabbit CLI: Remediations verified across staff query roles parity, abortable resolution retry, transient refresh session persistence, and stale request cancellation.
+  10. Preserved all 4 physical release-readiness gates.
+- **Dependencies & Risks**: Builds upon Phase 2.3 `@edclipse/contracts`, Phase 2.4 read-only foundation, and Phase 2.5 SSE telemetry.
+
 ---
 
 ### Phase 3: Media Scaling, Subtitle Studio & Authoring Hardening

@@ -4,6 +4,48 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.13.0-dev] — 2026-10-19 (Local Branch `feat/desktop-admin-phase2-6-access-matrix`)
+### Phase 2.6: Native Staff Access Matrix & Remote Device Manager (Read-Only Foundation)
+
+#### Added & Enhanced (Read-Only Governance Foundation)
+- **Shared RBAC & Governance Contract Extensions (`packages/contracts/src/rbac/index.ts`)**:
+  - Extended `@edclipse/contracts/rbac` with canonical DTOs: `StaffDirectoryItemDTO`, `StaffOverrideDTO`, `StaffTemporaryGrantDTO`, `DesktopDeviceItemDTO`, `EffectiveCapabilityItemDTO`, `StaffAccessProfileDTO`, `DesktopStaffDirectoryResponse`, `DesktopStaffDetailResponse`, `DesktopDevicesResponse`, `StaffDirectoryFilterParams`, and `DesktopDevicesFilterParams`.
+  - Re-exported clean DTOs in `apps/edclipse-desktop/src/types/index.ts`.
+- **Server-Side API Guard & Device Store Helper (`src/lib/desktop-auth.ts`)**:
+  - Implemented `listDesktopDevices(filter)` supporting persistent `prisma.desktopDevice` queries with memory fallback for hermetic testing.
+- **Read-Only Desktop Server API Endpoints (`src/app/api/desktop/admin/access-matrix/`)**:
+  - `GET /api/desktop/admin/access-matrix/staff`: Paginated directory (1-100/page), text search (name/email), role, branch, and status filters. Computes active override counts, temporary elevation counts, and device counts. Enforces `staff.roster.view` / `commerce.matrix.view`.
+  - `GET /api/desktop/admin/access-matrix/staff/[id]`: Full 360 profile inspection evaluating all 4,221 lines of RBAC 4.0 capability registry via `loadUserContext40` and `evaluateAllEffectiveCapabilities40`. Maps default role permissions vs explicit overrides vs temporary elevations vs branch ceilings. Next.js 15 async params `{ params: Promise<{ id: string }> }`.
+  - `GET /api/desktop/admin/access-matrix/devices`: Platform-wide or per-staff trusted device inventory with field-level privacy masking (IP redacted unless caller holds `staff.security.view`; device secrets and refresh token hashes omitted).
+  - Explicit HTTP 405 Method Not Allowed guards for `POST`, `PATCH`, `DELETE`.
+- **Desktop Client Access Matrix Service (`apps/edclipse-desktop/src/services/desktopAccessMatrix.ts`)**:
+  - Native client API wrapper with Bearer token authentication, 401 token auto-refresh, device/staff revocation handling, typed `AccessMatrixPermissionDeniedError` on 403, and mock data isolation preventing simulated fallbacks for real staff sessions.
+- **Native Desktop Access Matrix & Remote Device Manager Console (`apps/edclipse-desktop/src/views/AccessMatrixView.tsx`)**:
+  - Multi-tab native console: Staff Directory table with live filtering/pagination; Staff 360 profile drawer with avatar, roles, and branch assignment; Grouped Capability Matrix with explicit override indicators; Remote Device Manager table with status badges and masking.
+  - Prominent "Read-Only Foundation (Phase 2.6)" badge, `MUTATIONS_DISABLED` warning banner, disabled mutation action buttons with explanatory tooltips, and "Open Web Access Matrix" SSO bridge fallback button.
+- **Desktop UI Routing & Navigation (`apps/edclipse-desktop/src/App.tsx` & `components/Sidebar.tsx`)**:
+  - Integrated `AccessMatrixView` into main content area for the `access-matrix` route.
+  - Updated sidebar navigation with `"Native"` badge (`badgeVariant: "brand"`) requiring `staff.roster.view`.
+- **Sensitive Mutations Architecture Proposal (`EDCLIPSE_PHASE_2_6_MUTATIONS_PLANNING_PROPOSAL.md`)**:
+  - Proposed 4-Eyes dual-authorization workflow, `StaffMutationRequest` model, emergency break-glass procedure for claimed Founder with step-up MFA, PostgreSQL advisory locks (`pg_advisory_xact_lock`), and Phase 2.5 SSE telemetry dispatch (`notifyCapabilitiesUpdated`, `notifyDeviceRevocation`, `notifyStaffRevocation`).
+  - Zero mutations enabled in Phase 2.6.
+- **CodeRabbit Major Remediation & Database Resilience**:
+  - Remediated database failure masking in `src/lib/desktop-auth.ts` (`listDesktopDevices`): in production mode (`!allowFallback`), database query errors now re-throw rather than silently returning `[]`.
+  - Audited and removed inline error-swallowing `.catch()` handlers across all three Phase 2.6 routes (`devices/route.ts`, `staff/route.ts`, `staff/[id]/route.ts`), ensuring unexpected database errors propagate to outer handlers and fail closed with sanitized HTTP 500 responses (`INTERNAL_ERROR`).
+  - Added dedicated error state handling and Retry action buttons in `AccessMatrixView.tsx` across Staff Directory, Staff Profile, and Device Manager views, preventing misleading "No devices found" or "No staff found" false empty states upon backend failures.
+- **Automated Verification & Regressions**:
+  - `scripts/test_edclipse_phase_2_6_access_matrix.ts`: 61/61 assertions passing across all 9 security gates (100% green).
+  - `apps/edclipse-desktop/src/test/access-matrix.test.tsx`: 7/7 Vitest tests passing (including error state and retry assertions).
+  - Full desktop Vitest battery: 108/108 tests passing across 12 test files.
+  - Regression batteries: Phase 2.1 SSO (130/130 pass), Phase 2.2 Support Desk (28/28 pass), Phase 2.3 Contracts (19/19 pass), Phase 2.4 Payments (8/8 pass), Phase 2.5 Real-Time Revocation (9/9 pass).
+  - Clean TypeScript compilation in root and desktop workspaces (`tsc --noEmit`).
+  - Clean production builds: Vite (1.89s) and Next.js (37/37 routes compiled).
+  - Semgrep SAST: 0 findings across 89 security rules on 5 targets.
+  - CodeRabbit CLI: 0 findings across 8 reviewed files (100% remediated).
+  - Preserved all 4 physical release-readiness gates.
+
+---
+
 ## [1.12.0-dev] — 2026-10-19 (Merged to `main` — PR #26, Merge Commit `96f2a66`)
 ### Phase 2.5: Real-Time Session & Device Revocation Telemetry (Server-Sent Events)
 

@@ -751,6 +751,54 @@ export async function getDesktopDevice(userId: string, clientDeviceId: string): 
 }
 
 /**
+ * Lists desktop devices from persistent store with test/dev memory fallback.
+ */
+export async function listDesktopDevices(filter?: {
+  userId?: string;
+  status?: string;
+}): Promise<DesktopDeviceRecord[]> {
+  const allowFallback = isMemoryFallbackAllowed();
+  const where: any = {};
+  if (filter?.userId) where.userId = filter.userId;
+  if (filter?.status && filter.status !== "ALL") where.status = filter.status;
+
+  // 1. Try DB first
+  try {
+    if ((prisma as any).desktopDevice?.findMany) {
+      const dbDevices = await (prisma as any).desktopDevice.findMany({
+        where,
+        orderBy: { lastSeenAt: "desc" },
+      });
+      if (dbDevices) {
+        return dbDevices as unknown as DesktopDeviceRecord[];
+      }
+    } else if (!allowFallback) {
+      throw new Error("Database model desktopDevice is unavailable");
+    }
+  } catch (err: any) {
+    if (!allowFallback) {
+      console.error("List desktop devices DB error:", err);
+      throw err;
+    }
+  }
+
+  // 2. In-memory fallback ONLY if allowed
+  if (allowFallback) {
+    const results: DesktopDeviceRecord[] = [];
+    for (const dev of memoryDevices.values()) {
+      if (filter?.userId && dev.userId !== filter.userId) continue;
+      if (filter?.status && filter.status !== "ALL" && dev.status !== filter.status) continue;
+      results.push({ ...dev });
+    }
+    return results.sort(
+      (a, b) => new Date(b.lastSeenAt).getTime() - new Date(a.lastSeenAt).getTime()
+    );
+  }
+
+  return [];
+}
+
+/**
  * Prunes expired desktop authorization codes and stale records.
  */
 export async function cleanupExpiredDesktopAuth(): Promise<{ expiredCodesPruned: number }> {
