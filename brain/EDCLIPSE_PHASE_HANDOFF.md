@@ -1,53 +1,45 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `cda3feb` (`main`)  
-**Active Working Branch**: `main`  
-**Current Milestone**: Phase 2.8 — Universal Platform UI/UX Redesign & Official Horizon E Branding  
-**Status**: **`PR #30 MERGED INTO MAIN (DEC-023)`** (PR #30 merged at `cda3feb`; 100% green post-merge test battery; Contabo VPS deployment and desktop installer publishing gated under Rule 18; 4 physical release gates remain OPEN)  
+**Current Baseline Commit**: `2d3ca42` (`main`)  
+**Active Working Branch**: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`  
+**Current Milestone**: Phase 2.8 Batch 1 — Sovereign Amethyst Shared UI Foundation  
+**Status**: **`BATCH 1 LOCALLY VERIFIED (DEC-024); AWAITING FOUNDER REVIEW UNDER RULE 18`**  
 **Last Synchronized**: 2026-10-20  
 
 ---
 
 ## 1. Executive Summary & Current Platform State
 
-1. **Both PR #28 & PR #29 are MERGED into `main`**:
-   - **PR #28 (`4ac1db6`)**: Master Roadmap Reconciliation & Permanent Documentation Architecture.
-   - **PR #29 (`2efafca`)**: Phase 2.7 Native Security Audit Log Explorer (240/240 assertions green, 144/144 Vitest tests green, PII redaction engine).
-2. **Post-Phase 2.7 Security & Architecture Checkpoint**:
-   - Confirmed 0 vulnerabilities, zero regressions.
-   - Recorded findings SEC-01 through SEC-05 as OPEN maintenance items for future phases.
-   - Confirmed all **4 physical release gates** remain explicitly **OPEN**.
-3. **Founder Directive DEC-023 (Official Brand Identity Approved)**:
-   - The founder officially approved **Concept 2 — Horizon E (Refined)** as Edclipse's permanent brand identity.
-   - Sovereign Amethyst design tokens and 12px button physics remain unchanged.
-   - Master vector SVGs (10 files) implemented in `public/brand/` and `apps/edclipse-desktop/public/brand/`.
-   - Multi-resolution `favicon.ico` and desktop `icon.ico` (16, 32, 48, 128, 256), Apple touch icon, PWA icons, maskable icon, and Open Graph card generated.
-   - Next.js metadata icons, `metadataBase`, and PWA manifest synchronized.
-   - Windows desktop sidebar and About view amber placeholder replaced with official `DesktopSymbol`.
-   - Theme initialization race completely eliminated:
-     * Unified shared resolution policy: canonical helper exports `parseTheme`, `resolveEffectiveTheme`, and `applyThemeToDOM` in `ThemeProvider.tsx`.
-     * Pre-paint inline `<script>` in `layout.tsx` matches the canonical algorithm across all 14 matrix combinations.
-     * Lazy client-side `useState` evaluation guarantees the System-mode media query listener is NOT attached on mount when an explicit `"dark"` or `"light"` preference is stored.
-     * Cross-tab storage synchronization safely handles cleared (`null`) and invalid/corrupted storage events by normalizing to `"system"`.
-     * Light mode input and textarea placeholder text styled with `#64748b` (Slate 500), achieving **4.76:1** contrast on `#ffffff` input canvas and **4.55:1** on surface canvas, satisfying WCAG 2.1 SC 1.4.3 Level AA Text Contrast.
-   - Replaced conflicting static dark root body classes with `bg-[#f9f8f6] text-stone-900 dark:bg-[#09090d] dark:text-zinc-100`, preserving Sovereign Amethyst styling. Added reduced-motion media query overrides in `globals.css`.
-   - Mounted `<ThemeToggle size="sm" />` in Navbar (Desktop & Mobile), AdminNav (Desktop & Mobile), and Footer.
-   - Production Build & Test Battery:
-     * Theme Initialization & Persistence Regression Suite (`tests/test_theme_initialization_and_persistence.ts`): 25/25 assertions passed (100% green).
-     * Real Playwright E2E Chromium Browser Suite (`tests/test_theme_playwright_e2e.ts`): 21/21 assertions passed (100% green) on live running Next.js instance covering fresh visits, disagreement matrix, reload persistence, cross-tab synchronization, and live OS theme changes.
-     * Next.js Production Build (`npm run build`): 39/39 pages prerendered (Exit 0).
-     * Desktop Vite Production Build: Built in 2.12s (Exit 0).
-     * Desktop Vitest Suite: 14/14 test files passed, 144/144 tests passed.
-     * Focused Security Suite: 46/46 security assertions passed.
-     * Web TypeScript (`tsc --noEmit`): 0 errors.
+1. **PR #30 (DEC-023: Official Horizon E Branding) is MERGED into `main`**:
+   - Squash merge commit on `main`: `cda3feb` / `2d3ca42`.
+   - Post-merge CI Run #39447953148 passed 100% green.
+   - 25/25 theme unit, 26/26 Playwright E2E, 144/144 Vitest, 46/46 security assertions passed.
+   - Official Horizon E brand identity preserved 100% intact.
+2. **Phase 2.8 Batch 1 Implemented & Locally Verified (DEC-024)**:
+   - Branch: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`.
+   - Implemented centralized, accessible, reusable UI primitives in `src/components/ui/`: `Button`, `Badge`, `Input`, `Textarea`, `Select`, `SearchInput`, `Checkbox`, `Radio`, `Card`, `CourseCardBase`, `Tabs`, `EmptyState`, and `index.ts`.
+   - Harmonized tokens in `apps/edclipse-desktop/src/index.css` and desktop primitives in `apps/edclipse-desktop/src/components/ui/`.
+   - Executed controlled integration on representative screens:
+     * Public website: `src/app/login/page.tsx` adopting `Button` and `Input`.
+     * Student platform: `src/app/notes/page.tsx` adopting `Button`, `Badge`, `Card`, and `EmptyState`.
+     * Admin console: `src/components/admin/AdminNav.tsx` adopting `Button` and `Badge`.
+     * Companion desktop: `apps/edclipse-desktop/src/views/AboutView.tsx` adopting `Button`, `Badge`, and `Card`.
+   - Built visual verification studio `prototypes/phase-2-8-batch-1/index.html` and captured 8 high-resolution proofs in `prototypes/phase-2-8-batch-1/screenshots/` and `brain/screenshots/`.
+   - Rigorous automated verification:
+     * Web TypeScript: 0 errors.
      * Desktop TypeScript: 0 errors.
-   - Native Windows Installer Gate: Recorded as **PENDING native binary installer packaging** per founder instruction.
-4. **Active Deliverables on Branch `feat/brand-horizon-e-implementation`**:
-   - Brand Specification: `brain/EDCLIPSE_HORIZON_E_BRAND_SPECIFICATION.md`.
-   - Master Specification: `brain/EDCLIPSE_SOVEREIGN_AMETHYST_MASTER_SPECIFICATION.md`.
-   - Decision Log: `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (DEC-013 through DEC-023).
-   - Brand Verification Studio: `prototypes/brand-horizon-e/index.html`.
-   - High-Resolution Verification Screenshots in `prototypes/brand-horizon-e/screenshots/` and `brain/screenshots/`.
+     * Desktop Vitest: 144/144 tests passed across 14 suites (100% green).
+     * Theme Unit Tests: 25/25 passed.
+     * Real Playwright Chromium E2E: 26/26 passed.
+     * Focused Backend Security: 46/46 passed.
+     * Desktop Production Build: Vite production build succeeded in 2.06s.
+     * Web Production Build: Next.js production build succeeded across all 39 routes.
+3. **Rule 18 Boundaries & Stop Condition**:
+   - No merge to `main`.
+   - No deployment to Contabo VPS (`169.58.74.10`).
+   - No publication of desktop installers.
+   - All 4 physical release gates remain OPEN.
+   - Engineering stopped for founder review and guidance.
 
 ---
 

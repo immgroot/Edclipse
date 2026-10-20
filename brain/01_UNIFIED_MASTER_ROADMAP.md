@@ -280,15 +280,16 @@ flowchart TD
 ---
 
 
-#### 2.8. Universal Platform UI/UX Redesign & Official Horizon E Branding (DEC-013, DEC-016 through DEC-023)
-- **Status:** **MERGED (DEC-023)** (PR #30 merged into `main` at commit `cda3feb`; 100% green post-merge test battery; Contabo VPS deployment and desktop installer publishing gated under Rule 18; 4 physical release gates remain OPEN).
+#### 2.8. Universal Platform UI/UX Redesign & Official Horizon E Branding (DEC-013 through DEC-024)
+- **Status:** **BRANDING MERGED (DEC-023); BATCH 1 SHARED UI LOCALLY VERIFIED (DEC-024)** (PR #30 merged into `main` at commit `cda3feb` / `2d3ca42`. Phase 2.8 Batch 1 Sovereign Amethyst Shared UI Foundation implemented on branch `feat/ui-phase-2-8-batch-1-sovereign-amethyst` with centralized primitives in `src/components/ui/`, desktop token harmonization, representative screen integration, 8 Playwright proofs, and 100% green test battery. Contabo VPS deployment and desktop installer publishing remain strictly on hold under Rule 18).
 - **Founder Directives & Guidance**:
   - `brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`: Previous Obsidian & Amethyst iteration REJECTED (DEC-016); Complete Visual Reinvention explored in DEC-017 (Directions A/B/C) and DEC-018 (Direction D Sovereign Studio).
   - DEC-019: Experimental redesigns rejected; founder affirmed preservation of existing Edclipse visual structure and palette.
   - DEC-020: Founder guidance on refinement preferences (Precision Corona candidate, 12px/8px radii, 8-course shelves, 36–40px admin tables).
   - DEC-021: Direction B (Sovereign Amethyst) selected as foundation; focused refinement on logo visibility.
   - DEC-022: Sovereign Amethyst final refinement & design baseline established; Concept 2 — Horizon E (Refined) approved as brand identity.
-  - DEC-023: Official Horizon E brand identity implementation across web and desktop, zero-FOUC trimodal theme pipeline, WCAG AA contrast compliance, pre-merge test battery verified, PR #30 opened targeting `main`.
+  - DEC-023: Official Horizon E brand identity implementation across web and desktop, zero-FOUC trimodal theme pipeline, WCAG AA contrast compliance, merged into `main` via PR #30.
+  - DEC-024: Phase 2.8 Batch 1 Sovereign Amethyst Shared UI Foundation: reusable UI primitives (`Button`, `Badge`, `Input`, `Textarea`, `Select`, `SearchInput`, `Checkbox`, `Radio`, `Card`, `CourseCardBase`, `Tabs`, `EmptyState`), desktop token alignment, controlled integration (`/login`, `/notes`, `AdminNav`, `AboutView`), 8 visual proofs, 144 Vitest, 25 theme unit, 26 E2E, 46 security assertions.
   - Mandatory motion, microinteractions, and tactile interaction polish (`DEC-015`, `brain/EDCLIPSE_MOTION_SPECIFICATION.md`).
   - Trimodal theme support (Light, Dark, System) with zero-FOUC startup and live Windows OS synchronization.
   - Security carry-forward (SEC-01 through SEC-05) and 4 physical release gates remain OPEN.
@@ -411,7 +412,7 @@ flowchart TD
 | **Phase 2.5: Real-Time Session Telemetry (SSE)** | Sprint 2 (Historical) | Med | Phase 2.1, 2.3 | `MERGED` | No | Yes |
 | **Phase 2.6: Staff Access Matrix & Devices** | Sprint 2 (Historical) | Med–Large | Phase 2.3, 2.5 | `MERGED` | No | Yes |
 | **Phase 2.7: Security Audit Log Explorer** | Active Sprint | Med–Large | Phase 2.6 | `MERGED` | No | Yes |
-| **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Next Major Priority | Large | Phase 2.7 | `READY FOR PR (DEC-023)` | No | Yes |
+| **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Active Phase | Large | Phase 2.7 | `BRANDING MERGED (DEC-023); BATCH 1 VERIFIED (DEC-024)` | No | Yes |
 | **Milestone: Roadmap & Docs Reconciliation** | Current Turn | Med | All Phases | `IN PROGRESS` | No | No |
 | **System 1: Course Access & 1-Credit Engine** | Next Milestone | Med | Open Decisions | `PLANNED` | No | Yes |
 | **System 2: Starter 30-Day Free Tier (Non-Stacking)** | Next Milestone | Med | System 1 | `PLANNED` | No | Yes |

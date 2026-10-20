@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edclipse — Phase 2.8 Batch 1: Sovereign Amethyst UI Foundation Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              200: '#ddd6fe',
+              300: '#c4b5fd',
+              400: '#a78bfa',
+              500: '#8b5cf6',
+              600: '#7c3aed',
+              700: '#6d28d9',
+              800: '#5b21b6',
+              900: '#4c1d95',
+              950: '#2e1065',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-canvas: #f9f8f6;
+      --bg-surface: #ffffff;
+      --bg-elevated: #f2efe9;
+      --border-subtle: #e7e5e4;
+      --border-strong: #d6d3d1;
+      --text-primary: #1c1917;
+      --text-secondary: #57534e;
+      --text-muted: #78716c;
+      --brand: #7c3aed;
+      --brand-hover: #6d28d9;
+    }
+    html.dark {
+      --bg-canvas: #09090d;
+      --bg-surface: #12121a;
+      --bg-elevated: #181824;
+      --border-subtle: #2d2b42;
+      --border-strong: #3d3b59;
+      --text-primary: #f4f4f5;
+      --text-secondary: #d4d4d8;
+      --text-muted: #a1a1aa;
+      --brand: #8b5cf6;
+      --brand-hover: #7c3aed;
+    }
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      transition: background-color 0.2s ease, color 0.2s ease;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+    .specular-btn {
+      border-top: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 6px rgba(124, 58, 237, 0.28);
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- Studio Toolbar -->
+  <header class="sticky top-0 z-50 backdrop-blur-md border-b bg-white/80 dark:bg-[#09090d]/80 border-stone-200 dark:border-[#2d2b42] transition-colors">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <!-- Horizon E Branding (Merged Main Baseline) -->
+      <div class="flex items-center gap-3">
+        <svg width="32" height="32" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="hz-bar" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#8B5CF6"/>
+              <stop offset="100%" stop-color="#6D28D9"/>
+            </linearGradient>
+            <linearGradient id="hz-sweep" x1="0%" y1="50%" x2="100%" y2="50%">
+              <stop offset="0%" stop-color="#C4B5FD"/>
+              <stop offset="100%" stop-color="#8B5CF6"/>
+            </linearGradient>
+          </defs>
+          <rect x="7" y="6" width="22" height="5.5" rx="2.75" fill="url(#hz-bar)"/>
+          <rect x="7" y="6" width="6" height="28" rx="3" fill="url(#hz-bar)"/>
+          <path d="M7 20 C14 16.5 22 17 29 20 C22 22 14 22 7 20 Z" fill="url(#hz-sweep)"/>
+          <rect x="7" y="28.5" width="22" height="5.5" rx="2.75" fill="url(#hz-bar)"/>
+        </svg>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold tracking-tight text-base text-stone-900 dark:text-white">EDCLIPSE</span>
+            <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded-lg bg-violet-500/10 text-violet-700 dark:text-violet-300 border border-violet-500/25 font-semibold">
+              Batch 1
+            </span>
+          </div>
+          <p class="text-[11px] text-stone-500 dark:text-zinc-400">Sovereign Amethyst Shared UI Primitives Studio</p>
+        </div>
+      </div>
+
+      <!-- Theme Controls & Quick Navigation -->
+      <div class="flex items-center gap-3">
+        <div class="hidden sm:flex items-center gap-1.5 text-xs font-medium text-stone-600 dark:text-zinc-400">
+          <a href="#buttons" class="px-2.5 py-1 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors">Buttons</a>
+          <a href="#badges" class="px-2.5 py-1 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors">Badges</a>
+          <a href="#forms" class="px-2.5 py-1 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors">Forms</a>
+          <a href="#cards" class="px-2.5 py-1 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors">Cards</a>
+          <a href="#coursecards" class="px-2.5 py-1 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors">Course Card</a>
+          <a href="#tabs" class="px-2.5 py-1 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors">Tabs</a>
+          <a href="#empty" class="px-2.5 py-1 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors">Empty</a>
+        </div>
+
+        <button id="themeToggleBtn" onclick="toggleTheme()" class="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-xl border border-stone-200 dark:border-[#2d2b42] bg-white dark:bg-[#181824] hover:bg-stone-50 dark:hover:bg-[#202030] shadow-xs cursor-pointer transition-all">
+          <span id="themeIcon">☀️</span>
+          <span id="themeLabel">Light Mode</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Studio Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-16">
+    <!-- Hero Banner -->
+    <section class="rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#12121a] border border-stone-200/90 dark:border-[#2d2b42] shadow-sm">
+      <div class="max-w-3xl space-y-3">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span class="text-xs font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400 font-semibold">
+            Phase 2.8 Batch 1 — Local Verification Active
+          </span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900 dark:text-white">
+          Sovereign Amethyst Design System Primitives
+        </h1>
+        <p class="text-sm text-stone-600 dark:text-zinc-400 leading-relaxed">
+          Centralized UI foundation built strictly on founder-preferred tokens: Cashmere Alabaster (<code class="text-xs font-mono bg-stone-100 dark:bg-zinc-800 px-1 py-0.5 rounded">#f9f8f6</code>), Sovereign Dark (<code class="text-xs font-mono bg-stone-100 dark:bg-zinc-800 px-1 py-0.5 rounded">#09090d</code>), 12px standard controls, 8px compact controls, 16px cards, dimensional specular highlights, and WCAG AA contrast compliance.
+        </p>
+      </div>
+    </section>
+
+    <!-- SECTION 1: BUTTONS -->
+    <section id="buttons" class="space-y-6">
+      <div class="border-b border-stone-200 dark:border-[#2d2b42] pb-3 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-stone-900 dark:text-zinc-100">1. Button Primitives</h2>
+          <p class="text-xs text-stone-500 dark:text-zinc-400">Variants, sizes, states, specular highlight, and tactile micro-press.</p>
+        </div>
+        <span class="text-xs font-mono text-stone-400 dark:text-zinc-500">12px standard / 8px compact</span>
+      </div>
+
+      <!-- Button Variants Matrix -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Primary Variant Card -->
+        <div class="rounded-2xl p-5 bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] shadow-xs space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-stone-900 dark:text-zinc-100">Primary (Dimensional Specular)</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400">5.7:1 WCAG AA</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="specular-btn h-12 px-6 text-base font-medium rounded-xl bg-violet-600 hover:bg-violet-500 text-white active:scale-[0.98] transition-all cursor-pointer">
+              Large (48px)
+            </button>
+            <button class="specular-btn h-10 px-4 text-sm font-medium rounded-xl bg-violet-600 hover:bg-violet-500 text-white active:scale-[0.98] transition-all cursor-pointer">
+              Default (40px)
+            </button>
+            <button class="specular-btn h-8 px-3 text-xs font-medium rounded-lg bg-violet-600 hover:bg-violet-500 text-white active:scale-[0.98] transition-all cursor-pointer">
+              Compact (32px)
+            </button>
+          </div>
+        </div>
+
+        <!-- Secondary Variant Card -->
+        <div class="rounded-2xl p-5 bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] shadow-xs space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-stone-900 dark:text-zinc-100">Secondary (Subtle Surface)</span>
+            <span class="text-[10px] font-mono text-stone-500 dark:text-zinc-400">Elevated</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="h-12 px-6 text-base font-medium rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-900 border border-stone-200 dark:bg-zinc-800/90 dark:hover:bg-zinc-700/90 dark:text-zinc-100 dark:border-zinc-700/80 active:scale-[0.98] transition-all cursor-pointer">
+              Large
+            </button>
+            <button class="h-10 px-4 text-sm font-medium rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-900 border border-stone-200 dark:bg-zinc-800/90 dark:hover:bg-zinc-700/90 dark:text-zinc-100 dark:border-zinc-700/80 active:scale-[0.98] transition-all cursor-pointer">
+              Default
+            </button>
+            <button class="h-8 px-3 text-xs font-medium rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-900 border border-stone-200 dark:bg-zinc-800/90 dark:hover:bg-zinc-700/90 dark:text-zinc-100 dark:border-zinc-700/80 active:scale-[0.98] transition-all cursor-pointer">
+              Compact
+            </button>
+          </div>
+        </div>
+
+        <!-- Outline & Ghost Card -->
+        <div class="rounded-2xl p-5 bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] shadow-xs space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-stone-900 dark:text-zinc-100">Outline & Ghost</span>
+            <span class="text-[10px] font-mono text-stone-500 dark:text-zinc-400">Transparent</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="h-10 px-4 text-sm font-medium rounded-xl bg-transparent hover:bg-stone-100 text-stone-900 border border-stone-300 dark:hover:bg-zinc-800/70 dark:text-zinc-100 dark:border-zinc-700 active:scale-[0.98] transition-all cursor-pointer">
+              Outline
+            </button>
+            <button class="h-10 px-4 text-sm font-medium rounded-xl bg-transparent hover:bg-stone-100/80 text-stone-700 hover:text-stone-900 dark:hover:bg-zinc-800/60 dark:text-zinc-300 dark:hover:text-zinc-100 active:scale-[0.98] transition-all cursor-pointer">
+              Ghost
+            </button>
+            <button class="text-violet-600 dark:text-violet-400 hover:underline text-sm font-normal cursor-pointer">
+              Link Style
+            </button>
+          </div>
+        </div>
+
+        <!-- Destructive & States Card -->
+        <div class="rounded-2xl p-5 bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] shadow-xs space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-stone-900 dark:text-zinc-100">Destructive & Disabled</span>
+            <span class="text-[10px] font-mono text-rose-500">Security Gate</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="h-10 px-4 text-sm font-medium rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30 active:scale-[0.98] transition-all cursor-pointer">
+              Destructive
+            </button>
+            <button disabled class="h-10 px-4 text-sm font-medium rounded-xl bg-violet-600 text-white opacity-50 cursor-not-allowed">
+              Disabled
+            </button>
+          </div>
+        </div>
+
+        <!-- Loading State Card -->
+        <div class="rounded-2xl p-5 bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] shadow-xs space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-stone-900 dark:text-zinc-100">Loading State</span>
+            <span class="text-[10px] font-mono text-stone-500 dark:text-zinc-400">Spinner</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="specular-btn h-10 px-4 text-sm font-medium rounded-xl bg-violet-600 text-white flex items-center gap-2 cursor-wait">
+              <svg class="animate-spin w-4 h-4 text-white" viewBox="0 0 24 24" fill="none">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+              </svg>
+              <span>Authenticating...</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Icon Buttons Card -->
+        <div class="rounded-2xl p-5 bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] shadow-xs space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-stone-900 dark:text-zinc-100">Icon Controls</span>
+            <span class="text-[10px] font-mono text-stone-500 dark:text-zinc-400">Square</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="specular-btn h-10 w-10 rounded-xl bg-violet-600 hover:bg-violet-500 text-white flex items-center justify-center active:scale-[0.98] transition-all cursor-pointer">
+              ⚡
+            </button>
+            <button class="h-10 w-10 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-900 border border-stone-200 dark:bg-zinc-800/90 dark:hover:bg-zinc-700/90 dark:text-zinc-100 dark:border-zinc-700/80 flex items-center justify-center active:scale-[0.98] transition-all cursor-pointer">
+              🔍
+            </button>
+            <button class="h-8 w-8 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-900 border border-stone-200 dark:bg-zinc-800/90 dark:hover:bg-zinc-700/90 dark:text-zinc-100 dark:border-zinc-700/80 flex items-center justify-center active:scale-[0.98] transition-all cursor-pointer text-xs">
+              ✕
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: BADGES -->
+    <section id="badges" class="space-y-6">
+      <div class="border-b border-stone-200 dark:border-[#2d2b42] pb-3 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-stone-900 dark:text-zinc-100">2. Badge Primitives</h2>
+          <p class="text-xs text-stone-500 dark:text-zinc-400">Semantic variants, membership tiers, and live status dots.</p>
+        </div>
+        <span class="text-xs font-mono text-stone-400 dark:text-zinc-500">8px compact radius</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Semantic Badges -->
+        <div class="rounded-2xl p-5 bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] shadow-xs space-y-4">
+          <span class="text-xs font-bold text-stone-900 dark:text-zinc-100">System & Status Badges</span>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="inline-flex items-center px-2.5 py-1 text-xs rounded-lg font-medium bg-violet-500/10 text-violet-700 dark:text-violet-300 border border-violet-500/25">
+              Brand Accent
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              Active
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg font-medium bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/25">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+              Pending Review
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg font-medium bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25">
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+              Revoked
+            </span>
+            <span class="inline-flex items-center px-2.5 py-1 text-xs rounded-lg font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/25">
+              Info Notice
+            </span>
+            <span class="inline-flex items-center px-2.5 py-1 text-xs rounded-lg font-medium bg-stone-100 text-stone-700 border border-stone-200 dark:bg-zinc-800/80 dark:text-zinc-300 dark:border-zinc-700/80">
+              Neutral Surface
+            </span>
+          </div>
+        </div>
+
+        <!-- Membership Tiers Badges -->
+        <div class="rounded-2xl p-5 bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] shadow-xs space-y-4">
+          <span class="text-xs font-bold text-stone-900 dark:text-zinc-100">Membership Tiers (Platform Access Matrix)</span>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="inline-flex items-center px-2.5 py-1 text-xs rounded-lg font-medium bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 border border-zinc-500/25">
+              Starter
+            </span>
+            <span class="inline-flex items-center px-2.5 py-1 text-xs rounded-lg font-medium bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/25">
+              Core Tier
+            </span>
+            <span class="inline-flex items-center px-2.5 py-1 text-xs rounded-lg font-semibold bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30">
+              Plus Tier
+            </span>
+            <span class="inline-flex items-center px-2.5 py-1 text-xs rounded-lg font-semibold bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-500/35 shadow-xs">
+              ★ Elite Membership
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: FORM CONTROLS -->
+    <section id="forms" class="space-y-6">
+      <div class="border-b border-stone-200 dark:border-[#2d2b42] pb-3 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-stone-900 dark:text-zinc-100">3. Form Input Primitives</h2>
+          <p class="text-xs text-stone-500 dark:text-zinc-400">Input, Textarea, Select, SearchInput, Checkbox, and Radio.</p>
+        </div>
+        <span class="text-xs font-mono text-stone-400 dark:text-zinc-500">12px radius • WCAG AA</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Input & Search -->
+        <div class="rounded-2xl p-5 bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] shadow-xs space-y-4">
+          <!-- Text Input -->
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-stone-900 dark:text-zinc-100">Email Address</label>
+            <div class="relative flex items-center">
+              <span class="absolute left-3.5 text-stone-400 dark:text-zinc-500 pointer-events-none text-xs">✉</span>
+              <input type="email" placeholder="student@example.com" value="founder@edclipse.org" class="w-full bg-white dark:bg-zinc-900/90 text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-500 border border-stone-200 dark:border-zinc-800 rounded-xl text-sm h-10 pl-10 pr-4 focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 transition-all">
+            </div>
+            <p class="text-xs text-stone-500 dark:text-zinc-400">Used for session notifications and verification codes.</p>
+          </div>
+
+          <!-- Search Input with Shortcut -->
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-stone-900 dark:text-zinc-100">Global Course Search</label>
+            <div class="relative flex items-center">
+              <span class="absolute left-3.5 text-stone-400 dark:text-zinc-500 pointer-events-none text-xs">🔍</span>
+              <input type="text" placeholder="Search lessons, instructors, tags..." class="w-full bg-white dark:bg-zinc-900/90 text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-500 border border-stone-200 dark:border-zinc-800 rounded-xl text-sm h-10 pl-10 pr-16 focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 transition-all">
+              <kbd class="absolute right-3 px-1.5 py-0.5 text-[10px] font-mono text-stone-500 dark:text-zinc-400 bg-stone-100 dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 rounded-md">
+                Ctrl+K
+              </kbd>
+            </div>
+          </div>
+
+          <!-- Select Dropdown -->
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-stone-900 dark:text-zinc-100">Preferred Audio Track</label>
+            <div class="relative flex items-center">
+              <select class="w-full appearance-none bg-white dark:bg-zinc-900/90 text-stone-900 dark:text-zinc-100 border border-stone-200 dark:border-zinc-800 rounded-xl text-sm h-10 pl-3.5 pr-9 focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 transition-all cursor-pointer">
+                <option>English [Master Studio]</option>
+                <option>Arabic [Modern Standard]</option>
+                <option>Spanish [European Castilian]</option>
+              </select>
+              <span class="absolute right-3 text-stone-400 dark:text-zinc-500 pointer-events-none text-xs">▼</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Textarea, Checkbox, Radio -->
+        <div class="rounded-2xl p-5 bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] shadow-xs space-y-4">
+          <!-- Textarea -->
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-stone-900 dark:text-zinc-100">Timestamped Note</label>
+            <textarea rows="3" placeholder="Capture key lecture observations..." class="w-full bg-white dark:bg-zinc-900/90 text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-500 border border-stone-200 dark:border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 transition-all resize-y">CTranslate2 INT8 quantization achieves 3.8x throughput on RTX 5080 without quality degradation.</textarea>
+          </div>
+
+          <!-- Checkboxes & Radios -->
+          <div class="space-y-3 pt-2">
+            <label class="inline-flex items-start gap-3 select-none cursor-pointer">
+              <div class="relative flex items-center justify-center mt-0.5">
+                <input type="checkbox" checked class="peer sr-only">
+                <div class="w-4 h-4 rounded-md border bg-violet-600 border-violet-600 text-white flex items-center justify-center text-[10px] font-bold">
+                  ✓
+                </div>
+              </div>
+              <div class="text-xs">
+                <span class="font-medium text-stone-900 dark:text-zinc-100 block">Trust this device for 30 days</span>
+                <span class="text-stone-500 dark:text-zinc-400 block mt-0.5">Bypasses secondary MFA challenges on this browser profile.</span>
+              </div>
+            </label>
+
+            <div class="flex items-center gap-6 pt-1">
+              <label class="inline-flex items-center gap-2 select-none cursor-pointer text-xs font-medium text-stone-900 dark:text-zinc-100">
+                <div class="w-4 h-4 rounded-full border border-violet-600 flex items-center justify-center">
+                  <span class="w-2 h-2 rounded-full bg-violet-600"></span>
+                </div>
+                <span>Dark Theme</span>
+              </label>
+
+              <label class="inline-flex items-center gap-2 select-none cursor-pointer text-xs font-medium text-stone-500 dark:text-zinc-400">
+                <div class="w-4 h-4 rounded-full border border-stone-300 dark:border-zinc-700"></div>
+                <span>Cashmere Light</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: CARD CONTAINERS & TABS -->
+    <section id="cards" class="space-y-6">
+      <div class="border-b border-stone-200 dark:border-[#2d2b42] pb-3 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-stone-900 dark:text-zinc-100">4. Card & Tabs Primitives</h2>
+          <p class="text-xs text-stone-500 dark:text-zinc-400">Standard, interactive, elevated surfaces, and accessible tabs (&ge; 40px).</p>
+        </div>
+        <span class="text-xs font-mono text-stone-400 dark:text-zinc-500">16px card radius</span>
+      </div>
+
+      <!-- Tabs Demo -->
+      <div id="tabs" class="space-y-3">
+        <span class="text-xs font-bold text-stone-900 dark:text-zinc-100">Accessible Tab Navigation</span>
+        <div class="inline-flex items-center bg-stone-100 dark:bg-zinc-900/90 p-1 rounded-xl border border-stone-200/90 dark:border-zinc-800 select-none">
+          <button class="h-10 px-4 text-xs sm:text-sm font-semibold rounded-lg bg-white dark:bg-zinc-800 text-stone-900 dark:text-zinc-100 shadow-xs flex items-center gap-2 cursor-pointer">
+            <span>Course Overview</span>
+          </button>
+          <button class="h-10 px-4 text-xs sm:text-sm font-medium rounded-lg text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200 flex items-center gap-2 cursor-pointer">
+            <span>Curriculum</span>
+            <span class="px-1.5 py-0.5 text-[10px] rounded-md bg-stone-200 dark:bg-zinc-700 font-mono">18</span>
+          </button>
+          <button class="h-10 px-4 text-xs sm:text-sm font-medium rounded-lg text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200 flex items-center gap-2 cursor-pointer">
+            <span>Lecture Notes</span>
+            <span class="px-1.5 py-0.5 text-[10px] rounded-md bg-violet-500/10 text-violet-600 dark:text-violet-300 font-mono">4</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Card Variations Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Standard Card -->
+        <div class="rounded-2xl p-5 bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] shadow-xs flex flex-col justify-between">
+          <div class="space-y-2">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-stone-500 dark:text-zinc-400 font-semibold">Standard Surface</span>
+            <h3 class="text-base font-bold text-stone-900 dark:text-zinc-100">Default Content Card</h3>
+            <p class="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">
+              Standard content presentation container with balanced internal padding and subtle border contrast.
+            </p>
+          </div>
+          <div class="pt-4 mt-4 border-t border-stone-100 dark:border-white/5 flex items-center justify-between text-xs text-stone-500 dark:text-zinc-400">
+            <span>Updated 2 hours ago</span>
+            <span class="text-violet-600 dark:text-violet-400 font-medium">Read More →</span>
+          </div>
+        </div>
+
+        <!-- Interactive Card -->
+        <div class="rounded-2xl p-5 bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] shadow-xs hover:border-violet-500/50 dark:hover:border-violet-500/40 hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between">
+          <div class="space-y-2">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-violet-600 dark:text-violet-400 font-semibold">Interactive Card</span>
+            <h3 class="text-base font-bold text-stone-900 dark:text-zinc-100">Hover Amethyst Accent</h3>
+            <p class="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">
+              Subtle violet border highlight and elevation shift when hovered. Ideal for catalog cards and clickable feeds.
+            </p>
+          </div>
+          <div class="pt-4 mt-4 border-t border-stone-100 dark:border-white/5 flex items-center justify-between text-xs text-stone-500 dark:text-zinc-400">
+            <span>Click to explore</span>
+            <span class="w-6 h-6 rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center font-bold">→</span>
+          </div>
+        </div>
+
+        <!-- Elevated Card -->
+        <div class="rounded-2xl p-5 bg-stone-50/80 dark:bg-[#1d1d2c] border border-stone-200 dark:border-[#35334f] shadow-sm flex flex-col justify-between">
+          <div class="space-y-2">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-amber-600 dark:text-amber-400 font-semibold">Elevated Surface</span>
+            <h3 class="text-base font-bold text-stone-900 dark:text-zinc-100">Elevated Panel</h3>
+            <p class="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">
+              Heightened visual hierarchy for modal dialogs, drawer panels, and priority notifications.
+            </p>
+          </div>
+          <div class="pt-4 mt-4 border-t border-stone-200/80 dark:border-white/5 flex items-center justify-between text-xs">
+            <span class="text-stone-500 dark:text-zinc-400">Priority: High</span>
+            <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 font-mono text-[11px]">Notice</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: COURSE CARD FOUNDATION -->
+    <section id="coursecards" class="space-y-6">
+      <div class="border-b border-stone-200 dark:border-[#2d2b42] pb-3 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-stone-900 dark:text-zinc-100">5. CourseCardBase Primitive</h2>
+          <p class="text-xs text-stone-500 dark:text-zinc-400">Strict 16:9 thumbnail frame, anchored badge positions, meta chips, and CTA row.</p>
+        </div>
+        <span class="text-xs font-mono text-stone-400 dark:text-zinc-500">16:9 Aspect Ratio</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Sample Course Card 1 -->
+        <div class="group flex flex-col rounded-2xl bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] overflow-hidden shadow-xs hover:border-violet-500/40 hover:shadow-lg transition-all duration-200 cursor-pointer">
+          <div class="relative aspect-video w-full bg-stone-100 dark:bg-zinc-900 overflow-hidden shrink-0">
+            <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-violet-600/30 to-purple-900/40 text-violet-400 font-mono text-sm font-bold">
+              16:9 VIDEO FRAME
+            </div>
+            <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
+              <span class="px-2 py-0.5 text-[11px] rounded-lg bg-black/60 text-white backdrop-blur-xs font-medium">
+                AI Engineering
+              </span>
+              <span class="px-2 py-0.5 text-[11px] rounded-lg bg-amber-500/20 text-amber-300 backdrop-blur-xs font-semibold border border-amber-500/40">
+                ELITE
+              </span>
+            </div>
+            <div class="absolute top-2.5 right-2.5 z-10">
+              <span class="px-2 py-0.5 text-[11px] rounded-lg bg-black/60 text-violet-300 backdrop-blur-xs border border-violet-500/30 font-medium">
+                Advanced
+              </span>
+            </div>
+          </div>
+          <div class="flex flex-col flex-1 p-4">
+            <h3 class="text-base font-bold text-stone-900 dark:text-zinc-100 line-clamp-2 group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
+              Enterprise LLM Fine-Tuning & Quantization with CUDA
+            </h3>
+            <p class="text-xs text-stone-500 dark:text-zinc-400 mt-1">Dr. Alexander Vance</p>
+            <div class="flex items-center gap-3 mt-3 text-xs text-stone-500 dark:text-zinc-400">
+              <span class="font-semibold text-amber-600 dark:text-amber-400">★ 4.9 <span class="font-normal text-stone-400 dark:text-zinc-500">(324)</span></span>
+              <span>14h 30m</span>
+              <span>28 lessons</span>
+            </div>
+            <div class="mt-auto pt-4 flex items-center justify-between gap-2 border-t border-stone-100 dark:border-white/5">
+              <span class="text-base font-extrabold text-stone-900 dark:text-white">$89.99</span>
+              <button class="specular-btn h-8 px-3 text-xs font-medium rounded-lg bg-violet-600 hover:bg-violet-500 text-white active:scale-[0.98] transition-all cursor-pointer">
+                Enroll Now
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sample Course Card 2 -->
+        <div class="group flex flex-col rounded-2xl bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] overflow-hidden shadow-xs hover:border-violet-500/40 hover:shadow-lg transition-all duration-200 cursor-pointer">
+          <div class="relative aspect-video w-full bg-stone-100 dark:bg-zinc-900 overflow-hidden shrink-0">
+            <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-indigo-600/30 to-purple-900/40 text-indigo-400 font-mono text-sm font-bold">
+              16:9 VIDEO FRAME
+            </div>
+            <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
+              <span class="px-2 py-0.5 text-[11px] rounded-lg bg-black/60 text-white backdrop-blur-xs font-medium">
+                Systems Architecture
+              </span>
+              <span class="px-2 py-0.5 text-[11px] rounded-lg bg-blue-500/20 text-blue-300 backdrop-blur-xs font-semibold border border-blue-500/40">
+                CORE
+              </span>
+            </div>
+            <div class="absolute top-2.5 right-2.5 z-10">
+              <span class="px-2 py-0.5 text-[11px] rounded-lg bg-black/60 text-violet-300 backdrop-blur-xs border border-violet-500/30 font-medium">
+                Intermediate
+              </span>
+            </div>
+          </div>
+          <div class="flex flex-col flex-1 p-4">
+            <h3 class="text-base font-bold text-stone-900 dark:text-zinc-100 line-clamp-2 group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
+              High-Throughput Video Pipeline Architecture
+            </h3>
+            <p class="text-xs text-stone-500 dark:text-zinc-400 mt-1">Elena Rostova</p>
+            <div class="flex items-center gap-3 mt-3 text-xs text-stone-500 dark:text-zinc-400">
+              <span class="font-semibold text-amber-600 dark:text-amber-400">★ 4.8 <span class="font-normal text-stone-400 dark:text-zinc-500">(198)</span></span>
+              <span>8h 15m</span>
+              <span>16 lessons</span>
+            </div>
+            <div class="mt-auto pt-4 flex items-center justify-between gap-2 border-t border-stone-100 dark:border-white/5">
+              <span class="text-base font-extrabold text-stone-900 dark:text-white">$64.99</span>
+              <button class="specular-btn h-8 px-3 text-xs font-medium rounded-lg bg-violet-600 hover:bg-violet-500 text-white active:scale-[0.98] transition-all cursor-pointer">
+                Enroll Now
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sample Course Card 3 -->
+        <div class="group flex flex-col rounded-2xl bg-white dark:bg-[#181824] border border-stone-200/90 dark:border-[#2d2b42] overflow-hidden shadow-xs hover:border-violet-500/40 hover:shadow-lg transition-all duration-200 cursor-pointer">
+          <div class="relative aspect-video w-full bg-stone-100 dark:bg-zinc-900 overflow-hidden shrink-0">
+            <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-emerald-600/30 to-teal-900/40 text-emerald-400 font-mono text-sm font-bold">
+              16:9 VIDEO FRAME
+            </div>
+            <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
+              <span class="px-2 py-0.5 text-[11px] rounded-lg bg-black/60 text-white backdrop-blur-xs font-medium">
+                Security & RBAC
+              </span>
+            </div>
+            <div class="absolute top-2.5 right-2.5 z-10">
+              <span class="px-2 py-0.5 text-[11px] rounded-lg bg-black/60 text-emerald-300 backdrop-blur-xs border border-emerald-500/30 font-medium">
+                Beginner
+              </span>
+            </div>
+          </div>
+          <div class="flex flex-col flex-1 p-4">
+            <h3 class="text-base font-bold text-stone-900 dark:text-zinc-100 line-clamp-2 group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
+              Zero-Trust Authentication & PKCE Implementation
+            </h3>
+            <p class="text-xs text-stone-500 dark:text-zinc-400 mt-1">Marcus Thorne</p>
+            <div class="flex items-center gap-3 mt-3 text-xs text-stone-500 dark:text-zinc-400">
+              <span class="font-semibold text-amber-600 dark:text-amber-400">★ 5.0 <span class="font-normal text-stone-400 dark:text-zinc-500">(82)</span></span>
+              <span>5h 45m</span>
+              <span>12 lessons</span>
+            </div>
+            <div class="mt-auto pt-4 flex items-center justify-between gap-2 border-t border-stone-100 dark:border-white/5">
+              <span class="text-base font-extrabold text-stone-900 dark:text-white">$49.99</span>
+              <button class="specular-btn h-8 px-3 text-xs font-medium rounded-lg bg-violet-600 hover:bg-violet-500 text-white active:scale-[0.98] transition-all cursor-pointer">
+                Enroll Now
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6: EMPTY STATE -->
+    <section id="empty" class="space-y-6">
+      <div class="border-b border-stone-200 dark:border-[#2d2b42] pb-3 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-stone-900 dark:text-zinc-100">6. EmptyState Primitive</h2>
+          <p class="text-xs text-stone-500 dark:text-zinc-400">Centered icon container, clean typography, and call-to-action slot.</p>
+        </div>
+        <span class="text-xs font-mono text-stone-400 dark:text-zinc-500">Dashed Border Surface</span>
+      </div>
+
+      <div class="rounded-2xl bg-white dark:bg-[#181824] border border-dashed border-stone-200 dark:border-[#2d2b42] p-10 text-center max-w-lg mx-auto flex flex-col items-center">
+        <div class="w-12 h-12 rounded-2xl bg-stone-100 dark:bg-zinc-800 text-violet-600 dark:text-violet-400 flex items-center justify-center text-xl mb-4 shadow-xs">
+          📂
+        </div>
+        <h3 class="text-base font-bold text-stone-900 dark:text-zinc-100 mb-1.5">No Active Enrollments Found</h3>
+        <p class="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed mb-5 max-w-sm">
+          Explore our catalog of expert-led AI engineering, systems programming, and modern infrastructure courses to start learning.
+        </p>
+        <button class="specular-btn h-10 px-5 text-sm font-medium rounded-xl bg-violet-600 hover:bg-violet-500 text-white active:scale-[0.98] transition-all cursor-pointer">
+          Browse Course Catalog
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 border-t border-stone-200 dark:border-[#2d2b42] text-center text-xs text-stone-500 dark:text-zinc-500">
+    Edclipse Platform • Phase 2.8 Batch 1 Sovereign Amethyst UI Foundation Studio • Approved Horizon E Brand Identity
+  </footer>
+
+  <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.contains('dark');
+      const icon = document.getElementById('themeIcon');
+      const label = document.getElementById('themeLabel');
+
+      if (isDark) {
+        html.classList.remove('dark');
+        html.classList.add('light');
+        icon.textContent = '🌙';
+        label.textContent = 'Dark Mode';
+      } else {
+        html.classList.remove('light');
+        html.classList.add('dark');
+        icon.textContent = '☀️';
+        label.textContent = 'Light Mode';
+      }
+    }
+  </script>
+</body>
+</html>

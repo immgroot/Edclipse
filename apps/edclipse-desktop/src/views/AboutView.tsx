@@ -1,9 +1,10 @@
-import React from "react";
-import { Code2, CheckCircle2 } from "lucide-react";
+import React, { useState } from "react";
+import { Code2, CheckCircle2, Copy, Check } from "lucide-react";
 import { DesktopSymbol } from "../components/brand/DesktopLogo";
 import { HardwareInfo } from "../types";
 import { Card, CardHeader } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
 import { APP_VERSION, BUILD_ID, PLATFORM_TARGET } from "../version";
 
 interface AboutViewProps {
@@ -20,6 +21,15 @@ export const AboutView: React.FC<AboutViewProps> = ({ hardware }) => {
     { name: "Lucide React", license: "ISC License", purpose: "Clean Iconography & Accessibility Symbols" },
   ];
 
+  const [copied, setCopied] = useState(false);
+
+  const handleCopySpec = () => {
+    const spec = `Edclipse Desktop v${APP_VERSION} (Build ${BUILD_ID}) [${PLATFORM_TARGET}] - Host: ${hardware?.gpu_name || "NVIDIA GPU"}`;
+    navigator.clipboard.writeText(spec);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
       {/* Header */}
@@ -33,6 +43,14 @@ export const AboutView: React.FC<AboutViewProps> = ({ hardware }) => {
             Companion Windows Control Center & Local AI Subtitle Studio for the Edclipse 7.0 Learning Platform.
           </p>
         </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={handleCopySpec}
+          leftIcon={copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+        >
+          {copied ? "Copied" : "Copy Build Spec"}
+        </Button>
       </div>
 
       {/* Main Info Card */}

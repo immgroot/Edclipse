@@ -405,12 +405,43 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Focused backend security suite: 46/46 passed.
   5. Enforced Rule 18 release boundaries: zero deployment to Contabo VPS (`169.58.74.10`), zero publication of desktop installer, all 4 physical release gates remain OPEN.
 - **Git Branch**: `main`
-- **Commit SHA**: `cda3feb`
+- **Commit SHA**: `cda3feb` / `2d3ca42`
 - **PR Number**: [PR #30](https://github.com/immgroot/Edclipse/pull/30)
 - **CI / Build Status**: CI Run #39447024991 passed; local post-merge verification 100% green.
 - **Automated Test Battery**: 25/25 theme unit, 26/26 Playwright E2E, 144/144 Vitest, 46/46 security assertions.
 - **Real Hardware / Release Gates**: The 4 physical release gates remain OPEN; production deployment requires separate founder authorization.
 - **Status**: **`MERGED`**
+
+---
+
+### Phase 2.8 Batch 1: Sovereign Amethyst Shared UI Foundation
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign — Batch 1 Shared UI Foundation)
+- **Scope & Objectives**:
+  1. Implement founder-preferred Sovereign Amethyst reusable UI primitives and foundational theme tokens without modifying backend, business logic, DB schemas, or auth flows.
+  2. Preserve official Concept 2 — Horizon E (Refined) branding merged in PR #30 100% intact.
+  3. Created centralized, accessible, typed web primitives in `src/components/ui/`: `Button` (with specular highlight, tactile micro-press, 12px/8px radii, loading spinner, left/right icons), `Badge` (with membership tiers and dot indicators), `Input` (with WCAG AA contrast `#64748b`, 12px radius, interactive rightIcon support), `Textarea`, `Select`, `SearchInput`, `Checkbox`, `Radio`, `Card` (default, interactive, elevated), `CourseCardBase` (16:9 thumbnail frame, anchored badges, meta chips), `Tabs` (accessible, &ge; 40px touch targets), `EmptyState`, and `index.ts` barrel export.
+  4. Harmonized desktop tokens and primitives in `apps/edclipse-desktop/src/index.css` and `apps/edclipse-desktop/src/components/ui/` (`Button.tsx`, `Badge.tsx`, `Input.tsx`, `Card.tsx`, `SearchInput.tsx`, `Select.tsx`).
+  5. Executed controlled integration on representative screens:
+     - Public website: `src/app/login/page.tsx` adopting `Button` and `Input`.
+     - Student platform: `src/app/notes/page.tsx` adopting `Button`, `Badge`, `Card`, and `EmptyState`.
+     - Admin console: `src/components/admin/AdminNav.tsx` adopting `Button` and `Badge`.
+     - Desktop: `apps/edclipse-desktop/src/views/AboutView.tsx` adopting `Button`, `Badge`, and `Card`.
+  6. Visual Verification Studio & Playwright Proofs: Built `prototypes/phase-2-8-batch-1/index.html` and captured 8 high-resolution screenshots covering Desktop dark/light, Mobile dark/light, and component closeups into `prototypes/phase-2-8-batch-1/screenshots/` and `brain/screenshots/`.
+  7. Rigorous verification:
+     - Web & Desktop TypeScript (`tsc --noEmit`): 0 errors.
+     - Desktop Vitest Suite: 144/144 tests passed (100% green).
+     - Theme Unit Tests: 25/25 passed.
+     - Playwright Chromium E2E: 26/26 passed.
+     - Focused Backend Security: 46/46 passed.
+     - Desktop production build: succeeded in 2.06s.
+     - Web production build: Next.js succeeded across all 39 static and dynamic routes.
+  8. Rule 18 Boundaries: Stopped for founder review. No merge to `main`, no deployment to Contabo VPS (`169.58.74.10`), no publication of desktop installer.
+- **Git Branch**: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`
+- **PR Number**: Awaiting founder review before PR opening.
+- **CI / Build Status**: Local verification 100% green; builds pass.
+- **Automated Test Battery**: 144 Vitest, 25 theme unit, 26 Playwright E2E, 46 security assertions.
+- **Real Hardware / Release Gates**: The 4 physical release gates remain OPEN.
+- **Status**: **`LOCALLY VERIFIED`**
 
 ---
 

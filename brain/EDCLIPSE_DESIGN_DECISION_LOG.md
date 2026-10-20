@@ -202,6 +202,55 @@
 
 ---
 
+---
+
+### `DEC-024`: Sovereign Amethyst Shared UI Foundation (Phase 2.8 Batch 1)
+- **Date:** October 20, 2026
+- **Status:** **`IMPLEMENTED & VERIFIED (BRANCH: feat/ui-phase-2-8-batch-1-sovereign-amethyst; RULE 18 HOLD)`**
+- **Decision:** Implemented Phase 2.8 Batch 1 Sovereign Amethyst shared UI primitives and foundational tokens across web and desktop without modifying backend or business logic.
+- **Key Tenets & Execution:**
+  1. **Horizon E Brand Invariance:** The approved Concept 2 — Horizon E (Refined) brand identity merged in PR #30 remains 100% untouched.
+  2. **Centralized Reusable Web Primitives (`src/components/ui/`):**
+     - `Button`: Primary (dimensional specular highlight `border-t border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_6px_rgba(124,58,237,0.28)]`, active tactile micro-press `active:scale-[0.98]`), Secondary, Outline, Ghost, Destructive/Danger, Link. Sizes: `sm` (32px, 8px radius), `md` (40px, 12px radius), `lg` (48px, 12px radius), `icon`, `icon-sm`. Supports `isLoading` spinner, `leftIcon`, `rightIcon`, focus rings, `forwardRef`.
+     - `Badge`: Variants: `brand`, `success`, `warning`, `error`/`danger`, `info`, `neutral`; Membership tiers: `starter`, `core`, `plus`, `elite`. Compact 8px radius (`rounded-lg`), optional status dot indicator.
+     - `Input`: Label, helperText, error, success, leftIcon, rightIcon (interactive toggle support), sizes `md` (40px) and `lg` (48px), 12px radius (`rounded-xl`), WCAG AA placeholder contrast (`#64748b` on light canvas).
+     - `Textarea`: Multi-line text input with label, error, helperText, 12px radius, theme-aware focus states.
+     - `Select`: Dropdown with custom `ChevronDown`, label, error, helperText, 12px radius.
+     - `SearchInput`: Search icon, clear button ("X"), shortcut badge (`Ctrl+K`), 12px radius.
+     - `Checkbox` & `Radio`: Accessible custom controls with `peer sr-only` and `focus-visible:ring-2 focus-visible:ring-violet-500`.
+     - `Card`: Content card with variants `default`, `interactive` (`hover:border-violet-500/40 hover:shadow-md`), `elevated`. Subcomponents: `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`. 16px radius (`rounded-2xl`).
+     - `CourseCardBase`: Reusable course card foundation with 16:9 thumbnail frame (`aspect-video`), anchored category/membership badges, title, instructor, rating, duration, price, and CTA action slot.
+     - `Tabs`: Accessible navigation tabs with active indicator and touch targets &ge; 40px (`h-10`).
+     - `EmptyState`: Reusable empty state surface with icon container, title, description, and primary CTA slot.
+     - `index.ts`: Unified barrel export for `@/components/ui`.
+  3. **Desktop Token & Component Harmonization (`apps/edclipse-desktop/`):**
+     - Aligned `apps/edclipse-desktop/src/index.css` CSS variables with Sovereign Amethyst exact values (`#f9f8f6`, `#ffffff`, `#f2efe9`, `#e7e5e4`, `#09090d`, `#12121a`, `#181824`, `#2d2b42`).
+     - Harmonized desktop `Button.tsx` (primary specular highlight, 8px compact / 12px standard radii, destructive alias, link variant, `forwardRef`).
+     - Harmonized desktop `Badge.tsx` (8px compact radius, membership tiers, dot indicator).
+     - Harmonized desktop `Input.tsx` (forwardRef, interactive rightIcon support, ARIA attributes).
+     - Harmonized desktop `Card.tsx` (interactive variant, compound exports, header props title fix).
+     - Harmonized desktop `SearchInput.tsx` and `Select.tsx` (forwardRef).
+  4. **Controlled Integration on Representative Screens:**
+     - Public Website: `src/app/login/page.tsx` adopting `Button` and `Input` with password reveal toggle and MFA submit.
+     - Student Platform: `src/app/notes/page.tsx` adopting `Button`, `Badge`, `Card`, and `EmptyState`.
+     - Admin Console: `src/components/admin/AdminNav.tsx` adopting `Button` and `Badge`.
+     - Companion Desktop: `apps/edclipse-desktop/src/views/AboutView.tsx` adopting `Button`, `Badge`, and `Card`.
+  5. **Visual Verification Studio & Playwright Proofs:**
+     - Created review studio `prototypes/phase-2-8-batch-1/index.html` showcasing all primitives in Light and Dark modes.
+     - Captured 8 high-resolution proofs in `prototypes/phase-2-8-batch-1/screenshots/` and `brain/screenshots/` covering Desktop (1440px) full page dark/light, Mobile (375px) dark/light, and component closeups.
+  6. **Zero-Regression Verification:**
+     - Web & Desktop TypeScript: 0 errors.
+     - Desktop Vitest Suite: 14/14 test files, 144/144 tests passing (100% green).
+     - Theme Unit Suite: 25/25 passing.
+     - Real Playwright E2E Suite: 26/26 passing on live Next.js Chromium instance.
+     - Focused Backend Security: 46/46 passing; zero backend, auth, payment, or RBAC alterations.
+     - Desktop Production Build: Vite production build succeeded in 2.06s.
+     - Web Production Build: Next.js production build succeeded with all 39 static and dynamic routes.
+- **Governing Branch:** `feat/ui-phase-2-8-batch-1-sovereign-amethyst`.
+- **Governing Rule 18 Hold:** Stopped for founder approval. No merge to main, no VPS deployment, no desktop installer publishing.
+
+---
+
 ## 2. Open Design & Architectural Decisions
 
 | Decision ID | Domain | Topic | Context & Current Status | Status |
@@ -211,4 +260,4 @@
 | **`OPEN-DESIGN-02`** | Desktop Materials | Windows 11 Mica vs Acrylic vs Solid Canvas | Benchmark GPU power consumption of Tauri v2 Mica window backdrop on laptops vs solid `#09090b` canvas. | **`OPEN`** |
 
 ---
-*Status: HORIZON E BRAND IDENTITY IMPLEMENTED (DEC-023). PULL REQUEST #30 OPENED TARGETING MAIN. CI GREEN (100%). CODERABBIT REVIEW ADDRESSED. AWAITING FOUNDER MERGE AUTHORIZATION UNDER RULE 18.*
+*Status: PHASE 2.8 BATCH 1 SOVEREIGN AMETHYST UI FOUNDATION COMPLETE & LOCALLY VERIFIED (DEC-024). BRANCH: feat/ui-phase-2-8-batch-1-sovereign-amethyst. AWAITING FOUNDER REVIEW UNDER RULE 18.*

@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
+import { Button, Input } from "@/components/ui";
 import {
   Eye,
   EyeOff,
@@ -285,70 +286,59 @@ function LoginContent() {
           /* ================= STAGE 1: EMAIL & PASSWORD ================= */
           <form onSubmit={handlePasswordSubmit} className="w-full space-y-4">
             {/* Email input */}
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-500">
-                <Mail className="w-4 h-4" />
-              </div>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                placeholder="Email address"
-                autoFocus
-                required
-                disabled={isLoading}
-                className="w-full bg-zinc-900/90 border border-zinc-800 focus:border-violet-500/80 focus:ring-1 focus:ring-violet-500/40 rounded-xl pl-10 pr-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 transition-all"
-              />
-            </div>
+            <Input
+              type="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (errorMessage) setErrorMessage(null);
+              }}
+              placeholder="Email address"
+              autoFocus
+              required
+              disabled={isLoading}
+              inputSize="lg"
+              leftIcon={<Mail className="w-4 h-4" />}
+            />
 
             {/* Password input */}
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-500">
-                <Lock className="w-4 h-4" />
-              </div>
-
-              <input
-                ref={passwordInputRef}
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                placeholder="Password"
-                required
-                disabled={isLoading}
-                className="w-full bg-zinc-900/90 border border-zinc-800 focus:border-violet-500/80 focus:ring-1 focus:ring-violet-500/40 rounded-xl pl-10 pr-10 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 transition-all"
-              />
-
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
+            <Input
+              ref={passwordInputRef}
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (errorMessage) setErrorMessage(null);
+              }}
+              placeholder="Password"
+              required
+              disabled={isLoading}
+              inputSize="lg"
+              leftIcon={<Lock className="w-4 h-4" />}
+              rightIcon={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="text-stone-400 hover:text-stone-600 dark:text-zinc-500 dark:hover:text-zinc-300 transition-colors cursor-pointer p-1"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              }
+            />
 
             {/* Submit Button */}
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              size="lg"
               disabled={!email.trim() || !password || isLoading}
-              className="w-full py-3 px-4 bg-violet-600 hover:bg-violet-500 active:scale-[0.99] disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-lg shadow-violet-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              isLoading={isLoading}
+              rightIcon={<ArrowRight className="w-4 h-4" />}
+              className="w-full"
             >
-              {isLoading ? (
-                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              ) : (
-                <>
-                  <span>Sign In</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+              Sign In
+            </Button>
           </form>
         ) : (
           /* ================= STAGE 2: MFA CHALLENGE ================= */
@@ -551,28 +541,23 @@ function LoginContent() {
             </div>
 
             {/* Verify & Sign In Button */}
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              size="lg"
               disabled={
                 !mfaCode.trim() ||
                 isLoading ||
                 (selectedMethod === "EMAIL" && !emailDispatched)
               }
-              className="w-full py-3 px-4 bg-violet-600 hover:bg-violet-500 active:scale-[0.99] disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-lg shadow-violet-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              isLoading={isLoading}
+              rightIcon={<ShieldCheck className="w-4 h-4" />}
+              className="w-full"
             >
-              {isLoading ? (
-                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              ) : (
-                <>
-                  <span>
-                    {selectedMethod === "EMAIL" && !emailDispatched
-                      ? "Send Code to Proceed"
-                      : "Verify & Sign In"}
-                  </span>
-                  <ShieldCheck className="w-4 h-4" />
-                </>
-              )}
-            </button>
+              {selectedMethod === "EMAIL" && !emailDispatched
+                ? "Send Code to Proceed"
+                : "Verify & Sign In"}
+            </Button>
           </form>
         )}
 

@@ -185,7 +185,7 @@ Every architectural, product, commercial, and security decision governing the Ed
 
 ---
 
-### DEC-016 through DEC-023: Phase 2.8 Design Evolution & Official Horizon E Implementation
+### DEC-016 through DEC-024: Phase 2.8 Design Evolution & Shared UI Implementation
 - **DEC-016**: Rejection of speculative Obsidian & Amethyst iteration.
 - **DEC-017**: Three experimental redesign directions explored (Cinematic Aurora, Architectural Swiss, Editorial Kyoto).
 - **DEC-018**: Direction D (The Sovereign Studio) prototype exploration.
@@ -193,7 +193,8 @@ Every architectural, product, commercial, and security decision governing the Ed
 - **DEC-020**: Founder Guidance: Preliminary design preferences (Precision Corona preferred candidate, 12px/8px radii, 8-course shelves, 36–40px admin tables).
 - **DEC-021**: UI/UX Design Consultation: Direction B (Sovereign Amethyst) selected as foundation; refine logo visibility.
 - **DEC-022**: Sovereign Amethyst Final Visual Refinement: Master design system baseline established.
-- **DEC-023**: Official Horizon E Brand Identity Implementation: Concept 2 — Horizon E (Refined) approved, master vector branding implemented across web and desktop, zero-FOUC trimodal theme pipeline, PR #30 opened targeting main; awaiting founder merge authorization under Rule 18.
+- **DEC-023**: Official Horizon E Brand Identity Implementation: Concept 2 — Horizon E (Refined) approved, merged into main via PR #30 (commit cda3feb / 2d3ca42).
+- **DEC-024**: Sovereign Amethyst Shared UI Foundation (Batch 1): Implemented reusable UI primitives (`Button`, `Badge`, `Input`, `Textarea`, `Select`, `SearchInput`, `Checkbox`, `Radio`, `Card`, `CourseCardBase`, `Tabs`, `EmptyState`) in `src/components/ui/`, harmonized desktop tokens and controls, integrated on representative screens (`/login`, `/notes`, `AdminNav`, `AboutView`), generated 8 Playwright visual proofs, verified test battery (144 desktop, 25 theme unit, 26 E2E, 46 security). Branch: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`; Rule 18 hold active.
 - **Governing Log**: See `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` for complete text and verification logs.
 
 ---
