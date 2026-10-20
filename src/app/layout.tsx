@@ -4,6 +4,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { SessionMonitor } from "@/components/SessionMonitor";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://edclipse.com"),
   title: "Edclipse — Premium learning. Within reach.",
   description: "Edclipse is a private, modern learning platform designed to make high-quality learning accessible.",
   icons: {
@@ -48,7 +49,29 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" style={{ colorScheme: "dark" }}>
+    <html lang="en" className="dark" style={{ colorScheme: "dark" }} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){
+  try {
+    var stored = localStorage.getItem('edclipse_theme');
+    var isDark = stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches) || (stored === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var doc = document.documentElement;
+    if (isDark) {
+      doc.classList.add('dark');
+      doc.classList.remove('light');
+      doc.style.colorScheme = 'dark';
+    } else {
+      doc.classList.remove('dark');
+      doc.classList.add('light');
+      doc.style.colorScheme = 'light';
+    }
+  } catch (e) {}
+})();`,
+          }}
+        />
+      </head>
       <body className="min-h-screen antialiased selection:bg-violet-600/30 selection:text-violet-200 overflow-x-hidden bg-[#09090b] text-zinc-100">
         <ThemeProvider>
           <SessionProvider>

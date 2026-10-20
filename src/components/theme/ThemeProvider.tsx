@@ -12,13 +12,13 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: "dark",
+  theme: "system",
   resolvedTheme: "dark",
   setTheme: () => {},
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("dark");
+  const [theme, setThemeState] = useState<Theme>("system");
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("dark");
 
   // Read stored preference on mount
@@ -27,6 +27,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const stored = localStorage.getItem("edclipse_theme") as Theme | null;
       if (stored === "dark" || stored === "light" || stored === "system") {
         setThemeState(stored);
+      } else {
+        setThemeState("system");
       }
     } catch {}
   }, []);
@@ -46,21 +48,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const activeResolved: ResolvedTheme = isDark ? "dark" : "light";
       setResolvedTheme(activeResolved);
 
-      const root = document.documentElement;
-      if (isDark) {
-        root.classList.add("dark");
-        root.classList.remove("light");
-        root.style.colorScheme = "dark";
-      } else {
-        root.classList.remove("dark");
-        root.classList.add("light");
-        root.style.colorScheme = "light";
+      if (typeof document !== "undefined") {
+        const root = document.documentElement;
+        if (isDark) {
+          root.classList.add("dark");
+          root.classList.remove("light");
+          root.style.colorScheme = "dark";
+        } else {
+          root.classList.remove("dark");
+          root.classList.add("light");
+          root.style.colorScheme = "light";
+        }
       }
     };
 
     applyTheme(theme);
 
-    // If system mode, listen for OS theme changes
+    // If system mode, listen for OS theme changes in real time
     if (theme === "system" && typeof window !== "undefined") {
       const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
       const handler = () => applyTheme("system");
@@ -68,6 +72,20 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       return () => mediaQuery.removeEventListener("change", handler);
     }
   }, [theme]);
+
+  // Cross-tab theme synchronization
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === "edclipse_theme" && e.newValue) {
+        if (e.newValue === "dark" || e.newValue === "light" || e.newValue === "system") {
+          setThemeState(e.newValue as Theme);
+        }
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
 
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);

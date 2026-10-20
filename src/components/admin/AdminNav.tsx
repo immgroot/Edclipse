@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import {
   AdminWorkspace,
   getAuthorizedNavigation40,
@@ -157,6 +158,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
           <EdclipseLogo size="sm" subtitle="ADMIN" />
         </Link>
         <div className="flex items-center gap-2">
+          <ThemeToggle size="sm" />
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent("open-admin-command-palette"))}
@@ -385,6 +387,12 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
                 <ShieldAlert className="w-4 h-4" />
               </Link>
             )}
+          </div>
+
+          {/* Appearance Theme Switcher */}
+          <div className="flex items-center justify-between px-2.5 py-1.5 bg-zinc-900/60 rounded-lg border border-zinc-800/60">
+            <span className="text-[10px] font-mono font-medium text-zinc-400 uppercase tracking-wider">Appearance</span>
+            <ThemeToggle size="sm" />
           </div>
 
           {/* Site Link & Logout Button */}

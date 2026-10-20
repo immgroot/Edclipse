@@ -222,6 +222,7 @@ export function EdclipseLogo({
 
   const wordmarkTextColor = isDark ? "text-white" : "text-stone-900";
   const taglineColor = isDark ? "text-violet-400" : "text-purple-700";
+  const subtitleColor = isDark ? "text-violet-400" : "text-violet-700 font-bold";
 
   // 1. SYMBOL ONLY LAYOUT
   if (activeLayout === "symbol") {
@@ -244,7 +245,7 @@ export function EdclipseLogo({
             EDCLIPSE
           </span>
           {subtitle ? (
-            <span className="font-mono text-violet-400 font-bold uppercase tracking-widest mt-1 text-[10px]">
+            <span className={`font-mono font-bold uppercase tracking-widest mt-1 text-[10px] ${subtitleColor}`}>
               {subtitle}
             </span>
           ) : showTagline ? (
@@ -276,7 +277,7 @@ export function EdclipseLogo({
         </div>
 
         {subtitle ? (
-          <span className="font-mono text-violet-400 font-bold uppercase tracking-widest mt-1 text-[9px]">
+          <span className={`font-mono font-bold uppercase tracking-widest mt-1 text-[9px] ${subtitleColor}`}>
             {subtitle}
           </span>
         ) : showTagline ? (

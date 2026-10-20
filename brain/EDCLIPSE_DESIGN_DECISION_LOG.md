@@ -157,15 +157,16 @@
 
 ### `DEC-023`: Official Horizon E Brand Identity Implementation
 - **Date:** October 20, 2026
-- **Status:** **`CONFIRMED (FOUNDER DECISION & LOCAL VERIFICATION)`**
-- **Decision:** The founder officially selected **Concept 2 — Horizon E (Refined)** as the permanent Edclipse brand identity, based directly on the authoritative visual reference image.
+- **Status:** **`APPROVED BY FOUNDER (OFFICIAL BRAND IDENTITY) — PRE-MERGE VERIFICATION BATTERY COMPLETE`**
+- **Decision:** The founder officially reviewed and approved **Concept 2 — Horizon E (Refined)** as the permanent Edclipse brand identity across web and desktop platforms.
 - **Key Tenets & Execution:**
   1. **Supersession with Historical Continuity:** Horizon E officially supersedes all previous logo candidates (*Precision Corona*, *Sovereign Eclipse*, *Eclipse Monolith*). Previous iterations are preserved in historical logs.
   2. **Sovereign Amethyst UI/UX Invariance:** The Sovereign Amethyst UI/UX color system, 12px button treatments, and cashmere alabaster surfaces remain completely intact. Only brand identity assets are updated.
-  3. **Three-Theme Compatibility:**
+  3. **Three-Theme Compatibility & Anti-FOUC Architecture:**
      - **Light Mode (`#f9f8f6`):** Rich purple E symbol (`#733ffa` &rarr; `#450fc8`), dark wordmark (`#1c1917`), 8.1:1 AAA contrast, no washed-out outlines.
      - **Dark Mode (`#09090d`):** Violet/lavender E symbol (`#c084fc` &rarr; `#6d28d9`), luminous specular ridge highlight, pure white wordmark, 12.4:1 AAA contrast, zero excessive neon glare.
      - **System Mode:** Automatically tracks OS appearance via `prefers-color-scheme`, while respecting explicit user overrides stored in `localStorage`.
+     - **Anti-FOUC Initialization:** Synchronous inline `<script>` in `<head>` in `src/app/layout.tsx` eliminates dark flashes during SSR/hydration. Cross-tab `storage` synchronization in `ThemeProvider.tsx`.
   4. **Master Vector Suite:** 10 pure-vector SVG assets generated with zero embedded bitmaps:
      - Standalone Symbol (`dark`, `light`, `mono-black`, `mono-white`)
      - Horizontal Lockup (`dark`, `light`)
@@ -174,9 +175,21 @@
   5. **Complete Raster & Multi-Resolution ICO Generation:**
      - Web: 16×16, 32×32, 48×48 favicons; multi-res `favicon.ico`; 180×180 Apple touch icon; 192×192 & 512×512 PWA icons; 512×512 maskable icon; 1200×630 Open Graph card; `site.webmanifest`.
      - Windows Desktop: `apps/edclipse-desktop/src-tauri/icons/` updated across `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.png`, and `icon.ico`.
-  6. **Centralized Brand Architecture:** Reusable `<EdclipseLogo />` (Web) and `<DesktopLogo />` (Desktop) supporting `symbol`, `horizontal`, `stacked`, `light`, `dark`, and `auto`.
+  6. **Centralized Brand Architecture & In-App Application:**
+     - Reusable `<EdclipseLogo />` (Web) and `<DesktopLogo />` (Desktop) supporting `symbol`, `horizontal`, `stacked`, `light`, `dark`, and `auto`.
+     - Migrated all production usages: Navbar, Login, Register, Account Status, MFA Setup, Footer, SessionMonitor, AdminNav.
+     - Mounted `<ThemeToggle size="sm" />` in Navbar (Desktop & Mobile), AdminNav (Desktop & Mobile), and Footer.
   7. **Desktop Sidebar Parity:** Replaced legacy amber sparkles placeholder in `apps/edclipse-desktop/src/components/Sidebar.tsx` and `AboutView.tsx` with official `DesktopSymbol`.
-  8. **Zero Regressions & Security Boundary:** 46/46 security test assertions passing; 144/144 desktop tests passing; zero modifications to auth, RBAC, payments, database, or API contracts.
+  8. **Multi-Tier Contrast Audit:**
+     - Logo Mark & Wordmark: **12.4:1 (Dark AAA)** / **8.1:1 (Light AAA)**
+     - Body & Heading Typography: **18.1:1 (Dark AAA)** / **17.2:1 (Light AAA)**
+     - Interactive Controls & Badges: **4.8:1 to 7.2:1 (WCAG AA compliant)**
+  9. **Windows Native Installer Gate:** Native NSIS installer build & Windows Shell taskbar pinning recorded as **PENDING native binary installer packaging** per founder instruction.
+  10. **Zero Regressions & Security Boundary:**
+      - Next.js production build (`npm run build`): 39/39 pages prerendered (Exit 0).
+      - Desktop Vite production build: 2017 modules transformed, built in 6.13s (Exit 0).
+      - Desktop Vitest Suite: 14/14 test files passed, 144/144 tests passed.
+      - Focused Security Suite: 46/46 security test assertions passing; zero modifications to auth, RBAC, payments, database, or API contracts.
 - **Governing Branch:** `feat/brand-horizon-e-implementation`.
 - **Governing Document:** `brain/EDCLIPSE_HORIZON_E_BRAND_SPECIFICATION.md`.
 

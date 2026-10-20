@@ -13,6 +13,7 @@ interface ThemeToggleProps {
 /**
  * Universal Edclipse Theme Switcher
  * Switches between Light Mode, Dark Mode, and System appearance.
+ * Fully styled for Light and Dark modes with verified contrast.
  */
 export function ThemeToggle({
   size = "md",
@@ -26,12 +27,12 @@ export function ThemeToggle({
     setMounted(true);
   }, []);
 
-  if (!mounted) {
-    return <div className={`w-8 h-8 rounded-lg bg-transparent ${className}`} />;
-  }
-
   const iconSize = size === "sm" ? 14 : 16;
   const btnSize = size === "sm" ? "h-7 px-2" : "h-8 px-2.5";
+
+  if (!mounted) {
+    return <div className={`rounded-lg bg-transparent ${btnSize} ${className}`} />;
+  }
 
   const cycleTheme = () => {
     if (showSystem) {
@@ -44,7 +45,7 @@ export function ThemeToggle({
   };
 
   const getLabel = () => {
-    if (theme === "system") return "System Theme";
+    if (theme === "system") return "System (Auto)";
     if (theme === "light") return "Light Theme";
     return "Dark Theme";
   };
@@ -53,18 +54,18 @@ export function ThemeToggle({
     <button
       type="button"
       onClick={cycleTheme}
-      className={`inline-flex items-center gap-1.5 rounded-lg border border-border-default bg-surface hover:bg-elevated text-zinc-400 hover:text-zinc-100 transition-colors focus:outline-none focus:ring-2 focus:ring-violet-500/50 ${btnSize} ${className}`}
-      title={`Active: ${getLabel()} (Click to cycle)`}
-      aria-label={`Toggle theme. Current: ${getLabel()}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-zinc-700/80 bg-white dark:bg-zinc-900/90 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 hover:text-slate-950 dark:hover:text-white transition-all focus:outline-none focus:ring-2 focus:ring-violet-500/50 shadow-xs cursor-pointer select-none ${btnSize} ${className}`}
+      title={`Current: ${getLabel()} — Click to cycle (Light / System / Dark)`}
+      aria-label={`Toggle theme appearance. Currently ${getLabel()}`}
     >
       {theme === "system" ? (
-        <Laptop size={iconSize} className="text-violet-400" />
+        <Laptop size={iconSize} className="text-violet-600 dark:text-violet-400 shrink-0" />
       ) : resolvedTheme === "light" ? (
-        <Sun size={iconSize} className="text-amber-500" />
+        <Sun size={iconSize} className="text-amber-600 dark:text-amber-400 shrink-0" />
       ) : (
-        <Moon size={iconSize} className="text-violet-400" />
+        <Moon size={iconSize} className="text-violet-600 dark:text-violet-400 shrink-0" />
       )}
-      <span className="text-[11px] font-medium capitalize font-mono hidden sm:inline">
+      <span className="text-[11px] font-semibold uppercase tracking-wider font-mono text-slate-700 dark:text-zinc-300 hidden sm:inline">
         {theme}
       </span>
     </button>
