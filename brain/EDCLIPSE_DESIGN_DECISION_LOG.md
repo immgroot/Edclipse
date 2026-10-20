@@ -90,6 +90,20 @@
 
 ---
 
+### `DEC-018`: Direction D — "The Sovereign Studio" Adaptive Synthesis Exploration
+- **Date:** October 20, 2026
+- **Status:** **`PROVISIONAL / EXPLORATION`** (Exploration prototype delivered; awaiting founder review under Rule 18)
+- **Decision:** Authorized the visual prototype exploration of **Direction D — The Sovereign Studio**, an adaptive synthesis combining:
+  1. **From Direction A (Cinematic Aurora & Reanime UX)**: Immersive, content-first storefront browsing, cinematic featured-course billboard hero, horizontal scrolling shelves with ranked numerals (`#01`–`#05`), and zero-click hover preview popovers.
+  2. **From Direction B (Architectural Swiss)**: Compact 32px high-density tables, sticky headers, monospaced metadata, and quick-action drawers for Web Admin and Desktop Workstation surfaces.
+  3. **From Direction C (Editorial Kyoto)**: Transitional serif typography (*Newsreader*), generous reading margins, and zero-fatigue lecture monographs for multi-hour deep study.
+- **Broad Domain Scope:** Expanded beyond low-level security to serve a premier general educational academy across AI & Machine Learning, Systems, Product Design & UX, Cloud DevOps, and Quantitative Finance.
+- **Thumbnail Architecture Evaluation:** Implemented interactive support for both 3:4 portrait posters (recommended for discovery shelves) and 16:9 landscape thumbnails (recommended for catalog search and library progress).
+- **Deliverables:** Standalone interactive prototype (`prototypes/sovereign-studio/index.html`) and 18 high-resolution screenshots.
+- **Governance:** Zero production code modified; pending explicit founder review.
+
+---
+
 ## 2. Open Design & Architectural Decisions
 
 | Decision ID | Domain | Topic | Context & Current Status | Status |

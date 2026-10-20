@@ -280,10 +280,10 @@ flowchart TD
 ---
 
 
-#### 2.8. Universal Platform UI/UX Redesign & Canonical Design System Governance (IN PROGRESS -- DEC-013, DEC-016, DEC-017)
+#### 2.8. Universal Platform UI/UX Redesign & Canonical Design System Governance (IN PROGRESS -- DEC-013, DEC-016, DEC-017, DEC-018)
 - **Status:** **IN PROGRESS** (Planning & Visual Design Exploration active on branch `design/phase-2-8-ui-ux-exploration`; Implementation: **NOT STARTED**).
 - **Founder Directives & Guidance**:
-  - `brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`: Previous Obsidian & Amethyst iteration REJECTED (DEC-016); Complete Visual Reinvention into 3 distinct directions: Direction A (Cinematic Aurora), Direction B (Architectural Swiss), Direction C (Editorial Kyoto) under DEC-017, enriched with Direction 2 operational density (admin/workstation) and Direction 3 reading comfort (lessons/notes) (`DEC-014`).
+  - `brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`: Previous Obsidian & Amethyst iteration REJECTED (DEC-016); Complete Visual Reinvention into 3 distinct directions: Direction A (Cinematic Aurora), Direction B (Architectural Swiss), Direction C (Editorial Kyoto) under DEC-017; Direction D (The Sovereign Studio Adaptive Synthesis) prototype exploration under DEC-018, enriched with Direction 2 operational density (admin/workstation) and Direction 3 reading comfort (lessons/notes) (`DEC-014`).
   - Mandatory motion, microinteractions, and tactile interaction polish (`DEC-015`, `brain/EDCLIPSE_MOTION_SPECIFICATION.md`).
   - Trimodal theme support (Light, Dark, System) with zero-FOUC startup and live Windows OS synchronization.
   - Security carry-forward (SEC-01 through SEC-05) and 4 physical release gates remain OPEN.
@@ -293,7 +293,7 @@ flowchart TD
   3. [`brain/EDCLIPSE_UI_UX_GUIDELINES.md`](EDCLIPSE_UI_UX_GUIDELINES.md) (draft): Reusable component standards, responsive breakpoints (375px/768px/1024px/1440px), empty/loading/error states.
   4. [`brain/EDCLIPSE_MOTION_SPECIFICATION.md`](EDCLIPSE_MOTION_SPECIFICATION.md) (draft): Restrained motion tokens (80–300ms), easing curves, state diagrams, and reduced-motion compliance.
   5. [`brain/EDCLIPSE_SCREEN_INVENTORY.md`](EDCLIPSE_SCREEN_INVENTORY.md) (audited): Exhaustive catalog of 49 web routes, 21 desktop views, 24 overlays, and 36 primitives.
-  6. [`brain/EDCLIPSE_DESIGN_DECISION_LOG.md`](EDCLIPSE_DESIGN_DECISION_LOG.md) (draft): Chronological ledger of design decisions (DEC-013, DEC-016, DEC-017).
+  6. [`brain/EDCLIPSE_DESIGN_DECISION_LOG.md`](EDCLIPSE_DESIGN_DECISION_LOG.md) (draft): Chronological ledger of design decisions (DEC-013, DEC-016, DEC-017, DEC-018).
 - **Key Invariants**:
   1. 100% preservation of backend contracts, RBAC permissions, and existing workflows.
   2. Zero production application code changes until founder reviews real mockups/prototypes and approves implementation.

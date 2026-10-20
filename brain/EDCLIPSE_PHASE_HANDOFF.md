@@ -17,11 +17,11 @@
    - Confirmed 0 vulnerabilities, zero regressions.
    - Recorded findings SEC-01 through SEC-05 as OPEN maintenance items for future phases.
    - Confirmed all **4 physical release gates** remain explicitly **OPEN**.
-3. **Founder Directive DEC-016 & DEC-017**:
+3. **Founder Directive DEC-016, DEC-017 & DEC-018**:
    - **`DEC-016`**: Rejection of the previous iterative "Obsidian & Amethyst" prototype.
    - **`DEC-017`**: Mandate for a complete visual reinvention from first principles into 3 genuinely distinct visual paradigms.
 4. **Active Deliverables on Branch `design/phase-2-8-ui-ux-exploration`**:
-   - `prototypes/phase-2-8-design-system/index.html`: Master Visual Reinvention Studio supporting live switching across all 3 directions and Light/Dark/System themes.
+   - `prototypes/sovereign-studio/index.html (Direction D Master Prototype) and prototypes/phase-2-8-design-system/index.html`: Master Visual Reinvention Studio supporting live switching across all 3 directions and Light/Dark/System themes.
    - 24 real high-resolution screenshots capturing Storefront, Auth, Student Hub, Video Player, Web Admin, Forensic Audit Explorer, Windows Workstation, and Design Lab.
    - Canonical design specifications and screen inventory (`brain/EDCLIPSE_SCREEN_INVENTORY.md`).
 
