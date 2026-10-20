@@ -285,9 +285,10 @@ flowchart TD
 - **Founder Directives & Guidance**:
   - `brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`: Previous Obsidian & Amethyst iteration REJECTED (DEC-016); Complete Visual Reinvention explored in DEC-017 (Directions A/B/C) and DEC-018 (Direction D Sovereign Studio).
   - DEC-019: Experimental redesigns rejected; founder affirmed preservation of existing Edclipse visual structure and palette.
-  - DEC-020 & DEC-021: Direction B (Sovereign Amethyst) selected as foundation; focused refinement on logo visibility and button ergonomics.
-  - DEC-022: Founder officially approved **Concept 2 — Horizon E (Refined)** as permanent brand identity.
-  - DEC-023: Full master vector branding implementation across web and native desktop, zero-FOUC trimodal theme pipeline, WCAG AA contrast compliance, pre-merge test battery verified, PR #30 opened targeting `main`.
+  - DEC-020: Founder guidance on refinement preferences (Precision Corona candidate, 12px/8px radii, 8-course shelves, 36–40px admin tables).
+  - DEC-021: Direction B (Sovereign Amethyst) selected as foundation; focused refinement on logo visibility.
+  - DEC-022: Sovereign Amethyst final refinement & design baseline established; Concept 2 — Horizon E (Refined) approved as brand identity.
+  - DEC-023: Official Horizon E brand identity implementation across web and desktop, zero-FOUC trimodal theme pipeline, WCAG AA contrast compliance, pre-merge test battery verified, PR #30 opened targeting `main`.
   - Mandatory motion, microinteractions, and tactile interaction polish (`DEC-015`, `brain/EDCLIPSE_MOTION_SPECIFICATION.md`).
   - Trimodal theme support (Light, Dark, System) with zero-FOUC startup and live Windows OS synchronization.
   - Security carry-forward (SEC-01 through SEC-05) and 4 physical release gates remain OPEN.
@@ -297,10 +298,10 @@ flowchart TD
   3. [`brain/EDCLIPSE_UI_UX_GUIDELINES.md`](EDCLIPSE_UI_UX_GUIDELINES.md) (draft): Reusable component standards, responsive breakpoints (375px/768px/1024px/1440px), empty/loading/error states.
   4. [`brain/EDCLIPSE_MOTION_SPECIFICATION.md`](EDCLIPSE_MOTION_SPECIFICATION.md) (draft): Restrained motion tokens (80–300ms), easing curves, state diagrams, and reduced-motion compliance.
   5. [`brain/EDCLIPSE_SCREEN_INVENTORY.md`](EDCLIPSE_SCREEN_INVENTORY.md) (audited): Exhaustive catalog of 49 web routes, 21 desktop views, 24 overlays, and 36 primitives.
-  6. [`brain/EDCLIPSE_DESIGN_DECISION_LOG.md`](EDCLIPSE_DESIGN_DECISION_LOG.md) (draft): Chronological ledger of design decisions (DEC-013, DEC-016, DEC-017, DEC-018).
+  6. [`brain/EDCLIPSE_DESIGN_DECISION_LOG.md`](EDCLIPSE_DESIGN_DECISION_LOG.md): Chronological ledger of design decisions (DEC-013 through DEC-023).
 - **Key Invariants**:
   1. 100% preservation of backend contracts, RBAC permissions, and existing workflows.
-  2. Zero production application code changes until founder reviews real mockups/prototypes and approves implementation.
+  2. Production implementation strictly constrained to approved DEC-023 branding, zero-FOUC theme initialization, and WCAG AA contrast scope; zero backend/database mutations.
   3. Staged batch execution with independent testing.
 - **Dependencies & Risks**: Builds upon Phase 2.7 merge (`2efafca`) and security checkpoint.
 ---

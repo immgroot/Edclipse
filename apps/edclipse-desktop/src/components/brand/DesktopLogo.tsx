@@ -28,9 +28,11 @@ export function DesktopSymbol({
   theme = "auto",
   showBackdrop = false,
 }: DesktopSymbolProps) {
-  const isDark = theme !== "light";
+  const isAuto = theme === "auto";
+  const isExplicitDark = theme === "dark";
   const uid = useId().replace(/:/g, "");
-  const gradId = isDark ? `desk-dark-grad-${uid}` : `desk-light-grad-${uid}`;
+  const gradDarkId = `desk-dark-grad-${uid}`;
+  const gradLightId = `desk-light-grad-${uid}`;
   const ridgeId = `desk-dark-ridge-${uid}`;
 
   return (
@@ -45,9 +47,9 @@ export function DesktopSymbol({
       aria-label="Edclipse Horizon E Symbol"
     >
       <defs>
-        {isDark ? (
+        {(isAuto || isExplicitDark) && (
           <>
-            <linearGradient id={gradId} x1="15%" y1="10%" x2="85%" y2="90%">
+            <linearGradient id={gradDarkId} x1="15%" y1="10%" x2="85%" y2="90%">
               <stop offset="0%" stopColor="#c084fc" />
               <stop offset="35%" stopColor="#a855f7" />
               <stop offset="70%" stopColor="#8b5cf6" />
@@ -60,8 +62,9 @@ export function DesktopSymbol({
               <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
             </linearGradient>
           </>
-        ) : (
-          <linearGradient id={gradId} x1="15%" y1="10%" x2="85%" y2="90%">
+        )}
+        {(isAuto || !isExplicitDark) && (
+          <linearGradient id={gradLightId} x1="15%" y1="10%" x2="85%" y2="90%">
             <stop offset="0%" stopColor="#733ffa" />
             <stop offset="35%" stopColor="#6428f5" />
             <stop offset="70%" stopColor="#5518e0" />
@@ -70,30 +73,97 @@ export function DesktopSymbol({
         )}
       </defs>
 
-      {showBackdrop && (
-        <rect
-          width="100"
-          height="100"
-          rx="22"
-          fill={isDark ? "#12121a" : "#ffffff"}
-          stroke={isDark ? "#2d2b42" : "#e7e5e4"}
-          strokeWidth="1.5"
-        />
+      {/* 1. AUTO MODE: Pure CSS theme switching */}
+      {isAuto && (
+        <>
+          {showBackdrop && (
+            <>
+              <rect
+                width="100"
+                height="100"
+                rx="22"
+                fill="#12121a"
+                stroke="#2d2b42"
+                strokeWidth="1.5"
+                className="hidden dark:inline"
+              />
+              <rect
+                width="100"
+                height="100"
+                rx="22"
+                fill="#ffffff"
+                stroke="#e7e5e4"
+                strokeWidth="1.5"
+                className="inline dark:hidden"
+              />
+            </>
+          )}
+          <g className="hidden dark:inline">
+            <path d={HORIZON_E_PATHS.topArm} fill={`url(#${gradDarkId})`} />
+            <path d={HORIZON_E_PATHS.horizonArc} fill={`url(#${gradDarkId})`} />
+            <path
+              d={HORIZON_E_PATHS.ridge}
+              stroke={`url(#${ridgeId})`}
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+            <path d={HORIZON_E_PATHS.bottomArm} fill={`url(#${gradDarkId})`} />
+          </g>
+          <g className="inline dark:hidden">
+            <path d={HORIZON_E_PATHS.topArm} fill={`url(#${gradLightId})`} />
+            <path d={HORIZON_E_PATHS.horizonArc} fill={`url(#${gradLightId})`} />
+            <path d={HORIZON_E_PATHS.bottomArm} fill={`url(#${gradLightId})`} />
+          </g>
+        </>
       )}
 
-      <g>
-        <path d={HORIZON_E_PATHS.topArm} fill={`url(#${gradId})`} />
-        <path d={HORIZON_E_PATHS.horizonArc} fill={`url(#${gradId})`} />
-        {isDark && (
-          <path
-            d={HORIZON_E_PATHS.ridge}
-            stroke={`url(#${ridgeId})`}
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
-        )}
-        <path d={HORIZON_E_PATHS.bottomArm} fill={`url(#${gradId})`} />
-      </g>
+      {/* 2. EXPLICIT DARK MODE */}
+      {!isAuto && isExplicitDark && (
+        <>
+          {showBackdrop && (
+            <rect
+              width="100"
+              height="100"
+              rx="22"
+              fill="#12121a"
+              stroke="#2d2b42"
+              strokeWidth="1.5"
+            />
+          )}
+          <g>
+            <path d={HORIZON_E_PATHS.topArm} fill={`url(#${gradDarkId})`} />
+            <path d={HORIZON_E_PATHS.horizonArc} fill={`url(#${gradDarkId})`} />
+            <path
+              d={HORIZON_E_PATHS.ridge}
+              stroke={`url(#${ridgeId})`}
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+            <path d={HORIZON_E_PATHS.bottomArm} fill={`url(#${gradDarkId})`} />
+          </g>
+        </>
+      )}
+
+      {/* 3. EXPLICIT LIGHT MODE */}
+      {!isAuto && !isExplicitDark && (
+        <>
+          {showBackdrop && (
+            <rect
+              width="100"
+              height="100"
+              rx="22"
+              fill="#ffffff"
+              stroke="#e7e5e4"
+              strokeWidth="1.5"
+            />
+          )}
+          <g>
+            <path d={HORIZON_E_PATHS.topArm} fill={`url(#${gradLightId})`} />
+            <path d={HORIZON_E_PATHS.horizonArc} fill={`url(#${gradLightId})`} />
+            <path d={HORIZON_E_PATHS.bottomArm} fill={`url(#${gradLightId})`} />
+          </g>
+        </>
+      )}
     </svg>
   );
 }
@@ -113,20 +183,25 @@ export function DesktopLogo({
   className = "",
   subtitle = "CONTROL CENTER",
 }: DesktopLogoProps) {
-  const isDark = theme !== "light";
+  const isAuto = theme === "auto";
+  const isDark = theme === "dark";
 
   if (layout === "symbol") {
     return <DesktopSymbol size={size} theme={theme} className={className} />;
   }
+
+  const wordmarkClass = isAuto
+    ? "text-stone-900 dark:text-white"
+    : isDark
+    ? "text-white"
+    : "text-stone-900";
 
   return (
     <div className={`flex items-center gap-2.5 select-none ${className}`}>
       <DesktopSymbol size={size} theme={theme} />
       <div className="flex flex-col">
         <span
-          className={`font-black font-sans uppercase tracking-[0.24em] leading-none text-xs ${
-            isDark ? "text-white" : "text-stone-900"
-          }`}
+          className={`font-black font-sans uppercase tracking-[0.24em] leading-none text-xs ${wordmarkClass}`}
         >
           EDCLIPSE
         </span>

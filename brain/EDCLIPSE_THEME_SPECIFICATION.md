@@ -37,7 +37,22 @@ To guarantee absolute zero flash on first paint, a tiny (under 250 bytes), synch
 <script
   id="edclipse-theme-boot"
   dangerouslySetInnerHTML={{
-    __html: `(function(){try{var k='edclipse_theme',s=localStorage.getItem(k),d=window.matchMedia('(prefers-color-scheme:dark)').matches,c=document.documentElement.classList;if(s==='dark'||(!s&&d)||(s==='system'&&d)){c.add('dark');c.remove('light')}else{c.add('light');c.remove('dark')}}catch(e){}})();`
+    __html: `(function(){
+  try {
+    var stored = localStorage.getItem('edclipse_theme');
+    var isDark = stored === 'dark' || (stored !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var doc = document.documentElement;
+    if (isDark) {
+      doc.classList.add('dark');
+      doc.classList.remove('light');
+      doc.style.colorScheme = 'dark';
+    } else {
+      doc.classList.remove('dark');
+      doc.classList.add('light');
+      doc.style.colorScheme = 'light';
+    }
+  } catch (e) {}
+})();`,
   }}
 />
 ```
@@ -99,7 +114,7 @@ Every color pair across Dark and Light modes has been mathematically audited for
 | Card Body Text (`--text-primary`) | `#f4f4f5` | `#18181b` (Card) | **13.5:1** | **AAA Pass** |
 | Secondary Labels (`--text-secondary`) | `#a1a1aa` | `#18181b` (Card) | **7.4:1** | **AAA Pass** |
 | Muted Timestamps (`--text-muted`) | `#71717a` | `#18181b` (Card) | **4.6:1** | **AA Pass** |
-| Brand Button Text (`--brand-primary`) | `#ffffff` | `#8b5cf6` (Amethyst) | **4.9:1** | **AA Pass** |
+| Brand Button Text (`--brand-primary`) | `#ffffff` | `#7c3aed` (Violet 600) | **5.7:1** | **AA Pass** |
 | Brand Pill Tag Text (`--text-brand`) | `#a78bfa` | `#18181b` (Card) | **8.2:1** | **AAA Pass** |
 | Success Status Chip | `#10b981` | `#09090b` (Canvas) | **8.6:1** | **AAA Pass** |
 | Danger Alert Text | `#f43f5e` | `#18181b` (Card) | **5.4:1** | **AA Pass** |

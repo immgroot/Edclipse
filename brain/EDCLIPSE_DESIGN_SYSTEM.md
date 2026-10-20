@@ -86,7 +86,7 @@ The design system is implemented via **semantic CSS custom properties** (`var(--
 ### 2.4 Brand & Feedback Tokens
 | Token Name | Dark Mode (`.dark`) | Light Mode (`.light`) | Semantic Role |
 |---|---|---|---|
-| `--brand-primary` | `#8b5cf6` (Royal Amethyst) | `#7c3aed` (Vivid Violet) | Primary CTAs, Key Highlights |
+| `--brand-primary` | `#7c3aed` (Vivid Violet) | `#7c3aed` (Vivid Violet) | Primary CTAs, Key Highlights (5.7:1 WCAG AA text contrast) |
 | `--brand-hover` | `#7c3aed` (Deep Violet) | `#6d28d9` (Deep Royal) | Hover state for primary buttons |
 | `--brand-active` | `#6d28d9` (Iris Amethyst) | `#5b21b6` (Midnight Violet) | Pressed state for primary buttons |
 | `--status-success` | `#10b981` (Emerald) | `#059669` (Deep Emerald) | 200 OK, Verified, Validated |

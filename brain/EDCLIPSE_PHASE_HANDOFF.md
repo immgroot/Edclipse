@@ -45,7 +45,7 @@
 4. **Active Deliverables on Branch `feat/brand-horizon-e-implementation`**:
    - Brand Specification: `brain/EDCLIPSE_HORIZON_E_BRAND_SPECIFICATION.md`.
    - Master Specification: `brain/EDCLIPSE_SOVEREIGN_AMETHYST_MASTER_SPECIFICATION.md`.
-   - Decision Log: `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (DEC-001 through DEC-023).
+   - Decision Log: `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (DEC-013 through DEC-023).
    - Brand Verification Studio: `prototypes/brand-horizon-e/index.html`.
    - High-Resolution Verification Screenshots in `prototypes/brand-horizon-e/screenshots/` and `brain/screenshots/`.
 
