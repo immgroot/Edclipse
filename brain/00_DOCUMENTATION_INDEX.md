@@ -1,49 +1,68 @@
 # Master Documentation Index & Sitemap — EDCLIPSE
 
-**Audited Date:** October 17, 2026  
-**Auditor:** Antigravity AI Engineering Pair  
-**Baseline Git Branch:** `feat/edclipse-desktop-d3-4-hotfix-d3-5-importer`  
+**Audited Date:** October 20, 2026  
+**Auditor:** Antigravity AI Engineering Pair & Founder  
+**Documentation Branch:** `docs/master-roadmap-reconciliation-2026-10-20`  
+**Active Feature Branch:** `feat/desktop-admin-phase2-7-audit-explorer` (Commit `3c817d1`)  
 **Production Commit SHA:** `962cdc7` / `9749deb`  
+**Production VPS Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 
 ---
 
-## 1. Living Platform Documentation (`brain/`)
+## 1. Master System Sources of Truth & Continuity (`brain/`)
 
-The `brain/` directory contains the authoritative, living architectural, operational, and development specifications of the Edclipse ecosystem:
+The following files represent the permanent, living foundation of the Edclipse platform. Every AI pair and human developer must consult and maintain these documents:
 
 | Document File | Category | Description & Purpose |
 |---|---|---|
-| [`00_MASTER_RULES.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/00_MASTER_RULES.md) | Governance | Inviolable architectural, operational, financial, and security invariants. |
-| [`00_PROJECT_STATUS.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/00_PROJECT_STATUS.md) | Living Status | Authoritative status across Local, Tested, Committed, Merged, and Deployed gates. |
-| [`00_DOCUMENTATION_INDEX.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/00_DOCUMENTATION_INDEX.md) | Index | This master sitemap and document catalog. |
-| [`01_ARCHITECTURE.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/01_ARCHITECTURE.md) | Architecture | Complete system architecture, Next.js, Tauri v2, RTX 5080 Whisper, Bunny CDN. |
-| [`01_UNIFIED_MASTER_ROADMAP.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/01_UNIFIED_MASTER_ROADMAP.md) | Roadmap | Phased development plan across Phases 1–4 with complexity and dependencies. |
-| [`02_DATABASE_SCHEMA.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/02_DATABASE_SCHEMA.md) | Data Layer | Relational data model covering all 78 Prisma models across 8 functional domains. |
-| [`02_FEATURE_IMPLEMENTATION_INVENTORY.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/02_FEATURE_IMPLEMENTATION_INVENTORY.md)| Features | 15 feature domains classified into Verified, Partial, Planned, or Debt. |
-| [`03_AUTHENTICATION_AND_ACCOUNTS.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/03_AUTHENTICATION_AND_ACCOUNTS.md)| Security | Multi-device sessions, Dual MFA, Step-Up, Desktop PKCE, and device revocation. |
-| [`03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md)| Parity | Side-by-side functional comparison between Web and Desktop, plus 15 views & 10 services. |
-| [`04_MEMBERSHIP_AND_DURATIONS.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/04_MEMBERSHIP_AND_DURATIONS.md) | Subscriptions | Membership tiers, renewal cycles, allowance credits, and redemption rules. |
-| [`05_COURSE_ACCESS_AND_ENROLLMENTS.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/05_COURSE_ACCESS_AND_ENROLLMENTS.md)| Entitlements | Free, paid, credit-only, and membership-included course access evaluation. |
-| [`06_PRICING_AND_PAID_ACCESS.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/06_PRICING_AND_PAID_ACCESS.md) | Commerce | Multi-currency pricing (PKR/INR/USD), bank wires, and wallet credit purchases. |
-| [`07_ADMIN_SYSTEM_AND_OVERRIDES.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/07_ADMIN_SYSTEM_AND_OVERRIDES.md) | Operations | Administrative capabilities, complimentary overrides, and moderation workflows. |
-| [`08_SERVER_AUTHORIZATION_ENGINE.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/08_SERVER_AUTHORIZATION_ENGINE.md)| Authorization | Server-side entitlement resolvers, RBAC 4.0 capability checking engine. |
-| [`09_MEDIA_SECURITY_AND_STREAMING.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/09_MEDIA_SECURITY_AND_STREAMING.md)| Media | Bunny Stream CDN integration, direct TUS upload signatures, URL masking. |
-| [`10_VIDEO_PLAYER_ARCHITECTURE.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/10_VIDEO_PLAYER_ARCHITECTURE.md) | Player | Responsive HLS video player, dynamic watermarks (`EDCLIPSE@<username>`), notes. |
-| [`11_PROGRESS_TRACKING_AND_STATE.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/11_PROGRESS_TRACKING_AND_STATE.md)| Learning | One-way lecture progress completion invariant and analytics synchronization. |
-| [`12_STUDENT_EXPERIENCE_AND_PAGES.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/12_STUDENT_EXPERIENCE_AND_PAGES.md)| UX | Student dashboard, personal library, notes, bookmarks, reviews, rewards. |
-| [`13_ADMIN_EXPERIENCE_AND_PAGES.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/13_ADMIN_EXPERIENCE_AND_PAGES.md)| UX | 20 dedicated admin sub-consoles under `/admin/`. |
-| [`13_TESTING_AND_RELEASE_STATUS.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/13_TESTING_AND_RELEASE_STATUS.md)| Quality | Automated test suites inventory, pass rates, CI matrix, rollback procedures. |
-| [`14_DATA_FLOWS_AND_LIFECYCLES.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/14_DATA_FLOWS_AND_LIFECYCLES.md)| Architecture | End-to-end data lifecycle diagrams for auth, checkout, course import, subtitles. |
-| [`14_PRODUCTION_CHECKLIST.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/14_PRODUCTION_CHECKLIST.md) | Operations | Production preflight checklist for releases and infrastructure maintenance. |
-| [`15_SECURITY_AND_TECHNICAL_DEBT_REGISTER.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/15_SECURITY_AND_TECHNICAL_DEBT_REGISTER.md)| Security | Living register of active security protections and prioritized technical debt. |
-| [`16_VERIFICATION_AND_TEST_CASES.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/16_VERIFICATION_AND_TEST_CASES.md)| Quality | Test cases and verification scenarios across core workflows. |
-| [`17_DECISIONS.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/17_DECISIONS.md) | ADRs | Architecture Decision Records (ADR-001 through ADR-042). |
-| [`18_NEON_TO_OVH_MIGRATION_RUNBOOK.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/brain/18_NEON_TO_OVH_MIGRATION_RUNBOOK.md)| Historical | Historical database migration runbook. |
-| [`CHANGELOG.md`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/CHANGELOG.md) | Releases | Comprehensive chronological release notes up to v1.3.1. |
+| [`EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md) | **Product Master** | **Canonical source of truth for all business and product rules**: Fixed 1-credit invariant, Starter 30-day non-stacking tier, 30-day paid memberships, YouTube-style pre-roll and 50% mid-roll video ads, 5 course access modes, and the 16 core platform systems. |
+| [`00_DEVELOPMENT_MOTION_LOG.md`](00_DEVELOPMENT_MOTION_LOG.md) | **Audit Ledger** | Permanent chronological engineering ledger tracking every phase, milestone, branch, commit, PR, CI run, test assertion result, blocker, and next action across the 10 platform statuses. |
+| [`EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md) | **Decisions** | Chronological register of confirmed founder decisions (`DEC-001` through `DEC-012`), 8 open founder decisions (`OPEN-DEC-01` through `OPEN-DEC-08`), and preserved historical superseded models. |
+| [`EDCLIPSE_PHASE_HANDOFF.md`](EDCLIPSE_PHASE_HANDOFF.md) | **Handoff** | Context-resilient session handoff detailing active branches, PRs, verified test batteries, 4 unexecuted physical hardware release gates, and strict negative constraints ("What NOT to do"). |
+| `EDCLIPSE_DESIGN_SYSTEM.md` | **Design System** | *(Planned — Phase 2.8)* Foundational design tokens (colors, semantic palettes, typography scale, spacing grids, elevation, shadows, radii, motion). |
+| `EDCLIPSE_THEME_SPECIFICATION.md` | **Themes** | *(Planned — Phase 2.8)* Strict Light Mode, Dark Mode, and System theme definitions with accessible contrast ratios (WCAG AA/AAA) and persistent preferences. |
+| `EDCLIPSE_UI_UX_GUIDELINES.md` | **Guidelines** | *(Planned — Phase 2.8)* Reusable component standards, responsive layout breakpoints, interaction patterns, error states, and empty states. |
+| `EDCLIPSE_SCREEN_INVENTORY.md` | **Inventory** | *(Planned — Phase 2.8)* Comprehensive audited catalog of every screen, modal, view, and drawer across website and desktop. |
+| `EDCLIPSE_DESIGN_DECISION_LOG.md` | **Design Log** | *(Planned — Phase 2.8)* Permanent chronological ledger of visual and interaction design decisions and approved departures. |
+| [`00_MASTER_RULES.md`](00_MASTER_RULES.md) | **Governance** | Inviolable architectural, operational, financial, and security invariants. Includes Rule 17 for mandatory documentation synchronization and Rule 18 for permanent UI/UX design system governance. |
+| [`00_PROJECT_STATUS.md`](00_PROJECT_STATUS.md) | **Living Status** | Authoritative status across the 10 platform lifecycle states for every platform component. |
+| [`01_UNIFIED_MASTER_ROADMAP.md`](01_UNIFIED_MASTER_ROADMAP.md) | **Roadmap** | Complete multi-phase master roadmap (Phases 0–7 and Systems 1–16) with dependencies and complexity ratings. |
+| [`00_DOCUMENTATION_INDEX.md`](00_DOCUMENTATION_INDEX.md) | **Index** | This master sitemap and document catalog. |
 
 ---
 
-## 2. Historical & Phase Delivery Documentation (`docs/`)
+## 2. Technical & Domain Specifications (`brain/`)
+
+| Document File | Category | Description & Purpose |
+|---|---|---|
+| [`01_ARCHITECTURE.md`](01_ARCHITECTURE.md) | Architecture | Complete system architecture: Next.js App Router, Tauri v2, local RTX 5080 Faster-Whisper, Bunny CDN. |
+| [`02_DATABASE_SCHEMA.md`](02_DATABASE_SCHEMA.md) | Data Layer | Relational data model covering all 78 Prisma models across 8 functional domains. |
+| [`02_FEATURE_IMPLEMENTATION_INVENTORY.md`](02_FEATURE_IMPLEMENTATION_INVENTORY.md)| Features | Feature domains classified under the 10 authoritative platform lifecycle statuses. |
+| [`03_AUTHENTICATION_AND_ACCOUNTS.md`](03_AUTHENTICATION_AND_ACCOUNTS.md)| Security | Multi-device sessions, Dual MFA, Step-Up, Desktop PKCE, and device revocation. |
+| [`03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md`](03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md)| Parity | Parity matrix between Web and Desktop, detailing all 20 desktop views and 15 desktop services. |
+| [`04_MEMBERSHIP_AND_DURATIONS.md`](04_MEMBERSHIP_AND_DURATIONS.md) | Subscriptions | 30-day membership periods (supersedes 45d), Starter 30-day cycle, non-stacking rules, and allowance snapshots. |
+| [`05_COURSE_ACCESS_AND_ENROLLMENTS.md`](05_COURSE_ACCESS_AND_ENROLLMENTS.md)| Entitlements | 5 course access modes (`FREE`, `PAID`, `CREDIT_ONLY`, `PAID_OR_CREDITS`, `MEMBERSHIP_INCLUDED`), fixed 1-credit cost. |
+| [`06_PRICING_AND_PAID_ACCESS.md`](06_PRICING_AND_PAID_ACCESS.md) | Commerce | Multi-currency regional pricing (PKR/INR/USD), 64-bit micro FX rates, and wallet debit invariants. |
+| [`07_ADMIN_SYSTEM_AND_OVERRIDES.md`](07_ADMIN_SYSTEM_AND_OVERRIDES.md) | Operations | Administrative capabilities, complimentary overrides, and moderation workflows. |
+| [`08_SERVER_AUTHORIZATION_ENGINE.md`](08_SERVER_AUTHORIZATION_ENGINE.md)| Authorization | Server-side entitlement resolvers and RBAC 4.0 capability checking engine. |
+| [`09_MEDIA_SECURITY_AND_STREAMING.md`](09_MEDIA_SECURITY_AND_STREAMING.md)| Media | Bunny Stream CDN integration, direct TUS upload signatures, URL masking. |
+| [`10_VIDEO_PLAYER_ARCHITECTURE.md`](10_VIDEO_PLAYER_ARCHITECTURE.md) | Player | Responsive HLS video player, dynamic watermarks (`EDCLIPSE@<username>`), notes, and video ad slots. |
+| [`11_PROGRESS_TRACKING_AND_STATE.md`](11_PROGRESS_TRACKING_AND_STATE.md)| Learning | One-way lecture progress completion invariant and analytics synchronization. |
+| [`12_STUDENT_EXPERIENCE_AND_PAGES.md`](12_STUDENT_EXPERIENCE_AND_PAGES.md)| UX | Student dashboard, personal library, notes, bookmarks, reviews, rewards. |
+| [`13_ADMIN_EXPERIENCE_AND_PAGES.md`](13_ADMIN_EXPERIENCE_AND_PAGES.md)| UX | 20 dedicated admin sub-consoles under `/admin/` and 4 native desktop operational consoles. |
+| [`13_TESTING_AND_RELEASE_STATUS.md`](13_TESTING_AND_RELEASE_STATUS.md)| Quality | Automated test suites inventory (502 passing assertions, 144 Vitest tests), CI matrix, rollback procedures. |
+| [`14_DATA_FLOWS_AND_LIFECYCLES.md`](14_DATA_FLOWS_AND_LIFECYCLES.md)| Architecture | End-to-end data lifecycle diagrams for auth, checkout, course import, subtitles. |
+| [`14_PRODUCTION_CHECKLIST.md`](14_PRODUCTION_CHECKLIST.md) | Operations | Production preflight checklist for releases and infrastructure maintenance. |
+| [`15_SECURITY_AND_TECHNICAL_DEBT_REGISTER.md`](15_SECURITY_AND_TECHNICAL_DEBT_REGISTER.md)| Security | Living register of active security protections, student PII redaction, and technical debt. |
+| [`16_VERIFICATION_AND_TEST_CASES.md`](16_VERIFICATION_AND_TEST_CASES.md)| Quality | Test cases and verification scenarios across core workflows. |
+| [`17_DECISIONS.md`](17_DECISIONS.md) | ADRs | Historical Architecture Decision Records (ADR-001 through ADR-042). |
+| [`18_NEON_TO_OVH_MIGRATION_RUNBOOK.md`](18_NEON_TO_OVH_MIGRATION_RUNBOOK.md)| Historical | Historical database migration runbook. |
+| [`CHANGELOG.md`](../CHANGELOG.md) | Releases | Comprehensive chronological release notes up to v1.14.0-dev. |
+| [`README.md`](../README.md) | Storefront | Public repository overview, architecture highlights, and setup guide. |
+
+---
+
+## 3. Historical & Phase Delivery Documentation (`docs/`)
 
 The `docs/` directory preserves historical delivery reports, acceptance gates, and legacy phase plans from Phases D1, D2, D2.5, D3.1–D3.7, and Edclipse 7.0:
 - Desktop D1 & D2 Core Reports: `EDCLIPSE_DESKTOP_D1_*`, `EDCLIPSE_DESKTOP_D2_*`

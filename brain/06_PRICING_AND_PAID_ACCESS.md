@@ -4,6 +4,16 @@ This document details the commercial pricing architecture, server-authoritative 
 
 ---
 
+> [!IMPORTANT]
+> **AUTHORITATIVE RECONCILIATION NOTICE (October 20, 2026)**:
+> Per founder decisions `DEC-001`, `DEC-004`, and `DEC-007` in [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md) and [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md):
+> 1. **30-Day Periods**: All platform memberships (Starter, Core, Plus, Elite) operate on **30-day periods**.
+> 2. **Admin-Editable Tier Allowances**: First-purchase and renewal credit allowances are separately configurable by administrators in the Admin Pricing Manager. Proposed catalog defaults are Core (2 first / 1 renewal), Plus (5 first / 3 renewal), and Elite (8 first / 5 renewal). Elite has a defined allowance and broader eligibility; it is not hardcoded unlimited courses.
+> 3. **Starter Free Tier**: Free permanent tier with 1 credit upon email verification and 1 credit per rolling 30-day cycle (strictly non-stacking; max balance 1). Display + lecture video ads (pre-roll + 50% mid-roll). **Ads NEVER award credits**.
+> 4. **Fixed 1-Credit Invariant**: Every credit-eligible course costs **EXACTLY 1 CREDIT** to unlock.
+
+---
+
 ## 1. Server-Authoritative Regional Catalog Pricing (Payments 5.3.2)
 
 ### 1.1 Pricing Region Binding
@@ -15,12 +25,13 @@ This document details the commercial pricing architecture, server-authoritative 
 - Client requests connecting directly from public IPs without verified proxy trust fail closed to `GLOBAL` (USD).
 - Region assignment persists to `User.pricingRegion` and `User.walletCurrency` and cannot be modified by client headers or travel.
 
-### 1.2 Fixed Membership Tiers
-| Tier | Global (USD) | Pakistan (PKR) | India (INR) | Billing Period | Course Allowance |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Core** | $2.49 | Rs 400.00 | Admin-configured | Monthly | 1 Course / Month |
-| **Plus** | $3.99 | Rs 699.00 | Admin-configured | Monthly | 3 Courses / Month |
-| **Elite** | $7.49 | Rs 1,499.00 | Admin-configured | Monthly | Unlimited Courses |
+### 1.2 Membership Tiers & Editable Allowances
+| Tier | Global (USD) | Pakistan (PKR) | India (INR) | Duration | First-Purchase Allowance | Renewal Allowance | Ads |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Starter** | Free ($0) | Free (Rs 0) | Free (₹0) | 30 Days (Rolling) | 1 Credit | 1 Credit (Non-stacking) | Yes (Pre/Mid-roll) |
+| **Core** | $2.49 | Rs 400.00 | Admin-configured | 30 Days | Admin-Editable *(Prop: 2)* | Admin-Editable *(Prop: 1)* | None (100% Ad-Free) |
+| **Plus** | $3.99 | Rs 699.00 | Admin-configured | 30 Days | Admin-Editable *(Prop: 5)* | Admin-Editable *(Prop: 3)* | None (100% Ad-Free) |
+| **Elite** | $7.49 | Rs 1,499.00 | Admin-configured | 30 Days | Admin-Editable *(Prop: 8)* | Admin-Editable *(Prop: 5)* | None (100% Ad-Free) |
 
 - **Catalog Precedence**: Manual regional prices (`pricePKRMinor`, `priceINRMinor`) take absolute priority over automatic conversion.
 - **Undefined Regional Prices**: If an INR price is not explicitly configured on a tier or course in manual mode, the system does not fabricate or guess prices; it fails closed to the base USD price.

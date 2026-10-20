@@ -4,6 +4,17 @@ This document details the membership system, platform access windows, expiration
 
 ---
 
+> [!IMPORTANT]
+> **AUTHORITATIVE RECONCILIATION NOTICE (October 20, 2026)**:
+> Per founder decisions `DEC-001` and `DEC-004` in [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md) and [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md):
+> 1. All platform membership periods are standardized to **30 DAYS** (Starter, Core, Plus, Elite). Historical 45-day duration periods described below are **SUPERSEDED**.
+> 2. The legacy "One-Time 24-Hour Trial" and 0-allowance model is **SUPERSEDED** by the permanent **Starter Free Tier** (1 credit upon email verification, 1 credit per rolling 30-day account cycle, strictly non-stacking with max balance 1, manual redemption, and YouTube-style pre-roll and 50% mid-roll video ads).
+> 3. Unused Starter credits expire at 30-day cycle boundaries. Learning progress, notes, and history remain 100% preserved. Ads NEVER award credits.
+> 4. Paid tiers (Core, Plus, Elite) have distinct first-purchase and renewal allowances, **admin-editable** (suggested 2/1, 5/3, 8/5 are catalog starting proposals).
+> 5. The historical specifications below are preserved for architectural and database migration auditability. New engineering must conform to the 30-day rules in [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md).
+
+---
+
 ## 1. Product Model & Membership Architecture
 
 In **EDCLIPSE**, account approval is decoupled from paid subscriptions.

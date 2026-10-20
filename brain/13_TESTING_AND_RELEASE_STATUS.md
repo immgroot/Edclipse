@@ -1,8 +1,10 @@
 # Testing & Release Status Specification — EDCLIPSE
 
-**Audited Date:** October 17, 2026  
-**Auditor:** Antigravity AI Engineering Pair  
-**Baseline Git Branch:** `feat/edclipse-desktop-d3-4-hotfix-d3-5-importer`  
+**Audited Date:** October 20, 2026  
+**Auditor:** Antigravity AI Engineering Pair & Founder  
+**Documentation Branch:** `docs/master-roadmap-reconciliation-2026-10-20`  
+**Active Feature Branch:** `feat/desktop-admin-phase2-7-audit-explorer` (Commit `3c817d1`)  
+**Baseline Main Branch:** `main` (Commit `1f175b9`)  
 **Production Commit SHA:** `962cdc7` / `9749deb`  
 **Target Host:** Contabo Cloud VPS (`169.58.74.10`)  
 
@@ -14,24 +16,24 @@ The repository features comprehensive regression and security test suites:
 
 | Test Suite File | Domain | Test Type | Total Assertions | Pass Rate | Execution Command |
 |---|---|---|:---:|:---:|---|
-| [`test_auth_mfa_desktop_sessions_master_hotfix.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_auth_mfa_desktop_sessions_master_hotfix.ts) | Master Hotfix v2 | Unit / Mock Security | 64 | **64 / 64 (100%)** | `npx tsx tests/test_auth_mfa_desktop_sessions_master_hotfix.ts` |
-| [`test_focused_security_verification_hotfix_v2.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_focused_security_verification_hotfix_v2.ts) | Master Hotfix v2 | Focused Integration | 46 | **46 / 46 (100%)** | `npx tsx tests/test_focused_security_verification_hotfix_v2.ts` |
-| [`test_stage3c_predeployment_blockers.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_stage3c_predeployment_blockers.ts) | Stage 3C Deployment | Preflight Security | 17 | **17 / 17 (100%)** | `npx tsx tests/test_stage3c_predeployment_blockers.ts` |
-| [`test_mfa_dual_method_qr_fix.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_mfa_dual_method_qr_fix.ts) | Dual MFA & QR Code | Integration | 62 | **62 / 62 (100%)** | `npx tsx tests/test_mfa_dual_method_qr_fix.ts` |
-| [`test_phase3b_website_mfa_suite.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_phase3b_website_mfa_suite.ts) | Phase 3B Website MFA | Security Integration | 46 | **46 / 46 (100%)** | `npx tsx tests/test_phase3b_website_mfa_suite.ts` |
-| [`test_phase3a_mfa_security_suite.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_phase3a_mfa_security_suite.ts) | Phase 3A Core MFA | Crypto & Envelope | 35 | **35 / 35 (100%)** | `npx tsx tests/test_phase3a_mfa_security_suite.ts` |
-| [`test_qr_scan_verification.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/tests/test_qr_scan_verification.ts) | QR Code Verification | jsQR Bit-for-Bit Decoder | 8 | **8 / 8 (100%)** | `npx tsx tests/test_qr_scan_verification.ts` |
+| [`test_auth_mfa_desktop_sessions_master_hotfix.ts`](../tests/test_auth_mfa_desktop_sessions_master_hotfix.ts) | Master Hotfix v2 | Unit / Mock Security | 64 | **64 / 64 (100%)** | `npx tsx tests/test_auth_mfa_desktop_sessions_master_hotfix.ts` |
+| [`test_focused_security_verification_hotfix_v2.ts`](../tests/test_focused_security_verification_hotfix_v2.ts) | Master Hotfix v2 | Focused Integration | 46 | **46 / 46 (100%)** | `npx tsx tests/test_focused_security_verification_hotfix_v2.ts` |
+| [`test_stage3c_predeployment_blockers.ts`](../tests/test_stage3c_predeployment_blockers.ts) | Stage 3C Deployment | Preflight Security | 17 | **17 / 17 (100%)** | `npx tsx tests/test_stage3c_predeployment_blockers.ts` |
+| [`test_mfa_dual_method_qr_fix.ts`](../tests/test_mfa_dual_method_qr_fix.ts) | Dual MFA & QR Code | Integration | 62 | **62 / 62 (100%)** | `npx tsx tests/test_mfa_dual_method_qr_fix.ts` |
+| [`test_phase3b_website_mfa_suite.ts`](../tests/test_phase3b_website_mfa_suite.ts) | Phase 3B Website MFA | Security Integration | 46 | **46 / 46 (100%)** | `npx tsx tests/test_phase3b_website_mfa_suite.ts` |
+| [`test_phase3a_mfa_security_suite.ts`](../tests/test_phase3a_mfa_security_suite.ts) | Phase 3A Core MFA | Crypto & Envelope | 35 | **35 / 35 (100%)** | `npx tsx tests/test_phase3a_mfa_security_suite.ts` |
+| [`test_qr_scan_verification.ts`](../tests/test_qr_scan_verification.ts) | QR Code Verification | jsQR Bit-for-Bit Decoder | 8 | **8 / 8 (100%)** | `npx tsx tests/test_qr_scan_verification.ts` |
 | `src-tauri/src/lib.rs` (Native Unit Tests) | Desktop Core | Rust Native | 4 | **4 / 4 (100%)** | `cargo test --manifest-path apps/edclipse-desktop/src-tauri/Cargo.toml` |
 | Desktop Vitest Suite (`src/test/*`) | Desktop Frontend (Auth, Session, HTTP, Importer, Navigation, Loading) | Vitest + RTL | 35 | **35 / 35 (100%)** | `npm test` (in `apps/edclipse-desktop`) |
 | Desktop Frontend Build (`tsc && vite build`)| Desktop UI & Code Splitting | TypeScript & Vite | 1992 modules | **0 Errors, 0 Warnings (100%)**| `npm run build` (in `apps/edclipse-desktop` — 126 kB entry) |
-| [`test_edclipse_7_0_phase_1.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/scripts/test_edclipse_7_0_phase_1.ts) | Phase 1 Security & Concurrency | Integration / Middleware / Crypto | 106 | **Reconciled with v1.2.1 Private LMS** | `pnpm exec tsx scripts/test_edclipse_7_0_phase_1.ts` |
-| [`test_edclipse_7_0_phase_2.ts`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/scripts/test_edclipse_7_0_phase_2.ts) | Phase 2 DB & Performance | PostgreSQL Invariants & Indexes | 127 | **100% Leading-Column B-Tree FK Coverage** | `pnpm exec tsx scripts/test_edclipse_7_0_phase_2.ts` |
+| [`test_edclipse_7_0_phase_1.ts`](../scripts/test_edclipse_7_0_phase_1.ts) | Phase 1 Security & Concurrency | Integration / Middleware / Crypto | 106 | **Reconciled with v1.2.1 Private LMS** | `pnpm exec tsx scripts/test_edclipse_7_0_phase_1.ts` |
+| [`test_edclipse_7_0_phase_2.ts`](../scripts/test_edclipse_7_0_phase_2.ts) | Phase 2 DB & Performance | PostgreSQL Invariants & Indexes | 127 | **100% Leading-Column B-Tree FK Coverage** | `pnpm exec tsx scripts/test_edclipse_7_0_phase_2.ts` |
 
 ---
 
 ## 2. GitHub CI Workflow Status
 
-The GitHub CI pipeline is defined in [`.github/workflows/payments-postgresql-integration.yml`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/.github/workflows/payments-postgresql-integration.yml).
+The GitHub CI pipeline is defined in [`.github/workflows/payments-postgresql-integration.yml`](../.github/workflows/payments-postgresql-integration.yml).
 - **Trigger**: Push to `main`, `feat/payments-*`, `feat/edclipse-*`, and PRs to `main`.
 - **Environment**: Ubuntu Latest with PostgreSQL 16-alpine container service.
 - **Dependency Installation**: Runs `pnpm install --frozen-lockfile` (root) and `npm --prefix apps/edclipse-desktop ci` (desktop app, populated from `package-lock.json`).
@@ -62,15 +64,18 @@ The GitHub CI pipeline is defined in [`.github/workflows/payments-postgresql-int
 ## 3. Git Branches, Releases & Production Rollback Readiness
 
 ### 3.1 Git Branch Topology
-- **Active Branch**: `feat/edclipse-desktop-d3-4-hotfix-d3-5-importer`
-  - Current Commit: `962cdc7` / `9749deb` (synced with `origin`).
-  - Status: Working tree clean (only local build cache `tsconfig.tsbuildinfo`).
+- **Active Feature Branch**: `feat/desktop-admin-phase2-7-audit-explorer`
+  - Current Commit: `3c817d1` (`feat(phase-2.7): native security audit log explorer and forensic foundation with coderabbit remediations`).
+  - Status: Ready for PR review. 240/240 integration assertions pass; 144/144 desktop Vitest pass; 0 CodeRabbit findings.
+  - PR URL: `https://github.com/immgroot/Edclipse/pull/new/feat/desktop-admin-phase2-7-audit-explorer` (Awaiting founder review).
+- **Documentation Branch**: `docs/master-roadmap-reconciliation-2026-10-20`
+  - Current Commit: Active documentation reconciliation commit.
+  - Base: `main` (commit `1f175b9`). Pure documentation updates; zero application code or DB mutations.
 - **Main Branch (`main`)**:
-  - Current Commit: `ca8c7ac` (Phase D3.4 release).
-  - Status: Behind active branch by 12 commits. Needs fast-forward PR in Phase 1.1.
+  - Current Commit: `1f175b9` (`docs(phase-2.6): document controlled merge, post-merge CI, and complete remediations for access matrix`).
+  - Merged PRs: PR #17 (Phase 1), PR #18 (Phase 2B), PR #19 (Phase 2C), PR #20 (Phase 2D), PR #21 (Phase 2E), PR #22 (Phase 2.1), PR #23 (Phase 2.3), PR #24 (Phase 2.2), PR #25 (Phase 2.4), PR #26 (Phase 2.5), PR #27 (Phase 2.6). All post-merge CI runs green.
 - **Git Tags**:
-  - Existing Tag: `v7.0-phase3-baseline`.
-  - Missing Tags: `v1.2.1`, `v1.2.2`, `v1.2.3`, `v1.3.1-production`.
+  - Existing Tags: `v7.0-phase3-baseline`, `v1.3.2`.
 
 ### 3.2 Production Deployment & Rollback Readiness
 - **Production Server**: Contabo VPS (`169.58.74.10`, Ubuntu 24.04).

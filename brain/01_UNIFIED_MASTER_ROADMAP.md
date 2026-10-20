@@ -2,8 +2,11 @@
 
 **Document Type:** Living Master Platform Roadmap  
 **Scope:** Next.js Website, Desktop Control Center, Backend APIs, PostgreSQL Database  
-**Author:** Antigravity AI Engineering Pair  
-**Baseline Branch:** `feat/edclipse-desktop-d3-4-hotfix-d3-5-importer` (Commit `962cdc7`)  
+**Author:** Antigravity AI Engineering Pair & Founder  
+**Current Date:** October 20, 2026  
+**Documentation Branch:** `docs/master-roadmap-reconciliation-2026-10-20`  
+**Active Feature Branch:** `feat/desktop-admin-phase2-7-audit-explorer` (Commit `3c817d1`)  
+**Baseline Main Branch:** `main` (Commit `1f175b9`)
 
 ---
 
@@ -251,6 +254,61 @@ flowchart TD
 
 ---
 
+#### 2.7. Native Security Audit Log Explorer (PR OPEN — Commit `3c817d1`)
+- **Status:** **`PR OPEN`** (Locally verified across 240/240 tests; branch pushed, awaiting founder review on `feat/desktop-admin-phase2-7-audit-explorer`).
+- **Scope & Goals**: Build full native desktop implementations of Security Audit Log Explorer (`AuditLogExplorerView.tsx`), forensic actor filtering, tamper-evident pagination, structured state diffs, and field-level sensitive data redaction.
+- **Existing Functionality to Preserve**: Web Admin Audit Log console (`/admin/audit-logs`); canonical audit log models (`prisma.auditLog`); RBAC 4.0 capability hierarchy (`security.audit.view`); fail-closed security invariants.
+- **Deliverables & Verification**:
+  1. Extended `@edclipse/contracts/audit` with canonical DTOs for audit logs, actors, target resources, devices, detail views, pagination, filter params, and 10 canonical audit categories.
+  2. Read-only desktop API endpoints (`/api/desktop/admin/audit-logs`, `[id]`) enforcing desktop auth, device trust, and RBAC 4.0 capability checks (`security.audit.view` or SuperAdmin elevation).
+  3. Sensitive data redaction engine in `src/lib/audit/desktop-helpers.ts` masking IPv4 (`192.168.***.***`), IPv6 (`2001:0db8:***`), student emails (`a***@example.com`), student names (`maskStudentName`), compound PII keys, and recursively scrubbing secret tokens/credentials unless authorized.
+  4. Structured state diff engine comparing before/after state snapshots across audit events with fallback to sanitized raw JSON viewer, with recursive metadata redaction of student PII.
+  5. Responsive native UI in `AuditLogExplorerView.tsx` with KPI summary cards, 300ms debounced search, date range presets, severity tags, and slide-out event detail inspector drawer.
+  6. Strict read-only boundaries: HTTP 405 Method Not Allowed guards for `POST`, `PUT`, `PATCH`, `DELETE`.
+  7. Client service `desktopAudit.ts` with token refresh, transient error resilience, and mock data isolation.
+  8. CodeRabbit Security & Resilience Remediations:
+     - Database-level severity filtering via `buildSeverityFilterWhere(severity)` matching `count()` and `findMany()` queries before pagination.
+     - Stale request and loading-state guards in `AuditLogExplorerView.tsx` with request-identity tracking and account switching cancellation.
+     - Session preservation across transient non-auth failures and immediate session clearance on `STAFF_REVOKED` / `DEVICE_REVOKED` in `desktopAudit.ts`.
+     - Device & staff revocation parity on HTTP 403 responses in `fetchDesktopAuditLogDetail` and `fetchDesktopAuditLogs`.
+     - Adversarial out-of-order race condition test in `audit-explorer.test.tsx` flushing asynchronous microtasks inside `act`.
+     - Final Student PII Coverage Hardening: compound email/name keys, embedded email free-text regex scanning, serialized JSON type preservation, deleted student parity, non-person entity protection.
+     - Final Minor Remediations: targetId privacy oracle closure, free-text search oracle elimination, extended name-key masking variants, list/detail IP extraction parity, category precedence and prefix overlap exclusion, UTC date boundary invariance, session update/revocation callback stabilization via refs & useCallback, account-switch filter reset.
+  9. Full verification: 240/240 integration assertions in `scripts/test_edclipse_phase_2_7_audit_logs.ts` passing across all 9 gates; 17/17 Vitest tests in `audit-explorer.test.tsx` passing; 13/13 Vitest tests in `desktop-audit-service.test.ts` passing; 144/144 full desktop Vitest tests passing across 14 test files; clean TypeScript and production builds; Semgrep 0 findings; 370/370 regression assertions green.
+  10. Preserved all 4 physical release-readiness gates.
+- **Dependencies & Risks**: Builds upon Phase 2.3 `@edclipse/contracts/audit`, Phase 2.4 read-only foundation, Phase 2.5 telemetry, and Phase 2.6 access matrix.
+
+---
+
+
+#### 2.8. Universal Platform UI/UX Redesign & Canonical Design System Governance (PLANNED — DEC-013)
+- **Status:** **`PLANNED`** (Approved next major priority following Phase 2.7 review/merge and security checkpoint).
+- **Scope & Goals**: Complete visual and interaction redesign of BOTH the Edclipse website (storefront, learning space, account, and 20 web admin consoles) and the Windows Desktop Control Center (all 15+ native views). Establish a single, premium Edclipse design identity with Light, Dark, and System theme support.
+- **Existing Functionality to Preserve**: 100% preservation of every existing feature, RBAC capability, administrative workflow, security invariant, and backend API contract.
+- **Five Canonical Design Documents**:
+  1. `brain/EDCLIPSE_DESIGN_SYSTEM.md` (planned): Foundational design tokens (colors, semantic palettes, typography scale, spacing grids, elevation/shadows, radii, motion).
+  2. `brain/EDCLIPSE_THEME_SPECIFICATION.md` (planned): Light, Dark, and System theme definitions with accessible contrast ratios (WCAG 2.1 AA/AAA) and client preference persistence.
+  3. `brain/EDCLIPSE_UI_UX_GUIDELINES.md` (planned): Reusable component standards, layout grids, responsive breakpoints, error states, and empty states.
+  4. `brain/EDCLIPSE_SCREEN_INVENTORY.md` (planned): Comprehensive audited catalog of every screen, modal, view, and drawer across website and desktop.
+  5. `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (planned): Permanent chronological ledger of visual and interaction design decisions and approved departures.
+- **Execution Sequence & Acceptance Gates**:
+  1. *Screen & Component Audit*: Build `EDCLIPSE_SCREEN_INVENTORY.md` capturing all existing screens, modals, drawers, and reusable elements.
+  2. *Concept Exploration*: Present multiple distinct visual directions and interaction models for explicit founder selection.
+  3. *Founder Approval Gate*: Obtain formal founder approval of the selected visual concept before coding.
+  4. *Documentation Finalization*: Finalize the five canonical design system documents.
+  5. *Token & Component Implementation*: Implement approved design tokens and shared UI components.
+  6. *Batch Redesign*: Redesign screens in controlled, independently tested batches:
+     - Batch 1: Shared shell, typography, themes, navigation, and common components.
+     - Batch 2: Public storefront, discovery catalog, marketing, and legal pages.
+     - Batch 3: Student learning space (player, library, notes, bookmarks, reviews).
+     - Batch 4: Student account, settings, sessions, and MFA.
+     - Batch 5: Desktop Control Center core views (Workspace, Importer, Subtitles, Settings).
+     - Batch 6: Desktop and Web Admin Consoles (Support Desk, Payments, Access Matrix, Audit Explorer).
+  7. *Verification*: Visual polish, WCAG 2.1 AA accessibility audit, responsive checks, and zero functional regression.
+- **Dependencies & Risks**: Requires Phase 2.7 merged into `main` and a short security/architecture checkpoint. Redesign is strictly `PLANNED` in current milestone.
+
+---
+
 ### Phase 3: Media Scaling, Subtitle Studio & Authoring Hardening
 **Priority:** P2 (Month 2)  
 **Complexity:** Medium to Large  
@@ -344,9 +402,26 @@ flowchart TD
 
 ## 3. Master Milestone & Priority Schedule
 
-| Milestone | Target Window | Complexity | Dependencies | Installer Req | Prod Deploy Req |
-|---|---|---|---|:---:|:---:|
-| **Phase 1: Stabilization & Tech Debt** | Sprint 1 (Immediate) | Small–Med | Clean Git tree | No | No |
-| **Phase 2: Administrative Unification & Native Coverage** | Sprint 2 (Weeks 2–4) | Med–Large | Phase 1 | Optional | Yes |
-| **Phase 3: Media Scaling & Authoring** | Sprint 3 (Month 2) | Med–Large | Phase 1 & 2 | Yes | Yes |
-| **Phase 4: Packaging & Enterprise Reliability** | Sprint 4 (Months 3–4) | Large | Phases 1, 2, 3 | Yes | Yes |
+| Milestone / Subsystem | Target Window | Complexity | Dependencies | Status | Installer Req | Prod Deploy Req |
+|---|---|---|---|:---:|:---:|:---:|
+| **Phase 0: Architecture & Foundation** | Sprint 0 (Historical) | Large | Core Stack | `DEPLOYED` | No | Yes |
+| **Phase 1: Stabilization & CI (v1.3.2)** | Sprint 1 (Historical) | Small–Med | Clean Git tree | `DEPLOYED` | No | Yes |
+| **Phase 2A–2E: Desktop Importer & CUDA** | Sprint 2 (Historical) | Large | Phase 1 | `MERGED` / `PHYSICALLY VALIDATED` | No | Yes |
+| **Phase 2.1: Interim Web Admin SSO Bridge** | Sprint 2 (Historical) | Med | Phase 1 | `MERGED` | No | Yes |
+| **Phase 2.3: Shared Contract Layer (@edclipse/contracts)** | Sprint 2 (Historical) | Small | Phase 2.1 | `MERGED` | No | No |
+| **Phase 2.2: Native Support Desk Console** | Sprint 2 (Historical) | Med | Phase 2.3 | `MERGED` | No | Yes |
+| **Phase 2.4: Native Payments & Bank Accounts** | Sprint 2 (Historical) | Med–Large | Phase 2.3 | `MERGED` | No | Yes |
+| **Phase 2.5: Real-Time Session Telemetry (SSE)** | Sprint 2 (Historical) | Med | Phase 2.1, 2.3 | `MERGED` | No | Yes |
+| **Phase 2.6: Staff Access Matrix & Devices** | Sprint 2 (Historical) | Med–Large | Phase 2.3, 2.5 | `MERGED` | No | Yes |
+| **Phase 2.7: Security Audit Log Explorer** | Active Sprint | Med–Large | Phase 2.6 | `LOCALLY VERIFIED` / `PR OPEN` | No | Yes |
+| **Milestone: Roadmap & Docs Reconciliation** | Current Turn | Med | All Phases | `IN PROGRESS` | No | No |
+| **System 1: Course Access & 1-Credit Engine** | Next Milestone | Med | Open Decisions | `PLANNED` | No | Yes |
+| **System 2: Starter 30-Day Free Tier (Non-Stacking)** | Next Milestone | Med | System 1 | `PLANNED` | No | Yes |
+| **System 3: Paid Memberships (Core/Plus/Elite 30d)** | Next Milestone | Med | System 1, 2 | `PARTIALLY IMPLEMENTED` | No | Yes |
+| **System 4: Regional Pricing & Settlement** | Mainline | Large | Payments 5.3.2 | `DEPLOYED` | No | Yes |
+| **System 5: Advertising Engine & Placements** | Next Milestone | Med–Large | Player Spike | `PLANNED` | No | Yes |
+| **System 6: Referrals & Points Ledger** | Next Milestone | Small–Med | System 3 | `PARTIALLY IMPLEMENTED` | No | Yes |
+| **System 13: Student Usernames & Privacy** | Next Milestone | Small–Med | Schema Migration | `PLANNED` | No | Yes |
+| **Phase 3: Media Scaling, Bunny Webhooks & Translation**| Sprint 3 (Month 2) | Med–Large | Phase 1 & 2 | `PLANNED` | Yes | Yes |
+| **Phase 4: Packaging & Enterprise Reliability** | Sprint 4 (Months 3–4) | Large | Phases 1, 2, 3 | `PLANNED` | Yes | Yes |
+| **Phase 7: End-to-End Security Certification & Launch** | Final Sprint | Large | All Phases | `PLANNED` | Yes | Yes |
