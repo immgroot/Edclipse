@@ -249,10 +249,10 @@
 - **Governing Branch:** `feat/ui-phase-2-8-batch-1-sovereign-amethyst`.
 - **Governing Rule 18 Hold:** Stopped for founder approval. No merge to main, no VPS deployment, no desktop installer publishing.
 
-### `DEC-024.1`: Sovereign Amethyst Shared UI Foundation — Founder Review Refinements & Pre-PR Hardening
+### `DEC-024.1`: Sovereign Amethyst Shared UI Foundation — Founder Review Refinements & PR #31 CodeRabbit Remediation
 - **Date:** October 20, 2026
-- **Status:** **`COMPLETED & VERIFIED (BRANCH: feat/ui-phase-2-8-batch-1-sovereign-amethyst; PR TARGET: main; RULE 18 HOLD)`**
-- **Decision:** Successfully resolved all 19 founder visual, architectural, accessibility, and real-screen verification items, plus two final pre-PR architectural hardenings authorized by the founder:
+- **Status:** **`COMPLETED, VERIFIED & REMEDIATED (BRANCH: feat/ui-phase-2-8-batch-1-sovereign-amethyst; PR #31 TARGETING main; RULE 18 HOLD)`**
+- **Decision:** Successfully resolved all 19 founder visual, architectural, accessibility, and real-screen verification items, plus two pre-PR architectural hardenings, and all 10 reported CodeRabbit PR #31 review findings:
   1. **Compound Tabs & TabPanel DOM ID Synchronization:**
      - Created `TabsContainer` and `TabsContext` allowing parent container to share a single stable `useId()` prefix and `activeId` across `<Tabs>` and all child `<TabPanel>` components.
      - Standalone usage also supported with matching `idPrefix`.
@@ -274,16 +274,28 @@
      - `Input`, `Textarea`, `Select`, `SearchInput`, `Checkbox`, `Radio` implement React 19 `useId()` for reliable `htmlFor`/`id` linkage, `aria-invalid="true"`, `aria-describedby`, and error `role="alert"`.
      - SearchInput clear button accessibility: dedicated button element with `aria-label="Clear search"`, keyboard `Enter`/`Space` handlers, and disabled state blocking.
      - 320px responsiveness verified without horizontal scrolling or text clipping.
-  5. **Automated Test Battery (100% Green):**
+  5. **CodeRabbit PR #31 Remediation (All 10 Findings):**
+     - **Finding 1 (Desktop Clipboard Async & Lifecycle):** Made `handleCopySpec` async with `await navigator.clipboard.writeText(spec)`. Wrapped in try/catch to display success only upon fulfilled promise; cleaned up copy timeout ref upon component unmount in `AboutView.tsx`.
+     - **Finding 2 (Checkbox Controlled/Uncontrolled State):** Added `internalChecked` via `useState(Boolean(defaultChecked))` to keep visual representation, native input events, and form data synchronized in both modes.
+     - **Finding 3 (Radio Controlled/Uncontrolled State):** Added `internalChecked` via `useState(Boolean(defaultChecked))` and CSS `peer-checked:scale-100` for synchronized state tracking.
+     - **Finding 4 (CourseCardBase Dynamic SVG Pattern ID):** Generated instance-specific pattern ID `card-grid-${cardInstanceId.replace(/:/g, "")}` via `useId()`, preventing SVG paint server ID collisions.
+     - **Finding 5 (Dedicated Badge Overlay Variants):** Added first-class `"overlay"` and `"overlay-brand"` variants to web and desktop `Badge` components, eliminating utility class conflicts on image thumbnails.
+     - **Finding 6 (Non-nested Interactive Hierarchy):** Exported `getButtonClassName` from `Button.tsx`; refactored `src/app/notes/page.tsx` and `src/components/admin/AdminNav.tsx` to apply button styling directly onto semantic `<Link>` components.
+     - **Finding 7 (Admin Sidebar Contrast Hardening):** Restyled staff identity on fixed dark sidebar (`bg-zinc-950`) to `text-zinc-100` (>18:1 contrast in both light and dark modes) and appearance section to dark surface tokens (`bg-zinc-900/60 border-zinc-800/60 text-zinc-400`).
+     - **Finding 8 (Configurable Screenshot Artifact Path):** Parameterized `scripts/capture_batch_1_screenshots.ts` using `process.env.SCREENSHOT_ARTIFACT_DIR`, making Windows artifact copying optional and non-failing.
+     - **Finding 9 (Master Roadmap Alignment):** Reconciled DEC-024.1 test counts in `brain/01_UNIFIED_MASTER_ROADMAP.md`.
+     - **Finding 10 (Design Decision Log Footer):** Synchronized footer status reflecting PR #31 open targeting `main` under Rule 18 hold.
+  6. **Automated Test Battery (100% Green):**
      - Web & Desktop TypeScript (`tsc --noEmit`): 0 errors.
-     - Refinements Test Suite (`tests/test_batch_1_refinements.ts`): 81/81 assertions passing (up from 51/51).
-     - Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 156/156 tests passing.
+     - Refinements Test Suite (`tests/test_batch_1_refinements.ts`): 102/102 assertions passing (up from 81/81).
+     - Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 159/159 tests passing (up from 156/156).
      - Theme Unit Tests (`tests/test_theme_initialization_and_persistence.ts`): 25/25 passing.
      - Focused Backend Security (`tests/test_focused_security_verification_hotfix_v2.ts`): 46/46 passing.
-     - Desktop Production Build: Vite production build succeeded in 5.70s.
+     - Desktop Production Build: Vite production build succeeded in 1.97s.
      - Web Production Build: Next.js production build succeeded across all 39 static and dynamic routes.
 - **Governing Branch:** `feat/ui-phase-2-8-batch-1-sovereign-amethyst`.
-- **Governing Rule 18 Hold:** PR opened targeting `main`. Stopped for founder review and CI/CodeRabbit validation. No merge to main, no VPS deployment, no desktop installer publishing.
+- **Governing PR:** PR #31 (`https://github.com/immgroot/Edclipse/pull/31`).
+- **Governing Rule 18 Hold:** PR #31 open targeting `main`. Stopped for founder review and CI/CodeRabbit validation. No merge to main, no VPS deployment, no desktop installer publishing.
 
 ---
 
@@ -296,4 +308,4 @@
 | **`OPEN-DESIGN-02`** | Desktop Materials | Windows 11 Mica vs Acrylic vs Solid Canvas | Benchmark GPU power consumption of Tauri v2 Mica window backdrop on laptops vs solid `#09090b` canvas. | **`OPEN`** |
 
 ---
-*Status: PHASE 2.8 BATCH 1 SOVEREIGN AMETHYST UI FOUNDATION COMPLETE & LOCALLY VERIFIED (DEC-024). BRANCH: feat/ui-phase-2-8-batch-1-sovereign-amethyst. AWAITING FOUNDER REVIEW UNDER RULE 18.*
+*Status: PHASE 2.8 BATCH 1 SOVEREIGN AMETHYST UI FOUNDATION COMPLETE, VERIFIED & REMEDIATED (DEC-024 & DEC-024.1). PR #31 OPEN TARGETING main. AWAITING FOUNDER MERGE REVIEW UNDER RULE 18.*

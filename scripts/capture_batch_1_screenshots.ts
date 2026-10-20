@@ -6,17 +6,23 @@ const PROTOTYPE_HTML_PATH = path.resolve(__dirname, "../prototypes/phase-2-8-bat
 const PROTOTYPE_URL = `file://${PROTOTYPE_HTML_PATH.replace(/\\/g, "/")}`;
 
 const LOCAL_SCREENSHOTS_DIR = path.resolve(__dirname, "../prototypes/phase-2-8-batch-1/screenshots");
-const ARTIFACT_SCREENSHOTS_DIR = "C:/Users/omarm/.gemini/antigravity/brain/0c638420-58e7-4f04-a1a2-e85394836adb/screenshots";
+const ARTIFACT_SCREENSHOTS_DIR = process.env.SCREENSHOT_ARTIFACT_DIR
+  ? path.resolve(process.env.SCREENSHOT_ARTIFACT_DIR)
+  : null;
 
 // Ensure dirs exist
 fs.mkdirSync(LOCAL_SCREENSHOTS_DIR, { recursive: true });
-fs.mkdirSync(ARTIFACT_SCREENSHOTS_DIR, { recursive: true });
+if (ARTIFACT_SCREENSHOTS_DIR) {
+  fs.mkdirSync(ARTIFACT_SCREENSHOTS_DIR, { recursive: true });
+}
 
 async function saveScreenshot(buffer: Buffer, filename: string) {
   const p1 = path.join(LOCAL_SCREENSHOTS_DIR, filename);
-  const p2 = path.join(ARTIFACT_SCREENSHOTS_DIR, filename);
   fs.writeFileSync(p1, buffer);
-  fs.writeFileSync(p2, buffer);
+  if (ARTIFACT_SCREENSHOTS_DIR) {
+    const p2 = path.join(ARTIFACT_SCREENSHOTS_DIR, filename);
+    fs.writeFileSync(p2, buffer);
+  }
   console.log(`Saved screenshot: ${filename} (${buffer.length} bytes)`);
 }
 

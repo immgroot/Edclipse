@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import Link from "next/link";
 import { Badge } from "./Badge";
 import { HorizonESymbol } from "../brand/EdclipseLogo";
@@ -40,6 +40,9 @@ export const CourseCardBase: React.FC<CourseCardBaseProps> = ({
   className = "",
   children,
 }) => {
+  const cardInstanceId = useId();
+  const patternId = `card-grid-${cardInstanceId.replace(/:/g, "")}`;
+
   // Branded fallback artwork with Horizon E signature horizon sweep and subtle tech grid
   const renderThumbnail = () => {
     if (thumbnailUrl) {
@@ -61,11 +64,11 @@ export const CourseCardBase: React.FC<CourseCardBaseProps> = ({
           xmlns="http://www.w3.org/2000/svg"
         >
           <defs>
-            <pattern id="card-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+            <pattern id={patternId} width="20" height="20" patternUnits="userSpaceOnUse">
               <path d="M 20 0 L 0 0 0 20" fill="none" strokeWidth="0.5" />
             </pattern>
           </defs>
-          <rect width="100%" height="100%" fill="url(#card-grid)" />
+          <rect width="100%" height="100%" fill={`url(#${patternId})`} />
         </svg>
 
         {/* Ambient horizon sweep glow */}
@@ -114,7 +117,7 @@ export const CourseCardBase: React.FC<CourseCardBaseProps> = ({
         {/* Anchored Badges */}
         <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5 z-10 pointer-events-none">
           {category && (
-            <Badge variant="neutral" size="sm" className="bg-black/60 text-white backdrop-blur-xs border-transparent font-medium">
+            <Badge variant="overlay" size="sm">
               {category}
             </Badge>
           )}
@@ -127,7 +130,7 @@ export const CourseCardBase: React.FC<CourseCardBaseProps> = ({
 
         {levelBadge && (
           <div className="absolute top-2.5 right-2.5 z-10 pointer-events-none">
-            <Badge variant="brand" size="sm" className="bg-black/60 text-violet-300 backdrop-blur-xs border-violet-500/30">
+            <Badge variant="overlay-brand" size="sm">
               {levelBadge}
             </Badge>
           </div>

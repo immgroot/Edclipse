@@ -8,6 +8,8 @@ export type DesktopBadgeVariant =
   | "error"
   | "info"
   | "neutral"
+  | "overlay"
+  | "overlay-brand"
   | "starter"
   | "core"
   | "plus"
@@ -44,6 +46,8 @@ export const Badge: React.FC<BadgeProps> = ({
     error: "bg-rose-500/15 text-rose-800 dark:text-rose-300 border border-rose-500/35",
     info: "bg-sky-500/15 text-sky-800 dark:text-sky-300 border border-sky-500/35",
     neutral: "bg-surface-elevated text-content-primary border border-border-base font-medium",
+    overlay: "bg-black/65 text-white border border-white/15 backdrop-blur-xs font-medium shadow-xs",
+    "overlay-brand": "bg-black/65 text-violet-300 border border-violet-500/30 backdrop-blur-xs font-medium shadow-xs",
     starter: "bg-zinc-500/15 text-zinc-800 dark:text-zinc-200 border border-zinc-500/30",
     core: "bg-blue-500/15 text-blue-800 dark:text-blue-300 border border-blue-500/30",
     plus: "bg-brand/20 text-brand dark:text-violet-200 border border-brand/40 font-semibold",
@@ -58,6 +62,8 @@ export const Badge: React.FC<BadgeProps> = ({
     error: "bg-rose-500",
     info: "bg-sky-500",
     neutral: "bg-content-muted",
+    overlay: "bg-white",
+    "overlay-brand": "bg-brand",
     starter: "bg-zinc-500",
     core: "bg-blue-500",
     plus: "bg-brand",

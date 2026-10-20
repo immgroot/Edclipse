@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Code2, CheckCircle2, Copy, Check } from "lucide-react";
 import { DesktopSymbol } from "../components/brand/DesktopLogo";
 import { HardwareInfo } from "../types";
@@ -22,12 +22,36 @@ export const AboutView: React.FC<AboutViewProps> = ({ hardware }) => {
   ];
 
   const [copied, setCopied] = useState(false);
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleCopySpec = () => {
+  useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current) {
+        clearTimeout(copyTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopySpec = async () => {
     const spec = `Edclipse Desktop v${APP_VERSION} (Build ${BUILD_ID}) [${PLATFORM_TARGET}] - Host: ${hardware?.gpu_name || "NVIDIA GPU"}`;
-    navigator.clipboard.writeText(spec);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(spec);
+        setCopied(true);
+        if (copyTimeoutRef.current) {
+          clearTimeout(copyTimeoutRef.current);
+        }
+        copyTimeoutRef.current = setTimeout(() => {
+          setCopied(false);
+          copyTimeoutRef.current = null;
+        }, 2000);
+      } else {
+        throw new Error("Clipboard API unavailable");
+      }
+    } catch (err) {
+      console.warn("Failed to copy build spec to clipboard:", err);
+      setCopied(false);
+    }
   };
 
   return (

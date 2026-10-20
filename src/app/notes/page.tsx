@@ -9,7 +9,7 @@ import { NoteData } from "@/lib/types";
 import { useToast } from "@/components/ui/Toast";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { FeatureUnavailable } from "@/components/ui/FeatureUnavailable";
-import { Button, Badge, Card, EmptyState } from "@/components/ui";
+import { Button, Badge, Card, EmptyState, getButtonClassName } from "@/components/ui";
 
 export default function NotesPage() {
   const { isFeatureEnabled } = useSiteSettings();
@@ -125,14 +125,15 @@ export default function NotesPage() {
 
                   <div className="flex items-center gap-2">
                     {note.course && note.lecture && (
-                      <Link href={`/learn/${note.course.slug}/${note.lecture.id}`}>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          rightIcon={<ArrowRight className="w-3 h-3" />}
-                        >
-                          Open Lecture
-                        </Button>
+                      <Link
+                        href={`/learn/${note.course.slug}/${note.lecture.id}`}
+                        className={getButtonClassName({
+                          variant: "secondary",
+                          size: "sm",
+                        })}
+                      >
+                        <span>Open Lecture</span>
+                        <ArrowRight className="w-3 h-3" />
                       </Link>
                     )}
                     <Button

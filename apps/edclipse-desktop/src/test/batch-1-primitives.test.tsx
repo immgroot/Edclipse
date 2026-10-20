@@ -5,6 +5,7 @@ import { Badge } from "../components/ui/Badge";
 import { Input } from "../components/ui/Input";
 import { Select } from "../components/ui/Select";
 import { SearchInput } from "../components/ui/SearchInput";
+import { AboutView } from "../views/AboutView";
 
 describe("Phase 2.8 Batch 1 Desktop Primitives Battery", () => {
   describe("Button Component", () => {
@@ -132,6 +133,52 @@ describe("Phase 2.8 Batch 1 Desktop Primitives Battery", () => {
       expect(handleClear).toHaveBeenCalledTimes(1);
       fireEvent.keyDown(clearBtn, { key: " " });
       expect(handleClear).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("AboutView Clipboard & Overlay Badges", () => {
+    it("copies build spec asynchronously and displays 'Copied'", async () => {
+      const writeTextMock = vi.fn().mockResolvedValue(undefined);
+      Object.assign(navigator, {
+        clipboard: {
+          writeText: writeTextMock,
+        },
+      });
+
+      render(<AboutView hardware={{ gpu_name: "NVIDIA GeForce RTX 5080", gpu_vram_total_mb: 16384, cuda_available: true, compute_provider: "CUDA" } as any} />);
+      const copyBtn = screen.getByRole("button", { name: /Copy Build Spec/i });
+      fireEvent.click(copyBtn);
+
+      expect(writeTextMock).toHaveBeenCalledTimes(1);
+      expect(writeTextMock.mock.calls[0][0]).toContain("NVIDIA GeForce RTX 5080");
+      expect(await screen.findByText(/Copied/i)).toBeInTheDocument();
+    });
+
+    it("handles clipboard rejection gracefully without showing 'Copied'", async () => {
+      const writeTextMock = vi.fn().mockRejectedValue(new Error("Permission denied"));
+      Object.assign(navigator, {
+        clipboard: {
+          writeText: writeTextMock,
+        },
+      });
+
+      render(<AboutView hardware={{ gpu_name: "NVIDIA GeForce RTX 5080", gpu_vram_total_mb: 16384, cuda_available: true, compute_provider: "CUDA" } as any} />);
+      const copyBtn = screen.getByRole("button", { name: /Copy Build Spec/i });
+      fireEvent.click(copyBtn);
+
+      expect(writeTextMock).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(/Copied/i)).not.toBeInTheDocument();
+    });
+
+    it("renders overlay and overlay-brand badge variants", () => {
+      const { container } = render(
+        <>
+          <Badge variant="overlay">Architecture</Badge>
+          <Badge variant="overlay-brand">Advanced</Badge>
+        </>
+      );
+      expect(container.querySelector(".bg-black\\/65")).toBeInTheDocument();
+      expect(container.querySelector(".text-violet-300")).toBeInTheDocument();
     });
   });
 });

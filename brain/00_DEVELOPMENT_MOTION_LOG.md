@@ -464,17 +464,30 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   12. Studio iconography cleaned: replaced decorative emoji icons with sharp Lucide SVGs.
   13. Responsiveness: verified 320px ultra-narrow viewport without clipping.
   14. Visual Capture Expansion: Captured 16 high-resolution screenshots covering Desktop 1440px dark/light, Mobile 375px dark/light, Buttons matrix dark/light, Course cards matrix dark/light, Mobile 320px ultra-narrow dark/light, Real Next.js Web `/login` dark/light, Real Next.js Web `/notes` dark/light, and Real Desktop `AboutView` dark/light.
-  15. Automated Test Battery (100% Green):
+  15. CodeRabbit PR #31 Remediation (All 10 Review Findings Resolved):
+      - Finding 1: Desktop clipboard async/await with try/catch and unmount timer cleanup in `AboutView.tsx`.
+      - Finding 2: Checkbox controlled/uncontrolled state synchronization via `internalChecked` and `defaultChecked`.
+      - Finding 3: Radio controlled/uncontrolled state synchronization via `internalChecked` and `defaultChecked`.
+      - Finding 4: CourseCardBase dynamic `card-grid-${cardInstanceId}` SVG pattern ID avoiding paint server ID collisions.
+      - Finding 5: Dedicated `"overlay"` and `"overlay-brand"` badge variants on web and desktop, eliminating utility class conflicts.
+      - Finding 6: Non-nested interactive hierarchy via `getButtonClassName` on semantic `<Link>` in `/notes` and `AdminNav`.
+      - Finding 7: Admin sidebar contrast hardening (`text-zinc-100` on fixed dark sidebar).
+      - Finding 8: Parameterized screenshot artifact directory via `process.env.SCREENSHOT_ARTIFACT_DIR`.
+      - Finding 9: Reconciled DEC-024.1 test counts in `brain/01_UNIFIED_MASTER_ROADMAP.md`.
+      - Finding 10: Synchronized design decision log footer status.
+  16. Automated Test Battery (100% Green):
       - Web & Desktop TypeScript: 0 errors.
-      - Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 81/81 tests passing.
-      - Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 test files, 156/156 tests passing.
+      - Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 102/102 assertions passing (up from 81/81).
+      - Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 test files, 159/159 tests passing (up from 156/156).
       - Theme Unit Tests: 25/25 passing.
       - Security Hotfix Suite: 46/46 passing.
-      - Desktop Production Build: Vite build succeeded in 5.70s.
+      - Desktop Production Build: Vite build succeeded in 1.97s.
       - Web Production Build: Next.js build succeeded for all 39 routes.
-  16. Rule 18 Boundaries: PR opened targeting `main`. Stopped for founder review and CI validation. No merge to main, no VPS deployment, no desktop installer publishing.
+  17. Rule 18 Boundaries: PR #31 opened targeting `main`. Stopped for founder review and CI/CodeRabbit validation. No merge to main, no VPS deployment, no desktop installer publishing.
 - **Git Branch**: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`
-- **Status**: **`PR PREPARED`**
+- **PR Number**: [PR #31](https://github.com/immgroot/Edclipse/pull/31)
+- **CI / Build Status**: Verification green; builds pass.
+- **Status**: **`PR OPEN`**
 
 ---
 

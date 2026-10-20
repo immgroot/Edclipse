@@ -1,4 +1,4 @@
-import React, { forwardRef, useEffect, useRef, useId } from "react";
+import React, { forwardRef, useEffect, useRef, useState, useId } from "react";
 import { Check, Minus } from "lucide-react";
 
 export interface CheckboxProps
@@ -17,9 +17,11 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
       helperText,
       indeterminate = false,
       checked,
+      defaultChecked,
       disabled,
       className = "",
       id,
+      onChange,
       ...props
     },
     ref
@@ -28,6 +30,10 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     const generatedId = useId();
     const checkboxId = id || generatedId;
     const descText = description || helperText;
+
+    const isControlled = checked !== undefined;
+    const [internalChecked, setInternalChecked] = useState<boolean>(Boolean(defaultChecked));
+    const isChecked = isControlled ? Boolean(checked) : internalChecked;
 
     useEffect(() => {
       if (internalRef.current) {
@@ -44,7 +50,12 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
       }
     };
 
-    const isChecked = Boolean(checked);
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (!isControlled) {
+        setInternalChecked(e.target.checked);
+      }
+      onChange?.(e);
+    };
 
     return (
       <label
@@ -59,23 +70,27 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
             id={checkboxId}
             type="checkbox"
             checked={checked}
+            defaultChecked={defaultChecked}
             disabled={disabled}
+            onChange={handleChange}
             className="peer sr-only"
             {...props}
           />
           <div
             className={`w-4 h-4 rounded-md border transition-all duration-150 flex items-center justify-center ${
-              isChecked || indeterminate
+              indeterminate
                 ? "bg-violet-700 dark:bg-violet-600 border-violet-700 dark:border-violet-600 text-white"
-                : "bg-white dark:bg-zinc-900 border-stone-300 dark:border-zinc-700 hover:border-violet-500"
+                : isChecked
+                ? "bg-violet-700 dark:bg-violet-600 border-violet-700 dark:border-violet-600 text-white"
+                : "bg-white dark:bg-zinc-900 border-stone-300 dark:border-zinc-700 hover:border-violet-500 peer-checked:bg-violet-700 dark:peer-checked:bg-violet-600 peer-checked:border-violet-700 dark:peer-checked:border-violet-600 peer-checked:text-white"
             } peer-focus-visible:ring-2 peer-focus-visible:ring-violet-600 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-white dark:peer-focus-visible:ring-offset-[#09090d]`}
             aria-hidden="true"
           >
             {indeterminate ? (
               <Minus className="w-3 h-3 stroke-[3]" />
-            ) : isChecked ? (
-              <Check className="w-3 h-3 stroke-[3]" />
-            ) : null}
+            ) : (
+              <Check className={`w-3 h-3 stroke-[3] ${isChecked ? "block" : "hidden peer-checked:block"}`} />
+            )}
           </div>
         </div>
         {(label || descText) && (

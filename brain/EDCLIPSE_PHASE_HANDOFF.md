@@ -3,7 +3,7 @@
 **Current Baseline Commit**: `2d3ca42` (`main`)  
 **Active Working Branch**: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`  
 **Current Milestone**: Phase 2.8 Batch 1 — Sovereign Amethyst Shared UI Foundation  
-**Status**: **`BATCH 1 FOUNDER REFINEMENTS & PRE-PR HARDENING COMPLETED (DEC-024.1); PR OPENED TARGETING main UNDER RULE 18 HOLD`**  
+**Status**: **`BATCH 1 FOUNDER REFINEMENTS & PR #31 CODERABBIT REMEDIATION COMPLETED (DEC-024.1); PR #31 TARGETING main UNDER RULE 18 HOLD`**  
 **Last Synchronized**: 2026-10-20  
 
 ---
@@ -35,18 +35,29 @@
      * Sticky header capture fix.
      * UseId form linkage with role="alert".
      * 320px responsiveness verified.
+   - Addressed all 10 CodeRabbit PR #31 review findings:
+     * Async clipboard write with try/catch and unmount timer cleanup in `AboutView.tsx`.
+     * Checkbox controlled/uncontrolled state synchronization via `internalChecked` and `defaultChecked`.
+     * Radio controlled/uncontrolled state synchronization via `internalChecked` and `defaultChecked`.
+     * CourseCardBase dynamic `card-grid-${cardInstanceId}` SVG pattern ID avoiding paint server ID collisions.
+     * Dedicated `"overlay"` and `"overlay-brand"` badge variants on web and desktop.
+     * Non-nested interactive hierarchy via `getButtonClassName` on semantic `<Link>` in `/notes` and `AdminNav`.
+     * Admin sidebar contrast hardening (`text-zinc-100` on fixed dark sidebar).
+     * Configurable screenshot artifact directory via `process.env.SCREENSHOT_ARTIFACT_DIR`.
+     * Reconciled DEC-024.1 test counts in `01_UNIFIED_MASTER_ROADMAP.md`.
+     * Synchronized design decision log footer status.
    - Rigorous automated verification (100% green):
      * Web TypeScript: 0 errors.
      * Desktop TypeScript: 0 errors.
-     * Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 81/81 tests passing.
-     * Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 156/156 tests passing.
+     * Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 102/102 assertions passing (up from 81/81).
+     * Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 159/159 tests passing (up from 156/156).
      * Theme Unit Tests: 25/25 passed.
      * Real Playwright Chromium E2E: 26/26 passed.
      * Focused Backend Security: 46/46 passed.
-     * Desktop Production Build: Vite production build succeeded in 5.70s.
+     * Desktop Production Build: Vite production build succeeded in 1.97s.
      * Web Production Build: Next.js production build succeeded across all 39 routes.
 3. **Rule 18 Boundaries & Stop Condition**:
-   - PR opened targeting `main`.
+   - PR #31 opened targeting `main`.
    - No merge to `main`.
    - No deployment to Contabo VPS (`169.58.74.10`).
    - No publication of desktop installers.

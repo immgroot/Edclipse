@@ -17,7 +17,7 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 
 // Web primitives
-import { Button } from "../src/components/ui/Button";
+import { Button, getButtonClassName } from "../src/components/ui/Button";
 import { Input } from "../src/components/ui/Input";
 import { Textarea } from "../src/components/ui/Textarea";
 import { Select } from "../src/components/ui/Select";
@@ -28,6 +28,7 @@ import { Tabs, TabPanel, TabsContainer, getNextEnabledIndex, getPrevEnabledIndex
 import { CourseCardBase } from "../src/components/ui/CourseCardBase";
 import { Badge } from "../src/components/ui/Badge";
 import { HORIZON_E_PATHS } from "../src/components/brand/EdclipseLogo";
+import fs from "fs";
 
 // Color & Contrast Math (WCAG 2.1 formulas)
 function hexToRgb(hex: string): [number, number, number] {
@@ -182,6 +183,50 @@ assert(
   cardNoThumbHtml.includes(HORIZON_E_PATHS.topArm.slice(0, 30)) &&
   cardNoThumbHtml.includes(HORIZON_E_PATHS.horizonArc.slice(0, 30)),
   "CourseCardBase fallback reuses canonical Horizon E vector mark paths from EdclipseLogo (no competing approximation)"
+);
+
+// CourseCardBase SVG Pattern ID Collision Avoidance & Overlay Badges
+const twoCardsHtml = renderToString(
+  React.createElement(
+    "div",
+    null,
+    React.createElement(CourseCardBase, {
+      title: "Card A",
+      category: "Architecture",
+      levelBadge: "Advanced",
+    }),
+    React.createElement(CourseCardBase, {
+      title: "Card B",
+      category: "Security",
+      levelBadge: "Intermediate",
+    })
+  )
+);
+const patternMatches = Array.from(twoCardsHtml.matchAll(/<pattern id="([^"]+)"/g)).map((m) => m[1]);
+const fillMatches = Array.from(twoCardsHtml.matchAll(/<rect[^>]*fill="url\(#([^)]+)\)"/g)).map((m) => m[1]);
+
+assert(patternMatches.length === 2, "Both fallback cards in same DOM tree generate valid SVG pattern definitions");
+assert(
+  Boolean(patternMatches[0] && patternMatches[1] && patternMatches[0] !== patternMatches[1]),
+  "Separate CourseCardBase instances in the same DOM tree generate unique collision-free SVG pattern IDs (CodeRabbit Finding 4)"
+);
+assert(patternMatches[0] === fillMatches[0], "Card A rect fill references Card A's unique pattern ID");
+assert(patternMatches[1] === fillMatches[1], "Card B rect fill references Card B's unique pattern ID");
+
+// Dedicated Overlay Badge tests
+assert(twoCardsHtml.includes("bg-black/65") && twoCardsHtml.includes("text-white"), "CourseCardBase category badge renders dedicated overlay variant without conflicting utilities (Finding 5)");
+assert(twoCardsHtml.includes("text-violet-300"), "CourseCardBase level badge renders dedicated overlay-brand variant (Finding 5)");
+
+const badgeOverlayHtml = renderToString(React.createElement(Badge, { variant: "overlay" }, "Frontend"));
+assert(
+  badgeOverlayHtml.includes("bg-black/65") && badgeOverlayHtml.includes("text-white") && badgeOverlayHtml.includes("backdrop-blur-xs"),
+  "Badge variant='overlay' renders crisp white on dark backdrop with subtle blur"
+);
+
+const badgeOverlayBrandHtml = renderToString(React.createElement(Badge, { variant: "overlay-brand" }, "Expert"));
+assert(
+  badgeOverlayBrandHtml.includes("bg-black/65") && badgeOverlayBrandHtml.includes("text-violet-300"),
+  "Badge variant='overlay-brand' renders violet accent on dark backdrop"
 );
 
 // -------------------------------------------------------------
@@ -445,6 +490,40 @@ assert(checkboxHtml.includes('type="checkbox"'), "Checkbox renders type='checkbo
 assert(checkboxHtml.includes("<label"), "Checkbox renders accessible label");
 assert(checkboxHtml.includes("Mandatory for registration"), "Checkbox renders helper text description");
 
+// Checkbox controlled vs uncontrolled vs indeterminate
+const checkboxControlledHtml = renderToString(
+  React.createElement(Checkbox, {
+    label: "Controlled Checked",
+    checked: true,
+  })
+);
+assert(
+  checkboxControlledHtml.includes("bg-violet-700") && checkboxControlledHtml.includes("<svg"),
+  "Controlled checked Checkbox renders active violet indicator and visible checkmark (Finding 2)"
+);
+
+const checkboxUncontrolledHtml = renderToString(
+  React.createElement(Checkbox, {
+    label: "Uncontrolled Default Checked",
+    defaultChecked: true,
+  })
+);
+assert(
+  checkboxUncontrolledHtml.includes("bg-violet-700") && checkboxUncontrolledHtml.includes("<svg"),
+  "Uncontrolled Checkbox with defaultChecked=true renders active violet indicator and checkmark (Finding 2)"
+);
+
+const checkboxIndeterminateHtml = renderToString(
+  React.createElement(Checkbox, {
+    label: "Indeterminate Checkbox",
+    indeterminate: true,
+  })
+);
+assert(
+  checkboxIndeterminateHtml.includes("bg-violet-700") && checkboxIndeterminateHtml.includes("<svg"),
+  "Indeterminate Checkbox renders active indicator with Minus icon (Finding 2)"
+);
+
 // Radio
 const radioHtml = renderToString(
   React.createElement(Radio, {
@@ -457,6 +536,80 @@ const radioHtml = renderToString(
 assert(radioHtml.includes('type="radio"'), "Radio renders type='radio'");
 assert(radioHtml.includes("<label"), "Radio renders accessible label");
 assert(radioHtml.includes("Full access to all courses"), "Radio renders helper text description");
+
+// Radio controlled vs uncontrolled
+const radioControlledHtml = renderToString(
+  React.createElement(Radio, {
+    name: "tier",
+    value: "core",
+    label: "Core Tier",
+    checked: true,
+  })
+);
+assert(
+  radioControlledHtml.includes("scale-100"),
+  "Controlled checked Radio renders active dot with scale-100 (Finding 3)"
+);
+
+const radioUncontrolledHtml = renderToString(
+  React.createElement(Radio, {
+    name: "tier",
+    value: "plus",
+    label: "Plus Tier",
+    defaultChecked: true,
+  })
+);
+assert(
+  radioUncontrolledHtml.includes("scale-100"),
+  "Uncontrolled Radio with defaultChecked=true renders active dot with scale-100 (Finding 3)"
+);
+
+// -------------------------------------------------------------
+// 3.1 Button Link Styling & Elimination of Nested Interactives
+// -------------------------------------------------------------
+console.log("\n--- 3.1 Button Link Styling & Non-nested Interactive Hierarchy ---");
+
+const secSmClasses = getButtonClassName({ variant: "secondary", size: "sm" });
+assert(
+  secSmClasses.includes("bg-stone-100") && secSmClasses.includes("h-8") && secSmClasses.includes("px-3"),
+  "getButtonClassName returns exact tokens for secondary sm button (Finding 6)"
+);
+
+const priMdClasses = getButtonClassName({ variant: "primary", size: "md" });
+assert(
+  priMdClasses.includes("bg-violet-700") && priMdClasses.includes("h-10") && priMdClasses.includes("rounded-xl"),
+  "getButtonClassName returns exact tokens for primary md button (Finding 6)"
+);
+
+// Verify Notes page does not nest Button inside Link
+const notesSource = fs.readFileSync("src/app/notes/page.tsx", "utf8");
+assert(
+  !notesSource.includes("<Button") || !notesSource.includes("<Link href={`/learn/${note.course.slug}/${note.lecture.id}`}>\n                        <Button"),
+  "Notes page does not nest Button inside Link (Finding 6)"
+);
+assert(
+  notesSource.includes("getButtonClassName"),
+  "Notes page uses getButtonClassName directly on semantic Link component (Finding 6)"
+);
+
+// Verify AdminNav does not nest Button inside Link
+const adminNavSource = fs.readFileSync("src/components/admin/AdminNav.tsx", "utf8");
+assert(
+  !adminNavSource.includes("<Link\n              href=\"/\"\n              target=\"_blank\"\n              className=\"flex-1\"\n            >\n              <Button"),
+  "AdminNav does not nest Button inside Link for 'View Site' (Finding 6)"
+);
+assert(
+  adminNavSource.includes("text-zinc-100"),
+  "AdminNav staff name uses text-zinc-100 for high contrast (>18:1) against fixed dark sidebar (Finding 7)"
+);
+assert(
+  !adminNavSource.includes("text-stone-900 dark:text-zinc-200"),
+  "AdminNav removed low-contrast text-stone-900 against dark sidebar (Finding 7)"
+);
+assert(
+  adminNavSource.includes("bg-zinc-900/60 rounded-xl border border-zinc-800/60"),
+  "AdminNav appearance switcher uses dark surface styling bg-zinc-900/60 (Finding 7)"
+);
 
 // -------------------------------------------------------------
 // 4. Button Tokens & Disabled Button Contrast

@@ -8,6 +8,8 @@ export type BadgeVariant =
   | "danger"
   | "info"
   | "neutral"
+  | "overlay"
+  | "overlay-brand"
   | "starter"
   | "core"
   | "plus"
@@ -55,6 +57,10 @@ export const Badge: React.FC<BadgeProps> = ({
       "bg-sky-500/15 text-sky-800 dark:text-sky-300 border border-sky-500/30",
     neutral:
       "bg-stone-100 text-stone-800 border border-stone-300/80 dark:bg-zinc-800/80 dark:text-zinc-200 dark:border-zinc-700/80",
+    overlay:
+      "bg-black/65 text-white border border-white/15 backdrop-blur-xs font-medium shadow-xs",
+    "overlay-brand":
+      "bg-black/65 text-violet-300 border border-violet-500/30 backdrop-blur-xs font-medium shadow-xs",
     // Membership Tiers
     starter:
       "bg-zinc-500/15 text-zinc-800 dark:text-zinc-200 border border-zinc-500/30",
@@ -74,6 +80,8 @@ export const Badge: React.FC<BadgeProps> = ({
     danger: "bg-rose-600 dark:bg-rose-400",
     info: "bg-sky-600 dark:bg-sky-400",
     neutral: "bg-stone-600 dark:bg-zinc-400",
+    overlay: "bg-white",
+    "overlay-brand": "bg-violet-400",
     starter: "bg-zinc-600 dark:bg-zinc-400",
     core: "bg-blue-600 dark:bg-blue-400",
     plus: "bg-violet-600 dark:bg-violet-400",
