@@ -242,12 +242,12 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Target Surfaces**: Documentation files across `brain/`, `README.md`, `CHANGELOG.md`. Zero application code or database migrations.
 - **Git Branch**: `docs/master-roadmap-reconciliation-2026-10-20` (branched cleanly from `main` at `1f175b9`).
 - **Commit SHA**: Current documentation commit.
-- **PR Number**: Pending documentation PR.
+- **PR Number**: PR #28 (Merged into `main` at `4ac1db6`).
 - **CI / Build Status**: Pure documentation branch; markdown link integrity verified.
 - **Automated Test Battery**: Documentation audit and consistency checks.
 - **Real Hardware / Release Gates**: Pure documentation; zero VPS or runtime mutation.
 - **Blockers / Risks**: 8 founder policy decisions remain `OPEN` pending future implementation authorization.
-- **Status**: **`IN PROGRESS`**
+- **Status**: **`MERGED`**
 
 ---
 

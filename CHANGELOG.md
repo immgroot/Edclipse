@@ -2,6 +2,72 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.14.0-dev] — 2026-10-19 (Delivery Branch: `feat/desktop-admin-phase2-7-audit-explorer`)
+### Phase 2.7: Native Security Audit Log Explorer (Read-Only Forensic Foundation)
+
+#### Added & Enhanced (Read-Only Security Audit Infrastructure)
+- **Shared Audit Contracts (`@edclipse/contracts/audit`)**:
+  - Implemented `@edclipse/contracts/audit` exporting canonical DTOs: `AuditCategory`, `AuditLogSeverity`, `AuditCategoryDef`, `AuditLogActorDTO`, `AuditLogTargetResourceDTO`, `AuditLogDeviceDTO`, `AuditLogTargetUserDTO`, `AuditLogItemDTO`, `AuditLogDetailDTO`, `DesktopAuditLogsPagination`, `DesktopAuditLogsResponse`, `DesktopAuditLogDetailResponse`, `AuditLogFilterParams`, and `CANONICAL_AUDIT_CATEGORIES`.
+  - Configured standalone subpath export `"./audit"` in `packages/contracts/package.json` and re-exported from `packages/contracts/src/index.ts`.
+  - Re-exported audit contracts cleanly in `apps/edclipse-desktop/src/types/index.ts`.
+- **Server-Side Forensic Helpers & Redaction Engine (`src/lib/audit/desktop-helpers.ts`)**:
+  - Implemented `maskIpAddress`: All IP addresses are unconditionally masked to 2-octet subnets (`192.168.***.***`) for IPv4 and 2-group prefixes (`2001:0db8:***`) for IPv6 to preserve forensic subnet correlation while preventing exact host tracking.
+  - Implemented `maskStudentEmail`: Obfuscates student emails (`a***@example.com`) unless caller holds `students.pii.view`.
+  - Implemented `determineAuditSeverity`: Categorizes events into `CRITICAL`, `WARN`, `INFO` based on security risk profile.
+  - Implemented `extractTargetResource`: Extracts target user, course, ticket, device, or system resource from structured metadata.
+  - Implemented `extractStateDiff`: Analyzes metadata for prior and current states (`previousState`/`newState`, `before`/`after`, `oldValues`/`newValues`, `diff.from`/`diff.to` (or `diff.old`/`diff.new`), and scalar `from`/`to`) and returns structured previous/new state objects.
+- **Audit Formatter Registration (`src/lib/audit/formatter.ts`)**:
+  - Registered desktop security actions (`STAFF_DESKTOP_SSO_BRIDGE_REDEEMED`, `DESKTOP_DEVICE_REGISTERED`, `DESKTOP_DEVICE_REVOKED`, `DESKTOP_SESSION_REVOKED`, `STAFF_ALL_DEVICES_REVOKED`) in `ACTION_CATEGORY_MAP`, `getAuditCategoryForAction`, and `CATEGORY_PREFIX_MAP.SECURITY`.
+- **Read-Only Desktop Server API Endpoints (`src/app/api/desktop/admin/audit-logs/`)**:
+  - `GET /api/desktop/admin/audit-logs`: Bounded pagination (1-100/page), text search (action/metadata), category filter with aliases (`AUTH->SECURITY`, `RBAC->STAFF`, `COMMERCE->BILLING`), actor filter, target filter, date presets (`TODAY`, `7D`, `30D`, custom range), and severity filter. Granular capability gating requiring `security.audit.view` or SuperAdmin elevation. Fail-closed HTTP 500 (`INTERNAL_ERROR`) on database failures.
+  - `GET /api/desktop/admin/audit-logs/[id]`: Full event inspector with Next.js 15 async route params `{ params: Promise<{ id: string }> }`. Resolves actor profile and target user details. Computes structured state diffs and provides sanitized raw metadata. Returns HTTP 404 for missing records and HTTP 500 on database failures.
+  - Explicit HTTP 405 Method Not Allowed guards for `POST`, `PUT`, `PATCH`, `DELETE`.
+- **Desktop Client Audit Service (`apps/edclipse-desktop/src/services/desktopAudit.ts`)**:
+  - Native client API wrapper with Bearer token authentication, 401 token auto-refresh, device revocation handling, typed `AuditPermissionDeniedError` on 403, and mock data isolation preventing simulated fallbacks for real staff sessions.
+- **Native Desktop Audit Log Explorer Console (`apps/edclipse-desktop/src/views/AuditLogExplorerView.tsx`)**:
+  - High-performance native console: KPI cards (Total events, Critical count, Warnings count, Active filter), 300ms debounced search, severity toggle buttons, date preset filters, actor dropdown, and category filter pills with badges.
+  - Interactive event stream table with formatted dates, actor chips, target resource badges, masked IPs, and severity tags.
+  - Slide-out inspector drawer with copyable Event ID, structured `previousState` vs `newState` field diffs, and collapsible sanitized JSON viewer with copy button.
+  - Isolated error state with retry button and seamless `PermissionDeniedState` integration.
+  - SSO Web Bridge button (`launchAdminPortal("audit")`) for instant fallback to web admin console.
+- **Desktop UI Routing & Navigation (`apps/edclipse-desktop/src/App.tsx` & `components/Sidebar.tsx`)**:
+  - Wired `AuditLogExplorerView` into main routing table for `activeView === "audit"`.
+  - Added `"Native"` badge (`badgeVariant: "brand"`) to Audit Logs sidebar item requiring `security.audit.view`.
+  - Added `@edclipse/contracts` path alias to `apps/edclipse-desktop/vitest.config.ts`.
+- **CodeRabbit Security & Resilience Remediations**:
+  - *Database-Level Severity Filtering*: Exported `CRITICAL_SEVERITY_KEYWORDS` and `WARN_SEVERITY_KEYWORDS` and implemented `buildSeverityFilterWhere(severity)` in `src/lib/audit/desktop-helpers.ts`. Applied exact Prisma `where` predicate to database queries (`count` and `findMany`) before `skip`/`take` in `src/app/api/desktop/admin/audit-logs/route.ts`, ensuring 100% semantic equivalence with `determineAuditSeverity(action)` and eliminating pagination skew.
+  - *Stale Request & Loading State Guards*: In `apps/edclipse-desktop/src/views/AuditLogExplorerView.tsx`, guarded `loadLogs` state updates and error handling with `listAbortControllerRef.current === controller`, guarded `handleSelectLog` detail updates with `detailAbortControllerRef.current === controller && res.log.id === item.id`, and added abort calls and selection resets on authenticated identity change (`session?.user?.id`).
+  - *Session Preservation & Revocation Handling*: In `apps/edclipse-desktop/src/services/desktopAudit.ts`, preserved session credentials across transient non-auth network/server failures (`status !== 401 && status !== 403`), typed `AuditApiError(..., "NETWORK_ERROR")`, and added immediate `STAFF_REVOKED` and `DEVICE_REVOKED` session clearance on 401 retry responses.
+  - *Device & Staff Revocation Parity on 403*: Enhanced `fetchDesktopAuditLogDetail` and `fetchDesktopAuditLogs` in `apps/edclipse-desktop/src/services/desktopAudit.ts` to detect authoritative `DEVICE_REVOKED` and `STAFF_REVOKED` in 403 responses, clearing secure sessions via `clearSecureSession()` and throwing `AuditDeviceRevokedError`. Added regression tests for ordinary capability denials, malformed 403 bodies, and 500 server errors.
+  - *Adversarial Out-of-Order Race Condition Test*: In `apps/edclipse-desktop/src/test/audit-explorer.test.tsx`, wrapped late promise resolution inside `act` and flushed asynchronous microtask continuations before asserting state stability.
+- **Privacy & PII Protection Remediations (Findings A & B Option 1 + PII Coverage Hardening)**:
+  - *Student Name & Email Masking*: In `src/lib/audit/desktop-helpers.ts`, implemented `maskStudentName(name)` (`"Alice Wonderland"` -> `"A*** W***"`, single-word -> `"A***"`, missing/empty -> `"Student"`) and recursive `redactStudentPiiInMetadata(meta)` covering `email`, `studentEmail`, `targetUserEmail`, `deletedUserEmail`, `oldEmail`, `newEmail`, `customerEmail`, `payerEmail`, `deletedUserName`, `studentFullName`, `customerName`, and `payerName` for student-associated records when the viewer lacks `students.pii.view`.
+  - *Free-Text Email Scanning & Serialized JSON Redaction*: Added `EMAIL_PATTERN` regex scanner replacing embedded student emails in free-text fields (`reason`, `notes`, `description`, etc.) with masked equivalents; safely parsed, redacted, and re-serialized JSON string values preserving exact `string` types without unexpected type mutability.
+  - *Legitimate Non-Person Entity & Staff Identity Invariants*: Preserved non-person entity keys (`courseName`, `courseTitle`, `roleName`, `deletedUserRole`, `planName`, `tierName`, `offerName`, `capability`, `permission`, `branch`, `teamName`, etc.) and authoritative staff identity fields (`actingAdminEmail`, `actingAdminName`, `deletedByAdminEmail`, etc.) avoiding unrestricted regex-based staff exemptions.
+  - *Deleted Student & Resource Label Parity*: Added `deletedUserId` resolution in `extractTargetResource` and expanded `(!isTargetStaff || !isStaffAction)` student PII gating across list (`route.ts`) and detail (`[id]/route.ts`) endpoints.
+  - *Indirect Formatter & Target Resource Leakage Prevention*: In `src/app/api/desktop/admin/audit-logs/route.ts` and `src/app/api/desktop/admin/audit-logs/[id]/route.ts`, passed pre-sanitized `targetUser` (with masked email and masked name) into `extractTargetResource` and `formatAuditEvent`, preventing raw student emails/names from leaking into event titles, resource labels, or descriptions.
+  - *Nested Metadata & State Diff Sanitization*: Applied `redactStudentPiiInMetadata` to `parsedMetadata` before computing `previousState` and `newState` diffs, ensuring nested student PII cannot be exposed via forensic state diffs.
+  - *Closing TargetId Privacy Oracle*: In `src/app/api/desktop/admin/audit-logs/route.ts`, restricted target ID metadata matching to explicitly allowlisted target identifier keys. Unauthorized callers querying student emails/names via `targetId` receive 0 results, while legitimate `userId`, `courseId`, and order/ticket lookups are preserved.
+  - *Free-Text Metadata Search Privacy Hardening*: Completely eliminated unrestricted raw metadata `contains` matching from general `search` and `targetIdFilter`. Removed free-text keys `ticketTitle` and `deviceLabel` from `SAFE_METADATA_SEARCH_KEYS`, excluding them entirely from metadata search predicates to eliminate student PII, IP address, and credential probing side-channels while preserving legitimate structured metadata searches (`courseTitle`, `courseName`, `orderNumber`, `planName`, `tierName`, `roleName`). Secrets (`secretApiKey`, `sessionToken`, `password`, `token`) and IP addresses (`ip`, `ipAddress`) remain strictly excluded.
+  - *Extended Student-Name Masking Variants*: In `src/lib/audit/desktop-helpers.ts`, expanded candidate-name discovery and metadata masking regexes to recognize `firstName`, `lastName`, `displayName`, `givenName`, `familyName`, `surname`, and applicable student-prefixed variants (`studentFirstName`, `studentLastName`, etc.). Extended `STAFF_IDENTITY_NAME_EXACT_KEYS` with staff name variants and preserved non-person entity names.
+  - *IP Extraction Order Parity (List vs Detail)*: In `src/app/api/desktop/admin/audit-logs/route.ts`, aligned list endpoint to capture `rawIp` from `parsedMetadata` prior to `redactTechnicalMetadata`, ensuring list and detail endpoints consistently supply identical 2-octet masked subnets (`192.168.***.***` / `2001:0db8:***`) to all authorized viewers while guaranteeing raw IPs never leak.
+  - *Unified Category Classification & Query Parity*: In `src/lib/audit/formatter.ts`, established authoritative `CATEGORY_PRECEDENCE` array. Unified `getAuditCategoryForAction` and `getNonSystemCategoryRules` to iterate over `CATEGORY_PREFIX_MAP` in precedence order. Implemented `CATEGORY_EXCLUDED_PREFIXES_MAP` in `route.ts` to prevent lower-precedence categories from matching higher-precedence prefix subsets (e.g. `COURSE_PURCHASE_` vs `COURSE_`), ensuring complete parity between UI pill counts, query filters, and displayed event categories.
+  - *UTC Date Boundary Invariance*: In `src/app/api/desktop/admin/audit-logs/route.ts`, updated date-only `endDate` parsing to use `parsedEnd.setUTCHours(23, 59, 59, 999)`, guaranteeing server-timezone-independent day-boundary filtering.
+  - *Date Parameter Validation & Range Verification (Finding 2)*: In `src/app/api/desktop/admin/audit-logs/route.ts`, added strict ISO-8601 parsing and range validation for `startDate` and `endDate`. Returns explicit HTTP 400 `BAD_REQUEST` on invalid date formats or inverted ranges (`startDate > endDate`), preventing unhandled Prisma exceptions and false 500 server outages.
+  - *KPI Scope Clarity (Finding 3)*: In `apps/edclipse-desktop/src/views/AuditLogExplorerView.tsx`, relabeled `"Critical Actions"` → `"Critical (this page)"` and `"Security Warnings"` → `"Warnings (this page)"` to ensure operators accurately understand page-local metric scope while retaining global `Authoritative Events` totals.
+  - *Stabilize Session Callbacks & Account-Switch Safety*: In `AuditLogExplorerView.tsx`, stored `onSessionUpdate` and `onSessionRevoked` in stable refs (`onSessionUpdateRef`, `onSessionRevokedRef`), removing them from `loadLogs` and `handleSelectLog` dependency arrays. In `App.tsx`, wrapped `handleAuditSessionUpdate` and `handleAuthRevocation` in `useCallback(..., [])` reading `sessionRef.current`, discarding stale updates if `current.user?.id !== updated.user?.id`. Added regression tests verifying callback stability and lack of redundant re-fetches.
+- **Automated Verification & Regressions**:
+  - `scripts/test_edclipse_phase_2_7_audit_logs.ts`: 240/240 assertions passing across all 9 security gates (100% green).
+  - `apps/edclipse-desktop/src/test/audit-explorer.test.tsx`: 17/17 Vitest tests passing.
+  - `apps/edclipse-desktop/src/test/desktop-audit-service.test.ts`: 13/13 Vitest tests passing.
+  - Full desktop Vitest battery: 144/144 tests passing across 14 test files.
+  - Regression batteries: Phase 2.6 (68/68 pass), Phase 2.5 (9/9 pass), Phase 2.4 (8/8 pass), Phase 2.3 (19/19 pass), Phase 2.2 (28/28 pass), Phase 2.1 (130/130 pass).
+  - TypeScript compilation: 0 errors in root (`npx tsc --noEmit`) and desktop workspaces (`npm --prefix apps/edclipse-desktop run build`).
+  - Production builds: Next.js (37 routes) and Vite builds clean.
+  - Semgrep SAST: 210 rules executed, 0 findings.
+  - CodeRabbit CLI: All review findings resolved, 0 code vulnerabilities.
+  - Preserved all 4 physical release-readiness gates.
+
 ---
 
 ## [1.14.0-docs] — 2026-10-20 (Documentation Branch: `docs/master-roadmap-reconciliation-2026-10-20`)

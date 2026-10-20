@@ -36,7 +36,7 @@ export const AUDIT_CATEGORIES: AuditCategoryDef[] = [
   { id: "SYSTEM", label: "System & Health", description: "Feature flags, remediation tasks, and global settings" },
 ];
 
-const ACTION_CATEGORY_MAP: Record<string, AuditCategory> = {
+export const ACTION_CATEGORY_MAP: Record<string, AuditCategory> = {
   // STAFF
   STAFF_ROLE_CHANGED: "STAFF",
   STAFF_ROLE_PROMOTED: "STAFF",
@@ -179,6 +179,11 @@ const ACTION_CATEGORY_MAP: Record<string, AuditCategory> = {
   SENSITIVE_ACTION_APPROVED: "SECURITY",
   SENSITIVE_ACTION_DENIED: "SECURITY",
   SENSITIVE_ACTION_EXECUTED: "SECURITY",
+  STAFF_DESKTOP_SSO_BRIDGE_REDEEMED: "SECURITY",
+  DESKTOP_DEVICE_REGISTERED: "SECURITY",
+  DESKTOP_DEVICE_REVOKED: "SECURITY",
+  DESKTOP_SESSION_REVOKED: "SECURITY",
+  STAFF_ALL_DEVICES_REVOKED: "SECURITY",
 
   // SUPPORT
   TICKET_AUTO_ASSIGNED: "SUPPORT",
@@ -197,17 +202,20 @@ const ACTION_CATEGORY_MAP: Record<string, AuditCategory> = {
   UNPUBLISH_EMPTY_COURSES: "SYSTEM",
 };
 
-export function getAuditCategoryForAction(action: string): AuditCategory {
-  if (ACTION_CATEGORY_MAP[action]) return ACTION_CATEGORY_MAP[action];
-  if (action.startsWith("STAFF_") || action.startsWith("ROLE_") || action.startsWith("PERMISSION_")) return "STAFF";
-  if (action.startsWith("WALLET_") || action.startsWith("PAYMENT_") || action.startsWith("REWARD_")) return "BILLING";
-  if (action.startsWith("MEMBERSHIP_") || action.startsWith("SUBSCRIPTION_")) return "MEMBERSHIP";
-  if (action.startsWith("COURSE_") || action.startsWith("FAQ_") || action.startsWith("HOMEPAGE_")) return "COURSES";
-  if (action.startsWith("USER_") || action.startsWith("TRIAL_")) return "USERS";
-  if (action.startsWith("MFA_") || action.startsWith("BREAK_GLASS_") || action.startsWith("SESSION_")) return "SECURITY";
-  if (action.startsWith("TICKET_") || action.startsWith("SUPPORT_")) return "SUPPORT";
-  return "SYSTEM";
-}
+/**
+ * Authoritative category precedence definition for deterministic classification.
+ * Highest precedence categories evaluate first to resolve overlapping prefix rules.
+ */
+export const CATEGORY_PRECEDENCE: readonly AuditCategory[] = [
+  "SECURITY",
+  "STAFF",
+  "BILLING",
+  "MEMBERSHIP",
+  "COURSES",
+  "USERS",
+  "SUPPORT",
+  "SYSTEM",
+] as const;
 
 export const CATEGORY_PREFIX_MAP: Record<AuditCategory, string[]> = {
   ALL: [],
@@ -216,10 +224,46 @@ export const CATEGORY_PREFIX_MAP: Record<AuditCategory, string[]> = {
   BILLING: ["WALLET_", "PAYMENT_", "ADMIN_PAYMENT_", "ADMIN_WALLET_", "COURSE_PURCHASE_", "STUDENT_COURSE_PURCHASE_", "OFFER_", "REWARD_", "ADMIN_CREATE_REWARD", "ADMIN_UPDATE_REWARD", "ADMIN_ARCHIVE_REWARD", "ADMIN_FULFILL_REDEMPTION", "ADMIN_CANCEL_AND_REFUND_REDEMPTION", "ADMIN_ADJUST_LOYALTY_", "ADMIN_UPDATE_LOYALTY_"],
   MEMBERSHIP: ["MEMBERSHIP_", "SUBSCRIPTION_", "ADMIN_ACCESS_MATRIX_", "ADMIN_UPDATE_MEMBERSHIP_", "ALLOWANCE_", "STUDENT_ENROLL_ALLOWANCE"],
   COURSES: ["COURSE_", "ADMIN_GRANT_COURSE", "ADMIN_REVOKE_COURSE", "ADMIN_RESTORE_COURSE", "STUDENT_ENROLL_FREE_COURSE", "FAQ_", "HOMEPAGE_"],
-  SECURITY: ["SUPER_ADMIN_", "OWNER_", "BREAK_GLASS_", "TOGGLE_BREAK_GLASS_", "MFA_", "REVOKE_SESSION", "FORCE_LOGOUT", "CLEAR_STALE_SESSIONS", "SENSITIVE_ACTION_"],
+  SECURITY: ["SUPER_ADMIN_", "OWNER_", "BREAK_GLASS_", "TOGGLE_BREAK_GLASS_", "MFA_", "REVOKE_SESSION", "FORCE_LOGOUT", "CLEAR_STALE_SESSIONS", "SENSITIVE_ACTION_", "DESKTOP_", "SESSION_"],
   SUPPORT: ["TICKET_", "SUPPORT_", "ESCALATE", "TRANSFER", "SLA_POLICY_"],
   SYSTEM: ["KILL_SWITCH", "UPDATE_STRATEGY", "SET_GLOBAL", "HEALTH_REMEDIATION_", "NORMALIZE_WALLET_", "UNPUBLISH_EMPTY_"],
 };
+
+/**
+ * Authoritative action category classifier.
+ * Checks explicit ACTION_CATEGORY_MAP first, then matches CATEGORY_PREFIX_MAP in CATEGORY_PRECEDENCE order.
+ * Falls back deterministically to "SYSTEM".
+ */
+export function getAuditCategoryForAction(action: string): AuditCategory {
+  if (ACTION_CATEGORY_MAP[action]) return ACTION_CATEGORY_MAP[action];
+  for (const cat of CATEGORY_PRECEDENCE) {
+    if (cat === "ALL" || cat === "SYSTEM") continue;
+    const prefixes = CATEGORY_PREFIX_MAP[cat];
+    if (prefixes && prefixes.some((p) => action.startsWith(p))) {
+      return cat;
+    }
+  }
+  return "SYSTEM";
+}
+
+/**
+ * Returns rules to query unmapped fallback actions belonging to SYSTEM category.
+ * Used by database queries to achieve 100% parity with getAuditCategoryForAction fallback.
+ */
+export function getNonSystemCategoryRules(): {
+  nonSystemExplicitActions: string[];
+  nonSystemPrefixes: string[];
+} {
+  const nonSystemExplicitActions = Object.entries(ACTION_CATEGORY_MAP)
+    .filter(([_, cat]) => cat !== "SYSTEM")
+    .map(([act]) => act);
+
+  const nonSystemPrefixes = CATEGORY_PRECEDENCE
+    .filter((c) => c !== "ALL" && c !== "SYSTEM")
+    .flatMap((c) => CATEGORY_PREFIX_MAP[c] || []);
+
+  return { nonSystemExplicitActions, nonSystemPrefixes };
+}
 
 export function getActionsForCategory(category: AuditCategory): string[] {
   if (category === "ALL") return [];
@@ -227,6 +271,60 @@ export function getActionsForCategory(category: AuditCategory): string[] {
     .filter(([_, cat]) => cat === category)
     .map(([act]) => act);
 }
+
+/**
+ * Dynamic map of actions that start with a prefix mapped to category A,
+ * but are explicitly classified under category B in ACTION_CATEGORY_MAP.
+ * Used by database queries to exclude cross-category prefix false positives.
+ */
+export const CATEGORY_EXCLUDED_ACTIONS_MAP: Partial<Record<AuditCategory, string[]>> = (() => {
+  const map: Partial<Record<AuditCategory, string[]>> = {};
+  for (const [cat, prefixes] of Object.entries(CATEGORY_PREFIX_MAP)) {
+    if (cat === "ALL") continue;
+    const excluded: string[] = [];
+    for (const [action, targetCat] of Object.entries(ACTION_CATEGORY_MAP)) {
+      if (targetCat !== cat && prefixes.some((p) => action.startsWith(p))) {
+        excluded.push(action);
+      }
+    }
+    if (excluded.length > 0) {
+      map[cat as AuditCategory] = excluded;
+    }
+  }
+  return map;
+})();
+
+/**
+ * Dynamic map of higher-precedence prefixes that must be excluded when querying lower-precedence categories
+ * whose prefixes are a prefix-substring of the higher-precedence prefix (e.g. COURSE_PURCHASE_ vs COURSE_).
+ */
+export const CATEGORY_EXCLUDED_PREFIXES_MAP: Partial<Record<AuditCategory, string[]>> = (() => {
+  const map: Partial<Record<AuditCategory, string[]>> = {};
+  for (let i = 0; i < CATEGORY_PRECEDENCE.length; i++) {
+    const cat = CATEGORY_PRECEDENCE[i];
+    if (cat === "ALL" || cat === "SYSTEM") continue;
+    const catPrefixes = CATEGORY_PREFIX_MAP[cat] || [];
+    const excludedPrefixes: string[] = [];
+
+    // Check all higher-precedence categories
+    for (let j = 0; j < i; j++) {
+      const higherCat = CATEGORY_PRECEDENCE[j];
+      if (higherCat === "ALL" || higherCat === "SYSTEM") continue;
+      const higherPrefixes = CATEGORY_PREFIX_MAP[higherCat] || [];
+
+      for (const hp of higherPrefixes) {
+        if (catPrefixes.some((cp) => hp.startsWith(cp))) {
+          excludedPrefixes.push(hp);
+        }
+      }
+    }
+
+    if (excludedPrefixes.length > 0) {
+      map[cat] = excludedPrefixes;
+    }
+  }
+  return map;
+})();
 
 
 const SENSITIVE_REGEX = /token|secret|password|hash|key|cookie|authorization|auth/i;

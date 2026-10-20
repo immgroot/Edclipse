@@ -24,10 +24,7 @@ The repository features comprehensive regression and security test suites:
 | [`test_phase3a_mfa_security_suite.ts`](../tests/test_phase3a_mfa_security_suite.ts) | Phase 3A Core MFA | Crypto & Envelope | 35 | **35 / 35 (100%)** | `npx tsx tests/test_phase3a_mfa_security_suite.ts` |
 | [`test_qr_scan_verification.ts`](../tests/test_qr_scan_verification.ts) | QR Code Verification | jsQR Bit-for-Bit Decoder | 8 | **8 / 8 (100%)** | `npx tsx tests/test_qr_scan_verification.ts` |
 | `src-tauri/src/lib.rs` (Native Unit Tests) | Desktop Core | Rust Native | 4 | **4 / 4 (100%)** | `cargo test --manifest-path apps/edclipse-desktop/src-tauri/Cargo.toml` |
-| Desktop Vitest Suite (`src/test/*`) | Desktop Frontend (Auth, Session, HTTP, Importer, Navigation, Loading) | Vitest + RTL | 35 | **35 / 35 (100%)** | `npm test` (in `apps/edclipse-desktop`) |
 | Desktop Frontend Build (`tsc && vite build`)| Desktop UI & Code Splitting | TypeScript & Vite | 1992 modules | **0 Errors, 0 Warnings (100%)**| `npm run build` (in `apps/edclipse-desktop` — 126 kB entry) |
-| [`test_edclipse_7_0_phase_1.ts`](../scripts/test_edclipse_7_0_phase_1.ts) | Phase 1 Security & Concurrency | Integration / Middleware / Crypto | 106 | **Reconciled with v1.2.1 Private LMS** | `pnpm exec tsx scripts/test_edclipse_7_0_phase_1.ts` |
-| [`test_edclipse_7_0_phase_2.ts`](../scripts/test_edclipse_7_0_phase_2.ts) | Phase 2 DB & Performance | PostgreSQL Invariants & Indexes | 127 | **100% Leading-Column B-Tree FK Coverage** | `pnpm exec tsx scripts/test_edclipse_7_0_phase_2.ts` |
 
 ---
 

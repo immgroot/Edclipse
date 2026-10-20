@@ -6,6 +6,7 @@
 
 export * from "./auth";
 export * from "./rbac";
+export * from "./audit";
 export * from "./curriculum";
 export * from "./video";
 export * from "./support";

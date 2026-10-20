@@ -6,7 +6,7 @@
 **Current Date:** October 20, 2026  
 **Documentation Branch:** `docs/master-roadmap-reconciliation-2026-10-20`  
 **Active Feature Branch:** `feat/desktop-admin-phase2-7-audit-explorer` (Commit `3c817d1`)  
-**Baseline Main Branch:** `main` (Commit `1f175b9`)
+**Baseline Main Branch:** `main` (Commit `4ac1db6`)
 
 ---
 
@@ -252,8 +252,6 @@ flowchart TD
   10. Preserved all 4 physical release-readiness gates.
 - **Dependencies & Risks**: Builds upon Phase 2.3 `@edclipse/contracts`, Phase 2.4 read-only foundation, and Phase 2.5 SSE telemetry.
 
----
-
 #### 2.7. Native Security Audit Log Explorer (PR OPEN — Commit `3c817d1`)
 - **Status:** **`PR OPEN`** (Locally verified across 240/240 tests; branch pushed, awaiting founder review on `feat/desktop-admin-phase2-7-audit-explorer`).
 - **Scope & Goals**: Build full native desktop implementations of Security Audit Log Explorer (`AuditLogExplorerView.tsx`), forensic actor filtering, tamper-evident pagination, structured state diffs, and field-level sensitive data redaction.
@@ -273,6 +271,7 @@ flowchart TD
      - Device & staff revocation parity on HTTP 403 responses in `fetchDesktopAuditLogDetail` and `fetchDesktopAuditLogs`.
      - Adversarial out-of-order race condition test in `audit-explorer.test.tsx` flushing asynchronous microtasks inside `act`.
      - Final Student PII Coverage Hardening: compound email/name keys, embedded email free-text regex scanning, serialized JSON type preservation, deleted student parity, non-person entity protection.
+     - 5 Final Security Hardening Fixes: student PII search oracle gate, session refresh & revocation propagation, entity email scrubbing, account-switch filter reset, IP masking documentation parity.
      - Final Minor Remediations: targetId privacy oracle closure, free-text search oracle elimination, extended name-key masking variants, list/detail IP extraction parity, category precedence and prefix overlap exclusion, UTC date boundary invariance, session update/revocation callback stabilization via refs & useCallback, account-switch filter reset.
   9. Full verification: 240/240 integration assertions in `scripts/test_edclipse_phase_2_7_audit_logs.ts` passing across all 9 gates; 17/17 Vitest tests in `audit-explorer.test.tsx` passing; 13/13 Vitest tests in `desktop-audit-service.test.ts` passing; 144/144 full desktop Vitest tests passing across 14 test files; clean TypeScript and production builds; Semgrep 0 findings; 370/370 regression assertions green.
   10. Preserved all 4 physical release-readiness gates.
@@ -413,7 +412,8 @@ flowchart TD
 | **Phase 2.4: Native Payments & Bank Accounts** | Sprint 2 (Historical) | Med–Large | Phase 2.3 | `MERGED` | No | Yes |
 | **Phase 2.5: Real-Time Session Telemetry (SSE)** | Sprint 2 (Historical) | Med | Phase 2.1, 2.3 | `MERGED` | No | Yes |
 | **Phase 2.6: Staff Access Matrix & Devices** | Sprint 2 (Historical) | Med–Large | Phase 2.3, 2.5 | `MERGED` | No | Yes |
-| **Phase 2.7: Security Audit Log Explorer** | Active Sprint | Med–Large | Phase 2.6 | `LOCALLY VERIFIED` / `PR OPEN` | No | Yes |
+| **Phase 2.7: Security Audit Log Explorer** | Active Sprint | Med–Large | Phase 2.6 | `PR OPEN` | No | Yes |
+| **Phase 2.8: Universal Platform UI/UX Redesign** | Next Major Priority | Large | Phase 2.7 | `PLANNED` | No | Yes |
 | **Milestone: Roadmap & Docs Reconciliation** | Current Turn | Med | All Phases | `IN PROGRESS` | No | No |
 | **System 1: Course Access & 1-Credit Engine** | Next Milestone | Med | Open Decisions | `PLANNED` | No | Yes |
 | **System 2: Starter 30-Day Free Tier (Non-Stacking)** | Next Milestone | Med | System 1 | `PLANNED` | No | Yes |

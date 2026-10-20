@@ -1,10 +1,5 @@
 # Authoritative Master Project Status — EDCLIPSE
 
-**Last Updated:** October 20, 2026  
-**Auditor:** Antigravity AI Engineering Pair & Founder  
-**Documentation Branch:** `docs/master-roadmap-reconciliation-2026-10-20`  
-**Active Feature Branch:** `feat/desktop-admin-phase2-7-audit-explorer` (Commit `3c817d1`)  
-**Baseline Git Branch:** `main` (commit `1f175b9`)  
 **Production Commit SHA:** `962cdc7` / `9749deb`  
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 **Desktop Application Version:** `1.2.3` (Tauri v2 + Windows 11 x64)  
@@ -41,7 +36,6 @@ This document establishes the authoritative status for every platform component 
 | **Native Desktop Support Desk (Phase 2.2)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Native console in `SupportDeskView.tsx` & `/api/desktop/admin/support/*`. Merged to `main` via PR #24 (Commit `a169527`). 28/28 tests pass across 7 gates; 73/73 Vitest tests pass across 9 test files; 0 build errors; Semgrep SAST 0 findings; Post-merge CI Run #90 green. |
 | **Real-Time Session Eviction Telemetry (Phase 2.5)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Merged to `main` via PR #26 (Commit `96f2a66`). `/api/desktop/events` (SSE), `desktop-events.ts` event hub, `desktopEvents.ts` client stream reader; monotonic `sessionEpochRef` & cancellation preventing resurrection races; measured latency in-process p50 0.02ms, max 0.08ms (<500ms ceiling); loopback <30ms; DB reconciliation 2.5s fallback; 9/9 gates pass; Vitest 101/101 pass across 11 files; Next.js 37 routes clean; Semgrep 0 findings; CodeRabbit 0 findings; Post-merge CI Run #97 green. |
 | **Native Desktop Staff Access Matrix & Remote Device Manager (Phase 2.6)** | ✅ | ✅ | ✅ | ✅ | ❌ (Client) | Read-only foundation in `AccessMatrixView.tsx` & `/api/desktop/admin/access-matrix/*`. Merged to `main` via PR #27 (Commit `0931b9e`). Post-merge CI Run #101 PASSED. Staff directory, 360 inspector with full RBAC 4.0 capability evaluation, trusted device inventory with privacy masking; CodeRabbit remediations verified across database error propagation, stale profile cancellation, isDenied reset, null error body, nullable lastSeenAt, and role parity; 68/68 integration assertions pass across 9 gates; 13/13 Vitest tests pass in `access-matrix.test.tsx`; full suite 114/114 pass across 12 files; 0 build errors; Semgrep 0 findings; dual-auth mutations proposal drafted. |
-| **Native Desktop Security Audit Log Explorer (Phase 2.7)** | ✅ | ✅ | ✅ | ⏳ (PR Ready) | ❌ (Client) | Read-only forensic console in `AuditLogExplorerView.tsx` & `/api/desktop/admin/audit-logs/*`. Implemented on `feat/desktop-admin-phase2-7-audit-explorer` (`3c817d1`). 240/240 tests pass across 9 gates; 144/144 Vitest tests pass across 14 files; Semgrep 0; CodeRabbit 0; student PII redaction verified; PR ready. |
 | **RBAC 4.0 Governance** | ✅ | ✅ | ✅ | ✅ | ✅ | Capability registry (4,221 lines), break-glass, temporary grants, sensitive approvals. |
 | **Storefront & Dynamic Homepage** | ✅ | ✅ | ✅ | ✅ | ✅ | Dynamic row builder, audience targeting engine, private LMS redirection for guests. |
 | **Bunny Stream Video CDN** | ✅ | ✅ | ✅ | ✅ | ✅ | Library 763761; SHA-256 presigned direct TUS uploads; dynamic anti-piracy watermarks. |
