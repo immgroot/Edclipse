@@ -1,116 +1,91 @@
-# Edclipse Platform Handoff Protocol & Active State
+# EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Document Type:** Portable Context-Resilient Agent Handoff Document  
-**Date:** October 20, 2026  
-**Repository:** `immgroot/Edclipse`  
-**Current Branch:** `feat/desktop-admin-phase2-7-audit-explorer` (rebased/merged with `main` at `4ac1db6`)  
-**Active Feature Branch (Pristine):** `feat/desktop-admin-phase2-7-audit-explorer` (commit `3c817d1`)  
-**Production Commit SHA:** `962cdc7` / `9749deb`  
-**Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04, Docker Compose)  
+**Current Baseline Commit**: `2efafca` (`main`)  
+**Active Working Branch**: `feat/brand-horizon-e-implementation`  
+**Current Milestone**: Phase 2.8 — Universal Platform UI/UX Redesign & Official Horizon E Branding  
+**Status**: **`HORIZON E BRANDING IMPLEMENTED — PR #30 OPENED & VERIFIED (DEC-023)`** (PR #30 open targeting `main`; CI 100% Green; CodeRabbit CLI Review Addressed; Pre-Paint & ThemeProvider Parity Verified; Playwright E2E Green; Placeholder AA Compliant; 100% Green Builds & Security Suite; Windows Native Packaging Gate Recorded as PENDING; Merge Gated Behind Founder Approval under Rule 18)  
+**Last Synchronized**: 2026-10-20  
 
 ---
 
-## 1. Quick-Start Context for New Sessions & Agents
+## 1. Executive Summary & Current Platform State
 
-> [!IMPORTANT]
-> **READ THIS BEFORE TAKING ANY ACTION IN A NEW CHAT:**
-> 1. **Founder Decision Priority**: Later explicit founder decisions supersede earlier assistant proposals. Variable credit prices, 45-day subscription periods, 5-course starting allowances, and ad-earned credits are **EXPLICITLY REJECTED**.
-> 2. **Confirmed Redesign Direction (DEC-013)**:
->    - Complete visual & interaction redesign of website & Windows Desktop Control Center is confirmed as next major priority (`PLANNED` Phase 2.8).
->    - Universal design identity; Light/Dark/System themes; 5 canonical design documents; 100% preservation of existing functionality.
->    - Sequence: Docs PR -> Phase 2.7 merge -> Security Checkpoint -> UI/UX concept review & approval -> Staged batch implementation.
-> 3. **Current Core Rules**:
->    - All memberships are **30 days** (Starter, Core, Plus, Elite).
->    - Course-credit unlocks cost **exactly 1 credit** across all tiers.
->    - Starter gets **1 credit upon email verification**, then **1 credit per rolling 30-day cycle**, strictly non-stacking (max balance 1).
->    - Starter sees display ads plus lecture video ads (**pre-roll + mid-roll at 50%**, skippable after 5s). Core/Plus/Elite are 100% ad-free. **Ads NEVER award credits**.
->    - Credit redemption is **100% manual and explicit**. Never auto-spend credits.
-> 4. **Governance Protocol**: `REVIEW -> FIX -> VERIFY -> SECURITY REVIEW -> DOCUMENT -> COMMIT -> PUSH -> PR -> STOP`. Never merge, deploy, or run database migrations without explicit founder authorization.
-
----
-
-## 2. Active Branch & Milestone States
-
-### 2.1 Feature Milestone: Phase 2.7 (Native Security Audit Log Explorer)
-- **Status**: **`LOCALLY VERIFIED`** / **`PR OPEN`** (Awaiting founder PR review & controlled merge approval).
-- **Branch**: `feat/desktop-admin-phase2-7-audit-explorer` (Commit `3c817d1`).
-- **PR URL**: `https://github.com/immgroot/Edclipse/pull/new/feat/desktop-admin-phase2-7-audit-explorer`
-- **Verification Evidence**:
-  - `scripts/test_edclipse_phase_2_7_audit_logs.ts`: **240/240 assertions passing (100%)** across 9 security gates.
-  - Desktop Vitest Suite: **144/144 unit tests passing (100%)** across 14 test files.
-  - Regression batteries: Phases 2.1–2.6 all **100% green** (370/370 assertions).
-  - Production builds: Next.js (37 routes) clean; Desktop Vite build (1.96s, 126 kB entry chunk) clean; TypeScript `tsc --noEmit` (0 errors).
-  - CodeRabbit CLI & SAST: **0 findings, 0 vulnerabilities** across all 21 modified files.
-- **Remediations Verified in `3c817d1`**:
-  - Database-level severity filtering via `buildSeverityFilterWhere`.
-  - Stale request and loading-state guards in `AuditLogExplorerView.tsx`.
-  - Session preservation across transient errors; 403 device/staff revocation parity.
-  - Student name masking (`maskStudentName`), free-text regex email masking, deleted student parity.
-  - Closed targetId privacy oracle; eliminated free-text metadata search oracle.
-  - Aligned list/detail IP extraction order (2-octet subnet masking: `192.168.***.***` / `2001:0db8:***`).
-  - Unified category precedence (`CATEGORY_PRECEDENCE`) and prefix overlap exclusion.
-  - UTC date boundary invariance (`setUTCHours(23, 59, 59, 999)`).
-
-### 2.2 Documentation Milestone: Master Roadmap Reconciliation
-- **Status**: **`MERGED`** (PR #28 merged to `main` at `4ac1db6`).
-- **Branch**: `docs/master-roadmap-reconciliation-2026-10-20` (Branched cleanly from `main` at `1f175b9`).
-- **Scope**: Documentation-only synchronization. Zero application code or database migrations.
-- **Deliverables**:
-  - Created `brain/00_DEVELOPMENT_MOTION_LOG.md`.
-  - Created `brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`.
-  - Created `brain/EDCLIPSE_DECISION_REGISTER.md`.
-  - Created `brain/EDCLIPSE_PHASE_HANDOFF.md`.
-  - Updated `brain/00_MASTER_RULES.md` with Rule 17.
-  - Synchronized `00_DOCUMENTATION_INDEX.md`, `00_PROJECT_STATUS.md`, `01_UNIFIED_MASTER_ROADMAP.md`, `02_FEATURE_IMPLEMENTATION_INVENTORY.md`, `03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md`, `04_MEMBERSHIP_AND_DURATIONS.md`, `05_COURSE_ACCESS_AND_ENROLLMENTS.md`, `06_PRICING_AND_PAID_ACCESS.md`, `13_TESTING_AND_RELEASE_STATUS.md`, `15_SECURITY_AND_TECHNICAL_DEBT_REGISTER.md`, `README.md`, `CHANGELOG.md`.
+1. **Both PR #28 & PR #29 are MERGED into `main`**:
+   - **PR #28 (`4ac1db6`)**: Master Roadmap Reconciliation & Permanent Documentation Architecture.
+   - **PR #29 (`2efafca`)**: Phase 2.7 Native Security Audit Log Explorer (240/240 assertions green, 144/144 Vitest tests green, PII redaction engine).
+2. **Post-Phase 2.7 Security & Architecture Checkpoint**:
+   - Confirmed 0 vulnerabilities, zero regressions.
+   - Recorded findings SEC-01 through SEC-05 as OPEN maintenance items for future phases.
+   - Confirmed all **4 physical release gates** remain explicitly **OPEN**.
+3. **Founder Directive DEC-023 (Official Brand Identity Approved)**:
+   - The founder officially approved **Concept 2 — Horizon E (Refined)** as Edclipse's permanent brand identity.
+   - Sovereign Amethyst design tokens and 12px button physics remain unchanged.
+   - Master vector SVGs (10 files) implemented in `public/brand/` and `apps/edclipse-desktop/public/brand/`.
+   - Multi-resolution `favicon.ico` and desktop `icon.ico` (16, 32, 48, 128, 256), Apple touch icon, PWA icons, maskable icon, and Open Graph card generated.
+   - Next.js metadata icons, `metadataBase`, and PWA manifest synchronized.
+   - Windows desktop sidebar and About view amber placeholder replaced with official `DesktopSymbol`.
+   - Theme initialization race completely eliminated:
+     * Unified shared resolution policy: canonical helper exports `parseTheme`, `resolveEffectiveTheme`, and `applyThemeToDOM` in `ThemeProvider.tsx`.
+     * Pre-paint inline `<script>` in `layout.tsx` matches the canonical algorithm across all 14 matrix combinations.
+     * Lazy client-side `useState` evaluation guarantees the System-mode media query listener is NOT attached on mount when an explicit `"dark"` or `"light"` preference is stored.
+     * Cross-tab storage synchronization safely handles cleared (`null`) and invalid/corrupted storage events by normalizing to `"system"`.
+     * Light mode input and textarea placeholder text styled with `#64748b` (Slate 500), achieving **4.76:1** contrast on `#ffffff` input canvas and **4.55:1** on surface canvas, satisfying WCAG 2.1 SC 1.4.3 Level AA Text Contrast.
+   - Replaced conflicting static dark root body classes with `bg-[#f9f8f6] text-stone-900 dark:bg-[#09090d] dark:text-zinc-100`, preserving Sovereign Amethyst styling. Added reduced-motion media query overrides in `globals.css`.
+   - Mounted `<ThemeToggle size="sm" />` in Navbar (Desktop & Mobile), AdminNav (Desktop & Mobile), and Footer.
+   - Production Build & Test Battery:
+     * Theme Initialization & Persistence Regression Suite (`tests/test_theme_initialization_and_persistence.ts`): 25/25 assertions passed (100% green).
+     * Real Playwright E2E Chromium Browser Suite (`tests/test_theme_playwright_e2e.ts`): 21/21 assertions passed (100% green) on live running Next.js instance covering fresh visits, disagreement matrix, reload persistence, cross-tab synchronization, and live OS theme changes.
+     * Next.js Production Build (`npm run build`): 39/39 pages prerendered (Exit 0).
+     * Desktop Vite Production Build: Built in 2.12s (Exit 0).
+     * Desktop Vitest Suite: 14/14 test files passed, 144/144 tests passed.
+     * Focused Security Suite: 46/46 security assertions passed.
+     * Web TypeScript (`tsc --noEmit`): 0 errors.
+     * Desktop TypeScript: 0 errors.
+   - Native Windows Installer Gate: Recorded as **PENDING native binary installer packaging** per founder instruction.
+4. **Active Deliverables on Branch `feat/brand-horizon-e-implementation`**:
+   - Brand Specification: `brain/EDCLIPSE_HORIZON_E_BRAND_SPECIFICATION.md`.
+   - Master Specification: `brain/EDCLIPSE_SOVEREIGN_AMETHYST_MASTER_SPECIFICATION.md`.
+   - Decision Log: `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (DEC-013 through DEC-023).
+   - Brand Verification Studio: `prototypes/brand-horizon-e/index.html`.
+   - High-Resolution Verification Screenshots in `prototypes/brand-horizon-e/screenshots/` and `brain/screenshots/`.
 
 ---
 
-## 3. Outstanding Physical Release Gates (Deliberately Gated Behind Founder Sign-Off)
+## 2. DEC-019: Existing Design Baseline & Quality Refinement Scope
 
-The following four real-world release gates remain **unexecuted** and require explicit founder authorization:
+1. **Visual Baseline Preservation**:
+   - **Canvas & Surfaces**: Deep zinc/slate (`#09090b` / `#121216`), elevated cards (`#18181b` / `#27272a`), subtle 1px borders (`#27272a` / `#3f3f46`).
+   - **Primary Accent**: Royal violet/purple (`#8b5cf6` / `#7c3aed`) with high-contrast light mode counterpart.
+   - **Page Structures**: Preserves familiar top navbar, storefront hero, course catalog grid, student sidebar, and administrative layouts.
+
+2. **Core Refinement Deliverables in Proposal (`brain/EDCLIPSE_EXISTING_DESIGN_REFINEMENT_PROPOSAL.md`)**:
+   - **Centralized Button System**: Shared `<Button />` component in `src/components/ui/` unifying variants, sizes, focus rings, loading states, and touch accessibility across web and desktop.
+   - **Typography & Spacing Scale**: Standardized heading hierarchy, body readability, and 4px/8px layout grid.
+   - **Course Cards & Content Discovery**: Crisp 16:9 thumbnails, metadata badges, content limits (4/8 items), and clean "View All" flows.
+   - **Navigation & Forms Polish**: Unified sticky navbar with backdrop blur, centered auth forms, clean MFA inputs with explicit feedback.
+   - **High-Density Admin Consoles**: 36px table row height, quick filters, clear capability overrides, and confirmation dialogs.
+   - **Desktop Control Center Parity**: Native ergonomics, RTX 5080 Whisper queue feedback, and replacing desktop sidebar placeholder with official logo.
+   - **Brand & Logo Modernization**: 3 refined concepts ("Precision Corona", "Eclipse Monolith", "Sovereign Horizon") with Dark/Light previews, favicon, and Windows desktop application icons.
+
+---
+
+## 3. Outstanding Physical Release Gates (Founder Gated)
 
 1. **Gate 1 — Live Bunny Stream Interrupted-Upload Recovery**:
    - *Status*: **`BLOCKED`** / Gated.
-   - *Scope*: Perform live multi-gigabyte video upload against disposable Bunny Stream CDN test library; sever network connection mid-stream; restart client; verify byte-offset resumption via TUS `HEAD` and ticket refresh.
 2. **Gate 2 — Standalone Windows Packaged Application Cold Start**:
    - *Status*: **`BLOCKED`** / Gated.
-   - *Scope*: Compile native installer via `cargo tauri build`; install on clean Windows 11 target without developer tools; verify cold start, embedded sidecar bootstrap, and crash recovery.
 3. **Gate 3 — Live Multi-Account Session Switching & Queue Isolation**:
    - *Status*: **`BLOCKED`** / Gated.
-   - *Scope*: Authenticate as Instructor A, enqueue 5 standby items, sign out, authenticate as Instructor B; verify zero queue crossover; re-authenticate as Instructor A and confirm standby queue recovery.
 4. **Gate 4 — Extended RTX 5080 CUDA Stress & Multi-File Batching**:
    - *Status*: **`BLOCKED`** / Gated.
-   - *Scope*: Execute continuous multi-hour batch transcription on RTX 5080 using the batch queue with diverse audio formats; monitor VRAM fragmentation and thermal stability over 50+ consecutive jobs.
 
 ---
 
-## 4. What NOT To Do (Inviolable Negative Constraints)
+## 4. Inviolable Governance Constraints (Rules 17 & 18)
 
-1. **DO NOT** rewrite application code or run database migrations during documentation tasks.
-2. **DO NOT** merge or rebase the Phase 2.7 feature branch (`feat/desktop-admin-phase2-7-audit-explorer`, commit `3c817d1`) without explicit founder approval.
-3. **DO NOT** deploy to Contabo VPS (`169.58.74.10`) or modify production containers without explicit founder sign-off.
-4. **DO NOT** re-introduce variable course credit pricing (e.g. 2, 3, or 5 credits). Exactly 1 credit per course is confirmed.
-5. **DO NOT** create rewarded ad mechanics that award credits for watching ads.
-6. **DO NOT** re-introduce 45-day membership durations. 30 days is the confirmed standard.
-7. **DO NOT** assume defaults for the 8 open founder decisions recorded in [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md). Keep them recorded as `OPEN`.
-8. **DO NOT** delete historical documentation text. Outdated models must be marked `SUPERSEDED`.
-9. **DO NOT** select final design tokens or implement UI changes before founder review and approval of design concepts. Redesign is strictly `PLANNED`.
-
----
-
-## 5. Next Exact Steps (Upon Founder Approval)
-
-1. **Complete Documentation Review & PR**:
-   - Commit all updated documentation on `docs/master-roadmap-reconciliation-2026-10-20`.
-   - Push to `origin/docs/master-roadmap-reconciliation-2026-10-20`.
-   - Open documentation PR targeting `main` and stop for founder review.
-2. **Phase 2.7 Review & Merge (Separate Action)**:
-   - Founder reviews Phase 2.7 PR (`feat/desktop-admin-phase2-7-audit-explorer`).
-   - Controlled merge into `main` and post-merge CI verification.
-3. **Security & Architecture Checkpoint**:
-   - Short review of architecture, security invariants, and dependency status prior to UI overhaul.
-4. **Phase 2.8: Universal Platform UI/UX Redesign (DEC-013)**:
-   - Audit all existing screens and components into `brain/EDCLIPSE_SCREEN_INVENTORY.md` (planned).
-   - Present visual concepts and themes (Light, Dark, System) for explicit founder selection.
-   - Finalize the five canonical design system documents.
-   - Execute staged batch implementation with visual and functional regression verification.
+1. **DO NOT** merge PR #30 into `main` without explicit founder approval under Rule 18.
+2. **DO NOT** deploy to Contabo VPS (`169.58.74.10`) or publish Windows desktop installers while physical release gates remain unexecuted.
+3. **DO NOT** alter the 1-credit course pricing invariant, 30-day membership durations, or regional pricing matrices (USD/PKR/INR).
+4. **DO NOT** touch database migrations or schema; all schema and migrations remain untouched.
+5. **STOP** and present the PR #30 link, CI results, CodeRabbit review resolution, and diff summary to the founder for authoritative merge authorization under Rule 18.

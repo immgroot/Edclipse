@@ -1,0 +1,70 @@
+
+<svg viewBox="0 0 500 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Dark Mode Primary Horizon Gradient -->
+    <linearGradient id="edclipse-horizon-dark" x1="10%" y1="15%" x2="90%" y2="85%">
+      <stop offset="0%" stop-color="#b785fc"/>
+      <stop offset="25%" stop-color="#9055fa"/>
+      <stop offset="55%" stop-color="#7338f5"/>
+      <stop offset="85%" stop-color="#5522e0"/>
+      <stop offset="100%" stop-color="#3d14b8"/>
+    </linearGradient>
+
+    <!-- Dark Mode Luminous Horizon Ridge Highlight -->
+    <linearGradient id="edclipse-ridge-dark" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#e9d5ff" stop-opacity="0.9"/>
+      <stop offset="30%" stop-color="#ffffff"/>
+      <stop offset="70%" stop-color="#c084fc"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.4"/>
+    </linearGradient>
+
+    <!-- Light Mode Primary Horizon Gradient -->
+    <linearGradient id="edclipse-horizon-light" x1="10%" y1="10%" x2="90%" y2="90%">
+      <stop offset="0%" stop-color="#844bf8"/>
+      <stop offset="35%" stop-color="#6f31f5"/>
+      <stop offset="70%" stop-color="#5b1de8"/>
+      <stop offset="100%" stop-color="#4c14cf"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Group containing the Horizon E symbol paths -->
+  <g id="horizon-e-mark">
+    <!-- Main E Body: Top Bar, Stem, and Bottom Bar with aerodynamic contours -->
+    <!-- Top Bar: Slanted left spine coming down, top edge slanting right to rounded tip -->
+    <path d="M 175 60
+             L 370 60
+             C 395 60, 410 75, 400 95
+             L 385 118
+             C 380 126, 370 132, 355 132
+             L 225 132
+             L 205 180
+             L 175 180
+             Z"
+          fill="url(#edclipse-horizon-dark)" />
+
+    <!-- Horizon Sweep Blade: The defining dynamic arc -->
+    <!-- Starts at left wing beak (~80, 260), sweeps up over spine, reaches out to needle tip (~460, 195) -->
+    <path d="M 75 255
+             C 105 210, 160 170, 240 160
+             C 320 150, 400 170, 465 195
+             C 410 205, 340 215, 275 215
+             C 210 215, 155 235, 120 270
+             C 105 285, 88 280, 75 255
+             Z"
+          fill="url(#edclipse-horizon-dark)" />
+
+    <!-- Bottom Bar & Lower Stem -->
+    <path d="M 185 230
+             L 205 230
+             L 170 310
+             L 345 310
+             C 365 310, 380 325, 372 342
+             L 362 360
+             C 355 372, 340 378, 325 378
+             L 135 378
+             C 115 378, 105 365, 112 348
+             L 185 230
+             Z"
+          fill="url(#edclipse-horizon-dark)" />
+  </g>
+</svg>

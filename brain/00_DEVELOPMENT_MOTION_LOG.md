@@ -212,13 +212,13 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Scope & Objectives**: Native desktop Security Audit Log Explorer (`AuditLogExplorerView.tsx`), forensic actor and target filtering, tamper-evident pagination, structured state diff engine, and rigorous student PII redaction. Database-level severity filtering via `buildSeverityFilterWhere`, stale request guards, session preservation across transient errors, 403 device/staff revocation parity, student name masking (`maskStudentName`), free-text regex email masking, closing targetId privacy oracle, eliminating free-text search oracle, IP extraction order parity, unified category precedence, and UTC date boundary invariance.
 - **Target Surfaces**: `apps/edclipse-desktop/src/views/AuditLogExplorerView.tsx`, `apps/edclipse-desktop/src/services/desktopAudit.ts`, `src/lib/audit/desktop-helpers.ts`, `src/lib/audit/formatter.ts`, `src/app/api/desktop/admin/audit-logs/*`, `@edclipse/contracts/audit`.
 - **Git Branch**: `feat/desktop-admin-phase2-7-audit-explorer`
-- **Commit SHA**: `3c817d1` (`feat(phase-2.7): native security audit log explorer and forensic foundation with coderabbit remediations`).
-- **PR Number**: PR creation URL generated (`https://github.com/immgroot/Edclipse/pull/new/feat/desktop-admin-phase2-7-audit-explorer`).
-- **CI / Build Status**: Ready for PR submission. Zero TypeScript errors, Next.js (37 routes) clean, Desktop Vite build clean (1.96s).
-- **Automated Test Battery**: 240/240 integration assertions passing in `scripts/test_edclipse_phase_2_7_audit_logs.ts` across 9 security gates; 144/144 desktop Vitest tests passing across 14 test files; 370/370 cross-phase regression assertions green; Semgrep SAST 0 findings; CodeRabbit CLI 0 findings across 21 files.
+- **Commit SHA**: 9491db1 (Merged into main at 2efafca).
+- **PR Number**: [PR #29](https://github.com/immgroot/Edclipse/pull/29) (Merged into main at 2efafca).
+- **CI / Build Status**: CI Run #39391638171 100% green on main. Zero TypeScript errors, Next.js (36 routes) clean, Desktop Vite build clean (2.07s).
+- **Automated Test Battery**: 240/240 integration assertions passing in scripts/test_edclipse_phase_2_7_audit_logs.ts across 9 security gates; 144/144 desktop Vitest tests passing across 14 test files; 502/502 combined integration assertions green; Semgrep SAST 0 findings.
 - **Real Hardware / Release Gates**: 4 physical release gates preserved intact.
-- **Blockers / Risks**: Awaiting founder authorization to open, review, and merge PR.
-- **Status**: **`PR OPEN`** (Locally verified across 240/240 tests; branch pushed, awaiting founder PR review & merge)
+- **Blockers / Risks**: None. PR reviewed, approved, and merged by founder.
+- **Status**: **MERGED**
 
 ---
 
@@ -226,14 +226,14 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 ### Phase 2.8: Universal Platform UI/UX Redesign & Design System Architecture
 - **Scope & Objectives**: Complete visual and interaction redesign of BOTH the Edclipse website and the Windows Desktop Control Center. Universal design identity; Light, Dark, and System theme support with robust persistence; comprehensive screen inventory; and five canonical design system documents (`EDCLIPSE_DESIGN_SYSTEM.md`, `EDCLIPSE_THEME_SPECIFICATION.md`, `EDCLIPSE_UI_UX_GUIDELINES.md`, `EDCLIPSE_SCREEN_INVENTORY.md`, `EDCLIPSE_DESIGN_DECISION_LOG.md`). 100% functional and contract preservation.
 - **Target Surfaces**: All public, student, admin, and desktop screens and components.
-- **Git Branch**: To be branched from `main` after Phase 2.7 merge.
-- **Commit SHA**: Pending future milestone.
-- **PR Number**: Pending future milestone.
-- **CI / Build Status**: Planning phase.
-- **Automated Test Battery**: Visual regression, accessibility (WCAG AA), responsive behavior, and existing test suites.
+- **Git Branch**: design/phase-2-8-ui-ux-exploration (branched cleanly from main at 2efafca).
+- **Commit SHA**: Exploration & planning commits.
+- **PR Number**: Pending founder design approval.
+- **CI / Build Status**: 100% clean builds on base branch.
+- **Automated Test Battery**: Visual regression, accessibility (WCAG AA), responsive behavior, and existing test suites (502/502 integration assertions, 144/144 Vitest).
 - **Real Hardware / Release Gates**: Planned verification on desktop display scaling (100%/125%/150%/200%) and responsive mobile/tablet viewports (375px/768px/1024px).
-- **Blockers / Risks**: Gated behind Phase 2.7 merge and security/architecture checkpoint.
-- **Status**: **`PLANNED`**
+- **Blockers / Risks**: Zero blockers for design exploration. Production deployment gated behind physical release gates.
+- **Status**: **IN PROGRESS** (Planning & Visual Exploration Phase)
 
 ---
 
@@ -248,6 +248,145 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Real Hardware / Release Gates**: Pure documentation; zero VPS or runtime mutation.
 - **Blockers / Risks**: 8 founder policy decisions remain `OPEN` pending future implementation authorization.
 - **Status**: **`MERGED`**
+
+---
+
+### Milestone 2026-10-20: Phase 2.8 Complete Visual Reinvention Studio & Multi-Direction Exploration
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
+- **Scope & Objectives**: 
+  1. Recorded permanent founder design reinvention directive (`brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`).
+  2. Officially recorded **`DEC-016`**: Rejection of previous iterative "Obsidian & Amethyst" prototype as too similar to legacy UI.
+  3. Formally authorized and produced **`DEC-017`**: Three genuinely distinct visual paradigms from first principles:
+     - **Direction A: "Cinematic Aurora / Luminary Void"** — Content-first streaming media hierarchy inspired by `reanime.to/home`, edge-to-edge cinematic spotlight hero, horizontal ranked discovery shelves (`#01` to `#05`), hover preview popover cards, electric cyan-cobalt accents (`#00f0ff` / `#6366f1`) and emerald glows.
+     - **Direction B: "Architectural Swiss / Neomorphic Studio"** — Minimalist precision engineering, exposed 12-column grid rule-lines (`#242b35`), international safety orange (`#ff4b26`) & electric chartreuse (`#d4ff00`), split-screen asymmetric hero with live bytecode terminal, CAD tables.
+     - **Direction C: "Editorial Kyoto / Midnight Monolith"** — Prestige humanist academy, midnight obsidian-indigo (`#090a0f`), burnished gold (`#d4af37`), high-contrast transitional serif headlines (*Newsreader*), cloth-bound syllabus tomes, zero reading fatigue.
+  4. Built the Master Visual Reinvention Interactive Prototype (`prototypes/phase-2-8-design-system/index.html`) featuring live on-the-fly switching across all 3 visual directions, full Trimodal Theme support (Light, Dark, System) for EACH direction, WCAG AAA contrast verification, and reduced-motion toggle.
+  5. Captured 24 real high-resolution screenshots across all 3 directions and 8 platform surfaces in both Light and Dark themes.
+  6. Reconciled Post-Phase 2.7 Security Checkpoint findings (SEC-01 through SEC-05) and confirmed all 4 physical release gates remain explicitly OPEN.
+  7. Synchronized permanent documentation under Rule 17 & 18.
+- **Target Surfaces**: All 49 web routes, 21 desktop views, 24 interactive overlays, and 36 design primitives.
+- **Git Branch**: `design/phase-2-8-ui-ux-exploration` (branched cleanly from `main` at `2efafca`).
+- **Commit SHA**: Visual reinvention exploration commits.
+- **PR Number**: Exploration PR prepared on branch.
+- **CI / Build Status**: Pure documentation, prototypes, and design specifications. Zero production application code modified. Base branch 100% clean builds.
+- **Automated Test Battery**: 502/502 combined integration assertions green on baseline; 144/144 desktop Vitest unit tests green; Semgrep SAST clean.
+- **Real Hardware / Release Gates**: The 4 physical release gates (Bunny TUS resumption, clean Windows installer, multi-account isolation, RTX 5080 Whisper stress) remain explicitly OPEN.
+- **Blockers / Risks**: Zero blockers. Mass UI implementation strictly gated behind explicit founder review and selection of one of the 3 directions under Rule 18.
+- **Status**: **`IN PROGRESS`** (Visual Reinvention Studio & 24 Screenshot Artifact Ready; Implementation **`NOT STARTED`**)
+---
+
+### Milestone 2026-10-20: Phase 2.8 Direction D "The Sovereign Studio" Visual Prototype
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
+- **Scope & Objectives**: 
+  1. Pursuant to founder review of UI/UX architectural analysis, authorized exploration of **Direction D — The Sovereign Studio** (`DEC-018`).
+  2. Synthesized Reanime-inspired streaming discovery (cinematic hero billboard, horizontal ranked shelves `#01`–`#05`, hover preview popovers), Architectural Swiss high-density 32px admin tables, and Editorial Kyoto scholarly lecture monographs.
+  3. Built dedicated standalone prototype (`prototypes/sovereign-studio/index.html`) featuring broad educational domains (AI, Systems, UX Design, Cloud, Quant Finance), live 3:4 poster vs 16:9 landscape thumbnail toggle, trimodal themes (Light, Dark, System), and slide-out course detail drawer.
+  4. Captured 18 high-resolution screenshots across all key views in both Dark and Light modes.
+  5. Synchronized permanent documentation under Rule 17 & 18.
+- **Target Surfaces**: Isolated design prototype (`prototypes/sovereign-studio/`). Zero production application code modified.
+- **Git Branch**: `design/phase-2-8-ui-ux-exploration` (branched from `main` at `2efafca`).
+- **Status**: **`IN PROGRESS`** (Sovereign Studio Prototype Ready; Founder Review Pending)
+
+---
+
+### Milestone 2026-10-20: Phase 2.8 Existing Design Preservation & Complete UI/UX Quality Refinement Proposal
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
+- **Scope & Objectives**:
+  1. Recorded authoritative founder directive **`DEC-019`**: Official rejection of all experimental redesigns (Direction A Cinematic Aurora, Direction B Architectural Swiss, Direction C Editorial Kyoto, and Direction D Sovereign Studio).
+  2. Preserved the existing Edclipse visual identity, deep slate/indigo canvas (`#09090b` / `#121216`), purple/violet primary accents (`#8b5cf6` / `#7c3aed`), and familiar page structures.
+  3. Redirected Phase 2.8 toward quality refinement of existing platform: "the same Edclipse, executed much better" — making it significantly cleaner, more modern, polished, consistent, accessible, and professional.
+  4. Inspected environment design tools: verified active Figma integration (read-only inspection active, write operations founder-gated), UI/UX Pro Max, Playwright & Chrome DevTools MCP, axe-accessibility, and lucide-react icon foundation.
+  5. Conducted in-depth existing UI/UX audit across all 49 web routes, 21 desktop views, 24 interactive overlays, and 36 components.
+  6. Produced comprehensive refinement proposal (`brain/EDCLIPSE_EXISTING_DESIGN_REFINEMENT_PROPOSAL.md`) specifying centralized `<Button />` architecture (eliminating fragmentation across pages), standardized typography/spacing scales, 16:9 course cards with content limits, high-density admin tables, and desktop control center brand parity.
+  7. Formulated 3 refined Edclipse logo concepts ("Precision Corona", "Eclipse Monolith", "Sovereign Horizon") preserving celestial eclipse motif with Light/Dark mode previews, web favicon, and native Windows desktop application icon assets (addressing desktop sidebar placeholder disparity).
+  8. Enforced strict execution boundary under Rules 17 and 18: audit, research, visual proposal, and documentation only. Zero production code modified.
+- **Target Surfaces**: Design specifications, component blueprints, and brand asset proposals across Web and Desktop.
+- **Git Branch**: `design/phase-2-8-ui-ux-exploration` (clean working tree).
+- **Status**: **`AUDITED & PROPOSED`** (Awaiting Founder Review & Approval under Rule 18)
+
+---
+
+### Milestone 2026-10-20: Phase 2.8 Visual Previews, Before-and-After Comparisons & Batch 1 Implementation Plan
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
+- **Scope & Objectives**:
+  1. Recorded authoritative founder directive **`DEC-020`** establishing confirmed design preferences: Concept 1 (*Precision Corona*) preferred logo candidate, 12px standard / 8px compact button radii, 8-course shelf limit with "View All", 36–40px admin table rows, and 4-batch implementation staging.
+  2. Built interactive standalone Refinement Preview Studio (`prototypes/phase-2-8-refinement-previews/index.html`).
+  3. Captured 9 real high-resolution screenshots across Dark and Light modes via Playwright MCP covering logo concepts, buttons, course shelf grid, forms/MFA, admin tables, and desktop control center.
+  4. Authored comprehensive visual comparison package (`brain/EDCLIPSE_VISUAL_COMPARISONS_AND_LOGO_PREVIEWS.md`).
+  5. Authored detailed Batch 1 Implementation Plan (`brain/EDCLIPSE_BATCH_1_IMPLEMENTATION_PLAN.md`) specifying `Button.tsx`, `Badge.tsx`, desktop `Sidebar.tsx` brand parity, Vitest test suites, accessibility verification, and rollback runbook.
+  6. Reconfirmed tracking of all 5 post-Phase 2.7 security findings (SEC-01 through SEC-05) and all 4 physical release gates (Bunny upload, Windows installer, multi-account isolation, RTX 5080 stress).
+  7. Enforced strict execution boundary: zero production application code modified.
+- **Target Surfaces**: Design prototypes, screenshots, component blueprints, and governance ledgers.
+- **Git Branch**: `design/phase-2-8-ui-ux-exploration`.
+- **Status**: **`VISUAL PREVIEWS & BATCH 1 PLAN READY`** (Awaiting Founder Batch 1 Sign-Off under Rule 18)
+
+---
+
+### Milestone 2026-10-20: Phase 2.8 Design Consultation & Three Refinement Directions Package
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
+- **Scope & Objectives**:
+  1. Recorded authoritative founder directive **`DEC-021`**: Activated professional UI/UX design consultation mode; paused component coding.
+  2. Diagnosed architectural root causes of harsh existing light mode (mechanical CSS utility overrides, sterile pure white glare, lack of material warmth).
+  3. Formulated 3 distinct refinement directions co-designed across Dark and Light modes: Direction A (Clean Architectural Slate), Direction B (Sovereign Amethyst — Recommended), and Direction C (Electric Eclipse).
+  4. Built interactive 3-direction comparison studio (`prototypes/phase-2-8-directions-comparison/index.html`).
+  5. Captured high-resolution comparison screenshots via Playwright MCP across Dark and Light modes.
+  6. Authored master consultation document (`brain/EDCLIPSE_THREE_REFINEMENT_DIRECTIONS_CONSULTATION.md`).
+  7. Confirmed all 5 security findings (SEC-01 through SEC-05) and all 4 physical release gates remain actively tracked and gated.
+  8. Enforced strict execution boundary: zero production application code modified.
+- **Target Surfaces**: Design prototypes, comparison matrix, and governance ledgers.
+- **Git Branch**: `design/phase-2-8-ui-ux-exploration`.
+- **Status**: **`RESOLVED`** (Direction B Selected as Preferred Foundation)
+
+---
+
+### Milestone 2026-10-20: Phase 2.8 Sovereign Amethyst Final Visual Refinement & Master Design System Baseline
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
+- **Scope & Objectives**:
+  1. Recorded authoritative founder directive **`DEC-022`**: Confirmed Direction B (*Sovereign Amethyst*) as the preferred visual foundation for Edclipse; initiated focused visual refinement pass prior to design lock.
+  2. Created dedicated isolated Figma exploration canvas `https://www.figma.com/design/q9xQdyJWMYwQF3F6tdh9a2` (`q9xQdyJWMYwQF3F6tdh9a2`).
+  3. Diagnosed and resolved the light mode logo visibility issue: anchored the celestial mark on a high-contrast espresso-slate disk (`#1c1917`) with crisp white internal modules and a 5.2px rich royal amethyst corona arc (`#6b21a8`), producing a 14.2:1 contrast ratio against cashmere alabaster (`#f9f8f6`). Evaluated across web, 16×16 favicon, and 48×48 Windows taskbar scales.
+  4. Refined purple theme to deep imperial amethyst (`#6b21a8` light / `#8b5cf6` dark) ensuring 8.5:1 AAA contrast without neon glare.
+  5. Engineered three 12px button treatments (Treatment 1 Clean Solid, Treatment 2 Refined Border, Treatment 3 Dimensional Specular Highlight) across all 6 interactive states with tactile micro-press physics (`active:scale-[0.98]`).
+  6. Refined course cards with 16:9 widescreen geometry, warm cashmere alabaster canvas, pure white card bodies, and 1px stone-200 borders.
+  7. Built interactive Sovereign Amethyst Master Studio (`prototypes/phase-2-8-sovereign-amethyst-master/index.html`) and captured 14 high-resolution screenshots via Playwright MCP across Dark and Light modes.
+  8. Authored master specification (`brain/EDCLIPSE_SOVEREIGN_AMETHYST_MASTER_SPECIFICATION.md`).
+  9. Maintained zero production code modifications; all release gates and security tracking active.
+- **Target Surfaces**: Master design prototype, Playwright screenshots, Figma design canvas, design tokens, and governance documentation.
+- **Git Branch**: `design/phase-2-8-ui-ux-exploration`.
+- **Status**: **`RESOLVED`** (Sovereign Amethyst Baseline Locked)
+
+---
+
+### Milestone 2026-10-20: Phase 2.8 Official Horizon E Brand Identity Implementation
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
+- **Scope & Objectives**:
+  1. Recorded authoritative founder directive **`DEC-023`**: Officially approved **Concept 2 — Horizon E (Refined)** as the permanent Edclipse brand identity based on the ChatGPT reference image.
+  2. Created dedicated implementation branch `feat/brand-horizon-e-implementation`.
+  3. Extracted exact anatomical bezier geometry: angled italic spine, uniform top/bottom arms, and dynamic crescent horizon sweep blade with razor-sharp needle point.
+  4. Generated complete master vector asset suite in `public/brand/` and `apps/edclipse-desktop/public/brand/`: 10 pure-vector SVGs (Dark, Light, Mono Black, Mono White, Horizontal, Stacked, App Icon).
+  5. Generated complete raster and ICO asset suite via Playwright: 16×16, 32×32, 48×48 favicons; multi-res `favicon.ico` (16, 32, 48, 128, 256); 180×180 Apple Touch Icon; 192×192 & 512×512 PWA icons; 512×512 maskable icon; 1200×630 Open Graph card; `site.webmanifest`.
+  6. Replaced Windows desktop Tauri icons in `apps/edclipse-desktop/src-tauri/icons/` (`32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.png`, `icon.ico`).
+  7. Implemented centralized reusable `<EdclipseLogo />` (Web) and `<DesktopLogo />` (Desktop) supporting `symbol`, `horizontal`, `stacked`, `light`, `dark`, and `auto`.
+  8. Resolved desktop sidebar disparity by replacing legacy amber sparkles placeholder with official `DesktopSymbol` in `Sidebar.tsx` and `AboutView.tsx`.
+  9. Resolved theme initialization consistency:
+     - Unified theme resolution policy: exported canonical `parseTheme(val)`, `resolveEffectiveTheme(theme, osIsDark)`, and `applyThemeToDOM(isDark)` helpers.
+     - Synchronized inline pre-paint `<script>` in `src/app/layout.tsx` to match the canonical resolution policy across all 14 input/OS matrix combinations.
+     - Lazy `useState` initialization eliminates intermediate render defaults and isolates the System-mode listener so it cannot attach or override explicit Light/Dark preferences on mount.
+     - Cross-tab storage resiliency cleanly handling cleared (`null` via `removeItem`) and invalid/corrupted storage values by normalizing to `"system"`.
+  10. Corrected accessibility misclassification: placeholder text recognized as text under WCAG 2.1 SC 1.4.3 Level AA (>= 4.5:1). Updated `html.light input::placeholder, html.light textarea::placeholder` in `globals.css` to `#64748b` (Slate 500), achieving 4.76:1 on `#ffffff` and 4.55:1 on `#f8fafc`.
+  11. Verified zero regressions & executed test batteries:
+      - Theme unit test battery (`tests/test_theme_initialization_and_persistence.ts`): 25/25 assertions passing (100% green).
+      - Real Playwright E2E browser suite (`tests/test_theme_playwright_e2e.ts`): 21/21 assertions passing on live Chromium instance.
+      - Next.js production build (`npm run build`): 39/39 pages prerendered (Exit 0).
+      - Desktop Vite build: built in 2.12s (Exit 0).
+      - Desktop Vitest: 144/144 tests passing.
+      - Backend security suite: 46/46 assertions passing.
+      - Web & Desktop TypeScript (`tsc --noEmit`): 0 errors.
+  12. Built interactive verification studio (`prototypes/brand-horizon-e/index.html`) and captured dual-theme proof screenshots.
+  13. Authored master brand specification (`brain/EDCLIPSE_HORIZON_E_BRAND_SPECIFICATION.md`).
+- **Target Surfaces**: Brand SVGs, web icons, desktop Tauri icons, centralized brand components, theme provider, globals.css, layout.tsx, and verification suites.
+- **Git Branch**: `feat/brand-horizon-e-implementation`.
+- **Status**: **`READY FOR PR TARGETING MAIN`** (Rule 18 Hold: Merge and Production Rollout Gated Behind Founder Approval)
 
 ---
 

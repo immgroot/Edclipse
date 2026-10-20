@@ -144,7 +144,7 @@ Every architectural, product, commercial, and security decision governing the Ed
 - **Date**: 2026-10-20
 - **Owner**: Founder
 - **Status**: **`CONFIRMED`**
-- **Implementation State**: **`PLANNED`** (Phase 2.8)
+- **Implementation State**: **IMPLEMENTED & READY FOR PR (DEC-023)** (Active branch `feat/brand-horizon-e-implementation`, PR #30 opened targeting `main`)
 - **Decision**: A complete visual and interaction redesign of BOTH the Edclipse website (storefront, learning space, account, and 20 web admin consoles) and the Windows Desktop Control Center (all 15+ native views) is approved as the next major development priority following the review and merge of Phase 2.7, subject to a short security and architecture checkpoint.
 - **Key Principles & Requirements**:
   1. **Unified Design Identity**: One shared, premium Edclipse design identity across website and desktop, respecting platform ergonomics.
@@ -154,7 +154,47 @@ Every architectural, product, commercial, and security decision governing the Ed
   5. **Founder Design Review Gate**: Multiple visual concepts must be presented for explicit founder review and selection before any code implementation.
   6. **Staged Batch Delivery**: Execution must proceed in controlled, independently tested batches with visual, accessibility, and functional regression verification.
 - **Supersedes**: Fragmented view-by-view cosmetic tweaks and dark-only desktop constraint (`DEC-HIST-014`).
-- **Implementation Impact**: Added to master roadmap as Phase 2.8; establishes Rule 18 in `00_MASTER_RULES.md`; planned documents cataloged in `00_DOCUMENTATION_INDEX.md`. Strictly `PLANNED` in this documentation PR.
+- **Implementation Impact**: Added to master roadmap as Phase 2.8; establishes Rule 18 in `00_MASTER_RULES.md`; planned documents cataloged in `00_DOCUMENTATION_INDEX.md`. Initial planned state now fulfilled and superseded by `DEC-023` implementation.
+
+---
+
+### DEC-014: Preferred Visual Direction for Phase 2.8 (Direction 1 Foundation + Refinements)
+- **Date**: October 20, 2026
+- **Status**: **SUPERSEDED & REJECTED** (Superseded by DEC-016 & DEC-019)
+- **Decision**: Direction 1 (**Obsidian & Amethyst**) is approved as the preferred visual foundation for further exploration across the platform.
+- **Selective Refinements**:
+  1. Borrow **Direction 2 (Nordic Precision)** operational density, clear tabular layouts, and compact information hierarchy for staff/admin consoles and desktop views.
+  2. Borrow **Direction 3 (Editorial Alabaster)** comfortable long-form reading typography, balanced line lengths, and low-distraction learning layouts for course pages, lecture notes, and transcripts.
+  3. Maintain **ONE cohesive Edclipse brand and design token system** across storefront, student learning, web admin, and Windows desktop.
+- **Supersedes**: Unrefined single-direction silos.
+- **Reference**: brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md, EDCLIPSE_PHASE_2_8_VISUAL_DESIGN_EXPLORATION.md.
+
+---
+
+### DEC-015: Mandatory Motion, Microinteractions & Interaction Polish Scope
+- **Date**: October 20, 2026
+- **Status**: **CONFIRMED (FOUNDER DIRECTIVE)** (Approved as design requirement; exact prototypes subject to founder review)
+- **Decision**: Motion is a first-class, mandatory scope within the shared web/desktop design system, not decorative afterthought.
+- **Principles & Standards**:
+  1. **Restrained Timings**: Instant feedback 80–120ms; hover/focus 120–180ms; dropdowns/tooltips 140–200ms; dialogs/drawers 200–300ms.
+  2. **Tactile Controls**: Buttons require polished hover, press, focus-visible, loading, disabled, success, and destructive states.
+  3. **Zero Layout Shifts**: Skeleton loaders and transitions must not induce reflow jumps or scroll glitches.
+  4. **Accessibility First**: Full prefers-reduced-motion support, visible focus rings, full keyboard controllability.
+  5. **No Heavy Bloat**: Use CSS transitions and existing primitives first; no unapproved heavyweight animation libraries.
+- **Reference**: brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md, brain/EDCLIPSE_MOTION_SPECIFICATION.md.
+
+---
+
+### DEC-016 through DEC-023: Phase 2.8 Design Evolution & Official Horizon E Implementation
+- **DEC-016**: Rejection of speculative Obsidian & Amethyst iteration.
+- **DEC-017**: Three experimental redesign directions explored (Cinematic Aurora, Architectural Swiss, Editorial Kyoto).
+- **DEC-018**: Direction D (The Sovereign Studio) prototype exploration.
+- **DEC-019**: Founder Decision: Experimental redesigns rejected; re-anchoring to existing Edclipse visual foundation.
+- **DEC-020**: Founder Guidance: Preliminary design preferences (Precision Corona preferred candidate, 12px/8px radii, 8-course shelves, 36–40px admin tables).
+- **DEC-021**: UI/UX Design Consultation: Direction B (Sovereign Amethyst) selected as foundation; refine logo visibility.
+- **DEC-022**: Sovereign Amethyst Final Visual Refinement: Master design system baseline established.
+- **DEC-023**: Official Horizon E Brand Identity Implementation: Concept 2 — Horizon E (Refined) approved, master vector branding implemented across web and desktop, zero-FOUC trimodal theme pipeline, PR #30 opened targeting main; awaiting founder merge authorization under Rule 18.
+- **Governing Log**: See `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` for complete text and verification logs.
 
 ---
 

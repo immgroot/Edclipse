@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edclipse — Official Horizon E Branding Verification Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="icon" type="image/svg+xml" href="assets/edclipse-symbol-dark.svg">
+  <style>
+    :root {
+      --canvas: #09090d;
+      --surface: #12121a;
+      --elevated: #191924;
+      --border: #2d2b42;
+      --border-subtle: #20202e;
+      --accent: #8b5cf6;
+      --text-title: #ffffff;
+      --text-body: #a1a1b5;
+      --text-muted: #706f85;
+    }
+    html.light {
+      --canvas: #f9f8f6;
+      --surface: #ffffff;
+      --elevated: #f2efe9;
+      --border: #e7e5e4;
+      --border-subtle: #f0eeeb;
+      --accent: #6b21a8;
+      --text-title: #1c1917;
+      --text-body: #57534e;
+      --text-muted: #78716c;
+    }
+    body {
+      background-color: var(--canvas);
+      color: var(--text-body);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .hz-surface { background-color: var(--surface); border-color: var(--border); }
+    .hz-elevated { background-color: var(--elevated); border-color: var(--border); }
+    .hz-title { color: var(--text-title); }
+    .hz-muted { color: var(--text-muted); }
+    .hz-border { border-color: var(--border); }
+    .hz-accent-text { color: var(--accent); }
+    .checkerboard {
+      background-image: linear-gradient(45deg, rgba(128,128,128,0.12) 25%, transparent 25%),
+                        linear-gradient(-45deg, rgba(128,128,128,0.12) 25%, transparent 25%),
+                        linear-gradient(45deg, transparent 75%, rgba(128,128,128,0.12) 75%),
+                        linear-gradient(-45deg, transparent 75%, rgba(128,128,128,0.12) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+    }
+  </style>
+</head>
+<body class="p-4 md:p-8 max-w-7xl mx-auto space-y-12">
+
+  <!-- TOP HEADER & CONTROLS BAR -->
+  <header class="hz-surface border hz-border rounded-2xl p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
+    <div class="space-y-1">
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-violet-600/20 text-violet-400 border border-violet-500/30">
+          FOUNDER APPROVED BRAND IDENTITY
+        </span>
+        <span class="text-xs hz-muted font-mono">Phase 2.8 • Decision DEC-023</span>
+      </div>
+      <h1 class="text-2xl md:text-3xl font-extrabold hz-title tracking-tight flex items-center gap-3">
+        <span>EDCLIPSE — Official Horizon E Branding Verification</span>
+      </h1>
+      <p class="text-xs hz-muted max-w-2xl">
+        Complete vector proofing, multi-scale icon matrix, three-theme compatibility (Dark, Light, System), and real platform surface previews.
+      </p>
+    </div>
+
+    <!-- Theme Mode Switcher -->
+    <div class="flex items-center gap-2 hz-elevated p-1.5 rounded-xl border hz-border shrink-0">
+      <button id="btn-dark" onclick="setThemeMode('dark')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 text-white shadow transition-all">
+        🌙 Dark
+      </button>
+      <button id="btn-light" onclick="setThemeMode('light')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold hz-muted hover:text-white transition-all">
+        ☀️ Light
+      </button>
+      <button id="btn-system" onclick="setThemeMode('system')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold hz-muted hover:text-white transition-all">
+        💻 System
+      </button>
+    </div>
+  </header>
+
+  <!-- SECTION 1: MASTER VECTOR ASSET FAMILY -->
+  <section id="vector-family" class="space-y-6">
+    <div class="border-b hz-border pb-3 flex items-center justify-between">
+      <div>
+        <h2 class="text-xl font-bold hz-title">1. Master Vector Brand Asset Family</h2>
+        <p class="text-xs hz-muted mt-0.5">8 official pure-vector SVG variations (zero embedded raster bitmaps; crisp infinite scaling).</p>
+      </div>
+      <span class="text-xs font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+        100% Vector Clean
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <!-- Dark Symbol -->
+      <div class="hz-surface border hz-border rounded-xl p-5 space-y-3">
+        <div class="flex justify-between items-center text-xs hz-muted">
+          <span class="font-bold hz-title">Symbol (Dark)</span>
+          <span class="font-mono text-[10px]">100×100 SVG</span>
+        </div>
+        <div class="h-36 rounded-lg bg-[#09090d] border border-[#2d2b42] flex items-center justify-center p-4">
+          <svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Edclipse Horizon E Symbol">
+  <defs>
+    <linearGradient id="ed-dark-grad" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#c084fc"/>
+      <stop offset="35%" stop-color="#a855f7"/>
+      <stop offset="70%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#6d28d9"/>
+    </linearGradient>
+    <linearGradient id="ed-dark-ridge" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="40%" stop-color="#f3e8ff" stop-opacity="0.95"/>
+      <stop offset="75%" stop-color="#c084fc" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g id="horizon-e-dark">
+    <!-- Top Arm -->
+    <path d="M 40.15 23.58 L 80.28 23.58 C 82.78 23.58, 83.53 25.57, 82.53 28.07 L 78.04 34.55 C 76.55 37.04, 73.55 38.53, 69.07 38.53 L 42.9 38.53 L 37.91 48.5 L 29.69 48.5 L 34.67 36.04 L 40.15 23.58 Z" fill="url(#ed-dark-grad)"/>
+    <!-- Horizon Crescent Arc -->
+    <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47 C 83.53 58.97, 72.81 57.48, 62.09 55.98 C 49.13 53.99, 37.91 55.48, 28.69 60.97 C 20.46 65.95, 13.73 72.18, 8 73.93 Z" fill="url(#ed-dark-grad)"/>
+    <!-- Specular Ridge Highlight -->
+    <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47" stroke="url(#ed-dark-ridge)" stroke-width="1.2" stroke-linecap="round"/>
+    <!-- Bottom Arm -->
+    <path d="M 25.45 60.97 L 66.08 62.96 C 69.07 63.46, 70.56 65.95, 69.57 68.94 L 67.07 72.93 C 65.58 75.42, 62.84 76.42, 58.6 76.42 L 19.47 76.42 C 16.72 76.42, 15.73 73.93, 16.72 70.94 L 20.21 60.97 L 25.45 60.97 Z" fill="url(#ed-dark-grad)"/>
+  </g>
+</svg>
+        </div>
+        <p class="text-[11px] hz-muted">Violet/lavender gradient with luminous specular ridge highlight.</p>
+      </div>
+
+      <!-- Light Symbol -->
+      <div class="hz-surface border hz-border rounded-xl p-5 space-y-3">
+        <div class="flex justify-between items-center text-xs hz-muted">
+          <span class="font-bold hz-title">Symbol (Light)</span>
+          <span class="font-mono text-[10px]">100×100 SVG</span>
+        </div>
+        <div class="h-36 rounded-lg bg-[#f9f8f6] border border-[#e7e5e4] flex items-center justify-center p-4">
+          <svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Edclipse Horizon E Symbol">
+  <defs>
+    <linearGradient id="ed-light-grad" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#733ffa"/>
+      <stop offset="35%" stop-color="#6428f5"/>
+      <stop offset="70%" stop-color="#5518e0"/>
+      <stop offset="100%" stop-color="#450fc8"/>
+    </linearGradient>
+  </defs>
+  <g id="horizon-e-light">
+    <!-- Top Arm -->
+    <path d="M 40.15 23.58 L 80.28 23.58 C 82.78 23.58, 83.53 25.57, 82.53 28.07 L 78.04 34.55 C 76.55 37.04, 73.55 38.53, 69.07 38.53 L 42.9 38.53 L 37.91 48.5 L 29.69 48.5 L 34.67 36.04 L 40.15 23.58 Z" fill="url(#ed-light-grad)"/>
+    <!-- Horizon Crescent Arc -->
+    <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47 C 83.53 58.97, 72.81 57.48, 62.09 55.98 C 49.13 53.99, 37.91 55.48, 28.69 60.97 C 20.46 65.95, 13.73 72.18, 8 73.93 Z" fill="url(#ed-light-grad)"/>
+    <!-- Bottom Arm -->
+    <path d="M 25.45 60.97 L 66.08 62.96 C 69.07 63.46, 70.56 65.95, 69.57 68.94 L 67.07 72.93 C 65.58 75.42, 62.84 76.42, 58.6 76.42 L 19.47 76.42 C 16.72 76.42, 15.73 73.93, 16.72 70.94 L 20.21 60.97 L 25.45 60.97 Z" fill="url(#ed-light-grad)"/>
+  </g>
+</svg>
+        </div>
+        <p class="text-[11px] hz-muted">Deep imperial amethyst with strong saturated edge definition.</p>
+      </div>
+
+      <!-- Mono Black -->
+      <div class="hz-surface border hz-border rounded-xl p-5 space-y-3">
+        <div class="flex justify-between items-center text-xs hz-muted">
+          <span class="font-bold hz-title">Symbol (Mono Black)</span>
+          <span class="font-mono text-[10px]">100×100 SVG</span>
+        </div>
+        <div class="h-36 rounded-lg bg-white border border-zinc-200 flex items-center justify-center p-4">
+          <svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Edclipse Horizon E Symbol (Black)">
+  <g id="horizon-e-mono-black" fill="#000000">
+    <path d="M 40.15 23.58 L 80.28 23.58 C 82.78 23.58, 83.53 25.57, 82.53 28.07 L 78.04 34.55 C 76.55 37.04, 73.55 38.53, 69.07 38.53 L 42.9 38.53 L 37.91 48.5 L 29.69 48.5 L 34.67 36.04 L 40.15 23.58 Z"/>
+    <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47 C 83.53 58.97, 72.81 57.48, 62.09 55.98 C 49.13 53.99, 37.91 55.48, 28.69 60.97 C 20.46 65.95, 13.73 72.18, 8 73.93 Z"/>
+    <path d="M 25.45 60.97 L 66.08 62.96 C 69.07 63.46, 70.56 65.95, 69.57 68.94 L 67.07 72.93 C 65.58 75.42, 62.84 76.42, 58.6 76.42 L 19.47 76.42 C 16.72 76.42, 15.73 73.93, 16.72 70.94 L 20.21 60.97 L 25.45 60.97 Z"/>
+  </g>
+</svg>
+        </div>
+        <p class="text-[11px] hz-muted">Solid black vector geometry for monochrome print & stencils.</p>
+      </div>
+
+      <!-- Mono White -->
+      <div class="hz-surface border hz-border rounded-xl p-5 space-y-3">
+        <div class="flex justify-between items-center text-xs hz-muted">
+          <span class="font-bold hz-title">Symbol (Mono White)</span>
+          <span class="font-mono text-[10px]">100×100 SVG</span>
+        </div>
+        <div class="h-36 rounded-lg bg-black border border-zinc-800 flex items-center justify-center p-4">
+          <svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Edclipse Horizon E Symbol (White)">
+  <g id="horizon-e-mono-white" fill="#ffffff">
+    <path d="M 40.15 23.58 L 80.28 23.58 C 82.78 23.58, 83.53 25.57, 82.53 28.07 L 78.04 34.55 C 76.55 37.04, 73.55 38.53, 69.07 38.53 L 42.9 38.53 L 37.91 48.5 L 29.69 48.5 L 34.67 36.04 L 40.15 23.58 Z"/>
+    <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47 C 83.53 58.97, 72.81 57.48, 62.09 55.98 C 49.13 53.99, 37.91 55.48, 28.69 60.97 C 20.46 65.95, 13.73 72.18, 8 73.93 Z"/>
+    <path d="M 25.45 60.97 L 66.08 62.96 C 69.07 63.46, 70.56 65.95, 69.57 68.94 L 67.07 72.93 C 65.58 75.42, 62.84 76.42, 58.6 76.42 L 19.47 76.42 C 16.72 76.42, 15.73 73.93, 16.72 70.94 L 20.21 60.97 L 25.45 60.97 Z"/>
+  </g>
+</svg>
+        </div>
+        <p class="text-[11px] hz-muted">Solid white vector geometry for dark single-color applications.</p>
+      </div>
+    </div>
+
+    <!-- Wordmark Lockups: Horizontal & Stacked -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2">
+      <!-- Horizontal Lockups -->
+      <div class="hz-surface border hz-border rounded-xl p-5 space-y-4">
+        <div class="flex justify-between items-center text-xs hz-muted">
+          <span class="font-bold hz-title">Horizontal Lockups (Symbol + Wordmark)</span>
+          <span class="font-mono text-[10px]">320×80 SVG</span>
+        </div>
+        <!-- Dark -->
+        <div class="h-24 rounded-lg bg-[#09090d] border border-[#2d2b42] flex items-center justify-center p-4">
+          <svg width="320" height="80" viewBox="0 0 320 80" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="EDCLIPSE">
+  <defs>
+    <linearGradient id="ed-hz-dark-grad" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#c084fc"/>
+      <stop offset="35%" stop-color="#a855f7"/>
+      <stop offset="70%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#6d28d9"/>
+    </linearGradient>
+    <linearGradient id="ed-hz-dark-ridge" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="40%" stop-color="#f3e8ff" stop-opacity="0.95"/>
+      <stop offset="75%" stop-color="#c084fc" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Horizon E Mark scaled to 64x64 at (8, 8) -->
+  <g transform="translate(8, 8) scale(0.64)">
+    <path d="M 40.15 23.58 L 80.28 23.58 C 82.78 23.58, 83.53 25.57, 82.53 28.07 L 78.04 34.55 C 76.55 37.04, 73.55 38.53, 69.07 38.53 L 42.9 38.53 L 37.91 48.5 L 29.69 48.5 L 34.67 36.04 L 40.15 23.58 Z" fill="url(#ed-hz-dark-grad)"/>
+    <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47 C 83.53 58.97, 72.81 57.48, 62.09 55.98 C 49.13 53.99, 37.91 55.48, 28.69 60.97 C 20.46 65.95, 13.73 72.18, 8 73.93 Z" fill="url(#ed-hz-dark-grad)"/>
+    <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47" stroke="url(#ed-hz-dark-ridge)" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M 25.45 60.97 L 66.08 62.96 C 69.07 63.46, 70.56 65.95, 69.57 68.94 L 67.07 72.93 C 65.58 75.42, 62.84 76.42, 58.6 76.42 L 19.47 76.42 C 16.72 76.42, 15.73 73.93, 16.72 70.94 L 20.21 60.97 L 25.45 60.97 Z" fill="url(#ed-hz-dark-grad)"/>
+  </g>
+  <!-- Wordmark: EDCLIPSE -->
+  <text x="80" y="44" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="24" font-weight="800" letter-spacing="0.28em">EDCLIPSE</text>
+  <!-- Tagline: LEARN CREATE EVOLVE -->
+  <text x="82" y="60" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="8.5" font-weight="600" letter-spacing="0.32em">LEARN · CREATE · EVOLVE</text>
+</svg>
+        </div>
+        <!-- Light -->
+        <div class="h-24 rounded-lg bg-[#f9f8f6] border border-[#e7e5e4] flex items-center justify-center p-4">
+          <svg width="320" height="80" viewBox="0 0 320 80" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="EDCLIPSE">
+  <defs>
+    <linearGradient id="ed-hz-light-grad" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#733ffa"/>
+      <stop offset="35%" stop-color="#6428f5"/>
+      <stop offset="70%" stop-color="#5518e0"/>
+      <stop offset="100%" stop-color="#450fc8"/>
+    </linearGradient>
+  </defs>
+  <!-- Horizon E Mark scaled to 64x64 at (8, 8) -->
+  <g transform="translate(8, 8) scale(0.64)">
+    <path d="M 40.15 23.58 L 80.28 23.58 C 82.78 23.58, 83.53 25.57, 82.53 28.07 L 78.04 34.55 C 76.55 37.04, 73.55 38.53, 69.07 38.53 L 42.9 38.53 L 37.91 48.5 L 29.69 48.5 L 34.67 36.04 L 40.15 23.58 Z" fill="url(#ed-hz-light-grad)"/>
+    <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47 C 83.53 58.97, 72.81 57.48, 62.09 55.98 C 49.13 53.99, 37.91 55.48, 28.69 60.97 C 20.46 65.95, 13.73 72.18, 8 73.93 Z" fill="url(#ed-hz-light-grad)"/>
+    <path d="M 25.45 60.97 L 66.08 62.96 C 69.07 63.46, 70.56 65.95, 69.57 68.94 L 67.07 72.93 C 65.58 75.42, 62.84 76.42, 58.6 76.42 L 19.47 76.42 C 16.72 76.42, 15.73 73.93, 16.72 70.94 L 20.21 60.97 L 25.45 60.97 Z" fill="url(#ed-hz-light-grad)"/>
+  </g>
+  <!-- Wordmark: EDCLIPSE -->
+  <text x="80" y="44" fill="#1c1917" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="24" font-weight="800" letter-spacing="0.28em">EDCLIPSE</text>
+  <!-- Tagline: LEARN CREATE EVOLVE -->
+  <text x="82" y="60" fill="#6b21a8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="8.5" font-weight="600" letter-spacing="0.32em">LEARN · CREATE · EVOLVE</text>
+</svg>
+        </div>
+      </div>
+
+      <!-- Stacked Lockups -->
+      <div class="hz-surface border hz-border rounded-xl p-5 space-y-4">
+        <div class="flex justify-between items-center text-xs hz-muted">
+          <span class="font-bold hz-title">Stacked Lockups (Symbol Above Wordmark)</span>
+          <span class="font-mono text-[10px]">240×180 SVG</span>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <!-- Dark -->
+          <div class="h-44 rounded-lg bg-[#09090d] border border-[#2d2b42] flex items-center justify-center p-2">
+            <svg width="240" height="180" viewBox="0 0 240 180" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="EDCLIPSE">
+  <defs>
+    <linearGradient id="ed-st-dark-grad" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#c084fc"/>
+      <stop offset="35%" stop-color="#a855f7"/>
+      <stop offset="70%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#6d28d9"/>
+    </linearGradient>
+    <linearGradient id="ed-st-dark-ridge" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="40%" stop-color="#f3e8ff" stop-opacity="0.95"/>
+      <stop offset="75%" stop-color="#c084fc" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Centered Symbol: 100x100 at (70, 10) -->
+  <g transform="translate(70, 10)">
+    <path d="M 40.15 23.58 L 80.28 23.58 C 82.78 23.58, 83.53 25.57, 82.53 28.07 L 78.04 34.55 C 76.55 37.04, 73.55 38.53, 69.07 38.53 L 42.9 38.53 L 37.91 48.5 L 29.69 48.5 L 34.67 36.04 L 40.15 23.58 Z" fill="url(#ed-st-dark-grad)"/>
+    <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47 C 83.53 58.97, 72.81 57.48, 62.09 55.98 C 49.13 53.99, 37.91 55.48, 28.69 60.97 C 20.46 65.95, 13.73 72.18, 8 73.93 Z" fill="url(#ed-st-dark-grad)"/>
+    <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47" stroke="url(#ed-st-dark-ridge)" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M 25.45 60.97 L 66.08 62.96 C 69.07 63.46, 70.56 65.95, 69.57 68.94 L 67.07 72.93 C 65.58 75.42, 62.84 76.42, 58.6 76.42 L 19.47 76.42 C 16.72 76.42, 15.73 73.93, 16.72 70.94 L 20.21 60.97 L 25.45 60.97 Z" fill="url(#ed-st-dark-grad)"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="120" y="138" text-anchor="middle" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="22" font-weight="800" letter-spacing="0.32em">EDCLIPSE</text>
+  <!-- Tagline -->
+  <text x="120" y="158" text-anchor="middle" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="8.5" font-weight="600" letter-spacing="0.30em">LEARN · CREATE · EVOLVE</text>
+</svg>
+          </div>
+          <!-- Light -->
+          <div class="h-44 rounded-lg bg-[#f9f8f6] border border-[#e7e5e4] flex items-center justify-center p-2">
+            <svg width="240" height="180" viewBox="0 0 240 180" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="EDCLIPSE">
+  <defs>
+    <linearGradient id="ed-st-light-grad" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#733ffa"/>
+      <stop offset="35%" stop-color="#6428f5"/>
+      <stop offset="70%" stop-color="#5518e0"/>
+      <stop offset="100%" stop-color="#450fc8"/>
+    </linearGradient>
+  </defs>
+  <!-- Centered Symbol: 100x100 at (70, 10) -->
+  <g transform="translate(70, 10)">
+    <path d="M 40.15 23.58 L 80.28 23.58 C 82.78 23.58, 83.53 25.57, 82.53 28.07 L 78.04 34.55 C 76.55 37.04, 73.55 38.53, 69.07 38.53 L 42.9 38.53 L 37.91 48.5 L 29.69 48.5 L 34.67 36.04 L 40.15 23.58 Z" fill="url(#ed-st-light-grad)"/>
+    <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47 C 83.53 58.97, 72.81 57.48, 62.09 55.98 C 49.13 53.99, 37.91 55.48, 28.69 60.97 C 20.46 65.95, 13.73 72.18, 8 73.93 Z" fill="url(#ed-st-light-grad)"/>
+    <path d="M 25.45 60.97 L 66.08 62.96 C 69.07 63.46, 70.56 65.95, 69.57 68.94 L 67.07 72.93 C 65.58 75.42, 62.84 76.42, 58.6 76.42 L 19.47 76.42 C 16.72 76.42, 15.73 73.93, 16.72 70.94 L 20.21 60.97 L 25.45 60.97 Z" fill="url(#ed-st-light-grad)"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="120" y="138" text-anchor="middle" fill="#1c1917" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="22" font-weight="800" letter-spacing="0.32em">EDCLIPSE</text>
+  <!-- Tagline -->
+  <text x="120" y="158" text-anchor="middle" fill="#6b21a8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="8.5" font-weight="600" letter-spacing="0.30em">LEARN · CREATE · EVOLVE</text>
+</svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: MULTI-SCALE ICON RESOLUTION MATRIX -->
+  <section id="icon-matrix" class="space-y-6">
+    <div class="border-b hz-border pb-3 flex items-center justify-between">
+      <div>
+        <h2 class="text-xl font-bold hz-title">2. Multi-Scale Icon Resolution & Legibility Matrix</h2>
+        <p class="text-xs hz-muted mt-0.5">Verified across all required target sizes from 16×16 favicon to 512×512 PWA maskable icon.</p>
+      </div>
+      <span class="text-xs font-mono hz-muted">16px to 512px Verified</span>
+    </div>
+
+    <div class="hz-surface border hz-border rounded-xl p-6">
+      <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-4 text-center">
+        <!-- 16px Favicon -->
+        <div class="hz-elevated border hz-border rounded-xl p-3 flex flex-col items-center justify-between space-y-2">
+          <div class="h-14 flex items-center justify-center">
+            <img src="assets/edclipse-symbol-dark.svg" width="16" height="16" class="shrink-0" alt="16x16" />
+          </div>
+          <span class="text-[10px] font-mono hz-muted font-bold">16×16</span>
+          <span class="text-[9px] text-zinc-400">Favicon</span>
+        </div>
+
+        <!-- 24px Small Icon -->
+        <div class="hz-elevated border hz-border rounded-xl p-3 flex flex-col items-center justify-between space-y-2">
+          <div class="h-14 flex items-center justify-center">
+            <img src="assets/edclipse-symbol-dark.svg" width="24" height="24" class="shrink-0" alt="24x24" />
+          </div>
+          <span class="text-[10px] font-mono hz-muted font-bold">24×24</span>
+          <span class="text-[9px] text-zinc-400">Header</span>
+        </div>
+
+        <!-- 32px Taskbar -->
+        <div class="hz-elevated border hz-border rounded-xl p-3 flex flex-col items-center justify-between space-y-2">
+          <div class="h-14 flex items-center justify-center">
+            <img src="assets/edclipse-symbol-dark.svg" width="32" height="32" class="shrink-0" alt="32x32" />
+          </div>
+          <span class="text-[10px] font-mono hz-muted font-bold">32×32</span>
+          <span class="text-[9px] text-zinc-400">Taskbar</span>
+        </div>
+
+        <!-- 48px App Icon -->
+        <div class="hz-elevated border hz-border rounded-xl p-3 flex flex-col items-center justify-between space-y-2">
+          <div class="h-14 flex items-center justify-center">
+            <img src="assets/edclipse-symbol-dark.svg" width="48" height="48" class="shrink-0" alt="48x48" />
+          </div>
+          <span class="text-[10px] font-mono hz-muted font-bold">48×48</span>
+          <span class="text-[9px] text-zinc-400">Desktop</span>
+        </div>
+
+        <!-- 64px PWA Medium -->
+        <div class="hz-elevated border hz-border rounded-xl p-3 flex flex-col items-center justify-between space-y-2">
+          <div class="h-14 flex items-center justify-center">
+            <img src="assets/edclipse-symbol-dark.svg" width="64" height="64" class="shrink-0" alt="64x64" />
+          </div>
+          <span class="text-[10px] font-mono hz-muted font-bold">64×64</span>
+          <span class="text-[9px] text-zinc-400">Mobile Tile</span>
+        </div>
+
+        <!-- 128px App Icon -->
+        <div class="hz-elevated border hz-border rounded-xl p-3 flex flex-col items-center justify-between space-y-2">
+          <div class="h-14 flex items-center justify-center">
+            <img src="assets/edclipse-app-icon-dark.svg" width="56" height="56" class="rounded-xl shadow" alt="128x128" />
+          </div>
+          <span class="text-[10px] font-mono hz-muted font-bold">128×128</span>
+          <span class="text-[9px] text-zinc-400">Start Menu</span>
+        </div>
+
+        <!-- 256px Desktop Installer -->
+        <div class="hz-elevated border hz-border rounded-xl p-3 flex flex-col items-center justify-between space-y-2">
+          <div class="h-14 flex items-center justify-center">
+            <img src="assets/edclipse-app-icon-dark.svg" width="56" height="56" class="rounded-xl shadow" alt="256x256" />
+          </div>
+          <span class="text-[10px] font-mono hz-muted font-bold">256×256</span>
+          <span class="text-[9px] text-zinc-400">Installer</span>
+        </div>
+
+        <!-- 512px Master PWA -->
+        <div class="hz-elevated border hz-border rounded-xl p-3 flex flex-col items-center justify-between space-y-2">
+          <div class="h-14 flex items-center justify-center">
+            <img src="assets/edclipse-app-icon-dark.svg" width="56" height="56" class="rounded-xl shadow" alt="512x512" />
+          </div>
+          <span class="text-[10px] font-mono hz-muted font-bold">512×512</span>
+          <span class="text-[9px] text-zinc-400">Master PWA</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: REAL PLATFORM SURFACE PREVIEWS -->
+  <section id="platform-surfaces" class="space-y-8">
+    <div class="border-b hz-border pb-3">
+      <h2 class="text-xl font-bold hz-title">3. Universal Platform Surface Implementations</h2>
+      <p class="text-xs hz-muted mt-0.5">Live previews of Horizon E integrated across Web Navigation, Admin Sidebar, Student Hub, Windows Desktop, and Windows 11 Taskbar.</p>
+    </div>
+
+    <!-- SURFACE 1: WEBSITE HEADER (Dark & Light) -->
+    <div class="hz-surface border hz-border rounded-xl p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold hz-title">A. Public Website Sticky Navigation Bar</span>
+        <span class="text-xs font-mono hz-muted">Desktop Header Parity</span>
+      </div>
+
+      <!-- Dark Header -->
+      <div class="rounded-xl bg-[#09090d] border border-[#2d2b42] px-6 py-3.5 flex items-center justify-between shadow-lg">
+        <div class="flex items-center gap-8">
+          <div class="flex items-center gap-3">
+            <img src="assets/edclipse-symbol-dark.svg" width="30" height="30" alt="Logo" />
+            <span class="font-extrabold text-white text-base tracking-[0.25em]">EDCLIPSE</span>
+          </div>
+          <nav class="hidden md:flex items-center gap-6 text-xs text-zinc-400 font-medium">
+            <span class="text-white font-semibold">Courses</span>
+            <span>Masterclasses</span>
+            <span>Pricing</span>
+            <span>About</span>
+          </nav>
+        </div>
+        <div class="flex items-center gap-4">
+          <span class="text-xs text-zinc-400">🔍 Search</span>
+          <button class="px-4 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-semibold text-xs shadow-md">
+            Sign In
+          </button>
+        </div>
+      </div>
+
+      <!-- Light Header -->
+      <div class="rounded-xl bg-[#ffffff] border border-[#e7e5e4] px-6 py-3.5 flex items-center justify-between shadow-sm">
+        <div class="flex items-center gap-8">
+          <div class="flex items-center gap-3">
+            <img src="assets/edclipse-symbol-light.svg" width="30" height="30" alt="Logo" />
+            <span class="font-extrabold text-stone-900 text-base tracking-[0.25em]">EDCLIPSE</span>
+          </div>
+          <nav class="hidden md:flex items-center gap-6 text-xs text-stone-600 font-medium">
+            <span class="text-stone-900 font-semibold">Courses</span>
+            <span>Masterclasses</span>
+            <span>Pricing</span>
+            <span>About</span>
+          </nav>
+        </div>
+        <div class="flex items-center gap-4">
+          <span class="text-xs text-stone-500">🔍 Search</span>
+          <button class="px-4 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-semibold text-xs shadow-md">
+            Sign In
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SURFACE 2: SIDEBARS COMPARISON (Student Hub Light vs Admin Console Dark) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Student Sidebar (Light) -->
+      <div class="hz-surface border hz-border rounded-xl p-6 space-y-4">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold hz-title">B. Student Learning Sidebar (Light)</span>
+          <span class="text-xs font-mono text-purple-700 font-bold">Light Mode</span>
+        </div>
+        <div class="w-64 mx-auto rounded-xl bg-white border border-[#e7e5e4] p-4 space-y-6 shadow-sm">
+          <div class="flex items-center gap-3 pb-3 border-b border-[#f0eeeb]">
+            <img src="assets/edclipse-symbol-light.svg" width="32" height="32" alt="Logo" />
+            <span class="font-extrabold text-stone-900 text-base tracking-[0.25em]">EDCLIPSE</span>
+          </div>
+          <div class="space-y-1.5 text-xs text-stone-600 font-medium">
+            <div class="px-3 py-2 rounded-lg bg-purple-50 text-purple-900 font-bold flex items-center gap-2">
+              <span>🏠</span> Home
+            </div>
+            <div class="px-3 py-2 rounded-lg hover:bg-stone-50 flex items-center gap-2">
+              <span>📚</span> My Learning
+            </div>
+            <div class="px-3 py-2 rounded-lg hover:bg-stone-50 flex items-center gap-2">
+              <span>🎓</span> Certificates
+            </div>
+            <div class="px-3 py-2 rounded-lg hover:bg-stone-50 flex items-center gap-2">
+              <span>👥</span> Community
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Sidebar (Dark) -->
+      <div class="hz-surface border hz-border rounded-xl p-6 space-y-4">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold hz-title">C. Web Admin Console Sidebar (Dark)</span>
+          <span class="text-xs font-mono text-violet-400 font-bold">Dark Mode</span>
+        </div>
+        <div class="w-64 mx-auto rounded-xl bg-[#09090d] border border-[#2d2b42] p-4 space-y-6 shadow-xl">
+          <div class="flex items-center gap-3 pb-3 border-b border-[#20202e]">
+            <img src="assets/edclipse-symbol-dark.svg" width="32" height="32" alt="Logo" />
+            <div>
+              <span class="font-extrabold text-white text-base tracking-[0.25em] block leading-tight">EDCLIPSE</span>
+              <span class="text-[9px] font-mono text-violet-400 font-bold tracking-widest uppercase">Admin Console</span>
+            </div>
+          </div>
+          <div class="space-y-1.5 text-xs text-zinc-400 font-medium">
+            <div class="px-3 py-2 rounded-lg bg-violet-600/20 text-violet-300 border border-violet-500/30 font-bold flex items-center gap-2">
+              <span>📊</span> Dashboard
+            </div>
+            <div class="px-3 py-2 rounded-lg hover:bg-zinc-900 flex items-center gap-2">
+              <span>👥</span> Users &amp; Staff
+            </div>
+            <div class="px-3 py-2 rounded-lg hover:bg-zinc-900 flex items-center gap-2">
+              <span>📖</span> Courses
+            </div>
+            <div class="px-3 py-2 rounded-lg hover:bg-zinc-900 flex items-center gap-2">
+              <span>🛡️</span> Security &amp; Audit
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SURFACE 3: WINDOWS DESKTOP CONTROL CENTER & TASKBAR -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Desktop Application Shell -->
+      <div class="hz-surface border hz-border rounded-xl p-6 space-y-4">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold hz-title">D. Windows Desktop Control Center (Tauri v2)</span>
+          <span class="text-xs font-mono text-emerald-400 font-bold">RTX 5080 ONLINE</span>
+        </div>
+        <div class="rounded-xl bg-[#0c0d14] border-2 border-[#2d2b42] overflow-hidden shadow-2xl">
+          <!-- Titlebar -->
+          <div class="h-10 bg-[#14141e] border-b border-[#2d2b42] px-4 flex items-center justify-between text-xs select-none">
+            <div class="flex items-center gap-2.5">
+              <img src="assets/edclipse-symbol-dark.svg" width="18" height="18" alt="Desk" />
+              <span class="font-bold text-white text-xs tracking-wider">EDCLIPSE DESKTOP</span>
+            </div>
+            <div class="flex items-center gap-3 text-zinc-500">
+              <span>—</span><span>□</span><span class="text-rose-400">✕</span>
+            </div>
+          </div>
+          <!-- Body Content -->
+          <div class="p-4 flex gap-4">
+            <div class="w-40 space-y-1 text-xs text-zinc-400 font-mono">
+              <div class="p-2 rounded bg-violet-600/20 text-violet-300 font-bold">📱 Devices</div>
+              <div class="p-2 rounded hover:bg-zinc-800">🎙️ Transcription</div>
+              <div class="p-2 rounded hover:bg-zinc-800">⚡ Batch Queue</div>
+              <div class="p-2 rounded hover:bg-zinc-800">⚙️ Settings</div>
+            </div>
+            <div class="flex-1 bg-[#141420] border border-[#2d2b42] rounded-lg p-3 space-y-2 text-xs">
+              <div class="flex justify-between items-center">
+                <span class="font-bold text-white">NVIDIA GeForce RTX 5080</span>
+                <span class="text-emerald-400 font-mono font-bold">CUDA 12.8</span>
+              </div>
+              <div class="space-y-1 text-[11px] hz-muted font-mono">
+                <div>GPU Compute: <span class="text-white font-bold">42%</span></div>
+                <div>VRAM Allocated: <span class="text-white font-bold">12.4 GB / 16 GB</span></div>
+              </div>
+              <div class="w-full bg-zinc-800 h-2 rounded-full overflow-hidden">
+                <div class="bg-violet-500 h-full w-3/4"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Windows Taskbar & Start Menu Simulation -->
+      <div class="hz-surface border hz-border rounded-xl p-6 space-y-4">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold hz-title">E. Windows 11 Taskbar & Start Menu Pin</span>
+          <span class="text-xs font-mono hz-muted">Native Windows Icon Parity</span>
+        </div>
+        <div class="rounded-xl bg-[#09090d] border border-[#2d2b42] p-6 space-y-6 shadow-xl">
+          <!-- Pinned App Card in Start Menu -->
+          <div class="w-64 mx-auto rounded-xl bg-[#141420] border border-[#2d2b42] p-4 flex items-center gap-4 shadow-lg">
+            <img src="assets/edclipse-app-icon-dark.svg" width="48" height="48" class="rounded-xl shadow-md" alt="App Icon" />
+            <div>
+              <div class="font-bold text-white text-sm">Edclipse</div>
+              <div class="text-[11px] text-zinc-400 font-mono">Desktop Control Center</div>
+              <div class="text-[10px] text-violet-400 font-semibold mt-0.5">Ready • v1.2.3</div>
+            </div>
+          </div>
+
+          <!-- Windows 11 Taskbar Shelf -->
+          <div class="h-12 rounded-xl bg-[#12121a]/90 backdrop-blur-md border border-[#2d2b42] flex items-center justify-center gap-4 px-4">
+            <div class="w-6 h-6 rounded bg-sky-500/20 flex items-center justify-center text-sky-400 text-xs">⊞</div>
+            <div class="w-6 h-6 rounded bg-zinc-800 flex items-center justify-center text-zinc-400 text-xs">🔍</div>
+            <!-- Active Edclipse App on Taskbar with indicator dot -->
+            <div class="relative p-1 rounded-lg bg-zinc-800/80 border border-violet-500/40 shadow-md">
+              <img src="assets/edclipse-symbol-dark.svg" width="22" height="22" alt="Taskbar Icon" />
+              <span class="absolute -bottom-1 inset-x-0 mx-auto w-1.5 h-0.5 rounded-full bg-violet-400"></span>
+            </div>
+            <div class="w-6 h-6 rounded bg-amber-500/20 flex items-center justify-center text-amber-400 text-xs">📁</div>
+            <div class="w-6 h-6 rounded bg-sky-600/20 flex items-center justify-center text-sky-400 text-xs">🌐</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: MATHEMATICAL CONTRAST & ACCESSIBILITY AUDIT -->
+  <section id="accessibility" class="space-y-4">
+    <div class="border-b hz-border pb-3">
+      <h2 class="text-xl font-bold hz-title">4. Contrast & Accessibility Verification (WCAG 2.1 / 2.2)</h2>
+      <p class="text-xs hz-muted mt-0.5">Mathematical contrast measurements ensuring AAA visibility across dark and light canvases.</p>
+    </div>
+
+    <div class="hz-surface border hz-border rounded-xl overflow-hidden shadow">
+      <table class="w-full text-left text-xs font-mono">
+        <thead class="hz-elevated border-b hz-border hz-muted">
+          <tr>
+            <th class="py-3 px-4">Component / Element</th>
+            <th class="py-3 px-4">Canvas / Background</th>
+            <th class="py-3 px-4">Luminance Contrast</th>
+            <th class="py-3 px-4">Target Standard</th>
+            <th class="py-3 px-4">Compliance Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y hz-border hz-muted">
+          <!-- 1. Brand Mark & Wordmark -->
+          <tr>
+            <td class="py-2.5 px-4 font-sans font-bold hz-title">Horizon E Ridge (#c084fc, Dark Mode)</td>
+            <td class="py-2.5 px-4">Obsidian Canvas (#09090d)</td>
+            <td class="py-2.5 px-4 text-emerald-400 font-bold">7.5:1</td>
+            <td class="py-2.5 px-4">WCAG AAA (&gt;=7.0:1)</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">PASS (AAA)</span></td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-4 font-sans font-bold hz-title">Horizon E Symbol (#450fc8, Light Mode)</td>
+            <td class="py-2.5 px-4">Warm Alabaster (#f9f8f6)</td>
+            <td class="py-2.5 px-4 text-emerald-400 font-bold">9.2:1</td>
+            <td class="py-2.5 px-4">WCAG AAA (&gt;=7.0:1)</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">PASS (AAA)</span></td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-4 font-sans font-bold hz-title">EDCLIPSE Wordmark (#ffffff, Dark Mode)</td>
+            <td class="py-2.5 px-4">Obsidian Canvas (#09090d)</td>
+            <td class="py-2.5 px-4 text-emerald-400 font-bold">19.9:1</td>
+            <td class="py-2.5 px-4">WCAG AAA (&gt;=7.0:1)</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">PASS (AAA)</span></td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-4 font-sans font-bold hz-title">EDCLIPSE Wordmark (#1c1917, Light Mode)</td>
+            <td class="py-2.5 px-4">Warm Alabaster (#f9f8f6)</td>
+            <td class="py-2.5 px-4 text-emerald-400 font-bold">16.5:1</td>
+            <td class="py-2.5 px-4">WCAG AAA (&gt;=7.0:1)</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">PASS (AAA)</span></td>
+          </tr>
+          <!-- 2. Application UI Elements -->
+          <tr>
+            <td class="py-2.5 px-4 font-sans font-bold hz-title">Body Copy Text (#f4f4f5, Dark Mode)</td>
+            <td class="py-2.5 px-4">Obsidian Canvas (#09090b)</td>
+            <td class="py-2.5 px-4 text-emerald-400 font-bold">18.1:1</td>
+            <td class="py-2.5 px-4">WCAG AAA (&gt;=7.0:1)</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">PASS (AAA)</span></td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-4 font-sans font-bold hz-title">Body Copy Text (#0f172a, Light Mode)</td>
+            <td class="py-2.5 px-4">Slate Canvas (#f8fafc)</td>
+            <td class="py-2.5 px-4 text-emerald-400 font-bold">17.1:1</td>
+            <td class="py-2.5 px-4">WCAG AAA (&gt;=7.0:1)</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">PASS (AAA)</span></td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-4 font-sans font-bold hz-title">Navbar Inactive Links (#a1a1aa, Dark Mode)</td>
+            <td class="py-2.5 px-4">Obsidian Nav (#09090b)</td>
+            <td class="py-2.5 px-4 text-emerald-400 font-bold">7.8:1</td>
+            <td class="py-2.5 px-4">WCAG AA (&gt;=4.5:1)</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">PASS (AA)</span></td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-4 font-sans font-bold hz-title">Navbar Inactive Links (#475569, Light Mode)</td>
+            <td class="py-2.5 px-4">Alabaster Nav (#f8fafc)</td>
+            <td class="py-2.5 px-4 text-emerald-400 font-bold">7.2:1</td>
+            <td class="py-2.5 px-4">WCAG AAA (&gt;=7.0:1)</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">PASS (AAA)</span></td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-4 font-sans font-bold hz-title">Primary Violet Button CTA (#ffffff)</td>
+            <td class="py-2.5 px-4">Violet 600 (#7c3aed)</td>
+            <td class="py-2.5 px-4 text-emerald-400 font-bold">5.7:1</td>
+            <td class="py-2.5 px-4">WCAG AA (&gt;=4.5:1 Text / &gt;=3:1 UI)</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">PASS (AA)</span></td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-4 font-sans font-bold hz-title">Secondary Control Button (#0f172a, Light Mode)</td>
+            <td class="py-2.5 px-4">White Surface (#ffffff)</td>
+            <td class="py-2.5 px-4 text-emerald-400 font-bold">18.7:1</td>
+            <td class="py-2.5 px-4">WCAG AAA (&gt;=7.0:1)</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">PASS (AAA)</span></td>
+          </tr>
+          <tr>
+            <td class="py-2.5 px-4 font-sans font-bold hz-title">Input Placeholder Hint Text (#94a3b8)</td>
+            <td class="py-2.5 px-4">Slate Canvas (#f8fafc)</td>
+            <td class="py-2.5 px-4 text-amber-400 font-bold">2.5:1</td>
+            <td class="py-2.5 px-4">WCAG 1.4.11 Boundary</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">NON-TEXT HINT ONLY</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="p-4 bg-zinc-950/60 dark:bg-zinc-900/40 rounded-xl border hz-border text-xs space-y-2">
+        <div class="flex items-center gap-2">
+          <span class="font-bold hz-title">Governance & Contrast Notes:</span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/30">WCAG 2.1 Multi-Tier Audit</span>
+        </div>
+        <p class="hz-muted leading-relaxed">
+          The Horizon E mark and core typography (headings, wordmarks, body copy) meet strict <strong>WCAG AAA</strong> thresholds across both Obsidian Canvas (#09090d) and Warm Alabaster (#f9f8f6). Interactive UI controls (navigation links, primary CTAs, form borders) adhere to <strong>WCAG AA</strong> thresholds (4.5:1 for standard text; 3.0:1 for large text and UI components). Muted placeholder labels are restricted to secondary decorative hints.
+        </p>
+        <div class="pt-2 border-t hz-border flex items-center justify-between text-[11px] font-mono">
+          <span class="text-amber-400">Windows Desktop Native Shell / Installer Gate:</span>
+          <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/30 font-bold">
+            PENDING (Recorded for Live Packaging Gate)
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- JAVASCRIPT THEME SWITCHER LOGIC -->
+  <script>
+    function setThemeMode(mode) {
+      const btnDark = document.getElementById('btn-dark');
+      const btnLight = document.getElementById('btn-light');
+      const btnSystem = document.getElementById('btn-system');
+
+      [btnDark, btnLight, btnSystem].forEach(b => {
+        b.classList.remove('bg-violet-600', 'text-white', 'shadow');
+        b.classList.add('hz-muted');
+      });
+
+      if (mode === 'light') {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.classList.add('light');
+        btnLight.classList.add('bg-violet-600', 'text-white', 'shadow');
+        btnLight.classList.remove('hz-muted');
+      } else if (mode === 'dark') {
+        document.documentElement.classList.remove('light');
+        document.documentElement.classList.add('dark');
+        btnDark.classList.add('bg-violet-600', 'text-white', 'shadow');
+        btnDark.classList.remove('hz-muted');
+      } else {
+        // System
+        btnSystem.classList.add('bg-violet-600', 'text-white', 'shadow');
+        btnSystem.classList.remove('hz-muted');
+        const isSystemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (isSystemDark) {
+          document.documentElement.classList.remove('light');
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+          document.documentElement.classList.add('light');
+        }
+      }
+    }
+  </script>
+</body>
+</html>

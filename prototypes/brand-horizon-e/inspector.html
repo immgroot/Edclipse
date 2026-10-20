@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Horizon E Precision Vector Alignment Lab</title>
+  <style>
+    body { background: #0c0d14; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 24px; margin: 0; }
+    .grid { display: flex; gap: 24px; flex-wrap: wrap; }
+    .panel { background: #141522; border: 1px solid #2d2b42; border-radius: 12px; padding: 16px; }
+    .canvas-container { position: relative; display: inline-block; border-radius: 8px; overflow: hidden; }
+    canvas { display: block; image-rendering: high-quality; }
+    svg { position: absolute; top: 0; left: 0; pointer-events: none; }
+    h2 { font-size: 16px; margin: 0 0 12px 0; color: #c084fc; }
+    .controls { margin-top: 12px; display: flex; gap: 8px; align-items: center; }
+  </style>
+</head>
+<body>
+  <h1>Horizon E Precision Vector Alignment Lab</h1>
+  <p style="color: #94a3b8; font-size: 13px;">Direct overlay of vector SVG against reference image crop</p>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>1. Light Mode Source Crop vs. Vector SVG</h2>
+      <div class="canvas-container" id="container-light">
+        <canvas id="crop-light" width="400" height="300"></canvas>
+        <div id="svg-light" style="position:absolute;top:0;left:0;width:400px;height:300px;"><svg width="400" height="300" viewBox="0 0 400 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Light Mode Gradient -->
+    <linearGradient id="hz-light-grad" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#733ffa"/>
+      <stop offset="40%" stop-color="#6428f5"/>
+      <stop offset="80%" stop-color="#5518e0"/>
+      <stop offset="100%" stop-color="#450fc8"/>
+    </linearGradient>
+
+    <!-- Dark Mode Gradient -->
+    <linearGradient id="hz-dark-grad" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#c084fc"/>
+      <stop offset="30%" stop-color="#a855f7"/>
+      <stop offset="65%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#6d28d9"/>
+    </linearGradient>
+
+    <!-- Dark Mode Specular Ridge Highlight -->
+    <linearGradient id="hz-dark-ridge" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="40%" stop-color="#f3e8ff" stop-opacity="0.95"/>
+      <stop offset="70%" stop-color="#c084fc" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <g id="horizon-e-mark">
+    <!-- 1. Top Arm of E (Uniform ~60px thickness, slanted spine) -->
+    <path d="M 164 10
+             L 325 10
+             C 335 10, 338 18, 334 28
+             L 316 54
+             C 310 64, 298 70, 280 70
+             L 175 70
+             L 155 110
+             L 122 110
+             L 142 60
+             L 164 10
+             Z"
+          fill="url(#hz-light-grad)" />
+
+    <!-- 2. Signature Horizon Crescent Sweep Arc -->
+    <!-- From left beak (35, 212) up to apex over stem, sweeping to razor tip (372, 150) -->
+    <path d="M 35 212
+             C 45 180, 68 140, 95 110
+             C 125 78, 175 82, 235 98
+             C 290 112, 345 134, 372 150
+             C 338 152, 295 146, 252 140
+             C 200 132, 155 138, 118 160
+             C 85 180, 58 205, 35 212
+             Z"
+          fill="url(#hz-light-grad)" />
+
+    <!-- 3. Bottom Arm of E (Starts from spine at y=160 down to y=222) -->
+    <path d="M 105 160
+             L 268 168
+             C 280 170, 286 180, 282 192
+             L 272 208
+             C 266 218, 255 222, 238 222
+             L 81 222
+             C 70 222, 66 212, 70 200
+             L 84 160
+             L 105 160
+             Z"
+          fill="url(#hz-light-grad)" />
+  </g>
+</svg></div>
+      </div>
+      <div class="controls">
+        <label>SVG Opacity: <input type="range" id="op-light" min="0" max="100" value="70" oninput="updateOpacity('svg-light', this.value)"></label>
+        <button onclick="toggleSvg('svg-light')">Toggle Vector</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>2. Dark Mode Source Crop vs. Vector SVG</h2>
+      <div class="canvas-container" id="container-dark">
+        <canvas id="crop-dark" width="400" height="300"></canvas>
+        <div id="svg-dark" style="position:absolute;top:0;left:0;width:400px;height:300px;"><svg width="400" height="300" viewBox="0 0 400 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Dark Mode Gradient -->
+    <linearGradient id="hz-dark-grad-2" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#c084fc"/>
+      <stop offset="30%" stop-color="#a855f7"/>
+      <stop offset="65%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#6d28d9"/>
+    </linearGradient>
+
+    <!-- Dark Mode Specular Ridge Highlight -->
+    <linearGradient id="hz-dark-ridge-2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="40%" stop-color="#f3e8ff" stop-opacity="0.95"/>
+      <stop offset="70%" stop-color="#c084fc" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <g id="horizon-e-mark">
+    <!-- 1. Top Arm of E (Uniform ~60px thickness, slanted spine) -->
+    <path d="M 164 10
+             L 325 10
+             C 335 10, 338 18, 334 28
+             L 316 54
+             C 310 64, 298 70, 280 70
+             L 175 70
+             L 155 110
+             L 122 110
+             L 142 60
+             L 164 10
+             Z"
+          fill="url(#hz-dark-grad-2)" />
+
+    <!-- 2. Signature Horizon Crescent Sweep Arc -->
+    <!-- From left beak (35, 212) up to apex over stem, sweeping to razor tip (372, 150) -->
+    <path d="M 35 212
+             C 45 180, 68 140, 95 110
+             C 125 78, 175 82, 235 98
+             C 290 112, 345 134, 372 150
+             C 338 152, 295 146, 252 140
+             C 200 132, 155 138, 118 160
+             C 85 180, 58 205, 35 212
+             Z"
+          fill="url(#hz-dark-grad-2)" />
+
+    <!-- 3. Bottom Arm of E (Starts from spine at y=160 down to y=222) -->
+    <path d="M 105 160
+             L 268 168
+             C 280 170, 286 180, 282 192
+             L 272 208
+             C 266 218, 255 222, 238 222
+             L 81 222
+             C 70 222, 66 212, 70 200
+             L 84 160
+             L 105 160
+             Z"
+          fill="url(#hz-dark-grad-2)" />
+  </g>
+</svg></div>
+      </div>
+      <div class="controls">
+        <label>SVG Opacity: <input type="range" id="op-dark" min="0" max="100" value="70" oninput="updateOpacity('svg-dark', this.value)"></label>
+        <button onclick="toggleSvg('svg-dark')">Toggle Vector</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top: 24px;">
+    <h2>Extracted Color Palette from Reference</h2>
+    <div id="palette" style="display: flex; gap: 12px; flex-wrap: wrap;"></div>
+  </div>
+
+  <script>
+    function updateOpacity(id, val) {
+      document.getElementById(id).style.opacity = val / 100;
+    }
+    function toggleSvg(id) {
+      const el = document.getElementById(id);
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+
+    const img = new Image();
+    img.src = 'reference.jpg';
+    img.onload = () => {
+      // In reference.jpg (1024x682):
+      // The light mode large logo:
+      // The wordmark EDCLIPSE is around y=210..235
+      // The E symbol is roughly x=635..865, y=65..195 (width ~230, height ~130)
+      const ctxL = document.getElementById('crop-light').getContext('2d');
+      ctxL.drawImage(img, 620, 60, 260, 160, 0, 0, 400, 300);
+
+      // The dark mode large logo:
+      // roughly x=135..365, y=65..195
+      const ctxD = document.getElementById('crop-dark').getContext('2d');
+      ctxD.drawImage(img, 120, 60, 260, 160, 0, 0, 400, 300);
+
+      // Extract colors
+      const colors = [
+        { label: 'Dark Canvas', x: 50, y: 50 },
+        { label: 'Dark Violet Highlight', x: 250, y: 110 },
+        { label: 'Dark Purple Shadow', x: 230, y: 160 },
+        { label: 'Light Alabaster Canvas', x: 700, y: 50 },
+        { label: 'Light Rich Purple Top', x: 740, y: 90 },
+        { label: 'Light Violet Horizon', x: 760, y: 120 },
+        { label: 'Light Deep Purple Base', x: 740, y: 155 }
+      ];
+
+      // Sample colors from img on temp canvas
+      const tempC = document.createElement('canvas');
+      tempC.width = 1024;
+      tempC.height = 682;
+      const tCtx = tempC.getContext('2d');
+      tCtx.drawImage(img, 0, 0);
+
+      const palEl = document.getElementById('palette');
+      colors.forEach(c => {
+        const p = tCtx.getImageData(c.x, c.y, 1, 1).data;
+        const hex = '#' + ((1 << 24) + (p[0] << 16) + (p[1] << 8) + p[2]).toString(16).slice(1);
+        const div = document.createElement('div');
+        div.style.display = 'flex';
+        div.style.alignItems = 'center';
+        div.style.gap = '8px';
+        div.style.background = '#1a1b26';
+        div.style.padding = '6px 12px';
+        div.style.borderRadius = '6px';
+        div.style.border = '1px solid #333';
+        div.innerHTML = `<span style="width:20px;height:20px;border-radius:4px;background:${hex};display:inline-block;border:1px solid #555;"></span>
+                         <span style="font-size:12px;"><strong>${c.label}</strong>: <code>${hex}</code></span>`;
+        palEl.appendChild(div);
+      });
+    };
+  </script>
+</body>
+</html>

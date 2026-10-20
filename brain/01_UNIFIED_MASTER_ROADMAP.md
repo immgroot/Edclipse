@@ -252,8 +252,8 @@ flowchart TD
   10. Preserved all 4 physical release-readiness gates.
 - **Dependencies & Risks**: Builds upon Phase 2.3 `@edclipse/contracts`, Phase 2.4 read-only foundation, and Phase 2.5 SSE telemetry.
 
-#### 2.7. Native Security Audit Log Explorer (PR OPEN — Commit `3c817d1`)
-- **Status:** **`PR OPEN`** (Locally verified across 240/240 tests; branch pushed, awaiting founder review on `feat/desktop-admin-phase2-7-audit-explorer`).
+#### 2.7. Native Security Audit Log Explorer (MERGED -- Commit 2efafca, PR #29)
+- **Status:** **MERGED** (PR #29 merged into main at 2efafca; 240/240 security assertions passed, 144/144 Vitest passed, CI 100% green).
 - **Scope & Goals**: Build full native desktop implementations of Security Audit Log Explorer (`AuditLogExplorerView.tsx`), forensic actor filtering, tamper-evident pagination, structured state diffs, and field-level sensitive data redaction.
 - **Existing Functionality to Preserve**: Web Admin Audit Log console (`/admin/audit-logs`); canonical audit log models (`prisma.auditLog`); RBAC 4.0 capability hierarchy (`security.audit.view`); fail-closed security invariants.
 - **Deliverables & Verification**:
@@ -280,32 +280,30 @@ flowchart TD
 ---
 
 
-#### 2.8. Universal Platform UI/UX Redesign & Canonical Design System Governance (PLANNED — DEC-013)
-- **Status:** **`PLANNED`** (Approved next major priority following Phase 2.7 review/merge and security checkpoint).
-- **Scope & Goals**: Complete visual and interaction redesign of BOTH the Edclipse website (storefront, learning space, account, and 20 web admin consoles) and the Windows Desktop Control Center (all 15+ native views). Establish a single, premium Edclipse design identity with Light, Dark, and System theme support.
-- **Existing Functionality to Preserve**: 100% preservation of every existing feature, RBAC capability, administrative workflow, security invariant, and backend API contract.
-- **Five Canonical Design Documents**:
-  1. `brain/EDCLIPSE_DESIGN_SYSTEM.md` (planned): Foundational design tokens (colors, semantic palettes, typography scale, spacing grids, elevation/shadows, radii, motion).
-  2. `brain/EDCLIPSE_THEME_SPECIFICATION.md` (planned): Light, Dark, and System theme definitions with accessible contrast ratios (WCAG 2.1 AA/AAA) and client preference persistence.
-  3. `brain/EDCLIPSE_UI_UX_GUIDELINES.md` (planned): Reusable component standards, layout grids, responsive breakpoints, error states, and empty states.
-  4. `brain/EDCLIPSE_SCREEN_INVENTORY.md` (planned): Comprehensive audited catalog of every screen, modal, view, and drawer across website and desktop.
-  5. `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (planned): Permanent chronological ledger of visual and interaction design decisions and approved departures.
-- **Execution Sequence & Acceptance Gates**:
-  1. *Screen & Component Audit*: Build `EDCLIPSE_SCREEN_INVENTORY.md` capturing all existing screens, modals, drawers, and reusable elements.
-  2. *Concept Exploration*: Present multiple distinct visual directions and interaction models for explicit founder selection.
-  3. *Founder Approval Gate*: Obtain formal founder approval of the selected visual concept before coding.
-  4. *Documentation Finalization*: Finalize the five canonical design system documents.
-  5. *Token & Component Implementation*: Implement approved design tokens and shared UI components.
-  6. *Batch Redesign*: Redesign screens in controlled, independently tested batches:
-     - Batch 1: Shared shell, typography, themes, navigation, and common components.
-     - Batch 2: Public storefront, discovery catalog, marketing, and legal pages.
-     - Batch 3: Student learning space (player, library, notes, bookmarks, reviews).
-     - Batch 4: Student account, settings, sessions, and MFA.
-     - Batch 5: Desktop Control Center core views (Workspace, Importer, Subtitles, Settings).
-     - Batch 6: Desktop and Web Admin Consoles (Support Desk, Payments, Access Matrix, Audit Explorer).
-  7. *Verification*: Visual polish, WCAG 2.1 AA accessibility audit, responsive checks, and zero functional regression.
-- **Dependencies & Risks**: Requires Phase 2.7 merged into `main` and a short security/architecture checkpoint. Redesign is strictly `PLANNED` in current milestone.
-
+#### 2.8. Universal Platform UI/UX Redesign & Official Horizon E Branding (DEC-013, DEC-016 through DEC-023)
+- **Status:** **READY FOR PR (DEC-023)** (Implemented on branch `feat/brand-horizon-e-implementation`; PR #30 opened targeting `main`; CI 100% green; CodeRabbit review addressed; awaiting founder merge authorization under Rule 18).
+- **Founder Directives & Guidance**:
+  - `brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`: Previous Obsidian & Amethyst iteration REJECTED (DEC-016); Complete Visual Reinvention explored in DEC-017 (Directions A/B/C) and DEC-018 (Direction D Sovereign Studio).
+  - DEC-019: Experimental redesigns rejected; founder affirmed preservation of existing Edclipse visual structure and palette.
+  - DEC-020: Founder guidance on refinement preferences (Precision Corona candidate, 12px/8px radii, 8-course shelves, 36–40px admin tables).
+  - DEC-021: Direction B (Sovereign Amethyst) selected as foundation; focused refinement on logo visibility.
+  - DEC-022: Sovereign Amethyst final refinement & design baseline established; Concept 2 — Horizon E (Refined) approved as brand identity.
+  - DEC-023: Official Horizon E brand identity implementation across web and desktop, zero-FOUC trimodal theme pipeline, WCAG AA contrast compliance, pre-merge test battery verified, PR #30 opened targeting `main`.
+  - Mandatory motion, microinteractions, and tactile interaction polish (`DEC-015`, `brain/EDCLIPSE_MOTION_SPECIFICATION.md`).
+  - Trimodal theme support (Light, Dark, System) with zero-FOUC startup and live Windows OS synchronization.
+  - Security carry-forward (SEC-01 through SEC-05) and 4 physical release gates remain OPEN.
+- **Canonical Design Documentation Suite (Drafts Awaiting Founder Approval)**:
+  1. [`brain/EDCLIPSE_DESIGN_SYSTEM.md`](EDCLIPSE_DESIGN_SYSTEM.md) (draft): Foundational design tokens, color scales, typography scales, spacing grids, elevation/shadows, radii, and component state matrix.
+  2. [`brain/EDCLIPSE_THEME_SPECIFICATION.md`](EDCLIPSE_THEME_SPECIFICATION.md) (draft): Trimodal theme definitions, contrast verification (WCAG AA/AAA), zero-FOUC pipeline, and Tauri OS integration.
+  3. [`brain/EDCLIPSE_UI_UX_GUIDELINES.md`](EDCLIPSE_UI_UX_GUIDELINES.md) (draft): Reusable component standards, responsive breakpoints (375px/768px/1024px/1440px), empty/loading/error states.
+  4. [`brain/EDCLIPSE_MOTION_SPECIFICATION.md`](EDCLIPSE_MOTION_SPECIFICATION.md) (draft): Restrained motion tokens (80–300ms), easing curves, state diagrams, and reduced-motion compliance.
+  5. [`brain/EDCLIPSE_SCREEN_INVENTORY.md`](EDCLIPSE_SCREEN_INVENTORY.md) (audited): Exhaustive catalog of 49 web routes, 21 desktop views, 24 overlays, and 36 primitives.
+  6. [`brain/EDCLIPSE_DESIGN_DECISION_LOG.md`](EDCLIPSE_DESIGN_DECISION_LOG.md): Chronological ledger of design decisions (DEC-013 through DEC-023).
+- **Key Invariants**:
+  1. 100% preservation of backend contracts, RBAC permissions, and existing workflows.
+  2. Production implementation strictly constrained to approved DEC-023 branding, zero-FOUC theme initialization, and WCAG AA contrast scope; zero backend/database mutations.
+  3. Staged batch execution with independent testing.
+- **Dependencies & Risks**: Builds upon Phase 2.7 merge (`2efafca`) and security checkpoint.
 ---
 
 ### Phase 3: Media Scaling, Subtitle Studio & Authoring Hardening
@@ -412,8 +410,8 @@ flowchart TD
 | **Phase 2.4: Native Payments & Bank Accounts** | Sprint 2 (Historical) | Med–Large | Phase 2.3 | `MERGED` | No | Yes |
 | **Phase 2.5: Real-Time Session Telemetry (SSE)** | Sprint 2 (Historical) | Med | Phase 2.1, 2.3 | `MERGED` | No | Yes |
 | **Phase 2.6: Staff Access Matrix & Devices** | Sprint 2 (Historical) | Med–Large | Phase 2.3, 2.5 | `MERGED` | No | Yes |
-| **Phase 2.7: Security Audit Log Explorer** | Active Sprint | Med–Large | Phase 2.6 | `PR OPEN` | No | Yes |
-| **Phase 2.8: Universal Platform UI/UX Redesign** | Next Major Priority | Large | Phase 2.7 | `PLANNED` | No | Yes |
+| **Phase 2.7: Security Audit Log Explorer** | Active Sprint | Med–Large | Phase 2.6 | `MERGED` | No | Yes |
+| **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Next Major Priority | Large | Phase 2.7 | `READY FOR PR (DEC-023)` | No | Yes |
 | **Milestone: Roadmap & Docs Reconciliation** | Current Turn | Med | All Phases | `IN PROGRESS` | No | No |
 | **System 1: Course Access & 1-Credit Engine** | Next Milestone | Med | Open Decisions | `PLANNED` | No | Yes |
 | **System 2: Starter 30-Day Free Tier (Non-Stacking)** | Next Milestone | Med | System 1 | `PLANNED` | No | Yes |

@@ -1,0 +1,214 @@
+# Edclipse Design Decision Log
+
+**Document Type:** Permanent Chronological Ledger of Design & Interaction Decisions  
+**Status:** `DRAFT — AWAITING FOUNDER APPROVAL (EXPLORATION PHASE)`  
+**Phase:** 2.8 — Universal Platform UI/UX Redesign & Design System Architecture  
+**Date:** October 20, 2026  
+**Governing Rules:** Rule 17 (Documentation Synchronization) & Rule 18 (UI/UX Design System Governance)  
+
+---
+
+> [!IMPORTANT]
+> **GOVERNANCE INVARIANT UNDER RULE 18:**
+> Under Invariant Rule 18, all visual tokens, interaction patterns, component guidelines, and theme rules are strictly governed. No engineering pair or autonomous workflow may introduce unapproved colors, custom fonts, unauthorized animation libraries, or divergent component styles without an explicit entry in this permanent ledger signed off by the founder.
+
+---
+
+## 1. Confirmed Design Decisions Ledger
+
+### `DEC-013`: Universal Platform UI/UX Redesign & Design System Architecture
+- **Date:** October 20, 2026
+- **Status:** **`CONFIRMED (FOUNDER DECISION)`**
+- **Decision:** A complete, unified visual and interaction redesign of BOTH the Edclipse website and the Windows Desktop Control Center is approved as the next major development priority following Phase 2.7 merge.
+- **Key Invariants:**
+  1. One cohesive brand identity across all web and desktop surfaces.
+  2. Full Light Mode, Dark Mode, and System theme support with robust preference persistence.
+  3. 100% preservation of all existing features, RBAC capabilities, administrative workflows, security invariants, and backend contracts.
+  4. Five canonical design documents (`EDCLIPSE_DESIGN_SYSTEM.md`, `EDCLIPSE_THEME_SPECIFICATION.md`, `EDCLIPSE_UI_UX_GUIDELINES.md`, `EDCLIPSE_SCREEN_INVENTORY.md`, `EDCLIPSE_DESIGN_DECISION_LOG.md`).
+- **Supersedes:** Fragmented, ad-hoc view styling and desktop dark-only constraint (`DEC-HIST-014`).
+
+---
+
+### `DEC-014`: Iterative Visual Exploration (Obsidian & Amethyst) — [SUPERSEDED]
+- **Date:** October 20, 2026
+- **Status:** **`SUPERSEDED & REJECTED (FOUNDER DECISION)`** (Superseded by `DEC-016` & `DEC-017`)
+- **Historical Context:** Initial exploration proposed an iterative evolution of the legacy dark theme.
+- **Outcome:** Explicitly rejected by the founder as being too similar to the old interface rather than a genuine visual reinvention.
+- **Refinements & Integrations:**
+  1. Borrow **Direction 2 (Nordic Precision)** operational density, clear tabular layouts, and compact information hierarchy for staff/admin consoles and desktop views.
+  2. Borrow **Direction 3 (Editorial Alabaster)** comfortable long-form reading typography, balanced line lengths, and low-distraction learning layouts for course pages, lecture notes, and transcripts.
+  3. Maintain **ONE cohesive Edclipse brand and design token system** across storefront, student learning, web admin, and Windows desktop.
+- **Provisional Palette:**
+  - Dark Mode: Canvas `#09090b`, Card `#18181b`, Accent `#8b5cf6` (Royal Amethyst).
+  - Light Mode: Canvas `#fafafa`, Surface `#ffffff`, Accent `#7c3aed` (Vivid Violet).
+
+---
+
+### `DEC-015`: Mandatory Motion, Microinteractions & Interaction Polish Scope
+- **Date:** October 20, 2026
+- **Status:** **`CONFIRMED (FOUNDER DIRECTIVE)`** (Approved design scope; prototypes subject to founder review)
+- **Decision:** Motion is confirmed as a first-class, mandatory scope within the shared web/desktop design system, not decorative work added later.
+- **Mandated Standards:**
+  1. Restrained durations: 80–120ms instant, 120–180ms hover/focus, 140–200ms dropdowns/popovers, 200–300ms modals/drawers.
+  2. Tactile button physics (`transform: translateY(1px)` on `:active`, 2px offset focus ring on `:focus-visible`).
+  3. Zero layout shifts, no animated distractions during video study.
+  4. Full `prefers-reduced-motion` compliance.
+  5. Use CSS transitions and transforms first; no unapproved heavyweight animation libraries.
+
+---
+
+### `DEC-016`: Official Rejection of Iterative Visual Foundation
+- **Date:** October 20, 2026
+- **Status:** **`CONFIRMED (FOUNDER DIRECTIVE)`**
+- **Decision:** The initial Phase 2.8 Obsidian & Amethyst prototype is **NOT APPROVED** as Edclipse's visual identity.
+- **Founder Rationale:** The design direction was an iterative tweak resembling the legacy interface rather than a complete visual reinvention. The platform requires a commercial-grade, modern, immersive identity inspired by premier content-first platforms (such as the friction-free discovery and media presentation of `reanime.to/home`) reinterpreted for sovereign engineering.
+- **Preserved Assets:** Under Rule 18, technical tokens, zero-FOUC bootstrap logic, WCAG 2.2 AA contrast formulas, and keyboard accessibility research are preserved; the visual styling is discarded.
+
+---
+
+### `DEC-017`: Complete Visual Reinvention Mandate — Three Distinct Directions
+- **Date:** October 20, 2026
+- **Status:** **`CONFIRMED (FOUNDER DIRECTIVE)`** (Exploration baseline; founder selection pending)
+- **Decision:** Engineering will produce **three genuinely different visual directions** developed from first principles:
+  1. **Direction A — "Cinematic Aurora / Luminary Void" (Content-First Immersive Streaming):**
+     - Deep pitch-black canvas (`#050508`), neon cyan-cobalt (`#00f0ff` / `#3b82f6`) and prismatic emerald accents (`#10b981`).
+     - Cinematic spotlight hero banner, horizontal scrolling discovery shelves with ranked masteries (`#01`, `#02`, `#03`), poster-card aspect ratios with hover expansion popovers, floating glassmorphic navigation rails.
+     - Light Mode: Solar Aurora (`#f8fafc` canvas, pure white floating cards, electric indigo-cyan strokes).
+  2. **Direction B — "Architectural Swiss / Neomorphic Studio" (Minimalist Precision Engineering):**
+     - Cold industrial graphite (`#0b0d10`), razor-sharp technical grid layouts, safety orange/vermillion (`#ff4b26`) and electric chartreuse (`#d4ff00`) engineering accents, 1px technical rule-lines (`#242b35`), monospace technical chips.
+     - Split-screen asymmetric hero with live terminal code feeds, maximum data throughput for staff/admin and desktop workstations.
+     - Light Mode: Bauhaus Drafting Table (`#f4f4f0` warm stone, jet-black rule-lines `#18181b`, international orange accents).
+  3. **Direction C — "Editorial Kyoto / Midnight Monolith" (Prestige Humanist Academy):**
+     - Midnight obsidian-indigo (`#090a0f`), burnished gold and antique bronze accents (`#d4af37`), high-contrast transitional serif headlines (*Playfair* / *Cormorant* / *Newsreader*), expansive whitespace, horizontal cloth-bound book-spine syllabus discovery.
+     - Calm, zero-fatigue multi-hour reading environment for lecture notes and transcripts.
+     - Light Mode: Japanese Washi Parchment (`#faf8f5` canvas, deep sumi ink `#161412`, burnished gold completion seals).
+- **Cross-Surface Harmony:**
+  - Student Platform: Immersive, content-first, welcoming, and visually rich.
+  - Web Admin: Professional, structured, efficient, with high data density.
+  - Desktop Control Center: Native-feeling, precise, productivity-focused (RTX 5080 CUDA, audio waveforms, audit ledger).
+- **Reference:** `brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`.
+
+---
+
+### `DEC-018`: Direction D — "The Sovereign Studio" Adaptive Synthesis Exploration
+- **Date:** October 20, 2026
+- **Status:** **`SUPERSEDED & REJECTED FOR PRODUCTION (FOUNDER DECISION)`** (Superseded by `DEC-019`)
+- **Decision:** Authorized the visual prototype exploration of **Direction D — The Sovereign Studio**, an adaptive synthesis combining:
+  1. **From Direction A (Cinematic Aurora & Reanime UX)**: Immersive, content-first storefront browsing, cinematic featured-course billboard hero, horizontal scrolling shelves with ranked numerals (`#01`–`#05`), and zero-click hover preview popovers.
+  2. **From Direction B (Architectural Swiss)**: Compact 32px high-density tables, sticky headers, monospaced metadata, and quick-action drawers for Web Admin and Desktop Workstation surfaces.
+  3. **From Direction C (Editorial Kyoto)**: Transitional serif typography (*Newsreader*), generous reading margins, and zero-fatigue lecture monographs for multi-hour deep study.
+- **Broad Domain Scope:** Expanded beyond low-level security to serve a premier general educational academy across AI & Machine Learning, Systems, Product Design & UX, Cloud DevOps, and Quantitative Finance.
+- **Thumbnail Architecture Evaluation:** Implemented interactive support for both 3:4 portrait posters (recommended for discovery shelves) and 16:9 landscape thumbnails (recommended for catalog search and library progress).
+- **Deliverables:** Standalone interactive prototype (`prototypes/sovereign-studio/index.html`) and 18 high-resolution screenshots.
+- **Governance:** Zero production code modified; pending explicit founder review.
+
+---
+
+### `DEC-019`: Return to Existing Edclipse Visual Baseline & Complete UI/UX Quality Refinement
+- **Date:** October 20, 2026
+- **Status:** **`CONFIRMED (FOUNDER DIRECTIVE)`**
+- **Decision:** Following founder review of the four experimental design directions (Direction A Cinematic Aurora, Direction B Architectural Swiss, Direction C Editorial Kyoto, and Direction D Sovereign Studio), the founder has decided **NOT to proceed with any of these experimental redesign directions**. The platform is returning to and preserving the existing Edclipse visual identity, color palette, page structures, and navigation patterns.
+- **Strategic Mission:** "The same Edclipse, executed much better" — complete UI/UX refinement to make the existing interface significantly cleaner, more modern, polished, consistent, accessible, and professional.
+- **Non-Negotiable Invariants:**
+  1. **Preserve Existing Visual Identity:** Maintain current zinc/slate canvas (`#09090b` / `#121216`) and violet/purple accent palette (`#8b5cf6` / `#7c3aed`). Do not introduce divergent third-party themes.
+  2. **Preserve Existing Page Structures:** Maintain recognizable page layouts and navigation patterns across storefront, course catalog, student hub, and admin consoles. Do not replace storefront with streaming-style shelves.
+  3. **Preserve 100% Functionality & Security Invariants:** All backend contracts, RBAC 4.0 enforcement, 1-credit course redemptions, 30-day membership periods, regional pricing (USD/PKR/INR), wallet balances, Bunny video DRM, and the 4 physical release gates remain unmutated.
+  4. **Component System Modernization:** Centralize button styles into a shared `<Button />` primitive in `src/components/ui/` to eliminate fragmentation across pages.
+  5. **Logo & Brand Modernization:** Refine the existing celestial eclipse mark into 2–3 perfected geometric concepts with Dark/Light mode support and native Windows desktop asset parity (resolving the desktop sidebar placeholder disparity).
+  6. **Strict Execution Boundary:** Audit, research, visual proposal, and documentation only. Absolutely zero production code modification (`src/`, `apps/`, `prisma/`) until explicit founder approval.
+- **Supersedes:** Direction D production rollout exploration (`DEC-018`); prototypes remain safely archived in `prototypes/` for historical reference under Rule 18.
+- **Governing Proposal:** `brain/EDCLIPSE_EXISTING_DESIGN_REFINEMENT_PROPOSAL.md`.
+
+---
+
+### `DEC-020`: Founder Guidance & Preliminary Design Preferences for Phase 2.8 Refinement
+- **Date:** October 20, 2026
+- **Status:** **`CONFIRMED (FOUNDER GUIDANCE)`**
+- **Decision:** Following founder review of the Phase 2.8 UI/UX refinement audit, the founder confirmed the overall direction of preserving the existing Edclipse visual identity and established key preliminary design preferences:
+  1. **Logo Modernization:** Concept 1 (*Precision Corona*) is the preferred candidate. Actual visual previews delivered across web headers, favicons, taskbar, and desktop branding in Dark and Light modes. Production asset generation gated behind final approval.
+  2. **Button Corner Radii:** Confirmed **12px (`rounded-xl`)** for standard buttons and **8px (`rounded-lg`)** for compact controls. Mandatory tactile active scale (`active:scale-[0.98]`), explicit `:focus-visible` rings, and animated `Loader2` submission states.
+  3. **Homepage Shelf Limits:** Confirmed **maximum of 8 courses per section** on desktop arranged in a responsive 4×2 grid with a prominent "View All" link, eliminating endless vertical course lists.
+  4. **Admin Data Tables:** Confirmed **compact 36–40px rows** where practical, preserving scanning speed, monospace identifiers, and WCAG accessibility.
+  5. **Implementation Staging:** Confirmed the 4-batch execution strategy. Batch 1 implementation plan delivered; production code modification strictly gated behind founder sign-off under Rule 18.
+- **Governing Documents:** `brain/EDCLIPSE_VISUAL_COMPARISONS_AND_LOGO_PREVIEWS.md` and `brain/EDCLIPSE_BATCH_1_IMPLEMENTATION_PLAN.md`.
+
+---
+
+### `DEC-021`: UI/UX Design Consultation & Three Refinement Directions Framework
+- **Date:** October 20, 2026
+- **Status:** **`RESOLVED (DIRECTION B SELECTED AS PREFERRED FOUNDATION)`**
+- **Decision:** In response to founder guidance, engineering executed a comprehensive UI/UX design consultation comparing three co-designed directions:
+  1. Direction A (Clean Architectural Slate)
+  2. Direction B (Sovereign Amethyst)
+  3. Direction C (Electric Eclipse)
+- **Outcome:** The founder selected **Direction B — Sovereign Amethyst** as the preferred visual foundation for Edclipse due to its warmer light theme, cleaner cards, professional appearance, and overall balance. A final visual refinement pass was requested before locking the design system.
+- **Governing Document:** `brain/EDCLIPSE_THREE_REFINEMENT_DIRECTIONS_CONSULTATION.md`.
+
+---
+
+### `DEC-022`: Sovereign Amethyst Final Visual Refinement & Master Design System Baseline
+- **Date:** October 20, 2026
+- **Status:** **`RESOLVED (FOUNDER BASELINE APPROVED)`**
+- **Decision:** In accordance with founder guidance on Direction B, engineering completed the focused visual refinement pass, delivered 14 high-resolution Playwright dual-theme previews, and established the Sovereign Amethyst token standard.
+- **Outcome:** Sovereign Amethyst design tokens confirmed as platform foundation. The founder directed selection of a definitive new brand identity mark (Horizon E) under `DEC-023`.
+- **Governing Document:** `brain/EDCLIPSE_SOVEREIGN_AMETHYST_MASTER_SPECIFICATION.md`.
+
+---
+
+### `DEC-023`: Official Horizon E Brand Identity Implementation
+- **Date:** October 20, 2026
+- **Status:** **`APPROVED BY FOUNDER (OFFICIAL BRAND IDENTITY) — PRE-MERGE VERIFICATION COMPLETE (READY FOR PR TARGETING MAIN; RULE 18 HOLD)`**
+- **Decision:** The founder officially reviewed and approved **Concept 2 — Horizon E (Refined)** as the permanent Edclipse brand identity across web and desktop platforms.
+- **Key Tenets & Execution:**
+  1. **Supersession with Historical Continuity:** Horizon E officially supersedes all previous logo candidates (*Precision Corona*, *Sovereign Eclipse*, *Eclipse Monolith*). Previous iterations are preserved in historical logs.
+  2. **Sovereign Amethyst UI/UX Invariance:** The Sovereign Amethyst UI/UX color system, 12px button treatments, and cashmere alabaster surfaces remain completely intact. Only brand identity assets are updated.
+  3. **Three-Theme Compatibility & Anti-FOUC Architecture:**
+     - **Light Mode (`#f9f8f6`):** Rich purple E symbol (`#733ffa` &rarr; `#450fc8`), dark wordmark (`#1c1917`), 9.2:1 AAA contrast, no washed-out outlines.
+     - **Dark Mode (`#09090d`):** Violet/lavender E symbol (`#c084fc` &rarr; `#6d28d9`), luminous specular ridge highlight (7.5:1 AAA), pure white wordmark (19.9:1 AAA), zero excessive neon glare.
+     - **System Mode:** Automatically tracks OS appearance via `prefers-color-scheme`, while respecting explicit user overrides stored in `localStorage`.
+     - **Unified Resolution Policy & Pre-Paint Script Parity:** Canonical helper functions `parseTheme(val)`, `resolveEffectiveTheme(theme, osIsDark)`, and `applyThemeToDOM(isDark)` exported from `ThemeProvider.tsx`. The inline pre-paint `<script>` in `<head>` in `src/app/layout.tsx` was synchronized to execute identical logic, eliminating dark flashes and hydration discrepancies across all 14 input combinations.
+     - **System-Mode Listener Isolation on Mount:** React state initialized synchronously via lazy `useState(() => ...)` on the client. When an explicit `"dark"` or `"light"` preference is stored, the System-mode media query listener is NOT attached on mount, eliminating any temporary theme reversal or race condition.
+     - **Storage Event Resiliency:** Cross-tab synchronization safely normalizes cleared (`null` from `removeItem`) and invalid/corrupted storage values to `"system"` and cleanly resolves to the active OS theme.
+     - **Root Body Theme-Aware Styling:** Replaced conflicting static dark body classes with `bg-[#f9f8f6] text-stone-900 dark:bg-[#09090d] dark:text-zinc-100`, preserving Sovereign Amethyst canvas tokens. Added `@media (prefers-reduced-motion: reduce)` zero-duration overrides in `globals.css`.
+  4. **Master Vector Suite:** 10 pure-vector SVG assets generated with zero embedded bitmaps:
+     - Standalone Symbol (`dark`, `light`, `mono-black`, `mono-white`)
+     - Horizontal Lockup (`dark`, `light`)
+     - Stacked Lockup (`dark`, `light`)
+     - App Icon Squircle (`dark`, `light`)
+  5. **Complete Raster & Multi-Resolution ICO Generation:**
+     - Web: 16×16, 32×32, 48×48 favicons; multi-res `favicon.ico`; 180×180 Apple touch icon; 192×192 & 512×512 PWA icons; 512×512 maskable icon; 1200×630 Open Graph card; `site.webmanifest`.
+     - Windows Desktop: `apps/edclipse-desktop/src-tauri/icons/` updated across `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.png`, and `icon.ico`.
+  6. **Centralized Brand Architecture & In-App Application:**
+     - Reusable `<EdclipseLogo />` (Web) and `<DesktopLogo />` (Desktop) supporting `symbol`, `horizontal`, `stacked`, `light`, `dark`, and `auto`.
+     - Migrated all production usages: Navbar, Login, Register, Account Status, MFA Setup, Footer, SessionMonitor, AdminNav.
+     - Mounted `<ThemeToggle size="sm" />` in Navbar (Desktop & Mobile), AdminNav (Desktop & Mobile), and Footer.
+  7. **Desktop Sidebar Parity:** Replaced legacy amber sparkles placeholder in `apps/edclipse-desktop/src/components/Sidebar.tsx` and `AboutView.tsx` with official `DesktopSymbol`.
+  8. **Multi-Tier Contrast Audit (WCAG 2.1 AA/AAA Compliant):**
+     - Logo Mark & Wordmark: **7.5:1 (Dark Ridge AAA)** / **9.2:1 (Light Symbol AAA)** / **19.9:1 (Dark Wordmark AAA)** / **16.5:1 (Light Wordmark AAA)**
+     - Body & Heading Typography: **18.1:1 (Dark AAA)** / **17.1:1 (Light AAA)**
+     - Interactive Controls & Badges: **5.7:1 (Primary CTA Button AA)** / **7.8:1 (Dark Nav Links AA)** / **7.2:1 (Light Nav Links AAA)**
+     - Placeholder Text (WCAG 2.1 SC 1.4.3 Level AA Text Contrast): Corrected previous misclassification; placeholder text is textual content and must satisfy SC 1.4.3 (>= 4.5:1). Styled `html.light input::placeholder, html.light textarea::placeholder` with `#64748b` (Slate 500), achieving **4.76:1** on `#ffffff` input canvas and **4.55:1** on `#f8fafc` surface canvas.
+  9. **Windows Native Installer Gate:** Native NSIS installer build & Windows Shell taskbar pinning recorded as **PENDING native binary installer packaging** per founder instruction.
+  10. **Zero Regressions & Rigorous Verification Battery:**
+      - Theme Unit Verification Suite (`tests/test_theme_initialization_and_persistence.ts`): 25/25 assertions passing (100% green).
+      - Real Playwright E2E Browser Suite (`tests/test_theme_playwright_e2e.ts`): 21/21 assertions passing on live Chromium instance covering first paint, hydration fidelity (0 errors), disagreement matrix, reload persistence, cross-tab synchronization, and live OS theme switching.
+      - Next.js production build (`npm run build`): 39/39 pages prerendered (Exit 0).
+      - Desktop Vite production build: 2017 modules transformed, built in 2.12s (Exit 0).
+      - Desktop Vitest Suite: 14/14 test files passed, 144/144 tests passed.
+      - Focused Security Suite: 46/46 security test assertions passing; zero modifications to auth, RBAC, payments, database, or API contracts.
+      - Web & Desktop TypeScript (`tsc --noEmit`): 0 errors.
+- **Governing Branch:** `feat/brand-horizon-e-implementation`.
+- **Governing Document:** `brain/EDCLIPSE_HORIZON_E_BRAND_SPECIFICATION.md`.
+
+---
+
+## 2. Open Design & Architectural Decisions
+
+| Decision ID | Domain | Topic | Context & Current Status | Status |
+|:---:|---|---|---|:---:|
+| **`OPEN-DEC-09`** | Video Delivery / Security | Bunny Stream Forensic Watermarking vs Custom HLS Playback | Investigate Bunny's supported features, signed streams, fullscreen overlays, and player controls before deciding playback architecture. Neither DOM watermark nor custom player guarantees copy protection. | **`OPEN`** |
+| **`OPEN-DESIGN-01`** | Typography Licensing | Web Font Hosting vs System Font Stack | Finalize whether to self-host *Cabinet Grotesk* and *Newsreader* WOFF2 files within the repository or rely on system fallback grotesque/serif fonts to minimize bundle impact. | **`OPEN`** |
+| **`OPEN-DESIGN-02`** | Desktop Materials | Windows 11 Mica vs Acrylic vs Solid Canvas | Benchmark GPU power consumption of Tauri v2 Mica window backdrop on laptops vs solid `#09090b` canvas. | **`OPEN`** |
+
+---
+*Status: HORIZON E BRAND IDENTITY IMPLEMENTED (DEC-023). PULL REQUEST #30 OPENED TARGETING MAIN. CI GREEN (100%). CODERABBIT REVIEW ADDRESSED. AWAITING FOUNDER MERGE AUTHORIZATION UNDER RULE 18.*

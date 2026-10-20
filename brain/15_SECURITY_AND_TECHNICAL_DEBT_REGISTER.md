@@ -71,9 +71,13 @@ flowchart TD
 | **SEC-2.4** | Banking Data Privacy | **RESOLVED (P2.4)** | Raw bank account numbers and IBANs exposed across desktop financial views. | **RESOLVED**: Implemented `sanitizeBankSnapshot` masking account numbers to trailing 4 digits and masking sensitive routing details unless caller holds `commerce.payments.manage`. | Covered in `scripts/test_edclipse_phase_2_4_payments.ts`. | **Phase 2.4** (Completed) |
 | **SEC-2.5** | Session Revocation Races | **RESOLVED (P2.5)** | Desktop token refresh could race with Server-Sent Event (SSE) revocation telemetry, accidentally resurrecting a revoked session. | **RESOLVED**: Implemented monotonic `sessionEpochRef`, live `sessionRef`, and session-scoped `cancelActiveSessionRefresh` in `desktopAuth.ts`. | Covered in `scripts/test_edclipse_phase_2_5_session_events.ts`. | **Phase 2.5** (Completed) |
 | **SEC-2.6** | Device Telemetry Exposure | **RESOLVED (P2.6)** | Workstation IP addresses and refresh token hashes visible in desktop access matrix. | **RESOLVED**: Field-level privacy masking: IP redacted unless holding `staff.security.view`; token hashes and device secrets omitted from response payloads. | Covered in `scripts/test_edclipse_phase_2_6_access_matrix.ts`. | **Phase 2.6** (Completed) |
-| **SEC-2.7A**| Student PII Search Oracle | **LOCALLY VERIFIED (P2.7)** | Callers lacking `students.pii.view` could probe student identities via unrestricted raw metadata search and targetId filtering. | **LOCALLY VERIFIED** (Pending merge in feature branch / commit `3c817d1`): Gated student metadata search predicates behind `students.pii.view`; closed targetId privacy oracle; eliminated free-text metadata search oracle; masked student names (`maskStudentName`) and emails. | Covered across 9 gates in `scripts/test_edclipse_phase_2_7_audit_logs.ts`. | **Phase 2.7** (PR Open) |
-| **SEC-2.7B**| Forensic Subnet Masking | **LOCALLY VERIFIED (P2.7)** | Inconsistent IP extraction between audit list and detail endpoints could expose host IPs or omit correlation. | **LOCALLY VERIFIED** (Pending merge in feature branch / commit `3c817d1`): Aligned list/detail IP extraction order capturing `rawIp` before redaction; unconditionally masks IPv4 (`192.168.***.***`) and IPv6 (`2001:0db8:***`) to 2-octet subnets. | Covered in Gate 2 tests in `scripts/test_edclipse_phase_2_7_audit_logs.ts`. | **Phase 2.7** (PR Open) |
-
+| **SEC-2.7A**| Student PII Search Oracle | **RESOLVED (P2.7)** | Callers lacking `students.pii.view` could probe student identities via unrestricted raw metadata search and targetId filtering. | **RESOLVED**: Gated student metadata search predicates behind `students.pii.view`; closed targetId privacy oracle; eliminated free-text metadata search oracle; masked student names (`maskStudentName`) and emails. | Merged to `main` via PR #29 (`2efafca`). | **Phase 2.7** (Completed) |
+| **SEC-2.7B**| Forensic Subnet Masking | **RESOLVED (P2.7)** | Inconsistent IP extraction between audit list and detail endpoints could expose host IPs or omit correlation. | **RESOLVED**: Aligned list/detail IP extraction order capturing `rawIp` before redaction; unconditionally masks IPv4 (`192.168.***.***`) and IPv6 (`2001:0db8:***`) to 2-octet subnets. | Merged to `main` via PR #29 (`2efafca`). | **Phase 2.7** (Completed) |
+| **SEC-01** | Dependency Vulnerability | **HIGH (OPEN)** | Next.js 15.5.26 SSG/ISR cache poisoning advisory (GHSA-4jqv-mc3x-m676). | Potential cache poisoning on statically generated routes. | Validate patch compatibility and upgrade to Next.js 15.5.27+ via independent security PR. | **Post-P2.7 Checkpoint** |
+| **SEC-02 / TD-02** | Database Migrations | **HIGH (OPEN)** | Migration `20261017_phase3a_mfa_schema` applied via direct DDL; unrecorded in `_prisma_migrations`. | Future automated migration deploy could collide. | Execute `npx prisma migrate resolve --applied "20261017_phase3a_mfa_schema"` in production container prior to deploy. | **Pre-Deployment Gate** |
+| **SEC-03** | Desktop Security | **MEDIUM (OPEN)** | Desktop webview in `tauri.conf.json` lacks explicit Content Security Policy. | Unconstrained asset loading in desktop webview. | Introduce restrictive Tauri webview CSP without breaking legitimate assets or API connectivity. | **Desktop Hardening** |
+| **SEC-04** | Web Security | **MEDIUM (OPEN)** | Web Content Security Policy in `next.config.mjs` contains `'unsafe-eval'`. | Increases attack surface for DOM-based XSS. | Remove `'unsafe-eval'` and validate nonce/hash bootstrap for themes. | **Security Hardening** |
+| **SEC-05** | Transitive Dependencies | **MEDIUM (OPEN)** | Transitive dependency advisories in PostCSS, Source-Map-JS, and Sharp. | Static analysis flags outdated nested dependencies. | Evaluate and patch applicable transitive dependencies via separate PR. | **Dependency Patch** |
 ---
 
 ## 3. Security Invariants for Future Development
@@ -82,3 +86,16 @@ flowchart TD
 2. **Secret Non-Exposure**: Never expose `BUNNY_STREAM_API_KEY`, `MFA_ENCRYPTION_KEY`, `MFA_HMAC_SECRET`, `SESSION_SECRET`, or `NEXTAUTH_SECRET` in client-accessible bundles or API responses.
 3. **Pessimistic Financial Locks**: Every debit, top-up, order fulfillment, and refund must execute within a database transaction holding an exclusive PostgreSQL lock (`SELECT ... FOR UPDATE`).
 4. **Local Hardware Whisper Priority**: Subtitle generation and speech-to-text transcription must remain on local GPU hardware (NVIDIA RTX 5080); cloud AI transcription services are strictly disallowed.
+
+---
+
+## 4. Physical Hardware Release Gates (Explicitly OPEN)
+
+Automated integration tests and Vitest suites do not satisfy physical hardware requirements. The following four gates remain explicitly **`OPEN`** and must be evidenced on real hardware prior to production release:
+
+| Gate | Hardware / Environment | Test Protocol & Acceptance Criteria | Status |
+|:---:|---|---|:---:|
+| **Gate 1** | Bunny Stream CDN & Network | Interrupted TUS upload recovery: Simulate network drop at 85% upload; verify seamless resumption without chunk corruption. | **`OPEN`** |
+| **Gate 2** | Windows 11 Clean Host | Cold launch of signed desktop installer (`.msi`/`.exe`) on clean machine without Node.js, Python, or Git installed. | **`OPEN`** |
+| **Gate 3** | Multi-Session Workstation | Concurrent multi-account session and queue isolation across multiple browser tabs and desktop instances; zero credential or state leakage. | **`OPEN`** |
+| **Gate 4** | Dedicated GPU (RTX 5080) | Extended CUDA / Faster-Whisper stress test: Transcribe 10 consecutive 1080p lectures; verify zero VRAM leakage and sub-500ms p50 latency. | **`OPEN`** |
