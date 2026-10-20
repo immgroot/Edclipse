@@ -46,11 +46,12 @@
      * Configurable screenshot artifact directory via `process.env.SCREENSHOT_ARTIFACT_DIR`.
      * Reconciled DEC-024.1 test counts in `01_UNIFIED_MASTER_ROADMAP.md`.
      * Synchronized design decision log footer status.
+     * Radio Group Synchronization: resolved uncontrolled radio group state tracking via group-synchronized pub/sub, DOM change listeners, and form reset hooks; verified with 3-radio interaction tests across mouse, keyboard, label clicks, reset, and disabled states.
    - Rigorous automated verification (100% green):
      * Web TypeScript: 0 errors.
      * Desktop TypeScript: 0 errors.
-     * Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 104/104 assertions passing (up from 81/81).
-     * Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 159/159 tests passing (up from 156/156).
+     * Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 109/109 assertions passing (up from 81/81).
+     * Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 162/162 tests passing (up from 156/156).
      * Theme Unit Tests: 25/25 passed.
      * Real Playwright Chromium E2E: 26/26 passed.
      * Focused Backend Security: 46/46 passed.

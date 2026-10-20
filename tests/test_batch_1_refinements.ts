@@ -561,6 +561,7 @@ const radioHtml = renderToString(
 assert(radioHtml.includes('type="radio"'), "Radio renders type='radio'");
 assert(radioHtml.includes("<label"), "Radio renders accessible label");
 assert(radioHtml.includes("Full access to all courses"), "Radio renders helper text description");
+assert(radioHtml.includes('data-state="unchecked"'), "Unchecked Radio renders data-state='unchecked'");
 
 // Radio controlled vs uncontrolled
 const radioControlledHtml = renderToString(
@@ -575,6 +576,10 @@ assert(
   radioControlledHtml.includes("scale-100"),
   "Controlled checked Radio renders active dot with scale-100 (Finding 3)"
 );
+assert(
+  radioControlledHtml.includes('data-state="checked"'),
+  "Controlled checked Radio renders data-state='checked'"
+);
 
 const radioUncontrolledHtml = renderToString(
   React.createElement(Radio, {
@@ -588,6 +593,25 @@ assert(
   radioUncontrolledHtml.includes("scale-100"),
   "Uncontrolled Radio with defaultChecked=true renders active dot with scale-100 (Finding 3)"
 );
+assert(
+  radioUncontrolledHtml.includes('data-state="checked"'),
+  "Uncontrolled Radio with defaultChecked=true renders data-state='checked'"
+);
+
+// 3 Radios in a shared group
+const radioGroupHtml = renderToString(
+  React.createElement(
+    "form",
+    null,
+    React.createElement(Radio, { name: "billing_cycle", value: "monthly", defaultChecked: true, label: "Monthly" }),
+    React.createElement(Radio, { name: "billing_cycle", value: "quarterly", label: "Quarterly" }),
+    React.createElement(Radio, { name: "billing_cycle", value: "annual", label: "Annual" })
+  )
+);
+const checkedCount = (radioGroupHtml.match(/data-state="checked"/g) || []).length;
+const uncheckedCount = (radioGroupHtml.match(/data-state="unchecked"/g) || []).length;
+assert(checkedCount === 2, "Radio group initial render: exactly one radio is checked (outer + inner element)");
+assert(uncheckedCount === 4, "Radio group initial render: remaining two radios are unchecked (2 elements each)");
 
 // -------------------------------------------------------------
 // 3.1 Button Link Styling & Elimination of Nested Interactives

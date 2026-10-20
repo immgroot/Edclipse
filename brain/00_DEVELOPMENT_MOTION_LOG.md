@@ -475,10 +475,11 @@ Every phase, feature, and architectural motion in this ledger is classified unde
       - Finding 8: Parameterized screenshot artifact directory via `process.env.SCREENSHOT_ARTIFACT_DIR`.
       - Finding 9: Reconciled DEC-024.1 test counts in `brain/01_UNIFIED_MASTER_ROADMAP.md`.
       - Finding 10: Synchronized design decision log footer status.
+      - Final Radio Group Synchronization: Resolved uncontrolled radio group state tracking via group-synchronized pub/sub, DOM change listeners, and form reset hooks; verified with 3-radio interaction tests across mouse, keyboard, label clicks, reset, and disabled states.
   16. Automated Test Battery (100% Green):
       - Web & Desktop TypeScript: 0 errors.
-      - Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 104/104 assertions passing (up from 81/81).
-      - Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 test files, 159/159 tests passing (up from 156/156).
+      - Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 109/109 assertions passing (up from 81/81).
+      - Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 test files, 162/162 tests passing (up from 156/156).
       - Theme Unit Tests: 25/25 passing.
       - Security Hotfix Suite: 46/46 passing.
       - Desktop Production Build: Vite build succeeded in 1.97s.

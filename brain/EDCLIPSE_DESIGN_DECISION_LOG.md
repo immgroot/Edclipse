@@ -285,11 +285,12 @@
      - **Finding 8 (Configurable Screenshot Artifact Path):** Parameterized `scripts/capture_batch_1_screenshots.ts` using `process.env.SCREENSHOT_ARTIFACT_DIR`, making Windows artifact copying optional and non-failing.
      - **Finding 9 (Master Roadmap Alignment):** Reconciled DEC-024.1 test counts in `brain/01_UNIFIED_MASTER_ROADMAP.md`.
      - **Finding 10 (Design Decision Log Footer):** Synchronized footer status reflecting PR #31 open targeting `main` under Rule 18 hold.
+     - **Radio Group Synchronization & Edge-Case Hardening:** Resolved uncontrolled radio group synchronization issue where previously selected radios retained stale visual indicators when sibling radios in the same group were checked. Implemented group-synchronized event coordination via `radioGroupRegistry`, native DOM change listeners, and form reset synchronization. Tested with 3-radio groups across mouse click, label click, keyboard navigation, form reset, controlled mode, and disabled state blocking.
      - **Quality Polish (Tabs, SearchInput, Refinements):** Guaranteed at least one enabled tab receives `tabIndex={0}` even when activeId is disabled; unified default `"tabset"` prefix between standalone `Tabs` and `TabPanel`; hid native WebKit search cancel pseudo-element on `SearchInput` to avoid duplicate icons; restored input focus on clear click; hardened async clipboard test and whitespace-insensitive regex checks.
   6. **Automated Test Battery (100% Green):**
      - Web & Desktop TypeScript (`tsc --noEmit`): 0 errors.
-     - Refinements Test Suite (`tests/test_batch_1_refinements.ts`): 104/104 assertions passing (up from 81/81).
-     - Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 159/159 tests passing (up from 156/156).
+     - Refinements Test Suite (`tests/test_batch_1_refinements.ts`): 109/109 assertions passing (up from 81/81).
+     - Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 162/162 tests passing (up from 156/156).
      - Theme Unit Tests (`tests/test_theme_initialization_and_persistence.ts`): 25/25 passing.
      - Focused Backend Security (`tests/test_focused_security_verification_hotfix_v2.ts`): 46/46 passing.
      - Desktop Production Build: Vite production build succeeded in 1.97s.

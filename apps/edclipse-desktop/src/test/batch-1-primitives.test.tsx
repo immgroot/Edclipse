@@ -1,3 +1,4 @@
+import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { Button } from "../components/ui/Button";
@@ -6,6 +7,7 @@ import { Input } from "../components/ui/Input";
 import { Select } from "../components/ui/Select";
 import { SearchInput } from "../components/ui/SearchInput";
 import { AboutView } from "../views/AboutView";
+import { Radio } from "../../../../src/components/ui/Radio";
 
 describe("Phase 2.8 Batch 1 Desktop Primitives Battery", () => {
   describe("Button Component", () => {
@@ -182,6 +184,122 @@ describe("Phase 2.8 Batch 1 Desktop Primitives Battery", () => {
       );
       expect(container.querySelector(".bg-black\\/65")).toBeInTheDocument();
       expect(container.querySelector(".text-violet-300")).toBeInTheDocument();
+    });
+  });
+
+  describe("Radio Component Group Synchronization", () => {
+    it("renders uncontrolled radio group with three options and ensures exactly one indicator is selected", async () => {
+      const { container } = render(
+        <form>
+          <Radio name="membership_tier" value="starter" label="Starter Tier" defaultChecked />
+          <Radio name="membership_tier" value="pro" label="Pro Tier" />
+          <Radio name="membership_tier" value="elite" label="Elite Tier" />
+        </form>
+      );
+
+      const starterInput = screen.getByRole("radio", { name: /Starter Tier/i }) as HTMLInputElement;
+      const proInput = screen.getByRole("radio", { name: /Pro Tier/i }) as HTMLInputElement;
+      const eliteInput = screen.getByRole("radio", { name: /Elite Tier/i }) as HTMLInputElement;
+
+      // 1. Initial State: Only Starter is selected
+      expect(starterInput.checked).toBe(true);
+      expect(proInput.checked).toBe(false);
+      expect(eliteInput.checked).toBe(false);
+
+      const dotsInitial = container.querySelectorAll(".scale-100");
+      expect(dotsInitial.length).toBe(1); // Exactly one radio dot visible
+
+      // 2. Click Pro radio
+      fireEvent.click(proInput);
+      expect(starterInput.checked).toBe(false);
+      expect(proInput.checked).toBe(true);
+      expect(eliteInput.checked).toBe(false);
+
+      const dotsAfterPro = container.querySelectorAll(".scale-100");
+      expect(dotsAfterPro.length).toBe(1); // Previous radio does NOT retain stale dot!
+
+      // 3. Click Elite radio via label
+      const eliteLabel = screen.getByText("Elite Tier");
+      fireEvent.click(eliteLabel);
+      expect(starterInput.checked).toBe(false);
+      expect(proInput.checked).toBe(false);
+      expect(eliteInput.checked).toBe(true);
+
+      const dotsAfterElite = container.querySelectorAll(".scale-100");
+      expect(dotsAfterElite.length).toBe(1); // Exactly Elite is selected!
+
+      // 4. Form reset restores Starter
+      const form = container.querySelector("form")!;
+      fireEvent.reset(form);
+      await waitFor(() => {
+        expect(starterInput.checked).toBe(true);
+      });
+      expect(proInput.checked).toBe(false);
+      expect(eliteInput.checked).toBe(false);
+      expect(container.querySelectorAll(".scale-100").length).toBe(1);
+    });
+
+    it("renders controlled radio group with three options and updates correctly", () => {
+      const ControlledWrapper = () => {
+        const [tier, setTier] = React.useState("starter");
+        return (
+          <div>
+            <Radio
+              name="tier_ctrl"
+              value="starter"
+              label="Starter Tier"
+              checked={tier === "starter"}
+              onChange={() => setTier("starter")}
+            />
+            <Radio
+              name="tier_ctrl"
+              value="pro"
+              label="Pro Tier"
+              checked={tier === "pro"}
+              onChange={() => setTier("pro")}
+            />
+            <Radio
+              name="tier_ctrl"
+              value="elite"
+              label="Elite Tier"
+              checked={tier === "elite"}
+              onChange={() => setTier("elite")}
+            />
+          </div>
+        );
+      };
+
+      const { container } = render(<ControlledWrapper />);
+
+      const starterInput = screen.getByRole("radio", { name: /Starter Tier/i }) as HTMLInputElement;
+      const proInput = screen.getByRole("radio", { name: /Pro Tier/i }) as HTMLInputElement;
+
+      expect(starterInput.checked).toBe(true);
+      expect(proInput.checked).toBe(false);
+      expect(container.querySelectorAll(".scale-100").length).toBe(1);
+
+      fireEvent.click(proInput);
+      expect(starterInput.checked).toBe(false);
+      expect(proInput.checked).toBe(true);
+      expect(container.querySelectorAll(".scale-100").length).toBe(1);
+    });
+
+    it("respects disabled state and prevents selection", () => {
+      const handleChange = vi.fn();
+      render(
+        <Radio
+          name="disabled_test"
+          value="locked"
+          label="Locked Tier"
+          disabled
+          onChange={handleChange}
+        />
+      );
+
+      const input = screen.getByRole("radio", { name: /Locked Tier/i }) as HTMLInputElement;
+      expect(input).toBeDisabled();
+      fireEvent.click(input);
+      expect(handleChange).not.toHaveBeenCalled();
     });
   });
 });
