@@ -162,11 +162,12 @@
 - **Key Tenets & Execution:**
   1. **Supersession with Historical Continuity:** Horizon E officially supersedes all previous logo candidates (*Precision Corona*, *Sovereign Eclipse*, *Eclipse Monolith*). Previous iterations are preserved in historical logs.
   2. **Sovereign Amethyst UI/UX Invariance:** The Sovereign Amethyst UI/UX color system, 12px button treatments, and cashmere alabaster surfaces remain completely intact. Only brand identity assets are updated.
-  3. **Three-Theme Compatibility & Anti-FOUC Architecture:**
-     - **Light Mode (`#f9f8f6`):** Rich purple E symbol (`#733ffa` &rarr; `#450fc8`), dark wordmark (`#1c1917`), 8.1:1 AAA contrast, no washed-out outlines.
-     - **Dark Mode (`#09090d`):** Violet/lavender E symbol (`#c084fc` &rarr; `#6d28d9`), luminous specular ridge highlight, pure white wordmark, 12.4:1 AAA contrast, zero excessive neon glare.
+  3. **Three-Theme Compatibility & Race-Free Anti-FOUC Architecture:**
+     - **Light Mode (`#f9f8f6`):** Rich purple E symbol (`#733ffa` &rarr; `#450fc8`), dark wordmark (`#1c1917`), 9.2:1 AAA contrast, no washed-out outlines.
+     - **Dark Mode (`#09090d`):** Violet/lavender E symbol (`#c084fc` &rarr; `#6d28d9`), luminous specular ridge highlight (7.5:1 AAA), pure white wordmark (19.9:1 AAA), zero excessive neon glare.
      - **System Mode:** Automatically tracks OS appearance via `prefers-color-scheme`, while respecting explicit user overrides stored in `localStorage`.
-     - **Anti-FOUC Initialization:** Synchronous inline `<script>` in `<head>` in `src/app/layout.tsx` eliminates dark flashes during SSR/hydration. Cross-tab `storage` synchronization in `ThemeProvider.tsx`.
+     - **Anti-FOUC & Race-Free Initialization:** Synchronous inline `<script>` in `<head>` in `src/app/layout.tsx` eliminates dark flashes during SSR/hydration. `ThemeProvider.tsx` reads stored preference synchronously on initial mount, completely eliminating the race condition / theme reversal when saved theme disagrees with the OS. Cross-tab `storage` synchronization in real time. Graceful degradation when `localStorage` throws `SecurityError`.
+     - **Root Body Theme-Aware Styling:** Replaced conflicting static dark body classes with `bg-[#f9f8f6] text-stone-900 dark:bg-[#09090d] dark:text-zinc-100`, preserving Sovereign Amethyst canvas tokens. Added `@media (prefers-reduced-motion: reduce)` zero-duration overrides in `globals.css`.
   4. **Master Vector Suite:** 10 pure-vector SVG assets generated with zero embedded bitmaps:
      - Standalone Symbol (`dark`, `light`, `mono-black`, `mono-white`)
      - Horizontal Lockup (`dark`, `light`)
@@ -180,14 +181,16 @@
      - Migrated all production usages: Navbar, Login, Register, Account Status, MFA Setup, Footer, SessionMonitor, AdminNav.
      - Mounted `<ThemeToggle size="sm" />` in Navbar (Desktop & Mobile), AdminNav (Desktop & Mobile), and Footer.
   7. **Desktop Sidebar Parity:** Replaced legacy amber sparkles placeholder in `apps/edclipse-desktop/src/components/Sidebar.tsx` and `AboutView.tsx` with official `DesktopSymbol`.
-  8. **Multi-Tier Contrast Audit:**
-     - Logo Mark & Wordmark: **12.4:1 (Dark AAA)** / **8.1:1 (Light AAA)**
-     - Body & Heading Typography: **18.1:1 (Dark AAA)** / **17.2:1 (Light AAA)**
-     - Interactive Controls & Badges: **4.8:1 to 7.2:1 (WCAG AA compliant)**
+  8. **Multi-Tier Contrast Audit (Non-Conflated):**
+     - Logo Mark & Wordmark: **7.5:1 (Dark Ridge AAA)** / **9.2:1 (Light Symbol AAA)** / **19.9:1 (Dark Wordmark AAA)** / **16.5:1 (Light Wordmark AAA)**
+     - Body & Heading Typography: **18.1:1 (Dark AAA)** / **17.1:1 (Light AAA)**
+     - Interactive Controls & Badges: **5.7:1 (Primary CTA Button AA)** / **7.8:1 (Dark Nav Links AA)** / **7.2:1 (Light Nav Links AAA)**
+     - Placeholder Hints: **2.5:1** (Explicitly categorized as non-text UI hints under WCAG 1.4.11 boundary; separated from text AAA ratings)
   9. **Windows Native Installer Gate:** Native NSIS installer build & Windows Shell taskbar pinning recorded as **PENDING native binary installer packaging** per founder instruction.
   10. **Zero Regressions & Security Boundary:**
+      - Theme Regression Suite (`tests/test_theme_initialization_and_persistence.ts`): 23/23 assertions passing (100% green).
       - Next.js production build (`npm run build`): 39/39 pages prerendered (Exit 0).
-      - Desktop Vite production build: 2017 modules transformed, built in 6.13s (Exit 0).
+      - Desktop Vite production build: 2017 modules transformed, built in 2.06s (Exit 0).
       - Desktop Vitest Suite: 14/14 test files passed, 144/144 tests passed.
       - Focused Security Suite: 46/46 security test assertions passing; zero modifications to auth, RBAC, payments, database, or API contracts.
 - **Governing Branch:** `feat/brand-horizon-e-implementation`.

@@ -3,21 +3,21 @@
 @tailwind utilities;
 
 :root {
-  --background: #09090b;
+  --background: #09090d;
   --foreground: #f4f4f5;
-  --surface: #121216;
-  --surface-raised: #18181f;
-  --surface-border: #272732;
+  --surface: #12121a;
+  --surface-raised: #181824;
+  --surface-border: #2d2b42;
   --accent: #8b5cf6;
   --accent-hover: #7c3aed;
 }
 
 html.light {
-  --background: #f8fafc;
-  --foreground: #09090b;
+  --background: #f9f8f6;
+  --foreground: #1c1917;
   --surface: #ffffff;
-  --surface-raised: #f1f5f9;
-  --surface-border: #e2e8f0;
+  --surface-raised: #f2efe9;
+  --surface-border: #e7e5e4;
   --accent: #7c3aed;
   --accent-hover: #6d28d9;
 }
@@ -36,11 +36,22 @@ body {
 }
 
 html.light body {
-  background-color: #f8fafc;
-  color: #09090b;
+  background-color: #f9f8f6;
+  color: #1c1917;
+}
+
+/* Reduced motion preference enforcement */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Light mode semantic theme mappings */
+html.light .bg-\[\#09090d\],
 html.light .bg-\[\#09090b\],
 html.light .bg-zinc-950,
 html.light .bg-zinc-950\/95,

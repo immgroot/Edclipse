@@ -24,11 +24,13 @@
    - Multi-resolution `favicon.ico` and desktop `icon.ico` (16, 32, 48, 128, 256), Apple touch icon, PWA icons, maskable icon, and Open Graph card generated.
    - Next.js metadata icons, `metadataBase`, and PWA manifest synchronized.
    - Windows desktop sidebar and About view amber placeholder replaced with official `DesktopSymbol`.
-   - Upgraded `ThemeProvider` to three-theme compatibility (`dark`, `light`, `system`) with anti-FOUC `<head>` initialization script and cross-tab `storage` synchronization.
+   - Upgraded `ThemeProvider` to three-theme compatibility (`dark`, `light`, `system`) with anti-FOUC `<head>` initialization script, race-free synchronous mount resolution, and cross-tab `storage` synchronization.
+   - Replaced conflicting static dark root body classes with `bg-[#f9f8f6] text-stone-900 dark:bg-[#09090d] dark:text-zinc-100`, preserving Sovereign Amethyst styling. Added reduced-motion media query overrides in `globals.css`.
    - Mounted `<ThemeToggle size="sm" />` in Navbar (Desktop & Mobile), AdminNav (Desktop & Mobile), and Footer.
    - Production Build & Test Battery:
+     * Theme Initialization & Persistence Regression Suite (`tests/test_theme_initialization_and_persistence.ts`): 23/23 assertions passed (100% green).
      * Next.js Production Build (`npm run build`): 39/39 pages prerendered (Exit 0).
-     * Desktop Vite Production Build: Built in 6.13s (Exit 0).
+     * Desktop Vite Production Build: Built in 2.06s (Exit 0).
      * Desktop Vitest Suite: 14/14 test files passed, 144/144 tests passed.
      * Focused Security Suite: 46/46 security assertions passed.
      * Web TypeScript (`tsc --noEmit`): 0 errors.

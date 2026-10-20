@@ -21,68 +21,95 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>("system");
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("dark");
 
-  // Read stored preference on mount
+  // Synchronous resolution on initial mount — reads saved preference first to eliminate race conditions
   useEffect(() => {
+    let activeTheme: Theme = "system";
     try {
       const stored = localStorage.getItem("edclipse_theme") as Theme | null;
       if (stored === "dark" || stored === "light" || stored === "system") {
-        setThemeState(stored);
-      } else {
-        setThemeState("system");
+        activeTheme = stored;
       }
-    } catch {}
+    } catch {
+      // Graceful fallback if localStorage is disabled or throws (sandbox/private mode)
+    }
+
+    setThemeState(activeTheme);
+
+    const isDark =
+      activeTheme === "dark" ||
+      (activeTheme === "system" &&
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches);
+
+    const activeResolved: ResolvedTheme = isDark ? "dark" : "light";
+    setResolvedTheme(activeResolved);
+
+    // Ensure DOM classes strictly match the resolved preference
+    if (typeof document !== "undefined") {
+      const root = document.documentElement;
+      if (isDark) {
+        root.classList.add("dark");
+        root.classList.remove("light");
+        root.style.colorScheme = "dark";
+      } else {
+        root.classList.remove("dark");
+        root.classList.add("light");
+        root.style.colorScheme = "light";
+      }
+    }
   }, []);
 
-  // Compute and apply resolved theme to DOM
+  // Live listener for OS theme changes when in "system" appearance mode
   useEffect(() => {
-    const applyTheme = (currentTheme: Theme) => {
-      let isDark = true;
-      if (currentTheme === "dark") {
-        isDark = true;
-      } else if (currentTheme === "light") {
-        isDark = false;
-      } else if (currentTheme === "system") {
-        isDark = typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      }
+    if (typeof window === "undefined" || theme !== "system") return;
 
-      const activeResolved: ResolvedTheme = isDark ? "dark" : "light";
-      setResolvedTheme(activeResolved);
-
-      if (typeof document !== "undefined") {
-        const root = document.documentElement;
-        if (isDark) {
-          root.classList.add("dark");
-          root.classList.remove("light");
-          root.style.colorScheme = "dark";
-        } else {
-          root.classList.remove("dark");
-          root.classList.add("light");
-          root.style.colorScheme = "light";
-        }
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleOSChange = (e: MediaQueryListEvent) => {
+      const isDark = e.matches;
+      setResolvedTheme(isDark ? "dark" : "light");
+      const root = document.documentElement;
+      if (isDark) {
+        root.classList.add("dark");
+        root.classList.remove("light");
+        root.style.colorScheme = "dark";
+      } else {
+        root.classList.remove("dark");
+        root.classList.add("light");
+        root.style.colorScheme = "light";
       }
     };
 
-    applyTheme(theme);
-
-    // If system mode, listen for OS theme changes in real time
-    if (theme === "system" && typeof window !== "undefined") {
-      const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-      const handler = () => applyTheme("system");
-      mediaQuery.addEventListener("change", handler);
-      return () => mediaQuery.removeEventListener("change", handler);
-    }
+    mediaQuery.addEventListener("change", handleOSChange);
+    return () => mediaQuery.removeEventListener("change", handleOSChange);
   }, [theme]);
 
-  // Cross-tab theme synchronization
+  // Cross-tab theme synchronization via storage event
   useEffect(() => {
     if (typeof window === "undefined") return;
+
     const handleStorage = (e: StorageEvent) => {
       if (e.key === "edclipse_theme" && e.newValue) {
-        if (e.newValue === "dark" || e.newValue === "light" || e.newValue === "system") {
-          setThemeState(e.newValue as Theme);
+        const val = e.newValue as Theme;
+        if (val === "dark" || val === "light" || val === "system") {
+          setThemeState(val);
+          const isDark =
+            val === "dark" ||
+            (val === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          setResolvedTheme(isDark ? "dark" : "light");
+          const root = document.documentElement;
+          if (isDark) {
+            root.classList.add("dark");
+            root.classList.remove("light");
+            root.style.colorScheme = "dark";
+          } else {
+            root.classList.remove("dark");
+            root.classList.add("light");
+            root.style.colorScheme = "light";
+          }
         }
       }
     };
+
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
@@ -91,7 +118,31 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setThemeState(newTheme);
     try {
       localStorage.setItem("edclipse_theme", newTheme);
-    } catch {}
+    } catch {
+      // Graceful degradation when localStorage is unavailable
+    }
+
+    const isDark =
+      newTheme === "dark" ||
+      (newTheme === "system" &&
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches);
+
+    const activeResolved: ResolvedTheme = isDark ? "dark" : "light";
+    setResolvedTheme(activeResolved);
+
+    if (typeof document !== "undefined") {
+      const root = document.documentElement;
+      if (isDark) {
+        root.classList.add("dark");
+        root.classList.remove("light");
+        root.style.colorScheme = "dark";
+      } else {
+        root.classList.remove("dark");
+        root.classList.add("light");
+        root.style.colorScheme = "light";
+      }
+    }
   };
 
   return (

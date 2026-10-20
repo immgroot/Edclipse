@@ -72,7 +72,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-screen antialiased selection:bg-violet-600/30 selection:text-violet-200 overflow-x-hidden bg-[#09090b] text-zinc-100">
+      <body className="min-h-screen antialiased selection:bg-violet-600/30 selection:text-violet-200 overflow-x-hidden bg-[#f9f8f6] text-stone-900 dark:bg-[#09090d] dark:text-zinc-100">
         <ThemeProvider>
           <SessionProvider>
             <ToastProvider>
