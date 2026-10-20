@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Edclipse — Universal Design System Prototype (Phase 2.8)</title>
+  <title>Edclipse — Universal Design System & Interactive Prototype (Phase 2.8)</title>
   <style>
     /* -------------------------------------------------------------
-       EDCLIPSE DESIGN SYSTEM TOKENS (PROVISIONAL DIRECTION 1 FOUNDATION)
+       EDCLIPSE CANONICAL DESIGN TOKENS (PROVISIONAL DIRECTION 1)
        Obsidian & Amethyst with Direction 2 Density & Direction 3 Reading
        ------------------------------------------------------------- */
     :root, html.dark {
@@ -14,7 +14,7 @@
       --surface-raised: #121215;
       --surface-card: #18181b;
       --surface-overlay: #222227;
-      --surface-inset: #0d0d10;
+      --surface-inset: #0e0e12;
       --surface-accent-muted: rgba(139, 92, 246, 0.12);
       
       --stroke-subtle: rgba(255, 255, 255, 0.05);
@@ -31,6 +31,7 @@
       --brand-primary: #8b5cf6;
       --brand-hover: #7c3aed;
       --brand-active: #6d28d9;
+      --brand-glow: rgba(139, 92, 246, 0.25);
       
       --status-success: #10b981;
       --status-success-bg: rgba(16, 185, 129, 0.12);
@@ -41,9 +42,10 @@
       --status-info: #0ea5e9;
       --status-info-bg: rgba(14, 165, 233, 0.12);
       
-      --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.3), 0 1px 2px -1px rgba(0, 0, 0, 0.3);
-      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
-      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -4px rgba(0, 0, 0, 0.5);
+      --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 1px 2px -1px rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.45), 0 2px 4px -2px rgba(0, 0, 0, 0.45);
+      --shadow-lg: 0 12px 24px -4px rgba(0, 0, 0, 0.6), 0 4px 8px -2px rgba(0, 0, 0, 0.4);
+      --shadow-glow: 0 0 24px -2px rgba(139, 92, 246, 0.35);
       
       --reading-canvas: #0b0f19;
       --reading-surface: #111827;
@@ -72,26 +74,28 @@
       --brand-primary: #7c3aed;
       --brand-hover: #6d28d9;
       --brand-active: #5b21b6;
+      --brand-glow: rgba(124, 58, 237, 0.2);
       
       --status-success: #059669;
-      --status-success-bg: rgba(5, 150, 105, 0.12);
+      --status-success-bg: rgba(5, 150, 105, 0.1);
       --status-warning: #d97706;
-      --status-warning-bg: rgba(217, 119, 6, 0.12);
+      --status-warning-bg: rgba(217, 119, 6, 0.1);
       --status-danger: #e11d48;
-      --status-danger-bg: rgba(225, 29, 72, 0.12);
+      --status-danger-bg: rgba(225, 29, 72, 0.1);
       --status-info: #0284c7;
-      --status-info-bg: rgba(2, 132, 199, 0.12);
+      --status-info-bg: rgba(2, 132, 199, 0.1);
       
       --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.06);
       --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.08);
-      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+      --shadow-lg: 0 12px 24px -4px rgba(0, 0, 0, 0.12), 0 4px 8px -2px rgba(0, 0, 0, 0.06);
+      --shadow-glow: 0 0 20px -2px rgba(124, 58, 237, 0.2);
       
       --reading-canvas: #fdfbf7;
       --reading-surface: #ffffff;
       --reading-text: #1c1917;
     }
 
-    /* Timing & Easing Tokens */
+    /* Motion Tokens (Phase 2.8 Standard) */
     :root {
       --motion-instant: 90ms;
       --motion-quick: 140ms;
@@ -106,7 +110,6 @@
       --font-serif: "Newsreader", "Fraunces", Georgia, Cambria, serif;
     }
 
-    /* Global Reset & Base */
     * {
       box-sizing: border-box;
       margin: 0;
@@ -126,7 +129,25 @@
       min-height: 100vh;
     }
 
-    /* Top Global Switcher Bar */
+    /* SVG Icon Helpers */
+    .icon {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      stroke-width: 2;
+      stroke: currentColor;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      vertical-align: middle;
+      transition: transform var(--motion-quick) var(--ease-standard),
+                  stroke var(--motion-quick) var(--ease-standard);
+    }
+    .icon-sm { width: 14px; height: 14px; }
+    .icon-lg { width: 20px; height: 20px; }
+    .icon-xl { width: 24px; height: 24px; }
+
+    /* Top Sticky Navigation Bar */
     .prototype-bar {
       position: sticky;
       top: 0;
@@ -139,6 +160,7 @@
       justify-content: space-between;
       gap: 16px;
       backdrop-filter: blur(12px);
+      box-shadow: var(--shadow-sm);
     }
 
     .prototype-brand {
@@ -151,22 +173,23 @@
     }
 
     .brand-mark {
-      width: 24px;
-      height: 24px;
+      width: 26px;
+      height: 26px;
       background: linear-gradient(135deg, var(--brand-primary), #4338ca);
-      border-radius: 6px;
+      border-radius: 7px;
       display: flex;
       align-items: center;
       justify-content: center;
       color: #fff;
       font-size: 13px;
       font-weight: 800;
+      box-shadow: var(--shadow-sm);
     }
 
     .proto-nav {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       background: var(--surface-inset);
       padding: 3px;
       border-radius: 8px;
@@ -184,6 +207,9 @@
       border-radius: 6px;
       cursor: pointer;
       white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
       transition: all var(--motion-quick) var(--ease-standard);
     }
 
@@ -203,10 +229,10 @@
     .proto-controls {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
 
-    /* Theme Switcher Segmented Control */
+    /* Trimodal Theme Switcher */
     .theme-switcher {
       display: flex;
       background: var(--surface-inset);
@@ -236,7 +262,7 @@
       box-shadow: var(--shadow-sm);
     }
 
-    /* Primary Interactive Components */
+    /* Complete Button System */
     .btn {
       display: inline-flex;
       align-items: center;
@@ -244,7 +270,7 @@
       gap: 8px;
       font-size: 13px;
       font-weight: 500;
-      padding: 7px 14px;
+      padding: 7px 15px;
       border-radius: 6px;
       border: 1px solid transparent;
       cursor: pointer;
@@ -252,7 +278,9 @@
       transition: transform var(--motion-instant) var(--ease-standard),
                   background-color var(--motion-quick) var(--ease-standard),
                   border-color var(--motion-quick) var(--ease-standard),
-                  box-shadow var(--motion-quick) var(--ease-standard);
+                  box-shadow var(--motion-quick) var(--ease-standard),
+                  color var(--motion-quick) var(--ease-standard);
+      user-select: none;
     }
 
     .btn:active {
@@ -264,15 +292,22 @@
       box-shadow: 0 0 0 2px var(--surface-canvas), 0 0 0 4px var(--brand-primary);
     }
 
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 5px; }
+    .btn-md { padding: 8px 16px; font-size: 13px; }
+    .btn-lg { padding: 10px 22px; font-size: 14px; font-weight: 600; border-radius: 7px; }
+
     .btn-primary {
       background: var(--brand-primary);
       color: #ffffff;
       border-color: rgba(255, 255, 255, 0.15);
       box-shadow: var(--shadow-sm);
     }
-
     .btn-primary:hover {
       background: var(--brand-hover);
+      box-shadow: var(--shadow-glow);
+    }
+    .btn-primary:active {
+      background: var(--brand-active);
     }
 
     .btn-secondary {
@@ -280,7 +315,6 @@
       color: var(--text-primary);
       border-color: var(--stroke-base);
     }
-
     .btn-secondary:hover {
       background: var(--surface-overlay);
       border-color: var(--stroke-strong);
@@ -291,17 +325,16 @@
       color: var(--text-primary);
       border-color: var(--stroke-strong);
     }
-
     .btn-outline:hover {
       background: var(--surface-accent-muted);
       border-color: var(--stroke-brand);
+      color: var(--text-brand);
     }
 
     .btn-ghost {
       background: transparent;
       color: var(--text-secondary);
     }
-
     .btn-ghost:hover {
       background: var(--surface-raised);
       color: var(--text-primary);
@@ -311,12 +344,21 @@
       background: var(--status-danger);
       color: #ffffff;
     }
-
     .btn-danger:hover {
       opacity: 0.9;
     }
 
-    /* Chips & Badges */
+    .btn-success {
+      background: var(--status-success);
+      color: #ffffff;
+    }
+
+    .btn-icon {
+      padding: 7px;
+      border-radius: 6px;
+    }
+
+    /* Badges & Chips */
     .badge {
       display: inline-flex;
       align-items: center;
@@ -327,6 +369,7 @@
       border-radius: 4px;
       border: 1px solid transparent;
       font-family: var(--font-mono);
+      white-space: nowrap;
     }
 
     .badge-dot {
@@ -340,30 +383,28 @@
       color: var(--text-brand);
       border-color: rgba(139, 92, 246, 0.25);
     }
-
-    .badge-brand .badge-dot {
-      background: var(--brand-primary);
-    }
+    .badge-brand .badge-dot { background: var(--brand-primary); }
 
     .badge-success {
       background: var(--status-success-bg);
       color: var(--status-success);
       border-color: rgba(16, 185, 129, 0.2);
     }
+    .badge-success .badge-dot { background: var(--status-success); }
 
-    .badge-success .badge-dot {
-      background: var(--status-success);
+    .badge-warning {
+      background: var(--status-warning-bg);
+      color: var(--status-warning);
+      border-color: rgba(245, 158, 11, 0.2);
     }
+    .badge-warning .badge-dot { background: var(--status-warning); }
 
     .badge-danger {
       background: var(--status-danger-bg);
       color: var(--status-danger);
       border-color: rgba(244, 63, 94, 0.2);
     }
-
-    .badge-danger .badge-dot {
-      background: var(--status-danger);
-    }
+    .badge-danger .badge-dot { background: var(--status-danger); }
 
     .badge-neutral {
       background: var(--surface-inset);
@@ -371,7 +412,7 @@
       border-color: var(--stroke-base);
     }
 
-    /* Cards */
+    /* Refined Cards with Smooth Elevation */
     .card {
       background: var(--surface-card);
       border: 1px solid var(--stroke-base);
@@ -379,58 +420,221 @@
       padding: 20px;
       box-shadow: var(--shadow-sm);
       transition: border-color var(--motion-quick) var(--ease-standard),
-                  box-shadow var(--motion-quick) var(--ease-standard);
+                  box-shadow var(--motion-quick) var(--ease-standard),
+                  transform var(--motion-quick) var(--ease-standard);
+      position: relative;
     }
 
-    .card:hover {
+    .card-interactive:hover {
       border-color: var(--stroke-strong);
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
     }
 
-    /* Views Container */
+    /* Course Card Image Zoom */
+    .course-thumb-box {
+      width: 100%;
+      height: 160px;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-bottom: 14px;
+      position: relative;
+      background: var(--surface-inset);
+      border: 1px solid var(--stroke-subtle);
+    }
+
+    .course-thumb-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform var(--motion-deliberate) var(--ease-standard);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--surface-inset), var(--surface-overlay));
+    }
+
+    .card-interactive:hover .course-thumb-img {
+      transform: scale(1.03);
+    }
+
+    /* View Containers */
     .view-container {
       display: none;
-      padding: 32px;
+      padding: 32px 24px;
       max-width: 1320px;
       margin: 0 auto;
-      animation: fadeIn var(--motion-medium) var(--ease-standard);
+      animation: viewEntrance var(--motion-medium) var(--ease-standard);
     }
 
     .view-container.active {
       display: block;
     }
 
-    @keyframes fadeIn {
+    @keyframes viewEntrance {
       from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Responsive Viewports */
-    @media (max-width: 900px) {
-      .prototype-bar { flex-direction: column; align-items: stretch; gap: 10px; }
-      .proto-nav { width: 100%; justify-content: flex-start; }
-      .proto-controls { justify-content: space-between; }
-      .view-container { padding: 16px; }
+    /* Form Fields */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .form-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .input-box {
+      width: 100%;
+      background: var(--surface-inset);
+      border: 1px solid var(--stroke-base);
+      color: var(--text-primary);
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color var(--motion-quick) var(--ease-standard),
+                  box-shadow var(--motion-quick) var(--ease-standard);
+    }
+
+    .input-box:focus {
+      border-color: var(--brand-primary);
+      box-shadow: 0 0 0 1px var(--brand-primary);
+    }
+
+    /* Interactive SVG Charts */
+    .chart-bar {
+      transition: height var(--motion-deliberate) var(--ease-standard),
+                  fill var(--motion-quick) var(--ease-standard);
+      cursor: pointer;
+    }
+    .chart-bar:hover {
+      fill: var(--brand-hover) !important;
+    }
+
+    /* Floating Tooltip */
+    .tooltip-box {
+      position: absolute;
+      background: var(--surface-overlay);
+      border: 1px solid var(--stroke-strong);
+      color: var(--text-primary);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      pointer-events: none;
+      box-shadow: var(--shadow-md);
+      z-index: 150;
+      display: none;
+    }
+
+    /* Skeleton Loading State */
+    .skeleton {
+      background: linear-gradient(90deg, var(--surface-card) 25%, var(--surface-overlay) 50%, var(--surface-card) 75%);
+      background-size: 200% 100%;
+      animation: skeletonPulse 1.5s infinite;
+      border-radius: 4px;
+    }
+    @keyframes skeletonPulse {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Toast Notification */
+    #toast-notice {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 300;
+      background: var(--surface-raised);
+      border: 1px solid var(--stroke-strong);
+      padding: 12px 18px;
+      border-radius: 8px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: transform var(--motion-deliberate) var(--ease-entrance),
+                  opacity var(--motion-deliberate) var(--ease-entrance);
+    }
+    #toast-notice.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    /* Reduced Motion */
+    body.reduced-motion * {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
     }
   </style>
 </head>
 <body>
 
-  <!-- Top Global Switcher Bar -->
+  <!-- Floating Hover Tooltip -->
+  <div id="chart-tooltip" class="tooltip-box"></div>
+
+  <!-- Global Toast -->
+  <div id="toast-notice">
+    <div style="color: var(--status-success);"><svg class="icon icon-lg" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+    <div>
+      <div style="font-weight: 600; font-size: 13px;" id="toast-title">Action Confirmed</div>
+      <div style="color: var(--text-secondary); font-size: 12px;" id="toast-desc">Event processed successfully.</div>
+    </div>
+  </div>
+
+  <!-- Top Sticky Navigation Bar -->
   <header class="prototype-bar">
     <div class="prototype-brand">
       <div class="brand-mark">E</div>
-      <span>EDCLIPSE <span style="font-weight:400; opacity:0.6; font-size:12px;">UI/UX DESIGN SYSTEM PROTOTYPE (PHASE 2.8)</span></span>
+      <span>EDCLIPSE <span style="font-weight:400; opacity:0.6; font-size:12px;">UI/UX DESIGN STUDIO (PHASE 2.8)</span></span>
     </div>
 
     <!-- Screen Navigation Switcher -->
     <nav class="proto-nav" aria-label="Prototype Views">
-      <button class="proto-nav-btn active" onclick="switchView('storefront')">1. Storefront & Catalog</button>
-      <button class="proto-nav-btn" onclick="switchView('student')">2. Student Dashboard</button>
-      <button class="proto-nav-btn" onclick="switchView('player')">3. Video Learning & Notes</button>
-      <button class="proto-nav-btn" onclick="switchView('admin')">4. Web Admin Data Table</button>
-      <button class="proto-nav-btn" onclick="switchView('audit')">5. Security Audit Explorer</button>
-      <button class="proto-nav-btn" onclick="switchView('desktop')">6. Desktop Workstation</button>
-      <button class="proto-nav-btn" onclick="switchView('lab')">7. Component & Motion Lab</button>
+      <button class="proto-nav-btn active" onclick="switchView('storefront')">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 2v20"/></svg>
+        1. Storefront
+      </button>
+      <button class="proto-nav-btn" onclick="switchView('auth')">
+        <svg class="icon" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        2. Auth Lifecycle
+      </button>
+      <button class="proto-nav-btn" onclick="switchView('student')">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        3. Student Hub
+      </button>
+      <button class="proto-nav-btn" onclick="switchView('player')">
+        <svg class="icon" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+        4. Video Player & Notes
+      </button>
+      <button class="proto-nav-btn" onclick="switchView('admin')">
+        <svg class="icon" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+        5. Admin & Analytics
+      </button>
+      <button class="proto-nav-btn" onclick="switchView('audit')">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        6. Audit Explorer
+      </button>
+      <button class="proto-nav-btn" onclick="switchView('desktop')">
+        <svg class="icon" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+        7. Desktop Workstation
+      </button>
+      <button class="proto-nav-btn" onclick="switchView('lab')">
+        <svg class="icon" viewBox="0 0 24 24"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="1" x2="7" y1="14" y2="14"/><line x1="9" x2="15" y1="8" y2="8"/><line x1="17" x2="23" y1="16" y2="16"/></svg>
+        8. Component & Motion Lab
+      </button>
     </nav>
 
     <!-- Theme & Accessibility Controls -->
@@ -440,8 +644,8 @@
         <button class="theme-btn active" id="theme-dark-btn" onclick="setTheme('dark')">Dark</button>
         <button class="theme-btn" id="theme-system-btn" onclick="setTheme('system')">System</button>
       </div>
-      <button class="btn btn-outline" style="padding: 4px 10px; font-size: 11px;" onclick="toggleReducedMotion()">
-        <span id="motion-indicator">Motion: On</span>
+      <button class="btn btn-outline btn-sm" onclick="toggleReducedMotion()">
+        <span id="motion-indicator">Motion: 80–280ms</span>
       </button>
     </div>
   </header>
@@ -450,135 +654,245 @@
        VIEW 1: STOREFRONT & DISCOVERY CATALOG
        ============================================================= -->
   <main id="view-storefront" class="view-container active">
-    <!-- Hero Showcase -->
-    <section style="text-align: center; padding: 48px 0 40px; max-width: 840px; margin: 0 auto;">
-      <div class="badge badge-brand" style="margin-bottom: 16px;">SOVEREIGN ENGINEERING ACADEMY v2.8</div>
-      <h1 style="font-size: 42px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; margin-bottom: 16px;">
+    <!-- Hero Section -->
+    <section style="text-align: center; padding: 44px 0 36px; max-width: 860px; margin: 0 auto;">
+      <div class="badge badge-brand" style="margin-bottom: 14px;">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+        SOVEREIGN ENGINEERING ACADEMY
+      </div>
+      <h1 style="font-size: 40px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; margin-bottom: 16px;">
         Master Distributed Systems, Native Desktop, & AI Architecture.
       </h1>
-      <p style="font-size: 16px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 28px;">
-        Production-grade curriculum built for software craftsmen and systems architects. Uncompromising engineering depth with forensic tamper-evident certification.
+      <p style="font-size: 15px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 26px;">
+        Production-grade curriculum built for elite software craftsmen and systems architects. Uncompromising engineering depth with forensic tamper-evident certification.
       </p>
-      <div style="display: flex; justify-content: center; gap: 14px;">
-        <button class="btn btn-primary" style="font-size: 14px; padding: 10px 22px;" onclick="openEnrollModal()">
-          Explore Curriculum &rarr;
+      <div style="display: flex; justify-content: center; gap: 12px;">
+        <button class="btn btn-primary btn-lg" onclick="openEnrollModal()">
+          Explore Curriculum
+          <svg class="icon" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </button>
-        <button class="btn btn-secondary" style="font-size: 14px; padding: 10px 22px;">
-          View Memberships
+        <button class="btn btn-secondary btn-lg" onclick="showToast('Starter tier gets 1 free non-stacking credit per 30 days.')">
+          View Membership Tiers
         </button>
       </div>
     </section>
 
-    <!-- Filter Bar -->
+    <!-- Filter Bar & Search -->
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 1px solid var(--stroke-base); padding-bottom: 16px; flex-wrap: wrap; gap: 12px;">
-      <div style="display: flex; gap: 8px;">
-        <button class="btn btn-secondary" style="font-size: 12px; font-weight: 600;">All Tracks</button>
-        <button class="btn btn-ghost" style="font-size: 12px;">Cloud Architecture</button>
-        <button class="btn btn-ghost" style="font-size: 12px;">Native Desktop</button>
-        <button class="btn btn-ghost" style="font-size: 12px;">Linux Security</button>
+      <div style="display: flex; gap: 6px; align-items: center;">
+        <button class="btn btn-secondary btn-sm" style="font-weight: 600;">All Tracks</button>
+        <button class="btn btn-ghost btn-sm">Distributed Systems</button>
+        <button class="btn btn-ghost btn-sm">Native Desktop</button>
+        <button class="btn btn-ghost btn-sm">Linux Security</button>
       </div>
-      <div style="color: var(--text-muted); font-size: 13px;">Showing 6 Courses • Fixed 1-Credit Unlocks</div>
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <div style="position: relative;">
+          <input type="text" placeholder="Search curriculum (press /)..." class="input-box" style="padding-left: 32px; width: 220px; font-size: 12px; padding-top: 6px; padding-bottom: 6px;">
+          <svg class="icon" style="position: absolute; left: 10px; top: 8px; color: var(--text-muted);" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="toggleSkeletonCards()">Toggle Skeletons</button>
+      </div>
     </div>
 
     <!-- Course Grid -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 24px;">
-      <!-- Card 1 -->
-      <article class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div id="course-cards-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 24px;">
+      
+      <!-- Course Card 1: CREDIT_ONLY / PAID -->
+      <article class="card card-interactive" style="display: flex; flex-direction: column; justify-content: space-between;">
         <div>
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
-            <span class="badge badge-brand">DISTRIBUTED SYSTEMS</span>
-            <span style="font-size: 15px; font-weight: 700; font-family: var(--font-mono); color: var(--text-primary);">$149 USD</span>
+          <div class="course-thumb-box">
+            <div class="course-thumb-img">
+              <svg class="icon icon-xl" style="color: var(--brand-primary); opacity: 0.8;" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            </div>
+            <span class="badge badge-brand" style="position: absolute; top: 10px; left: 10px;">CREDIT_ONLY</span>
+            <span class="badge badge-neutral" style="position: absolute; top: 10px; right: 10px;">ADVANCED</span>
           </div>
-          <h2 style="font-size: 18px; font-weight: 600; letter-spacing: -0.015em; margin-bottom: 8px;">
-            Raft Consensus & Distributed Storage in Rust
-          </h2>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px;">
+            <h2 style="font-size: 17px; font-weight: 600; letter-spacing: -0.015em;">Raft Consensus & Distributed Storage in Rust</h2>
+          </div>
           <p style="color: var(--text-secondary); font-size: 13px; line-height: 1.5; margin-bottom: 16px;">
             Build a Byzantine-fault-tolerant key-value store with leader election, log compaction, and dynamic cluster membership.
           </p>
         </div>
         <div>
-          <div style="display: flex; gap: 16px; font-size: 12px; color: var(--text-muted); margin-bottom: 16px; border-top: 1px solid var(--stroke-subtle); padding-top: 12px;">
-            <span>14 Modules</span>
-            <span>18.5 Hours</span>
-            <span>1 Credit Unlock</span>
+          <!-- Regional Pricing Invariant Display -->
+          <div style="background: var(--surface-inset); padding: 8px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 12px; font-family: var(--font-mono);">
+            <span style="color: var(--text-muted);">Regional Pricing:</span>
+            <span>$149 USD • 41,500 PKR • ₹12,400 INR</span>
           </div>
-          <button class="btn btn-primary" style="width: 100%;" onclick="openEnrollModal()">Enroll with 1 Credit</button>
+          <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--stroke-subtle); padding-top: 12px;">
+            <span style="font-size: 12px; color: var(--text-muted);">14 Modules • 18.5 Hrs</span>
+            <button class="btn btn-primary btn-sm" onclick="openEnrollModal()">
+              Enroll (1 Credit) &rarr;
+            </button>
+          </div>
         </div>
       </article>
 
-      <!-- Card 2 -->
-      <article class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+      <!-- Course Card 2: MEMBERSHIP_INCLUDED -->
+      <article class="card card-interactive" style="display: flex; flex-direction: column; justify-content: space-between;">
         <div>
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
-            <span class="badge badge-brand">NATIVE DESKTOP</span>
-            <span style="font-size: 15px; font-weight: 700; font-family: var(--font-mono); color: var(--text-primary);">$189 USD</span>
+          <div class="course-thumb-box">
+            <div class="course-thumb-img">
+              <svg class="icon icon-xl" style="color: #0ea5e9; opacity: 0.8;" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+            </div>
+            <span class="badge badge-success" style="position: absolute; top: 10px; left: 10px;">MEMBERSHIP_INCLUDED</span>
+            <span class="badge badge-neutral" style="position: absolute; top: 10px; right: 10px;">COMPREHENSIVE</span>
           </div>
-          <h2 style="font-size: 18px; font-weight: 600; letter-spacing: -0.015em; margin-bottom: 8px;">
-            Next.js 15 & Tauri v2 Deep Architecture
-          </h2>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px;">
+            <h2 style="font-size: 17px; font-weight: 600; letter-spacing: -0.015em;">Next.js 15 & Tauri v2 Deep Architecture</h2>
+          </div>
           <p style="color: var(--text-secondary); font-size: 13px; line-height: 1.5; margin-bottom: 16px;">
             Master hybrid desktop applications, IPC channels, local RTX hardware acceleration, and cross-platform security boundaries.
           </p>
         </div>
         <div>
-          <div style="display: flex; gap: 16px; font-size: 12px; color: var(--text-muted); margin-bottom: 16px; border-top: 1px solid var(--stroke-subtle); padding-top: 12px;">
-            <span>18 Modules</span>
-            <span>22.0 Hours</span>
-            <span>1 Credit Unlock</span>
+          <div style="background: var(--surface-inset); padding: 8px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 12px; font-family: var(--font-mono);">
+            <span style="color: var(--text-muted);">Regional Pricing:</span>
+            <span>$189 USD • 52,600 PKR • ₹15,700 INR</span>
           </div>
-          <button class="btn btn-primary" style="width: 100%;" onclick="openEnrollModal()">Enroll with 1 Credit</button>
+          <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--stroke-subtle); padding-top: 12px;">
+            <span style="font-size: 12px; color: var(--text-muted);">18 Modules • 22.0 Hrs</span>
+            <button class="btn btn-primary btn-sm" onclick="openEnrollModal()">
+              Enroll (1 Credit) &rarr;
+            </button>
+          </div>
         </div>
       </article>
 
-      <!-- Card 3 -->
-      <article class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+      <!-- Course Card 3: PAID_OR_CREDITS -->
+      <article class="card card-interactive" style="display: flex; flex-direction: column; justify-content: space-between;">
         <div>
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
-            <span class="badge badge-brand">SECURITY & FORENSICS</span>
-            <span style="font-size: 15px; font-weight: 700; font-family: var(--font-mono); color: var(--text-primary);">$129 USD</span>
+          <div class="course-thumb-box">
+            <div class="course-thumb-img">
+              <svg class="icon icon-xl" style="color: #f43f5e; opacity: 0.8;" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <span class="badge badge-warning" style="position: absolute; top: 10px; left: 10px;">PAID_OR_CREDITS</span>
+            <span class="badge badge-neutral" style="position: absolute; top: 10px; right: 10px;">SECURITY</span>
           </div>
-          <h2 style="font-size: 18px; font-weight: 600; letter-spacing: -0.015em; margin-bottom: 8px;">
-            Hardened Linux Forensics & Kernel Auditing
-          </h2>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px;">
+            <h2 style="font-size: 17px; font-weight: 600; letter-spacing: -0.015em;">Hardened Linux Forensics & Kernel Auditing</h2>
+          </div>
           <p style="color: var(--text-secondary); font-size: 13px; line-height: 1.5; margin-bottom: 16px;">
             eBPF tracing, auditd log verification, memory dump analysis, and cryptographic evidence preservation.
           </p>
         </div>
         <div>
-          <div style="display: flex; gap: 16px; font-size: 12px; color: var(--text-muted); margin-bottom: 16px; border-top: 1px solid var(--stroke-subtle); padding-top: 12px;">
-            <span>9 Modules</span>
-            <span>12.5 Hours</span>
-            <span>1 Credit Unlock</span>
+          <div style="background: var(--surface-inset); padding: 8px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 12px; font-family: var(--font-mono);">
+            <span style="color: var(--text-muted);">Regional Pricing:</span>
+            <span>$129 USD • 35,900 PKR • ₹10,700 INR</span>
           </div>
-          <button class="btn btn-primary" style="width: 100%;" onclick="openEnrollModal()">Enroll with 1 Credit</button>
+          <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--stroke-subtle); padding-top: 12px;">
+            <span style="font-size: 12px; color: var(--text-muted);">9 Modules • 12.5 Hrs</span>
+            <button class="btn btn-primary btn-sm" onclick="openEnrollModal()">
+              Enroll (1 Credit) &rarr;
+            </button>
+          </div>
         </div>
       </article>
+
     </div>
   </main>
 
   <!-- =============================================================
-       VIEW 2: STUDENT DASHBOARD & LEARNING HUB
+       VIEW 2: AUTHENTICATION LIFECYCLE (NEW DEDICATED VIEW)
+       ============================================================= -->
+  <main id="view-auth" class="view-container">
+    <div style="display: flex; justify-content: center; align-items: center; min-height: 580px;">
+      <div class="card" style="width: 100%; max-width: 460px; padding: 28px; box-shadow: var(--shadow-lg); border-color: var(--stroke-strong);">
+        
+        <!-- Auth Header with Logo -->
+        <div style="text-align: center; margin-bottom: 22px;">
+          <div class="brand-mark" style="width: 36px; height: 36px; margin: 0 auto 10px; font-size: 18px;">E</div>
+          <h1 style="font-size: 20px; font-weight: 700; letter-spacing: -0.02em;" id="auth-title">Sign in to Edclipse</h1>
+          <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;" id="auth-subtitle">Enter your credentials to access your courses & workstation</p>
+        </div>
+
+        <!-- Auth Subtabs -->
+        <div style="display: flex; background: var(--surface-inset); border-radius: 6px; padding: 2px; margin-bottom: 20px; border: 1px solid var(--stroke-base);">
+          <button class="btn btn-ghost btn-sm" id="auth-tab-login" style="flex: 1; font-weight: 600; color: var(--text-primary); background: var(--surface-card);" onclick="switchAuthMode('login')">Sign In</button>
+          <button class="btn btn-ghost btn-sm" id="auth-tab-register" style="flex: 1;" onclick="switchAuthMode('register')">Register</button>
+          <button class="btn btn-ghost btn-sm" id="auth-tab-mfa" style="flex: 1;" onclick="switchAuthMode('mfa')">Dual MFA</button>
+        </div>
+
+        <!-- Auth Form Content -->
+        <form onsubmit="handleAuthSubmit(event)">
+          <div class="form-group" id="group-name" style="display: none;">
+            <label class="form-label">Full Name</label>
+            <input type="text" placeholder="Dr. Elena Rostova" class="input-box" id="input-name">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input type="email" placeholder="elena@edclipse.org" class="input-box" id="input-email" required value="student@edclipse.org">
+          </div>
+
+          <div class="form-group" id="group-password">
+            <div class="form-label">
+              <span>Password</span>
+              <a href="#" style="color: var(--text-brand); font-weight: 400; text-decoration: none;" onclick="showToast('Password reset link dispatched via email.')">Forgot password?</a>
+            </div>
+            <div style="position: relative;">
+              <input type="password" placeholder="••••••••••••" class="input-box" id="input-password" style="padding-right: 36px;" oninput="updatePasswordStrength(this.value)">
+              <button type="button" onclick="togglePasswordVisibility()" style="position: absolute; right: 10px; top: 9px; background: none; border: none; color: var(--text-muted); cursor: pointer;">
+                <svg class="icon" id="eye-icon" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            <!-- Password Strength Meter -->
+            <div id="pw-meter-box" style="display: none; margin-top: 6px;">
+              <div style="height: 4px; background: var(--surface-inset); border-radius: 9999px; overflow: hidden; display: flex;">
+                <div id="pw-meter-bar" style="width: 75%; height: 100%; background: var(--status-success); border-radius: 9999px; transition: width 200ms ease;"></div>
+              </div>
+              <div style="font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); margin-top: 4px;" id="pw-meter-label">STRENGTH: STRONG (14 CHARS)</div>
+            </div>
+          </div>
+
+          <!-- MFA OTP Group -->
+          <div class="form-group" id="group-otp" style="display: none;">
+            <label class="form-label">6-Digit Authenticator TOTP Code</label>
+            <input type="text" placeholder="000 000" class="input-box" style="font-family: var(--font-mono); font-size: 16px; letter-spacing: 0.2em; text-align: center;">
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Enter the code from Google Authenticator or your security key.</div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 10px;" id="btn-auth-submit">
+            Sign In with Session Watchdog &rarr;
+          </button>
+        </form>
+
+        <!-- Rule 16 Security Footnote -->
+        <div style="margin-top: 20px; border-top: 1px solid var(--stroke-subtle); padding-top: 12px; text-align: center; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">
+          PROTECTED BY DUAL-MFA • 60S WATCHDOG EVACUATION
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- =============================================================
+       VIEW 3: STUDENT DASHBOARD & LEARNING WORKSPACE
        ============================================================= -->
   <main id="view-student" class="view-container">
-    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 28px;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
       <div>
         <div style="font-size: 12px; color: var(--text-muted); font-family: var(--font-mono); margin-bottom: 4px;">STUDENT ID: std_9042 • VERIFIED PRO ACCOUNT</div>
         <h1 style="font-size: 26px; font-weight: 700; letter-spacing: -0.02em;">Welcome back, Elena Rostova</h1>
       </div>
       <div style="display: flex; gap: 12px;">
-        <div class="card" style="padding: 10px 18px; display: flex; align-items: center; gap: 12px;">
-          <div style="font-size: 12px; color: var(--text-muted);">Available Credits:</div>
-          <div style="font-size: 18px; font-weight: 700; font-family: var(--font-mono); color: var(--brand-primary);">1 CREDIT</div>
+        <div class="card" style="padding: 8px 16px; display: flex; align-items: center; gap: 10px;">
+          <svg class="icon icon-lg" style="color: var(--brand-primary);" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <div>
+            <div style="font-size: 10px; color: var(--text-muted); font-family: var(--font-mono);">CURRENT BALANCE</div>
+            <div style="font-size: 16px; font-weight: 700; font-family: var(--font-mono); color: var(--brand-primary);">1 CREDIT</div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Active Resume Banner -->
-    <div class="card" style="background: linear-gradient(135deg, var(--surface-card), var(--surface-raised)); border: 1px solid var(--stroke-brand); margin-bottom: 32px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px;">
-      <div style="max-width: 600px;">
-        <span class="badge badge-brand" style="margin-bottom: 10px;">IN PROGRESS • LECTURE 4 OF 18</span>
-        <h2 style="font-size: 20px; font-weight: 600; margin-bottom: 6px;">Next.js 15 & Tauri v2 Deep Architecture</h2>
-        <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 14px;">Next topic: Asynchronous Rust Command Invocation and Typed Event Streaming</p>
+    <!-- Active Resume Card -->
+    <div class="card card-interactive" style="background: linear-gradient(135deg, var(--surface-card), var(--surface-raised)); border-color: var(--stroke-brand); margin-bottom: 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px;">
+      <div style="max-width: 620px;">
+        <span class="badge badge-brand" style="margin-bottom: 8px;">CONTINUE LEARNING • LECTURE 4 OF 18</span>
+        <h2 style="font-size: 19px; font-weight: 600; margin-bottom: 4px;">Next.js 15 & Tauri v2 Deep Architecture</h2>
+        <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 12px;">Next topic: Asynchronous Rust Command Invocation and Typed Event Streaming</p>
         <div style="display: flex; align-items: center; gap: 12px;">
           <div style="flex: 1; height: 6px; background: var(--surface-inset); border-radius: 9999px; overflow: hidden; width: 240px;">
             <div style="width: 48%; height: 100%; background: var(--brand-primary); border-radius: 9999px;"></div>
@@ -586,49 +900,93 @@
           <span style="font-size: 12px; font-family: var(--font-mono); color: var(--text-muted);">48% Complete</span>
         </div>
       </div>
-      <button class="btn btn-primary" onclick="switchView('player')">Resume Lecture &rarr;</button>
+      <button class="btn btn-primary" onclick="switchView('player')">
+        Resume Lecture (24:18)
+        <svg class="icon" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+      </button>
     </div>
 
-    <!-- Enrolled Courses -->
-    <h3 style="font-size: 18px; font-weight: 600; margin-bottom: 16px;">My Learning Workspace</h3>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;">
+    <!-- Analytics & Activity Row -->
+    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 28px;">
+      <!-- Weekly Learning Trend Chart -->
       <div class="card">
-        <h4 style="font-size: 16px; font-weight: 600; margin-bottom: 6px;">Distributed Systems in Rust</h4>
-        <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">12 of 14 lectures completed • Last active yesterday</div>
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-          <span class="badge badge-success">86% Completed</span>
-          <button class="btn btn-secondary" style="font-size: 12px;" onclick="switchView('player')">Open Syllabus</button>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+          <div>
+            <h3 style="font-size: 15px; font-weight: 600;">Weekly Study Velocity</h3>
+            <div style="font-size: 12px; color: var(--text-muted);">14.2 hours logged across 3 modules this week</div>
+          </div>
+          <span class="badge badge-success">+24% vs Last Week</span>
         </div>
+        <!-- Interactive SVG Bar Chart -->
+        <svg viewBox="0 0 500 120" style="width: 100%; height: 120px; overflow: visible;">
+          <line x1="0" y1="100" x2="500" y2="100" stroke="var(--stroke-base)" stroke-dasharray="3 3"/>
+          <line x1="0" y1="50" x2="500" y2="50" stroke="var(--stroke-base)" stroke-dasharray="3 3"/>
+          
+          <!-- Monday -->
+          <rect class="chart-bar" x="30" y="40" width="36" height="60" rx="3" fill="var(--brand-primary)" opacity="0.85" onmousemove="showChartTip(event, 'Mon: 2.5 hrs (Raft Consensus)')" onmouseout="hideChartTip()"/>
+          <text x="48" y="115" text-anchor="middle" font-size="11" fill="var(--text-muted)" font-family="var(--font-mono)">Mon</text>
+          
+          <!-- Tuesday -->
+          <rect class="chart-bar" x="100" y="25" width="36" height="75" rx="3" fill="var(--brand-primary)" opacity="0.85" onmousemove="showChartTip(event, 'Tue: 3.2 hrs (Tauri IPC)')" onmouseout="hideChartTip()"/>
+          <text x="118" y="115" text-anchor="middle" font-size="11" fill="var(--text-muted)" font-family="var(--font-mono)">Tue</text>
+
+          <!-- Wednesday -->
+          <rect class="chart-bar" x="170" y="60" width="36" height="40" rx="3" fill="var(--brand-primary)" opacity="0.85" onmousemove="showChartTip(event, 'Wed: 1.8 hrs (eBPF Tracing)')" onmouseout="hideChartTip()"/>
+          <text x="188" y="115" text-anchor="middle" font-size="11" fill="var(--text-muted)" font-family="var(--font-mono)">Wed</text>
+
+          <!-- Thursday -->
+          <rect class="chart-bar" x="240" y="20" width="36" height="80" rx="3" fill="var(--brand-primary)" opacity="0.85" onmousemove="showChartTip(event, 'Thu: 4.1 hrs (Whisper CUDA)')" onmouseout="hideChartTip()"/>
+          <text x="258" y="115" text-anchor="middle" font-size="11" fill="var(--text-muted)" font-family="var(--font-mono)">Thu</text>
+
+          <!-- Friday -->
+          <rect class="chart-bar" x="310" y="45" width="36" height="55" rx="3" fill="var(--brand-primary)" opacity="0.85" onmousemove="showChartTip(event, 'Fri: 2.6 hrs (Audit Logs)')" onmouseout="hideChartTip()"/>
+          <text x="328" y="115" text-anchor="middle" font-size="11" fill="var(--text-muted)" font-family="var(--font-mono)">Fri</text>
+
+          <!-- Saturday -->
+          <rect class="chart-bar" x="380" y="80" width="36" height="20" rx="3" fill="var(--stroke-strong)" opacity="0.85" onmousemove="showChartTip(event, 'Sat: 0.8 hrs (Review)')" onmouseout="hideChartTip()"/>
+          <text x="398" y="115" text-anchor="middle" font-size="11" fill="var(--text-muted)" font-family="var(--font-mono)">Sat</text>
+
+          <!-- Sunday -->
+          <rect class="chart-bar" x="450" y="90" width="36" height="10" rx="3" fill="var(--stroke-strong)" opacity="0.85" onmousemove="showChartTip(event, 'Sun: Rest Day')" onmouseout="hideChartTip()"/>
+          <text x="468" y="115" text-anchor="middle" font-size="11" fill="var(--text-muted)" font-family="var(--font-mono)">Sun</text>
+        </svg>
       </div>
-      <div class="card">
-        <h4 style="font-size: 16px; font-weight: 600; margin-bottom: 6px;">Hardened Linux Forensics</h4>
-        <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">All 9 lectures completed • Certificate verified</div>
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-          <span class="badge badge-neutral">Certificate Issued</span>
-          <button class="btn btn-outline" style="font-size: 12px;">View Proof</button>
+
+      <!-- Credential & Certificate Card -->
+      <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <span class="badge badge-success" style="margin-bottom: 8px;">VERIFIED CERTIFICATE</span>
+          <h3 style="font-size: 15px; font-weight: 600; margin-bottom: 6px;">Linux Forensics Certified</h3>
+          <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.5;">
+            Cryptographic SHA-256 seal issued for 100% completion of kernel auditing modules.
+          </p>
+        </div>
+        <div style="border-top: 1px solid var(--stroke-subtle); padding-top: 12px; display: flex; justify-content: space-between; align-items: center;">
+          <span style="font-size: 11px; font-family: var(--font-mono); color: var(--text-muted);">#CERT-8842</span>
+          <button class="btn btn-outline btn-sm" onclick="showToast('Certificate PDF downloaded.')">Download PDF</button>
         </div>
       </div>
     </div>
   </main>
 
   <!-- =============================================================
-       VIEW 3: VIDEO LEARNING & DIRECTION 3 READING NOTES
+       VIEW 4: VIDEO LEARNING EXPERIENCE & EDITORIAL NOTES
        ============================================================= -->
   <main id="view-player" class="view-container">
     <div style="display: flex; gap: 24px; flex-wrap: wrap;">
-      <!-- Video Player & Notes Column (Left) -->
+      <!-- Video Player Column (Left) -->
       <div style="flex: 1; min-width: 580px;">
         <!-- Simulated Video Stage -->
         <div style="background: #000; border-radius: 8px; overflow: hidden; border: 1px solid var(--stroke-base); position: relative; aspect-ratio: 16/9; display: flex; flex-direction: column; justify-content: space-between; padding: 16px;">
           <!-- Top Watermark (Rule 16 Forensic Invariant) -->
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <span class="badge badge-neutral" style="background: rgba(0,0,0,0.6); color: #fff; font-size: 10px;">1080p Bunny Stream</span>
-            <span style="font-family: var(--font-mono); font-size: 11px; color: rgba(255,255,255,0.4);">std_9042 • 192.168.***.***</span>
+            <span style="font-family: var(--font-mono); font-size: 11px; color: rgba(255,255,255,0.4);" id="player-watermark">std_9042 • 192.168.***.***</span>
           </div>
           <!-- Center Play Trigger -->
           <div style="text-align: center;">
             <button class="btn btn-primary" style="border-radius: 50%; width: 56px; height: 56px; padding: 0; box-shadow: 0 0 30px rgba(139, 92, 246, 0.5);">
-              ▶
+              <svg class="icon icon-lg" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
             </button>
           </div>
           <!-- Bottom Controls Bar -->
@@ -640,23 +998,23 @@
             <div style="flex: 1; height: 4px; background: rgba(255,255,255,0.2); border-radius: 9999px;">
               <div style="width: 52%; height: 100%; background: var(--brand-primary); border-radius: 9999px;"></div>
             </div>
-            <div style="display: flex; gap: 8px;">
-              <span style="color:#fff; font-size:12px; cursor:pointer;">[CC]</span>
-              <span style="color:#fff; font-size:12px; cursor:pointer;">[1.25x]</span>
-              <span style="color:#fff; font-size:12px; cursor:pointer;">[⛶]</span>
+            <div style="display: flex; gap: 10px; color: #fff; font-size: 12px;">
+              <span style="cursor: pointer;">[CC]</span>
+              <span style="cursor: pointer;">[1.25x]</span>
+              <span style="cursor: pointer;">[⛶]</span>
             </div>
           </div>
         </div>
 
         <!-- Lecture Meta -->
-        <div style="margin-top: 18px; margin-bottom: 24px;">
-          <h1 style="font-size: 22px; font-weight: 700; margin-bottom: 4px;">Lecture 4: IPC Serialization & Rust State Buffers</h1>
+        <div style="margin-top: 16px; margin-bottom: 20px;">
+          <h1 style="font-size: 21px; font-weight: 700; margin-bottom: 4px;">Lecture 4: IPC Serialization & Rust State Buffers</h1>
           <div style="font-size: 12px; color: var(--text-muted);">Published October 2026 • Instructor: Chief Systems Architect</div>
         </div>
 
         <!-- Direction 3 Reading Notes Refinement -->
         <div class="card" style="background: var(--reading-canvas); border-color: var(--stroke-base); padding: 24px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--stroke-subtle); padding-bottom: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--stroke-subtle); padding-bottom: 10px;">
             <span style="font-weight: 600; font-size: 14px; letter-spacing: -0.01em;">Transcribed Syllabus & Editorial Notes</span>
             <span class="badge badge-neutral">Refinement 3: Academic Comfort</span>
           </div>
@@ -675,45 +1033,48 @@
       <!-- Syllabus Accordion Column (Right) -->
       <aside style="width: 340px;">
         <div class="card" style="padding: 16px;">
-          <h3 style="font-size: 15px; font-weight: 600; margin-bottom: 14px; border-bottom: 1px solid var(--stroke-subtle); padding-bottom: 10px;">Course Curriculum (18 Lectures)</h3>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--stroke-subtle); padding-bottom: 10px;">
+            <h3 style="font-size: 14px; font-weight: 600;">Course Curriculum</h3>
+            <span style="font-size: 11px; font-family: var(--font-mono); color: var(--text-muted);">4/18 Done</span>
+          </div>
           
           <div style="display: flex; flex-direction: column; gap: 8px;">
-            <div style="padding: 10px; border-radius: 6px; background: var(--surface-inset); display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
+            <div style="padding: 9px; border-radius: 6px; background: var(--surface-inset); display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
               <div>
-                <span style="color: var(--status-success); margin-right: 6px;">✓</span>
+                <svg class="icon icon-sm" style="color: var(--status-success); margin-right: 6px;" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
                 <span>1. Architecture Fundamentals</span>
               </div>
               <span style="font-size: 11px; font-family: var(--font-mono); color: var(--text-muted);">14:20</span>
             </div>
 
-            <div style="padding: 10px; border-radius: 6px; background: var(--surface-inset); display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
+            <div style="padding: 9px; border-radius: 6px; background: var(--surface-inset); display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
               <div>
-                <span style="color: var(--status-success); margin-right: 6px;">✓</span>
-                <span>2. Dual-Bridge Security Model</span>
+                <svg class="icon icon-sm" style="color: var(--status-success); margin-right: 6px;" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>2. Dual-Bridge Security</span>
               </div>
               <span style="font-size: 11px; font-family: var(--font-mono); color: var(--text-muted);">18:45</span>
             </div>
 
-            <div style="padding: 10px; border-radius: 6px; background: var(--surface-inset); display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
+            <div style="padding: 9px; border-radius: 6px; background: var(--surface-inset); display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
               <div>
-                <span style="color: var(--status-success); margin-right: 6px;">✓</span>
+                <svg class="icon icon-sm" style="color: var(--status-success); margin-right: 6px;" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
                 <span>3. Subtitle Audio Pipelines</span>
               </div>
               <span style="font-size: 11px; font-family: var(--font-mono); color: var(--text-muted);">21:10</span>
             </div>
 
             <!-- Active Lecture -->
-            <div style="padding: 10px; border-radius: 6px; background: var(--surface-accent-muted); border: 1px solid var(--stroke-brand); display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600;">
+            <div style="padding: 9px; border-radius: 6px; background: var(--surface-accent-muted); border: 1px solid var(--stroke-brand); display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600;">
               <div>
-                <span style="color: var(--brand-primary); margin-right: 6px;">▶</span>
+                <svg class="icon icon-sm" style="color: var(--brand-primary); margin-right: 6px;" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
                 <span>4. IPC Serialization & Buffers</span>
               </div>
               <span style="font-size: 11px; font-family: var(--font-mono); color: var(--text-brand);">24:18</span>
             </div>
 
-            <div style="padding: 10px; border-radius: 6px; background: var(--surface-card); display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--text-muted);">
+            <div style="padding: 9px; border-radius: 6px; background: var(--surface-card); display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--text-muted);">
               <div>
-                <span style="margin-right: 6px;">🔒</span>
+                <svg class="icon icon-sm" style="margin-right: 6px;" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                 <span>5. Faster-Whisper GPU Bindings</span>
               </div>
               <span style="font-size: 11px; font-family: var(--font-mono);">19:30</span>
@@ -725,29 +1086,65 @@
   </main>
 
   <!-- =============================================================
-       VIEW 4: WEB ADMIN DASHBOARD & DENSE DATA TABLE (DIRECTION 2)
+       VIEW 5: WEB ADMIN CONSOLE & REVENUE ANALYTICS (DIRECTION 2)
        ============================================================= -->
   <main id="view-admin" class="view-container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 14px;">
       <div>
         <div style="font-size: 12px; font-family: var(--font-mono); color: var(--text-muted);">STAFF RBAC 4.0 CONSOLE • SUPERADMIN ELEVATION</div>
-        <h1 style="font-size: 24px; font-weight: 700;">Staff Directory & Capability Matrix</h1>
+        <h1 style="font-size: 24px; font-weight: 700;">Financial Metrics & Staff Directory</h1>
       </div>
       <div style="display: flex; gap: 10px;">
-        <button class="btn btn-outline" style="font-size: 12px;">Export Audit CSV</button>
-        <button class="btn btn-primary" style="font-size: 12px;">+ Grant Capability</button>
+        <button class="btn btn-outline btn-sm" onclick="showToast('Exporting audit logs to CSV...')">Export CSV</button>
+        <button class="btn btn-primary btn-sm" onclick="showToast('Capability grant drawer opened.')">+ Grant Capability</button>
       </div>
+    </div>
+
+    <!-- Animated Revenue Chart -->
+    <div class="card" style="margin-bottom: 24px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <div>
+          <h3 style="font-size: 15px; font-weight: 600;">Monthly Platform Gross Settlement (Multi-Currency)</h3>
+          <div style="font-size: 12px; color: var(--text-muted);">$84,920 USD • 2,420,000 PKR • ₹890,000 INR settled</div>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-secondary btn-sm" style="font-size: 11px;">USD</button>
+          <button class="btn btn-ghost btn-sm" style="font-size: 11px;">PKR</button>
+          <button class="btn btn-ghost btn-sm" style="font-size: 11px;">INR</button>
+        </div>
+      </div>
+      <!-- Interactive Line Chart SVG -->
+      <svg viewBox="0 0 800 140" style="width: 100%; height: 140px; overflow: visible;">
+        <defs>
+          <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--brand-primary)" stop-opacity="0.3"/>
+            <stop offset="100%" stop-color="var(--brand-primary)" stop-opacity="0.0"/>
+          </linearGradient>
+        </defs>
+        <line x1="0" y1="120" x2="800" y2="120" stroke="var(--stroke-base)"/>
+        <line x1="0" y1="60" x2="800" y2="60" stroke="var(--stroke-base)" stroke-dasharray="3 3"/>
+        
+        <!-- Fill Area -->
+        <polygon points="0,120 0,90 100,85 200,60 300,75 400,40 500,50 600,30 700,20 800,10 800,120" fill="url(#chartGradient)"/>
+        
+        <!-- Stroke Line -->
+        <polyline points="0,90 100,85 200,60 300,75 400,40 500,50 600,30 700,20 800,10" fill="none" stroke="var(--brand-primary)" stroke-width="2.5" stroke-linecap="round"/>
+        
+        <!-- Data Points with Hover Triggers -->
+        <circle cx="200" cy="60" r="4" fill="var(--brand-primary)" stroke="var(--surface-card)" stroke-width="2" onmousemove="showChartTip(event, 'Week 2: $18,400 USD')" onmouseout="hideChartTip()"/>
+        <circle cx="400" cy="40" r="4" fill="var(--brand-primary)" stroke="var(--surface-card)" stroke-width="2" onmousemove="showChartTip(event, 'Week 3: $26,200 USD')" onmouseout="hideChartTip()"/>
+        <circle cx="600" cy="30" r="4" fill="var(--brand-primary)" stroke="var(--surface-card)" stroke-width="2" onmousemove="showChartTip(event, 'Week 4: $32,100 USD')" onmouseout="hideChartTip()"/>
+        <circle cx="800" cy="10" r="5" fill="var(--brand-primary)" stroke="var(--surface-card)" stroke-width="2" onmousemove="showChartTip(event, 'Today: $84,920 USD Total')" onmouseout="hideChartTip()"/>
+      </svg>
     </div>
 
     <!-- Direction 2 High-Density Table Refinement -->
     <div class="card" style="padding: 0; overflow: hidden;">
-      <!-- Table Controls -->
-      <div style="padding: 12px 16px; border-bottom: 1px solid var(--stroke-base); display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--surface-raised);">
-        <input type="text" placeholder="Filter by staff name, ID, or capability..." style="background: var(--surface-inset); border: 1px solid var(--stroke-base); color: var(--text-primary); padding: 6px 12px; border-radius: 6px; font-size: 12px; width: 280px; outline: none;">
-        <div style="font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);">Density: Compact 34px • 4 Active Staff</div>
+      <div style="padding: 10px 16px; border-bottom: 1px solid var(--stroke-base); display: flex; justify-content: space-between; align-items: center; background: var(--surface-raised);">
+        <input type="text" placeholder="Filter staff name, ID, or capability..." style="background: var(--surface-inset); border: 1px solid var(--stroke-base); color: var(--text-primary); padding: 5px 10px; border-radius: 5px; font-size: 12px; width: 260px; outline: none;">
+        <div style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">Density: Compact 34px • 4 Operators</div>
       </div>
 
-      <!-- Table Element -->
       <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
         <thead>
           <tr style="border-bottom: 1px solid var(--stroke-base); background: var(--surface-inset); color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase;">
@@ -761,41 +1158,41 @@
           </tr>
         </thead>
         <tbody>
-          <tr style="border-bottom: 1px solid var(--stroke-subtle); height: 36px; transition: background var(--motion-quick) var(--ease-standard);" onmouseover="this.style.background='var(--surface-accent-muted)'" onmouseout="this.style.background='transparent'">
-            <td style="padding: 8px 16px; font-family: var(--font-mono); font-weight: 600;">stf_001</td>
-            <td style="padding: 8px 16px; font-weight: 500;">Omar M. (Founder)</td>
-            <td style="padding: 8px 16px;"><span class="badge badge-brand">SUPERADMIN (L5)</span></td>
-            <td style="padding: 8px 16px; font-family: var(--font-mono); font-size: 12px;">system.*, staff.*, rbac.*</td>
-            <td style="padding: 8px 16px; font-family: var(--font-mono);">2 / 5</td>
-            <td style="padding: 8px 16px;"><span class="badge badge-success"><span class="badge-dot"></span>ACTIVE</span></td>
-            <td style="padding: 8px 16px; text-align: right;"><button class="btn btn-ghost" style="padding: 2px 8px; font-size: 12px;">Edit</button></td>
+          <tr style="border-bottom: 1px solid var(--stroke-subtle); height: 34px; transition: background 120ms ease;" onmouseover="this.style.background='var(--surface-accent-muted)'" onmouseout="this.style.background='transparent'">
+            <td style="padding: 6px 16px; font-family: var(--font-mono); font-weight: 600;">stf_001</td>
+            <td style="padding: 6px 16px; font-weight: 500;">Omar M. (Founder)</td>
+            <td style="padding: 6px 16px;"><span class="badge badge-brand">SUPERADMIN (L5)</span></td>
+            <td style="padding: 6px 16px; font-family: var(--font-mono); font-size: 11px;">system.*, staff.*, rbac.*</td>
+            <td style="padding: 6px 16px; font-family: var(--font-mono);">2 / 5</td>
+            <td style="padding: 6px 16px;"><span class="badge badge-success"><span class="badge-dot"></span>ACTIVE</span></td>
+            <td style="padding: 6px 16px; text-align: right;"><button class="btn btn-ghost btn-sm">Edit</button></td>
           </tr>
-          <tr style="border-bottom: 1px solid var(--stroke-subtle); height: 36px; transition: background var(--motion-quick) var(--ease-standard);" onmouseover="this.style.background='var(--surface-accent-muted)'" onmouseout="this.style.background='transparent'">
-            <td style="padding: 8px 16px; font-family: var(--font-mono); font-weight: 600;">stf_042</td>
-            <td style="padding: 8px 16px; font-weight: 500;">Marcus Vance</td>
-            <td style="padding: 8px 16px;"><span class="badge badge-neutral">SECURITY (L4)</span></td>
-            <td style="padding: 8px 16px; font-family: var(--font-mono); font-size: 12px;">security.audit.*, staff.view</td>
-            <td style="padding: 8px 16px; font-family: var(--font-mono);">1 / 5</td>
-            <td style="padding: 8px 16px;"><span class="badge badge-success"><span class="badge-dot"></span>ACTIVE</span></td>
-            <td style="padding: 8px 16px; text-align: right;"><button class="btn btn-ghost" style="padding: 2px 8px; font-size: 12px;">Edit</button></td>
+          <tr style="border-bottom: 1px solid var(--stroke-subtle); height: 34px; transition: background 120ms ease;" onmouseover="this.style.background='var(--surface-accent-muted)'" onmouseout="this.style.background='transparent'">
+            <td style="padding: 6px 16px; font-family: var(--font-mono); font-weight: 600;">stf_042</td>
+            <td style="padding: 6px 16px; font-weight: 500;">Marcus Vance</td>
+            <td style="padding: 6px 16px;"><span class="badge badge-neutral">SECURITY (L4)</span></td>
+            <td style="padding: 6px 16px; font-family: var(--font-mono); font-size: 11px;">security.audit.*, staff.view</td>
+            <td style="padding: 6px 16px; font-family: var(--font-mono);">1 / 5</td>
+            <td style="padding: 6px 16px;"><span class="badge badge-success"><span class="badge-dot"></span>ACTIVE</span></td>
+            <td style="padding: 6px 16px; text-align: right;"><button class="btn btn-ghost btn-sm">Edit</button></td>
           </tr>
-          <tr style="border-bottom: 1px solid var(--stroke-subtle); height: 36px; transition: background var(--motion-quick) var(--ease-standard);" onmouseover="this.style.background='var(--surface-accent-muted)'" onmouseout="this.style.background='transparent'">
-            <td style="padding: 8px 16px; font-family: var(--font-mono); font-weight: 600;">stf_089</td>
-            <td style="padding: 8px 16px; font-weight: 500;">Sarah Chen</td>
-            <td style="padding: 8px 16px;"><span class="badge badge-neutral">CONTENT (L3)</span></td>
-            <td style="padding: 8px 16px; font-family: var(--font-mono); font-size: 12px;">content.curriculum.*</td>
-            <td style="padding: 8px 16px; font-family: var(--font-mono);">1 / 5</td>
-            <td style="padding: 8px 16px;"><span class="badge badge-success"><span class="badge-dot"></span>ACTIVE</span></td>
-            <td style="padding: 8px 16px; text-align: right;"><button class="btn btn-ghost" style="padding: 2px 8px; font-size: 12px;">Edit</button></td>
+          <tr style="border-bottom: 1px solid var(--stroke-subtle); height: 34px; transition: background 120ms ease;" onmouseover="this.style.background='var(--surface-accent-muted)'" onmouseout="this.style.background='transparent'">
+            <td style="padding: 6px 16px; font-family: var(--font-mono); font-weight: 600;">stf_089</td>
+            <td style="padding: 6px 16px; font-weight: 500;">Sarah Chen</td>
+            <td style="padding: 6px 16px;"><span class="badge badge-neutral">CONTENT (L3)</span></td>
+            <td style="padding: 6px 16px; font-family: var(--font-mono); font-size: 11px;">content.curriculum.*</td>
+            <td style="padding: 6px 16px; font-family: var(--font-mono);">1 / 5</td>
+            <td style="padding: 6px 16px;"><span class="badge badge-success"><span class="badge-dot"></span>ACTIVE</span></td>
+            <td style="padding: 6px 16px; text-align: right;"><button class="btn btn-ghost btn-sm">Edit</button></td>
           </tr>
-          <tr style="height: 36px; transition: background var(--motion-quick) var(--ease-standard);" onmouseover="this.style.background='var(--surface-accent-muted)'" onmouseout="this.style.background='transparent'">
-            <td style="padding: 8px 16px; font-family: var(--font-mono); font-weight: 600;">stf_112</td>
-            <td style="padding: 8px 16px; font-weight: 500;">David Ross (Temp)</td>
-            <td style="padding: 8px 16px;"><span class="badge badge-danger">REVOKED (L0)</span></td>
-            <td style="padding: 8px 16px; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted);">-</td>
-            <td style="padding: 8px 16px; font-family: var(--font-mono);">0 / 5</td>
-            <td style="padding: 8px 16px;"><span class="badge badge-danger"><span class="badge-dot"></span>REVOKED</span></td>
-            <td style="padding: 8px 16px; text-align: right;"><button class="btn btn-ghost" style="padding: 2px 8px; font-size: 12px;">Reinstate</button></td>
+          <tr style="height: 34px; transition: background 120ms ease;" onmouseover="this.style.background='var(--surface-accent-muted)'" onmouseout="this.style.background='transparent'">
+            <td style="padding: 6px 16px; font-family: var(--font-mono); font-weight: 600;">stf_112</td>
+            <td style="padding: 6px 16px; font-weight: 500;">David Ross (Temp)</td>
+            <td style="padding: 6px 16px;"><span class="badge badge-danger">REVOKED (L0)</span></td>
+            <td style="padding: 6px 16px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);">-</td>
+            <td style="padding: 6px 16px; font-family: var(--font-mono);">0 / 5</td>
+            <td style="padding: 6px 16px;"><span class="badge badge-danger"><span class="badge-dot"></span>REVOKED</span></td>
+            <td style="padding: 6px 16px; text-align: right;"><button class="btn btn-ghost btn-sm" onclick="showToast('Staff member reinstated.')">Reinstate</button></td>
           </tr>
         </tbody>
       </table>
@@ -803,7 +1200,7 @@
   </main>
 
   <!-- =============================================================
-       VIEW 5: SECURITY AUDIT LOG EXPLORER (PHASE 2.7 PARITY)
+       VIEW 6: SECURITY AUDIT LOG EXPLORER (PHASE 2.7 PARITY)
        ============================================================= -->
   <main id="view-audit" class="view-container">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
@@ -812,12 +1209,12 @@
         <h1 style="font-size: 24px; font-weight: 700;">Native Audit Log Explorer</h1>
       </div>
       <div style="display: flex; gap: 8px;">
-        <span class="badge badge-success">Live Tail: Connected</span>
-        <button class="btn btn-secondary" style="font-size: 12px;" onclick="openAuditDiffDrawer()">Open Diff Inspector</button>
+        <span class="badge badge-success"><span class="badge-dot"></span>SSE Live Tail</span>
+        <button class="btn btn-secondary btn-sm" onclick="openAuditDiffDrawer()">Open Diff Inspector</button>
       </div>
     </div>
 
-    <!-- KPI Summary Row -->
+    <!-- KPI Row -->
     <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;">
       <div class="card" style="padding: 14px;">
         <div style="font-size: 11px; font-family: var(--font-mono); color: var(--text-muted);">TOTAL LOGGED EVENTS</div>
@@ -861,7 +1258,7 @@
             <td style="padding: 8px 16px; font-family: var(--font-mono); font-weight: 600;">staff.role.grant</td>
             <td style="padding: 8px 16px; font-family: var(--font-mono);">usr_1049</td>
             <td style="padding: 8px 16px; font-family: var(--font-mono); color: var(--text-muted);">192.168.***.***</td>
-            <td style="padding: 8px 16px; text-align: right;"><button class="btn btn-ghost" style="padding: 2px 8px; font-size: 12px;">Diff &rarr;</button></td>
+            <td style="padding: 8px 16px; text-align: right;"><button class="btn btn-ghost btn-sm">Diff &rarr;</button></td>
           </tr>
           <tr style="border-bottom: 1px solid var(--stroke-subtle); height: 36px;">
             <td style="padding: 8px 16px; font-family: var(--font-mono); font-size: 12px;">2026-10-20 12:38:14Z</td>
@@ -871,7 +1268,7 @@
             <td style="padding: 8px 16px; font-family: var(--font-mono); font-weight: 600;">desktop.device.revoke</td>
             <td style="padding: 8px 16px; font-family: var(--font-mono);">dev_8812</td>
             <td style="padding: 8px 16px; font-family: var(--font-mono); color: var(--text-muted);">10.0.***.***</td>
-            <td style="padding: 8px 16px; text-align: right;"><button class="btn btn-ghost" style="padding: 2px 8px; font-size: 12px;">Diff &rarr;</button></td>
+            <td style="padding: 8px 16px; text-align: right;"><button class="btn btn-ghost btn-sm">Diff &rarr;</button></td>
           </tr>
           <tr style="height: 36px;">
             <td style="padding: 8px 16px; font-family: var(--font-mono); font-size: 12px;">2026-10-20 11:12:00Z</td>
@@ -881,7 +1278,7 @@
             <td style="padding: 8px 16px; font-family: var(--font-mono); font-weight: 600;">lecture.publish</td>
             <td style="padding: 8px 16px; font-family: var(--font-mono);">lec_4021</td>
             <td style="padding: 8px 16px; font-family: var(--font-mono); color: var(--text-muted);">172.16.***.***</td>
-            <td style="padding: 8px 16px; text-align: right;"><button class="btn btn-ghost" style="padding: 2px 8px; font-size: 12px;">Diff &rarr;</button></td>
+            <td style="padding: 8px 16px; text-align: right;"><button class="btn btn-ghost btn-sm">Diff &rarr;</button></td>
           </tr>
         </tbody>
       </table>
@@ -889,7 +1286,7 @@
   </main>
 
   <!-- =============================================================
-       VIEW 6: WINDOWS DESKTOP CONTROL CENTER WORKSTATION
+       VIEW 7: WINDOWS DESKTOP CONTROL CENTER WORKSTATION
        ============================================================= -->
   <main id="view-desktop" class="view-container">
     <div style="background: var(--surface-card); border: 1px solid var(--stroke-strong); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-lg);">
@@ -909,18 +1306,18 @@
         </div>
       </div>
 
-      <!-- Desktop Body Multi-Pane Split -->
-      <div style="display: flex; height: 520px;">
+      <!-- Desktop Multi-Pane Body -->
+      <div style="display: flex; height: 500px;">
         <!-- Left Workstation Nav -->
         <aside style="width: 220px; background: var(--surface-inset); border-right: 1px solid var(--stroke-base); padding: 14px;">
           <div style="font-size: 11px; font-family: var(--font-mono); color: var(--text-muted); margin-bottom: 10px;">WORKSTATIONS</div>
           <div style="display: flex; flex-direction: column; gap: 4px;">
-            <button class="btn btn-ghost" style="justify-content: flex-start; font-size: 13px; font-weight: 500;">Overview</button>
-            <button class="btn btn-ghost" style="justify-content: flex-start; font-size: 13px; font-weight: 500;">Curriculum Editor</button>
-            <button class="btn btn-secondary" style="justify-content: flex-start; font-size: 13px; font-weight: 600;">Subtitle Studio</button>
-            <button class="btn btn-ghost" style="justify-content: flex-start; font-size: 13px; font-weight: 500;">Smart Importer</button>
-            <button class="btn btn-ghost" style="justify-content: flex-start; font-size: 13px; font-weight: 500;">Access Matrix</button>
-            <button class="btn btn-ghost" style="justify-content: flex-start; font-size: 13px; font-weight: 500;">Audit Explorer</button>
+            <button class="btn btn-ghost btn-sm" style="justify-content: flex-start;">Overview</button>
+            <button class="btn btn-ghost btn-sm" style="justify-content: flex-start;">Curriculum Editor</button>
+            <button class="btn btn-secondary btn-sm" style="justify-content: flex-start; font-weight: 600;">Subtitle Studio</button>
+            <button class="btn btn-ghost btn-sm" style="justify-content: flex-start;">Smart Importer</button>
+            <button class="btn btn-ghost btn-sm" style="justify-content: flex-start;">Access Matrix</button>
+            <button class="btn btn-ghost btn-sm" style="justify-content: flex-start;">Audit Explorer</button>
           </div>
         </aside>
 
@@ -929,20 +1326,19 @@
           <div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
               <div>
-                <h2 style="font-size: 18px; font-weight: 700;">Faster-Whisper CUDA Subtitle Studio</h2>
+                <h2 style="font-size: 17px; font-weight: 700;">Faster-Whisper CUDA Subtitle Studio</h2>
                 <div style="font-size: 12px; color: var(--text-secondary);">Active file: <code>lecture_04_rust_ipc.mp4</code> (Duration: 24:18)</div>
               </div>
               <div style="display: flex; gap: 8px;">
-                <button class="btn btn-outline" style="font-size: 12px;">Export .SRT</button>
-                <button class="btn btn-primary" style="font-size: 12px;">Start Transcription</button>
+                <button class="btn btn-outline btn-sm" onclick="showToast('Subtitles exported to .SRT format.')">Export .SRT</button>
+                <button class="btn btn-primary btn-sm" onclick="showToast('CUDA extraction pipeline initiated on RTX 5080.')">Start Transcription</button>
               </div>
             </div>
 
             <!-- Waveform Simulation -->
             <div style="background: var(--surface-inset); border: 1px solid var(--stroke-base); border-radius: 6px; padding: 16px; margin-bottom: 16px;">
               <div style="font-size: 11px; font-family: var(--font-mono); color: var(--text-muted); margin-bottom: 8px;">AUDIO WAVEFORM & VAD ALIGNMENT</div>
-              <div style="height: 60px; display: flex; align-items: center; gap: 3px;">
-                <!-- Simulated Waveform Bars -->
+              <div style="height: 55px; display: flex; align-items: center; gap: 3px;">
                 <div style="width: 4px; height: 20%; background: var(--stroke-strong); border-radius: 2px;"></div>
                 <div style="width: 4px; height: 60%; background: var(--brand-primary); border-radius: 2px;"></div>
                 <div style="width: 4px; height: 85%; background: var(--brand-primary); border-radius: 2px;"></div>
@@ -983,60 +1379,104 @@
   </main>
 
   <!-- =============================================================
-       VIEW 7: COMPONENT & MOTION LABORATORY
+       VIEW 8: COMPONENT, ICON & MOTION LABORATORY (EXPANDED)
        ============================================================= -->
   <main id="view-lab" class="view-container">
     <div style="margin-bottom: 24px;">
-      <h1 style="font-size: 26px; font-weight: 700; margin-bottom: 4px;">Component State & Motion Laboratory</h1>
-      <p style="color: var(--text-secondary); font-size: 14px;">Interactive testbed for tactile feedback, focus traps, microinteractions, and accessibility contrast ratios.</p>
+      <h1 style="font-size: 26px; font-weight: 700; margin-bottom: 4px;">Master Component, Icon & Motion Laboratory</h1>
+      <p style="color: var(--text-secondary); font-size: 14px;">Complete testbed demonstrating all button variants, icons, microinteractions, and accessibility checks across Light and Dark themes.</p>
     </div>
 
-    <!-- Component States Showcase -->
+    <!-- Complete Button Variants Grid -->
     <div class="card" style="margin-bottom: 24px;">
-      <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 16px;">Tactile Button Matrix (Direction 1)</h3>
-      <div style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center;">
+      <h3 style="font-size: 15px; font-weight: 600; margin-bottom: 14px;">Button Variants & States</h3>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 16px;">
         <button class="btn btn-primary">Primary Default</button>
         <button class="btn btn-secondary">Secondary Raised</button>
         <button class="btn btn-outline">Outline Stroke</button>
         <button class="btn btn-ghost">Ghost Text</button>
         <button class="btn btn-danger">Destructive Danger</button>
+        <button class="btn btn-success">Success State</button>
         <button class="btn btn-primary" disabled style="opacity: 0.4; cursor: not-allowed;">Disabled State</button>
-        <button class="btn btn-primary" onclick="simulateLoading(this)">Click to Test Loading Spinner</button>
+        <button class="btn btn-primary" onclick="simulateLoading(this)">Click for Loading Spinner</button>
+      </div>
+
+      <!-- Button Sizing Tiers -->
+      <div style="display: flex; gap: 12px; align-items: center; border-top: 1px solid var(--stroke-subtle); padding-top: 14px;">
+        <span style="font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);">SIZING TIERS:</span>
+        <button class="btn btn-primary btn-sm">Small (32px)</button>
+        <button class="btn btn-primary btn-md">Medium (36px)</button>
+        <button class="btn btn-primary btn-lg">Large (42px)</button>
+      </div>
+    </div>
+
+    <!-- Icon System Showcase -->
+    <div class="card" style="margin-bottom: 24px;">
+      <h3 style="font-size: 15px; font-weight: 600; margin-bottom: 14px;">Lucide-Based Inline SVG Icon System</h3>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; font-family: var(--font-mono); font-size: 11px;">
+        <div style="background: var(--surface-inset); padding: 12px; border-radius: 6px; text-align: center;">
+          <svg class="icon icon-lg" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          <div style="margin-top: 6px;">Play</div>
+        </div>
+        <div style="background: var(--surface-inset); padding: 12px; border-radius: 6px; text-align: center;">
+          <svg class="icon icon-lg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <div style="margin-top: 6px;">Search</div>
+        </div>
+        <div style="background: var(--surface-inset); padding: 12px; border-radius: 6px; text-align: center;">
+          <svg class="icon icon-lg" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          <div style="margin-top: 6px;">Check</div>
+        </div>
+        <div style="background: var(--surface-inset); padding: 12px; border-radius: 6px; text-align: center;">
+          <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <div style="margin-top: 6px;">Shield</div>
+        </div>
+        <div style="background: var(--surface-inset); padding: 12px; border-radius: 6px; text-align: center;">
+          <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <div style="margin-top: 6px;">Bell</div>
+        </div>
+        <div style="background: var(--surface-inset); padding: 12px; border-radius: 6px; text-align: center;">
+          <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 2v20"/></svg>
+          <div style="margin-top: 6px;">Book</div>
+        </div>
+        <div style="background: var(--surface-inset); padding: 12px; border-radius: 6px; text-align: center;">
+          <svg class="icon icon-lg" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+          <div style="margin-top: 6px;">Terminal</div>
+        </div>
       </div>
     </div>
 
     <!-- Motion Timing Showcase -->
     <div class="card" style="margin-bottom: 24px;">
-      <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 16px;">Motion Duration & Easing Scale</h3>
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
-        <div style="background: var(--surface-inset); padding: 14px; border-radius: 6px;">
-          <div style="font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--text-brand);">--motion-instant (90ms)</div>
-          <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Tactile press & switch triggers</div>
-          <button class="btn btn-secondary" style="margin-top: 10px; font-size: 12px;" onclick="demoMotion(this, 90)">Trigger 90ms Feedback</button>
+      <h3 style="font-size: 15px; font-weight: 600; margin-bottom: 14px;">Motion Timing Tokens & Easing Curves</h3>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
+        <div style="background: var(--surface-inset); padding: 12px; border-radius: 6px;">
+          <div style="font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--text-brand);">--motion-instant (90ms)</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Tactile active press & switches</div>
+          <button class="btn btn-secondary btn-sm" style="margin-top: 8px;" onclick="demoMotion(this, 90)">Test 90ms</button>
         </div>
-        <div style="background: var(--surface-inset); padding: 14px; border-radius: 6px;">
-          <div style="font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--text-brand);">--motion-quick (140ms)</div>
-          <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Hover elevation & focus ring</div>
-          <button class="btn btn-secondary" style="margin-top: 10px; font-size: 12px;" onclick="demoMotion(this, 140)">Trigger 140ms Hover</button>
+        <div style="background: var(--surface-inset); padding: 12px; border-radius: 6px;">
+          <div style="font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--text-brand);">--motion-quick (140ms)</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Hover elevation & focus rings</div>
+          <button class="btn btn-secondary btn-sm" style="margin-top: 8px;" onclick="demoMotion(this, 140)">Test 140ms</button>
         </div>
-        <div style="background: var(--surface-inset); padding: 14px; border-radius: 6px;">
-          <div style="font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--text-brand);">--motion-deliberate (280ms)</div>
-          <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Drawers & full dialog sheets</div>
-          <button class="btn btn-secondary" style="margin-top: 10px; font-size: 12px;" onclick="openAuditDiffDrawer()">Trigger 280ms Drawer</button>
+        <div style="background: var(--surface-inset); padding: 12px; border-radius: 6px;">
+          <div style="font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--text-brand);">--motion-deliberate (280ms)</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Drawers & modal sheets</div>
+          <button class="btn btn-secondary btn-sm" style="margin-top: 8px;" onclick="openAuditDiffDrawer()">Test 280ms Drawer</button>
         </div>
       </div>
     </div>
 
-    <!-- Verified Contrast Ratios Table -->
+    <!-- Verified Contrast Ratios Table (WCAG 2.2 AA) -->
     <div class="card">
-      <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 12px;">WCAG 2.1 Contrast Ratio Verification</h3>
+      <h3 style="font-size: 15px; font-weight: 600; margin-bottom: 12px;">WCAG 2.2 AA / AAA Verified Contrast Matrix</h3>
       <table style="width: 100%; border-collapse: collapse; font-size: 12px; font-family: var(--font-mono);">
         <thead>
           <tr style="border-bottom: 1px solid var(--stroke-base); text-align: left; color: var(--text-muted);">
-            <th style="padding: 6px 12px;">TOKEN / ELEMENT</th>
-            <th style="padding: 6px 12px;">DARK MODE RATIO</th>
-            <th style="padding: 6px 12px;">LIGHT MODE RATIO</th>
-            <th style="padding: 6px 12px;">WCAG COMPLIANCE</th>
+            <th style="padding: 6px 12px;">ELEMENT / TOKEN</th>
+            <th style="padding: 6px 12px;">DARK THEME RATIO</th>
+            <th style="padding: 6px 12px;">LIGHT THEME RATIO</th>
+            <th style="padding: 6px 12px;">ACCESSIBILITY STATUS</th>
           </tr>
         </thead>
         <tbody>
@@ -1047,7 +1487,7 @@
             <td style="padding: 6px 12px;"><span class="badge badge-success">AAA PASS</span></td>
           </tr>
           <tr style="border-bottom: 1px solid var(--stroke-subtle);">
-            <td style="padding: 6px 12px;">--text-secondary (Body)</td>
+            <td style="padding: 6px 12px;">--text-secondary (Body Copy)</td>
             <td style="padding: 6px 12px; color: var(--status-success);">7.4 : 1</td>
             <td style="padding: 6px 12px; color: var(--status-success);">7.1 : 1</td>
             <td style="padding: 6px 12px;"><span class="badge badge-success">AAA PASS</span></td>
@@ -1070,10 +1510,10 @@
   </main>
 
   <!-- =============================================================
-       INTERACTIVE OVERLAYS: MODAL & FORENSIC DIFF DRAWER
+       OVERLAYS: ENROLLMENT MODAL & FORENSIC DIFF DRAWER
        ============================================================= -->
   <!-- Enrollment Modal -->
-  <div id="enroll-modal" style="display: none; position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 16px;">
+  <div id="enroll-modal" style="display: none; position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.65); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 16px;">
     <div class="card" style="width: 100%; max-width: 480px; background: var(--surface-card); box-shadow: var(--shadow-lg); border: 1px solid var(--stroke-strong);">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
         <h3 style="font-size: 18px; font-weight: 700;">Confirm Course Enrollment</h3>
@@ -1103,10 +1543,9 @@
     </div>
   </div>
 
-  <!-- Forensic Audit State Diff Drawer (Phase 2.7 Parity) -->
+  <!-- Forensic Audit State Diff Drawer -->
   <div id="audit-drawer" style="display: none; position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.5); justify-content: flex-end;">
     <div style="width: 100%; max-width: 520px; height: 100%; background: var(--surface-card); border-left: 1px solid var(--stroke-strong); box-shadow: var(--shadow-lg); display: flex; flex-direction: column; justify-content: space-between; animation: slideIn 280ms var(--ease-entrance);">
-      <!-- Drawer Header -->
       <div style="padding: 20px; border-bottom: 1px solid var(--stroke-base); display: flex; justify-content: space-between; align-items: flex-start;">
         <div>
           <span class="badge badge-danger" style="margin-bottom: 6px;">CRITICAL SEVERITY EVENT</span>
@@ -1116,12 +1555,10 @@
         <button class="btn btn-ghost" style="padding: 4px 8px;" onclick="closeAuditDiffDrawer()">✕</button>
       </div>
 
-      <!-- Drawer Body: State Diff -->
       <div style="flex: 1; overflow-y: auto; padding: 20px; font-family: var(--font-mono); font-size: 12px;">
         <div style="margin-bottom: 16px;">
           <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">STRUCTURED STATE DIFF (PREVIOUS vs NEW)</div>
           
-          <!-- Previous State -->
           <div style="background: var(--surface-inset); border: 1px solid var(--status-danger-bg); border-left: 3px solid var(--status-danger); padding: 10px; border-radius: 4px; margin-bottom: 10px;">
             <div style="color: var(--status-danger); font-weight: 600; margin-bottom: 4px;">- PREVIOUS STATE:</div>
             <pre style="color: var(--text-secondary); white-space: pre-wrap;">{
@@ -1131,7 +1568,6 @@
 }</pre>
           </div>
 
-          <!-- New State -->
           <div style="background: var(--surface-inset); border: 1px solid var(--status-success-bg); border-left: 3px solid var(--status-success); padding: 10px; border-radius: 4px;">
             <div style="color: var(--status-success); font-weight: 600; margin-bottom: 4px;">+ NEW STATE (CURRENT):</div>
             <pre style="color: var(--text-primary); white-space: pre-wrap;">{
@@ -1143,7 +1579,6 @@
           </div>
         </div>
 
-        <!-- Masked PII Network Context (Rule 16 Parity) -->
         <div style="background: var(--surface-inset); padding: 12px; border-radius: 6px; border: 1px solid var(--stroke-base);">
           <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">FORENSIC METADATA (PII MASKED)</div>
           <div>Actor IP: <code>192.168.***.***</code> (2-octet subnet)</div>
@@ -1152,10 +1587,9 @@
         </div>
       </div>
 
-      <!-- Drawer Footer -->
       <div style="padding: 16px 20px; border-top: 1px solid var(--stroke-base); display: flex; justify-content: flex-end; gap: 10px;">
         <button class="btn btn-secondary" onclick="closeAuditDiffDrawer()">Dismiss</button>
-        <button class="btn btn-outline" onclick="alert('Audit payload copied to clipboard')">Copy Raw JSON</button>
+        <button class="btn btn-outline" onclick="showToast('Audit payload copied to clipboard.')">Copy Raw JSON</button>
       </div>
     </div>
   </div>
@@ -1180,10 +1614,102 @@
       if (targetView) targetView.classList.add('active');
       
       const buttons = document.querySelectorAll('.proto-nav-btn');
-      const viewMap = {'storefront': 0, 'student': 1, 'player': 2, 'admin': 3, 'audit': 4, 'desktop': 5, 'lab': 6};
+      const viewMap = {'storefront': 0, 'auth': 1, 'student': 2, 'player': 3, 'admin': 4, 'audit': 5, 'desktop': 6, 'lab': 7};
       if (buttons[viewMap[viewId]]) {
         buttons[viewMap[viewId]].classList.add('active');
       }
+    }
+
+    // Auth Switcher
+    function switchAuthMode(mode) {
+      const title = document.getElementById('auth-title');
+      const subtitle = document.getElementById('auth-subtitle');
+      const groupName = document.getElementById('group-name');
+      const groupPassword = document.getElementById('group-password');
+      const groupOtp = document.getElementById('group-otp');
+      const btnSubmit = document.getElementById('btn-auth-submit');
+      const pwMeter = document.getElementById('pw-meter-box');
+      
+      document.querySelectorAll('#view-auth .btn-ghost').forEach(b => {
+        b.style.background = 'transparent';
+        b.style.fontWeight = '400';
+      });
+
+      if (mode === 'login') {
+        title.textContent = 'Sign in to Edclipse';
+        subtitle.textContent = 'Enter your credentials to access your courses & workstation';
+        groupName.style.display = 'none';
+        groupPassword.style.display = 'flex';
+        groupOtp.style.display = 'none';
+        pwMeter.style.display = 'none';
+        btnSubmit.textContent = 'Sign In with Session Watchdog →';
+        document.getElementById('auth-tab-login').style.background = 'var(--surface-card)';
+        document.getElementById('auth-tab-login').style.fontWeight = '600';
+      } else if (mode === 'register') {
+        title.textContent = 'Create your Edclipse Account';
+        subtitle.textContent = 'Join the sovereign engineering academy with 1 free Starter credit';
+        groupName.style.display = 'flex';
+        groupPassword.style.display = 'flex';
+        groupOtp.style.display = 'none';
+        pwMeter.style.display = 'block';
+        btnSubmit.textContent = 'Complete Registration →';
+        document.getElementById('auth-tab-register').style.background = 'var(--surface-card)';
+        document.getElementById('auth-tab-register').style.fontWeight = '600';
+      } else if (mode === 'mfa') {
+        title.textContent = 'Dual-Method MFA Verification';
+        subtitle.textContent = 'Enter the time-based one-time password from your authenticator device';
+        groupName.style.display = 'none';
+        groupPassword.style.display = 'none';
+        groupOtp.style.display = 'flex';
+        pwMeter.style.display = 'none';
+        btnSubmit.textContent = 'Verify TOTP Code & Authorize →';
+        document.getElementById('auth-tab-mfa').style.background = 'var(--surface-card)';
+        document.getElementById('auth-tab-mfa').style.fontWeight = '600';
+      }
+    }
+
+    function togglePasswordVisibility() {
+      const inp = document.getElementById('input-password');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function updatePasswordStrength(val) {
+      const meterBox = document.getElementById('pw-meter-box');
+      const meterBar = document.getElementById('pw-meter-bar');
+      const meterLabel = document.getElementById('pw-meter-label');
+      meterBox.style.display = 'block';
+      if (val.length < 6) {
+        meterBar.style.width = '25%';
+        meterBar.style.background = 'var(--status-danger)';
+        meterLabel.textContent = 'STRENGTH: WEAK (< 6 CHARS)';
+      } else if (val.length < 10) {
+        meterBar.style.width = '60%';
+        meterBar.style.background = 'var(--status-warning)';
+        meterLabel.textContent = 'STRENGTH: MODERATE (8-10 CHARS)';
+      } else {
+        meterBar.style.width = '100%';
+        meterBar.style.background = 'var(--status-success)';
+        meterLabel.textContent = 'STRENGTH: EXCELLENT (HIGH ENTROPY)';
+      }
+    }
+
+    function handleAuthSubmit(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-auth-submit');
+      const original = btn.textContent;
+      btn.textContent = 'Authenticating with fail-closed watchdog...';
+      btn.style.pointerEvents = 'none';
+      setTimeout(() => {
+        btn.textContent = '✓ Session Established';
+        btn.style.background = 'var(--status-success)';
+        showToast('Authenticated as Dr. Elena Rostova (std_9042)');
+        setTimeout(() => {
+          btn.textContent = original;
+          btn.style.background = '';
+          btn.style.pointerEvents = 'auto';
+          switchView('student');
+        }, 800);
+      }, 1000);
     }
 
     // Theme Switcher (Trimodal)
@@ -1195,78 +1721,98 @@
         html.classList.remove('dark');
         html.classList.add('light');
         document.getElementById('theme-light-btn').classList.add('active');
-        localStorage.setItem('edclipse_proto_theme', 'light');
+        localStorage.setItem('edclipse_theme', 'light');
       } else if (theme === 'dark') {
         html.classList.remove('light');
         html.classList.add('dark');
         document.getElementById('theme-dark-btn').classList.add('active');
-        localStorage.setItem('edclipse_proto_theme', 'dark');
+        localStorage.setItem('edclipse_theme', 'dark');
       } else {
-        // System
         document.getElementById('theme-system-btn').classList.add('active');
-        localStorage.setItem('edclipse_proto_theme', 'system');
+        localStorage.setItem('edclipse_theme', 'system');
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (prefersDark) {
-          html.classList.add('dark');
-          html.classList.remove('light');
-        } else {
-          html.classList.add('light');
-          html.classList.remove('dark');
-        }
+        html.classList.toggle('dark', prefersDark);
+        html.classList.toggle('light', !prefersDark);
       }
     }
 
     // Motion Toggle
-    let reducedMotion = false;
+    let isReduced = false;
     function toggleReducedMotion() {
-      reducedMotion = !reducedMotion;
-      const indicator = document.getElementById('motion-indicator');
-      if (reducedMotion) {
-        document.body.style.setProperty('--motion-instant', '0ms');
-        document.body.style.setProperty('--motion-quick', '0ms');
-        document.body.style.setProperty('--motion-medium', '0ms');
-        document.body.style.setProperty('--motion-deliberate', '0ms');
-        indicator.textContent = 'Reduced Motion: ON';
+      isReduced = !isReduced;
+      document.body.classList.toggle('reduced-motion', isReduced);
+      document.getElementById('motion-indicator').textContent = isReduced ? 'Reduced Motion: ON' : 'Motion: 80–280ms';
+      showToast(isReduced ? 'Accessibility: Reduced motion enabled.' : 'Motion restored to standard tokens.');
+    }
+
+    // Toast Notification
+    function showToast(desc, title = 'Notification') {
+      const toast = document.getElementById('toast-notice');
+      document.getElementById('toast-title').textContent = title;
+      document.getElementById('toast-desc').textContent = desc;
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 3500);
+    }
+
+    // Chart Tooltip
+    function showChartTip(e, text) {
+      const tip = document.getElementById('chart-tooltip');
+      tip.textContent = text;
+      tip.style.left = (e.pageX + 12) + 'px';
+      tip.style.top = (e.pageY - 24) + 'px';
+      tip.style.display = 'block';
+    }
+    function hideChartTip() {
+      document.getElementById('chart-tooltip').style.display = 'none';
+    }
+
+    // Skeleton Card Toggle
+    let showingSkeletons = false;
+    function toggleSkeletonCards() {
+      showingSkeletons = !showingSkeletons;
+      const grid = document.getElementById('course-cards-grid');
+      if (showingSkeletons) {
+        grid.innerHTML = `
+          <div class="card"><div class="skeleton" style="height: 160px; margin-bottom: 14px;"></div><div class="skeleton" style="height: 20px; width: 70%; margin-bottom: 10px;"></div><div class="skeleton" style="height: 14px; width: 90%; margin-bottom: 6px;"></div><div class="skeleton" style="height: 14px; width: 60%; margin-bottom: 20px;"></div><div class="skeleton" style="height: 34px;"></div></div>
+          <div class="card"><div class="skeleton" style="height: 160px; margin-bottom: 14px;"></div><div class="skeleton" style="height: 20px; width: 65%; margin-bottom: 10px;"></div><div class="skeleton" style="height: 14px; width: 85%; margin-bottom: 6px;"></div><div class="skeleton" style="height: 14px; width: 50%; margin-bottom: 20px;"></div><div class="skeleton" style="height: 34px;"></div></div>
+          <div class="card"><div class="skeleton" style="height: 160px; margin-bottom: 14px;"></div><div class="skeleton" style="height: 20px; width: 75%; margin-bottom: 10px;"></div><div class="skeleton" style="height: 14px; width: 88%; margin-bottom: 6px;"></div><div class="skeleton" style="height: 14px; width: 55%; margin-bottom: 20px;"></div><div class="skeleton" style="height: 34px;"></div></div>
+        `;
+        showToast('Demonstrating layout-matched skeleton cards.');
       } else {
-        document.body.style.setProperty('--motion-instant', '90ms');
-        document.body.style.setProperty('--motion-quick', '140ms');
-        document.body.style.setProperty('--motion-medium', '200ms');
-        document.body.style.setProperty('--motion-deliberate', '280ms');
-        indicator.textContent = 'Motion: Standard (80-280ms)';
+        location.reload();
       }
     }
 
-    // Modals & Drawers
+    // Modal & Drawers
     function openEnrollModal() {
-      const m = document.getElementById('enroll-modal');
-      m.style.display = 'flex';
+      document.getElementById('enroll-modal').style.display = 'flex';
     }
     function closeEnrollModal() {
       document.getElementById('enroll-modal').style.display = 'none';
     }
     function confirmEnroll() {
-      alert('1 Credit successfully redeemed. Enrollment confirmed!');
+      showToast('1 Credit successfully redeemed. Enrollment confirmed!');
       closeEnrollModal();
     }
 
     function openAuditDiffDrawer() {
-      const d = document.getElementById('audit-drawer');
-      d.style.display = 'flex';
+      document.getElementById('audit-drawer').style.display = 'flex';
     }
     function closeAuditDiffDrawer() {
       document.getElementById('audit-drawer').style.display = 'none';
     }
 
-    // Component Lab Demo Helpers
     function simulateLoading(btn) {
-      const originalText = btn.innerHTML;
-      btn.innerHTML = '<span style="display:inline-block; animation: spin 1s linear infinite;">⟳</span> Processing...';
+      const orig = btn.innerHTML;
+      btn.innerHTML = '<span style="display:inline-block; animation: spin 1s linear infinite;">⟳</span> In-flight...';
       btn.style.pointerEvents = 'none';
       setTimeout(() => {
         btn.innerHTML = '✓ Success!';
         btn.style.background = 'var(--status-success)';
         setTimeout(() => {
-          btn.innerHTML = originalText;
+          btn.innerHTML = orig;
           btn.style.background = '';
           btn.style.pointerEvents = 'auto';
         }, 1200);
@@ -1276,16 +1822,25 @@
     function demoMotion(btn, ms) {
       btn.style.transform = 'scale(0.95)';
       setTimeout(() => {
-        btn.style.transform = 'scale(1.05)';
+        btn.style.transform = 'scale(1.04)';
         setTimeout(() => {
           btn.style.transform = 'scale(1)';
         }, ms);
       }, ms);
     }
 
+    // Dynamic Forensic Watermark Repositioning (Rule 16 Invariant)
+    setInterval(() => {
+      const wm = document.getElementById('player-watermark');
+      if (wm) {
+        const offsets = ['0px', '20px', '40px', '10px'];
+        wm.style.transform = `translateX(${offsets[Math.floor(Math.random() * offsets.length)]})`;
+      }
+    }, 4000);
+
     // Initialize from storage or default
     (function init() {
-      const saved = localStorage.getItem('edclipse_proto_theme') || 'dark';
+      const saved = localStorage.getItem('edclipse_theme') || 'dark';
       setTheme(saved);
     })();
   </script>
