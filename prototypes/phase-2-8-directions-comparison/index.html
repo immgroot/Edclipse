@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edclipse — Three Refinement Directions Design Consultation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* DIRECTION 1: Clean Architectural Slate */
+    .d1-dark {
+      --canvas: #0c0d12;
+      --surface: #141620;
+      --elevated: #1b1e2c;
+      --border: #262a3d;
+      --accent: #8b5cf6;
+      --accent-hover: #7c3aed;
+      --text-title: #f1f3f9;
+      --text-body: #949bb4;
+      --text-muted: #626880;
+      --btn-radius: 8px;
+    }
+    .d1-light {
+      --canvas: #f6f8fb;
+      --surface: #ffffff;
+      --elevated: #edf1f7;
+      --border: #e1e6ef;
+      --accent: #6d28d9;
+      --accent-hover: #5b21b6;
+      --text-title: #0f172a;
+      --text-body: #475569;
+      --text-muted: #64748b;
+      --btn-radius: 8px;
+    }
+
+    /* DIRECTION 2: Sovereign Amethyst (Warm Obsidian & Cashmere Alabaster) */
+    .d2-dark {
+      --canvas: #09090d;
+      --surface: #12121a;
+      --elevated: #191924;
+      --border: #2d2b42;
+      --accent: #9353d3;
+      --accent-hover: #7828c8;
+      --text-title: #ffffff;
+      --text-body: #a1a1b5;
+      --text-muted: #706f85;
+      --btn-radius: 12px;
+    }
+    .d2-light {
+      --canvas: #f9f8f6;
+      --surface: #ffffff;
+      --elevated: #f2efe9;
+      --border: #e7e5e4;
+      --accent: #6b21a8;
+      --accent-hover: #581c87;
+      --text-title: #1c1917;
+      --text-body: #57534e;
+      --text-muted: #78716c;
+      --btn-radius: 12px;
+    }
+
+    /* DIRECTION 3: Electric Eclipse (Dynamic Technical) */
+    .d3-dark {
+      --canvas: #07080b;
+      --surface: #0f1117;
+      --elevated: #171a23;
+      --border: #252936;
+      --accent: #8b5cf6;
+      --accent-hover: #7c3aed;
+      --text-title: #ffffff;
+      --text-body: #9ca3af;
+      --text-muted: #6b7280;
+      --btn-radius: 10px;
+    }
+    .d3-light {
+      --canvas: #f4f5f8;
+      --surface: #ffffff;
+      --elevated: #eaeef5;
+      --border: #cbd2e1;
+      --accent: #7c3aed;
+      --accent-hover: #6d28d9;
+      --text-title: #09090b;
+      --text-body: #374151;
+      --text-muted: #6b7280;
+      --btn-radius: 10px;
+    }
+
+    .dir-panel {
+      background-color: var(--canvas);
+      color: var(--text-body);
+      border-color: var(--border);
+      transition: all 0.2s ease;
+    }
+    .dir-card {
+      background-color: var(--surface);
+      border-color: var(--border);
+    }
+    .dir-elevated {
+      background-color: var(--elevated);
+    }
+    .dir-title {
+      color: var(--text-title);
+    }
+    .dir-muted {
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen">
+
+  <!-- TOP STICKY CONSULTATION BAR -->
+  <header class="sticky top-0 z-50 backdrop-blur-md bg-zinc-950/90 border-b border-zinc-800 px-6 py-3.5 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <svg width="24" height="24" viewBox="0 0 100 100" fill="none">
+          <circle cx="50" cy="50" r="44" fill="#090a12"/>
+          <path d="M 14 62 A 42 42 0 0 1 84 20" stroke="#8b5cf6" stroke-width="6" stroke-linecap="round"/>
+          <rect x="36" y="33.5" width="38" height="8" rx="4" fill="#ffffff"/>
+          <rect x="46" y="46.25" width="28" height="8" rx="4" fill="#ffffff"/>
+          <rect x="36" y="59" width="38" height="8" rx="4" fill="#ffffff"/>
+        </svg>
+        <span class="font-bold text-white tracking-tight text-base">EDCLIPSE</span>
+      </div>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-medium">
+        Phase 2.8 Design Consultation Studio
+      </span>
+      <span class="text-[11px] font-mono text-zinc-400 bg-zinc-900 px-2 py-0.5 rounded">
+        Founder Review Mode
+      </span>
+    </div>
+
+    <!-- Theme Switcher & Filter -->
+    <div class="flex items-center gap-4">
+      <div class="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs">
+        <button onclick="setThemeMode('dark')" id="mode-dark" class="px-3 py-1 rounded-lg font-medium bg-violet-600 text-white transition-all">
+          Dark Mode
+        </button>
+        <button onclick="setThemeMode('light')" id="mode-light" class="px-3 py-1 rounded-lg font-medium text-zinc-400 hover:text-white transition-all">
+          Light Mode
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1560px] mx-auto px-6 py-10 space-y-12">
+
+    <!-- EXECUTIVE CONSULTATION HEADER -->
+    <div class="space-y-3">
+      <div class="flex items-center gap-2 text-violet-400 text-xs font-semibold uppercase tracking-widest">
+        <span>Design Exploration & Theme Finalization</span>
+        <span>•</span>
+        <span>Founder Consultation</span>
+      </div>
+      <h1 class="text-3xl font-bold tracking-tight text-white">
+        Three Refinement Directions for Edclipse
+      </h1>
+      <p class="text-zinc-400 text-sm max-w-4xl leading-relaxed">
+        Preserving Edclipse's recognized celestial identity and core purple/violet accents, these three directions explore distinct moods of execution. Dark and light expressions have been co-designed from first principles so neither feels like an afterthought. Compare the live rendered components side-by-side below.
+      </p>
+    </div>
+
+    <!-- 3-COLUMN SIDE-BY-SIDE COMPARISON MATRIX -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6" id="comparison-grid">
+
+      <!-- ======================================================== -->
+      <!-- DIRECTION 1: CLEAN ARCHITECTURAL SLATE -->
+      <!-- ======================================================== -->
+      <div id="panel-d1" class="dir-panel d1-dark rounded-2xl border p-6 space-y-6 shadow-xl flex flex-col justify-between">
+        <div class="space-y-6">
+          <!-- Direction Header -->
+          <div class="border-b pb-4" style="border-color: var(--border);">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded bg-zinc-800/80" style="color: var(--accent);">Direction A</span>
+              <span class="text-xs font-mono font-medium" style="color: var(--text-muted);">Radius: 8px • Lucide: 1.5px</span>
+            </div>
+            <h2 class="text-xl font-bold dir-title mt-1.5">Clean Architectural Slate</h2>
+            <p class="text-xs mt-1 leading-relaxed" style="color: var(--text-body);">
+              Calm, modern, restrained precision. Designed for ultra-low eye fatigue during multi-hour technical study. Cool porcelain daylight mode avoids sterile blinding white.
+            </p>
+          </div>
+
+          <!-- Color Tokens Display -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Palette & Surfaces</span>
+            <div class="grid grid-cols-5 gap-1.5 text-center text-[9px] font-mono">
+              <div class="p-2 rounded border" style="background-color: var(--canvas); border-color: var(--border);">
+                <span class="block font-bold">Canvas</span>
+              </div>
+              <div class="p-2 rounded border" style="background-color: var(--surface); border-color: var(--border);">
+                <span class="block font-bold">Surface</span>
+              </div>
+              <div class="p-2 rounded border" style="background-color: var(--elevated); border-color: var(--border);">
+                <span class="block font-bold">Elevated</span>
+              </div>
+              <div class="p-2 rounded border text-white font-bold" style="background-color: var(--accent); border-color: var(--border);">
+                <span>Accent</span>
+              </div>
+              <div class="p-2 rounded border" style="background-color: var(--border); border-color: var(--border);">
+                <span class="block font-bold">Border</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Logo & Header Integration (Concept 1: Precision Corona) -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Header & Matched Logo</span>
+            <div class="dir-card border rounded-xl p-3 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <svg width="28" height="28" viewBox="0 0 100 100" fill="none" class="shrink-0">
+                  <circle cx="50" cy="50" r="44" style="fill: var(--canvas);"/>
+                  <path d="M 14 62 A 42 42 0 0 1 84 20" style="stroke: var(--accent);" stroke-width="4" stroke-linecap="round"/>
+                  <rect x="36" y="33.5" width="38" height="7.5" rx="3.75" fill="#ffffff"/>
+                  <rect x="46" y="46.25" width="28" height="7.5" rx="3.75" fill="#ffffff"/>
+                  <rect x="36" y="59" width="38" height="7.5" rx="3.75" fill="#ffffff"/>
+                </svg>
+                <div>
+                  <div class="text-xs font-bold dir-title tracking-tight">EDCLIPSE</div>
+                  <div class="text-[9px] font-mono" style="color: var(--accent);">ARCHITECTURAL</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="dir-muted hover:text-white cursor-pointer">Catalog</span>
+                <span class="dir-muted hover:text-white cursor-pointer">Workspace</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Buttons Specification -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Button Treatments (8px Radius)</span>
+            <div class="space-y-2">
+              <button class="w-full h-9 px-4 text-xs font-medium rounded-lg text-white transition-all active:scale-[0.98] flex items-center justify-center gap-2 shadow-sm" style="background-color: var(--accent);">
+                <span>Primary Action (8px)</span>
+                <span>&rarr;</span>
+              </button>
+              <div class="flex gap-2">
+                <button class="flex-1 h-8 px-3 text-xs font-medium rounded-lg dir-elevated border dir-title transition-all active:scale-[0.98]" style="border-color: var(--border);">
+                  Secondary
+                </button>
+                <button class="flex-1 h-8 px-3 text-xs font-medium rounded-lg text-rose-400 bg-rose-500/10 border border-rose-500/20 active:scale-[0.98]">
+                  Destructive
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Course Card Specification (16:9) -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Course Card (16:9 Bounded)</span>
+            <div class="dir-card border rounded-xl overflow-hidden shadow-sm flex flex-col justify-between">
+              <div>
+                <div class="aspect-video w-full dir-elevated border-b flex items-center justify-center text-[10px] font-mono dir-muted relative" style="border-color: var(--border);">
+                  [16:9 Thumbnail Canvas]
+                  <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded text-[9px] font-semibold text-white" style="background-color: var(--accent);">
+                    Rust Systems
+                  </span>
+                </div>
+                <div class="p-3.5 space-y-2">
+                  <h4 class="text-xs font-semibold dir-title line-clamp-2 leading-snug">
+                    High-Throughput Microkernels & Kernel Drivers
+                  </h4>
+                  <div class="flex items-center justify-between text-[11px] dir-muted">
+                    <span>Prof. M. Vance</span>
+                    <span class="font-bold text-amber-400">★ 4.9</span>
+                  </div>
+                </div>
+              </div>
+              <div class="p-3.5 pt-0 border-t flex items-center justify-between mt-2" style="border-color: var(--border);">
+                <div>
+                  <span class="text-xs font-bold dir-title">PKR 4,500</span>
+                  <span class="text-[9px] dir-muted block">1 Credit</span>
+                </div>
+                <button class="h-7 px-2.5 text-[11px] font-medium rounded text-white" style="background-color: var(--accent);">
+                  Enroll
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin Table Row (36px Compact) -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Admin Row (36px High Density)</span>
+            <div class="dir-card border rounded-lg p-2.5 flex items-center justify-between text-[11px] font-mono">
+              <div class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span class="dir-title font-medium">audit-session-091</span>
+              </div>
+              <span class="px-1.5 py-0.2 rounded text-[9px]" style="background-color: var(--elevated); color: var(--accent);">
+                staff.audit.view
+              </span>
+              <span class="dir-muted">36px</span>
+            </div>
+          </div>
+
+          <!-- Windows Desktop Toolbar Parity -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Desktop Native Chip</span>
+            <div class="dir-elevated border rounded-lg p-2 flex items-center justify-between text-[11px]" style="border-color: var(--border);">
+              <span class="dir-title font-semibold">RTX 5080 Telemetry</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">CUDA READY</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Evaluation Footer -->
+        <div class="pt-4 border-t mt-4 text-[11px] space-y-1" style="border-color: var(--border);">
+          <div class="font-bold dir-title">Evaluation:</div>
+          <p class="dir-muted leading-tight"><strong>Best for:</strong> Maximum productivity, high data throughput, minimal distraction. Lowest implementation friction.</p>
+        </div>
+      </div>
+
+      <!-- ======================================================== -->
+      <!-- DIRECTION 2: SOVEREIGN AMETHYST (PREMIUM & ELEGANT) -->
+      <!-- ======================================================== -->
+      <div id="panel-d2" class="dir-panel d2-dark rounded-2xl border-2 p-6 space-y-6 shadow-2xl flex flex-col justify-between" style="border-color: var(--accent);">
+        <div class="space-y-6">
+          <!-- Direction Header -->
+          <div class="border-b pb-4" style="border-color: var(--border);">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 font-bold">Direction B • Recommended</span>
+              <span class="text-xs font-mono font-medium" style="color: var(--text-muted);">Radius: 12px • Lucide: 1.75px</span>
+            </div>
+            <h2 class="text-xl font-bold dir-title mt-1.5">Sovereign Amethyst (Warm Obsidian)</h2>
+            <p class="text-xs mt-1 leading-relaxed" style="color: var(--text-body);">
+              Prestigious, luxurious, refined craftsmanship. Warm obsidian dark mode with subtle amethyst undertones; cashmere alabaster daylight mode inspired by luxury stationery.
+            </p>
+          </div>
+
+          <!-- Color Tokens Display -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Palette & Surfaces</span>
+            <div class="grid grid-cols-5 gap-1.5 text-center text-[9px] font-mono">
+              <div class="p-2 rounded border" style="background-color: var(--canvas); border-color: var(--border);">
+                <span class="block font-bold">Obsidian</span>
+              </div>
+              <div class="p-2 rounded border" style="background-color: var(--surface); border-color: var(--border);">
+                <span class="block font-bold">Surface</span>
+              </div>
+              <div class="p-2 rounded border" style="background-color: var(--elevated); border-color: var(--border);">
+                <span class="block font-bold">Elevated</span>
+              </div>
+              <div class="p-2 rounded border text-white font-bold" style="background-color: var(--accent); border-color: var(--border);">
+                <span>Amethyst</span>
+              </div>
+              <div class="p-2 rounded border" style="background-color: var(--border); border-color: var(--border);">
+                <span class="block font-bold">Hairline</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Logo & Header Integration (Concept 2: Eclipse Monolith / Concept 1) -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Header & Matched Logo</span>
+            <div class="dir-card border rounded-xl p-3 flex items-center justify-between shadow-sm">
+              <div class="flex items-center gap-2.5">
+                <svg width="28" height="28" viewBox="0 0 100 100" fill="none" class="shrink-0">
+                  <circle cx="50" cy="50" r="45" stroke="#3f3f46" stroke-width="1.5"/>
+                  <path d="M 12 58 A 43 43 0 0 1 86 22" stroke="url(#d2-logo-rim)" stroke-width="4.5" stroke-linecap="round"/>
+                  <circle cx="50" cy="50" r="40" style="fill: var(--canvas);"/>
+                  <rect x="35" y="34" width="38" height="7.5" rx="2" fill="#ffffff"/>
+                  <rect x="45" y="46.25" width="28" height="7.5" rx="2" fill="#ffffff"/>
+                  <rect x="35" y="58.5" width="38" height="7.5" rx="2" fill="#ffffff"/>
+                  <defs>
+                    <linearGradient id="d2-logo-rim" x1="10%" y1="80%" x2="90%" y2="20%">
+                      <stop offset="0%" stop-color="#4f46e5"/>
+                      <stop offset="60%" stop-color="#9353d3"/>
+                      <stop offset="100%" stop-color="#ffffff"/>
+                    </linearGradient>
+                  </defs>
+                </svg>
+                <div>
+                  <div class="text-xs font-bold dir-title tracking-tight">EDCLIPSE</div>
+                  <div class="text-[9px] font-mono uppercase tracking-widest text-violet-400">AMETHYST STUDIO</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="dir-muted hover:text-white cursor-pointer">Catalog</span>
+                <span class="dir-muted hover:text-white cursor-pointer">Workspace</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Buttons Specification (12px with Inner Rim Specular Highlight) -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Button Treatments (12px Radius & Rim)</span>
+            <div class="space-y-2">
+              <button class="w-full h-10 px-4 text-xs font-semibold rounded-xl text-white transition-all active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg shadow-violet-500/20 relative overflow-hidden" style="background-color: var(--accent); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);">
+                <span>Primary Action (12px Rounded)</span>
+                <span>&rarr;</span>
+              </button>
+              <div class="flex gap-2">
+                <button class="flex-1 h-9 px-3 text-xs font-medium rounded-xl dir-elevated border dir-title transition-all active:scale-[0.98]" style="border-color: var(--border); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);">
+                  Secondary
+                </button>
+                <button class="flex-1 h-9 px-3 text-xs font-medium rounded-xl text-rose-300 bg-rose-500/15 border border-rose-500/30 active:scale-[0.98]">
+                  Destructive
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Course Card Specification (16:9 with Amethyst Accent) -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Course Card (16:9 Luxury Feel)</span>
+            <div class="dir-card border rounded-2xl overflow-hidden shadow-md flex flex-col justify-between">
+              <div>
+                <div class="aspect-video w-full dir-elevated border-b flex items-center justify-center text-[10px] font-mono dir-muted relative" style="border-color: var(--border);">
+                  [16:9 Thumbnail Canvas]
+                  <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg text-[9px] font-semibold text-white shadow-sm" style="background-color: var(--accent);">
+                    Executive Track
+                  </span>
+                </div>
+                <div class="p-4 space-y-2">
+                  <h4 class="text-xs font-semibold dir-title line-clamp-2 leading-snug">
+                    Sovereign Cryptography & Zero-Knowledge Verification
+                  </h4>
+                  <div class="flex items-center justify-between text-[11px] dir-muted">
+                    <span class="flex items-center gap-1.5">
+                      <span class="w-3.5 h-3.5 rounded-full bg-violet-600 inline-block"></span>
+                      Dr. David Chen
+                    </span>
+                    <span class="font-bold text-amber-400">★ 5.0</span>
+                  </div>
+                </div>
+              </div>
+              <div class="p-4 pt-0 border-t flex items-center justify-between mt-2" style="border-color: var(--border);">
+                <div>
+                  <span class="text-xs font-bold dir-title">PKR 6,200</span>
+                  <span class="text-[9px] dir-muted block">1 Credit</span>
+                </div>
+                <button class="h-8 px-3 text-xs font-medium rounded-xl text-white shadow-sm" style="background-color: var(--accent);">
+                  Enroll Now
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin Table Row (36px Compact) -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Admin Row (36px High Density)</span>
+            <div class="dir-card border rounded-xl p-2.5 flex items-center justify-between text-[11px] font-mono">
+              <div class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span class="dir-title font-medium">audit-session-092</span>
+              </div>
+              <span class="px-1.5 py-0.2 rounded text-[9px]" style="background-color: var(--elevated); color: var(--accent);">
+                staff.audit.view
+              </span>
+              <span class="dir-muted">36px</span>
+            </div>
+          </div>
+
+          <!-- Windows Desktop Toolbar Parity -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Desktop Native Chip</span>
+            <div class="dir-elevated border rounded-xl p-2 flex items-center justify-between text-[11px]" style="border-color: var(--border);">
+              <span class="dir-title font-semibold">RTX 5080 Telemetry</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 font-bold">CUDA READY</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Evaluation Footer -->
+        <div class="pt-4 border-t mt-4 text-[11px] space-y-1" style="border-color: var(--border);">
+          <div class="font-bold dir-title">Evaluation:</div>
+          <p class="dir-muted leading-tight"><strong>Best for:</strong> Premier commercial aesthetic, unmatched light/dark harmony, luxurious learning atmosphere.</p>
+        </div>
+      </div>
+
+      <!-- ======================================================== -->
+      <!-- DIRECTION 3: ELECTRIC ECLIPSE (MODERN & EXPRESSIVE) -->
+      <!-- ======================================================== -->
+      <div id="panel-d3" class="dir-panel d3-dark rounded-2xl border p-6 space-y-6 shadow-xl flex flex-col justify-between">
+        <div class="space-y-6">
+          <!-- Direction Header -->
+          <div class="border-b pb-4" style="border-color: var(--border);">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded bg-zinc-800/80" style="color: var(--accent);">Direction C</span>
+              <span class="text-xs font-mono font-medium" style="color: var(--text-muted);">Radius: 10px • Lucide: 2.0px</span>
+            </div>
+            <h2 class="text-xl font-bold dir-title mt-1.5">Electric Eclipse (Dynamic Tech)</h2>
+            <p class="text-xs mt-1 leading-relaxed" style="color: var(--text-body);">
+              Bold, high-energy engineering atmosphere. Sharp visual contrast, technical monospaced course tags, and vibrant electric purple highlights without neon clutter.
+            </p>
+          </div>
+
+          <!-- Color Tokens Display -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Palette & Surfaces</span>
+            <div class="grid grid-cols-5 gap-1.5 text-center text-[9px] font-mono">
+              <div class="p-2 rounded border" style="background-color: var(--canvas); border-color: var(--border);">
+                <span class="block font-bold">Pitch</span>
+              </div>
+              <div class="p-2 rounded border" style="background-color: var(--surface); border-color: var(--border);">
+                <span class="block font-bold">Surface</span>
+              </div>
+              <div class="p-2 rounded border" style="background-color: var(--elevated); border-color: var(--border);">
+                <span class="block font-bold">Elevated</span>
+              </div>
+              <div class="p-2 rounded border text-white font-bold" style="background-color: var(--accent); border-color: var(--border);">
+                <span>Electric</span>
+              </div>
+              <div class="p-2 rounded border" style="background-color: var(--border); border-color: var(--border);">
+                <span class="block font-bold">Rule</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Logo & Header Integration (Concept 3: Sovereign Horizon) -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Header & Matched Logo</span>
+            <div class="dir-card border rounded-xl p-3 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <svg width="28" height="28" viewBox="0 0 100 100" fill="none" class="shrink-0">
+                  <circle cx="50" cy="50" r="44" stroke="#27272a" stroke-width="1.5"/>
+                  <path d="M 10 65 A 44 44 0 0 1 88 18" style="stroke: var(--accent);" stroke-width="6" stroke-linecap="round"/>
+                  <line x1="38" y1="36" x2="74" y2="36" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+                  <line x1="46" y1="50" x2="70" y2="50" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+                  <line x1="38" y1="64" x2="74" y2="64" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+                </svg>
+                <div>
+                  <div class="text-xs font-bold dir-title tracking-tight">EDCLIPSE</div>
+                  <div class="text-[9px] font-mono uppercase tracking-widest text-purple-400">DYNAMIC ENG</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="dir-muted hover:text-white cursor-pointer">Catalog</span>
+                <span class="dir-muted hover:text-white cursor-pointer">Workspace</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Buttons Specification (10px with High Contrast) -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Button Treatments (10px Radius)</span>
+            <div class="space-y-2">
+              <button class="w-full h-9 px-4 text-xs font-semibold rounded-lg text-white transition-all active:scale-[0.98] flex items-center justify-center gap-2 shadow-md shadow-violet-600/30" style="background-color: var(--accent);">
+                <span>Primary Action (10px)</span>
+                <span>&rarr;</span>
+              </button>
+              <div class="flex gap-2">
+                <button class="flex-1 h-8 px-3 text-xs font-medium rounded-lg dir-elevated border dir-title transition-all active:scale-[0.98]" style="border-color: var(--border);">
+                  Secondary
+                </button>
+                <button class="flex-1 h-8 px-3 text-xs font-medium rounded-lg text-rose-400 bg-rose-500/15 border border-rose-500/30 active:scale-[0.98]">
+                  Destructive
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Course Card Specification (16:9 Technical) -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Course Card (16:9 Technical)</span>
+            <div class="dir-card border rounded-xl overflow-hidden shadow-sm flex flex-col justify-between">
+              <div>
+                <div class="aspect-video w-full dir-elevated border-b flex items-center justify-center text-[10px] font-mono dir-muted relative" style="border-color: var(--border);">
+                  [16:9 Thumbnail Canvas]
+                  <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold text-white" style="background-color: var(--accent);">
+                    SYS-502
+                  </span>
+                </div>
+                <div class="p-3.5 space-y-2">
+                  <h4 class="text-xs font-semibold dir-title line-clamp-2 leading-snug">
+                    Offensive Security: LLM Jailbreaks & Exploit Engineering
+                  </h4>
+                  <div class="flex items-center justify-between text-[11px] dir-muted">
+                    <span>Alex Thorne</span>
+                    <span class="font-bold text-amber-400">★ 5.0</span>
+                  </div>
+                </div>
+              </div>
+              <div class="p-3.5 pt-0 border-t flex items-center justify-between mt-2" style="border-color: var(--border);">
+                <div>
+                  <span class="text-xs font-bold dir-title">PKR 5,500</span>
+                  <span class="text-[9px] dir-muted block">1 Credit</span>
+                </div>
+                <button class="h-7 px-2.5 text-[11px] font-medium rounded text-white" style="background-color: var(--accent);">
+                  Enroll
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin Table Row (36px Compact) -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Admin Row (36px High Density)</span>
+            <div class="dir-card border rounded-lg p-2.5 flex items-center justify-between text-[11px] font-mono">
+              <div class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span class="dir-title font-medium">audit-session-093</span>
+              </div>
+              <span class="px-1.5 py-0.2 rounded text-[9px]" style="background-color: var(--elevated); color: var(--accent);">
+                staff.audit.view
+              </span>
+              <span class="dir-muted">36px</span>
+            </div>
+          </div>
+
+          <!-- Windows Desktop Toolbar Parity -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider dir-muted">Desktop Native Chip</span>
+            <div class="dir-elevated border rounded-lg p-2 flex items-center justify-between text-[11px]" style="border-color: var(--border);">
+              <span class="dir-title font-semibold">RTX 5080 Telemetry</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">CUDA READY</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Evaluation Footer -->
+        <div class="pt-4 border-t mt-4 text-[11px] space-y-1" style="border-color: var(--border);">
+          <div class="font-bold dir-title">Evaluation:</div>
+          <p class="dir-muted leading-tight"><strong>Best for:</strong> High-energy technical immersion, strong brand distinction. May feel slightly more intense for casual learners.</p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- COMPARISON MATRIX SUMMARY TABLE -->
+    <div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 space-y-4">
+      <h3 class="text-lg font-bold text-white">Three Refinement Directions: Architectural Synthesis</h3>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs text-zinc-300">
+          <thead class="bg-zinc-950 text-zinc-400 border-b border-zinc-800">
+            <tr>
+              <th class="py-3 px-4">Dimension</th>
+              <th class="py-3 px-4 text-violet-400">Direction A: Clean Minimal</th>
+              <th class="py-3 px-4 text-purple-400">Direction B: Sovereign Amethyst (Recommended)</th>
+              <th class="py-3 px-4 text-indigo-400">Direction C: Modern Expressive</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-zinc-800/60">
+            <tr>
+              <td class="py-2.5 px-4 font-bold text-white">Core Mood</td>
+              <td class="py-2.5 px-4">Restrained, quiet modernism, slate precision</td>
+              <td class="py-2.5 px-4 font-semibold text-white">Prestigious, luxurious, warm obsidian & cashmere alabaster</td>
+              <td class="py-2.5 px-4">High-energy, technical contrast, dynamic engineering</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-4 font-bold text-white">Dark Palette</td>
+              <td class="py-2.5 px-4 font-mono text-[11px]">#0c0d12 canvas / #141620 card / #8b5cf6 accent</td>
+              <td class="py-2.5 px-4 font-mono text-[11px]">#09090d canvas / #12121a card / #9353d3 accent</td>
+              <td class="py-2.5 px-4 font-mono text-[11px]">#07080b canvas / #0f1117 card / #8b5cf6 accent</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-4 font-bold text-white">Light Palette</td>
+              <td class="py-2.5 px-4 font-mono text-[11px]">#f6f8fb porcelain slate / #6d28d9 (7.2:1 AAA)</td>
+              <td class="py-2.5 px-4 font-mono text-[11px] font-semibold text-white">#f9f8f6 cashmere alabaster / #6b21a8 (8.5:1 AAA)</td>
+              <td class="py-2.5 px-4 font-mono text-[11px]">#f4f5f8 studio gray / #7c3aed (5.8:1 AA)</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-4 font-bold text-white">Button Physics</td>
+              <td class="py-2.5 px-4">8px radius, flat solid fill, focus ring</td>
+              <td class="py-2.5 px-4 font-semibold text-white">12px radius, subtle inner rim highlight, active scale [0.98]</td>
+              <td class="py-2.5 px-4">10px radius, high-contrast border, dynamic hover</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-4 font-bold text-white">Icon Stroke Weight</td>
+              <td class="py-2.5 px-4">1.5px (Fine Hairline)</td>
+              <td class="py-2.5 px-4 font-semibold text-white">1.75px (Refined Balance)</td>
+              <td class="py-2.5 px-4">2.0px (Bold Technical)</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-4 font-bold text-white">Best Logo Pair</td>
+              <td class="py-2.5 px-4">Concept 1: Precision Corona</td>
+              <td class="py-2.5 px-4 font-semibold text-white">Concept 1 (Precision Corona) or Concept 2 (Monolith)</td>
+              <td class="py-2.5 px-4">Concept 3: Sovereign Horizon</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-4 font-bold text-white">Recommendation</td>
+              <td class="py-2.5 px-4 text-zinc-400">High efficiency, lower personality</td>
+              <td class="py-2.5 px-4 font-bold text-emerald-400">RECOMMENDED: Highest visual quality and best light mode warmth</td>
+              <td class="py-2.5 px-4 text-zinc-400">Exciting, but potentially fatiguing in long sessions</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    function setThemeMode(mode) {
+      const p1 = document.getElementById('panel-d1');
+      const p2 = document.getElementById('panel-d2');
+      const p3 = document.getElementById('panel-d3');
+      const btnDark = document.getElementById('mode-dark');
+      const btnLight = document.getElementById('mode-light');
+
+      if (mode === 'light') {
+        p1.classList.remove('d1-dark');
+        p1.classList.add('d1-light');
+        p2.classList.remove('d2-dark');
+        p2.classList.add('d2-light');
+        p3.classList.remove('d3-dark');
+        p3.classList.add('d3-light');
+
+        btnLight.classList.add('bg-violet-600', 'text-white');
+        btnLight.classList.remove('text-zinc-400');
+        btnDark.classList.remove('bg-violet-600', 'text-white');
+        btnDark.classList.add('text-zinc-400');
+      } else {
+        p1.classList.remove('d1-light');
+        p1.classList.add('d1-dark');
+        p2.classList.remove('d2-light');
+        p2.classList.add('d2-dark');
+        p3.classList.remove('d3-light');
+        p3.classList.add('d3-dark');
+
+        btnDark.classList.add('bg-violet-600', 'text-white');
+        btnDark.classList.remove('text-zinc-400');
+        btnLight.classList.remove('bg-violet-600', 'text-white');
+        btnLight.classList.add('text-zinc-400');
+      }
+    }
+  </script>
+</body>
+</html>

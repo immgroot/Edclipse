@@ -134,6 +134,20 @@
 
 ---
 
+### `DEC-021`: UI/UX Design Consultation & Three Refinement Directions Framework
+- **Date:** October 20, 2026
+- **Status:** **`AWAITING FOUNDER SELECTION (RULE 18)`**
+- **Decision:** In response to founder guidance, engineering has paused component implementation and executed a professional UI/UX design consultation to discover the definitive visual direction for Edclipse:
+  1. **Three Co-Designed Refinement Directions:**
+     - **Direction A (Clean Architectural Slate):** Quiet modernism, restrained precision, 8px radius, cool porcelain daylight mode (`#f6f8fb`), 1.5px Lucide strokes, matched with Logo Concept 1 (*Precision Corona*).
+     - **Direction B (Sovereign Amethyst — Recommended):** Prestigious, luxurious, warm obsidian dark mode (`#09090d`), warm cashmere alabaster daylight mode (`#f9f8f6`), 12px rounded-xl radius with inner rim specular highlight, 1.75px Lucide strokes, matched with Logo Concept 1 or 2 (*Eclipse Monolith*). Permanently eliminates the harsh light mode glare.
+     - **Direction C (Electric Eclipse):** High-energy technical contrast, pitch graphite canvas (`#07080b`), 10px radius, monospaced course tags, 2.0px Lucide strokes, matched with Logo Concept 3 (*Sovereign Horizon*).
+  2. **Interactive Comparison Studio & Screenshots:** Live studio delivered at `prototypes/phase-2-8-directions-comparison/index.html` with real Playwright screenshots in Dark and Light modes.
+  3. **Implementation Gating:** Zero production code will be modified until the founder reviews the three directions and explicitly selects the preferred foundation.
+- **Governing Document:** `brain/EDCLIPSE_THREE_REFINEMENT_DIRECTIONS_CONSULTATION.md`.
+
+---
+
 ## 2. Open Design & Architectural Decisions
 
 | Decision ID | Domain | Topic | Context & Current Status | Status |

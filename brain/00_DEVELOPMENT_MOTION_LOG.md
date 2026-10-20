@@ -322,6 +322,23 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
+### Milestone 2026-10-20: Phase 2.8 Design Consultation & Three Refinement Directions Package
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
+- **Scope & Objectives**:
+  1. Recorded authoritative founder directive **`DEC-021`**: Activated professional UI/UX design consultation mode; paused component coding.
+  2. Diagnosed architectural root causes of harsh existing light mode (mechanical CSS utility overrides, sterile pure white glare, lack of material warmth).
+  3. Formulated 3 distinct refinement directions co-designed across Dark and Light modes: Direction A (Clean Architectural Slate), Direction B (Sovereign Amethyst — Recommended), and Direction C (Electric Eclipse).
+  4. Built interactive 3-direction comparison studio (`prototypes/phase-2-8-directions-comparison/index.html`).
+  5. Captured high-resolution comparison screenshots via Playwright MCP across Dark and Light modes.
+  6. Authored master consultation document (`brain/EDCLIPSE_THREE_REFINEMENT_DIRECTIONS_CONSULTATION.md`).
+  7. Confirmed all 5 security findings (SEC-01 through SEC-05) and all 4 physical release gates remain actively tracked and gated.
+  8. Enforced strict execution boundary: zero production application code modified.
+- **Target Surfaces**: Design prototypes, comparison matrix, and governance ledgers.
+- **Git Branch**: `design/phase-2-8-ui-ux-exploration`.
+- **Status**: **`CONSULTATION DELIVERED`** (Awaiting Founder Direction Selection under Rule 18)
+
+---
+
 ## 3. Summary of Core Systems Status (16 Blueprint Systems)
 
 | System # | System Name | Architectural Status | Implementation Gate |
