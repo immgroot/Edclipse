@@ -310,4 +310,4 @@
 | **`OPEN-DESIGN-02`** | Desktop Materials | Windows 11 Mica vs Acrylic vs Solid Canvas | Benchmark GPU power consumption of Tauri v2 Mica window backdrop on laptops vs solid `#09090b` canvas. | **`OPEN`** |
 
 ---
-*Status: PHASE 2.8 BATCH 1 SOVEREIGN AMETHYST UI FOUNDATION COMPLETE, VERIFIED & REMEDIATED (DEC-024 & DEC-024.1). PR #31 OPEN TARGETING main. AWAITING FOUNDER MERGE REVIEW UNDER RULE 18.*
+*Status: PHASE 2.8 BATCH 1 SOVEREIGN AMETHYST UI FOUNDATION MERGED INTO main VIA PR #31 (commit e46cfdd / DEC-024 & DEC-024.1). POST-MERGE CI RUN #39478067236 PASSED. RULE 18 RELEASE HOLD ACTIVE.*

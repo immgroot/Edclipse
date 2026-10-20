@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `2d3ca42` (`main`)  
-**Active Working Branch**: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`  
-**Current Milestone**: Phase 2.8 Batch 1 — Sovereign Amethyst Shared UI Foundation  
-**Status**: **`BATCH 1 FOUNDER REFINEMENTS & PR #31 CODERABBIT REMEDIATION COMPLETED (DEC-024.1); PR #31 TARGETING main UNDER RULE 18 HOLD`**  
+**Current Baseline Commit**: `e46cfdd` (`main`)  
+**Active Working Branch**: `main`  
+**Current Milestone**: Phase 2.8 Batch 1 — Sovereign Amethyst Shared UI Foundation (Merged)  
+**Status**: **`BATCH 1 SOVEREIGN AMETHYST UI FOUNDATION MERGED INTO main (PR #31 / DEC-024.1); AWAITING FOUNDER AUTHORIZATION FOR BATCH 2 UNDER RULE 18 HOLD`**  
 **Last Synchronized**: 2026-10-20  
 
 ---
@@ -58,7 +58,7 @@
      * Desktop Production Build: Vite production build succeeded in 1.97s.
      * Web Production Build: Next.js production build succeeded across all 39 routes.
 3. **Rule 18 Boundaries & Stop Condition**:
-   - PR #31 opened targeting `main`.
+   - PR #31 squash-merged into `main` at commit `e46cfddc4b3e8e67f1c940415e7670ea77ef33b9`. Post-merge CI Run #39478067236 passed 100% green.
    - No merge to `main`.
    - No deployment to Contabo VPS (`169.58.74.10`).
    - No publication of desktop installers.

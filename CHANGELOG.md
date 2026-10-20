@@ -2,6 +2,39 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.16.0-dev] — 2026-10-20 (Delivery Branch: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`, PR #31)
+### Phase 2.8 Batch 1: Sovereign Amethyst Shared UI Foundation & Foundational Primitives (DEC-024 / DEC-024.1)
+
+#### Added & Enhanced (Shared UI Primitives & Design System Foundation)
+- **Sovereign Amethyst Reusable UI Primitives (`src/components/ui/`)**:
+  - `Button.tsx`: Full variant spectrum (`primary`, `secondary`, `outline`, `ghost`, `danger`, `brand-subtle`) across 4 sizes (`sm`, `md`, `lg`, `icon`). Light-mode primary tuned to deep Imperial Amethyst (`#6d28d9`, 7.10:1 contrast). Disabled states enforce readable labels (>= 3.0:1 contrast) with suppressed hover/shadow effects. Exported `getButtonClassName` for semantic `<Link>` integration without nested interactive `<button>` elements.
+  - `Badge.tsx`: Added dedicated `variant="overlay"` (crisp white on dark backdrop with subtle blur) and `variant="overlay-brand"` (violet accent on dark backdrop) for media overlays.
+  - `Card.tsx`: Compound architecture (`CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`) with responsive padding and border styling across themes.
+  - `Input.tsx` & `Textarea.tsx`: React 19 `useId()` integration for deterministic `htmlFor`/`id` linkage, `aria-invalid="true"`, `aria-describedby` error linkage, and error messages with `role="alert"`. Slate 500 (`#64748b`) placeholder satisfying WCAG 2.1 SC 1.4.3 Level AA Text Contrast.
+  - `Select.tsx`: Accessible select primitive with custom chevron icon, deterministic label linkage, and error states.
+  - `SearchInput.tsx`: Accessible search control with clear button (`aria-label="Clear search"`), focus restoration to input on clear click, WebKit cancel pseudo-element suppression, and custom keyboard interaction.
+  - `Checkbox.tsx`: Controlled, uncontrolled (`defaultChecked`), and indeterminate state support with synchronized `internalChecked` and visual checkmark indicator.
+  - `Radio.tsx`: Coordinated radio group synchronization architecture via module-level `radioGroupRegistry` (`registerRadio` & `notifyRadioGroup`), `innerRef.current.checked` DOM tracking, native DOM `change` event listener, and form `reset` listener restoring initial `defaultChecked`.
+  - `Tabs.tsx`: WAI-ARIA tabset primitive with roving `tabIndex`, arrow navigation, disabled tab skipping, and home/end jump keys. Added compound `TabsContainer` context with matching `aria-controls` and `aria-labelledby` IDs.
+  - `CourseCardBase.tsx`: Semantic `<article>` card with non-nested interactive structure (independent title and thumbnail links with accessible labels and visible focus rings). Reuses canonical `HorizonESymbol` vector mark from `@/components/brand/EdclipseLogo.tsx` for branded empty thumbnail artwork, with dynamic collision-free SVG pattern IDs (`card-grid-${cardInstanceId}`).
+  - `EmptyState.tsx`: Reusable empty state component supporting icon, title, description, and action button slots.
+  - `index.ts`: Central barrel export for all UI primitives.
+- **Desktop Primitives & Design Token Harmonization (`apps/edclipse-desktop`)**:
+  - Harmonized `Badge`, `Button`, `Card`, `Input`, `Select`, and `SearchInput` in `apps/edclipse-desktop/src/components/ui/` with web styling tokens.
+  - Modernized `apps/edclipse-desktop/src/views/AboutView.tsx` with async clipboard copy (`await navigator.clipboard.writeText`) and unmount timer cleanup.
+- **Controlled Representative Surface Integration**:
+  - Web `/login`: Modernized form controls and primary CTA.
+  - Web `/notes`: Integrated `Card`, `Badge`, `Button` (`getButtonClassName` on `<Link>`), and `EmptyState`.
+  - Admin Navigation (`AdminNav.tsx`): Restyled staff identity on fixed dark sidebar to high-contrast `text-zinc-100` (>18:1 contrast) and appearance switcher to dark surface tokens.
+- **Visual Verification & Test Batteries**:
+  - Created interactive prototype studio in `prototypes/phase-2-8-batch-1/index.html` and captured 16 high-resolution visual proofs across studio, mobile (375px & 320px), and real app surfaces in both dark and light modes.
+  - `tests/test_batch_1_refinements.ts`: 109/109 assertions passing (100% green).
+  - Desktop Vitest battery: 15/15 files, 162/162 tests passing (100% green).
+- **Merge & Governance**:
+  - PR #31 squash-merged into `main` at commit `e46cfdd` under DEC-024 / DEC-024.1.
+  - Post-merge GitHub Actions CI Run #39478067236 passed 100% green.
+  - Rule 18 release hold active: no production deployment to Contabo VPS, no Windows desktop installer release, four physical release gates remain OPEN.
+
 ## [1.15.0-dev] — 2026-10-20 (Delivery Branch: `feat/brand-horizon-e-implementation`, PR #30)
 ### Phase 2.8: Official Horizon E Brand Identity & Zero-FOUC Trimodal Theme Pipeline (DEC-023)
 
