@@ -32,6 +32,7 @@ import {
 import { SessionUser } from "@/lib/types";
 import { EdclipseLogo } from "@/components/brand/EdclipseLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { Button, Badge, getButtonClassName } from "@/components/ui";
 import {
   AdminWorkspace,
   getAuthorizedNavigation40,
@@ -370,19 +371,21 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
 
           {/* User profile card & Owner Security */}
           <div className="px-2 py-1 flex items-center justify-between text-xs">
-            <div className="truncate">
-              <div className="font-semibold text-zinc-200 text-xs truncate">
+            <div className="truncate space-y-1">
+              <div className="font-semibold text-zinc-100 text-xs truncate">
                 {user?.name || user?.email || "Platform Staff"}
               </div>
-              <div className="text-[10px] text-zinc-400 truncate">
-                {activeRoleName}
+              <div className="truncate">
+                <Badge variant={isOwner ? "elite" : "brand"} size="sm">
+                  {activeRoleName}
+                </Badge>
               </div>
             </div>
             {isOwner && (
               <Link
                 href="/admin/claim-owner"
                 title="Founder Security Settings"
-                className="p-1 text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 rounded-md transition-colors"
+                className="p-1 text-amber-500 hover:text-amber-400 hover:bg-amber-500/10 rounded-md transition-colors"
               >
                 <ShieldAlert className="w-4 h-4" />
               </Link>
@@ -390,7 +393,7 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
           </div>
 
           {/* Appearance Theme Switcher */}
-          <div className="flex items-center justify-between px-2.5 py-1.5 bg-zinc-900/60 rounded-lg border border-zinc-800/60">
+          <div className="flex items-center justify-between px-2.5 py-1.5 bg-zinc-900/60 rounded-xl border border-zinc-800/60">
             <span className="text-[10px] font-mono font-medium text-zinc-400 uppercase tracking-wider">Appearance</span>
             <ThemeToggle size="sm" />
           </div>
@@ -400,20 +403,26 @@ export function AdminNav({ user, effectivePermissions }: AdminNavProps) {
             <Link
               href="/"
               target="_blank"
-              className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 rounded-lg transition-colors border border-zinc-800/60"
+              className={getButtonClassName({
+                variant: "secondary",
+                size: "sm",
+                className: "flex-1 text-[11px] gap-1.5",
+              })}
             >
-              <Eye className="w-3.5 h-3.5 text-violet-400" />
+              <Eye className="w-3.5 h-3.5 text-violet-400 shrink-0" />
               <span>View Site</span>
             </Link>
 
-            <button
+            <Button
+              variant="destructive"
+              size="sm"
               onClick={handleLogout}
-              disabled={isLoggingOut}
-              className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 rounded-lg transition-colors border border-rose-500/20 disabled:opacity-50 cursor-pointer"
+              isLoading={isLoggingOut}
+              leftIcon={<LogOut className="w-3.5 h-3.5" />}
+              className="text-[11px]"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out</span>
-            </button>
+              Sign Out
+            </Button>
           </div>
         </div>
       </aside>

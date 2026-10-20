@@ -202,6 +202,105 @@
 
 ---
 
+---
+
+### `DEC-024`: Sovereign Amethyst Shared UI Foundation (Phase 2.8 Batch 1)
+- **Date:** October 20, 2026
+- **Status:** **`IMPLEMENTED & VERIFIED (BRANCH: feat/ui-phase-2-8-batch-1-sovereign-amethyst; RULE 18 HOLD)`**
+- **Decision:** Implemented Phase 2.8 Batch 1 Sovereign Amethyst shared UI primitives and foundational tokens across web and desktop without modifying backend or business logic.
+- **Key Tenets & Execution:**
+  1. **Horizon E Brand Invariance:** The approved Concept 2 — Horizon E (Refined) brand identity merged in PR #30 remains 100% untouched.
+  2. **Centralized Reusable Web Primitives (`src/components/ui/`):**
+     - `Button`: Primary (dimensional specular highlight `border-t border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_6px_rgba(124,58,237,0.28)]`, active tactile micro-press `active:scale-[0.98]`), Secondary, Outline, Ghost, Destructive/Danger, Link. Sizes: `sm` (32px, 8px radius), `md` (40px, 12px radius), `lg` (48px, 12px radius), `icon`, `icon-sm`. Supports `isLoading` spinner, `leftIcon`, `rightIcon`, focus rings, `forwardRef`.
+     - `Badge`: Variants: `brand`, `success`, `warning`, `error`/`danger`, `info`, `neutral`; Membership tiers: `starter`, `core`, `plus`, `elite`. Compact 8px radius (`rounded-lg`), optional status dot indicator.
+     - `Input`: Label, helperText, error, success, leftIcon, rightIcon (interactive toggle support), sizes `md` (40px) and `lg` (48px), 12px radius (`rounded-xl`), WCAG AA placeholder contrast (`#64748b` on light canvas).
+     - `Textarea`: Multi-line text input with label, error, helperText, 12px radius, theme-aware focus states.
+     - `Select`: Dropdown with custom `ChevronDown`, label, error, helperText, 12px radius.
+     - `SearchInput`: Search icon, clear button ("X"), shortcut badge (`Ctrl+K`), 12px radius.
+     - `Checkbox` & `Radio`: Accessible custom controls with `peer sr-only` and `focus-visible:ring-2 focus-visible:ring-violet-500`.
+     - `Card`: Content card with variants `default`, `interactive` (`hover:border-violet-500/40 hover:shadow-md`), `elevated`. Subcomponents: `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`. 16px radius (`rounded-2xl`).
+     - `CourseCardBase`: Reusable course card foundation with 16:9 thumbnail frame (`aspect-video`), anchored category/membership badges, title, instructor, rating, duration, price, and CTA action slot.
+     - `Tabs`: Accessible navigation tabs with active indicator and touch targets &ge; 40px (`h-10`).
+     - `EmptyState`: Reusable empty state surface with icon container, title, description, and primary CTA slot.
+     - `index.ts`: Unified barrel export for `@/components/ui`.
+  3. **Desktop Token & Component Harmonization (`apps/edclipse-desktop/`):**
+     - Aligned `apps/edclipse-desktop/src/index.css` CSS variables with Sovereign Amethyst exact values (`#f9f8f6`, `#ffffff`, `#f2efe9`, `#e7e5e4`, `#09090d`, `#12121a`, `#181824`, `#2d2b42`).
+     - Harmonized desktop `Button.tsx` (primary specular highlight, 8px compact / 12px standard radii, destructive alias, link variant, `forwardRef`).
+     - Harmonized desktop `Badge.tsx` (8px compact radius, membership tiers, dot indicator).
+     - Harmonized desktop `Input.tsx` (forwardRef, interactive rightIcon support, ARIA attributes).
+     - Harmonized desktop `Card.tsx` (interactive variant, compound exports, header props title fix).
+     - Harmonized desktop `SearchInput.tsx` and `Select.tsx` (forwardRef).
+  4. **Controlled Integration on Representative Screens:**
+     - Public Website: `src/app/login/page.tsx` adopting `Button` and `Input` with password reveal toggle and MFA submit.
+     - Student Platform: `src/app/notes/page.tsx` adopting `Button`, `Badge`, `Card`, and `EmptyState`.
+     - Admin Console: `src/components/admin/AdminNav.tsx` adopting `Button` and `Badge`.
+     - Companion Desktop: `apps/edclipse-desktop/src/views/AboutView.tsx` adopting `Button`, `Badge`, and `Card`.
+  5. **Visual Verification Studio & Playwright Proofs:**
+     - Created review studio `prototypes/phase-2-8-batch-1/index.html` showcasing all primitives in Light and Dark modes.
+     - Captured 8 high-resolution proofs in `prototypes/phase-2-8-batch-1/screenshots/` and `brain/screenshots/` covering Desktop (1440px) full page dark/light, Mobile (375px) dark/light, and component closeups.
+  6. **Zero-Regression Verification:**
+     - Web & Desktop TypeScript: 0 errors.
+     - Desktop Vitest Suite: 14/14 test files, 144/144 tests passing (100% green).
+     - Theme Unit Suite: 25/25 passing.
+     - Real Playwright E2E Suite: 26/26 passing on live Next.js Chromium instance.
+     - Focused Backend Security: 46/46 passing; zero backend, auth, payment, or RBAC alterations.
+     - Desktop Production Build: Vite production build succeeded in 2.06s.
+     - Web Production Build: Next.js production build succeeded with all 39 static and dynamic routes.
+- **Governing Branch:** `feat/ui-phase-2-8-batch-1-sovereign-amethyst`.
+- **Governing Rule 18 Hold:** Stopped for founder approval. No merge to main, no VPS deployment, no desktop installer publishing.
+
+### `DEC-024.1`: Sovereign Amethyst Shared UI Foundation — Founder Review Refinements & PR #31 CodeRabbit Remediation
+- **Date:** October 20, 2026
+- **Status:** **`COMPLETED, VERIFIED & REMEDIATED (BRANCH: feat/ui-phase-2-8-batch-1-sovereign-amethyst; PR #31 TARGETING main; RULE 18 HOLD)`**
+- **Decision:** Successfully resolved all 19 founder visual, architectural, accessibility, and real-screen verification items, plus two pre-PR architectural hardenings, and all 10 reported CodeRabbit PR #31 review findings:
+  1. **Compound Tabs & TabPanel DOM ID Synchronization:**
+     - Created `TabsContainer` and `TabsContext` allowing parent container to share a single stable `useId()` prefix and `activeId` across `<Tabs>` and all child `<TabPanel>` components.
+     - Standalone usage also supported with matching `idPrefix`.
+     - `Tabs` tab button renders `id={`${prefix}-tab-${tab.id}`}` and `aria-controls={`${prefix}-panel-${tab.id}`}`.
+     - `TabPanel` renders `id={`${prefix}-panel-${tabId}`}` and `aria-labelledby={`${prefix}-tab-${tabId}`}`.
+     - Added rendered-component DOM test in `tests/test_batch_1_refinements.ts` asserting exact bidirectional ID pairing across all rendered tab and panel elements in the DOM.
+  2. **CourseCardBase Thumbnail Interaction & Canonical Brand Artwork:**
+     - Audited thumbnail interaction: removed `tabIndex={-1}` and `aria-hidden="true"` from thumbnail link/button.
+     - Added `aria-label={`View course: ${title}`}` and visible focus ring (`focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:ring-inset`).
+     - Kept title link and bottom action slot (`relative z-10`) completely independent without nesting interactives.
+     - Replaced custom approximation SVG with canonical `<HorizonESymbol size={42} theme="auto" />` imported from `@/components/brand/EdclipseLogo`, strictly enforcing brand vector consistency.
+  3. **Visual & Styling Refinements:**
+     - Primary button luminosity softened in light mode to rich imperial amethyst (`bg-violet-700 hover:bg-violet-800`), achieving 7.10:1 WCAG AA text contrast.
+     - Disabled button legibility balanced across both themes (`bg-stone-200 text-stone-500` / `bg-zinc-800/70 text-zinc-500`), achieving &ge; 3.0:1 contrast without washed-out text or active glow.
+     - Secondary and outline borders upgraded to solid `border-stone-300` (hover `border-stone-400`).
+     - Metadata and tiny labels elevated to `text-stone-600` (7.30:1 contrast) and `text-zinc-400` (7.76:1 contrast).
+     - Sticky header screenshot stitch artifact resolved via relative positioning during capture.
+  4. **Form Primitives & Accessibility Standards:**
+     - `Input`, `Textarea`, `Select`, `SearchInput`, `Checkbox`, `Radio` implement React 19 `useId()` for reliable `htmlFor`/`id` linkage, `aria-invalid="true"`, `aria-describedby`, and error `role="alert"`.
+     - SearchInput clear button accessibility: dedicated button element with `aria-label="Clear search"`, keyboard `Enter`/`Space` handlers, and disabled state blocking.
+     - 320px responsiveness verified without horizontal scrolling or text clipping.
+  5. **CodeRabbit PR #31 Remediation & Quality Polish:**
+     - **Finding 1 (Desktop Clipboard Async & Lifecycle):** Made `handleCopySpec` async with `await navigator.clipboard.writeText(spec)`. Wrapped in try/catch to display success only upon fulfilled promise; cleaned up copy timeout ref upon component unmount in `AboutView.tsx`.
+     - **Finding 2 (Checkbox Controlled/Uncontrolled State):** Added `internalChecked` via `useState(Boolean(defaultChecked))` to keep visual representation, native input events, and form data synchronized in both modes.
+     - **Finding 3 (Radio Controlled/Uncontrolled State):** Added `internalChecked` via `useState(Boolean(defaultChecked))` and CSS `peer-checked:scale-100` for synchronized state tracking.
+     - **Finding 4 (CourseCardBase Dynamic SVG Pattern ID):** Generated instance-specific pattern ID `card-grid-${cardInstanceId.replace(/:/g, "")}` via `useId()`, preventing SVG paint server ID collisions.
+     - **Finding 5 (Dedicated Badge Overlay Variants):** Added first-class `"overlay"` and `"overlay-brand"` variants to web and desktop `Badge` components, eliminating utility class conflicts on image thumbnails.
+     - **Finding 6 (Non-nested Interactive Hierarchy):** Exported `getButtonClassName` from `Button.tsx`; refactored `src/app/notes/page.tsx` and `src/components/admin/AdminNav.tsx` to apply button styling directly onto semantic `<Link>` components.
+     - **Finding 7 (Admin Sidebar Contrast Hardening):** Restyled staff identity on fixed dark sidebar (`bg-zinc-950`) to `text-zinc-100` (>18:1 contrast in both light and dark modes) and appearance section to dark surface tokens (`bg-zinc-900/60 border-zinc-800/60 text-zinc-400`).
+     - **Finding 8 (Configurable Screenshot Artifact Path):** Parameterized `scripts/capture_batch_1_screenshots.ts` using `process.env.SCREENSHOT_ARTIFACT_DIR`, making Windows artifact copying optional and non-failing.
+     - **Finding 9 (Master Roadmap Alignment):** Reconciled DEC-024.1 test counts in `brain/01_UNIFIED_MASTER_ROADMAP.md`.
+     - **Finding 10 (Design Decision Log Footer):** Synchronized footer status reflecting PR #31 open targeting `main` under Rule 18 hold.
+     - **Radio Group Synchronization & Edge-Case Hardening:** Resolved uncontrolled radio group synchronization issue where previously selected radios retained stale visual indicators when sibling radios in the same group were checked. Implemented group-synchronized event coordination via `radioGroupRegistry`, native DOM change listeners, and form reset synchronization. Tested with 3-radio groups across mouse click, label click, keyboard navigation, form reset, controlled mode, and disabled state blocking.
+     - **Quality Polish (Tabs, SearchInput, Refinements):** Guaranteed at least one enabled tab receives `tabIndex={0}` even when activeId is disabled; unified default `"tabset"` prefix between standalone `Tabs` and `TabPanel`; hid native WebKit search cancel pseudo-element on `SearchInput` to avoid duplicate icons; restored input focus on clear click; hardened async clipboard test and whitespace-insensitive regex checks.
+  6. **Automated Test Battery (100% Green):**
+     - Web & Desktop TypeScript (`tsc --noEmit`): 0 errors.
+     - Refinements Test Suite (`tests/test_batch_1_refinements.ts`): 109/109 assertions passing (up from 81/81).
+     - Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 162/162 tests passing (up from 156/156).
+     - Theme Unit Tests (`tests/test_theme_initialization_and_persistence.ts`): 25/25 passing.
+     - Focused Backend Security (`tests/test_focused_security_verification_hotfix_v2.ts`): 46/46 passing.
+     - Desktop Production Build: Vite production build succeeded in 1.97s.
+     - Web Production Build: Next.js production build succeeded across all 39 static and dynamic routes.
+- **Governing Branch:** `feat/ui-phase-2-8-batch-1-sovereign-amethyst`.
+- **Governing PR:** PR #31 (`https://github.com/immgroot/Edclipse/pull/31`).
+- **Governing Rule 18 Hold:** PR #31 open targeting `main`. Stopped for founder review and CI/CodeRabbit validation. No merge to main, no VPS deployment, no desktop installer publishing.
+
+---
+
 ## 2. Open Design & Architectural Decisions
 
 | Decision ID | Domain | Topic | Context & Current Status | Status |
@@ -211,4 +310,4 @@
 | **`OPEN-DESIGN-02`** | Desktop Materials | Windows 11 Mica vs Acrylic vs Solid Canvas | Benchmark GPU power consumption of Tauri v2 Mica window backdrop on laptops vs solid `#09090b` canvas. | **`OPEN`** |
 
 ---
-*Status: HORIZON E BRAND IDENTITY IMPLEMENTED (DEC-023). PULL REQUEST #30 OPENED TARGETING MAIN. CI GREEN (100%). CODERABBIT REVIEW ADDRESSED. AWAITING FOUNDER MERGE AUTHORIZATION UNDER RULE 18.*
+*Status: PHASE 2.8 BATCH 1 SOVEREIGN AMETHYST UI FOUNDATION COMPLETE, VERIFIED & REMEDIATED (DEC-024 & DEC-024.1). PR #31 OPEN TARGETING main. AWAITING FOUNDER MERGE REVIEW UNDER RULE 18.*
