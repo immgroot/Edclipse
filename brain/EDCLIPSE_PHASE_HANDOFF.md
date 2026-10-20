@@ -1,10 +1,10 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
 **Current Baseline Commit**: `e46cfdd` (`main`)  
-**Active Working Branch**: `main`  
-**Current Milestone**: Phase 2.8 Batch 1 — Sovereign Amethyst Shared UI Foundation (Merged)  
-**Status**: **`BATCH 1 SOVEREIGN AMETHYST UI FOUNDATION MERGED INTO main (PR #31 / DEC-024.1); AWAITING FOUNDER AUTHORIZATION FOR BATCH 2 UNDER RULE 18 HOLD`**  
-**Last Synchronized**: 2026-10-20  
+**Active Working Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`  
+**Current Milestone**: Phase 2.8 Batch 2 — Sovereign Amethyst Public Website & Course Catalog Redesign (Design Exploration)  
+**Status**: **`BATCH 2 STOREFRONT DESIGN PROTOTYPES COMPLETED & LOCALLY VERIFIED (DEC-025); STOPPED FOR FOUNDER VISUAL APPROVAL UNDER RULE 18 RELEASE HOLD`**  
+**Last Synchronized**: 2026-10-21  
 
 ---
 

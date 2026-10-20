@@ -518,6 +518,35 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
+### Milestone 2026-10-21: Phase 2.8 Batch 2 Sovereign Amethyst Public Website & Course Catalog Design Exploration (DEC-025)
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign — Batch 2 Public Website & Course Catalog Exploration)
+- **Scope & Objectives**:
+  1. Founder authorization executed for Phase 2.8 Batch 2 design exploration under a strict design-first approach (zero production code rewrites before visual sign-off).
+  2. Created dedicated feature branch `feat/ui-phase-2-8-batch-2-storefront-design` from verified `main` (`589922d`).
+  3. Conducted comprehensive platform audit of existing storefront (`src/app/page.tsx`, `DiscoveryStorefront.tsx`), navigation (`Navbar.tsx`), course catalog (`src/app/courses/page.tsx`, `CourseCatalogClient.tsx`), and course overview (`src/app/courses/[slug]/page.tsx`, `CourseOverviewClient.tsx`).
+  4. Built isolated interactive prototype studio at `prototypes/phase-2-8-batch-2/index.html` featuring:
+     - Sovereign Amethyst design tokens and canonical pure-vector Horizon E brand identity.
+     - Interactive Light/Dark theme toggle with zero-FOUC transition.
+     - 4 interactive views: Homepage, Course Catalog, Course Details (`ethical-hacking`), and Component Specs.
+     - Full interactive controls: live search filtering, category pill filtering, access filter pills, sort dropdown, hero carousel controls, mobile navigation drawer toggle, and curriculum accordion expansion.
+     - 8 authentic technical courses and exact 3-tier membership models (Core $2.49, Plus $3.99, Elite $7.49).
+  5. Implemented automated visual capture script `scripts/capture_batch_2_screenshots.ts` using Playwright, capturing 17 high-resolution screenshots across desktop (1440px), laptop/tablet (1024px/768px), mobile (375px), ultra-narrow (320px), mobile drawer, and wide (1920px).
+  6. Verified regression test battery (100% green):
+     - Web & Desktop TypeScript (`tsc --noEmit`): 0 errors.
+     - Batch 1 Refinement Suite: 109/109 assertions passing.
+     - Desktop Vitest Suite: 15/15 files, 162/162 tests passing.
+     - Theme Trimodal Suite: 25/25 passing.
+     - Security Hotfix Suite: 46/46 passing.
+  7. Synchronized Rule 17 documentation: `DEC-025` recorded across `EDCLIPSE_DECISION_REGISTER.md`, `EDCLIPSE_DESIGN_DECISION_LOG.md`, `00_DEVELOPMENT_MOTION_LOG.md`, `00_PROJECT_STATUS.md`, `01_UNIFIED_MASTER_ROADMAP.md`, `EDCLIPSE_DESIGN_SYSTEM.md`, `EDCLIPSE_PHASE_HANDOFF.md`, and `00_DOCUMENTATION_INDEX.md`.
+  8. Created delivery artifact `EDCLIPSE_BATCH_2_DESIGN_EXPLORATION_PACKAGE.md`.
+  9. Invariant Rule 18 release hold active: stopped for founder visual review; no merge to `main`, no VPS deployment, no desktop installer publication, all 4 physical release gates remain OPEN.
+- **Git Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`
+- **PR Number**: N/A (Exploration branch awaiting founder approval)
+- **CI / Build Status**: All local verification suites 100% passing.
+- **Status**: **`LOCALLY VERIFIED`**
+
+---
+
 ## 3. Summary of Core Systems Status (16 Blueprint Systems)
 
 | System # | System Name | Architectural Status | Implementation Gate |

@@ -88,4 +88,41 @@ The Edclipse design system unifies the entire platform under **Sovereign Amethys
     - Centralized barrel exports for `@/components/ui`.
 
 ---
-*Status: PHASE 2.8 BATCH 1 SOVEREIGN AMETHYST UI FOUNDATION COMPLETE & LOCALLY VERIFIED (DEC-024). RULE 18 HOLD ACTIVE.*
+
+## 4. Public Storefront & Catalog Layout Specifications (Batch 2 Exploration — DEC-025)
+
+### 4.1 Grid & Container Architecture
+- **Max-width Containers:**
+  - Storefront Hero & Full Width Sections: `max-w-7xl` (1280px) with `px-4 sm:px-6 lg:px-8`.
+  - Course Overview & Reading Canvas: `max-w-6xl` (1152px) with `px-4 sm:px-6 lg:px-8`.
+  - Reading / Text Columns: `max-w-3xl` (768px).
+- **Storefront Hero Hierarchy:**
+  - 2-Column Asymmetric Grid: `grid-cols-1 lg:grid-cols-12 gap-12 items-center`.
+  - Primary Copy & CTAs: `lg:col-span-7`.
+  - Interactive Preview & Carousel: `lg:col-span-5`.
+
+### 4.2 Content Density & Shelf Invariants
+- **8-Course Shelf Density Invariant:**
+  - Default course shelves across the storefront are capped at **8 courses** (2 rows of 4 on desktop, `grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6`).
+  - Unbounded vertical course lists are prohibited on the storefront; every shelf links directly to the full catalog with pre-selected filters via "View All Courses".
+- **Category & Access Filter Controls:**
+  - Filter Pills: 8px radius (`rounded-lg`), `px-3.5 py-1.5`, 13px text (`text-xs font-medium`).
+  - Active State: Amethyst Accent (`bg-violet-600 text-white shadow-sm` dark / `bg-violet-700 text-white shadow-sm` light).
+  - Inactive State: Subtle Surface (`bg-stone-100 hover:bg-stone-200 text-stone-700` light / `bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300` dark).
+
+### 4.3 Course Overview & Curriculum Invariants
+- **Asymmetric 2-Column Overview:**
+  - Left Curriculum & Details Column: `lg:col-span-8`.
+  - Right Sticky Pricing Column: `lg:col-span-4`, `sticky top-24`.
+- **Interactive Accordion Curriculum:**
+  - Section Container: 16px radius (`rounded-2xl`), `border border-stone-200` light / `border-zinc-800/80` dark.
+  - Section Header: Clickable button trigger with section title, lecture count, and duration summary.
+  - Lecture Rows: 12px radius, `hover:bg-stone-50` light / `hover:bg-zinc-800/50` dark, clear duration labels, and dedicated "Free Preview" badges.
+- **Pricing & Credit Card:**
+  - Prominent 1-credit manual redemption button ("Unlock with 1 Credit").
+  - Cash purchase CTA ("Buy Course for $X").
+  - Transparent 3-tier membership inclusion indicator ("Included in Core, Plus & Elite Passes").
+
+---
+
+*Status: PHASE 2.8 BATCH 2 SOVEREIGN AMETHYST STOREFRONT DESIGN PROTOTYPES COMPLETED & LOCALLY VERIFIED (DEC-025). STOPPED FOR FOUNDER VISUAL APPROVAL. RULE 18 RELEASE HOLD ACTIVE.*
