@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { Badge } from "./Badge";
+import { HorizonESymbol } from "../brand/EdclipseLogo";
 
 export interface CourseCardBaseProps {
   title: string;
@@ -70,24 +71,9 @@ export const CourseCardBase: React.FC<CourseCardBaseProps> = ({
         {/* Ambient horizon sweep glow */}
         <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-8 bg-gradient-to-r from-transparent via-violet-600/20 to-transparent blur-md pointer-events-none" />
 
-        {/* Horizon E Brand Mark Watermark */}
+        {/* Canonical Horizon E Brand Mark (Reused from Official Brand Baseline) */}
         <div className="relative z-10 flex flex-col items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
-          <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Edclipse Horizon E">
-            <defs>
-              <linearGradient id="thumb-bar" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#8B5CF6"/>
-                <stop offset="100%" stopColor="#6D28D9"/>
-              </linearGradient>
-              <linearGradient id="thumb-sweep" x1="0%" y1="50%" x2="100%" y2="50%">
-                <stop offset="0%" stopColor="#C4B5FD"/>
-                <stop offset="100%" stopColor="#8B5CF6"/>
-              </linearGradient>
-            </defs>
-            <rect x="7" y="6" width="22" height="5.5" rx="2.75" fill="url(#thumb-bar)"/>
-            <rect x="7" y="6" width="6" height="28" rx="3" fill="url(#thumb-bar)"/>
-            <path d="M7 20 C14 16.5 22 17 29 20 C22 22 14 22 7 20 Z" fill="url(#thumb-sweep)"/>
-            <rect x="7" y="28.5" width="22" height="5.5" rx="2.75" fill="url(#thumb-bar)"/>
-          </svg>
+          <HorizonESymbol size={42} theme="auto" />
           <span className="text-[10px] font-mono font-bold tracking-widest text-violet-300 uppercase">
             EDCLIPSE ACADEMY
           </span>
@@ -107,19 +93,17 @@ export const CourseCardBase: React.FC<CourseCardBaseProps> = ({
         {href ? (
           <Link
             href={href}
-            tabIndex={-1}
-            aria-hidden="true"
-            className="block w-full h-full focus:outline-none"
+            aria-label={`View course: ${title}`}
+            className="block w-full h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:ring-inset"
           >
             {renderThumbnail()}
           </Link>
         ) : onTitleClick ? (
           <button
             type="button"
-            tabIndex={-1}
-            aria-hidden="true"
+            aria-label={`View course: ${title}`}
             onClick={onTitleClick}
-            className="block w-full h-full focus:outline-none cursor-pointer"
+            className="block w-full h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:ring-inset cursor-pointer"
           >
             {renderThumbnail()}
           </button>

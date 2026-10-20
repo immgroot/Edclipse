@@ -24,9 +24,10 @@ import { Select } from "../src/components/ui/Select";
 import { SearchInput } from "../src/components/ui/SearchInput";
 import { Checkbox } from "../src/components/ui/Checkbox";
 import { Radio } from "../src/components/ui/Radio";
-import { Tabs, TabPanel, getNextEnabledIndex, getPrevEnabledIndex, getFirstEnabledIndex, getLastEnabledIndex } from "../src/components/ui/Tabs";
+import { Tabs, TabPanel, TabsContainer, getNextEnabledIndex, getPrevEnabledIndex, getFirstEnabledIndex, getLastEnabledIndex } from "../src/components/ui/Tabs";
 import { CourseCardBase } from "../src/components/ui/CourseCardBase";
 import { Badge } from "../src/components/ui/Badge";
+import { HORIZON_E_PATHS } from "../src/components/brand/EdclipseLogo";
 
 // Color & Contrast Math (WCAG 2.1 formulas)
 function hexToRgb(hex: string): [number, number, number] {
@@ -135,7 +136,35 @@ assert(
   "CourseCardBase contains ZERO nested interactive elements (<a inside <a/button> or <button inside <a/button>)"
 );
 
-// CourseCardBase with missing thumbnail -> branded Horizon E fallback
+// CourseCardBase thumbnail accessibility checks
+assert(
+  !cardWithThumbHtml.includes('tabindex="-1"') && !cardWithThumbHtml.includes('aria-hidden="true"'),
+  "CourseCardBase thumbnail link is NOT aria-hidden and NOT excluded from keyboard tab order (tabIndex !== -1)"
+);
+assert(
+  cardWithThumbHtml.includes('aria-label="View course: Mastering TypeScript 5 &amp; Node.js Architecture"') ||
+  cardWithThumbHtml.includes('aria-label="View course: Mastering TypeScript 5 & Node.js Architecture"'),
+  "CourseCardBase thumbnail link has accessible aria-label matching course title"
+);
+
+// CourseCardBase with onTitleClick callback (button thumbnail)
+const cardWithClickHtml = renderToString(
+  React.createElement(CourseCardBase, {
+    title: "Interactive Click Course",
+    onTitleClick: () => {},
+  })
+);
+assert(
+  cardWithClickHtml.includes('<button') &&
+  (cardWithClickHtml.includes('aria-label="View course: Interactive Click Course"')),
+  "CourseCardBase with onTitleClick renders an accessible interactive thumbnail button with aria-label"
+);
+assert(
+  !cardWithClickHtml.includes('aria-hidden="true"') && !cardWithClickHtml.includes('tabindex="-1"'),
+  "CourseCardBase thumbnail button is NOT aria-hidden and remains in keyboard tab order"
+);
+
+// CourseCardBase with missing thumbnail -> canonical Horizon E fallback
 const cardNoThumbHtml = renderToString(
   React.createElement(CourseCardBase, {
     title: "Zero Thumbnail Course",
@@ -147,7 +176,12 @@ const cardNoThumbHtml = renderToString(
 
 assert(
   cardNoThumbHtml.includes("<svg") && cardNoThumbHtml.includes("Horizon E"),
-  "CourseCardBase renders rich Horizon E geometric SVG sweep fallback when thumbnailUrl is null/undefined"
+  "CourseCardBase renders rich Horizon E geometric SVG fallback when thumbnailUrl is null/undefined"
+);
+assert(
+  cardNoThumbHtml.includes(HORIZON_E_PATHS.topArm.slice(0, 30)) &&
+  cardNoThumbHtml.includes(HORIZON_E_PATHS.horizonArc.slice(0, 30)),
+  "CourseCardBase fallback reuses canonical Horizon E vector mark paths from EdclipseLogo (no competing approximation)"
 );
 
 // -------------------------------------------------------------
@@ -189,6 +223,114 @@ const panelHtml = renderToString(
 assert(panelHtml.includes('role="tabpanel"'), "TabPanel renders role='tabpanel'");
 assert(panelHtml.includes('aria-labelledby="tab-tab-all"'), "TabPanel links to its controlling tab via aria-labelledby");
 assert(panelHtml.includes('tabindex="0"'), "TabPanel has tabindex='0' for keyboard accessibility");
+
+// -------------------------------------------------------------
+// 2.1 Rendered Compound Tabs & TabPanel DOM ID Pairing Verification
+// -------------------------------------------------------------
+console.log("\n--- 2.1 Rendered Compound Tabs & TabPanel DOM ID Pairing Audit ---");
+
+const testCompoundTabs = (html: string, expectedActiveId: string, testName: string) => {
+  // Parse all <button role="tab" ...>
+  const tabRegex = /<button[^>]*role="tab"[^>]*id="([^"]+)"[^>]*aria-selected="([^"]+)"[^>]*aria-controls="([^"]+)"[^>]*>/g;
+  // In some HTML renderings attributes might be in different order, so parse flexibly:
+  const buttonTags = html.match(/<button[^>]*role="tab"[^>]*>/g) || [];
+  const panelTags = html.match(/<div[^>]*role="tabpanel"[^>]*>/g) || [];
+
+  assert(buttonTags.length > 0 && buttonTags.length === panelTags.length, `${testName}: Equal number of tabs (${buttonTags.length}) and panels (${panelTags.length}) rendered`);
+
+  const tabs = buttonTags.map((tag) => {
+    const idMatch = tag.match(/id="([^"]+)"/);
+    const controlsMatch = tag.match(/aria-controls="([^"]+)"/);
+    const selectedMatch = tag.match(/aria-selected="([^"]+)"/);
+    return {
+      raw: tag,
+      id: idMatch ? idMatch[1] : "",
+      controls: controlsMatch ? controlsMatch[1] : "",
+      selected: selectedMatch ? selectedMatch[1] : "",
+    };
+  });
+
+  const panels = panelTags.map((tag) => {
+    const idMatch = tag.match(/id="([^"]+)"/);
+    const labelledByMatch = tag.match(/aria-labelledby="([^"]+)"/);
+    const hidden = tag.includes("hidden");
+    return {
+      raw: tag,
+      id: idMatch ? idMatch[1] : "",
+      labelledBy: labelledByMatch ? labelledByMatch[1] : "",
+      hidden,
+    };
+  });
+
+  // Verify exact matching pairs
+  for (let i = 0; i < tabs.length; i++) {
+    const tab = tabs[i];
+    const matchingPanel = panels.find((p) => p.id === tab.controls);
+
+    assert(
+      Boolean(matchingPanel),
+      `${testName}: Tab #${i} aria-controls="${tab.controls}" references an existing rendered DOM panel`
+    );
+
+    if (matchingPanel) {
+      assert(
+        matchingPanel.labelledBy === tab.id,
+        `${testName}: Panel "${matchingPanel.id}" aria-labelledby="${matchingPanel.labelledBy}" matches Tab ID "${tab.id}"`
+      );
+
+      const isActive = tab.id.endsWith(expectedActiveId);
+      assert(
+        tab.selected === (isActive ? "true" : "false"),
+        `${testName}: Tab "${tab.id}" aria-selected is correctly "${isActive ? "true" : "false"}"`
+      );
+      assert(
+        matchingPanel.hidden === !isActive,
+        `${testName}: Panel "${matchingPanel.id}" hidden state is ${!isActive} (visible when active)`
+      );
+    }
+  }
+};
+
+// Test A: Explicit idPrefix with TabsContainer
+const explicitCompoundHtml = renderToString(
+  React.createElement(
+    TabsContainer,
+    { value: "curriculum", onChange: () => {}, idPrefix: "course-tabs", className: "tabs-group" },
+    React.createElement(Tabs, {
+      items: [
+        { id: "overview", label: "Overview" },
+        { id: "curriculum", label: "Curriculum" },
+        { id: "reviews", label: "Reviews" },
+      ],
+      "aria-label": "Course Information Navigation",
+    }),
+    React.createElement(TabPanel, { tabId: "overview" }, React.createElement("p", null, "Overview body")),
+    React.createElement(TabPanel, { tabId: "curriculum" }, React.createElement("p", null, "Curriculum body")),
+    React.createElement(TabPanel, { tabId: "reviews" }, React.createElement("p", null, "Reviews body"))
+  )
+);
+assert(explicitCompoundHtml.includes('aria-label="Course Information Navigation"'), "Tabs renders accessible aria-label on tablist");
+assert(explicitCompoundHtml.includes("Curriculum body"), "Active TabPanel content is rendered in DOM");
+assert(!explicitCompoundHtml.includes("Overview body"), "Inactive TabPanel content is not rendered (unmounted)");
+testCompoundTabs(explicitCompoundHtml, "curriculum", "Explicit idPrefix Compound Tabs");
+
+// Test B: Auto-generated useId() with TabsContainer (zero manual wiring)
+const autoCompoundHtml = renderToString(
+  React.createElement(
+    TabsContainer,
+    { value: "billing", onChange: () => {} },
+    React.createElement(Tabs, {
+      items: [
+        { id: "profile", label: "Profile" },
+        { id: "billing", label: "Billing" },
+      ],
+      "aria-label": "User Settings",
+    }),
+    React.createElement(TabPanel, { tabId: "profile" }, React.createElement("p", null, "Profile Body")),
+    React.createElement(TabPanel, { tabId: "billing" }, React.createElement("p", null, "Billing Body"))
+  )
+);
+testCompoundTabs(autoCompoundHtml, "billing", "Auto-generated useId Compound Tabs");
 
 // Keyboard helper loop testing
 assert(

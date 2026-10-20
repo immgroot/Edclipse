@@ -1,4 +1,4 @@
-import React, { useRef, useId } from "react";
+import React, { createContext, useContext, useRef, useId } from "react";
 
 export interface TabItem {
   id: string;
@@ -8,14 +8,56 @@ export interface TabItem {
   disabled?: boolean;
 }
 
+export interface TabsContextValue {
+  activeId: string;
+  prefix: string;
+  onChange: (id: string) => void;
+}
+
+export const TabsContext = createContext<TabsContextValue | null>(null);
+
+export function useTabsContext(): TabsContextValue | null {
+  return useContext(TabsContext);
+}
+
+export interface TabsContainerProps {
+  value: string;
+  onChange: (id: string) => void;
+  idPrefix?: string;
+  children?: React.ReactNode;
+  className?: string;
+}
+
+/**
+ * TabsContainer coordinates active tab state and unique ID prefixing
+ * across child Tabs and TabPanels via React Context.
+ */
+export const TabsContainer: React.FC<TabsContainerProps> = ({
+  value,
+  onChange,
+  idPrefix,
+  children,
+  className = "",
+}) => {
+  const generatedId = useId();
+  const prefix = idPrefix || generatedId;
+
+  return (
+    <TabsContext.Provider value={{ activeId: value, prefix, onChange }}>
+      <div className={className}>{children}</div>
+    </TabsContext.Provider>
+  );
+};
+
 export interface TabsProps {
   items: TabItem[];
-  activeId: string;
-  onChange: (id: string) => void;
+  activeId?: string;
+  onChange?: (id: string) => void;
   className?: string;
   fullWidth?: boolean;
   size?: "sm" | "md";
   idPrefix?: string;
+  "aria-label"?: string;
 }
 
 // Exported WAI-ARIA tab navigation helpers
@@ -50,15 +92,19 @@ export function getLastEnabledIndex(items: TabItem[]): number {
 
 export const Tabs: React.FC<TabsProps> = ({
   items,
-  activeId,
-  onChange,
+  activeId: explicitActiveId,
+  onChange: explicitOnChange,
   className = "",
   fullWidth = false,
   size = "md",
-  idPrefix,
+  idPrefix: explicitPrefix,
+  "aria-label": ariaLabel,
 }) => {
+  const context = useContext(TabsContext);
   const generatedPrefix = useId();
-  const prefix = idPrefix || generatedPrefix;
+  const activeId = explicitActiveId ?? context?.activeId ?? (items[0]?.id || "");
+  const onChange = explicitOnChange ?? context?.onChange ?? (() => {});
+  const prefix = explicitPrefix || context?.prefix || generatedPrefix;
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -78,7 +124,6 @@ export const Tabs: React.FC<TabsProps> = ({
       e.preventDefault();
       const targetTab = items[targetIndex];
       onChange(targetTab.id);
-      // Explicitly move DOM focus per WAI-ARIA tab navigation standard
       tabRefs.current[targetIndex]?.focus();
     }
   };
@@ -92,6 +137,7 @@ export const Tabs: React.FC<TabsProps> = ({
     <div
       role="tablist"
       aria-orientation="horizontal"
+      aria-label={ariaLabel}
       className={`inline-flex items-center bg-stone-100 dark:bg-zinc-900/90 p-1 rounded-xl border border-stone-200/90 dark:border-zinc-800 select-none ${
         fullWidth ? "w-full flex" : ""
       } ${className}`.trim()}
@@ -145,23 +191,27 @@ export const Tabs: React.FC<TabsProps> = ({
 
 export interface TabPanelProps extends React.HTMLAttributes<HTMLDivElement> {
   tabId: string;
-  activeId: string;
+  activeId?: string;
   idPrefix?: string;
 }
 
 export const TabPanel: React.FC<TabPanelProps> = ({
   tabId,
-  activeId,
-  idPrefix,
+  activeId: explicitActiveId,
+  idPrefix: explicitPrefix,
   children,
   className = "",
   id,
   "aria-labelledby": ariaLabelledBy,
   ...props
 }) => {
+  const context = useContext(TabsContext);
+  const activeId = explicitActiveId ?? context?.activeId ?? "";
+  const prefix = explicitPrefix || context?.prefix || "";
   const isSelected = tabId === activeId;
-  const tabElementId = ariaLabelledBy || (idPrefix ? `${idPrefix}-tab-${tabId}` : `tab-${tabId}`);
-  const panelElementId = id || (idPrefix ? `${idPrefix}-panel-${tabId}` : `panel-${tabId}`);
+
+  const tabElementId = ariaLabelledBy || (prefix ? `${prefix}-tab-${tabId}` : `tab-${tabId}`);
+  const panelElementId = id || (prefix ? `${prefix}-panel-${tabId}` : `panel-${tabId}`);
 
   return (
     <div

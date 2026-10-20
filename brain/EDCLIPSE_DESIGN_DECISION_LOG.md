@@ -249,32 +249,41 @@
 - **Governing Branch:** `feat/ui-phase-2-8-batch-1-sovereign-amethyst`.
 - **Governing Rule 18 Hold:** Stopped for founder approval. No merge to main, no VPS deployment, no desktop installer publishing.
 
-### `DEC-024.1`: Sovereign Amethyst Shared UI Foundation — Founder Review Refinements
+### `DEC-024.1`: Sovereign Amethyst Shared UI Foundation — Founder Review Refinements & Pre-PR Hardening
 - **Date:** October 20, 2026
-- **Status:** **`COMPLETED & LOCALLY VERIFIED (BRANCH: feat/ui-phase-2-8-batch-1-sovereign-amethyst; RULE 18 HOLD)`**
-- **Decision:** Successfully resolved all 19 founder visual, architectural, accessibility, and real-screen verification items on branch `feat/ui-phase-2-8-batch-1-sovereign-amethyst`.
-- **Refinement Execution:**
-  1. **Primary Button Color Balance:** Replaced overly luminous light-mode primary button with rich imperial amethyst (`bg-violet-700 hover:bg-violet-800` light / `bg-violet-600 hover:bg-violet-500` dark) with specular highlight, achieving 7.10:1 WCAG AA text contrast.
-  2. **Disabled Button Legibility:** Balanced disabled buttons across both themes (`bg-stone-200 text-stone-500 border-stone-300` light / `bg-zinc-800/70 text-zinc-500 border-zinc-700/60` dark), achieving &ge; 3.0:1 contrast, distinguishable without washed out text, zero active hover scale or brand glow.
-  3. **Secondary & Outline Borders:** Upgraded light-mode borders to solid `border-stone-300` (hover `border-stone-400`), crisp against `#f9f8f6` / `#fafaf9` canvases.
-  4. **Metadata & Tiny Label Contrast:** Elevated secondary labels from faint `#a8a29e` to `text-stone-600` (7.30:1 contrast) in light mode and `text-zinc-400` (7.76:1 contrast) in dark mode.
-  5. **Sticky Header Screenshot Stitch Fix:** Cleaned studio header to `relative` during full-page capture, eliminating the floating navigation artifact.
-  6. **CourseCardBase Non-nested Architecture:** Container refactored to semantic `<article>`. Title and thumbnail render independent interactive links/buttons; CTA slot is rendered as a sibling interactive container with `z-10`. Mathematical proof verified zero nested interactives (`<a inside <a/button>` or `<button inside <a/button>`).
-  7. **CourseCardBase Branded Fallback:** Renders geometric Horizon E SVG horizon sweep and tech grid when `thumbnailUrl` is omitted.
-  8. **Tabs WAI-ARIA Standard:** Complete implementation with `role="tablist"`, `role="tab"`, `aria-selected`, `aria-controls`, `aria-disabled`, roving `tabIndex` (active `0`, inactive `-1`), `TabPanel` `role="tabpanel"`, keyboard navigation loop skipping disabled tabs, `Home`/`End` jump keys, and programmatic focus movement.
-  9. **Stable Form IDs (`useId`):** `Input`, `Textarea`, `Select`, `SearchInput`, `Checkbox`, `Radio` implement React 19 `useId()` for reliable `htmlFor`/`id` linkage, `aria-invalid="true"`, `aria-describedby` error/helper linkage, and error `role="alert"`.
-  10. **SearchInput Clear Button:** Dedicated accessible button with `aria-label="Clear search"`, keyboard `Enter`/`Space` handlers, and disabled state blocking.
-  11. **Iconography Polish:** Removed emoji-like decorative icons from studio, replaced with sharp Lucide SVGs.
-  12. **320px Responsiveness:** Verified and captured studio at 320px ultra-narrow viewport without clipping or horizontal overflow.
-  13. **Real Screen Captures (16 Total):** Captured real Next.js `/login` (dark/light), `/notes` (dark/light), and real desktop `AboutView` (dark/light) alongside prototype studio matrix proofs.
-  14. **Test Battery (100% Green):**
-      - Web & Desktop TypeScript: 0 errors.
-      - Refinements Test Suite (`tests/test_batch_1_refinements.ts`): 51/51 passing.
-      - Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 156/156 tests passing.
-      - Theme Unit Suite: 25/25 passing.
-      - Security Hotfix Suite: 46/46 passing.
-      - Desktop Production Build: Vite build succeeded in 2.21s.
-      - Web Production Build: Next.js build succeeded for all 39 routes.
+- **Status:** **`COMPLETED & VERIFIED (BRANCH: feat/ui-phase-2-8-batch-1-sovereign-amethyst; PR TARGET: main; RULE 18 HOLD)`**
+- **Decision:** Successfully resolved all 19 founder visual, architectural, accessibility, and real-screen verification items, plus two final pre-PR architectural hardenings authorized by the founder:
+  1. **Compound Tabs & TabPanel DOM ID Synchronization:**
+     - Created `TabsContainer` and `TabsContext` allowing parent container to share a single stable `useId()` prefix and `activeId` across `<Tabs>` and all child `<TabPanel>` components.
+     - Standalone usage also supported with matching `idPrefix`.
+     - `Tabs` tab button renders `id={`${prefix}-tab-${tab.id}`}` and `aria-controls={`${prefix}-panel-${tab.id}`}`.
+     - `TabPanel` renders `id={`${prefix}-panel-${tabId}`}` and `aria-labelledby={`${prefix}-tab-${tabId}`}`.
+     - Added rendered-component DOM test in `tests/test_batch_1_refinements.ts` asserting exact bidirectional ID pairing across all rendered tab and panel elements in the DOM.
+  2. **CourseCardBase Thumbnail Interaction & Canonical Brand Artwork:**
+     - Audited thumbnail interaction: removed `tabIndex={-1}` and `aria-hidden="true"` from thumbnail link/button.
+     - Added `aria-label={`View course: ${title}`}` and visible focus ring (`focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:ring-inset`).
+     - Kept title link and bottom action slot (`relative z-10`) completely independent without nesting interactives.
+     - Replaced custom approximation SVG with canonical `<HorizonESymbol size={42} theme="auto" />` imported from `@/components/brand/EdclipseLogo`, strictly enforcing brand vector consistency.
+  3. **Visual & Styling Refinements:**
+     - Primary button luminosity softened in light mode to rich imperial amethyst (`bg-violet-700 hover:bg-violet-800`), achieving 7.10:1 WCAG AA text contrast.
+     - Disabled button legibility balanced across both themes (`bg-stone-200 text-stone-500` / `bg-zinc-800/70 text-zinc-500`), achieving &ge; 3.0:1 contrast without washed-out text or active glow.
+     - Secondary and outline borders upgraded to solid `border-stone-300` (hover `border-stone-400`).
+     - Metadata and tiny labels elevated to `text-stone-600` (7.30:1 contrast) and `text-zinc-400` (7.76:1 contrast).
+     - Sticky header screenshot stitch artifact resolved via relative positioning during capture.
+  4. **Form Primitives & Accessibility Standards:**
+     - `Input`, `Textarea`, `Select`, `SearchInput`, `Checkbox`, `Radio` implement React 19 `useId()` for reliable `htmlFor`/`id` linkage, `aria-invalid="true"`, `aria-describedby`, and error `role="alert"`.
+     - SearchInput clear button accessibility: dedicated button element with `aria-label="Clear search"`, keyboard `Enter`/`Space` handlers, and disabled state blocking.
+     - 320px responsiveness verified without horizontal scrolling or text clipping.
+  5. **Automated Test Battery (100% Green):**
+     - Web & Desktop TypeScript (`tsc --noEmit`): 0 errors.
+     - Refinements Test Suite (`tests/test_batch_1_refinements.ts`): 81/81 assertions passing (up from 51/51).
+     - Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 156/156 tests passing.
+     - Theme Unit Tests (`tests/test_theme_initialization_and_persistence.ts`): 25/25 passing.
+     - Focused Backend Security (`tests/test_focused_security_verification_hotfix_v2.ts`): 46/46 passing.
+     - Desktop Production Build: Vite production build succeeded in 5.70s.
+     - Web Production Build: Next.js production build succeeded across all 39 static and dynamic routes.
+- **Governing Branch:** `feat/ui-phase-2-8-batch-1-sovereign-amethyst`.
+- **Governing Rule 18 Hold:** PR opened targeting `main`. Stopped for founder review and CI/CodeRabbit validation. No merge to main, no VPS deployment, no desktop installer publishing.
 
 ---
 

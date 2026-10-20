@@ -3,7 +3,7 @@
 **Current Baseline Commit**: `2d3ca42` (`main`)  
 **Active Working Branch**: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`  
 **Current Milestone**: Phase 2.8 Batch 1 — Sovereign Amethyst Shared UI Foundation  
-**Status**: **`BATCH 1 FOUNDER REFINEMENTS COMPLETED & LOCALLY VERIFIED (DEC-024.1); AWAITING FOUNDER REVIEW UNDER RULE 18`**  
+**Status**: **`BATCH 1 FOUNDER REFINEMENTS & PRE-PR HARDENING COMPLETED (DEC-024.1); PR OPENED TARGETING main UNDER RULE 18 HOLD`**  
 **Last Synchronized**: 2026-10-20  
 
 ---
@@ -15,7 +15,7 @@
    - Post-merge CI Run #39447953148 passed 100% green.
    - 25/25 theme unit, 26/26 Playwright E2E, 144/144 Vitest, 46/46 security assertions passed.
    - Official Horizon E brand identity preserved 100% intact.
-2. **Phase 2.8 Batch 1 Implemented & Locally Verified (DEC-024)**:
+2. **Phase 2.8 Batch 1 Implemented, Refined, & Hardened (DEC-024 & DEC-024.1)**:
    - Branch: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`.
    - Implemented centralized, accessible, reusable UI primitives in `src/components/ui/`: `Button`, `Badge`, `Input`, `Textarea`, `Select`, `SearchInput`, `Checkbox`, `Radio`, `Card`, `CourseCardBase`, `Tabs`, `EmptyState`, and `index.ts`.
    - Harmonized tokens in `apps/edclipse-desktop/src/index.css` and desktop primitives in `apps/edclipse-desktop/src/components/ui/`.
@@ -25,23 +25,33 @@
      * Admin console: `src/components/admin/AdminNav.tsx` adopting `Button` and `Badge`.
      * Companion desktop: `apps/edclipse-desktop/src/views/AboutView.tsx` adopting `Button`, `Badge`, and `Card`.
    - Built visual verification studio `prototypes/phase-2-8-batch-1/index.html` and captured 16 high-resolution proofs in `prototypes/phase-2-8-batch-1/screenshots/` and `brain/screenshots/` covering studio and real web/desktop app surfaces in both dark and light modes.
-   - Addressed all 19 founder visual, architectural, and accessibility review items (primary button imperial amethyst tone, disabled button legibility, outline borders, metadata contrast, sticky header capture fix, non-nested semantic CourseCardBase hierarchy with Horizon E SVG fallback, Tabs WAI-ARIA standard with disabled tab skipping, useId form linkage with role="alert", 320px responsiveness).
+   - Addressed all 19 founder visual, architectural, and accessibility review items + 2 pre-PR checks:
+     * Compound Tabs & TabPanel DOM ID Synchronization: `TabsContainer` context with matching `aria-controls` and `aria-labelledby` IDs, validated via rendered component DOM test in `tests/test_batch_1_refinements.ts`.
+     * CourseCardBase thumbnail accessibility: removed `tabIndex={-1}` and `aria-hidden="true"`, added `aria-label={`View course: ${title}`}`, visible focus ring, and reused canonical `HorizonESymbol` vector mark from `@/components/brand/EdclipseLogo.tsx`.
+     * Primary button imperial amethyst tone (7.10:1 contrast).
+     * Disabled button legibility (&ge; 3.0:1 contrast, no washed out text, zero active glow).
+     * Outline borders refined to solid `border-stone-300`.
+     * Muted metadata contrast elevated to `text-stone-600` (7.30:1) and `text-zinc-400` (7.76:1).
+     * Sticky header capture fix.
+     * UseId form linkage with role="alert".
+     * 320px responsiveness verified.
    - Rigorous automated verification (100% green):
      * Web TypeScript: 0 errors.
      * Desktop TypeScript: 0 errors.
-     * Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 51/51 tests passing.
+     * Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 81/81 tests passing.
      * Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 156/156 tests passing.
      * Theme Unit Tests: 25/25 passed.
      * Real Playwright Chromium E2E: 26/26 passed.
      * Focused Backend Security: 46/46 passed.
-     * Desktop Production Build: Vite production build succeeded in 2.21s.
+     * Desktop Production Build: Vite production build succeeded in 5.70s.
      * Web Production Build: Next.js production build succeeded across all 39 routes.
 3. **Rule 18 Boundaries & Stop Condition**:
+   - PR opened targeting `main`.
    - No merge to `main`.
    - No deployment to Contabo VPS (`169.58.74.10`).
    - No publication of desktop installers.
    - All 4 physical release gates remain OPEN.
-   - Engineering stopped for founder review and guidance.
+   - Batch 2 must not begin without separate founder authorization.
 
 ---
 
