@@ -57,40 +57,39 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  // Synchronous client-side lazy state initialization:
-  // Evaluates saved user preference and OS media query on the initial client render tick.
-  // Prevents any temporary theme reversal or race conditions during hydration.
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window === "undefined") return "system";
-    try {
-      return parseTheme(localStorage.getItem("edclipse_theme"));
-    } catch {
-      return "system";
-    }
-  });
+  // Initialize state with server defaults to guarantee 100% hydration fidelity.
+  // The inline pre-paint script in layout.tsx already set the correct DOM classes before first paint.
+  const [theme, setThemeState] = useState<Theme>("system");
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("dark");
+  const [hydrated, setHydrated] = useState(false);
 
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() => {
-    if (typeof window === "undefined") return "dark";
-    try {
-      const active = parseTheme(localStorage.getItem("edclipse_theme"));
-      const osIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      return resolveEffectiveTheme(active, osIsDark);
-    } catch {
-      return "dark";
-    }
-  });
-
-  // Ensure DOM is strictly in sync with resolvedTheme on mount and whenever resolvedTheme changes
+  // Synchronize with stored preference and OS scheme on client mount
   useEffect(() => {
-    applyThemeToDOM(resolvedTheme === "dark");
-  }, [resolvedTheme]);
+    let stored: Theme = "system";
+    try {
+      stored = parseTheme(localStorage.getItem("edclipse_theme"));
+    } catch {
+      // Graceful fallback if localStorage is disabled or throws (sandbox/private mode)
+    }
+    const osIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    setThemeState(stored);
+    setResolvedTheme(resolveEffectiveTheme(stored, osIsDark));
+    setHydrated(true);
+  }, []);
+
+  // Synchronize DOM with resolvedTheme once hydrated.
+  // Guarded by `hydrated` to never overwrite the inline pre-paint script's accurate class on initial tick.
+  useEffect(() => {
+    if (hydrated) {
+      applyThemeToDOM(resolvedTheme === "dark");
+    }
+  }, [resolvedTheme, hydrated]);
 
   // Live listener for OS theme changes:
-  // Strictly active ONLY when appearance theme is explicitly set to "system".
-  // Because `theme` is initialized synchronously from localStorage on mount,
-  // this listener will NOT execute or override when an explicit "dark" or "light" preference is saved.
+  // Strictly active ONLY when appearance theme is explicitly set to "system" and component is hydrated.
+  // Will NOT attach or override when an explicit "dark" or "light" preference is saved.
   useEffect(() => {
-    if (typeof window === "undefined" || theme !== "system") return;
+    if (typeof window === "undefined" || !hydrated || theme !== "system") return;
 
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const handleOSChange = (e: MediaQueryListEvent) => {
@@ -102,7 +101,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     mediaQuery.addEventListener("change", handleOSChange);
     return () => mediaQuery.removeEventListener("change", handleOSChange);
-  }, [theme]);
+  }, [theme, hydrated]);
 
   // Cross-tab theme synchronization via storage event
   // Handles explicit values, cleared storage (removeItem), or corrupted/invalid values consistently.

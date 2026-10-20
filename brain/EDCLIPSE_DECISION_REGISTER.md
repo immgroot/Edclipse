@@ -160,14 +160,14 @@ Every architectural, product, commercial, and security decision governing the Ed
 
 ### DEC-014: Preferred Visual Direction for Phase 2.8 (Direction 1 Foundation + Refinements)
 - **Date**: October 20, 2026
-- **Status**: **CONFIRMED (FOUNDER DIRECTIVE)** (Exploration preferred baseline; final mockup approval pending)
+- **Status**: **SUPERSEDED & REJECTED** (Superseded by DEC-016 & DEC-019)
 - **Decision**: Direction 1 (**Obsidian & Amethyst**) is approved as the preferred visual foundation for further exploration across the platform.
 - **Selective Refinements**:
   1. Borrow **Direction 2 (Nordic Precision)** operational density, clear tabular layouts, and compact information hierarchy for staff/admin consoles and desktop views.
   2. Borrow **Direction 3 (Editorial Alabaster)** comfortable long-form reading typography, balanced line lengths, and low-distraction learning layouts for course pages, lecture notes, and transcripts.
   3. Maintain **ONE cohesive Edclipse brand and design token system** across storefront, student learning, web admin, and Windows desktop.
 - **Supersedes**: Unrefined single-direction silos.
-- **Reference**: rain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md, EDCLIPSE_PHASE_2_8_VISUAL_DESIGN_EXPLORATION.md.
+- **Reference**: brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md, EDCLIPSE_PHASE_2_8_VISUAL_DESIGN_EXPLORATION.md.
 
 ---
 
@@ -181,7 +181,20 @@ Every architectural, product, commercial, and security decision governing the Ed
   3. **Zero Layout Shifts**: Skeleton loaders and transitions must not induce reflow jumps or scroll glitches.
   4. **Accessibility First**: Full prefers-reduced-motion support, visible focus rings, full keyboard controllability.
   5. **No Heavy Bloat**: Use CSS transitions and existing primitives first; no unapproved heavyweight animation libraries.
-- **Reference**: rain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md, rain/EDCLIPSE_MOTION_SPECIFICATION.md.
+- **Reference**: brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md, brain/EDCLIPSE_MOTION_SPECIFICATION.md.
+
+---
+
+### DEC-016 through DEC-023: Phase 2.8 Design Evolution & Official Horizon E Implementation
+- **DEC-016**: Rejection of speculative Obsidian & Amethyst iteration.
+- **DEC-017**: Three experimental redesign directions explored (Cinematic Aurora, Architectural Swiss, Editorial Kyoto).
+- **DEC-018**: Direction D (The Sovereign Studio) prototype exploration.
+- **DEC-019**: Founder Decision: Experimental redesigns rejected; preserve existing Edclipse visual structure and palette.
+- **DEC-020**: Founder Direction: Preferred foundation Sovereign Amethyst for refinement; explore 3 refined directions.
+- **DEC-021**: Founder Direction: Direction B (Sovereign Amethyst) selected as foundation; refine logo visibility.
+- **DEC-022**: Founder Approval: Concept 2 — Horizon E (Refined) officially approved as permanent brand identity.
+- **DEC-023**: Founder Approval & Implementation: Horizon E implemented across web & desktop; trimodal zero-FOUC theme pipeline; PR #30 opened targeting main; awaiting founder merge authorization under Rule 18.
+- **Governing Log**: See `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` for complete text and verification logs.
 
 ---
 

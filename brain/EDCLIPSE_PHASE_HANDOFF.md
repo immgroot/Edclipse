@@ -3,7 +3,7 @@
 **Current Baseline Commit**: `2efafca` (`main`)  
 **Active Working Branch**: `feat/brand-horizon-e-implementation`  
 **Current Milestone**: Phase 2.8 — Universal Platform UI/UX Redesign & Official Horizon E Branding  
-**Status**: **`HORIZON E BRANDING APPROVED BY FOUNDER — PRE-MERGE VERIFICATION BATTERY COMPLETE (DEC-023)`** (Ready for Pull Request Targeting `main`; Pre-Paint & ThemeProvider Parity Verified; Playwright E2E 21/21 Green; Unit 25/25 Green; Placeholder AA Compliant; 100% Green Builds & Security Suite; Windows Native Packaging Gate Recorded as PENDING; Merging Gated Behind Founder Approval under Rule 18)  
+**Status**: **`HORIZON E BRANDING IMPLEMENTED — PR #30 OPENED & VERIFIED (DEC-023)`** (PR #30 open targeting `main`; CI 100% Green; CodeRabbit CLI Review Addressed; Pre-Paint & ThemeProvider Parity Verified; Playwright E2E Green; Placeholder AA Compliant; 100% Green Builds & Security Suite; Windows Native Packaging Gate Recorded as PENDING; Merge Gated Behind Founder Approval under Rule 18)  
 **Last Synchronized**: 2026-10-20  
 
 ---
@@ -84,8 +84,8 @@
 
 ## 4. Inviolable Governance Constraints (Rules 17 & 18)
 
-1. **DO NOT** rewrite production application code (`src/`, `apps/`, `prisma/`) before founder explicitly reviews and approves the Phase 2.8 Existing Design Refinement Proposal (`brain/EDCLIPSE_EXISTING_DESIGN_REFINEMENT_PROPOSAL.md`).
-2. **DO NOT** deploy to Contabo VPS (`169.58.74.10`) while physical release gates remain unexecuted.
+1. **DO NOT** merge PR #30 into `main` without explicit founder approval under Rule 18.
+2. **DO NOT** deploy to Contabo VPS (`169.58.74.10`) or publish Windows desktop installers while physical release gates remain unexecuted.
 3. **DO NOT** alter the 1-credit course pricing invariant, 30-day membership durations, or regional pricing matrices (USD/PKR/INR).
-4. **DO NOT** touch database migrations or schema during design exploration.
-5. **STOP** and present the comprehensive Phase 2.8 UI/UX Existing Design Refinement & Brand Modernization Proposal to the founder for authoritative review.
+4. **DO NOT** touch database migrations or schema; all schema and migrations remain untouched.
+5. **STOP** and present the PR #30 link, CI results, CodeRabbit review resolution, and diff summary to the founder for authoritative merge authorization under Rule 18.

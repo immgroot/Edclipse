@@ -28,6 +28,7 @@ interface HorizonESymbolProps {
 /**
  * Pure SVG Horizon E Standalone Symbol
  * Renders the official founder-approved Concept 2 Horizon E brand mark.
+ * Supports pure CSS dark/light adaptation when theme="auto" to guarantee 100% SSR hydration fidelity.
  */
 export function HorizonESymbol({
   size = 32,
@@ -38,22 +39,24 @@ export function HorizonESymbol({
   const uniqueId = useId();
   const themeContext = useTheme();
 
-  let isDark = true;
-  if (theme === "dark") isDark = true;
-  else if (theme === "light") isDark = false;
-  else if (theme === "mono-black" || theme === "mono-white") isDark = theme === "mono-white";
+  const isAuto = theme === "auto";
+  const isMono = theme === "mono-black" || theme === "mono-white";
+  const monoColor = theme === "mono-black" ? "#000000" : "#ffffff";
+
+  let isExplicitDark = true;
+  if (theme === "dark") isExplicitDark = true;
+  else if (theme === "light") isExplicitDark = false;
+  else if (theme === "mono-white") isExplicitDark = true;
+  else if (theme === "mono-black") isExplicitDark = false;
   else {
-    // "auto" follows context or prefers-color-scheme
-    isDark = themeContext.resolvedTheme !== "light";
+    isExplicitDark = themeContext.resolvedTheme !== "light";
   }
 
   const dimension = typeof size === "number" ? `${size}px` : size;
-  const gradId = `ed-sym-grad-${uniqueId}`;
+  const gradDarkId = `ed-sym-grad-dark-${uniqueId}`;
+  const gradLightId = `ed-sym-grad-light-${uniqueId}`;
   const ridgeId = `ed-sym-ridge-${uniqueId}`;
-  const bgId = `ed-sym-bg-${uniqueId}`;
-
-  const isMono = theme === "mono-black" || theme === "mono-white";
-  const monoColor = theme === "mono-black" ? "#000000" : "#ffffff";
+  const bgDarkId = `ed-sym-bg-dark-${uniqueId}`;
 
   return (
     <svg
@@ -67,9 +70,10 @@ export function HorizonESymbol({
       aria-label="Edclipse Horizon E brand mark"
     >
       <defs>
-        {isDark ? (
+        {/* Dark Mode Gradients */}
+        {(isAuto || isExplicitDark) && (
           <>
-            <linearGradient id={gradId} x1="15%" y1="10%" x2="85%" y2="90%">
+            <linearGradient id={gradDarkId} x1="15%" y1="10%" x2="85%" y2="90%">
               <stop offset="0%" stopColor="#c084fc" />
               <stop offset="35%" stopColor="#a855f7" />
               <stop offset="70%" stopColor="#8b5cf6" />
@@ -81,13 +85,16 @@ export function HorizonESymbol({
               <stop offset="75%" stopColor="#c084fc" stopOpacity="0.75" />
               <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
             </linearGradient>
-            <linearGradient id={bgId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <linearGradient id={bgDarkId} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#141424" />
               <stop offset="100%" stopColor="#08080f" />
             </linearGradient>
           </>
-        ) : (
-          <linearGradient id={gradId} x1="15%" y1="10%" x2="85%" y2="90%">
+        )}
+
+        {/* Light Mode Gradient */}
+        {(isAuto || !isExplicitDark) && (
+          <linearGradient id={gradLightId} x1="15%" y1="10%" x2="85%" y2="90%">
             <stop offset="0%" stopColor="#733ffa" />
             <stop offset="35%" stopColor="#6428f5" />
             <stop offset="70%" stopColor="#5518e0" />
@@ -96,48 +103,92 @@ export function HorizonESymbol({
         )}
       </defs>
 
-      {/* Optional App-Icon Rounded Backdrop */}
-      {showBackdrop && (
-        <rect
-          width="100"
-          height="100"
-          rx="22"
-          fill={isDark ? `url(#${bgId})` : "#ffffff"}
-          stroke={isDark ? "#2d2b42" : "#e7e5e4"}
-          strokeWidth="1.5"
-        />
+      {/* 1. AUTO MODE: Pure CSS theme switching (Identical SSR and Client Markup) */}
+      {isAuto && (
+        <>
+          {showBackdrop && (
+            <>
+              <rect
+                width="100"
+                height="100"
+                rx="22"
+                fill={`url(#${bgDarkId})`}
+                stroke="#2d2b42"
+                strokeWidth="1.5"
+                className="hidden dark:inline"
+              />
+              <rect
+                width="100"
+                height="100"
+                rx="22"
+                fill="#ffffff"
+                stroke="#e7e5e4"
+                strokeWidth="1.5"
+                className="inline dark:hidden"
+              />
+            </>
+          )}
+
+          {/* Dark Mode Group */}
+          <g className="hidden dark:inline">
+            <path d={HORIZON_E_PATHS.topArm} fill={`url(#${gradDarkId})`} />
+            <path d={HORIZON_E_PATHS.horizonArc} fill={`url(#${gradDarkId})`} />
+            <path
+              d={HORIZON_E_PATHS.ridge}
+              stroke={`url(#${ridgeId})`}
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+            <path d={HORIZON_E_PATHS.bottomArm} fill={`url(#${gradDarkId})`} />
+          </g>
+
+          {/* Light Mode Group */}
+          <g className="inline dark:hidden">
+            <path d={HORIZON_E_PATHS.topArm} fill={`url(#${gradLightId})`} />
+            <path d={HORIZON_E_PATHS.horizonArc} fill={`url(#${gradLightId})`} />
+            <path d={HORIZON_E_PATHS.bottomArm} fill={`url(#${gradLightId})`} />
+          </g>
+        </>
       )}
 
-      {/* Main Symbol Geometry */}
-      <g>
-        {/* Top Arm of E */}
-        <path
-          d={HORIZON_E_PATHS.topArm}
-          fill={isMono ? monoColor : `url(#${gradId})`}
-        />
+      {/* 2. EXPLICIT THEME MODE */}
+      {!isAuto && (
+        <>
+          {showBackdrop && (
+            <rect
+              width="100"
+              height="100"
+              rx="22"
+              fill={isExplicitDark ? `url(#${bgDarkId})` : "#ffffff"}
+              stroke={isExplicitDark ? "#2d2b42" : "#e7e5e4"}
+              strokeWidth="1.5"
+            />
+          )}
 
-        {/* Dynamic Horizon Crescent Arc */}
-        <path
-          d={HORIZON_E_PATHS.horizonArc}
-          fill={isMono ? monoColor : `url(#${gradId})`}
-        />
-
-        {/* Luminous Ridge Highlight (Dark Mode only) */}
-        {isDark && !isMono && (
-          <path
-            d={HORIZON_E_PATHS.ridge}
-            stroke={`url(#${ridgeId})`}
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
-        )}
-
-        {/* Bottom Arm of E */}
-        <path
-          d={HORIZON_E_PATHS.bottomArm}
-          fill={isMono ? monoColor : `url(#${gradId})`}
-        />
-      </g>
+          <g>
+            <path
+              d={HORIZON_E_PATHS.topArm}
+              fill={isMono ? monoColor : isExplicitDark ? `url(#${gradDarkId})` : `url(#${gradLightId})`}
+            />
+            <path
+              d={HORIZON_E_PATHS.horizonArc}
+              fill={isMono ? monoColor : isExplicitDark ? `url(#${gradDarkId})` : `url(#${gradLightId})`}
+            />
+            {isExplicitDark && !isMono && (
+              <path
+                d={HORIZON_E_PATHS.ridge}
+                stroke={`url(#${ridgeId})`}
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+            )}
+            <path
+              d={HORIZON_E_PATHS.bottomArm}
+              fill={isMono ? monoColor : isExplicitDark ? `url(#${gradDarkId})` : `url(#${gradLightId})`}
+            />
+          </g>
+        </>
+      )}
     </svg>
   );
 }
@@ -162,6 +213,7 @@ export interface EdclipseLogoProps {
  * Universal Master EDCLIPSE Brand Component
  * Automatically switches between Dark Mode, Light Mode, and System appearance.
  * Supports: symbol, horizontal, and stacked layouts.
+ * Uses pure CSS classes for auto theme modes to ensure 100% SSR hydration fidelity.
  */
 export function EdclipseLogo({
   layout = "horizontal",
@@ -174,19 +226,8 @@ export function EdclipseLogo({
   className = "",
   iconOnly = false,
 }: EdclipseLogoProps) {
-  const themeContext = useTheme();
-
-  // Resolve active theme: explicit prop takes precedence, then variant, then auto from context
+  // Resolve active theme: explicit prop takes precedence, then variant, then auto
   const resolvedThemeSetting: LogoTheme = theme || variant || "auto";
-
-  let isDark = true;
-  if (resolvedThemeSetting === "dark") isDark = true;
-  else if (resolvedThemeSetting === "light") isDark = false;
-  else if (resolvedThemeSetting === "mono-black") isDark = false;
-  else if (resolvedThemeSetting === "mono-white") isDark = true;
-  else {
-    isDark = themeContext.resolvedTheme !== "light";
-  }
 
   // Size specifications
   let symbolDimension = 32;
@@ -220,9 +261,28 @@ export function EdclipseLogo({
   // If iconOnly is specified, force symbol layout
   const activeLayout = iconOnly ? "symbol" : layout;
 
-  const wordmarkTextColor = isDark ? "text-white" : "text-stone-900";
-  const taglineColor = isDark ? "text-violet-400" : "text-purple-700";
-  const subtitleColor = isDark ? "text-violet-400" : "text-violet-700 font-bold";
+  // Pure CSS-driven color mappings: auto mode uses Tailwind dark: variant to guarantee SSR hydration parity
+  let wordmarkTextColor = "text-stone-900 dark:text-white";
+  let taglineColor = "text-purple-700 dark:text-violet-400";
+  let subtitleColor = "text-violet-700 font-bold dark:text-violet-400";
+
+  if (resolvedThemeSetting === "dark") {
+    wordmarkTextColor = "text-white";
+    taglineColor = "text-violet-400";
+    subtitleColor = "text-violet-400";
+  } else if (resolvedThemeSetting === "light") {
+    wordmarkTextColor = "text-stone-900";
+    taglineColor = "text-purple-700";
+    subtitleColor = "text-violet-700 font-bold";
+  } else if (resolvedThemeSetting === "mono-white") {
+    wordmarkTextColor = "text-white";
+    taglineColor = "text-white";
+    subtitleColor = "text-white";
+  } else if (resolvedThemeSetting === "mono-black") {
+    wordmarkTextColor = "text-black";
+    taglineColor = "text-black";
+    subtitleColor = "text-black";
+  }
 
   // 1. SYMBOL ONLY LAYOUT
   if (activeLayout === "symbol") {

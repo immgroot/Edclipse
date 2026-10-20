@@ -119,11 +119,11 @@ All three concepts preserve the canonical celestial eclipse motif and internal c
 Under **Invariant Rules 17 & 18**, this refinement proposal confirms that **zero security protections are modified, bypassed, or weakened**:
 
 ### 4.1 Post-Phase 2.7 Security Findings (Tracked & Preserved)
-- **`SEC-01` (Desktop API Key Timing Side-Channel):** Constant-time comparison scheduled for Phase 3.
-- **`SEC-02` (Admin Password Reset Session Invalidation):** Multi-session eviction on password reset scheduled for Phase 3.
-- **`SEC-03` (Bunny CDN Webhook Signature Verification):** Cryptographic webhook validation scheduled for Phase 3.
-- **`SEC-04` (Staff Access Matrix Audit Log PII Redaction):** Complete in PR #29; maintained.
-- **`SEC-05` (Staged Prisma Migration Cleanup):** Scheduled for production maintenance window.
+- **`SEC-01` (Dependency Vulnerability):** Next.js 15.5.26 SSG/ISR cache poisoning advisory (GHSA-4jqv-mc3x-m676); scheduled for Post-P2.7 Checkpoint upgrade.
+- **`SEC-02 / TD-02` (Database Migrations):** Direct DDL migration reconciliation in `_prisma_migrations`; scheduled for production pre-deployment gate.
+- **`SEC-03` (Desktop Security):** Restrictive Content Security Policy for Tauri webview in `tauri.conf.json`; scheduled for Desktop Hardening.
+- **`SEC-04` (Web Security):** Elimination of `'unsafe-eval'` in `next.config.mjs` with theme hash bootstrap; scheduled for Security Hardening.
+- **`SEC-05` (Transitive Dependencies):** Transitive dependency advisories in PostCSS, Source-Map-JS, and Sharp; scheduled for Dependency Patch PR.
 
 ### 4.2 Four Physical Release Gates (Strictly Tracked & Founder Gated)
 - **Gate 1 — Live Bunny Stream Interrupted-Upload Recovery:** `BLOCKED` / Gated pending physical network interrupt simulation.

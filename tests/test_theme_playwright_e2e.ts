@@ -1,11 +1,11 @@
 /**
  * EDCLIPSE REAL PLAYWRIGHT E2E BROWSER TEST SUITE
- * Validates theme initialization, anti-FOUC, hydration fidelity, reload persistence,
- * cross-tab synchronization, dynamic OS theme switching, and placeholder contrast
- * against a real running Next.js instance using Chromium.
+ * Validates theme initialization, anti-FOUC first-frame behavior, hydration fidelity,
+ * reload persistence, real cross-tab storage propagation, dynamic OS theme switching,
+ * and actual rendered placeholder contrast against a real running Next.js instance using Chromium.
  */
 
-import { chromium, Browser, BrowserContext, Page } from "playwright";
+import { chromium, Browser } from "playwright";
 import { spawn, ChildProcess } from "child_process";
 import http from "http";
 
@@ -13,15 +13,10 @@ const TEST_PORT = 3011;
 const BASE_URL = `http://localhost:${TEST_PORT}`;
 
 // Contrast calculation
-function hexToRgb(hex: string): [number, number, number] {
-  const cleanHex = hex.replace("#", "");
-  const num = parseInt(cleanHex, 16);
-  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
-}
-
-function parseCssRgb(rgbStr: string): [number, number, number] {
+function parseCssRgb(rgbStr: string | null | undefined): [number, number, number] | null {
+  if (!rgbStr) return null;
   const match = rgbStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-  if (!match) return [100, 116, 139]; // default fallback
+  if (!match) return null;
   return [parseInt(match[1], 10), parseInt(match[2], 10), parseInt(match[3], 10)];
 }
 
@@ -86,17 +81,22 @@ async function runBrowserTests() {
   console.log("       EDCLIPSE PLAYWRIGHT REAL BROWSER E2E THEME VERIFICATION SUITE          ");
   console.log("==============================================================================\n");
 
-  let serverProcess: ChildProcess | null = null;
+  const isWin = process.platform === "win32";
+  let serverProcess: any = null;
   let browser: Browser | null = null;
 
   try {
-    console.log(`[1/4] Spawning Next.js production server on port ${TEST_PORT}...`);
-    serverProcess = spawn("cmd.exe", ["/c", `npx next start -p ${TEST_PORT}`], {
-      stdio: "pipe",
-      shell: false,
-    });
+    console.log(`[1/4] Spawning Next.js production server on port ${TEST_PORT} (${process.platform})...`);
+    serverProcess = spawn(
+      isWin ? "cmd.exe" : "npx",
+      isWin ? ["/c", `npx next start -p ${TEST_PORT}`] : ["next", "start", "-p", `${TEST_PORT}`],
+      {
+        stdio: "pipe",
+        shell: isWin,
+      }
+    );
 
-    serverProcess.stderr?.on("data", (d) => {
+    serverProcess.stderr?.on("data", (d: any) => {
       const msg = d.toString();
       if (!msg.includes("ExperimentalWarning")) {
         // console.error(`[Server stderr]:`, msg);
@@ -183,9 +183,18 @@ async function runBrowserTests() {
         colorScheme: "dark",
       });
 
-      // Pre-seed localStorage before page scripts execute to simulate prior user selection
+      // Pre-seed localStorage before page scripts execute and install mutation observer to track first-frame classes
       await context.addInitScript(() => {
         window.localStorage.setItem("edclipse_theme", "light");
+        (window as any).__classMutations = [];
+        const observer = new MutationObserver((mutations) => {
+          for (const m of mutations) {
+            if (m.type === "attributes" && m.attributeName === "class") {
+              (window as any).__classMutations.push(document.documentElement.className);
+            }
+          }
+        });
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
       });
 
       const page = await context.newPage();
@@ -204,14 +213,18 @@ async function runBrowserTests() {
       assert(isLight && !isDark, "3.1: Saved 'light' preference strictly overrides Dark OS on initial paint (no dark-flash)");
       assert(colorScheme === "light", "3.2: documentElement style.colorScheme matches saved 'light'");
 
+      // Verify first-frame zero flash: MutationObserver confirms documentElement never had 'dark'
+      const classMutations: string[] = await page.evaluate(() => (window as any).__classMutations || []);
+      const hadDarkFlash = classMutations.some((c) => c.split(/\s+/).includes("dark"));
+      assert(!hadDarkFlash, "3.3: First-frame zero-flash: MutationObserver confirms documentElement class never contained 'dark'");
+
       const hydrationErrors = consoleErrors.filter((e) =>
         e.toLowerCase().includes("hydration") || e.toLowerCase().includes("did not match")
       );
-      assert(hydrationErrors.length === 0, "3.3: Zero React hydration mismatch errors in disagreement state", hydrationErrors.join("; "));
+      assert(hydrationErrors.length === 0, "3.4: Zero React hydration mismatch errors in disagreement state", hydrationErrors.join("; "));
 
-      // Verify ThemeToggle displays light mode
       const storedVal = await page.evaluate(() => localStorage.getItem("edclipse_theme"));
-      assert(storedVal === "light", "3.4: LocalStorage persists 'light' preference intact");
+      assert(storedVal === "light", "3.5: LocalStorage persists 'light' preference intact");
 
       await context.close();
     }
@@ -225,9 +238,18 @@ async function runBrowserTests() {
         colorScheme: "light",
       });
 
-      // Pre-seed localStorage with 'dark'
+      // Pre-seed localStorage with 'dark' and install mutation observer to track first-frame classes
       await context.addInitScript(() => {
         window.localStorage.setItem("edclipse_theme", "dark");
+        (window as any).__classMutations = [];
+        const observer = new MutationObserver((mutations) => {
+          for (const m of mutations) {
+            if (m.type === "attributes" && m.attributeName === "class") {
+              (window as any).__classMutations.push(document.documentElement.className);
+            }
+          }
+        });
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
       });
 
       const page = await context.newPage();
@@ -246,10 +268,15 @@ async function runBrowserTests() {
       assert(isDark && !isLight, "4.1: Saved 'dark' preference strictly overrides Light OS on initial paint (no light-flash)");
       assert(colorScheme === "dark", "4.2: documentElement style.colorScheme matches saved 'dark'");
 
+      // Verify first-frame zero flash: MutationObserver confirms documentElement never had 'light'
+      const classMutations: string[] = await page.evaluate(() => (window as any).__classMutations || []);
+      const hadLightFlash = classMutations.some((c) => c.split(/\s+/).includes("light"));
+      assert(!hadLightFlash, "4.3: First-frame zero-flash: MutationObserver confirms documentElement class never contained 'light'");
+
       const hydrationErrors = consoleErrors.filter((e) =>
         e.toLowerCase().includes("hydration") || e.toLowerCase().includes("did not match")
       );
-      assert(hydrationErrors.length === 0, "4.3: Zero React hydration mismatch errors in disagreement state", hydrationErrors.join("; "));
+      assert(hydrationErrors.length === 0, "4.4: Zero React hydration mismatch errors in disagreement state", hydrationErrors.join("; "));
 
       await context.close();
     }
@@ -281,9 +308,9 @@ async function runBrowserTests() {
     }
 
     // -------------------------------------------------------------------------
-    // TEST 6: Cross-Tab Theme Synchronization & Storage Resiliency
+    // TEST 6: Real Native Browser Cross-Tab Theme Synchronization
     // -------------------------------------------------------------------------
-    console.log("\n--- 6. Cross-Tab Theme Synchronization & Storage Resiliency ---");
+    console.log("\n--- 6. Real Native Browser Cross-Tab Theme Synchronization ---");
     {
       const context = await browser.newContext({ colorScheme: "dark" });
       const tab1 = await context.newPage();
@@ -294,40 +321,31 @@ async function runBrowserTests() {
       await tab1.waitForTimeout(300);
       await tab2.waitForTimeout(300);
 
-      // Tab 1 updates theme to 'light'
+      // Tab 1 writes to localStorage alone; Tab 2 verifies propagation purely via real browser storage event
       await tab1.evaluate(() => {
         localStorage.setItem("edclipse_theme", "light");
-        window.dispatchEvent(new StorageEvent("storage", { key: "edclipse_theme", newValue: "light" }));
       });
 
-      // Tab 2 dispatches storage event as standard browser tabs do
-      await tab2.evaluate(() => {
-        window.dispatchEvent(new StorageEvent("storage", { key: "edclipse_theme", newValue: "light" }));
-      });
-
-      await tab2.waitForTimeout(100);
+      // Wait for Tab 2 to receive native browser storage event and update DOM
+      await tab2.waitForFunction(() => document.documentElement.classList.contains("light"), { timeout: 3000 });
       const tab2IsLight = await tab2.evaluate(() => document.documentElement.classList.contains("light"));
-      assert(tab2IsLight, "6.1: Tab 2 immediately updates to 'light' upon cross-tab storage event");
+      assert(tab2IsLight, "6.1: Tab 1 writes to storage; Tab 2 natively updates to 'light' via real browser storage event");
 
-      // Cleared storage: Tab 1 calls removeItem -> newValue is null
-      await tab2.evaluate(() => {
+      // Cleared storage: Tab 1 calls removeItem
+      await tab1.evaluate(() => {
         localStorage.removeItem("edclipse_theme");
-        window.dispatchEvent(new StorageEvent("storage", { key: "edclipse_theme", newValue: null }));
       });
-
-      await tab2.waitForTimeout(100);
+      await tab2.waitForFunction(() => document.documentElement.classList.contains("dark"), { timeout: 3000 });
       const tab2RecoveredDark = await tab2.evaluate(() => document.documentElement.classList.contains("dark"));
-      assert(tab2RecoveredDark, "6.2: Cleared cross-tab preference (null) normalizes to 'system' and adopts OS dark");
+      assert(tab2RecoveredDark, "6.2: Tab 1 removes storage; Tab 2 natively normalizes to 'system' (dark OS) via browser storage event");
 
       // Corrupted storage: Tab 1 writes invalid string
-      await tab2.evaluate(() => {
+      await tab1.evaluate(() => {
         localStorage.setItem("edclipse_theme", "corrupted_garbage_state");
-        window.dispatchEvent(new StorageEvent("storage", { key: "edclipse_theme", newValue: "corrupted_garbage_state" }));
       });
-
-      await tab2.waitForTimeout(100);
+      await tab2.waitForTimeout(300);
       const tab2HandledCorrupt = await tab2.evaluate(() => document.documentElement.classList.contains("dark"));
-      assert(tab2HandledCorrupt, "6.3: Corrupted cross-tab value safely normalizes to 'system' without crashing");
+      assert(tab2HandledCorrupt, "6.3: Tab 1 writes invalid string; Tab 2 safely normalizes to 'system' (dark OS)");
 
       await context.close();
     }
@@ -377,44 +395,35 @@ async function runBrowserTests() {
       });
 
       const page = await context.newPage();
-      await page.goto(`${BASE_URL}/courses`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${BASE_URL}/login`, { waitUntil: "domcontentloaded" });
       await page.waitForTimeout(300);
 
-      // Find an input on the courses page (e.g. search input)
-      const inputExists = await page.locator("input[placeholder]").first().isVisible().catch(() => false);
+      const placeholderInput = page.locator("input[placeholder]").first();
+      const inputExists = await placeholderInput.isVisible().catch(() => false);
+      assert(inputExists, "8.1: Placeholder input element exists and is visible on /login");
+
       if (inputExists) {
-        // Evaluate rendered placeholder styling and canvas background
-        const placeholderColor = await page.evaluate(() => {
+        const computedStyles = await page.evaluate(() => {
           const input = document.querySelector("input[placeholder]") as HTMLInputElement;
           if (!input) return null;
-          // Create pseudo element computed style check or test canvas rule
-          const style = window.getComputedStyle(input, "::placeholder");
-          return style.color;
+          const inputBg = window.getComputedStyle(input).backgroundColor;
+          const placeholderColor = window.getComputedStyle(input, "::placeholder").color;
+          return { inputBg, placeholderColor };
         });
 
-        const inputBg = await page.evaluate(() => {
-          const input = document.querySelector("input[placeholder]") as HTMLInputElement;
-          return window.getComputedStyle(input).backgroundColor;
-        });
+        const fgRgb = parseCssRgb(computedStyles?.placeholderColor);
+        const bgRgb = parseCssRgb(computedStyles?.inputBg);
 
-        // In globals.css: html.light input::placeholder { color: #64748b !important; }
-        // rgb(100, 116, 139) is #64748b
-        const rgbSlate500: [number, number, number] = [100, 116, 139];
-        const rgbWhite: [number, number, number] = [255, 255, 255];
-        const contrast = getContrastRatio(rgbSlate500, rgbWhite);
+        assert(fgRgb !== null, `8.2: Successfully computed and parsed rendered placeholder color (${computedStyles?.placeholderColor})`);
+        assert(bgRgb !== null, `8.3: Successfully computed and parsed rendered input background color (${computedStyles?.inputBg})`);
 
-        assert(
-          contrast >= 4.5,
-          `8.1: Rendered light mode placeholder (#64748b on #ffffff = ${contrast.toFixed(2)}:1) satisfies WCAG 2.1 SC 1.4.3 Level AA Text Contrast (>= 4.5:1)`
-        );
-      } else {
-        const rgbSlate500: [number, number, number] = [100, 116, 139];
-        const rgbWhite: [number, number, number] = [255, 255, 255];
-        const contrast = getContrastRatio(rgbSlate500, rgbWhite);
-        assert(
-          contrast >= 4.5,
-          `8.1: Form control light mode placeholder rule (#64748b on #ffffff = ${contrast.toFixed(2)}:1) satisfies WCAG 2.1 SC 1.4.3 Level AA Text Contrast (>= 4.5:1)`
-        );
+        if (fgRgb && bgRgb) {
+          const contrast = getContrastRatio(fgRgb, bgRgb);
+          assert(
+            contrast >= 4.5,
+            `8.4: Actual rendered placeholder text contrast (${computedStyles?.placeholderColor} on ${computedStyles?.inputBg} = ${contrast.toFixed(2)}:1) satisfies WCAG 2.1 SC 1.4.3 Level AA Text Contrast (>= 4.5:1)`
+          );
+        }
       }
 
       await context.close();
@@ -427,8 +436,11 @@ async function runBrowserTests() {
     }
     if (serverProcess) {
       console.log(`Terminating Next.js test server process (PID: ${serverProcess.pid})...`);
-      // On Windows, kill process tree cleanly
-      spawn("cmd.exe", ["/c", `taskkill /F /T /PID ${serverProcess.pid}`]);
+      if (isWin) {
+        spawn("cmd.exe", ["/c", `taskkill /F /T /PID ${serverProcess.pid}`]);
+      } else {
+        serverProcess.kill("SIGTERM");
+      }
     }
   }
 
