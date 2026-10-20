@@ -29,10 +29,11 @@
 
 ---
 
-### `DEC-014`: Preferred Visual Exploration Foundation (Direction 1 + Refinements)
+### `DEC-014`: Iterative Visual Exploration (Obsidian & Amethyst) — [SUPERSEDED]
 - **Date:** October 20, 2026
-- **Status:** **`CONFIRMED (FOUNDER DIRECTIVE)`** (Exploration baseline; final mockup approval pending)
-- **Decision:** Direction 1 (**Obsidian & Amethyst**) is approved as the preferred visual foundation for further design exploration across the platform.
+- **Status:** **`SUPERSEDED & REJECTED (FOUNDER DECISION)`** (Superseded by `DEC-016` & `DEC-017`)
+- **Historical Context:** Initial exploration proposed an iterative evolution of the legacy dark theme.
+- **Outcome:** Explicitly rejected by the founder as being too similar to the old interface rather than a genuine visual reinvention.
 - **Refinements & Integrations:**
   1. Borrow **Direction 2 (Nordic Precision)** operational density, clear tabular layouts, and compact information hierarchy for staff/admin consoles and desktop views.
   2. Borrow **Direction 3 (Editorial Alabaster)** comfortable long-form reading typography, balanced line lengths, and low-distraction learning layouts for course pages, lecture notes, and transcripts.
@@ -53,6 +54,39 @@
   3. Zero layout shifts, no animated distractions during video study.
   4. Full `prefers-reduced-motion` compliance.
   5. Use CSS transitions and transforms first; no unapproved heavyweight animation libraries.
+
+---
+
+### `DEC-016`: Official Rejection of Iterative Visual Foundation
+- **Date:** October 20, 2026
+- **Status:** **`CONFIRMED (FOUNDER DIRECTIVE)`**
+- **Decision:** The initial Phase 2.8 Obsidian & Amethyst prototype is **NOT APPROVED** as Edclipse's visual identity.
+- **Founder Rationale:** The design direction was an iterative tweak resembling the legacy interface rather than a complete visual reinvention. The platform requires a commercial-grade, modern, immersive identity inspired by premier content-first platforms (such as the friction-free discovery and media presentation of `reanime.to/home`) reinterpreted for sovereign engineering.
+- **Preserved Assets:** Under Rule 18, technical tokens, zero-FOUC bootstrap logic, WCAG 2.2 AA contrast formulas, and keyboard accessibility research are preserved; the visual styling is discarded.
+
+---
+
+### `DEC-017`: Complete Visual Reinvention Mandate — Three Distinct Directions
+- **Date:** October 20, 2026
+- **Status:** **`CONFIRMED (FOUNDER DIRECTIVE)`** (Exploration baseline; founder selection pending)
+- **Decision:** Engineering will produce **three genuinely different visual directions** developed from first principles:
+  1. **Direction A — "Cinematic Aurora / Luminary Void" (Content-First Immersive Streaming):**
+     - Deep pitch-black canvas (`#050508`), neon cyan-cobalt (`#00f0ff` / `#3b82f6`) and prismatic emerald accents (`#10b981`).
+     - Cinematic spotlight hero banner, horizontal scrolling discovery shelves with ranked masteries (`#01`, `#02`, `#03`), poster-card aspect ratios with hover expansion popovers, floating glassmorphic navigation rails.
+     - Light Mode: Solar Aurora (`#f8fafc` canvas, pure white floating cards, electric indigo-cyan strokes).
+  2. **Direction B — "Architectural Swiss / Neomorphic Studio" (Minimalist Precision Engineering):**
+     - Cold industrial graphite (`#0b0d10`), razor-sharp technical grid layouts, safety orange/vermillion (`#ff4b26`) and electric chartreuse (`#d4ff00`) engineering accents, 1px technical rule-lines (`#242b35`), monospace technical chips.
+     - Split-screen asymmetric hero with live terminal code feeds, maximum data throughput for staff/admin and desktop workstations.
+     - Light Mode: Bauhaus Drafting Table (`#f4f4f0` warm stone, jet-black rule-lines `#18181b`, international orange accents).
+  3. **Direction C — "Editorial Kyoto / Midnight Monolith" (Prestige Humanist Academy):**
+     - Midnight obsidian-indigo (`#090a0f`), burnished gold and antique bronze accents (`#d4af37`), high-contrast transitional serif headlines (*Playfair* / *Cormorant* / *Newsreader*), expansive whitespace, horizontal cloth-bound book-spine syllabus discovery.
+     - Calm, zero-fatigue multi-hour reading environment for lecture notes and transcripts.
+     - Light Mode: Japanese Washi Parchment (`#faf8f5` canvas, deep sumi ink `#161412`, burnished gold completion seals).
+- **Cross-Surface Harmony:**
+  - Student Platform: Immersive, content-first, welcoming, and visually rich.
+  - Web Admin: Professional, structured, efficient, with high data density.
+  - Desktop Control Center: Native-feeling, precise, productivity-focused (RTX 5080 CUDA, audio waveforms, audit ledger).
+- **Reference:** `brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`.
 
 ---
 

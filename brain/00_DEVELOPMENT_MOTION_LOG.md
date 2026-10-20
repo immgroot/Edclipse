@@ -251,26 +251,28 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
-### Milestone 2026-10-20: Phase 2.8 Design Exploration, Founder Directive & Motion System
+### Milestone 2026-10-20: Phase 2.8 Complete Visual Reinvention Studio & Multi-Direction Exploration
 - **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
 - **Scope & Objectives**: 
-  1. Recorded permanent founder design directive (rain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md).
-  2. Selected Direction 1 (**Obsidian & Amethyst**) as preferred exploration foundation, enriched with Direction 2 operational density (admin/workstation) and Direction 3 reading comfort (lessons/notes) (DEC-014).
-  3. Established mandatory motion, microinteractions, and tactile interaction polish scope (DEC-015, rain/EDCLIPSE_MOTION_SPECIFICATION.md).
-  4. Specified trimodal themes (Light, Dark, System) with zero-FOUC startup script and live Windows OS synchronization.
-  5. Reconciled Post-Phase 2.7 Security Checkpoint findings (SEC-01 through SEC-05) and confirmed all 4 physical release gates remain explicitly OPEN.
-  6. Prepared drafts of the canonical design documents under Rule 18 (EDCLIPSE_DESIGN_SYSTEM.md, EDCLIPSE_THEME_SPECIFICATION.md, EDCLIPSE_UI_UX_GUIDELINES.md, EDCLIPSE_MOTION_SPECIFICATION.md, EDCLIPSE_DESIGN_DECISION_LOG.md).
-  7. Built interactive standalone HTML/CSS/JS prototype suite and captured real high-resolution screenshots for both Light and Dark themes across all 6 core surfaces.
+  1. Recorded permanent founder design reinvention directive (`brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`).
+  2. Officially recorded **`DEC-016`**: Rejection of previous iterative "Obsidian & Amethyst" prototype as too similar to legacy UI.
+  3. Formally authorized and produced **`DEC-017`**: Three genuinely distinct visual paradigms from first principles:
+     - **Direction A: "Cinematic Aurora / Luminary Void"** — Content-first streaming media hierarchy inspired by `reanime.to/home`, edge-to-edge cinematic spotlight hero, horizontal ranked discovery shelves (`#01` to `#05`), hover preview popover cards, electric cyan-cobalt accents (`#00f0ff` / `#6366f1`) and emerald glows.
+     - **Direction B: "Architectural Swiss / Neomorphic Studio"** — Minimalist precision engineering, exposed 12-column grid rule-lines (`#242b35`), international safety orange (`#ff4b26`) & electric chartreuse (`#d4ff00`), split-screen asymmetric hero with live bytecode terminal, CAD tables.
+     - **Direction C: "Editorial Kyoto / Midnight Monolith"** — Prestige humanist academy, midnight obsidian-indigo (`#090a0f`), burnished gold (`#d4af37`), high-contrast transitional serif headlines (*Newsreader*), cloth-bound syllabus tomes, zero reading fatigue.
+  4. Built the Master Visual Reinvention Interactive Prototype (`prototypes/phase-2-8-design-system/index.html`) featuring live on-the-fly switching across all 3 visual directions, full Trimodal Theme support (Light, Dark, System) for EACH direction, WCAG AAA contrast verification, and reduced-motion toggle.
+  5. Captured 24 real high-resolution screenshots across all 3 directions and 8 platform surfaces in both Light and Dark themes.
+  6. Reconciled Post-Phase 2.7 Security Checkpoint findings (SEC-01 through SEC-05) and confirmed all 4 physical release gates remain explicitly OPEN.
+  7. Synchronized permanent documentation under Rule 17 & 18.
 - **Target Surfaces**: All 49 web routes, 21 desktop views, 24 interactive overlays, and 36 design primitives.
-- **Git Branch**: design/phase-2-8-ui-ux-exploration (branched cleanly from main at 2efafca).
-- **Commit SHA**: Exploration & documentation commits.
+- **Git Branch**: `design/phase-2-8-ui-ux-exploration` (branched cleanly from `main` at `2efafca`).
+- **Commit SHA**: Visual reinvention exploration commits.
 - **PR Number**: Exploration PR prepared on branch.
 - **CI / Build Status**: Pure documentation, prototypes, and design specifications. Zero production application code modified. Base branch 100% clean builds.
 - **Automated Test Battery**: 502/502 combined integration assertions green on baseline; 144/144 desktop Vitest unit tests green; Semgrep SAST clean.
 - **Real Hardware / Release Gates**: The 4 physical release gates (Bunny TUS resumption, clean Windows installer, multi-account isolation, RTX 5080 Whisper stress) remain explicitly OPEN.
-- **Blockers / Risks**: Zero blockers for design exploration. Mass UI implementation strictly gated behind explicit founder mockup review and approval under Rule 18.
-- **Status**: **IN PROGRESS** (Visual Design Exploration & Review Package Ready; Implementation **NOT STARTED**)
-
+- **Blockers / Risks**: Zero blockers. Mass UI implementation strictly gated behind explicit founder review and selection of one of the 3 directions under Rule 18.
+- **Status**: **`IN PROGRESS`** (Visual Reinvention Studio & 24 Screenshot Artifact Ready; Implementation **`NOT STARTED`**)
 ---
 
 ## 3. Summary of Core Systems Status (16 Blueprint Systems)
