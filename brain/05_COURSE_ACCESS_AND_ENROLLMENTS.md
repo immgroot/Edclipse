@@ -4,6 +4,17 @@ This document details the course enrollment architecture, authoritative entitlem
 
 ---
 
+> [!IMPORTANT]
+> **AUTHORITATIVE RECONCILIATION NOTICE (October 20, 2026)**:
+> Per founder decisions `DEC-002`, `DEC-003`, and `DEC-004` in [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md) and [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md):
+> 1. **Legacy 5-Course Free Allowance Superseded**: The historical 5-free-course allowance (`freeCourseAllowance: 5`) described in Section 3 is **SUPERSEDED** by the **Starter Free Tier** (1 credit upon email verification, 1 credit per rolling 30-day cycle, strictly non-stacking).
+> 2. **Fixed 1-Credit Cost Invariant**: Every credit-eligible course redemption costs **EXACTLY 1 CREDIT**. Variable course credit prices (e.g. 2, 3, 5 credits) are strictly prohibited.
+> 3. **Manual Redemption Only**: Credit-based course unlocking is 100% manual. Automatic debiting or rollover into course access is strictly prohibited.
+> 4. **Five Course Access Modes**: The platform supports `FREE`, `PAID`, `CREDIT_ONLY`, `PAID_OR_CREDITS`, and independent `MEMBERSHIP_INCLUDED`.
+> 5. The historical mechanics below are preserved for architectural auditability. New engineering must conform to [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md).
+
+---
+
 ## 1. Centralized Entitlement Engine (`getUserCourseEntitlements`)
 
 To prevent inconsistencies across student catalog listings, user profile counters, and admin dashboards, all course access is derived from a canonical server helper:
@@ -44,9 +55,12 @@ For any course `courseId`, an entitlement is considered **VALID & ACTIVE** if:
 
 ---
 
-## 3. The 5-Free-Course Allowance System
+## 3. The 5-Free-Course Allowance System (SUPERSEDED HISTORICAL SPECIFICATION)
 
-Every active student account receives an allowance of **5 free courses** (`freeCourseAllowance: 5`).
+> [!WARNING]
+> **SUPERSEDED**: This 5-free-course allowance model was the initial platform prototype design. It has been formally **SUPERSEDED** by the Starter Tier 30-day 1-credit non-stacking model in [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md). It is preserved here strictly for historical and database migration auditability.
+
+Every active student account originally received an allowance of **5 free courses** (`freeCourseAllowance: 5`).
 
 ### 3.1 Slot Consumption Accounting
 Free slot utilization is calculated dynamically by counting active enrollments where `consumesFreeSlot === true`:

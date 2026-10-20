@@ -4,6 +4,41 @@ All notable architectural, security, financial, and performance changes to the *
 
 ---
 
+## [1.14.0-docs] — 2026-10-20 (Documentation Branch: `docs/master-roadmap-reconciliation-2026-10-20`)
+### Master Roadmap Reconciliation & Permanent Documentation Architecture
+
+#### Added (Permanent Documentation Foundation & Governance)
+- **Master Product Plan (`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`)**:
+  - Established canonical single source of truth for business and product rules across student web, admin panel, and Windows Desktop Control Center.
+  - Enforced fixed 1-credit per course unlock invariant; strictly non-stacking; manual student redemption; separate ledgers.
+  - Formalized permanent Starter Free Tier (1 credit upon email verification, 1 credit per rolling 30-day cycle, max balance 1, cycle expiry, preserved progress, ads never award credits).
+  - Aligned all paid memberships (Core, Plus, Elite) to standardized 30-day periods with admin-editable first-purchase and renewal allowances; 100% platform ad-free.
+  - Formalized 5 course access modes: `FREE`, `PAID`, `CREDIT_ONLY`, `PAID_OR_CREDITS`, and independent `MEMBERSHIP_INCLUDED`.
+  - Documented advertising specification: Starter display ads + YouTube-style lecture video ads (pre-roll + mid-roll at 50%, skippable after 5s; short non-skippable allowed).
+- **Development Motion Log (`brain/00_DEVELOPMENT_MOTION_LOG.md`)**:
+  - Created permanent chronological audit ledger tracking every phase (Phase 0 through Phase 2.7 and Systems 1–16) across Git branches, commits, PRs, test evidence, blockers, and next actions.
+  - Standardized all capabilities under 10 authoritative platform lifecycle statuses: `PLANNED`, `IN PROGRESS`, `IMPLEMENTED`, `LOCALLY VERIFIED`, `PR OPEN`, `MERGED`, `DEPLOYED`, `PHYSICALLY VALIDATED`, `BLOCKED`, `SUPERSEDED`.
+- **Platform Decision Register (`brain/EDCLIPSE_DECISION_REGISTER.md`)**:
+  - Established audited decision log recording confirmed founder decisions (`DEC-001` through `DEC-012`), 8 open founder decisions (`OPEN-DEC-01` through `OPEN-DEC-08`), and preserved historical superseded models (`DEC-HIST-001` through `DEC-HIST-013`).
+- **Portable Phase Handoff Protocol (`brain/EDCLIPSE_PHASE_HANDOFF.md`)**:
+  - Created context-resilient handoff file for new chat sessions tracking active branches, PRs, verified test batteries, 4 unexecuted physical release gates, and inviolable negative constraints ("What NOT to do").
+- **Mandatory Documentation Synchronization Rule 17 (`brain/00_MASTER_RULES.md`)**:
+  - Added Rule 17 mandating full documentation synchronization and delivery of required artifacts (Master Roadmap, Motion Log, Product Plan, Decision Register, Handoff, technical specs, README, CHANGELOG) upon completion of every phase or approved feature.
+
+#### Changed & Synchronized (Living Specifications Alignment)
+- **Master Documentation Index (`brain/00_DOCUMENTATION_INDEX.md`)**: Indexed all new master continuity documents; updated baseline metadata.
+- **Master Project Status (`brain/00_PROJECT_STATUS.md`)**: Synchronized Phase 2.7 native security audit explorer status (`LOCALLY VERIFIED / PR OPEN`); added Section 18 for Phase 2.7 and Section 19 for Roadmap Reconciliation milestone.
+- **Unified Master Roadmap (`brain/01_UNIFIED_MASTER_ROADMAP.md`)**: Incorporated Phase 2.7 deliverables and reconciled master schedule with the 10 authoritative lifecycle statuses and 16 core systems.
+- **Feature Inventory (`brain/02_FEATURE_IMPLEMENTATION_INVENTORY.md`)**: Reconciled status classifications across 16 domains; marked legacy 5-course allowance and 24-hr trial as `SUPERSEDED`.
+- **Membership & Durations (`brain/04_MEMBERSHIP_AND_DURATIONS.md`)**: Marked 45-day subscription periods and 24-hr trial as `SUPERSEDED`; cross-referenced 30-day Starter/Core/Plus/Elite model.
+- **Course Access & Enrollments (`brain/05_COURSE_ACCESS_AND_ENROLLMENTS.md`)**: Marked 5-free-course allowance as `SUPERSEDED`; documented 5 access modes and fixed 1-credit invariant.
+- **Pricing & Paid Access (`brain/06_PRICING_AND_PAID_ACCESS.md`)**: Aligned membership tiers to 30-day durations and admin-editable allowances.
+- **Testing & Release Status (`brain/13_TESTING_AND_RELEASE_STATUS.md`)**: Synchronized Git branch topology to reflect `main` at `1f175b9`, Phase 2.7 at `3c817d1`, and active documentation branch.
+- **Security & Technical Debt Register (`brain/15_SECURITY_AND_TECHNICAL_DEBT_REGISTER.md`)**: Marked `TD-05` (Shared Contracts) as `RESOLVED (P2.3)`; recorded Phase 2.4–2.7 security protections (`SEC-2.4` through `SEC-2.7B`).
+- **Storefront & Public README (`README.md`)**: Aligned tier descriptions to 30-day periods; linked to Master Product Plan and Documentation Index.
+
+---
+
 ## [1.13.0-dev] — 2026-10-19 (Merged to `main` — PR #27, Merge Commit `0931b9e`)
 ### Phase 2.6: Native Staff Access Matrix & Remote Device Manager (Read-Only Foundation)
 

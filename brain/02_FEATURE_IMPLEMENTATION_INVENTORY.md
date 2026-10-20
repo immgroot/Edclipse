@@ -1,24 +1,27 @@
 # Complete Feature Implementation Inventory — EDCLIPSE
 
-**Audited Date:** October 17, 2026  
-**Auditor:** Antigravity AI Engineering Pair  
-**Baseline Git Branch:** `feat/edclipse-desktop-d3-4-hotfix-d3-5-importer` (Commit `962cdc7`)  
-
----
+**Audited Date:** October 20, 2026  
+**Auditor:** Antigravity AI Engineering Pair & Founder  
+**Documentation Branch:** `docs/master-roadmap-reconciliation-2026-10-20`  
+**Active Feature Branch:** `feat/desktop-admin-phase2-7-audit-explorer` (Commit `3c817d1`)  
 
 ## 1. Feature Status Classification Standard
 
-Every platform capability is classified into one of six mutually exclusive statuses:
-- **`VERIFIED IMPLEMENTED`**: Fully implemented in the codebase and proven operational by automated test suites or live runtime evidence.
-- **`IMPLEMENTED BUT UNVERIFIED`**: Implemented in source code, but lacks automated tests or live runtime verification.
-- **`PARTIALLY IMPLEMENTED`**: Substantial implementation exists, but specific sub-features, integrations, or edge cases remain incomplete.
-- **`BROKEN`**: Implementation exists but fails execution or throws runtime errors.
-- **`PLANNED`**: Architected or documented as a future roadmap capability; no production code exists yet.
-- **`UNKNOWN`**: Insufficient code evidence or logs to verify status.
+Every platform capability is classified into one of the ten authoritative platform statuses:
+- **`PLANNED`**: Fully specified or architected in master plans; no production code exists yet.
+- **`IN PROGRESS`**: Currently active development on a dedicated feature or documentation branch.
+- **`IMPLEMENTED`**: Code written and structurally complete in working tree.
+- **`LOCALLY VERIFIED`**: Validated by automated regression batteries, hermetic integration suites, and local hardware probes.
+- **`PR OPEN`**: Packaged into a clean commit tree and submitted as a GitHub pull request awaiting review.
+- **`MERGED`**: Reviewed, approved, merged into primary `main` branch, and passed post-merge CI.
+- **`DEPLOYED`**: Built, migrated, and actively serving live production traffic on Contabo VPS (`169.58.74.10`).
+- **`PHYSICALLY VALIDATED`**: Validated on real physical hardware (e.g. RTX 5080, clean Windows 11 target, WAN connection).
+- **`BLOCKED`**: Progress halted due to technical, external dependency, or missing founder decision.
+- **`SUPERSEDED`**: Replaced or retired by a later authoritative founder decision or architecture revision.
 
 ---
 
-## 2. Forensic Feature Inventory Across 15 Domains
+## 2. Forensic Feature Inventory Across 16 Domains
 
 ### 1. Authentication, MFA, Session Limits & Device Revocation
 - **Status**: **`VERIFIED IMPLEMENTED`**
@@ -58,13 +61,17 @@ Every platform capability is classified into one of six mutually exclusive statu
 - **Known Gaps / Notes**: Staff support escalation routes tickets based on effective staff capability (e.g. `account.region.change`).
 
 ### 4. Desktop Integration with Website Admin Capabilities
-- **Status**: **`PARTIALLY IMPLEMENTED`**
+- **Status**: **`PR OPEN`** (Phases 2.1–2.6 MERGED; Phase 2.7 Audit Explorer PR open & locally verified)
 - **Supporting Source Paths**:
-  - Integrated in Desktop: Smart Course Importer, Curriculum Editor, Course Workspace, Video Library, Subtitle Studio.
-  - Absent in Desktop: 16 of the 20 web admin consoles (Payments, Bank Accounts, Support Desk, Access Matrix, Platform Team, Homepage Builder, Loyalty, FAQ, etc.).
+  - Phase 2.1: Interim Web Admin SSO Bridge (`AdminPortalBridgeView.tsx`, PR #22 `MERGED`).
+  - Phase 2.2: Native Support Desk Console (`SupportDeskView.tsx`, PR #24 `MERGED`).
+  - Phase 2.4: Native Payments & Bank Accounts Ledger (`PaymentsLedgerView.tsx`, `BankAccountsView.tsx`, PR #25 `MERGED`).
+  - Phase 2.5: Real-Time Session Eviction Telemetry (`desktopEvents.ts`, PR #26 `MERGED`).
+  - Phase 2.6: Native Staff Access Matrix & Remote Device Manager (`AccessMatrixView.tsx`, PR #27 `MERGED`).
+  - Phase 2.7: Native Security Audit Log Explorer (`AuditLogExplorerView.tsx`, `feat/desktop-admin-phase2-7-audit-explorer`, commit `3c817d1`, `PR OPEN`).
 - **Tests**:
-  - `apps/edclipse-desktop/src/views/` (15 views audited).
-- **Known Gaps / Notes**: Staff must use a web browser for non-media administrative workflows. Scheduled for Phase 2 SSO deep-linking.
+  - 144/144 desktop Vitest tests passing across 14 test files; 502 total passing integration assertions.
+- **Known Gaps / Notes**: 4 operational admin consoles delivered natively in desktop. SSO bridge preserved for secondary consoles (Homepage, Loyalty, FAQ). Sensitive mutations remain governed by dual-authorization proposal.
 
 ### 5. Desktop Course Importer, Curriculum & Bulk Publishing
 - **Status**: **`VERIFIED IMPLEMENTED`**
@@ -114,25 +121,33 @@ Every platform capability is classified into one of six mutually exclusive statu
 - **Known Gaps / Notes**: Wire transfer approval is manual; automated bank statement CSV/MT940 parser scheduled for Phase 4.
 
 ### 9. Membership Plans, Monthly Credits & Course Redemption
-- **Status**: **`VERIFIED IMPLEMENTED`**
+- **Status**: **`PARTIALLY IMPLEMENTED`** (Models & resolver active; 30d alignment and Starter 1-credit cycle planned)
 - **Supporting Source Paths**:
   - `src/lib/subscription-resolver.ts`, `src/lib/membership-purchase.ts`, `src/lib/membership-comparison.ts`
   - Models: `MembershipTier`, `SubscriptionPeriod`, `CourseAccessRule`, `Offer`, `LoyaltyTransaction`
   - Admin consoles: `/admin/membership-tiers`, `/admin/offers`, `/admin/rewards`
-  - Routes: `/api/membership/tiers`, `/api/membership/purchase`, `/api/offers/**`, `/api/loyalty/**`
+  - Specification: [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md)
 - **Tests**:
   - Integration tests in `scripts/test_payments_real_postgres_integration.ts`.
-- **Known Gaps / Notes**: Memberships renew via manual top-up, wallet credits, or promotional offers; automatic recurring billing is not active.
+- **Known Gaps / Notes**:
+  - All memberships standardized to **30 days** (supersedes historical 45-day proposals).
+  - Starter free tier (1 credit on verification, 1 credit per rolling 30d cycle, non-stacking) is `PLANNED`.
+  - Core/Plus/Elite tier credit allowances are admin-editable (Core 2/1, Plus 5/3, Elite 8/5 are suggested starting proposals).
+  - Legacy 5-course free allowance and 24-hour trial are marked **`SUPERSEDED`**.
 
 ### 10. Free, Paid, Credit-Only & Membership Course Entitlements
-- **Status**: **`VERIFIED IMPLEMENTED`**
+- **Status**: **`PARTIALLY IMPLEMENTED`** (Entitlement engine deployed; 5 access modes and fixed 1-credit cost specified)
 - **Supporting Source Paths**:
   - `src/lib/course-access-resolver.ts`, `src/lib/subscription-resolver.ts`, `src/lib/wallet.ts`
   - Routes: `/api/courses/[slug]/enroll`, `/api/courses/[slug]/purchase`, `/api/offers/[id]/purchase-with-wallet`
-  - Dynamic free slot accounting via `consumesFreeSlot` and `allowanceCost`.
+  - Specification: [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md)
 - **Tests**:
   - Tested in CI (`scripts/test_edclipse_7_0_phase_1.ts`).
-- **Known Gaps / Notes**: None. Server-side authorization blocks all unauthorized playback.
+- **Known Gaps / Notes**:
+  - Five access modes: `FREE`, `PAID`, `CREDIT_ONLY`, `PAID_OR_CREDITS`, plus independent `MEMBERSHIP_INCLUDED`.
+  - Inviolable fixed cost: **Exactly 1 credit per eligible course unlock** across all tiers (variable credit pricing strictly prohibited).
+  - Course access renewal is **100% manual**; auto-spending is prohibited.
+  - Legacy 5-course free allowance (`freeCourseAllowance: 5`) is marked **`SUPERSEDED`**.
 
 ### 11. Student Learning, Progress, Bookmarks & Reviews
 - **Status**: **`VERIFIED IMPLEMENTED`**
@@ -189,3 +204,15 @@ Every platform capability is classified into one of six mutually exclusive statu
 - **Tests**:
   - Production preflight verified 10/10 checks.
 - **Known Gaps / Notes**: Migration `20261017_phase3a_mfa_schema` was applied via direct idempotent DDL; requires `prisma migrate resolve --applied` to update `_prisma_migrations`.
+
+### 16. Advertising Engine & Placements (System 5)
+- **Status**: **`PLANNED`** (Architected in Master Product Plan; player SDK feasibility spike pending)
+- **Supporting Source Paths**:
+  - Specification: [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md)
+  - Target Player: `src/components/player/VideoPlayer.tsx`, Bunny Stream embed
+- **Tests**:
+  - Technical feasibility spike scheduled.
+- **Known Gaps / Notes**:
+  - Starter students see display ads + YouTube-style lecture video ads (pre-roll + 50% mid-roll, skippable after 5s).
+  - Paid Core/Plus/Elite are 100% ad-free.
+  - **Ads NEVER award credits** (rewarded ad mechanic strictly prohibited).

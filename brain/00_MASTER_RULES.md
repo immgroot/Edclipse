@@ -100,3 +100,18 @@ This document establishes the inviolable architectural, security, and operationa
     - Non-negative wallet balance is enforced at the database level (`CHECK ("walletBalanceMinor" >= 0)`).
     - Zero automatic crypto overpayment wallet credit: underpayments fail closed without granting entitlements; overpayments require manual administrative review.
     - Region change requires wallet balance to be exactly 0.00 minor units with zero pending top-ups, creating a new `WalletEra` to prevent cross-currency arbitrage.
+
+17. **Mandatory Documentation Synchronization, Lifecycle Governance & Artifact Delivery**:
+    - **Continuous Synchronization Obligation**: Every future engineering task, phase delivery, architectural change, founder decision, and significant security fix must synchronize all relevant documentation before marking work complete. Pure code changes without documentation synchronization violate platform governance.
+    - **Required Phase Completion Artifacts**: After every completed phase or newly approved feature, the engineering pair must update and deliver:
+      1. [`brain/01_UNIFIED_MASTER_ROADMAP.md`](01_UNIFIED_MASTER_ROADMAP.md): Reconciled multi-phase roadmap reflecting all active and planned streams.
+      2. [`brain/00_DEVELOPMENT_MOTION_LOG.md`](00_DEVELOPMENT_MOTION_LOG.md): Permanent chronological ledger of branch, commit, PR, test evidence, blockers, and next action.
+      3. [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md): Single source of truth for business and commercial rules.
+      4. [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md): Audited decision register with confirmed, open, proposal, and superseded statuses.
+      5. [`brain/EDCLIPSE_PHASE_HANDOFF.md`](EDCLIPSE_PHASE_HANDOFF.md): Context-resilient handoff for seamless session transitions.
+      6. Relevant technical specifications in `brain/` (e.g. `02_FEATURE_IMPLEMENTATION_INVENTORY.md`, `03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md`, `04_MEMBERSHIP_AND_DURATIONS.md`, `05_COURSE_ACCESS_AND_ENROLLMENTS.md`, `06_PRICING_AND_PAID_ACCESS.md`, `13_TESTING_AND_RELEASE_STATUS.md`, `15_SECURITY_AND_TECHNICAL_DEBT_REGISTER.md`).
+      7. Root `README.md` and `CHANGELOG.md` where user-facing capabilities or release notes are affected.
+    - **Ten Authoritative Lifecycle Statuses**: Platform documentation must strictly classify every capability under one of ten mutually exclusive statuses without confusion:
+      `PLANNED`, `IN PROGRESS`, `IMPLEMENTED`, `LOCALLY VERIFIED`, `PR OPEN`, `MERGED`, `DEPLOYED`, `PHYSICALLY VALIDATED`, `BLOCKED`, `SUPERSEDED`.
+    - **Preservation of History**: Outdated requirements, superseded assistant proposals, or retired models must be clearly labeled as `SUPERSEDED` with cross-references to the superseding decision. Silently deleting historical specifications is strictly forbidden.
+    - **Zero Speculation on Open Decisions**: When a founder decision is pending, the topic must be explicitly recorded as `OPEN` in [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md). Engineering agents must never assume defaults, invent unapproved policies, or code speculative implementations.
