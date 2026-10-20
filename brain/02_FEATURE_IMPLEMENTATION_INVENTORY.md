@@ -180,7 +180,7 @@ Every platform capability is classified into one of the ten authoritative platfo
 - **Tests**:
   - Desktop builds successfully (`tsc && vite build` in 1.94s, 0 errors, 0 warnings).
   - Automated test suite passes (`npm test` in `apps/edclipse-desktop`: 35/35 passing).
-- **Known Gaps / Notes**: Desktop bundle size optimized via `React.lazy()` route splitting and Rollup manual chunking in Phase 1A; initial entry bundle reduced by 84% from 787.45 kB to 126.02 kB (31 kB gzip). Zero Vite chunk warnings.
+- **Known Gaps / Notes**: Desktop bundle size optimized via `React.lazy()` route splitting and Rollup manual chunking in Phase 1A; initial entry bundle reduced by 84% from 787.45 kB to 126.02 kB (31 kB gzip). Zero Vite chunk warnings. Universal UI/UX Redesign & Design System Architecture (`DEC-013`) confirmed as next major development priority (`PLANNED` Phase 2.8) after Phase 2.7 merge and security checkpoint; mandates Light/Dark/System themes, 5 canonical design documents, and Rule 18 design governance.
 
 ### 14. Desktop Installers, Dependencies, Signing & Updates
 - **Status**: **`PARTIALLY IMPLEMENTED`**

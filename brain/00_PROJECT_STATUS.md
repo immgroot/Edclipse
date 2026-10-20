@@ -377,7 +377,7 @@ The following verification gates represent outstanding real-world validation req
    - Phase 2.4 (Native Payments & Bank Accounts Ledger Console) — **MERGED (PR #25)**.
    - Phase 2.5 (Real-Time Session Eviction Telemetry) — **MERGED (PR #26)**.
    - **Phase 2.6 (Staff Access Matrix & Remote Device Revocation)** — **MERGED (PR #27, Commit `0931b9e`, Post-merge CI Run #101 PASSED)**.
-   - **Phase 2.7 (Security Audit Log Explorer)** — **LOCALLY VERIFIED / PR OPEN (Commit `3c817d1`)**.
+   - **Phase 2.7 (Security Audit Log Explorer)** — **PR OPEN (Commit `3c817d1`)**.
 
 ## 18. Milestone Status — Phase 2.7 (Native Security Audit Log Explorer & PII Redaction)
 
@@ -405,7 +405,21 @@ The following verification gates represent outstanding real-world validation req
    - Recorded 8 unresolved founder decisions as `OPEN`.
    - Pure documentation changes on `docs/master-roadmap-reconciliation-2026-10-20`; zero application code or DB mutations.
 
+## 20. Upcoming Priority Milestone — Universal UI/UX Redesign & Design System Architecture (Phase 2.8 — PLANNED)
 
-
-
-
+1. **Founder Decision**: Formally approved under `DEC-013` as the next major development priority following Phase 2.7 merge and security checkpoint.
+2. **Core Requirements**:
+   - Universal, premium Edclipse design identity across website and Windows Desktop Control Center.
+   - Full Light Mode, Dark Mode, and System theme support with robust preference persistence.
+   - Comprehensive screen coverage: storefront, learner space, account, 20 web admin consoles, 15+ native desktop views.
+   - Zero functional regression: 100% preservation of all existing features, permissions, workflows, security invariants, and backend contracts.
+   - Invariant Rule 18 added to `brain/00_MASTER_RULES.md` for permanent design system governance.
+3. **Five Planned Canonical Design Documents**:
+   - `brain/EDCLIPSE_DESIGN_SYSTEM.md`
+   - `brain/EDCLIPSE_THEME_SPECIFICATION.md`
+   - `brain/EDCLIPSE_UI_UX_GUIDELINES.md`
+   - `brain/EDCLIPSE_SCREEN_INVENTORY.md`
+   - `brain/EDCLIPSE_DESIGN_DECISION_LOG.md`
+4. **Approved Execution Sequence**:
+   `Documentation PR -> Phase 2.7 review/merge -> security/architecture checkpoint -> UI/UX design exploration and founder approval -> staged batch implementation`.
+5. **Current Status**: Strictly **`PLANNED`**. Zero application UI code modified in current milestone.

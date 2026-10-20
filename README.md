@@ -232,6 +232,8 @@ flowchart TD
 
 ## 📚 Key Architectural Documentation
 
+- **Universal UI/UX Redesign & Governance (Phase 2.8 PLANNED)**: [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md#8-platform-uiux-redesign--universal-design-system-governance-dec-013)
+- **Design System Invariants (Rule 18)**: [`brain/00_MASTER_RULES.md`](brain/00_MASTER_RULES.md)
 - **Master Product Plan & Business Rules**: [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md)
 - **Development Motion Log & Phase Ledger**: [`brain/00_DEVELOPMENT_MOTION_LOG.md`](brain/00_DEVELOPMENT_MOTION_LOG.md)
 - **Audited Platform Decision Register**: [`brain/EDCLIPSE_DECISION_REGISTER.md`](brain/EDCLIPSE_DECISION_REGISTER.md)

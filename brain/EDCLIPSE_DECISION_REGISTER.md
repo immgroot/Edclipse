@@ -140,6 +140,24 @@ Every architectural, product, commercial, and security decision governing the Ed
 
 ---
 
+### DEC-013: Universal Visual & Interaction UI/UX Redesign and Design System Governance
+- **Date**: 2026-10-20
+- **Owner**: Founder
+- **Status**: **`CONFIRMED`**
+- **Implementation State**: **`PLANNED`** (Phase 2.8)
+- **Decision**: A complete visual and interaction redesign of BOTH the Edclipse website (storefront, learning space, account, and 20 web admin consoles) and the Windows Desktop Control Center (all 15+ native views) is approved as the next major development priority following the review and merge of Phase 2.7, subject to a short security and architecture checkpoint.
+- **Key Principles & Requirements**:
+  1. **Unified Design Identity**: One shared, premium Edclipse design identity across website and desktop, respecting platform ergonomics.
+  2. **Theme Completeness**: Full Light Mode, Dark Mode, and System theme support with robust preference persistence.
+  3. **Zero Functional Regression**: Every existing feature, RBAC permission, administrative workflow, security invariant, and backend contract must be preserved with 100% fidelity.
+  4. **Canonical Design Governance**: Implementation must be guided by five permanent design documents (`EDCLIPSE_DESIGN_SYSTEM.md`, `EDCLIPSE_THEME_SPECIFICATION.md`, `EDCLIPSE_UI_UX_GUIDELINES.md`, `EDCLIPSE_SCREEN_INVENTORY.md`, `EDCLIPSE_DESIGN_DECISION_LOG.md`) and Invariant Rule 18.
+  5. **Founder Design Review Gate**: Multiple visual concepts must be presented for explicit founder review and selection before any code implementation.
+  6. **Staged Batch Delivery**: Execution must proceed in controlled, independently tested batches with visual, accessibility, and functional regression verification.
+- **Supersedes**: Fragmented view-by-view cosmetic tweaks and dark-only desktop constraint (`DEC-HIST-014`).
+- **Implementation Impact**: Added to master roadmap as Phase 2.8; establishes Rule 18 in `00_MASTER_RULES.md`; planned documents cataloged in `00_DOCUMENTATION_INDEX.md`. Strictly `PLANNED` in this documentation PR.
+
+---
+
 ## 3. Open Founder Decisions Ledger (Awaiting Confirmation)
 
 The following eight decisions are officially recorded as **`OPEN`**. Engineering will not assume defaults or code speculative implementations until the founder explicitly rules on each:
@@ -174,3 +192,4 @@ Preserved for audit compliance. **Do not implement.**
 - **`DEC-HIST-011`**: Third-party cloud AI speech-to-text API integration (Superseded by `DEC-010`).
 - **`DEC-HIST-012`**: Buyer-facing currency selector toggles on storefront (Superseded by `DEC-011`).
 - **`DEC-HIST-013`**: SMS-only MFA verification (Superseded by `DEC-012`).
+- **`DEC-HIST-014`**: Fragmented view-by-view styling and dark-only desktop constraint (Superseded by `DEC-013`).

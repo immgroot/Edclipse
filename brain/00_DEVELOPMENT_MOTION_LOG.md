@@ -222,6 +222,21 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
+
+### Phase 2.8: Universal Platform UI/UX Redesign & Design System Architecture
+- **Scope & Objectives**: Complete visual and interaction redesign of BOTH the Edclipse website and the Windows Desktop Control Center. Universal design identity; Light, Dark, and System theme support with robust persistence; comprehensive screen inventory; and five canonical design system documents (`EDCLIPSE_DESIGN_SYSTEM.md`, `EDCLIPSE_THEME_SPECIFICATION.md`, `EDCLIPSE_UI_UX_GUIDELINES.md`, `EDCLIPSE_SCREEN_INVENTORY.md`, `EDCLIPSE_DESIGN_DECISION_LOG.md`). 100% functional and contract preservation.
+- **Target Surfaces**: All public, student, admin, and desktop screens and components.
+- **Git Branch**: To be branched from `main` after Phase 2.7 merge.
+- **Commit SHA**: Pending future milestone.
+- **PR Number**: Pending future milestone.
+- **CI / Build Status**: Planning phase.
+- **Automated Test Battery**: Visual regression, accessibility (WCAG AA), responsive behavior, and existing test suites.
+- **Real Hardware / Release Gates**: Planned verification on desktop display scaling (100%/125%/150%/200%) and responsive mobile/tablet viewports (375px/768px/1024px).
+- **Blockers / Risks**: Gated behind Phase 2.7 merge and security/architecture checkpoint.
+- **Status**: **`PLANNED`**
+
+---
+
 ### Milestone 2026-10-20: Master Roadmap Reconciliation & Permanent Documentation Architecture
 - **Scope & Objectives**: Comprehensive read-only audit and master roadmap reconciliation incorporating founder recovered blueprint (`EDCLIPSE_MASTER_PLAN_AND_CHAT_HANDOFF_2026-10-20.md`). Established permanent source of truth files: `EDCLIPSE_MASTER_PRODUCT_PLAN.md`, `EDCLIPSE_DECISION_REGISTER.md`, `EDCLIPSE_PHASE_HANDOFF.md`, and `00_DEVELOPMENT_MOTION_LOG.md`. Updated `00_MASTER_RULES.md` with Rule 17 for mandatory documentation synchronization. Synchronized `00_DOCUMENTATION_INDEX.md`, `00_PROJECT_STATUS.md`, `01_UNIFIED_MASTER_ROADMAP.md`, `02_FEATURE_IMPLEMENTATION_INVENTORY.md`, `03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md`, `04_MEMBERSHIP_AND_DURATIONS.md`, `05_COURSE_ACCESS_AND_ENROLLMENTS.md`, `06_PRICING_AND_PAID_ACCESS.md`, `13_TESTING_AND_RELEASE_STATUS.md`, `15_SECURITY_AND_TECHNICAL_DEBT_REGISTER.md`, `README.md`, and `CHANGELOG.md`. Marked legacy 5-course allowance, 24-hr trial, and 45-day sub periods as `SUPERSEDED`. Recorded 8 unresolved founder decisions as `OPEN`.
 - **Target Surfaces**: Documentation files across `brain/`, `README.md`, `CHANGELOG.md`. Zero application code or database migrations.

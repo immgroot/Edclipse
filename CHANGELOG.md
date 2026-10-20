@@ -8,6 +8,13 @@ All notable architectural, security, financial, and performance changes to the *
 ### Master Roadmap Reconciliation & Permanent Documentation Architecture
 
 #### Added (Permanent Documentation Foundation & Governance)
+- **Permanent UI/UX Design System Governance Rule 18 (`brain/00_MASTER_RULES.md`)**:
+  - Mandated single unified premium design identity across website and Windows Desktop Control Center.
+  - Required full Light Mode, Dark Mode, and System theme support with robust preference persistence.
+  - Established canonical design governance across five planned documents (`EDCLIPSE_DESIGN_SYSTEM.md`, `EDCLIPSE_THEME_SPECIFICATION.md`, `EDCLIPSE_UI_UX_GUIDELINES.md`, `EDCLIPSE_SCREEN_INVENTORY.md`, `EDCLIPSE_DESIGN_DECISION_LOG.md`).
+  - Mandated explicit founder approval of visual concepts prior to implementation and zero functional regression.
+- **Confirmed Decision DEC-013 (`brain/EDCLIPSE_DECISION_REGISTER.md`)**:
+  - Confirmed Universal Platform UI/UX Redesign as next major priority (`PLANNED` Phase 2.8) after Phase 2.7 merge and security checkpoint.
 - **Master Product Plan (`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`)**:
   - Established canonical single source of truth for business and product rules across student web, admin panel, and Windows Desktop Control Center.
   - Enforced fixed 1-credit per course unlock invariant; strictly non-stacking; manual student redemption; separate ledgers.

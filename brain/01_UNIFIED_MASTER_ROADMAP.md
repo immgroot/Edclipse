@@ -280,6 +280,35 @@ flowchart TD
 
 ---
 
+
+#### 2.8. Universal Platform UI/UX Redesign & Canonical Design System Governance (PLANNED — DEC-013)
+- **Status:** **`PLANNED`** (Approved next major priority following Phase 2.7 review/merge and security checkpoint).
+- **Scope & Goals**: Complete visual and interaction redesign of BOTH the Edclipse website (storefront, learning space, account, and 20 web admin consoles) and the Windows Desktop Control Center (all 15+ native views). Establish a single, premium Edclipse design identity with Light, Dark, and System theme support.
+- **Existing Functionality to Preserve**: 100% preservation of every existing feature, RBAC capability, administrative workflow, security invariant, and backend API contract.
+- **Five Canonical Design Documents**:
+  1. `brain/EDCLIPSE_DESIGN_SYSTEM.md` (planned): Foundational design tokens (colors, semantic palettes, typography scale, spacing grids, elevation/shadows, radii, motion).
+  2. `brain/EDCLIPSE_THEME_SPECIFICATION.md` (planned): Light, Dark, and System theme definitions with accessible contrast ratios (WCAG 2.1 AA/AAA) and client preference persistence.
+  3. `brain/EDCLIPSE_UI_UX_GUIDELINES.md` (planned): Reusable component standards, layout grids, responsive breakpoints, error states, and empty states.
+  4. `brain/EDCLIPSE_SCREEN_INVENTORY.md` (planned): Comprehensive audited catalog of every screen, modal, view, and drawer across website and desktop.
+  5. `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (planned): Permanent chronological ledger of visual and interaction design decisions and approved departures.
+- **Execution Sequence & Acceptance Gates**:
+  1. *Screen & Component Audit*: Build `EDCLIPSE_SCREEN_INVENTORY.md` capturing all existing screens, modals, drawers, and reusable elements.
+  2. *Concept Exploration*: Present multiple distinct visual directions and interaction models for explicit founder selection.
+  3. *Founder Approval Gate*: Obtain formal founder approval of the selected visual concept before coding.
+  4. *Documentation Finalization*: Finalize the five canonical design system documents.
+  5. *Token & Component Implementation*: Implement approved design tokens and shared UI components.
+  6. *Batch Redesign*: Redesign screens in controlled, independently tested batches:
+     - Batch 1: Shared shell, typography, themes, navigation, and common components.
+     - Batch 2: Public storefront, discovery catalog, marketing, and legal pages.
+     - Batch 3: Student learning space (player, library, notes, bookmarks, reviews).
+     - Batch 4: Student account, settings, sessions, and MFA.
+     - Batch 5: Desktop Control Center core views (Workspace, Importer, Subtitles, Settings).
+     - Batch 6: Desktop and Web Admin Consoles (Support Desk, Payments, Access Matrix, Audit Explorer).
+  7. *Verification*: Visual polish, WCAG 2.1 AA accessibility audit, responsive checks, and zero functional regression.
+- **Dependencies & Risks**: Requires Phase 2.7 merged into `main` and a short security/architecture checkpoint. Redesign is strictly `PLANNED` in current milestone.
+
+---
+
 ### Phase 3: Media Scaling, Subtitle Studio & Authoring Hardening
 **Priority:** P2 (Month 2)  
 **Complexity:** Medium to Large  

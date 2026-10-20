@@ -154,7 +154,52 @@ The Edclipse platform unifies the Web Learning Portal, Web Admin Consoles, and W
 
 ---
 
-## 8. Open Founder Decisions Ledger (Recorded as OPEN)
+
+## 8. Platform UI/UX Redesign & Universal Design System Governance (DEC-013)
+
+### 8.1 Confirmed Visual & Interaction Redesign Direction
+Per confirmed founder decision `DEC-013`, a comprehensive visual and interaction redesign of BOTH the Edclipse website and the Windows Desktop Control Center is approved as the next major development priority following the review and merge of Phase 2.7 and a short security/architecture checkpoint.
+
+The redesign will establish a single, premium, modern design language for Edclipse across web and desktop, eliminating UI fragmentation while preserving all platform capabilities.
+
+### 8.2 Architectural Requirements & Non-Negotiables
+1. **Unified Design Identity**: Shared design tokens, typography scale, semantic color palette, and component semantics across web and desktop.
+2. **Universal Theme Support**: Full Light Mode, Dark Mode, and System theme support across both platforms, with robust persistent storage of theme preferences.
+3. **100% Functional & Contract Preservation**: Zero features, RBAC capabilities, user workflows, security invariants, or backend API contracts may be removed, broken, or degraded.
+4. **Comprehensive Screen Coverage**:
+   - Web Storefront & Discovery surfaces (DiscoveryHomePage, course detail, checkout).
+   - Web Student Learning Space (LearnPlayerClient, My Learning, bookmarks, notes, reviews).
+   - Web Student Account & Security (`/account`, `/account/security`, session managers).
+   - All 20 Web Admin Consoles (`/admin/*`).
+   - All 15+ Native Windows Desktop Control Center views (Workspace, Importer, Subtitle Studio, Support Desk, Payments, Access Matrix, Audit Explorer, etc.).
+5. **Audited Screen Inventory & Token Architecture**: Driven by a formal screen catalog and token system.
+
+### 8.3 Five Canonical Design System Documents
+The living design system will be defined in five dedicated permanent documents:
+- `brain/EDCLIPSE_DESIGN_SYSTEM.md` (planned): Foundational design tokens (colors, typography, spacing, shadows, radii, motion).
+- `brain/EDCLIPSE_THEME_SPECIFICATION.md` (planned): Light, Dark, and System theme tokens and WCAG 2.1 AA/AAA contrast rules.
+- `brain/EDCLIPSE_UI_UX_GUIDELINES.md` (planned): Component behaviors, responsive breakpoints, error/empty states, and interaction patterns.
+- `brain/EDCLIPSE_SCREEN_INVENTORY.md` (planned): Exhaustive audited inventory of every screen, view, modal, and drawer.
+- `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (planned): Permanent chronological ledger of design choices and approved departures.
+
+### 8.4 Staged Execution Lifecycle
+The redesign phase will execute according to the approved roadmap sequence:
+1. Complete Documentation PR (`docs/master-roadmap-reconciliation-2026-10-20`).
+2. Phase 2.7 PR review and merge (`feat/desktop-admin-phase2-7-audit-explorer`).
+3. Security & architecture checkpoint.
+4. Audit all existing screens and reusable components (`EDCLIPSE_SCREEN_INVENTORY.md`).
+5. Present multiple visual concepts and design directions for explicit founder review and selection.
+6. Finalize the 5 design documents based on the chosen direction.
+7. Implement shared tokens and components in code.
+8. Redesign screens in controlled, independently tested batches.
+9. Verify visual polish, accessibility compliance (WCAG AA), responsive behavior, and regression-free operation.
+
+> [!IMPORTANT]
+> **Boundary Notice**: In this documentation PR, the redesign is strictly **`PLANNED`**. No final colors, typography, or UI layouts are selected, and zero application code is modified.
+
+---
+
+## 9. Open Founder Decisions Ledger (Recorded as OPEN)
 
 As instructed by the founder, the following eight decisions from our audit are officially recorded as **`OPEN`**. No default policies or speculative implementations may be coded until the founder explicitly confirms each item:
 

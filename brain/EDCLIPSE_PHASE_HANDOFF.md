@@ -15,13 +15,17 @@
 > [!IMPORTANT]
 > **READ THIS BEFORE TAKING ANY ACTION IN A NEW CHAT:**
 > 1. **Founder Decision Priority**: Later explicit founder decisions supersede earlier assistant proposals. Variable credit prices, 45-day subscription periods, 5-course starting allowances, and ad-earned credits are **EXPLICITLY REJECTED**.
-> 2. **Current Core Rules**:
+> 2. **Confirmed Redesign Direction (DEC-013)**:
+>    - Complete visual & interaction redesign of website & Windows Desktop Control Center is confirmed as next major priority (`PLANNED` Phase 2.8).
+>    - Universal design identity; Light/Dark/System themes; 5 canonical design documents; 100% preservation of existing functionality.
+>    - Sequence: Docs PR -> Phase 2.7 merge -> Security Checkpoint -> UI/UX concept review & approval -> Staged batch implementation.
+> 3. **Current Core Rules**:
 >    - All memberships are **30 days** (Starter, Core, Plus, Elite).
 >    - Course-credit unlocks cost **exactly 1 credit** across all tiers.
 >    - Starter gets **1 credit upon email verification**, then **1 credit per rolling 30-day cycle**, strictly non-stacking (max balance 1).
 >    - Starter sees display ads plus lecture video ads (**pre-roll + mid-roll at 50%**, skippable after 5s). Core/Plus/Elite are 100% ad-free. **Ads NEVER award credits**.
 >    - Credit redemption is **100% manual and explicit**. Never auto-spend credits.
-> 3. **Governance Protocol**: `REVIEW -> FIX -> VERIFY -> SECURITY REVIEW -> DOCUMENT -> COMMIT -> PUSH -> PR -> STOP`. Never merge, deploy, or run database migrations without explicit founder authorization.
+> 4. **Governance Protocol**: `REVIEW -> FIX -> VERIFY -> SECURITY REVIEW -> DOCUMENT -> COMMIT -> PUSH -> PR -> STOP`. Never merge, deploy, or run database migrations without explicit founder authorization.
 
 ---
 
@@ -90,6 +94,7 @@ The following four real-world release gates remain **unexecuted** and require ex
 6. **DO NOT** re-introduce 45-day membership durations. 30 days is the confirmed standard.
 7. **DO NOT** assume defaults for the 8 open founder decisions recorded in [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md). Keep them recorded as `OPEN`.
 8. **DO NOT** delete historical documentation text. Outdated models must be marked `SUPERSEDED`.
+9. **DO NOT** select final design tokens or implement UI changes before founder review and approval of design concepts. Redesign is strictly `PLANNED`.
 
 ---
 
@@ -98,10 +103,14 @@ The following four real-world release gates remain **unexecuted** and require ex
 1. **Complete Documentation Review & PR**:
    - Commit all updated documentation on `docs/master-roadmap-reconciliation-2026-10-20`.
    - Push to `origin/docs/master-roadmap-reconciliation-2026-10-20`.
-   - Open documentation PR and stop for founder review.
+   - Open documentation PR targeting `main` and stop for founder review.
 2. **Phase 2.7 Review & Merge (Separate Action)**:
    - Founder reviews Phase 2.7 PR (`feat/desktop-admin-phase2-7-audit-explorer`).
    - Controlled merge into `main` and post-merge CI verification.
-3. **Next Technical Phase**:
-   - Address open founder decisions for System 1 (5 course access modes) and System 2 (Starter 30-day credit cycle).
-   - Plan non-destructive database migrations for `User.username` and periodic credit ledger.
+3. **Security & Architecture Checkpoint**:
+   - Short review of architecture, security invariants, and dependency status prior to UI overhaul.
+4. **Phase 2.8: Universal Platform UI/UX Redesign (DEC-013)**:
+   - Audit all existing screens and components into `brain/EDCLIPSE_SCREEN_INVENTORY.md` (planned).
+   - Present visual concepts and themes (Light, Dark, System) for explicit founder selection.
+   - Finalize the five canonical design system documents.
+   - Execute staged batch implementation with visual and functional regression verification.
