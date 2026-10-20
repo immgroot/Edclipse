@@ -281,7 +281,7 @@ flowchart TD
 
 
 #### 2.8. Universal Platform UI/UX Redesign & Official Horizon E Branding (DEC-013, DEC-016 through DEC-023)
-- **Status:** **READY FOR PR (DEC-023)** (Implemented on branch `feat/brand-horizon-e-implementation`; PR #30 opened targeting `main`; CI 100% green; CodeRabbit review addressed; awaiting founder merge authorization under Rule 18).
+- **Status:** **MERGED (DEC-023)** (PR #30 merged into `main` at commit `cda3feb`; 100% green post-merge test battery; Contabo VPS deployment and desktop installer publishing gated under Rule 18; 4 physical release gates remain OPEN).
 - **Founder Directives & Guidance**:
   - `brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`: Previous Obsidian & Amethyst iteration REJECTED (DEC-016); Complete Visual Reinvention explored in DEC-017 (Directions A/B/C) and DEC-018 (Direction D Sovereign Studio).
   - DEC-019: Experimental redesigns rejected; founder affirmed preservation of existing Edclipse visual structure and palette.

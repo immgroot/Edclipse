@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `2efafca` (`main`)  
-**Active Working Branch**: `feat/brand-horizon-e-implementation`  
+**Current Baseline Commit**: `cda3feb` (`main`)  
+**Active Working Branch**: `main`  
 **Current Milestone**: Phase 2.8 — Universal Platform UI/UX Redesign & Official Horizon E Branding  
-**Status**: **`HORIZON E BRANDING IMPLEMENTED — PR #30 OPENED & VERIFIED (DEC-023)`** (PR #30 open targeting `main`; CI 100% Green; CodeRabbit CLI Review Addressed; Pre-Paint & ThemeProvider Parity Verified; Playwright E2E Green; Placeholder AA Compliant; 100% Green Builds & Security Suite; Windows Native Packaging Gate Recorded as PENDING; Merge Gated Behind Founder Approval under Rule 18)  
+**Status**: **`PR #30 MERGED INTO MAIN (DEC-023)`** (PR #30 merged at `cda3feb`; 100% green post-merge test battery; Contabo VPS deployment and desktop installer publishing gated under Rule 18; 4 physical release gates remain OPEN)  
 **Last Synchronized**: 2026-10-20  
 
 ---
@@ -84,8 +84,10 @@
 
 ## 4. Inviolable Governance Constraints (Rules 17 & 18)
 
-1. **DO NOT** merge PR #30 into `main` without explicit founder approval under Rule 18.
-2. **DO NOT** deploy to Contabo VPS (`169.58.74.10`) or publish Windows desktop installers while physical release gates remain unexecuted.
+1. PR #30 is **MERGED** into `main` at commit `cda3feb`.
+2. **DO NOT** deploy the website to the Contabo production VPS (`169.58.74.10`) without separate founder authorization.
+3. **DO NOT** publish or release the Windows desktop installer.
+4. **DO NOT** mark the four physical release gates as passed; all 4 gates remain explicitly OPEN.
 3. **DO NOT** alter the 1-credit course pricing invariant, 30-day membership durations, or regional pricing matrices (USD/PKR/INR).
 4. **DO NOT** touch database migrations or schema; all schema and migrations remain untouched.
-5. **STOP** and present the PR #30 link, CI results, CodeRabbit review resolution, and diff summary to the founder for authoritative merge authorization under Rule 18.
+7. **STOP** after merge and post-merge verification under Rule 18 release boundaries. Production deployment requires separate founder authorization.

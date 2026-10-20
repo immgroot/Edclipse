@@ -2,6 +2,26 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.15.0-dev] — 2026-10-20 (Delivery Branch: `feat/brand-horizon-e-implementation`, PR #30)
+### Phase 2.8: Official Horizon E Brand Identity & Zero-FOUC Trimodal Theme Pipeline (DEC-023)
+
+#### Added & Enhanced (Brand Identity & Theming Infrastructure)
+- **Official Horizon E Brand Identity (DEC-023)**:
+  - Formally implemented founder-approved Concept 2 — Horizon E (Refined) across web and desktop platforms.
+  - Generated pure-vector SVG master assets (10 files) with zero embedded bitmaps: standalone symbol (`dark`, `light`, `mono-black`, `mono-white`), horizontal lockups, stacked lockups, and app icon squircles.
+  - Generated complete raster and ICO asset suite: multi-resolution `favicon.ico` (16, 32, 48, 128, 256), `icon.ico` for Windows desktop, Apple touch icon, PWA icons, maskable icons, and Open Graph card (`edclipse-og-preview.png`).
+  - Implemented centralized, reusable `<EdclipseLogo />` (web) and `<DesktopLogo />` (desktop) supporting CSS-driven dark/light theme switching with 100% SSR hydration fidelity.
+  - Replaced legacy amber sparkles desktop sidebar placeholder with official `DesktopSymbol` in `Sidebar.tsx` and `AboutView.tsx`.
+- **Zero-FOUC Trimodal Theme Pipeline**:
+  - Exported canonical resolution helpers `parseTheme`, `resolveEffectiveTheme`, and `applyThemeToDOM` from `src/components/theme/ThemeProvider.tsx`.
+  - Synchronized inline pre-paint `<script>` in `src/app/layout.tsx` to match the canonical resolution policy across all 14 input/OS matrix combinations without hydration discrepancies.
+  - Isolated system-mode media query listener on mount when explicit user theme preference is stored.
+  - Resilient cross-tab storage synchronization safely normalizing cleared (`null`) and invalid storage values to `"system"`.
+  - Upgraded input and textarea placeholder text color to `#64748b` (Slate 500), achieving 4.76:1 contrast on white canvas and satisfying WCAG 2.1 SC 1.4.3 Level AA Text Contrast.
+- **Verification & Testing Suites**:
+  - `tests/test_theme_initialization_and_persistence.ts`: 25 unit assertions validating pre-paint parity, disagreement matrix, mount listener isolation, cross-tab synchronization, and contrast mathematics.
+  - `tests/test_theme_playwright_e2e.ts`: 26 real browser Playwright assertions validating fresh visits, zero dark-flash MutationObserver invariants, reload persistence, native multi-tab propagation, live OS theme changes, and computed placeholder contrast.
+
 ## [1.14.0-dev] — 2026-10-19 (Delivery Branch: `feat/desktop-admin-phase2-7-audit-explorer`)
 ### Phase 2.7: Native Security Audit Log Explorer (Read-Only Forensic Foundation)
 
