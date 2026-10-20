@@ -101,11 +101,17 @@ export const Tabs: React.FC<TabsProps> = ({
   "aria-label": ariaLabel,
 }) => {
   const context = useContext(TabsContext);
-  const generatedPrefix = useId();
   const activeId = explicitActiveId ?? context?.activeId ?? (items[0]?.id || "");
   const onChange = explicitOnChange ?? context?.onChange ?? (() => {});
-  const prefix = explicitPrefix || context?.prefix || generatedPrefix;
+  const prefix = explicitPrefix || context?.prefix || "tabset";
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  // Ensure exactly one enabled tab receives tabIndex={0} for roving keyboard navigation
+  const activeIndex = items.findIndex((t) => t.id === activeId);
+  const focusableIndex =
+    activeIndex !== -1 && !items[activeIndex].disabled
+      ? activeIndex
+      : getFirstEnabledIndex(items);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     let targetIndex: number | null = null;
@@ -146,6 +152,7 @@ export const Tabs: React.FC<TabsProps> = ({
         const isActive = tab.id === activeId;
         const tabElementId = `${prefix}-tab-${tab.id}`;
         const panelElementId = `${prefix}-panel-${tab.id}`;
+        const isFocusable = idx === focusableIndex;
 
         return (
           <button
@@ -158,7 +165,7 @@ export const Tabs: React.FC<TabsProps> = ({
             id={tabElementId}
             aria-selected={isActive}
             aria-controls={panelElementId}
-            tabIndex={isActive ? 0 : -1}
+            tabIndex={isFocusable ? 0 : -1}
             disabled={tab.disabled}
             aria-disabled={tab.disabled ? "true" : undefined}
             onClick={() => {
@@ -207,11 +214,11 @@ export const TabPanel: React.FC<TabPanelProps> = ({
 }) => {
   const context = useContext(TabsContext);
   const activeId = explicitActiveId ?? context?.activeId ?? "";
-  const prefix = explicitPrefix || context?.prefix || "";
+  const prefix = explicitPrefix || context?.prefix || "tabset";
   const isSelected = tabId === activeId;
 
-  const tabElementId = ariaLabelledBy || (prefix ? `${prefix}-tab-${tabId}` : `tab-${tabId}`);
-  const panelElementId = id || (prefix ? `${prefix}-panel-${tabId}` : `panel-${tabId}`);
+  const tabElementId = ariaLabelledBy || `${prefix}-tab-${tabId}`;
+  const panelElementId = id || `${prefix}-panel-${tabId}`;
 
   return (
     <div

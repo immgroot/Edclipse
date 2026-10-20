@@ -27,11 +27,27 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
     const generatedId = useId();
     const inputId = id || generatedId;
     const hasValue = Boolean(value && String(value).length > 0);
+    const innerRef = React.useRef<HTMLInputElement | null>(null);
+
+    const setRefs = (el: HTMLInputElement | null) => {
+      innerRef.current = el;
+      if (typeof ref === "function") {
+        ref(el);
+      } else if (ref) {
+        ref.current = el;
+      }
+    };
+
+    const handleClear = () => {
+      if (disabled || !onClear) return;
+      onClear();
+      innerRef.current?.focus();
+    };
 
     const handleClearKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
       if ((e.key === "Enter" || e.key === " ") && onClear && !disabled) {
         e.preventDefault();
-        onClear();
+        handleClear();
       }
     };
 
@@ -45,7 +61,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
         <div className={`relative flex items-center w-full ${className}`}>
           <Search className="w-3.5 h-3.5 absolute left-3 text-content-muted pointer-events-none" />
           <input
-            ref={ref}
+            ref={setRefs}
             id={inputId}
             type="search"
             value={value}
@@ -54,14 +70,14 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
             placeholder={placeholder}
             aria-label={ariaLabel || label || placeholder}
             style={{ colorScheme: "inherit" }}
-            className="w-full bg-surface-subtle/50 text-content-primary placeholder:text-content-muted border border-border-base rounded-xl text-xs py-2 pl-9 pr-14 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand transition-all disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-surface-subtle"
+            className="w-full bg-surface-subtle/50 text-content-primary placeholder:text-content-muted border border-border-base rounded-xl text-xs py-2 pl-9 pr-14 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand transition-all disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-surface-subtle [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
             {...props}
           />
           <div className="absolute right-2.5 flex items-center gap-1.5">
             {hasValue && onClear && !disabled && (
               <button
                 type="button"
-                onClick={onClear}
+                onClick={handleClear}
                 onKeyDown={handleClearKeyDown}
                 className="p-1 rounded-lg text-content-muted hover:text-content-primary hover:bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-brand transition-colors cursor-pointer"
                 title="Clear search"

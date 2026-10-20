@@ -29,6 +29,7 @@ import { CourseCardBase } from "../src/components/ui/CourseCardBase";
 import { Badge } from "../src/components/ui/Badge";
 import { HORIZON_E_PATHS } from "../src/components/brand/EdclipseLogo";
 import fs from "fs";
+import path from "path";
 
 // Color & Contrast Math (WCAG 2.1 formulas)
 function hexToRgb(hex: string): [number, number, number] {
@@ -255,18 +256,32 @@ assert(tabsHtml.includes('aria-selected="true"'), "Active tab has aria-selected=
 assert(tabsHtml.includes('tabindex="0"'), "Active tab has tabindex='0' for sequential focus navigation");
 assert(tabsHtml.includes('tabindex="-1"'), "Inactive tabs have tabindex='-1' per WAI-ARIA roving tabIndex");
 assert(tabsHtml.includes('aria-disabled="true"'), "Disabled tab item has aria-disabled='true'");
-assert(tabsHtml.includes('disabled=""') || tabsHtml.includes('disabled'), "Disabled tab item has disabled attribute");
+assert(/<button[^>]*\sdisabled(?:="")?/.test(tabsHtml), "Disabled tab item has disabled attribute");
+
+// Focusable fallback when activeId is disabled or invalid
+const tabsDisabledActiveHtml = renderToString(
+  React.createElement(Tabs, {
+    items: tabsData,
+    activeId: "tab-disabled",
+    onChange: () => {},
+  })
+);
+assert(
+  tabsDisabledActiveHtml.includes('id="tabset-tab-tab-all"') &&
+    tabsDisabledActiveHtml.includes('tabindex="0"'),
+  "When active tab is disabled, first enabled tab receives tabindex='0' for keyboard accessibility"
+);
 
 const panelHtml = renderToString(
   React.createElement(
     TabPanel,
-    { id: "tab-all-panel", tabId: "tab-all", activeId: "tab-all" },
+    { id: "tabset-panel-tab-all", tabId: "tab-all", activeId: "tab-all" },
     React.createElement("p", null, "Panel Content")
   )
 );
 
 assert(panelHtml.includes('role="tabpanel"'), "TabPanel renders role='tabpanel'");
-assert(panelHtml.includes('aria-labelledby="tab-tab-all"'), "TabPanel links to its controlling tab via aria-labelledby");
+assert(panelHtml.includes('aria-labelledby="tabset-tab-tab-all"'), "TabPanel links to its controlling tab via aria-labelledby");
 assert(panelHtml.includes('tabindex="0"'), "TabPanel has tabindex='0' for keyboard accessibility");
 
 // -------------------------------------------------------------
@@ -484,6 +499,10 @@ assert(
   searchHtml.includes("<button") && searchHtml.includes('type="button"'),
   "SearchInput clear button is an accessible interactive button element"
 );
+assert(
+  searchHtml.includes("::-webkit-search-cancel-button]:appearance-none"),
+  "SearchInput hides native WebKit search cancel pseudo-element"
+);
 
 // Checkbox
 const checkboxHtml = renderToString(
@@ -588,9 +607,10 @@ assert(
 );
 
 // Verify Notes page does not nest Button inside Link
-const notesSource = fs.readFileSync("src/app/notes/page.tsx", "utf8");
+const notesPath = path.resolve(__dirname, "..", "src/app/notes/page.tsx");
+const notesSource = fs.readFileSync(notesPath, "utf8");
 assert(
-  !notesSource.includes("<Button") || !notesSource.includes("<Link href={`/learn/${note.course.slug}/${note.lecture.id}`}>\n                        <Button"),
+  !/<Link\b[^>]*>\s*<Button\b/.test(notesSource),
   "Notes page does not nest Button inside Link (Finding 6)"
 );
 assert(
@@ -599,9 +619,10 @@ assert(
 );
 
 // Verify AdminNav does not nest Button inside Link
-const adminNavSource = fs.readFileSync("src/components/admin/AdminNav.tsx", "utf8");
+const adminNavPath = path.resolve(__dirname, "..", "src/components/admin/AdminNav.tsx");
+const adminNavSource = fs.readFileSync(adminNavPath, "utf8");
 assert(
-  !adminNavSource.includes("<Link\n              href=\"/\"\n              target=\"_blank\"\n              className=\"flex-1\"\n            >\n              <Button"),
+  !/<Link\b[^>]*>\s*<Button\b/.test(adminNavSource),
   "AdminNav does not nest Button inside Link for 'View Site' (Finding 6)"
 );
 assert(

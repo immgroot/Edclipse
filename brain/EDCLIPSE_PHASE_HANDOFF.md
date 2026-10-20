@@ -49,7 +49,7 @@
    - Rigorous automated verification (100% green):
      * Web TypeScript: 0 errors.
      * Desktop TypeScript: 0 errors.
-     * Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 102/102 assertions passing (up from 81/81).
+     * Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 104/104 assertions passing (up from 81/81).
      * Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 159/159 tests passing (up from 156/156).
      * Theme Unit Tests: 25/25 passed.
      * Real Playwright Chromium E2E: 26/26 passed.

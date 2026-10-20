@@ -28,11 +28,27 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
     const generatedId = useId();
     const inputId = id || generatedId;
     const hasValue = Boolean(value && String(value).length > 0);
+    const innerRef = React.useRef<HTMLInputElement | null>(null);
+
+    const setRefs = (el: HTMLInputElement | null) => {
+      innerRef.current = el;
+      if (typeof ref === "function") {
+        ref(el);
+      } else if (ref) {
+        ref.current = el;
+      }
+    };
+
+    const handleClear = () => {
+      if (disabled || !onClear) return;
+      onClear();
+      innerRef.current?.focus();
+    };
 
     const handleClearKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
       if ((e.key === "Enter" || e.key === " ") && onClear && !disabled) {
         e.preventDefault();
-        onClear();
+        handleClear();
       }
     };
 
@@ -52,7 +68,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
             aria-hidden="true"
           />
           <input
-            ref={ref}
+            ref={setRefs}
             id={inputId}
             type="search"
             value={value}
@@ -60,14 +76,14 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
             disabled={disabled}
             placeholder={placeholder}
             aria-label={ariaLabel || label || placeholder}
-            className={`w-full bg-white dark:bg-zinc-900/90 text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-500 border border-stone-200 dark:border-zinc-800 rounded-xl text-sm h-10 pl-10 pr-12 font-normal focus:outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-600/20 transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-stone-100 dark:disabled:bg-zinc-900/50 disabled:text-stone-400 dark:disabled:text-zinc-500 disabled:border-stone-200 dark:disabled:border-zinc-800 ${className}`.trim()}
+            className={`w-full bg-white dark:bg-zinc-900/90 text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-500 border border-stone-200 dark:border-zinc-800 rounded-xl text-sm h-10 pl-10 pr-12 font-normal focus:outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-600/20 transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-stone-100 dark:disabled:bg-zinc-900/50 disabled:text-stone-400 dark:disabled:text-zinc-500 disabled:border-stone-200 dark:disabled:border-zinc-800 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none ${className}`.trim()}
             {...props}
           />
           <div className="absolute right-3 flex items-center gap-1.5">
             {hasValue && onClear && !disabled && (
               <button
                 type="button"
-                onClick={onClear}
+                onClick={handleClear}
                 onKeyDown={handleClearKeyDown}
                 aria-label="Clear search"
                 className="p-1 rounded-lg text-stone-400 hover:text-stone-700 dark:text-zinc-500 dark:hover:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 transition-colors cursor-pointer"
