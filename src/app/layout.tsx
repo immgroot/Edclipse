@@ -56,7 +56,7 @@ export default function RootLayout({
             __html: `(function(){
   try {
     var stored = localStorage.getItem('edclipse_theme');
-    var isDark = stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches) || (stored === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var isDark = stored === 'dark' || (stored !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     var doc = document.documentElement;
     if (isDark) {
       doc.classList.add('dark');

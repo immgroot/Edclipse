@@ -3,7 +3,7 @@
 **Current Baseline Commit**: `2efafca` (`main`)  
 **Active Working Branch**: `feat/brand-horizon-e-implementation`  
 **Current Milestone**: Phase 2.8 — Universal Platform UI/UX Redesign & Official Horizon E Branding  
-**Status**: **`HORIZON E BRANDING APPROVED BY FOUNDER — PRE-MERGE VERIFICATION BATTERY COMPLETE (DEC-023)`** (All Vector & Raster Asset Suites Delivered; Anti-FOUC Architecture Active; Theme Toggle in Navbars & Footer; 100% Green Builds & Security Suite; Windows Native Packaging Gate Recorded as PENDING; Merging Gated Behind Founder Approval under Rule 18)  
+**Status**: **`HORIZON E BRANDING APPROVED BY FOUNDER — PRE-MERGE VERIFICATION BATTERY COMPLETE (DEC-023)`** (Ready for Pull Request Targeting `main`; Pre-Paint & ThemeProvider Parity Verified; Playwright E2E 21/21 Green; Unit 25/25 Green; Placeholder AA Compliant; 100% Green Builds & Security Suite; Windows Native Packaging Gate Recorded as PENDING; Merging Gated Behind Founder Approval under Rule 18)  
 **Last Synchronized**: 2026-10-20  
 
 ---
@@ -24,13 +24,19 @@
    - Multi-resolution `favicon.ico` and desktop `icon.ico` (16, 32, 48, 128, 256), Apple touch icon, PWA icons, maskable icon, and Open Graph card generated.
    - Next.js metadata icons, `metadataBase`, and PWA manifest synchronized.
    - Windows desktop sidebar and About view amber placeholder replaced with official `DesktopSymbol`.
-   - Upgraded `ThemeProvider` to three-theme compatibility (`dark`, `light`, `system`) with anti-FOUC `<head>` initialization script, race-free synchronous mount resolution, and cross-tab `storage` synchronization.
+   - Theme initialization race completely eliminated:
+     * Unified shared resolution policy: canonical helper exports `parseTheme`, `resolveEffectiveTheme`, and `applyThemeToDOM` in `ThemeProvider.tsx`.
+     * Pre-paint inline `<script>` in `layout.tsx` matches the canonical algorithm across all 14 matrix combinations.
+     * Lazy client-side `useState` evaluation guarantees the System-mode media query listener is NOT attached on mount when an explicit `"dark"` or `"light"` preference is stored.
+     * Cross-tab storage synchronization safely handles cleared (`null`) and invalid/corrupted storage events by normalizing to `"system"`.
+     * Light mode input and textarea placeholder text styled with `#64748b` (Slate 500), achieving **4.76:1** contrast on `#ffffff` input canvas and **4.55:1** on surface canvas, satisfying WCAG 2.1 SC 1.4.3 Level AA Text Contrast.
    - Replaced conflicting static dark root body classes with `bg-[#f9f8f6] text-stone-900 dark:bg-[#09090d] dark:text-zinc-100`, preserving Sovereign Amethyst styling. Added reduced-motion media query overrides in `globals.css`.
    - Mounted `<ThemeToggle size="sm" />` in Navbar (Desktop & Mobile), AdminNav (Desktop & Mobile), and Footer.
    - Production Build & Test Battery:
-     * Theme Initialization & Persistence Regression Suite (`tests/test_theme_initialization_and_persistence.ts`): 23/23 assertions passed (100% green).
+     * Theme Initialization & Persistence Regression Suite (`tests/test_theme_initialization_and_persistence.ts`): 25/25 assertions passed (100% green).
+     * Real Playwright E2E Chromium Browser Suite (`tests/test_theme_playwright_e2e.ts`): 21/21 assertions passed (100% green) on live running Next.js instance covering fresh visits, disagreement matrix, reload persistence, cross-tab synchronization, and live OS theme changes.
      * Next.js Production Build (`npm run build`): 39/39 pages prerendered (Exit 0).
-     * Desktop Vite Production Build: Built in 2.06s (Exit 0).
+     * Desktop Vite Production Build: Built in 2.12s (Exit 0).
      * Desktop Vitest Suite: 14/14 test files passed, 144/144 tests passed.
      * Focused Security Suite: 46/46 security assertions passed.
      * Web TypeScript (`tsc --noEmit`): 0 errors.

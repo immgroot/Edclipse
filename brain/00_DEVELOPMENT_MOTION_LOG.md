@@ -364,17 +364,29 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   2. Created dedicated implementation branch `feat/brand-horizon-e-implementation`.
   3. Extracted exact anatomical bezier geometry: angled italic spine, uniform top/bottom arms, and dynamic crescent horizon sweep blade with razor-sharp needle point.
   4. Generated complete master vector asset suite in `public/brand/` and `apps/edclipse-desktop/public/brand/`: 10 pure-vector SVGs (Dark, Light, Mono Black, Mono White, Horizontal, Stacked, App Icon).
-  5. Generated complete raster and ICO asset suite via Playwright MCP: 16×16, 32×32, 48×48 favicons; multi-res `favicon.ico` (16, 32, 48, 128, 256); 180×180 Apple Touch Icon; 192×192 & 512×512 PWA icons; 512×512 maskable icon; 1200×630 Open Graph card; `site.webmanifest`.
+  5. Generated complete raster and ICO asset suite via Playwright: 16×16, 32×32, 48×48 favicons; multi-res `favicon.ico` (16, 32, 48, 128, 256); 180×180 Apple Touch Icon; 192×192 & 512×512 PWA icons; 512×512 maskable icon; 1200×630 Open Graph card; `site.webmanifest`.
   6. Replaced Windows desktop Tauri icons in `apps/edclipse-desktop/src-tauri/icons/` (`32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.png`, `icon.ico`).
   7. Implemented centralized reusable `<EdclipseLogo />` (Web) and `<DesktopLogo />` (Desktop) supporting `symbol`, `horizontal`, `stacked`, `light`, `dark`, and `auto`.
   8. Resolved desktop sidebar disparity by replacing legacy amber sparkles placeholder with official `DesktopSymbol` in `Sidebar.tsx` and `AboutView.tsx`.
-  9. Upgraded `ThemeProvider.tsx` and `ThemeToggle.tsx` to full three-theme compatibility (`dark`, `light`, `system`) with OS preference synchronization and localStorage persistence.
-  10. Verified zero regressions: 0 TypeScript errors across web and desktop, 144/144 desktop Vitest tests pass, 46/46 security tests pass.
-  11. Built interactive verification studio (`prototypes/brand-horizon-e/index.html`) and captured 6 dual-theme proof screenshots via Playwright MCP.
-  12. Authored master brand specification (`brain/EDCLIPSE_HORIZON_E_BRAND_SPECIFICATION.md`).
-- **Target Surfaces**: Brand SVGs, web icons, desktop Tauri icons, centralized brand components, theme provider, and verification studio.
+  9. Resolved theme initialization consistency:
+     - Unified theme resolution policy: exported canonical `parseTheme(val)`, `resolveEffectiveTheme(theme, osIsDark)`, and `applyThemeToDOM(isDark)` helpers.
+     - Synchronized inline pre-paint `<script>` in `src/app/layout.tsx` to match the canonical resolution policy across all 14 input/OS matrix combinations.
+     - Lazy `useState` initialization eliminates intermediate render defaults and isolates the System-mode listener so it cannot attach or override explicit Light/Dark preferences on mount.
+     - Cross-tab storage resiliency cleanly handling cleared (`null` via `removeItem`) and invalid/corrupted storage values by normalizing to `"system"`.
+  10. Corrected accessibility misclassification: placeholder text recognized as text under WCAG 2.1 SC 1.4.3 Level AA (>= 4.5:1). Updated `html.light input::placeholder, html.light textarea::placeholder` in `globals.css` to `#64748b` (Slate 500), achieving 4.76:1 on `#ffffff` and 4.55:1 on `#f8fafc`.
+  11. Verified zero regressions & executed test batteries:
+      - Theme unit test battery (`tests/test_theme_initialization_and_persistence.ts`): 25/25 assertions passing (100% green).
+      - Real Playwright E2E browser suite (`tests/test_theme_playwright_e2e.ts`): 21/21 assertions passing on live Chromium instance.
+      - Next.js production build (`npm run build`): 39/39 pages prerendered (Exit 0).
+      - Desktop Vite build: built in 2.12s (Exit 0).
+      - Desktop Vitest: 144/144 tests passing.
+      - Backend security suite: 46/46 assertions passing.
+      - Web & Desktop TypeScript (`tsc --noEmit`): 0 errors.
+  12. Built interactive verification studio (`prototypes/brand-horizon-e/index.html`) and captured dual-theme proof screenshots.
+  13. Authored master brand specification (`brain/EDCLIPSE_HORIZON_E_BRAND_SPECIFICATION.md`).
+- **Target Surfaces**: Brand SVGs, web icons, desktop Tauri icons, centralized brand components, theme provider, globals.css, layout.tsx, and verification suites.
 - **Git Branch**: `feat/brand-horizon-e-implementation`.
-- **Status**: **`LOCALLY VERIFIED & PREVIEW READY`** (Awaiting Founder Review under Rule 18)
+- **Status**: **`READY FOR PR TARGETING MAIN`** (Rule 18 Hold: Merge and Production Rollout Gated Behind Founder Approval)
 
 ---
 

@@ -157,16 +157,18 @@
 
 ### `DEC-023`: Official Horizon E Brand Identity Implementation
 - **Date:** October 20, 2026
-- **Status:** **`APPROVED BY FOUNDER (OFFICIAL BRAND IDENTITY) — PRE-MERGE VERIFICATION BATTERY COMPLETE`**
+- **Status:** **`APPROVED BY FOUNDER (OFFICIAL BRAND IDENTITY) — PRE-MERGE VERIFICATION COMPLETE (READY FOR PR TARGETING MAIN; RULE 18 HOLD)`**
 - **Decision:** The founder officially reviewed and approved **Concept 2 — Horizon E (Refined)** as the permanent Edclipse brand identity across web and desktop platforms.
 - **Key Tenets & Execution:**
   1. **Supersession with Historical Continuity:** Horizon E officially supersedes all previous logo candidates (*Precision Corona*, *Sovereign Eclipse*, *Eclipse Monolith*). Previous iterations are preserved in historical logs.
   2. **Sovereign Amethyst UI/UX Invariance:** The Sovereign Amethyst UI/UX color system, 12px button treatments, and cashmere alabaster surfaces remain completely intact. Only brand identity assets are updated.
-  3. **Three-Theme Compatibility & Race-Free Anti-FOUC Architecture:**
+  3. **Three-Theme Compatibility & Anti-FOUC Architecture:**
      - **Light Mode (`#f9f8f6`):** Rich purple E symbol (`#733ffa` &rarr; `#450fc8`), dark wordmark (`#1c1917`), 9.2:1 AAA contrast, no washed-out outlines.
      - **Dark Mode (`#09090d`):** Violet/lavender E symbol (`#c084fc` &rarr; `#6d28d9`), luminous specular ridge highlight (7.5:1 AAA), pure white wordmark (19.9:1 AAA), zero excessive neon glare.
      - **System Mode:** Automatically tracks OS appearance via `prefers-color-scheme`, while respecting explicit user overrides stored in `localStorage`.
-     - **Anti-FOUC & Race-Free Initialization:** Synchronous inline `<script>` in `<head>` in `src/app/layout.tsx` eliminates dark flashes during SSR/hydration. `ThemeProvider.tsx` reads stored preference synchronously on initial mount, completely eliminating the race condition / theme reversal when saved theme disagrees with the OS. Cross-tab `storage` synchronization in real time. Graceful degradation when `localStorage` throws `SecurityError`.
+     - **Unified Resolution Policy & Pre-Paint Script Parity:** Canonical helper functions `parseTheme(val)`, `resolveEffectiveTheme(theme, osIsDark)`, and `applyThemeToDOM(isDark)` exported from `ThemeProvider.tsx`. The inline pre-paint `<script>` in `<head>` in `src/app/layout.tsx` was synchronized to execute identical logic, eliminating dark flashes and hydration discrepancies across all 14 input combinations.
+     - **System-Mode Listener Isolation on Mount:** React state initialized synchronously via lazy `useState(() => ...)` on the client. When an explicit `"dark"` or `"light"` preference is stored, the System-mode media query listener is NOT attached on mount, eliminating any temporary theme reversal or race condition.
+     - **Storage Event Resiliency:** Cross-tab synchronization safely normalizes cleared (`null` from `removeItem`) and invalid/corrupted storage values to `"system"` and cleanly resolves to the active OS theme.
      - **Root Body Theme-Aware Styling:** Replaced conflicting static dark body classes with `bg-[#f9f8f6] text-stone-900 dark:bg-[#09090d] dark:text-zinc-100`, preserving Sovereign Amethyst canvas tokens. Added `@media (prefers-reduced-motion: reduce)` zero-duration overrides in `globals.css`.
   4. **Master Vector Suite:** 10 pure-vector SVG assets generated with zero embedded bitmaps:
      - Standalone Symbol (`dark`, `light`, `mono-black`, `mono-white`)
@@ -181,18 +183,20 @@
      - Migrated all production usages: Navbar, Login, Register, Account Status, MFA Setup, Footer, SessionMonitor, AdminNav.
      - Mounted `<ThemeToggle size="sm" />` in Navbar (Desktop & Mobile), AdminNav (Desktop & Mobile), and Footer.
   7. **Desktop Sidebar Parity:** Replaced legacy amber sparkles placeholder in `apps/edclipse-desktop/src/components/Sidebar.tsx` and `AboutView.tsx` with official `DesktopSymbol`.
-  8. **Multi-Tier Contrast Audit (Non-Conflated):**
+  8. **Multi-Tier Contrast Audit (WCAG 2.1 AA/AAA Compliant):**
      - Logo Mark & Wordmark: **7.5:1 (Dark Ridge AAA)** / **9.2:1 (Light Symbol AAA)** / **19.9:1 (Dark Wordmark AAA)** / **16.5:1 (Light Wordmark AAA)**
      - Body & Heading Typography: **18.1:1 (Dark AAA)** / **17.1:1 (Light AAA)**
      - Interactive Controls & Badges: **5.7:1 (Primary CTA Button AA)** / **7.8:1 (Dark Nav Links AA)** / **7.2:1 (Light Nav Links AAA)**
-     - Placeholder Hints: **2.5:1** (Explicitly categorized as non-text UI hints under WCAG 1.4.11 boundary; separated from text AAA ratings)
+     - Placeholder Text (WCAG 2.1 SC 1.4.3 Level AA Text Contrast): Corrected previous misclassification; placeholder text is textual content and must satisfy SC 1.4.3 (>= 4.5:1). Styled `html.light input::placeholder, html.light textarea::placeholder` with `#64748b` (Slate 500), achieving **4.76:1** on `#ffffff` input canvas and **4.55:1** on `#f8fafc` surface canvas.
   9. **Windows Native Installer Gate:** Native NSIS installer build & Windows Shell taskbar pinning recorded as **PENDING native binary installer packaging** per founder instruction.
-  10. **Zero Regressions & Security Boundary:**
-      - Theme Regression Suite (`tests/test_theme_initialization_and_persistence.ts`): 23/23 assertions passing (100% green).
+  10. **Zero Regressions & Rigorous Verification Battery:**
+      - Theme Unit Verification Suite (`tests/test_theme_initialization_and_persistence.ts`): 25/25 assertions passing (100% green).
+      - Real Playwright E2E Browser Suite (`tests/test_theme_playwright_e2e.ts`): 21/21 assertions passing on live Chromium instance covering first paint, hydration fidelity (0 errors), disagreement matrix, reload persistence, cross-tab synchronization, and live OS theme switching.
       - Next.js production build (`npm run build`): 39/39 pages prerendered (Exit 0).
-      - Desktop Vite production build: 2017 modules transformed, built in 2.06s (Exit 0).
+      - Desktop Vite production build: 2017 modules transformed, built in 2.12s (Exit 0).
       - Desktop Vitest Suite: 14/14 test files passed, 144/144 tests passed.
       - Focused Security Suite: 46/46 security test assertions passing; zero modifications to auth, RBAC, payments, database, or API contracts.
+      - Web & Desktop TypeScript (`tsc --noEmit`): 0 errors.
 - **Governing Branch:** `feat/brand-horizon-e-implementation`.
 - **Governing Document:** `brain/EDCLIPSE_HORIZON_E_BRAND_SPECIFICATION.md`.
 
