@@ -1,10 +1,11 @@
-import React, { forwardRef, useEffect, useRef } from "react";
+import React, { forwardRef, useEffect, useRef, useId } from "react";
 import { Check, Minus } from "lucide-react";
 
 export interface CheckboxProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {
   label?: React.ReactNode;
   description?: React.ReactNode;
+  helperText?: React.ReactNode;
   indeterminate?: boolean;
 }
 
@@ -13,6 +14,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     {
       label,
       description,
+      helperText,
       indeterminate = false,
       checked,
       disabled,
@@ -23,7 +25,9 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     ref
   ) => {
     const internalRef = useRef<HTMLInputElement | null>(null);
-    const checkboxId = id || (typeof label === "string" ? label.toLowerCase().replace(/[^a-z0-9]/g, "-") : undefined);
+    const generatedId = useId();
+    const checkboxId = id || generatedId;
+    const descText = description || helperText;
 
     useEffect(() => {
       if (internalRef.current) {
@@ -46,7 +50,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
       <label
         htmlFor={checkboxId}
         className={`inline-flex items-start gap-3 select-none ${
-          disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+          disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
         } ${className}`.trim()}
       >
         <div className="relative flex items-center justify-center mt-0.5">
@@ -62,9 +66,9 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
           <div
             className={`w-4 h-4 rounded-md border transition-all duration-150 flex items-center justify-center ${
               isChecked || indeterminate
-                ? "bg-violet-600 border-violet-600 text-white"
-                : "bg-white dark:bg-zinc-900 border-stone-300 dark:border-zinc-700 hover:border-violet-400"
-            } peer-focus-visible:ring-2 peer-focus-visible:ring-violet-500 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-white dark:peer-focus-visible:ring-offset-[#09090d]`}
+                ? "bg-violet-700 dark:bg-violet-600 border-violet-700 dark:border-violet-600 text-white"
+                : "bg-white dark:bg-zinc-900 border-stone-300 dark:border-zinc-700 hover:border-violet-500"
+            } peer-focus-visible:ring-2 peer-focus-visible:ring-violet-600 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-white dark:peer-focus-visible:ring-offset-[#09090d]`}
             aria-hidden="true"
           >
             {indeterminate ? (
@@ -74,16 +78,16 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
             ) : null}
           </div>
         </div>
-        {(label || description) && (
+        {(label || descText) && (
           <div className="text-xs leading-normal">
             {label && (
               <span className="font-medium text-stone-900 dark:text-zinc-100 block">
                 {label}
               </span>
             )}
-            {description && (
+            {descText && (
               <span className="text-stone-500 dark:text-zinc-400 block mt-0.5">
-                {description}
+                {descText}
               </span>
             )}
           </div>

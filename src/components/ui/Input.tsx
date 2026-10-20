@@ -1,4 +1,4 @@
-import React, { forwardRef } from "react";
+import React, { forwardRef, useId } from "react";
 
 export type InputSize = "md" | "lg";
 
@@ -29,9 +29,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     },
     ref
   ) => {
-    const inputId = id || (label ? label.toLowerCase().replace(/[^a-z0-9]/g, "-") : undefined);
-    const helperId = inputId ? `${inputId}-helper` : undefined;
-    const errorId = inputId ? `${inputId}-error` : undefined;
+    const generatedId = useId();
+    const inputId = id || generatedId;
+    const helperId = `${inputId}-helper`;
+    const errorId = `${inputId}-error`;
 
     const sizeStyles: Record<InputSize, string> = {
       md: `h-10 text-sm ${leftIcon ? "pl-10" : "pl-3.5"} ${rightIcon ? "pr-10" : "pr-3.5"}`,
@@ -39,7 +40,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     };
 
     let borderFocusStyles =
-      "border-stone-200 dark:border-zinc-800 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20";
+      "border-stone-200 dark:border-zinc-800 focus:border-violet-600 focus:ring-2 focus:ring-violet-600/20";
     if (error) {
       borderFocusStyles =
         "border-rose-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20";
@@ -70,7 +71,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             disabled={disabled}
             aria-invalid={error ? "true" : "false"}
             aria-describedby={error ? errorId : helperText ? helperId : undefined}
-            className={`w-full bg-white dark:bg-zinc-900/90 text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-500 border rounded-xl font-normal focus:outline-none transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-stone-50 dark:disabled:bg-zinc-950/50 ${sizeStyles[inputSize]} ${borderFocusStyles} ${className}`.trim()}
+            className={`w-full bg-white dark:bg-zinc-900/90 text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-500 border rounded-xl font-normal focus:outline-none transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-stone-100 dark:disabled:bg-zinc-900/50 disabled:text-stone-400 dark:disabled:text-zinc-500 disabled:border-stone-200 dark:disabled:border-zinc-800 ${sizeStyles[inputSize]} ${borderFocusStyles} ${className}`.trim()}
             {...props}
           />
           {rightIcon && (
@@ -80,7 +81,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error ? (
-          <p id={errorId} className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+          <p id={errorId} role="alert" className="text-xs text-rose-600 dark:text-rose-400 font-medium">
             {error}
           </p>
         ) : helperText ? (

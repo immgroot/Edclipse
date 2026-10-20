@@ -1,4 +1,4 @@
-import React, { forwardRef } from "react";
+import React, { forwardRef, useId } from "react";
 import { ChevronDown } from "lucide-react";
 
 export interface SelectOption {
@@ -11,7 +11,7 @@ export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElemen
   label?: string;
   helperText?: string;
   error?: string;
-  options: SelectOption[];
+  options?: SelectOption[];
 }
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
@@ -21,6 +21,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
       helperText,
       error,
       options,
+      children,
       className = "",
       disabled,
       id,
@@ -28,13 +29,14 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     },
     ref
   ) => {
-    const selectId = id || (label ? label.toLowerCase().replace(/[^a-z0-9]/g, "-") : undefined);
-    const helperId = selectId ? `${selectId}-helper` : undefined;
-    const errorId = selectId ? `${selectId}-error` : undefined;
+    const generatedId = useId();
+    const selectId = id || generatedId;
+    const helperId = `${selectId}-helper`;
+    const errorId = `${selectId}-error`;
 
     const borderFocusStyles = error
       ? "border-rose-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-      : "border-stone-200 dark:border-zinc-800 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20";
+      : "border-stone-200 dark:border-zinc-800 focus:border-violet-600 focus:ring-2 focus:ring-violet-600/20";
 
     return (
       <div className="space-y-1.5 w-full">
@@ -53,19 +55,21 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             disabled={disabled}
             aria-invalid={error ? "true" : "false"}
             aria-describedby={error ? errorId : helperText ? helperId : undefined}
-            className={`w-full appearance-none bg-white dark:bg-zinc-900/90 text-stone-900 dark:text-zinc-100 border rounded-xl text-sm h-10 pl-3.5 pr-9 font-normal focus:outline-none transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-stone-50 dark:disabled:bg-zinc-950/50 cursor-pointer ${borderFocusStyles} ${className}`.trim()}
+            className={`w-full appearance-none bg-white dark:bg-zinc-900/90 text-stone-900 dark:text-zinc-100 border rounded-xl text-sm h-10 pl-3.5 pr-9 font-normal focus:outline-none transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-stone-100 dark:disabled:bg-zinc-900/50 disabled:text-stone-400 dark:disabled:text-zinc-500 disabled:border-stone-200 dark:disabled:border-zinc-800 cursor-pointer ${borderFocusStyles} ${className}`.trim()}
             {...props}
           >
-            {options.map((opt) => (
-              <option
-                key={opt.value}
-                value={opt.value}
-                disabled={opt.disabled}
-                className="bg-white text-stone-900 dark:bg-zinc-900 dark:text-zinc-100 py-1.5"
-              >
-                {opt.label}
-              </option>
-            ))}
+            {options
+              ? options.map((opt) => (
+                  <option
+                    key={opt.value}
+                    value={opt.value}
+                    disabled={opt.disabled}
+                    className="bg-white text-stone-900 dark:bg-zinc-900 dark:text-zinc-100 py-1.5"
+                  >
+                    {opt.label}
+                  </option>
+                ))
+              : children}
           </select>
           <ChevronDown
             className="w-4 h-4 absolute right-3 text-stone-400 dark:text-zinc-500 pointer-events-none shrink-0"
@@ -73,7 +77,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           />
         </div>
         {error ? (
-          <p id={errorId} className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+          <p id={errorId} role="alert" className="text-xs text-rose-600 dark:text-rose-400 font-medium">
             {error}
           </p>
         ) : helperText ? (

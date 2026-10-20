@@ -1,4 +1,4 @@
-import React, { forwardRef } from "react";
+import React, { forwardRef, useId } from "react";
 import { ChevronDown } from "lucide-react";
 
 export interface SelectOption {
@@ -11,7 +11,7 @@ export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElemen
   label?: string;
   helperText?: string;
   error?: string;
-  options: SelectOption[];
+  options?: SelectOption[];
 }
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
@@ -21,13 +21,18 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
       helperText,
       error,
       options,
+      children,
       className = "",
       id,
+      disabled,
       ...props
     },
     ref
   ) => {
-    const selectId = id || (label ? label.toLowerCase().replace(/[^a-z0-9]/g, "-") : undefined);
+    const generatedId = useId();
+    const selectId = id || generatedId;
+    const helperId = `${selectId}-helper`;
+    const errorId = `${selectId}-error`;
 
     return (
       <div className="space-y-1.5 w-full">
@@ -40,31 +45,36 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           <select
             ref={ref}
             id={selectId}
+            disabled={disabled}
+            aria-invalid={error ? "true" : "false"}
+            aria-describedby={error ? errorId : helperText ? helperId : undefined}
             style={{ colorScheme: "inherit" }}
             className={`w-full appearance-none bg-surface-subtle/60 text-content-primary border ${
               error ? "border-rose-500 focus:border-rose-500" : "border-border-base focus:border-brand"
             } rounded-xl text-xs py-2 pl-3.5 pr-8 focus:outline-none focus:ring-2 ${
               error ? "focus:ring-rose-500" : "focus:ring-brand"
-            } disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer ${className}`}
+            } disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-surface-subtle transition-all cursor-pointer ${className}`}
             {...props}
           >
-            {options.map((opt) => (
-              <option
-                key={opt.value}
-                value={opt.value}
-                disabled={opt.disabled}
-                className="bg-white text-slate-900 dark:bg-[#18181b] dark:text-zinc-100 py-1.5"
-              >
-                {opt.label}
-              </option>
-            ))}
+            {options
+              ? options.map((opt) => (
+                  <option
+                    key={opt.value}
+                    value={opt.value}
+                    disabled={opt.disabled}
+                    className="bg-white text-slate-900 dark:bg-[#18181b] dark:text-zinc-100 py-1.5"
+                  >
+                    {opt.label}
+                  </option>
+                ))
+              : children}
           </select>
           <ChevronDown className="w-3.5 h-3.5 absolute right-3 text-content-muted pointer-events-none" />
         </div>
         {error ? (
-          <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">{error}</p>
+          <p id={errorId} role="alert" className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">{error}</p>
         ) : helperText ? (
-          <p className="text-[11px] text-content-muted">{helperText}</p>
+          <p id={helperId} className="text-[11px] text-content-muted font-medium">{helperText}</p>
         ) : null}
       </div>
     );

@@ -1,4 +1,4 @@
-import React, { forwardRef } from "react";
+import React, { forwardRef, useId } from "react";
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -25,9 +25,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     },
     ref
   ) => {
-    const inputId = id || (label ? label.toLowerCase().replace(/[^a-z0-9]/g, "-") : undefined);
-    const helperId = inputId ? `${inputId}-helper` : undefined;
-    const errorId = inputId ? `${inputId}-error` : undefined;
+    const generatedId = useId();
+    const inputId = id || generatedId;
+    const helperId = `${inputId}-helper`;
+    const errorId = `${inputId}-error`;
 
     let borderStyles = "border-border-base focus:border-brand focus:ring-brand";
     if (error) {
@@ -58,7 +59,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             style={{ colorScheme: "inherit" }}
             className={`w-full bg-surface-subtle/60 text-content-primary placeholder:text-content-muted border rounded-xl text-xs py-2 h-10 ${
               leftIcon ? "pl-9" : "pl-3.5"
-            } ${rightIcon ? "pr-9" : "pr-3.5"} focus:outline-none focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150 ${borderStyles} ${className}`.trim()}
+            } ${rightIcon ? "pr-9" : "pr-3.5"} focus:outline-none focus:ring-2 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-content-muted transition-all duration-150 ${borderStyles} ${className}`.trim()}
             {...props}
           />
           {rightIcon && (
@@ -68,7 +69,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error ? (
-          <p id={errorId} className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">{error}</p>
+          <p id={errorId} role="alert" className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">{error}</p>
         ) : helperText ? (
           <p id={helperId} className="text-[11px] text-content-muted font-medium">{helperText}</p>
         ) : null}

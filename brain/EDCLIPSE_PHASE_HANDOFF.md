@@ -3,7 +3,7 @@
 **Current Baseline Commit**: `2d3ca42` (`main`)  
 **Active Working Branch**: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`  
 **Current Milestone**: Phase 2.8 Batch 1 — Sovereign Amethyst Shared UI Foundation  
-**Status**: **`BATCH 1 LOCALLY VERIFIED (DEC-024); AWAITING FOUNDER REVIEW UNDER RULE 18`**  
+**Status**: **`BATCH 1 FOUNDER REFINEMENTS COMPLETED & LOCALLY VERIFIED (DEC-024.1); AWAITING FOUNDER REVIEW UNDER RULE 18`**  
 **Last Synchronized**: 2026-10-20  
 
 ---
@@ -24,15 +24,17 @@
      * Student platform: `src/app/notes/page.tsx` adopting `Button`, `Badge`, `Card`, and `EmptyState`.
      * Admin console: `src/components/admin/AdminNav.tsx` adopting `Button` and `Badge`.
      * Companion desktop: `apps/edclipse-desktop/src/views/AboutView.tsx` adopting `Button`, `Badge`, and `Card`.
-   - Built visual verification studio `prototypes/phase-2-8-batch-1/index.html` and captured 8 high-resolution proofs in `prototypes/phase-2-8-batch-1/screenshots/` and `brain/screenshots/`.
-   - Rigorous automated verification:
+   - Built visual verification studio `prototypes/phase-2-8-batch-1/index.html` and captured 16 high-resolution proofs in `prototypes/phase-2-8-batch-1/screenshots/` and `brain/screenshots/` covering studio and real web/desktop app surfaces in both dark and light modes.
+   - Addressed all 19 founder visual, architectural, and accessibility review items (primary button imperial amethyst tone, disabled button legibility, outline borders, metadata contrast, sticky header capture fix, non-nested semantic CourseCardBase hierarchy with Horizon E SVG fallback, Tabs WAI-ARIA standard with disabled tab skipping, useId form linkage with role="alert", 320px responsiveness).
+   - Rigorous automated verification (100% green):
      * Web TypeScript: 0 errors.
      * Desktop TypeScript: 0 errors.
-     * Desktop Vitest: 144/144 tests passed across 14 suites (100% green).
+     * Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 51/51 tests passing.
+     * Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 files, 156/156 tests passing.
      * Theme Unit Tests: 25/25 passed.
      * Real Playwright Chromium E2E: 26/26 passed.
      * Focused Backend Security: 46/46 passed.
-     * Desktop Production Build: Vite production build succeeded in 2.06s.
+     * Desktop Production Build: Vite production build succeeded in 2.21s.
      * Web Production Build: Next.js production build succeeded across all 39 routes.
 3. **Rule 18 Boundaries & Stop Condition**:
    - No merge to `main`.

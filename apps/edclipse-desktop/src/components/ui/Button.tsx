@@ -39,8 +39,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     const baseStyles =
       "inline-flex items-center justify-center font-medium transition-all duration-150 " +
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 " +
-      "focus-visible:ring-offset-surface select-none disabled:opacity-50 disabled:cursor-not-allowed " +
-      "disabled:pointer-events-none cursor-pointer disabled:active:scale-100";
+      "focus-visible:ring-offset-surface select-none cursor-pointer disabled:active:scale-100 disabled:pointer-events-none " +
+      "disabled:bg-surface-subtle disabled:text-content-muted disabled:border-border-base disabled:shadow-none disabled:cursor-not-allowed";
 
     const sizeStyles: Record<ButtonSize, string> = {
       sm: "h-8 px-3 text-xs gap-1.5 rounded-lg",
@@ -52,10 +52,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variantStyles: Record<ButtonVariant, string> = {
       primary:
-        "bg-brand text-white hover:bg-brand-hover border-t border-white/25 " +
-        "shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_4px_rgba(124,58,237,0.25)] active:scale-[0.98]",
+        "bg-brand text-white hover:bg-brand-hover border-t border-white/20 " +
+        "shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_4px_rgba(109,40,217,0.22)] active:scale-[0.98]",
       secondary:
-        "bg-surface-elevated text-content-primary hover:bg-surface-subtle border border-border-base active:scale-[0.98]",
+        "bg-surface-elevated text-content-primary hover:bg-surface-subtle border border-border-base hover:border-content-muted/40 active:scale-[0.98] shadow-xs",
       danger:
         "bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 border border-rose-500/30 active:scale-[0.98] font-semibold",
       destructive:
@@ -63,7 +63,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       ghost:
         "bg-transparent text-content-secondary hover:text-content-primary hover:bg-surface-elevated active:scale-[0.98]",
       outline:
-        "bg-transparent text-content-primary border border-border-base hover:bg-surface-elevated active:scale-[0.98]",
+        "bg-transparent text-content-primary border border-border-base hover:border-content-muted/40 hover:bg-surface-elevated active:scale-[0.98]",
       link:
         "bg-transparent text-brand hover:underline p-0 h-auto font-normal active:scale-100 border-none shadow-none",
     };

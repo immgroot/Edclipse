@@ -445,6 +445,36 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
+### Milestone 2026-10-20: Phase 2.8 Batch 1 Sovereign Amethyst Founder Refinement Pass
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign — Batch 1 Shared UI Foundation Refinements)
+- **Scope & Objectives**:
+  1. Addressed all 19 founder review items across visual aesthetics, architectural accessibility, and test rigor.
+  2. Primary button luminosity softened in light mode to deep imperial amethyst (`bg-violet-700 hover:bg-violet-800`), achieving 7.10:1 WCAG AA text contrast.
+  3. Disabled button legibility improved across light and dark (`bg-stone-200 text-stone-500` / `bg-zinc-800/70 text-zinc-500`), achieving &ge; 3.0:1 contrast without washed-out text or active glow.
+  4. Secondary and outline button borders refined to solid `border-stone-300`.
+  5. Muted metadata and tiny labels elevated to `text-stone-600` (7.30:1 contrast) and `text-zinc-400` (7.76:1 contrast).
+  6. Sticky header screenshot stitch artifact resolved via relative positioning during capture.
+  7. CourseCardBase architectural refactoring: strictly non-nested interactive hierarchy with semantic `<article>` container, independent links for thumbnail and title, sibling interactive action slot (`z-10`), and rich Horizon E geometric SVG sweep fallback for missing thumbnails.
+  8. Tabs WAI-ARIA standard implementation: `role="tablist"`, `role="tab"`, `aria-selected`, `aria-controls`, `aria-disabled`, roving `tabIndex`, `TabPanel` `role="tabpanel"`, keyboard navigation loop skipping disabled tabs, `Home`/`End` keys, and programmatic focus movement.
+  9. Stable `useId()` implementation across form primitives (`Input`, `Textarea`, `Select`, `SearchInput`, `Checkbox`, `Radio`) with accessible `htmlFor` linkage, `aria-invalid`, `aria-describedby`, and error `role="alert"`.
+  10. SearchInput clear button accessibility: dedicated button element with `aria-label="Clear search"`, keyboard `Enter`/`Space` handlers, and disabled state blocking.
+  11. Studio iconography cleaned: replaced decorative emoji icons with sharp Lucide SVGs.
+  12. Responsiveness: verified 320px ultra-narrow viewport without clipping.
+  13. Visual Capture Expansion: Captured 16 high-resolution screenshots covering Desktop 1440px dark/light, Mobile 375px dark/light, Buttons matrix dark/light, Course cards matrix dark/light, Mobile 320px ultra-narrow dark/light, Real Next.js Web `/login` dark/light, Real Next.js Web `/notes` dark/light, and Real Desktop `AboutView` dark/light.
+  14. Automated Test Battery (100% Green):
+      - Web & Desktop TypeScript: 0 errors.
+      - Refinement Test Suite (`tests/test_batch_1_refinements.ts`): 51/51 tests passing.
+      - Desktop Vitest Suite (`apps/edclipse-desktop/src/test/`): 15/15 test files, 156/156 tests passing.
+      - Theme Unit Tests: 25/25 passing.
+      - Security Hotfix Suite: 46/46 passing.
+      - Desktop Production Build: Vite build succeeded in 2.21s.
+      - Web Production Build: Next.js build succeeded for all 39 routes.
+  15. Rule 18 Boundaries: Stopped for founder review. No merge to main, no VPS deployment, no desktop installer publishing.
+- **Git Branch**: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`
+- **Status**: **`LOCALLY VERIFIED & AUDITED`**
+
+---
+
 ## 3. Summary of Core Systems Status (16 Blueprint Systems)
 
 | System # | System Name | Architectural Status | Implementation Gate |

@@ -1,4 +1,4 @@
-import React, { forwardRef } from "react";
+import React, { forwardRef, useId } from "react";
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   label?: string;
@@ -22,12 +22,13 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     },
     ref
   ) => {
-    const textareaId = id || (label ? label.toLowerCase().replace(/[^a-z0-9]/g, "-") : undefined);
-    const helperId = textareaId ? `${textareaId}-helper` : undefined;
-    const errorId = textareaId ? `${textareaId}-error` : undefined;
+    const generatedId = useId();
+    const textareaId = id || generatedId;
+    const helperId = `${textareaId}-helper`;
+    const errorId = `${textareaId}-error`;
 
     let borderFocusStyles =
-      "border-stone-200 dark:border-zinc-800 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20";
+      "border-stone-200 dark:border-zinc-800 focus:border-violet-600 focus:ring-2 focus:ring-violet-600/20";
     if (error) {
       borderFocusStyles =
         "border-rose-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20";
@@ -53,11 +54,11 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           rows={rows}
           aria-invalid={error ? "true" : "false"}
           aria-describedby={error ? errorId : helperText ? helperId : undefined}
-          className={`w-full bg-white dark:bg-zinc-900/90 text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-500 border rounded-xl p-3 text-sm font-normal focus:outline-none transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-stone-50 dark:disabled:bg-zinc-950/50 resize-y ${borderFocusStyles} ${className}`.trim()}
+          className={`w-full bg-white dark:bg-zinc-900/90 text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-500 border rounded-xl p-3 text-sm font-normal focus:outline-none transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-stone-100 dark:disabled:bg-zinc-900/50 disabled:text-stone-400 dark:disabled:text-zinc-500 disabled:border-stone-200 dark:disabled:border-zinc-800 resize-y ${borderFocusStyles} ${className}`.trim()}
           {...props}
         />
         {error ? (
-          <p id={errorId} className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+          <p id={errorId} role="alert" className="text-xs text-rose-600 dark:text-rose-400 font-medium">
             {error}
           </p>
         ) : helperText ? (

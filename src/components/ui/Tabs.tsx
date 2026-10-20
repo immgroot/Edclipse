@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef, useId } from "react";
 
 export interface TabItem {
   id: string;
@@ -15,6 +15,37 @@ export interface TabsProps {
   className?: string;
   fullWidth?: boolean;
   size?: "sm" | "md";
+  idPrefix?: string;
+}
+
+// Exported WAI-ARIA tab navigation helpers
+export function getNextEnabledIndex(items: TabItem[], startIndex: number, direction: 1 | -1 = 1): number {
+  let curr = startIndex;
+  for (let i = 0; i < items.length; i++) {
+    curr = (curr + direction + items.length) % items.length;
+    if (!items[curr].disabled) {
+      return curr;
+    }
+  }
+  return startIndex;
+}
+
+export function getPrevEnabledIndex(items: TabItem[], startIndex: number): number {
+  return getNextEnabledIndex(items, startIndex, -1);
+}
+
+export function getFirstEnabledIndex(items: TabItem[]): number {
+  for (let i = 0; i < items.length; i++) {
+    if (!items[i].disabled) return i;
+  }
+  return 0;
+}
+
+export function getLastEnabledIndex(items: TabItem[]): number {
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (!items[i].disabled) return i;
+  }
+  return items.length - 1;
 }
 
 export const Tabs: React.FC<TabsProps> = ({
@@ -24,21 +55,31 @@ export const Tabs: React.FC<TabsProps> = ({
   className = "",
   fullWidth = false,
   size = "md",
+  idPrefix,
 }) => {
+  const generatedPrefix = useId();
+  const prefix = idPrefix || generatedPrefix;
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
-    let nextIndex = -1;
+    let targetIndex: number | null = null;
+
     if (e.key === "ArrowRight") {
-      nextIndex = (index + 1) % items.length;
+      targetIndex = getNextEnabledIndex(items, index, 1);
     } else if (e.key === "ArrowLeft") {
-      nextIndex = (index - 1 + items.length) % items.length;
+      targetIndex = getNextEnabledIndex(items, index, -1);
+    } else if (e.key === "Home") {
+      targetIndex = getFirstEnabledIndex(items);
+    } else if (e.key === "End") {
+      targetIndex = getLastEnabledIndex(items);
     }
 
-    if (nextIndex >= 0) {
+    if (targetIndex !== null && targetIndex !== index) {
       e.preventDefault();
-      const target = items[nextIndex];
-      if (!target.disabled) {
-        onChange(target.id);
-      }
+      const targetTab = items[targetIndex];
+      onChange(targetTab.id);
+      // Explicitly move DOM focus per WAI-ARIA tab navigation standard
+      tabRefs.current[targetIndex]?.focus();
     }
   };
 
@@ -57,19 +98,30 @@ export const Tabs: React.FC<TabsProps> = ({
     >
       {items.map((tab, idx) => {
         const isActive = tab.id === activeId;
+        const tabElementId = `${prefix}-tab-${tab.id}`;
+        const panelElementId = `${prefix}-panel-${tab.id}`;
+
         return (
           <button
             key={tab.id}
+            ref={(el) => {
+              tabRefs.current[idx] = el;
+            }}
             role="tab"
             type="button"
+            id={tabElementId}
             aria-selected={isActive}
-            aria-controls={`panel-${tab.id}`}
-            id={`tab-${tab.id}`}
+            aria-controls={panelElementId}
             tabIndex={isActive ? 0 : -1}
             disabled={tab.disabled}
-            onClick={() => !tab.disabled && onChange(tab.id)}
+            aria-disabled={tab.disabled ? "true" : undefined}
+            onClick={() => {
+              if (!tab.disabled) {
+                onChange(tab.id);
+              }
+            }}
             onKeyDown={(e) => handleKeyDown(e, idx)}
-            className={`inline-flex items-center justify-center font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 disabled:opacity-40 disabled:cursor-not-allowed ${
+            className={`inline-flex items-center justify-center font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
               sizeStyles[size]
             } ${fullWidth ? "flex-1" : ""} ${
               isActive
@@ -87,6 +139,41 @@ export const Tabs: React.FC<TabsProps> = ({
           </button>
         );
       })}
+    </div>
+  );
+};
+
+export interface TabPanelProps extends React.HTMLAttributes<HTMLDivElement> {
+  tabId: string;
+  activeId: string;
+  idPrefix?: string;
+}
+
+export const TabPanel: React.FC<TabPanelProps> = ({
+  tabId,
+  activeId,
+  idPrefix,
+  children,
+  className = "",
+  id,
+  "aria-labelledby": ariaLabelledBy,
+  ...props
+}) => {
+  const isSelected = tabId === activeId;
+  const tabElementId = ariaLabelledBy || (idPrefix ? `${idPrefix}-tab-${tabId}` : `tab-${tabId}`);
+  const panelElementId = id || (idPrefix ? `${idPrefix}-panel-${tabId}` : `panel-${tabId}`);
+
+  return (
+    <div
+      role="tabpanel"
+      id={panelElementId}
+      aria-labelledby={tabElementId}
+      hidden={!isSelected}
+      tabIndex={0}
+      className={`focus:outline-none ${className}`.trim()}
+      {...props}
+    >
+      {isSelected ? children : null}
     </div>
   );
 };

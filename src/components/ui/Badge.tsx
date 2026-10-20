@@ -42,28 +42,28 @@ export const Badge: React.FC<BadgeProps> = ({
 
   const variantStyles: Record<BadgeVariant, string> = {
     brand:
-      "bg-violet-500/10 text-violet-700 dark:text-violet-300 border border-violet-500/25",
+      "bg-violet-500/15 text-violet-800 dark:text-violet-300 border border-violet-500/30",
     success:
-      "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25",
+      "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30",
     warning:
-      "bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/25",
+      "bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-500/35",
     error:
-      "bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25",
+      "bg-rose-500/15 text-rose-800 dark:text-rose-300 border border-rose-500/30",
     danger:
-      "bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25",
+      "bg-rose-500/15 text-rose-800 dark:text-rose-300 border border-rose-500/30",
     info:
-      "bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/25",
+      "bg-sky-500/15 text-sky-800 dark:text-sky-300 border border-sky-500/30",
     neutral:
-      "bg-stone-100 text-stone-700 border border-stone-200/90 dark:bg-zinc-800/80 dark:text-zinc-300 dark:border-zinc-700/80",
+      "bg-stone-100 text-stone-800 border border-stone-300/80 dark:bg-zinc-800/80 dark:text-zinc-200 dark:border-zinc-700/80",
     // Membership Tiers
     starter:
-      "bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 border border-zinc-500/25",
+      "bg-zinc-500/15 text-zinc-800 dark:text-zinc-200 border border-zinc-500/30",
     core:
-      "bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/25",
+      "bg-blue-500/15 text-blue-800 dark:text-blue-300 border border-blue-500/30",
     plus:
-      "bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30 font-semibold",
+      "bg-violet-500/20 text-violet-900 dark:text-violet-200 border border-violet-500/35 font-semibold",
     elite:
-      "bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-500/35 font-semibold shadow-xs",
+      "bg-amber-500/20 text-amber-950 dark:text-amber-200 border border-amber-500/40 font-semibold shadow-xs",
   };
 
   const dotColors: Record<BadgeVariant, string> = {
@@ -73,8 +73,8 @@ export const Badge: React.FC<BadgeProps> = ({
     error: "bg-rose-600 dark:bg-rose-400",
     danger: "bg-rose-600 dark:bg-rose-400",
     info: "bg-sky-600 dark:bg-sky-400",
-    neutral: "bg-stone-500 dark:bg-zinc-400",
-    starter: "bg-zinc-500 dark:bg-zinc-400",
+    neutral: "bg-stone-600 dark:bg-zinc-400",
+    starter: "bg-zinc-600 dark:bg-zinc-400",
     core: "bg-blue-600 dark:bg-blue-400",
     plus: "bg-violet-600 dark:bg-violet-400",
     elite: "bg-amber-600 dark:bg-amber-400",
