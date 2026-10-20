@@ -249,6 +249,31 @@ flowchart TD
   10. Preserved all 4 physical release-readiness gates.
 - **Dependencies & Risks**: Builds upon Phase 2.3 `@edclipse/contracts`, Phase 2.4 read-only foundation, and Phase 2.5 SSE telemetry.
 
+#### 2.7. Native Security Audit Log Explorer (ACTIVE PR — feat/desktop-admin-phase2-7-audit-explorer)
+- **Status:** Implemented and verified on `feat/desktop-admin-phase2-7-audit-explorer`. Ready for PR submission.
+- **Scope & Goals**: Build full native desktop implementations of Security Audit Log Explorer (`AuditLogExplorerView.tsx`), forensic actor filtering, tamper-evident pagination, structured state diffs, and field-level sensitive data redaction.
+- **Existing Functionality to Preserve**: Web Admin Audit Log console (`/admin/audit-logs`); canonical audit log models (`prisma.auditLog`); RBAC 4.0 capability hierarchy (`security.audit.view`); fail-closed security invariants.
+- **Deliverables & Verification**:
+  1. Extended `@edclipse/contracts/audit` with canonical DTOs for audit logs, actors, target resources, devices, detail views, pagination, filter params, and 10 canonical audit categories.
+  2. Read-only desktop API endpoints (`/api/desktop/admin/audit-logs`, `[id]`) enforcing desktop auth, device trust, and RBAC 4.0 capability checks (`security.audit.view` or SuperAdmin elevation).
+  3. Sensitive data redaction engine in `src/lib/audit/desktop-helpers.ts` masking IPv4 (`192.168.***.***`), IPv6 (`2001:0db8:***`), student emails (`a***@example.com`), student names (`maskStudentName`), compound PII keys, and recursively scrubbing secret tokens/credentials unless authorized.
+  4. Structured state diff engine comparing before/after state snapshots across audit events with fallback to sanitized raw JSON viewer, with recursive metadata redaction of student PII.
+  5. Responsive native UI in `AuditLogExplorerView.tsx` with KPI summary cards, 300ms debounced search, date range presets, severity tags, and slide-out event detail inspector drawer.
+  6. Strict read-only boundaries: HTTP 405 Method Not Allowed guards for `POST`, `PUT`, `PATCH`, `DELETE`.
+  7. Client service `desktopAudit.ts` with token refresh, transient error resilience, and mock data isolation.
+  8. CodeRabbit Security & Resilience Remediations:
+     - Database-level severity filtering via `buildSeverityFilterWhere(severity)` matching `count()` and `findMany()` queries before pagination.
+     - Stale request and loading-state guards in `AuditLogExplorerView.tsx` with request-identity tracking and account switching cancellation.
+     - Session preservation across transient non-auth failures and immediate session clearance on `STAFF_REVOKED` / `DEVICE_REVOKED` in `desktopAudit.ts`.
+     - Device & staff revocation parity on HTTP 403 responses in `fetchDesktopAuditLogDetail` and `fetchDesktopAuditLogs`.
+     - Adversarial out-of-order race condition test in `audit-explorer.test.tsx` flushing asynchronous microtasks inside `act`.
+     - Final Student PII Coverage Hardening: compound email/name keys, embedded email free-text regex scanning, serialized JSON type preservation, deleted student parity, non-person entity protection.
+     - 5 Final Security Hardening Fixes: student PII search oracle gate, session refresh & revocation propagation, entity email scrubbing, account-switch filter reset, IP masking documentation parity.
+     - Final Minor Remediations: targetId privacy oracle closure, free-text search oracle elimination, extended name-key masking variants, list/detail IP extraction parity, category precedence and prefix overlap exclusion, UTC date boundary invariance, session update/revocation callback stabilization via refs & useCallback, account-switch filter reset.
+  9. Full verification: 240/240 integration assertions in `scripts/test_edclipse_phase_2_7_audit_logs.ts` passing across all 9 gates; 17/17 Vitest tests in `audit-explorer.test.tsx` passing; 13/13 Vitest tests in `desktop-audit-service.test.ts` passing; 144/144 full desktop Vitest tests passing across 14 test files; clean TypeScript and production builds; Semgrep 0 findings; 370/370 regression assertions green.
+  10. Preserved all 4 physical release-readiness gates.
+- **Dependencies & Risks**: Builds upon Phase 2.3 `@edclipse/contracts/audit`, Phase 2.4 read-only foundation, Phase 2.5 telemetry, and Phase 2.6 access matrix.
+
 ---
 
 ### Phase 3: Media Scaling, Subtitle Studio & Authoring Hardening

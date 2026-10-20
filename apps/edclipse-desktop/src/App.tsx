@@ -22,6 +22,7 @@ const AdminPortalBridgeView = lazy(() => import("./views/AdminPortalBridgeView")
 const SupportDeskView = lazy(() => import("./views/SupportDeskView").then(m => ({ default: m.SupportDeskView })));
 const PaymentsLedgerView = lazy(() => import("./views/PaymentsLedgerView").then(m => ({ default: m.PaymentsLedgerView })));
 const AccessMatrixView = lazy(() => import("./views/AccessMatrixView").then(m => ({ default: m.AccessMatrixView })));
+const AuditLogExplorerView = lazy(() => import("./views/AuditLogExplorerView").then(m => ({ default: m.AuditLogExplorerView })));
 import { PlaceholderView } from "./components/ui/PlaceholderView";
 import { Modal } from "./components/ui/Modal";
 import { SearchInput } from "./components/ui/SearchInput";
@@ -608,6 +609,42 @@ export const App: React.FC = () => {
     setAuthState(newState);
   };
 
+  const handleAuditSessionUpdate = useCallback((updated: DesktopSession) => {
+    const current = sessionRef.current;
+    // Reject stale session updates from mismatched or inactive accounts
+    if (!current || !updated || current.user?.id !== updated.user?.id) {
+      console.warn("[AUTH RACE PREVENTION] Discarding stale audit session update after account switch/logout.");
+      return;
+    }
+    setSession(updated);
+    setAuthState("AUTHENTICATED");
+  }, []);
+
+  const handleAuthRevocation = useCallback(async (code?: string) => {
+    sessionEpochRef.current += 1;
+    const currentSession = sessionRef.current;
+    cancelActiveSessionRefresh(
+      currentSession
+        ? { userId: currentSession.user?.id, refreshToken: currentSession.refreshToken }
+        : undefined
+    );
+    stopDesktopEventStream();
+    abortAllDesktopRequests();
+    try {
+      await cancelTranscription("active");
+    } catch {}
+    await clearSecureSession().catch(() => {});
+    setSession(null);
+    setAuthState(code === "DEVICE_REVOKED" ? "DEVICE_REVOKED" : "SESSION_EXPIRED");
+    setAuthError(
+      code === "DEVICE_REVOKED"
+        ? "This workstation hardware token has been remotely revoked by an administrator."
+        : code === "STAFF_REVOKED"
+        ? "Staff control center access has been revoked for this account."
+        : "Your desktop session has expired or was revoked. Please sign in again."
+    );
+  }, []);
+
   const handleWorkspaceSessionUpdate = useCallback((updated: DesktopSession) => {
     setSession(updated);
     setAuthState("AUTHENTICATED");
@@ -911,20 +948,13 @@ export const App: React.FC = () => {
           )}
 
           {activeView === "audit" && (
-            typeof window !== "undefined" && window.location.hash.includes("demo_denied") ? (
-              <PermissionDeniedState
-                requiredCapability="security.audit.view"
-                moduleName="Platform Security Audit Logs"
-                onBack={() => handleSelectView("overview")}
-              />
-            ) : (
-              <AdminPortalBridgeView
-                portalId="audit"
-                session={session}
-                onNavigateHome={() => handleSelectView("overview")}
-                onOpenAuth={() => handleSelectView("auth")}
-              />
-            )
+            <AuditLogExplorerView
+              session={session}
+              onSessionUpdate={handleAuditSessionUpdate}
+              onSessionRevoked={handleAuthRevocation}
+              onNavigateHome={() => handleSelectView("overview")}
+              onOpenAuth={() => handleSelectView("auth")}
+            />
           )}
 
           {activeView === "students" && (

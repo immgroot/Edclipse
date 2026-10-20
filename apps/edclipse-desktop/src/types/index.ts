@@ -312,6 +312,21 @@ export type {
   ApiResponse,
   ApiErrorResponse,
   PaginatedResult,
+
+  // Security Audit Log Explorer (Phase 2.7)
+  AuditCategory,
+  AuditLogSeverity,
+  AuditCategoryDef,
+  AuditLogActorDTO,
+  AuditLogTargetResourceDTO,
+  AuditLogDeviceDTO,
+  AuditLogTargetUserDTO,
+  AuditLogItemDTO,
+  AuditLogDetailDTO,
+  DesktopAuditLogsPagination,
+  DesktopAuditLogsResponse,
+  DesktopAuditLogDetailResponse,
+  AuditLogFilterParams,
 } from "@edclipse/contracts";
 
 export {
@@ -320,5 +335,6 @@ export {
   isStaffBearingAccount,
   STAFF_ROLE_SET,
   SUPPORTED_BANK_CURRENCIES,
+  CANONICAL_AUDIT_CATEGORIES,
 } from "@edclipse/contracts";
 

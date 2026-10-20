@@ -47,9 +47,10 @@ flowchart TD
 | **Course Folder Ingestion**| Manual form (one lecture at a time) | Smart Course Importer (recursive scan, natural sorting) | **Desktop Specialized**: Scans multi-gigabyte folders with DOS 8.3 matching in milliseconds. |
 | **Video Uploading** | Standard browser upload | Resumable chunked TUS upload directly to Bunny Stream | **Desktop Specialized**: Direct TUS upload with network drop recovery. |
 | **Course Workspace** | View placed attachments | Full hierarchy (folders, staged assets, versions, quotas) | **Desktop Specialized**: Manages pre-publication staging before publishing. |
-| **Payments & Bank Accounts**| 20+ routes, state machine, wire transfer approvals | None | **Web Only**: Desktop has no commerce or payment reconciliation capabilities. |
-| **Support Desk & SLA** | Full support desk with SLA metrics, saved views | None | **Web Only**: Support staff must use the browser to handle customer tickets. |
-| **RBAC 4.0 Governance** | Access matrix, break-glass, temporary grants | Capability consumer (`requireDesktopStaff`) | **Web Authoritative**: Desktop queries capabilities via `/api/desktop/capabilities`. |
+| **Payments & Bank Accounts**| 20+ routes, state machine, wire transfer approvals | Native console in `PaymentsLedgerView.tsx` & `BankAccountsView.tsx` | **Native Desktop Parity (Phase 2.4)**: Read-only ledger, currency integrity, receipt slips, masking. |
+| **Support Desk & SLA** | Full support desk with SLA metrics, saved views | Native console in `SupportDeskView.tsx` | **Native Desktop Parity (Phase 2.2)**: Ticket triage, public replies, internal notes, priority assignment. |
+| **RBAC 4.0 Governance** | Access matrix, break-glass, temporary grants | Native console in `AccessMatrixView.tsx` | **Native Desktop Parity (Phase 2.6)**: Staff directory, 360 inspector, device management, override audits. |
+| **Security Audit Logs** | Full audit log stream, filtering, CSV export | Native console in `AuditLogExplorerView.tsx` | **Native Desktop Parity (Phase 2.7)**: Structured state diffs, IP/email redaction, forensic filters, tamper-evident. |
 | **Dynamic Homepage Builder**| Dynamic row builder with audience targeting engine | None | **Web Only**: Homepage management resides exclusively in `/admin/homepage`. |
 | **Student Player & Notes** | Immersive HLS player, dynamic watermark, notes | None | **Web Only**: Desktop does not provide a student learning interface. |
 
@@ -57,9 +58,9 @@ flowchart TD
 
 ## 3. Desktop Views & Service Map
 
-The Desktop Control Center frontend contains **15 views** and **10 services**:
+The Desktop Control Center frontend contains **20 views** and **15 services**:
 
-### 15 Desktop Views (`apps/edclipse-desktop/src/views/`)
+### 20 Desktop Views (`apps/edclipse-desktop/src/views/`)
 1. **`OverviewView.tsx`**: System dashboard displaying hardware status, quick actions, and recent activity.
 2. **`SmartCourseImporterView.tsx`**: Folder ingestion wizard with directory scanning, DOS 8.3 matching, and Bunny deduplication.
 3. **`CourseWorkspaceView.tsx`**: Collateral management for unplaced slides, PDFs, code archives, and folders.
@@ -75,8 +76,13 @@ The Desktop Control Center frontend contains **15 views** and **10 services**:
 13. **`SettingsView.tsx`**: Workstation preferences (default model, compute precision, theme, thread limits).
 14. **`AboutView.tsx`**: App version (`1.2.3`), license information, and architecture credits.
 15. **`RoadmapView.tsx`**: Integrated desktop feature roadmap.
+16. **`SupportDeskView.tsx`**: Native Support Desk console (Phase 2.2).
+17. **`PaymentsLedgerView.tsx`**: Native Payments & Ledger console (Phase 2.4).
+18. **`BankAccountsView.tsx`**: Native Bank Account Manager console (Phase 2.4).
+19. **`AccessMatrixView.tsx`**: Native Staff Access Matrix & Remote Device Manager (Phase 2.6).
+20. **`AuditLogExplorerView.tsx`**: Native Security Audit Log Explorer (Phase 2.7).
 
-### 10 Desktop Services (`apps/edclipse-desktop/src/services/`)
+### 15 Desktop Services (`apps/edclipse-desktop/src/services/`)
 1. **`desktopAuth.ts`**: PKCE code exchange, token refresh, and session storage.
 2. **`desktopEnvironment.ts`**: Resolves target server URL (production `https://edclipse.com` vs local dev).
 3. **`desktopHttp.ts`**: Authenticated HTTPS request proxy injecting Bearer access tokens.
@@ -87,6 +93,11 @@ The Desktop Control Center frontend contains **15 views** and **10 services**:
 8. **`lectureBenchmarkData.ts`**: Test fixtures for subtitle and transcription benchmarks.
 9. **`subtitleQueue.ts`**: State management for batch subtitle transcription jobs.
 10. **`tauri.ts`**: Type-safe IPC wrappers invoking the 30 native Rust commands in `lib.rs`.
+11. **`desktopEvents.ts`**: Real-time session eviction SSE stream subscriber (Phase 2.5).
+12. **`desktopSupport.ts`**: Native Support Desk API service (Phase 2.2).
+13. **`desktopPayments.ts`**: Native Payments & Banking API service (Phase 2.4).
+14. **`desktopAccessMatrix.ts`**: Native Staff Directory & Device Governance service (Phase 2.6).
+15. **`desktopAudit.ts`**: Native Security Audit Log Explorer API service (Phase 2.7).
 
 ---
 

@@ -22,6 +22,11 @@
       "import": "./src/rbac/index.ts",
       "default": "./src/rbac/index.ts"
     },
+    "./audit": {
+      "types": "./src/audit/index.ts",
+      "import": "./src/audit/index.ts",
+      "default": "./src/audit/index.ts"
+    },
     "./curriculum": {
       "types": "./src/curriculum/index.ts",
       "import": "./src/curriculum/index.ts",
