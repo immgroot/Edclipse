@@ -100,3 +100,41 @@ This document establishes the inviolable architectural, security, and operationa
     - Non-negative wallet balance is enforced at the database level (`CHECK ("walletBalanceMinor" >= 0)`).
     - Zero automatic crypto overpayment wallet credit: underpayments fail closed without granting entitlements; overpayments require manual administrative review.
     - Region change requires wallet balance to be exactly 0.00 minor units with zero pending top-ups, creating a new `WalletEra` to prevent cross-currency arbitrage.
+
+17. **Mandatory Documentation Synchronization, Lifecycle Governance & Artifact Delivery**:
+    - **Continuous Synchronization Obligation**: Every future engineering task, phase delivery, architectural change, founder decision, and significant security fix must synchronize all relevant documentation before marking work complete. Pure code changes without documentation synchronization violate platform governance.
+    - **Required Phase Completion Artifacts**: After every completed phase or newly approved feature, the engineering pair must update and deliver:
+      1. [`brain/01_UNIFIED_MASTER_ROADMAP.md`](01_UNIFIED_MASTER_ROADMAP.md): Reconciled multi-phase roadmap reflecting all active and planned streams.
+      2. [`brain/00_DEVELOPMENT_MOTION_LOG.md`](00_DEVELOPMENT_MOTION_LOG.md): Permanent chronological ledger of branch, commit, PR, test evidence, blockers, and next action.
+      3. [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md): Single source of truth for business and commercial rules.
+      4. [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md): Audited decision register with confirmed, open, proposal, and superseded statuses.
+      5. [`brain/EDCLIPSE_PHASE_HANDOFF.md`](EDCLIPSE_PHASE_HANDOFF.md): Context-resilient handoff for seamless session transitions.
+      6. Relevant technical specifications in `brain/` (e.g. `02_FEATURE_IMPLEMENTATION_INVENTORY.md`, `03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md`, `04_MEMBERSHIP_AND_DURATIONS.md`, `05_COURSE_ACCESS_AND_ENROLLMENTS.md`, `06_PRICING_AND_PAID_ACCESS.md`, `13_TESTING_AND_RELEASE_STATUS.md`, `15_SECURITY_AND_TECHNICAL_DEBT_REGISTER.md`).
+      7. Root `README.md` and `CHANGELOG.md` where user-facing capabilities or release notes are affected.
+    - **Ten Authoritative Lifecycle Statuses**: Platform documentation must strictly classify every capability under one of ten mutually exclusive statuses without confusion:
+      `PLANNED`, `IN PROGRESS`, `IMPLEMENTED`, `LOCALLY VERIFIED`, `PR OPEN`, `MERGED`, `DEPLOYED`, `PHYSICALLY VALIDATED`, `BLOCKED`, `SUPERSEDED`.
+    - **Preservation of History**: Outdated requirements, superseded assistant proposals, or retired models must be clearly labeled as `SUPERSEDED` with cross-references to the superseding decision. Silently deleting historical specifications is strictly forbidden.
+    - **Zero Speculation on Open Decisions**: When a founder decision is pending, the topic must be explicitly recorded as `OPEN` in [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md). Engineering agents must never assume defaults, invent unapproved policies, or code speculative implementations.
+
+18. **Permanent UI/UX Design System Governance**:
+    - **Universal Design Identity**: Edclipse mandates a single, unified, premium design language shared across the Next.js web application and the Windows Desktop Control Center, while respecting platform-specific ergonomics and native interaction patterns.
+    - **Mandatory Canonical Governance**: After founder approval of the new Edclipse design system, all website, student, admin, and desktop UI development MUST follow the canonical design documentation and approved design tokens. No new screen, component, theme, or visual pattern may contradict the approved system without explicit founder approval and an updated design decision record.
+    - **Five Canonical Design Documents**: The permanent living design system is defined by five required documents:
+      1. `brain/EDCLIPSE_DESIGN_SYSTEM.md` (planned): Foundational design tokens (colors, semantic palettes, typography scale, spacing grids, elevation/shadows, radii, motion/transitions).
+      2. `brain/EDCLIPSE_THEME_SPECIFICATION.md` (planned): Strict Light Mode, Dark Mode, and System theme definitions with accessible contrast ratios (WCAG 2.1 AA/AAA) and client preference persistence.
+      3. `brain/EDCLIPSE_UI_UX_GUIDELINES.md` (planned): Reusable component standards, responsive layout breakpoints, interaction patterns, error states, and empty states.
+      4. `brain/EDCLIPSE_SCREEN_INVENTORY.md` (planned): Comprehensive audited catalog of every screen, modal, view, and drawer across website and desktop.
+      5. `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (planned): Permanent chronological ledger of all visual and interaction design decisions and approved departures.
+    - **Thematic Completeness & Persistence**: Full Light Mode, Dark Mode, and System theme support is required with consistent semantic tokens, accessible contrast, typography, spacing, component states, and cross-session theme persistence (local storage / cookies / OS preference synchronization).
+    - **Staged Redesign Lifecycle & Acceptance Gates**: The future redesign phase must execute according to a disciplined lifecycle:
+      1. Audit every existing screen and reusable component across website and desktop.
+      2. Present multiple distinct visual directions and interactive concepts for founder review and selection.
+      3. Obtain explicit founder approval of the design direction prior to code implementation.
+      4. Finalize the five canonical design documentation files.
+      5. Implement approved shared tokens and reusable components.
+      6. Redesign screens in controlled, independently tested batches.
+      7. Verify visual consistency, accessibility (WCAG AA), responsive behavior, and zero functional regression.
+      8. Update design documentation whenever an approved design change occurs.
+    - **Pre-Requisite Agent Context Invariant**: Future Antigravity and AI pair programming sessions MUST read the approved design documentation before creating, styling, or modifying any UI component or screen.
+    - **PR Conformance Requirement**: Every UI-related pull request must explicitly declare which design system rules and tokens it follows and document whether any approved design deviation exists.
+    - **Zero Silent UI Drift**: Never silently change or mutate established design tokens or components. Any proposed visual revision requires prior founder review and an immutable entry in `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (planned).

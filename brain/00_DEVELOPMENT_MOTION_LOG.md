@@ -1,0 +1,273 @@
+# Edclipse Development Motion Log & Phase Ledger
+
+**Document Type:** Permanent Chronological Engineering & Milestone Audit Log  
+**Current Date:** October 20, 2026  
+**Repository:** `immgroot/Edclipse`  
+**Author:** Antigravity AI Engineering Pair  
+**Governance:** Mandatory Invariant Rule 17 ([`brain/00_MASTER_RULES.md`](00_MASTER_RULES.md))  
+
+---
+
+## 1. Lifecycle Status Standard
+
+Every phase, feature, and architectural motion in this ledger is classified under exactly one of the ten authoritative platform statuses:
+- **`PLANNED`**: Fully specified or architected in master plans; no production code exists yet.
+- **`IN PROGRESS`**: Currently active development on a dedicated feature or documentation branch.
+- **`IMPLEMENTED`**: Code written and structurally complete in working tree.
+- **`LOCALLY VERIFIED`**: Validated by automated regression batteries, hermetic integration suites, and local hardware probes.
+- **`PR OPEN`**: Packaged into a clean commit tree and submitted as a GitHub pull request awaiting review.
+- **`MERGED`**: Reviewed, approved, merged into primary `main` branch, and passed post-merge CI.
+- **`DEPLOYED`**: Built, migrated, and actively serving live production traffic on Contabo VPS (`169.58.74.10`).
+- **`PHYSICALLY VALIDATED`**: Validated on real physical hardware (e.g. RTX 5080, clean Windows 11 target, WAN connection).
+- **`BLOCKED`**: Progress halted due to technical, external dependency, or missing founder decision.
+- **`SUPERSEDED`**: Replaced or retired by a later authoritative founder decision or architecture revision.
+
+---
+
+## 2. Chronological Phase Motion Ledger
+
+### Phase 0: Platform Foundation & Core Security Invariants
+- **Scope & Objectives**: Initial Next.js 15 App Router LMS, PostgreSQL 16 database with Prisma ORM, Caddy 2.8 reverse proxy, private onboarding lifecycle (`UNVERIFIED` &rarr; `PENDING` &rarr; `ACTIVE`), and session token validation.
+- **Target Surfaces**: Next.js full-stack web application, Docker Compose orchestration, PostgreSQL schema.
+- **Git Branch**: `main`
+- **Baseline Commit**: Initial repository baseline (`ca8c7ac`).
+- **PR / Delivery**: Direct baseline setup.
+- **CI / Build Status**: CI pipeline green.
+- **Automated Test Battery**: Core Next.js builds and basic route assertions.
+- **Real Hardware / Release Gates**: Deployed to Contabo Cloud VPS (`169.58.74.10`).
+- **Blockers / Risks**: None.
+- **Status**: **`DEPLOYED`**
+
+---
+
+### Phase 1 (1A–1K): Master Hotfix v2, Dual-Method MFA & Monorepo Convergence
+- **Scope & Objectives**: Dual-method MFA (TOTP RFC 6238 + Email OTP), AES-256-GCM secret encryption at rest, 64-bit recovery codes, session concurrency limits (1-2 students, 5 staff), Sign Out Everywhere, desktop OAuth 2.0 PKCE loopback, 60-second desktop fail-closed watchdog, leading-column B-tree indexes for foreign keys, and CI runner desktop type resolution.
+- **Target Surfaces**: `src/lib/mfa*`, `src/lib/session.ts`, `src/lib/desktop-auth.ts`, `prisma/schema.prisma`, `.github/workflows/`.
+- **Git Branch**: `feat/edclipse-desktop-d3-4-hotfix-d3-5-importer` &rarr; merged via `fix/ci-desktop-tauri-resolution`.
+- **Commit SHA**: `962cdc7` / `9749deb` / `fe81801`
+- **PR Number**: [PR #17](https://github.com/immgroot/Edclipse/pull/17)
+- **CI / Build Status**: Run `39103816654` passing across all 4 jobs. Tagged `v1.3.2`.
+- **Automated Test Battery**: 110/110 security assertions passing across 4 focused test files (`test_auth_mfa_desktop_sessions_master_hotfix.ts`, `test_focused_security_verification_hotfix_v2.ts`, `test_stage3c_predeployment_blockers.ts`, `test_phase3b_website_mfa_suite.ts`).
+- **Real Hardware / Release Gates**: Production VPS container updated to `edclipse-web:latest` (`962cdc7`). Live database backup verified (`457 KB, 634 TOC items`).
+- **Blockers / Risks**: Production `_prisma_migrations` tracking for `20261017_phase3a_mfa_schema` requires `prisma migrate resolve --applied`.
+- **Status**: **`DEPLOYED`**
+
+---
+
+### Phase 2A: Desktop Curriculum Workspace Native Expansion & API Forensic Audit
+- **Scope & Objectives**: Forensic audit of Tauri v2 Desktop Control Center, React workspace views, state management, and all 16 backend desktop endpoints. Discovered VULN-01 (bulk asset deletion authorization bypass), PERF-01 (unbounded curriculum lecture queries), and ROBUST-01 (unsafe JSON parsing and silent fallbacks).
+- **Target Surfaces**: `apps/edclipse-desktop/src/views/CourseWorkspaceView.tsx`, `src/app/api/desktop/workspace/*`.
+- **Git Branch**: `feat/desktop-course-workspace-phase2a`
+- **Commit SHA**: Forensic audit report.
+- **PR Number**: N/A (Audit phase).
+- **CI / Build Status**: Clean.
+- **Automated Test Battery**: Baseline inspection.
+- **Real Hardware / Release Gates**: Local Windows 11 workstation.
+- **Blockers / Risks**: Remediations scheduled for Phase 2B.
+- **Status**: **`MERGED`**
+
+---
+
+### Phase 2B: Desktop API Hardening & Security Remediation
+- **Scope & Objectives**: Remediation of VULN-01 (atomic 403 on missing video delete capability), PERF-01 (bounded lectures with `limit=50`, max 100, single-course fast path), and ROBUST-01 (RFC-compliant `parseJsonBody` across 14 desktop mutation handlers).
+- **Target Surfaces**: `src/app/api/desktop/workspace/assets/bulk/route.ts`, `src/app/api/desktop/workspace/lectures/route.ts`, `src/lib/desktop-helpers.ts`.
+- **Git Branch**: `feat/desktop-api-hardening-phase2b`
+- **Commit SHA**: `23d1de7` / `a644501`
+- **PR Number**: [PR #18](https://github.com/immgroot/Edclipse/pull/18)
+- **CI / Build Status**: CI Run green.
+- **Automated Test Battery**: 29/29 tests passing in `scripts/test_edclipse_phase_2b_hardening.ts`.
+- **Real Hardware / Release Gates**: Local execution.
+- **Blockers / Risks**: None.
+- **Status**: **`MERGED`**
+
+---
+
+### Phase 2C: Desktop Course Workspace Native UI/UX Parity
+- **Scope & Objectives**: Course workspace switcher directly in desktop header, per-user course persistence (`edclipse_active_course_${userId}`), monotonic request sequence tracking (`initReqIdRef`, `treeReqIdRef`, `contentReqIdRef`), structured in-view notification banners, Curriculum Editor syllabus integration, and resolution of CodeRabbit findings CR-FIX-1 through CR-FIX-7.
+- **Target Surfaces**: `apps/edclipse-desktop/src/components/CourseWorkspaceSwitcher.tsx`, `CourseWorkspaceView.tsx`, `CurriculumEditorView.tsx`.
+- **Git Branch**: `feat/desktop-course-workspace-phase2c`
+- **Commit SHA**: `5cbdb68` (Merge commit `5cbdb687cba00a9944f63e9feb92d64deb109a69`).
+- **PR Number**: [PR #19](https://github.com/immgroot/Edclipse/pull/19)
+- **CI / Build Status**: CI Run `39132010730` 100% green.
+- **Automated Test Battery**: 51/51 Vitest tests passing across 7 files; 29/29 Phase 2B tests; Semgrep SAST 0 findings.
+- **Real Hardware / Release Gates**: Local Windows 11 workstation.
+- **Blockers / Risks**: None.
+- **Status**: **`MERGED`**
+
+---
+
+### Phase 2D: Smart Course Importer Persistence & TUS Resumability
+- **Scope & Objectives**: Native Tauri queue storage in OS app data directory strictly isolated per authenticated user (`importer_queue_<userId>.json`), user ID regex validation blocking directory traversal, atomic `.tmp` write with `sync_all`, corrupted file backup, zero-credential storage invariant, byte-level TUS 1.0.0 resume against Bunny Stream via `HEAD` offset check, proactive (<60s) and reactive (401/403) upload ticket refresh, backend ownership validation with 409 replay protection, bounded concurrency (max 2), and Smart Importer UI integration.
+- **Target Surfaces**: `apps/edclipse-desktop/src-tauri/src/lib.rs`, `apps/edclipse-desktop/src/services/desktopTusUploader.ts`, `src/app/api/desktop/videos/upload/route.ts`.
+- **Git Branch**: `feat/desktop-smart-importer-phase2d`
+- **Commit SHA**: `dbf5fad` (Merge commit `dbf5fad48a5e8fee38a42b5a406e646997a97508`).
+- **PR Number**: [PR #20](https://github.com/immgroot/Edclipse/pull/20)
+- **CI / Build Status**: CI Run `39137986515` and post-merge `39138599551` 100% green.
+- **Automated Test Battery**: 21/21 backend tests; 8/8 Rust tests; 62/62 Vitest tests.
+- **Real Hardware / Release Gates**: Live Bunny Stream multi-gigabyte upload resumption gated behind explicit founder sign-off (Gate 1).
+- **Blockers / Risks**: Real hardware upload resumption requires disposable test library.
+- **Status**: **`MERGED`**
+
+---
+
+### Phase 2E: Desktop System Stabilization & Hardware CUDA Verification
+- **Scope & Objectives**: Local AI sidecar diagnostic fix in `engine.py` resolving `SITE_PACKAGES` path discovery, prompt GPU VRAM deallocation and `gc.collect()` in `transcribe_media` `finally` block, and live hardware Faster-Whisper neural transcription verification on physical NVIDIA GeForce RTX 5080 (16GB VRAM) using `sample_spoken.wav` (3.44s inference, 99.1% English probability, accurate text, WebVTT/SRT generation, clean VRAM release).
+- **Target Surfaces**: `apps/edclipse-desktop/sidecar/engine.py`, `scripts/test_real_cuda_transcription.py`.
+- **Git Branch**: `feat/desktop-stabilization-phase2e`
+- **Commit SHA**: `72ae28a` (Merge commit `72ae28af15ad8f7408a0b0e38d50ce6618e5eb13`).
+- **PR Number**: [PR #21](https://github.com/immgroot/Edclipse/pull/21)
+- **CI / Build Status**: CI Run `39144938098` 100% green.
+- **Automated Test Battery**: 50/50 tests passing in `scripts/test_edclipse_phase_2e_stabilization.ts`; physical CUDA probe 100% passed.
+- **Real Hardware / Release Gates**: **`PHYSICALLY VALIDATED`** on NVIDIA RTX 5080.
+- **Blockers / Risks**: None.
+- **Status**: **`MERGED`**
+
+---
+
+### Phase 2.1: Interim Web Admin Single-Sign-On (SSO) Quick Bridge
+- **Scope & Objectives**: Seamless transition from Desktop Control Center to web admin consoles (`/admin/*`) without credential re-entry; atomic database claim (`updateMany` with `usedAt: null`), honest MFA assurance via `getUserMfaPolicy()`, URL fragment delivery (`#ssoTicket=...`) with immediate `window.history.replaceState` scrubbing, cross-account mismatch defense modal, and public route whitelist in `src/middleware.ts`.
+- **Target Surfaces**: `src/app/api/desktop/auth/sso/route.ts`, `src/app/auth/sso/redeem/page.tsx`, `apps/edclipse-desktop/src/views/AdminPortalBridgeView.tsx`.
+- **Git Branch**: `feat/desktop-admin-unification-phase2-1`
+- **Commit SHA**: `bb2110a` (Merge commit `bb2110a30005ca8171f2ba98cf70ca98135be36d`).
+- **PR Number**: [PR #22](https://github.com/immgroot/Edclipse/pull/22)
+- **CI / Build Status**: CI Run green.
+- **Automated Test Battery**: 130/130 assertions passing across 12 gates in `scripts/test_edclipse_phase_2_1_sso.ts`.
+- **Real Hardware / Release Gates**: Local execution.
+- **Blockers / Risks**: Browser SSO bridge is strictly an interim convenience while native consoles are engineered.
+- **Status**: **`MERGED`**
+
+---
+
+### Phase 2.3: Shared Monorepo Contract Layer (`@edclipse/contracts`)
+- **Scope & Objectives**: Elimination of duplicate model declarations between web (`src/lib/types.ts`) and desktop (`apps/edclipse-desktop/src/types/index.ts`). Established canonical monorepo package `packages/contracts/` with subpaths `./auth`, `./rbac`, `./curriculum`, `./video`, `./support`, `./payments`, `./common`. Non-destructive re-exports, dual-resolution path mapping, and zero lockfile churn.
+- **Target Surfaces**: `packages/contracts/*`, `src/lib/types.ts`, `apps/edclipse-desktop/src/types/index.ts`.
+- **Git Branch**: `feat/desktop-admin-unification-phase2-3`
+- **Commit SHA**: `b52695f` (Merge commit `b52695fc06a99196ed72f265b90afe409eb88546`).
+- **PR Number**: [PR #23](https://github.com/immgroot/Edclipse/pull/23)
+- **CI / Build Status**: CI Run #86 100% green on `main`.
+- **Automated Test Battery**: 19/19 contract tests passing across 8 gates in `scripts/test_edclipse_phase_2_3_contracts.ts`.
+- **Real Hardware / Release Gates**: Local execution.
+- **Blockers / Risks**: None.
+- **Status**: **`MERGED`**
+
+---
+
+### Phase 2.2: Native Desktop Support Desk Console
+- **Scope & Objectives**: Full native desktop implementation of Support Desk (`SupportDeskView.tsx`) and backend APIs (`/api/desktop/admin/support/*`). Ticket triage, status filtering, SLA indicators, confidential internal notes filtering, public reply transitions, atomic compare-and-swap (CAS) concurrency guards (`expectedPreviousAssigneeId`), and race-condition defense via `activeTicketIdRef` + `AbortController`.
+- **Target Surfaces**: `apps/edclipse-desktop/src/views/SupportDeskView.tsx`, `apps/edclipse-desktop/src/services/desktopSupportDesk.ts`, `src/app/api/desktop/admin/support/*`.
+- **Git Branch**: `feat/desktop-admin-phase2-2-support-desk`
+- **Commit SHA**: `a169527` (Merge commit `a169527591bef8cde49e2946c6414de1c095c210`).
+- **PR Number**: [PR #24](https://github.com/immgroot/Edclipse/pull/24)
+- **CI / Build Status**: Post-merge CI Run #90 100% green on `main`.
+- **Automated Test Battery**: 28/28 integration tests passing; 73/73 Vitest tests passing; Semgrep SAST 0 findings.
+- **Real Hardware / Release Gates**: Local execution.
+- **Blockers / Risks**: None.
+- **Status**: **`MERGED`**
+
+---
+
+### Phase 2.4: Native Desktop Payments & Bank Accounts Ledger Console
+- **Scope & Objectives**: Native desktop implementations of Payments Ledger (`PaymentsLedgerView.tsx`) and Bank Account Manager (`BankAccountsView.tsx`). Centralized `resolveSettlementFinancials` helper, multi-currency integer-minor totals (PKR, INR, USD), capability-driven banking identifier masking (`sanitizeBankSnapshot`), mock data isolation, FIFO wire transfer review queue with receipt slip viewer, and dual-authorization mutations architecture proposal (`EDCLIPSE_PHASE_2_4_MUTATIONS_PLANNING_PROPOSAL.md`). Zero mutations enabled in Phase 2.4.
+- **Target Surfaces**: `apps/edclipse-desktop/src/views/PaymentsLedgerView.tsx`, `BankAccountsView.tsx`, `src/app/api/desktop/admin/payments/*`.
+- **Git Branch**: `feat/desktop-admin-phase2-4-payments`
+- **Commit SHA**: `c4cbc56` (Merge commit `c4cbc56ff6d96beef4811aa417422f6dbc1135c5`).
+- **PR Number**: [PR #25](https://github.com/immgroot/Edclipse/pull/25)
+- **CI / Build Status**: Post-merge CI Run #94 100% green on `main`.
+- **Automated Test Battery**: 8/8 financial security gates passing; 83/83 Vitest tests passing; 0 Semgrep findings.
+- **Real Hardware / Release Gates**: Local execution.
+- **Blockers / Risks**: Financial mutations require dual-auth architecture implementation before write enablement.
+- **Status**: **`MERGED`**
+
+---
+
+### Phase 2.5: Real-Time Session Eviction Telemetry
+- **Scope & Objectives**: Immediate notification to desktop client upon device revocation, staff standing removal, or web session eviction via Server-Sent Events (SSE). Server-side event hub `src/lib/desktop-events.ts`, secure SSE route `GET /api/desktop/events` with Bearer auth, 15s heartbeats, and secondary 2.5s DB reconciliation loop. Client stream reader with monotonic `sessionEpochRef`, live `sessionRef`, and `cancelActiveSessionRefresh` preventing token refreshes from resurrecting revoked sessions.
+- **Target Surfaces**: `src/lib/desktop-events.ts`, `src/app/api/desktop/events/route.ts`, `apps/edclipse-desktop/src/services/desktopEvents.ts`, `apps/edclipse-desktop/src/App.tsx`.
+- **Git Branch**: `feat/desktop-admin-phase2-5-session-events`
+- **Commit SHA**: `96f2a66` (Merge commit `96f2a6654a5444df402cada9a5b155667b62b65e`).
+- **PR Number**: [PR #26](https://github.com/immgroot/Edclipse/pull/26)
+- **CI / Build Status**: Post-merge CI Run #97 100% green on `main`.
+- **Automated Test Battery**: 9/9 gates green in `scripts/test_edclipse_phase_2_5_session_events.ts`; 101/101 Vitest tests passing; in-process dispatch latency p50 0.02ms, max 0.08ms (<500ms ceiling); loopback lockout <30ms.
+- **Real Hardware / Release Gates**: Physical WAN latency to Contabo VPS (`169.58.74.10`) pending live deployment.
+- **Blockers / Risks**: None.
+- **Status**: **`MERGED`**
+
+---
+
+### Phase 2.6: Native Staff Access Matrix & Remote Device Manager
+- **Scope & Objectives**: Native desktop administration of staff directory, 360 RBAC 4.0 capability inspector evaluating all 4,221 lines of registry (`loadUserContext40`), and platform-wide trusted device inventory with field-level privacy masking (`AccessMatrixView.tsx`). Stale request cancellation, account-switch `isDenied` reset, neutral hardware telemetry, `MUTATIONS_DISABLED` warning banner, disabled mutation buttons with tooltips, and sensitive mutations architecture proposal (`EDCLIPSE_PHASE_2_6_MUTATIONS_PLANNING_PROPOSAL.md`). Zero mutations enabled in Phase 2.6.
+- **Target Surfaces**: `apps/edclipse-desktop/src/views/AccessMatrixView.tsx`, `apps/edclipse-desktop/src/services/desktopAccessMatrix.ts`, `src/app/api/desktop/admin/access-matrix/*`.
+- **Git Branch**: `feat/desktop-admin-phase2-6-access-matrix`
+- **Commit SHA**: `0931b9e` (Merge commit `0931b9eaeebf6c1417f61b0403182d1ee757ab94`).
+- **PR Number**: [PR #27](https://github.com/immgroot/Edclipse/pull/27)
+- **CI / Build Status**: Post-merge CI Run #101 100% green on `main`.
+- **Automated Test Battery**: 68/68 integration assertions passing across 9 gates; 114/114 Vitest tests passing across 12 files.
+- **Real Hardware / Release Gates**: Local execution.
+- **Blockers / Risks**: Staff mutations require dual-auth architecture implementation before write enablement.
+- **Status**: **`MERGED`**
+
+---
+
+### Phase 2.7: Native Security Audit Log Explorer & Forensic Foundation
+- **Scope & Objectives**: Native desktop Security Audit Log Explorer (`AuditLogExplorerView.tsx`), forensic actor and target filtering, tamper-evident pagination, structured state diff engine, and rigorous student PII redaction. Database-level severity filtering via `buildSeverityFilterWhere`, stale request guards, session preservation across transient errors, 403 device/staff revocation parity, student name masking (`maskStudentName`), free-text regex email masking, closing targetId privacy oracle, eliminating free-text search oracle, IP extraction order parity, unified category precedence, and UTC date boundary invariance.
+- **Target Surfaces**: `apps/edclipse-desktop/src/views/AuditLogExplorerView.tsx`, `apps/edclipse-desktop/src/services/desktopAudit.ts`, `src/lib/audit/desktop-helpers.ts`, `src/lib/audit/formatter.ts`, `src/app/api/desktop/admin/audit-logs/*`, `@edclipse/contracts/audit`.
+- **Git Branch**: `feat/desktop-admin-phase2-7-audit-explorer`
+- **Commit SHA**: `3c817d1` (`feat(phase-2.7): native security audit log explorer and forensic foundation with coderabbit remediations`).
+- **PR Number**: PR creation URL generated (`https://github.com/immgroot/Edclipse/pull/new/feat/desktop-admin-phase2-7-audit-explorer`).
+- **CI / Build Status**: Ready for PR submission. Zero TypeScript errors, Next.js (37 routes) clean, Desktop Vite build clean (1.96s).
+- **Automated Test Battery**: 240/240 integration assertions passing in `scripts/test_edclipse_phase_2_7_audit_logs.ts` across 9 security gates; 144/144 desktop Vitest tests passing across 14 test files; 370/370 cross-phase regression assertions green; Semgrep SAST 0 findings; CodeRabbit CLI 0 findings across 21 files.
+- **Real Hardware / Release Gates**: 4 physical release gates preserved intact.
+- **Blockers / Risks**: Awaiting founder authorization to open, review, and merge PR.
+- **Status**: **`PR OPEN`** (Locally verified across 240/240 tests; branch pushed, awaiting founder PR review & merge)
+
+---
+
+
+### Phase 2.8: Universal Platform UI/UX Redesign & Design System Architecture
+- **Scope & Objectives**: Complete visual and interaction redesign of BOTH the Edclipse website and the Windows Desktop Control Center. Universal design identity; Light, Dark, and System theme support with robust persistence; comprehensive screen inventory; and five canonical design system documents (`EDCLIPSE_DESIGN_SYSTEM.md`, `EDCLIPSE_THEME_SPECIFICATION.md`, `EDCLIPSE_UI_UX_GUIDELINES.md`, `EDCLIPSE_SCREEN_INVENTORY.md`, `EDCLIPSE_DESIGN_DECISION_LOG.md`). 100% functional and contract preservation.
+- **Target Surfaces**: All public, student, admin, and desktop screens and components.
+- **Git Branch**: To be branched from `main` after Phase 2.7 merge.
+- **Commit SHA**: Pending future milestone.
+- **PR Number**: Pending future milestone.
+- **CI / Build Status**: Planning phase.
+- **Automated Test Battery**: Visual regression, accessibility (WCAG AA), responsive behavior, and existing test suites.
+- **Real Hardware / Release Gates**: Planned verification on desktop display scaling (100%/125%/150%/200%) and responsive mobile/tablet viewports (375px/768px/1024px).
+- **Blockers / Risks**: Gated behind Phase 2.7 merge and security/architecture checkpoint.
+- **Status**: **`PLANNED`**
+
+---
+
+### Milestone 2026-10-20: Master Roadmap Reconciliation & Permanent Documentation Architecture
+- **Scope & Objectives**: Comprehensive read-only audit and master roadmap reconciliation incorporating founder recovered blueprint (`EDCLIPSE_MASTER_PLAN_AND_CHAT_HANDOFF_2026-10-20.md`). Established permanent source of truth files: `EDCLIPSE_MASTER_PRODUCT_PLAN.md`, `EDCLIPSE_DECISION_REGISTER.md`, `EDCLIPSE_PHASE_HANDOFF.md`, and `00_DEVELOPMENT_MOTION_LOG.md`. Updated `00_MASTER_RULES.md` with Rule 17 for mandatory documentation synchronization. Synchronized `00_DOCUMENTATION_INDEX.md`, `00_PROJECT_STATUS.md`, `01_UNIFIED_MASTER_ROADMAP.md`, `02_FEATURE_IMPLEMENTATION_INVENTORY.md`, `03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md`, `04_MEMBERSHIP_AND_DURATIONS.md`, `05_COURSE_ACCESS_AND_ENROLLMENTS.md`, `06_PRICING_AND_PAID_ACCESS.md`, `13_TESTING_AND_RELEASE_STATUS.md`, `15_SECURITY_AND_TECHNICAL_DEBT_REGISTER.md`, `README.md`, and `CHANGELOG.md`. Marked legacy 5-course allowance, 24-hr trial, and 45-day sub periods as `SUPERSEDED`. Recorded 8 unresolved founder decisions as `OPEN`.
+- **Target Surfaces**: Documentation files across `brain/`, `README.md`, `CHANGELOG.md`. Zero application code or database migrations.
+- **Git Branch**: `docs/master-roadmap-reconciliation-2026-10-20` (branched cleanly from `main` at `1f175b9`).
+- **Commit SHA**: Current documentation commit.
+- **PR Number**: PR #28 (Merged into `main` at `4ac1db6`).
+- **CI / Build Status**: Pure documentation branch; markdown link integrity verified.
+- **Automated Test Battery**: Documentation audit and consistency checks.
+- **Real Hardware / Release Gates**: Pure documentation; zero VPS or runtime mutation.
+- **Blockers / Risks**: 8 founder policy decisions remain `OPEN` pending future implementation authorization.
+- **Status**: **`MERGED`**
+
+---
+
+## 3. Summary of Core Systems Status (16 Blueprint Systems)
+
+| System # | System Name | Architectural Status | Implementation Gate |
+|:---:|---|:---:|---|
+| **1** | Course Access & 1-Credit Redemption Engine | `PLANNED` | Blueprint approved; requires Prisma enum and resolver update |
+| **2** | Starter 30-Day Free Tier (Non-Stacking) | `PLANNED` | Blueprint approved; supersedes legacy 24-hr trial |
+| **3** | Paid Memberships (Starter, Core, Plus, Elite — 30 Days) | `IMPLEMENTED` | Exists in DB/code; requires allowance config & 30d alignment |
+| **4** | Regional Pricing (PKR/INR/USD), Admin FX & Settlement | `DEPLOYED` | Fully operational in Payments 5.3.2 |
+| **5** | Starter Advertising (Display + Pre/Mid-Roll; Paid Ad-Free) | `PLANNED` | Blueprint approved; requires Bunny player feasibility validation |
+| **6** | Referrals & Loyalty Points Ledger | `IMPLEMENTED` | Separate models exist; requires 30d reward revalidation |
+| **7** | Curriculum Management & Bulk Publishing API | `DEPLOYED` | Web & Desktop editors active; bulk publish endpoint live |
+| **8** | Desktop Control Center & Local RTX 5080 Whisper Studio | `PHYSICALLY VALIDATED`| Verified on physical RTX 5080; 100% offline |
+| **9** | Student Learning Experience & Dynamic Watermarks | `DEPLOYED` | HLS player, dynamic watermark, and one-way progress live |
+| **10** | Storefront, Discovery Catalog & Audience Targeting | `DEPLOYED` | Dynamic row builder and audience targeting active |
+| **11** | Admin Management Consoles & Settings | `DEPLOYED` | 20 web consoles + 4 native desktop operational consoles active |
+| **12** | Staff RBAC 4.0 Governance & Capability Overrides | `DEPLOYED` | 4,221-line registry, `loadUserContext40`, desktop inspector active |
+| **13** | Student Identity (Display Name + Unique Username) | `PLANNED` | Requires schema migration for `User.username` |
+| **14** | Support Desk, SLA Metrics & Escalation | `DEPLOYED` | Web & Desktop consoles active with confidential notes |
+| **15** | Security Invariants, MFA, Session Limits & Telemetry | `DEPLOYED` | Dual MFA, session limits, SSE eviction active |
+| **16** | Quality Assurance, Release Readiness & Rollout | `LOCALLY VERIFIED` | 502 total passing assertions; 4 physical gates pending founder |

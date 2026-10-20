@@ -57,7 +57,7 @@ flowchart TD
 - **Staff & Founder Accounts**: Supported up to **5 concurrent active sessions** across workstations and browsers. A 6th login evicts only the oldest active session.
 
 ### 2.2 True Sign Out Everywhere vs Sign Out Other Devices
-In [`src/app/account/security/page.tsx`](file:///e:/AI%20Ideas/Udemy%20AI%20Website/src/app/account/security/page.tsx), users can manage active sessions:
+In [`src/app/account/security/page.tsx`](../src/app/account/security/page.tsx), users can manage active sessions:
 1. **Revoke Single Session** (`POST /api/auth/sessions/[id]/revoke`): Invalidates a specific browser session.
 2. **Sign Out Other Devices** (`POST /api/auth/sessions/revoke-others`): Revokes all other web browser sessions while preserving the caller's active browser session. Does not affect desktop device bindings.
 3. **Sign Out Everywhere** (`POST /api/auth/sessions/sign-out-everywhere`):

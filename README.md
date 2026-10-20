@@ -14,9 +14,12 @@
   - Secure HTTP-only, SameSite encrypted cookies powered by JOSE JWT.
   - Single active session per learner with instantaneous displacement detection (`sessionVersion` increments).
   - Trusted device fingerprinting, session revocation, and security audit log.
-- **Dynamic Membership Tiers & Subscriptions**:
-  - Tiered membership catalog (Core, Plus, Elite) offering monthly/annual billing periods and course allowances.
-  - Authoritative entitlement resolution prevents subscription stacking and accurately tracks allowance consumption.
+- **Dynamic Membership Tiers & Credit Economics**:
+  - Four distinct tiers (Starter, Core, Plus, Elite) operating on standardized **30-day periods** ([Master Product Plan](brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md)).
+  - Inviolable fixed cost: **Exactly 1 credit per eligible course unlock** across all tiers; variable credit pricing strictly prohibited.
+  - **Starter Free Tier**: 1 credit upon email verification, 1 credit per rolling 30-day cycle, strictly non-stacking (max balance 1). Supported by display & YouTube-style video ads (pre-roll + 50% mid-roll; **`PLANNED`** feature governed by System 5 & `OPEN-DEC-08`); **ads never award credits**.
+  - **Paid Core, Plus & Elite Tiers**: 100% platform ad-free (**`PLANNED`** ad removal), admin-editable first-purchase and renewal allowances, and progressive course catalog access.
+  - Authoritative entitlement resolution prevents subscription stacking, isolates wallet funds from credit ledgers, and preserves learning progress on expiry.
 - **Server-Authoritative Regional Catalog Pricing**:
   - Accounts are irrevocably bound to their regional pricing denomination at registration:
     - **Pakistan (`PK`)**: Locked to **PKR** (Core: Rs 400.00, Plus: Rs 699.00, Elite: Rs 1,499.00).
@@ -229,10 +232,16 @@ flowchart TD
 
 ## 📚 Key Architectural Documentation
 
+- **Universal UI/UX Redesign & Governance (Phase 2.8 PLANNED)**: [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md#8-platform-uiux-redesign--universal-design-system-governance-dec-013)
+- **Design System Invariants (Rule 18)**: [`brain/00_MASTER_RULES.md`](brain/00_MASTER_RULES.md)
+- **Master Product Plan & Business Rules**: [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md)
+- **Development Motion Log & Phase Ledger**: [`brain/00_DEVELOPMENT_MOTION_LOG.md`](brain/00_DEVELOPMENT_MOTION_LOG.md)
+- **Audited Platform Decision Register**: [`brain/EDCLIPSE_DECISION_REGISTER.md`](brain/EDCLIPSE_DECISION_REGISTER.md)
+- **Portable Phase Handoff & Constraints**: [`brain/EDCLIPSE_PHASE_HANDOFF.md`](brain/EDCLIPSE_PHASE_HANDOFF.md)
 - **Master Documentation Index & Sitemap**: [`brain/00_DOCUMENTATION_INDEX.md`](brain/00_DOCUMENTATION_INDEX.md)
 - **Authoritative Master Project Status**: [`brain/00_PROJECT_STATUS.md`](brain/00_PROJECT_STATUS.md)
 - **Unified Master Development Roadmap**: [`brain/01_UNIFIED_MASTER_ROADMAP.md`](brain/01_UNIFIED_MASTER_ROADMAP.md)
-- **Feature Implementation Inventory (15 Domains)**: [`brain/02_FEATURE_IMPLEMENTATION_INVENTORY.md`](brain/02_FEATURE_IMPLEMENTATION_INVENTORY.md)
+- **Feature Implementation Inventory (16 Domains)**: [`brain/02_FEATURE_IMPLEMENTATION_INVENTORY.md`](brain/02_FEATURE_IMPLEMENTATION_INVENTORY.md)
 - **Website vs Desktop Integration Matrix**: [`brain/03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md`](brain/03_WEBSITE_DESKTOP_INTEGRATION_MATRIX.md)
 - **Master Architectural Rules & Invariants**: [`brain/00_MASTER_RULES.md`](brain/00_MASTER_RULES.md)
 - **System Architecture (Web + Desktop + AI)**: [`brain/01_ARCHITECTURE.md`](brain/01_ARCHITECTURE.md)
