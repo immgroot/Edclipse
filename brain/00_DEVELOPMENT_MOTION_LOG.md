@@ -289,6 +289,23 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
+### Milestone 2026-10-20: Phase 2.8 Existing Design Preservation & Complete UI/UX Quality Refinement Proposal
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
+- **Scope & Objectives**:
+  1. Recorded authoritative founder directive **`DEC-019`**: Official rejection of all experimental redesigns (Direction A Cinematic Aurora, Direction B Architectural Swiss, Direction C Editorial Kyoto, and Direction D Sovereign Studio).
+  2. Preserved the existing Edclipse visual identity, deep slate/indigo canvas (`#09090b` / `#121216`), purple/violet primary accents (`#8b5cf6` / `#7c3aed`), and familiar page structures.
+  3. Redirected Phase 2.8 toward quality refinement of existing platform: "the same Edclipse, executed much better" — making it significantly cleaner, more modern, polished, consistent, accessible, and professional.
+  4. Inspected environment design tools: verified active Figma integration (read-only inspection active, write operations founder-gated), UI/UX Pro Max, Playwright & Chrome DevTools MCP, axe-accessibility, and lucide-react icon foundation.
+  5. Conducted in-depth existing UI/UX audit across all 49 web routes, 21 desktop views, 24 interactive overlays, and 36 components.
+  6. Produced comprehensive refinement proposal (`brain/EDCLIPSE_EXISTING_DESIGN_REFINEMENT_PROPOSAL.md`) specifying centralized `<Button />` architecture (eliminating fragmentation across pages), standardized typography/spacing scales, 16:9 course cards with content limits, high-density admin tables, and desktop control center brand parity.
+  7. Formulated 3 refined Edclipse logo concepts ("Precision Corona", "Eclipse Monolith", "Sovereign Horizon") preserving celestial eclipse motif with Light/Dark mode previews, web favicon, and native Windows desktop application icon assets (addressing desktop sidebar placeholder disparity).
+  8. Enforced strict execution boundary under Rules 17 and 18: audit, research, visual proposal, and documentation only. Zero production code modified.
+- **Target Surfaces**: Design specifications, component blueprints, and brand asset proposals across Web and Desktop.
+- **Git Branch**: `design/phase-2-8-ui-ux-exploration` (clean working tree).
+- **Status**: **`AUDITED & PROPOSED`** (Awaiting Founder Review & Approval under Rule 18)
+
+---
+
 ## 3. Summary of Core Systems Status (16 Blueprint Systems)
 
 | System # | System Name | Architectural Status | Implementation Gate |

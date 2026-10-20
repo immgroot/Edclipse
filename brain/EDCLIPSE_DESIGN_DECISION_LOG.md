@@ -92,7 +92,7 @@
 
 ### `DEC-018`: Direction D — "The Sovereign Studio" Adaptive Synthesis Exploration
 - **Date:** October 20, 2026
-- **Status:** **`PROVISIONAL / EXPLORATION`** (Exploration prototype delivered; awaiting founder review under Rule 18)
+- **Status:** **`SUPERSEDED & REJECTED FOR PRODUCTION (FOUNDER DECISION)`** (Superseded by `DEC-019`)
 - **Decision:** Authorized the visual prototype exploration of **Direction D — The Sovereign Studio**, an adaptive synthesis combining:
   1. **From Direction A (Cinematic Aurora & Reanime UX)**: Immersive, content-first storefront browsing, cinematic featured-course billboard hero, horizontal scrolling shelves with ranked numerals (`#01`–`#05`), and zero-click hover preview popovers.
   2. **From Direction B (Architectural Swiss)**: Compact 32px high-density tables, sticky headers, monospaced metadata, and quick-action drawers for Web Admin and Desktop Workstation surfaces.
@@ -101,6 +101,23 @@
 - **Thumbnail Architecture Evaluation:** Implemented interactive support for both 3:4 portrait posters (recommended for discovery shelves) and 16:9 landscape thumbnails (recommended for catalog search and library progress).
 - **Deliverables:** Standalone interactive prototype (`prototypes/sovereign-studio/index.html`) and 18 high-resolution screenshots.
 - **Governance:** Zero production code modified; pending explicit founder review.
+
+---
+
+### `DEC-019`: Return to Existing Edclipse Visual Baseline & Complete UI/UX Quality Refinement
+- **Date:** October 20, 2026
+- **Status:** **`CONFIRMED (FOUNDER DIRECTIVE)`**
+- **Decision:** Following founder review of the four experimental design directions (Direction A Cinematic Aurora, Direction B Architectural Swiss, Direction C Editorial Kyoto, and Direction D Sovereign Studio), the founder has decided **NOT to proceed with any of these experimental redesign directions**. The platform is returning to and preserving the existing Edclipse visual identity, color palette, page structures, and navigation patterns.
+- **Strategic Mission:** "The same Edclipse, executed much better" — complete UI/UX refinement to make the existing interface significantly cleaner, more modern, polished, consistent, accessible, and professional.
+- **Non-Negotiable Invariants:**
+  1. **Preserve Existing Visual Identity:** Maintain current zinc/slate canvas (`#09090b` / `#121216`) and violet/purple accent palette (`#8b5cf6` / `#7c3aed`). Do not introduce divergent third-party themes.
+  2. **Preserve Existing Page Structures:** Maintain recognizable page layouts and navigation patterns across storefront, course catalog, student hub, and admin consoles. Do not replace storefront with streaming-style shelves.
+  3. **Preserve 100% Functionality & Security Invariants:** All backend contracts, RBAC 4.0 enforcement, 1-credit course redemptions, 30-day membership periods, regional pricing (USD/PKR/INR), wallet balances, Bunny video DRM, and the 4 physical release gates remain unmutated.
+  4. **Component System Modernization:** Centralize button styles into a shared `<Button />` primitive in `src/components/ui/` to eliminate fragmentation across pages.
+  5. **Logo & Brand Modernization:** Refine the existing celestial eclipse mark into 2–3 perfected geometric concepts with Dark/Light mode support and native Windows desktop asset parity (resolving the desktop sidebar placeholder disparity).
+  6. **Strict Execution Boundary:** Audit, research, visual proposal, and documentation only. Absolutely zero production code modification (`src/`, `apps/`, `prisma/`) until explicit founder approval.
+- **Supersedes:** Direction D production rollout exploration (`DEC-018`); prototypes remain safely archived in `prototypes/` for historical reference under Rule 18.
+- **Governing Proposal:** `brain/EDCLIPSE_EXISTING_DESIGN_REFINEMENT_PROPOSAL.md`.
 
 ---
 

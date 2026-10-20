@@ -2,8 +2,8 @@
 
 **Current Baseline Commit**: `2efafca` (`main`)  
 **Active Working Branch**: `design/phase-2-8-ui-ux-exploration`  
-**Current Milestone**: Phase 2.8 — Universal Platform UI/UX Redesign & Visual Reinvention  
-**Status**: **`IN PROGRESS`** (Visual Reinvention Prototype & 3-Direction Review Package Ready; Implementation **`NOT STARTED`**)  
+**Current Milestone**: Phase 2.8 — Universal Platform UI/UX Redesign & Visual Refinement  
+**Status**: **`AUDITED & PROPOSAL DELIVERED (DEC-019)`** (Existing Design Refinement & Brand Modernization Proposal Ready; Implementation **`NOT STARTED`**)  
 **Last Synchronized**: 2026-10-20  
 
 ---
@@ -17,31 +17,33 @@
    - Confirmed 0 vulnerabilities, zero regressions.
    - Recorded findings SEC-01 through SEC-05 as OPEN maintenance items for future phases.
    - Confirmed all **4 physical release gates** remain explicitly **OPEN**.
-3. **Founder Directive DEC-016, DEC-017 & DEC-018**:
-   - **`DEC-016`**: Rejection of the previous iterative "Obsidian & Amethyst" prototype.
-   - **`DEC-017`**: Mandate for a complete visual reinvention from first principles into 3 genuinely distinct visual paradigms.
+3. **Founder Directive DEC-019**:
+   - Following review of experimental directions (Direction A Cinematic Aurora, Direction B Architectural Swiss, Direction C Editorial Kyoto, and Direction D Sovereign Studio), the founder has decided **NOT to proceed with any of these experimental redesign directions**.
+   - The platform is **returning to and preserving the existing Edclipse visual identity, color palette (`#09090b` / `#121216` with purple/violet `#8b5cf6` / `#7c3aed`), page structures, and navigation patterns**.
+   - Strategic mission: **"The same Edclipse, executed much better"** — complete UI/UX refinement across Storefront, Student Hub, Web Admin, and Windows Desktop Control Center.
 4. **Active Deliverables on Branch `design/phase-2-8-ui-ux-exploration`**:
-   - `prototypes/sovereign-studio/index.html (Direction D Master Prototype) and prototypes/phase-2-8-design-system/index.html`: Master Visual Reinvention Studio supporting live switching across all 3 directions and Light/Dark/System themes.
-   - 24 real high-resolution screenshots capturing Storefront, Auth, Student Hub, Video Player, Web Admin, Forensic Audit Explorer, Windows Workstation, and Design Lab.
-   - Canonical design specifications and screen inventory (`brain/EDCLIPSE_SCREEN_INVENTORY.md`).
+   - Master Refinement Proposal: `brain/EDCLIPSE_EXISTING_DESIGN_REFINEMENT_PROPOSAL.md`.
+   - Complete Screen Inventory: `brain/EDCLIPSE_SCREEN_INVENTORY.md` (49 web routes, 21 desktop views, 24 overlays, 36 components).
+   - Canonical Design Specifications: `brain/EDCLIPSE_DESIGN_SYSTEM.md`, `EDCLIPSE_THEME_SPECIFICATION.md`, `EDCLIPSE_UI_UX_GUIDELINES.md`, `EDCLIPSE_DESIGN_DECISION_LOG.md`.
+   - Historical Prototypes & Screenshots: Safely archived in `prototypes/phase-2-8-design-system/` and `prototypes/sovereign-studio/` under Rule 18.
 
 ---
 
-## 2. The Three Visual Paradigms (DEC-017)
+## 2. DEC-019: Existing Design Baseline & Quality Refinement Scope
 
-1. **Direction A — "Cinematic Aurora / Luminary Void" (Content-First Immersive Media)**:
-   - Deepest void canvas (`#050508`), electric cyan-cobalt (`#00f0ff` / `#6366f1`) and emerald glows (`#10b981`), edge-to-edge cinematic hero banner, horizontal ranked discovery shelves (`#01` to `#05`), hover expansion popovers, floating glassmorphic navigation rails.
-   - Light Mode: Solar Aurora (`#f8fafc`, pure white floating cards, electric indigo-cyan strokes).
+1. **Visual Baseline Preservation**:
+   - **Canvas & Surfaces**: Deep zinc/slate (`#09090b` / `#121216`), elevated cards (`#18181b` / `#27272a`), subtle 1px borders (`#27272a` / `#3f3f46`).
+   - **Primary Accent**: Royal violet/purple (`#8b5cf6` / `#7c3aed`) with high-contrast light mode counterpart.
+   - **Page Structures**: Preserves familiar top navbar, storefront hero, course catalog grid, student sidebar, and administrative layouts.
 
-2. **Direction B — "Architectural Swiss / Neomorphic Studio" (Minimalist Precision Engineering)**:
-   - Cold industrial graphite (`#0b0d10`), razor-sharp technical grid layouts, safety orange (`#ff4b26`) & electric chartreuse (`#d4ff00`) accents, 1px technical rule-lines (`#242b35`), monospace technical chips.
-   - Split-screen asymmetric hero with live terminal code feeds, maximum data throughput for staff/admin and desktop workstations.
-   - Light Mode: Bauhaus Drafting Table (`#f4f4f0` warm stone, jet-black rule-lines `#18181b`, international orange accents).
-
-3. **Direction C — "Editorial Kyoto / Midnight Monolith" (Prestige Humanist Academy)**:
-   - Midnight obsidian-indigo (`#090a0f`), burnished gold and antique bronze accents (`#d4af37`), high-contrast transitional serif headlines (*Newsreader* / *Playfair*), expansive whitespace, cloth-bound syllabus discovery.
-   - Calm, zero-fatigue multi-hour reading environment for lecture notes and transcripts.
-   - Light Mode: Japanese Washi Parchment (`#faf8f5` canvas, deep sumi ink `#161412`, burnished gold completion seals).
+2. **Core Refinement Deliverables in Proposal (`brain/EDCLIPSE_EXISTING_DESIGN_REFINEMENT_PROPOSAL.md`)**:
+   - **Centralized Button System**: Shared `<Button />` component in `src/components/ui/` unifying variants, sizes, focus rings, loading states, and touch accessibility across web and desktop.
+   - **Typography & Spacing Scale**: Standardized heading hierarchy, body readability, and 4px/8px layout grid.
+   - **Course Cards & Content Discovery**: Crisp 16:9 thumbnails, metadata badges, content limits (4/8 items), and clean "View All" flows.
+   - **Navigation & Forms Polish**: Unified sticky navbar with backdrop blur, centered auth forms, clean MFA inputs with explicit feedback.
+   - **High-Density Admin Consoles**: 36px table row height, quick filters, clear capability overrides, and confirmation dialogs.
+   - **Desktop Control Center Parity**: Native ergonomics, RTX 5080 Whisper queue feedback, and replacing desktop sidebar placeholder with official logo.
+   - **Brand & Logo Modernization**: 3 refined concepts ("Precision Corona", "Eclipse Monolith", "Sovereign Horizon") with Dark/Light previews, favicon, and Windows desktop application icons.
 
 ---
 
@@ -60,8 +62,8 @@
 
 ## 4. Inviolable Governance Constraints (Rules 17 & 18)
 
-1. **DO NOT** rewrite production application code (`src/`, `apps/`, `prisma/`) before founder explicitly selects one of the 3 directions.
+1. **DO NOT** rewrite production application code (`src/`, `apps/`, `prisma/`) before founder explicitly reviews and approves the Phase 2.8 Existing Design Refinement Proposal (`brain/EDCLIPSE_EXISTING_DESIGN_REFINEMENT_PROPOSAL.md`).
 2. **DO NOT** deploy to Contabo VPS (`169.58.74.10`) while physical release gates remain unexecuted.
 3. **DO NOT** alter the 1-credit course pricing invariant, 30-day membership durations, or regional pricing matrices (USD/PKR/INR).
 4. **DO NOT** touch database migrations or schema during design exploration.
-5. **STOP** and present the complete 3-direction comparison package to the founder for authoritative review.
+5. **STOP** and present the comprehensive Phase 2.8 UI/UX Existing Design Refinement & Brand Modernization Proposal to the founder for authoritative review.
