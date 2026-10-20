@@ -306,6 +306,22 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
+### Milestone 2026-10-20: Phase 2.8 Visual Previews, Before-and-After Comparisons & Batch 1 Implementation Plan
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
+- **Scope & Objectives**:
+  1. Recorded authoritative founder directive **`DEC-020`** establishing confirmed design preferences: Concept 1 (*Precision Corona*) preferred logo candidate, 12px standard / 8px compact button radii, 8-course shelf limit with "View All", 36–40px admin table rows, and 4-batch implementation staging.
+  2. Built interactive standalone Refinement Preview Studio (`prototypes/phase-2-8-refinement-previews/index.html`).
+  3. Captured 9 real high-resolution screenshots across Dark and Light modes via Playwright MCP covering logo concepts, buttons, course shelf grid, forms/MFA, admin tables, and desktop control center.
+  4. Authored comprehensive visual comparison package (`brain/EDCLIPSE_VISUAL_COMPARISONS_AND_LOGO_PREVIEWS.md`).
+  5. Authored detailed Batch 1 Implementation Plan (`brain/EDCLIPSE_BATCH_1_IMPLEMENTATION_PLAN.md`) specifying `Button.tsx`, `Badge.tsx`, desktop `Sidebar.tsx` brand parity, Vitest test suites, accessibility verification, and rollback runbook.
+  6. Reconfirmed tracking of all 5 post-Phase 2.7 security findings (SEC-01 through SEC-05) and all 4 physical release gates (Bunny upload, Windows installer, multi-account isolation, RTX 5080 stress).
+  7. Enforced strict execution boundary: zero production application code modified.
+- **Target Surfaces**: Design prototypes, screenshots, component blueprints, and governance ledgers.
+- **Git Branch**: `design/phase-2-8-ui-ux-exploration`.
+- **Status**: **`VISUAL PREVIEWS & BATCH 1 PLAN READY`** (Awaiting Founder Batch 1 Sign-Off under Rule 18)
+
+---
+
 ## 3. Summary of Core Systems Status (16 Blueprint Systems)
 
 | System # | System Name | Architectural Status | Implementation Gate |

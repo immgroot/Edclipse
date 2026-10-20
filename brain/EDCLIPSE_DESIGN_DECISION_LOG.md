@@ -121,6 +121,19 @@
 
 ---
 
+### `DEC-020`: Founder Guidance & Preliminary Design Preferences for Phase 2.8 Refinement
+- **Date:** October 20, 2026
+- **Status:** **`CONFIRMED (FOUNDER GUIDANCE)`**
+- **Decision:** Following founder review of the Phase 2.8 UI/UX refinement audit, the founder confirmed the overall direction of preserving the existing Edclipse visual identity and established key preliminary design preferences:
+  1. **Logo Modernization:** Concept 1 (*Precision Corona*) is the preferred candidate. Actual visual previews delivered across web headers, favicons, taskbar, and desktop branding in Dark and Light modes. Production asset generation gated behind final approval.
+  2. **Button Corner Radii:** Confirmed **12px (`rounded-xl`)** for standard buttons and **8px (`rounded-lg`)** for compact controls. Mandatory tactile active scale (`active:scale-[0.98]`), explicit `:focus-visible` rings, and animated `Loader2` submission states.
+  3. **Homepage Shelf Limits:** Confirmed **maximum of 8 courses per section** on desktop arranged in a responsive 4×2 grid with a prominent "View All" link, eliminating endless vertical course lists.
+  4. **Admin Data Tables:** Confirmed **compact 36–40px rows** where practical, preserving scanning speed, monospace identifiers, and WCAG accessibility.
+  5. **Implementation Staging:** Confirmed the 4-batch execution strategy. Batch 1 implementation plan delivered; production code modification strictly gated behind founder sign-off under Rule 18.
+- **Governing Documents:** `brain/EDCLIPSE_VISUAL_COMPARISONS_AND_LOGO_PREVIEWS.md` and `brain/EDCLIPSE_BATCH_1_IMPLEMENTATION_PLAN.md`.
+
+---
+
 ## 2. Open Design & Architectural Decisions
 
 | Decision ID | Domain | Topic | Context & Current Status | Status |
