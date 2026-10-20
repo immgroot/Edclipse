@@ -252,8 +252,8 @@ flowchart TD
   10. Preserved all 4 physical release-readiness gates.
 - **Dependencies & Risks**: Builds upon Phase 2.3 `@edclipse/contracts`, Phase 2.4 read-only foundation, and Phase 2.5 SSE telemetry.
 
-#### 2.7. Native Security Audit Log Explorer (PR OPEN — Commit `3c817d1`)
-- **Status:** **`PR OPEN`** (Locally verified across 240/240 tests; branch pushed, awaiting founder review on `feat/desktop-admin-phase2-7-audit-explorer`).
+#### 2.7. Native Security Audit Log Explorer (MERGED -- Commit 2efafca, PR #29)
+- **Status:** **MERGED** (PR #29 merged into main at 2efafca; 240/240 security assertions passed, 144/144 Vitest passed, CI 100% green).
 - **Scope & Goals**: Build full native desktop implementations of Security Audit Log Explorer (`AuditLogExplorerView.tsx`), forensic actor filtering, tamper-evident pagination, structured state diffs, and field-level sensitive data redaction.
 - **Existing Functionality to Preserve**: Web Admin Audit Log console (`/admin/audit-logs`); canonical audit log models (`prisma.auditLog`); RBAC 4.0 capability hierarchy (`security.audit.view`); fail-closed security invariants.
 - **Deliverables & Verification**:
@@ -280,8 +280,8 @@ flowchart TD
 ---
 
 
-#### 2.8. Universal Platform UI/UX Redesign & Canonical Design System Governance (PLANNED — DEC-013)
-- **Status:** **`PLANNED`** (Approved next major priority following Phase 2.7 review/merge and security checkpoint).
+#### 2.8. Universal Platform UI/UX Redesign & Canonical Design System Governance (IN PROGRESS -- DEC-013)
+- **Status:** **IN PROGRESS** (Planning & Visual Design Exploration active on branch design/phase-2-8-ui-ux-exploration).
 - **Scope & Goals**: Complete visual and interaction redesign of BOTH the Edclipse website (storefront, learning space, account, and 20 web admin consoles) and the Windows Desktop Control Center (all 15+ native views). Establish a single, premium Edclipse design identity with Light, Dark, and System theme support.
 - **Existing Functionality to Preserve**: 100% preservation of every existing feature, RBAC capability, administrative workflow, security invariant, and backend API contract.
 - **Five Canonical Design Documents**:

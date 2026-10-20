@@ -21,7 +21,7 @@ The following files represent the permanent, living foundation of the Edclipse p
 | `EDCLIPSE_DESIGN_SYSTEM.md` | **Design System** | *(Planned — Phase 2.8)* Foundational design tokens (colors, semantic palettes, typography scale, spacing grids, elevation, shadows, radii, motion). |
 | `EDCLIPSE_THEME_SPECIFICATION.md` | **Themes** | *(Planned — Phase 2.8)* Strict Light Mode, Dark Mode, and System theme definitions with accessible contrast ratios (WCAG AA/AAA) and persistent preferences. |
 | `EDCLIPSE_UI_UX_GUIDELINES.md` | **Guidelines** | *(Planned — Phase 2.8)* Reusable component standards, responsive layout breakpoints, interaction patterns, error states, and empty states. |
-| `EDCLIPSE_SCREEN_INVENTORY.md` | **Inventory** | *(Planned — Phase 2.8)* Comprehensive audited catalog of every screen, modal, view, and drawer across website and desktop. |
+| [`EDCLIPSE_SCREEN_INVENTORY.md`](EDCLIPSE_SCREEN_INVENTORY.md) | **Inventory** | Audited catalog of all 49 web routes, 21 desktop views, 24 interactive modals/drawers, and 36 design primitives. |
 | `EDCLIPSE_DESIGN_DECISION_LOG.md` | **Design Log** | *(Planned — Phase 2.8)* Permanent chronological ledger of visual and interaction design decisions and approved departures. |
 | [`00_MASTER_RULES.md`](00_MASTER_RULES.md) | **Governance** | Inviolable architectural, operational, financial, and security invariants. Includes Rule 17 for mandatory documentation synchronization and Rule 18 for permanent UI/UX design system governance. |
 | [`00_PROJECT_STATUS.md`](00_PROJECT_STATUS.md) | **Living Status** | Authoritative status across the 10 platform lifecycle states for every platform component. |

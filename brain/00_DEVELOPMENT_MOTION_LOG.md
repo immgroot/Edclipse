@@ -212,13 +212,13 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Scope & Objectives**: Native desktop Security Audit Log Explorer (`AuditLogExplorerView.tsx`), forensic actor and target filtering, tamper-evident pagination, structured state diff engine, and rigorous student PII redaction. Database-level severity filtering via `buildSeverityFilterWhere`, stale request guards, session preservation across transient errors, 403 device/staff revocation parity, student name masking (`maskStudentName`), free-text regex email masking, closing targetId privacy oracle, eliminating free-text search oracle, IP extraction order parity, unified category precedence, and UTC date boundary invariance.
 - **Target Surfaces**: `apps/edclipse-desktop/src/views/AuditLogExplorerView.tsx`, `apps/edclipse-desktop/src/services/desktopAudit.ts`, `src/lib/audit/desktop-helpers.ts`, `src/lib/audit/formatter.ts`, `src/app/api/desktop/admin/audit-logs/*`, `@edclipse/contracts/audit`.
 - **Git Branch**: `feat/desktop-admin-phase2-7-audit-explorer`
-- **Commit SHA**: `3c817d1` (`feat(phase-2.7): native security audit log explorer and forensic foundation with coderabbit remediations`).
-- **PR Number**: PR creation URL generated (`https://github.com/immgroot/Edclipse/pull/new/feat/desktop-admin-phase2-7-audit-explorer`).
-- **CI / Build Status**: Ready for PR submission. Zero TypeScript errors, Next.js (37 routes) clean, Desktop Vite build clean (1.96s).
-- **Automated Test Battery**: 240/240 integration assertions passing in `scripts/test_edclipse_phase_2_7_audit_logs.ts` across 9 security gates; 144/144 desktop Vitest tests passing across 14 test files; 370/370 cross-phase regression assertions green; Semgrep SAST 0 findings; CodeRabbit CLI 0 findings across 21 files.
+- **Commit SHA**: 9491db1 (Merged into main at 2efafca).
+- **PR Number**: [PR #29](https://github.com/immgroot/Edclipse/pull/29) (Merged into main at 2efafca).
+- **CI / Build Status**: CI Run #39391638171 100% green on main. Zero TypeScript errors, Next.js (36 routes) clean, Desktop Vite build clean (2.07s).
+- **Automated Test Battery**: 240/240 integration assertions passing in scripts/test_edclipse_phase_2_7_audit_logs.ts across 9 security gates; 144/144 desktop Vitest tests passing across 14 test files; 502/502 combined integration assertions green; Semgrep SAST 0 findings.
 - **Real Hardware / Release Gates**: 4 physical release gates preserved intact.
-- **Blockers / Risks**: Awaiting founder authorization to open, review, and merge PR.
-- **Status**: **`PR OPEN`** (Locally verified across 240/240 tests; branch pushed, awaiting founder PR review & merge)
+- **Blockers / Risks**: None. PR reviewed, approved, and merged by founder.
+- **Status**: **MERGED**
 
 ---
 
@@ -226,14 +226,14 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 ### Phase 2.8: Universal Platform UI/UX Redesign & Design System Architecture
 - **Scope & Objectives**: Complete visual and interaction redesign of BOTH the Edclipse website and the Windows Desktop Control Center. Universal design identity; Light, Dark, and System theme support with robust persistence; comprehensive screen inventory; and five canonical design system documents (`EDCLIPSE_DESIGN_SYSTEM.md`, `EDCLIPSE_THEME_SPECIFICATION.md`, `EDCLIPSE_UI_UX_GUIDELINES.md`, `EDCLIPSE_SCREEN_INVENTORY.md`, `EDCLIPSE_DESIGN_DECISION_LOG.md`). 100% functional and contract preservation.
 - **Target Surfaces**: All public, student, admin, and desktop screens and components.
-- **Git Branch**: To be branched from `main` after Phase 2.7 merge.
-- **Commit SHA**: Pending future milestone.
-- **PR Number**: Pending future milestone.
-- **CI / Build Status**: Planning phase.
-- **Automated Test Battery**: Visual regression, accessibility (WCAG AA), responsive behavior, and existing test suites.
+- **Git Branch**: design/phase-2-8-ui-ux-exploration (branched cleanly from main at 2efafca).
+- **Commit SHA**: Exploration & planning commits.
+- **PR Number**: Pending founder design approval.
+- **CI / Build Status**: 100% clean builds on base branch.
+- **Automated Test Battery**: Visual regression, accessibility (WCAG AA), responsive behavior, and existing test suites (502/502 integration assertions, 144/144 Vitest).
 - **Real Hardware / Release Gates**: Planned verification on desktop display scaling (100%/125%/150%/200%) and responsive mobile/tablet viewports (375px/768px/1024px).
-- **Blockers / Risks**: Gated behind Phase 2.7 merge and security/architecture checkpoint.
-- **Status**: **`PLANNED`**
+- **Blockers / Risks**: Zero blockers for design exploration. Production deployment gated behind physical release gates.
+- **Status**: **IN PROGRESS** (Planning & Visual Exploration Phase)
 
 ---
 
