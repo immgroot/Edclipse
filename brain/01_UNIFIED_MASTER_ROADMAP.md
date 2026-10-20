@@ -280,32 +280,25 @@ flowchart TD
 ---
 
 
-#### 2.8. Universal Platform UI/UX Redesign & Canonical Design System Governance (IN PROGRESS -- DEC-013)
-- **Status:** **IN PROGRESS** (Planning & Visual Design Exploration active on branch design/phase-2-8-ui-ux-exploration).
-- **Scope & Goals**: Complete visual and interaction redesign of BOTH the Edclipse website (storefront, learning space, account, and 20 web admin consoles) and the Windows Desktop Control Center (all 15+ native views). Establish a single, premium Edclipse design identity with Light, Dark, and System theme support.
-- **Existing Functionality to Preserve**: 100% preservation of every existing feature, RBAC capability, administrative workflow, security invariant, and backend API contract.
-- **Five Canonical Design Documents**:
-  1. `brain/EDCLIPSE_DESIGN_SYSTEM.md` (planned): Foundational design tokens (colors, semantic palettes, typography scale, spacing grids, elevation/shadows, radii, motion).
-  2. `brain/EDCLIPSE_THEME_SPECIFICATION.md` (planned): Light, Dark, and System theme definitions with accessible contrast ratios (WCAG 2.1 AA/AAA) and client preference persistence.
-  3. `brain/EDCLIPSE_UI_UX_GUIDELINES.md` (planned): Reusable component standards, layout grids, responsive breakpoints, error states, and empty states.
-  4. `brain/EDCLIPSE_SCREEN_INVENTORY.md` (planned): Comprehensive audited catalog of every screen, modal, view, and drawer across website and desktop.
-  5. `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (planned): Permanent chronological ledger of visual and interaction design decisions and approved departures.
-- **Execution Sequence & Acceptance Gates**:
-  1. *Screen & Component Audit*: Build `EDCLIPSE_SCREEN_INVENTORY.md` capturing all existing screens, modals, drawers, and reusable elements.
-  2. *Concept Exploration*: Present multiple distinct visual directions and interaction models for explicit founder selection.
-  3. *Founder Approval Gate*: Obtain formal founder approval of the selected visual concept before coding.
-  4. *Documentation Finalization*: Finalize the five canonical design system documents.
-  5. *Token & Component Implementation*: Implement approved design tokens and shared UI components.
-  6. *Batch Redesign*: Redesign screens in controlled, independently tested batches:
-     - Batch 1: Shared shell, typography, themes, navigation, and common components.
-     - Batch 2: Public storefront, discovery catalog, marketing, and legal pages.
-     - Batch 3: Student learning space (player, library, notes, bookmarks, reviews).
-     - Batch 4: Student account, settings, sessions, and MFA.
-     - Batch 5: Desktop Control Center core views (Workspace, Importer, Subtitles, Settings).
-     - Batch 6: Desktop and Web Admin Consoles (Support Desk, Payments, Access Matrix, Audit Explorer).
-  7. *Verification*: Visual polish, WCAG 2.1 AA accessibility audit, responsive checks, and zero functional regression.
-- **Dependencies & Risks**: Requires Phase 2.7 merged into `main` and a short security/architecture checkpoint. Redesign is strictly `PLANNED` in current milestone.
-
+#### 2.8. Universal Platform UI/UX Redesign & Canonical Design System Governance (IN PROGRESS -- DEC-013, DEC-014, DEC-015)
+- **Status:** **IN PROGRESS** (Planning & Visual Design Exploration active on branch `design/phase-2-8-ui-ux-exploration`; Implementation: **NOT STARTED**).
+- **Founder Directives & Guidance**:
+  - `brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`: Direction 1 (Obsidian & Amethyst) preferred exploration foundation, enriched with Direction 2 operational density (admin/workstation) and Direction 3 reading comfort (lessons/notes) (`DEC-014`).
+  - Mandatory motion, microinteractions, and tactile interaction polish (`DEC-015`, `brain/EDCLIPSE_MOTION_SPECIFICATION.md`).
+  - Trimodal theme support (Light, Dark, System) with zero-FOUC startup and live Windows OS synchronization.
+  - Security carry-forward (SEC-01 through SEC-05) and 4 physical release gates remain OPEN.
+- **Canonical Design Documentation Suite (Drafts Awaiting Founder Approval)**:
+  1. [`brain/EDCLIPSE_DESIGN_SYSTEM.md`](EDCLIPSE_DESIGN_SYSTEM.md) (draft): Foundational design tokens, color scales, typography scales, spacing grids, elevation/shadows, radii, and component state matrix.
+  2. [`brain/EDCLIPSE_THEME_SPECIFICATION.md`](EDCLIPSE_THEME_SPECIFICATION.md) (draft): Trimodal theme definitions, contrast verification (WCAG AA/AAA), zero-FOUC pipeline, and Tauri OS integration.
+  3. [`brain/EDCLIPSE_UI_UX_GUIDELINES.md`](EDCLIPSE_UI_UX_GUIDELINES.md) (draft): Reusable component standards, responsive breakpoints (375px/768px/1024px/1440px), empty/loading/error states.
+  4. [`brain/EDCLIPSE_MOTION_SPECIFICATION.md`](EDCLIPSE_MOTION_SPECIFICATION.md) (draft): Restrained motion tokens (80–300ms), easing curves, state diagrams, and reduced-motion compliance.
+  5. [`brain/EDCLIPSE_SCREEN_INVENTORY.md`](EDCLIPSE_SCREEN_INVENTORY.md) (audited): Exhaustive catalog of 49 web routes, 21 desktop views, 24 overlays, and 36 primitives.
+  6. [`brain/EDCLIPSE_DESIGN_DECISION_LOG.md`](EDCLIPSE_DESIGN_DECISION_LOG.md) (draft): Chronological ledger of design decisions (DEC-013, DEC-014, DEC-015).
+- **Key Invariants**:
+  1. 100% preservation of backend contracts, RBAC permissions, and existing workflows.
+  2. Zero production application code changes until founder reviews real mockups/prototypes and approves implementation.
+  3. Staged batch execution with independent testing.
+- **Dependencies & Risks**: Builds upon Phase 2.7 merge (`2efafca`) and security checkpoint.
 ---
 
 ### Phase 3: Media Scaling, Subtitle Studio & Authoring Hardening

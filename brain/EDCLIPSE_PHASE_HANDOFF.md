@@ -3,8 +3,8 @@
 **Document Type:** Portable Context-Resilient Agent Handoff Document  
 **Date:** October 20, 2026  
 **Repository:** `immgroot/Edclipse`  
-**Current Branch:** `feat/desktop-admin-phase2-7-audit-explorer` (rebased/merged with `main` at `4ac1db6`)  
-**Active Feature Branch (Pristine):** `feat/desktop-admin-phase2-7-audit-explorer` (commit `3c817d1`)  
+**Current Branch:** `design/phase-2-8-ui-ux-exploration` (rebased/merged with `main` at `2efafca`)  
+**Active Feature Branch (Pristine):** `design/phase-2-8-ui-ux-exploration` (commit `3c817d1`)  
 **Production Commit SHA:** `962cdc7` / `9749deb`  
 **Production Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04, Docker Compose)  
 
@@ -33,8 +33,8 @@
 
 ### 2.1 Feature Milestone: Phase 2.7 (Native Security Audit Log Explorer)
 - **Status**: **`LOCALLY VERIFIED`** / **`PR OPEN`** (Awaiting founder PR review & controlled merge approval).
-- **Branch**: `feat/desktop-admin-phase2-7-audit-explorer` (Commit `3c817d1`).
-- **PR URL**: `https://github.com/immgroot/Edclipse/pull/new/feat/desktop-admin-phase2-7-audit-explorer`
+- **Branch**: `design/phase-2-8-ui-ux-exploration` (Commit `3c817d1`).
+- **PR URL**: `https://github.com/immgroot/Edclipse/pull/new/design/phase-2-8-ui-ux-exploration`
 - **Verification Evidence**:
   - `scripts/test_edclipse_phase_2_7_audit_logs.ts`: **240/240 assertions passing (100%)** across 9 security gates.
   - Desktop Vitest Suite: **144/144 unit tests passing (100%)** across 14 test files.
@@ -52,7 +52,7 @@
   - UTC date boundary invariance (`setUTCHours(23, 59, 59, 999)`).
 
 ### 2.2 Documentation Milestone: Master Roadmap Reconciliation
-- **Status**: **`MERGED`** (PR #28 merged to `main` at `4ac1db6`).
+- **Status**: **`MERGED`** (PR #28 merged to `main` at `2efafca`).
 - **Branch**: `docs/master-roadmap-reconciliation-2026-10-20` (Branched cleanly from `main` at `1f175b9`).
 - **Scope**: Documentation-only synchronization. Zero application code or database migrations.
 - **Deliverables**:
@@ -87,7 +87,7 @@ The following four real-world release gates remain **unexecuted** and require ex
 ## 4. What NOT To Do (Inviolable Negative Constraints)
 
 1. **DO NOT** rewrite application code or run database migrations during documentation tasks.
-2. **DO NOT** merge or rebase the Phase 2.7 feature branch (`feat/desktop-admin-phase2-7-audit-explorer`, commit `3c817d1`) without explicit founder approval.
+2. **DO NOT** merge or rebase the Phase 2.7 feature branch (`design/phase-2-8-ui-ux-exploration`, commit `3c817d1`) without explicit founder approval.
 3. **DO NOT** deploy to Contabo VPS (`169.58.74.10`) or modify production containers without explicit founder sign-off.
 4. **DO NOT** re-introduce variable course credit pricing (e.g. 2, 3, or 5 credits). Exactly 1 credit per course is confirmed.
 5. **DO NOT** create rewarded ad mechanics that award credits for watching ads.
@@ -105,7 +105,7 @@ The following four real-world release gates remain **unexecuted** and require ex
    - Push to `origin/docs/master-roadmap-reconciliation-2026-10-20`.
    - Open documentation PR targeting `main` and stop for founder review.
 2. **Phase 2.7 Review & Merge (Separate Action)**:
-   - Founder reviews Phase 2.7 PR (`feat/desktop-admin-phase2-7-audit-explorer`).
+   - Founder reviews Phase 2.7 PR (`design/phase-2-8-ui-ux-exploration`).
    - Controlled merge into `main` and post-merge CI verification.
 3. **Security & Architecture Checkpoint**:
    - Short review of architecture, security invariants, and dependency status prior to UI overhaul.

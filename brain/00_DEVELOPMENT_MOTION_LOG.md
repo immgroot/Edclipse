@@ -251,6 +251,28 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
+### Milestone 2026-10-20: Phase 2.8 Design Exploration, Founder Directive & Motion System
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
+- **Scope & Objectives**: 
+  1. Recorded permanent founder design directive (rain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md).
+  2. Selected Direction 1 (**Obsidian & Amethyst**) as preferred exploration foundation, enriched with Direction 2 operational density (admin/workstation) and Direction 3 reading comfort (lessons/notes) (DEC-014).
+  3. Established mandatory motion, microinteractions, and tactile interaction polish scope (DEC-015, rain/EDCLIPSE_MOTION_SPECIFICATION.md).
+  4. Specified trimodal themes (Light, Dark, System) with zero-FOUC startup script and live Windows OS synchronization.
+  5. Reconciled Post-Phase 2.7 Security Checkpoint findings (SEC-01 through SEC-05) and confirmed all 4 physical release gates remain explicitly OPEN.
+  6. Prepared drafts of the canonical design documents under Rule 18 (EDCLIPSE_DESIGN_SYSTEM.md, EDCLIPSE_THEME_SPECIFICATION.md, EDCLIPSE_UI_UX_GUIDELINES.md, EDCLIPSE_MOTION_SPECIFICATION.md, EDCLIPSE_DESIGN_DECISION_LOG.md).
+  7. Built interactive standalone HTML/CSS/JS prototype suite and captured real high-resolution screenshots for both Light and Dark themes across all 6 core surfaces.
+- **Target Surfaces**: All 49 web routes, 21 desktop views, 24 interactive overlays, and 36 design primitives.
+- **Git Branch**: design/phase-2-8-ui-ux-exploration (branched cleanly from main at 2efafca).
+- **Commit SHA**: Exploration & documentation commits.
+- **PR Number**: Exploration PR prepared on branch.
+- **CI / Build Status**: Pure documentation, prototypes, and design specifications. Zero production application code modified. Base branch 100% clean builds.
+- **Automated Test Battery**: 502/502 combined integration assertions green on baseline; 144/144 desktop Vitest unit tests green; Semgrep SAST clean.
+- **Real Hardware / Release Gates**: The 4 physical release gates (Bunny TUS resumption, clean Windows installer, multi-account isolation, RTX 5080 Whisper stress) remain explicitly OPEN.
+- **Blockers / Risks**: Zero blockers for design exploration. Mass UI implementation strictly gated behind explicit founder mockup review and approval under Rule 18.
+- **Status**: **IN PROGRESS** (Visual Design Exploration & Review Package Ready; Implementation **NOT STARTED**)
+
+---
+
 ## 3. Summary of Core Systems Status (16 Blueprint Systems)
 
 | System # | System Name | Architectural Status | Implementation Gate |
