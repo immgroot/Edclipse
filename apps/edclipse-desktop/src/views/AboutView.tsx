@@ -1,5 +1,6 @@
 import React from "react";
-import { Sparkles, Code2, CheckCircle2 } from "lucide-react";
+import { Code2, CheckCircle2 } from "lucide-react";
+import { DesktopSymbol } from "../components/brand/DesktopLogo";
 import { HardwareInfo } from "../types";
 import { Card, CardHeader } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
@@ -37,8 +38,8 @@ export const AboutView: React.FC<AboutViewProps> = ({ hardware }) => {
       {/* Main Info Card */}
       <Card className="space-y-4">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand to-indigo-700 flex items-center justify-center shadow-md shadow-brand/20 shrink-0">
-            <Sparkles className="w-6 h-6 text-amber-300" />
+          <div className="w-12 h-12 rounded-2xl bg-surface-elevated border border-border-base flex items-center justify-center shadow-md shadow-brand/10 shrink-0">
+            <DesktopSymbol size={32} />
           </div>
           <div>
             <h2 className="text-base font-bold text-content-primary">Edclipse Desktop Control Center</h2>

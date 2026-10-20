@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
 **Current Baseline Commit**: `2efafca` (`main`)  
-**Active Working Branch**: `design/phase-2-8-ui-ux-exploration`  
-**Current Milestone**: Phase 2.8 — Universal Platform UI/UX Redesign & Visual Refinement  
-**Status**: **`SOVEREIGN AMETHYST REFINEMENT DELIVERED (DEC-022)`** (Visual Refinement Package Delivered; Production Code Implementation **`GATED BEHIND FOUNDER APPROVAL UNDER RULE 18`**)  
+**Active Working Branch**: `feat/brand-horizon-e-implementation`  
+**Current Milestone**: Phase 2.8 — Universal Platform UI/UX Redesign & Official Horizon E Branding  
+**Status**: **`HORIZON E BRANDING IMPLEMENTED & LOCALLY VERIFIED (DEC-023)`** (Full Vector & Raster Asset Family Delivered; Desktop Sidebar Parity Complete; Zero Security Regressions; Gated Behind Founder Approval under Rule 18)  
 **Last Synchronized**: 2026-10-20  
 
 ---
@@ -17,22 +17,21 @@
    - Confirmed 0 vulnerabilities, zero regressions.
    - Recorded findings SEC-01 through SEC-05 as OPEN maintenance items for future phases.
    - Confirmed all **4 physical release gates** remain explicitly **OPEN**.
-3. **Founder Directive DEC-021 & DEC-022**:
-   - The founder reviewed the three co-designed directions (Clean Architectural Slate, Sovereign Amethyst, Electric Eclipse) and selected **Direction B — Sovereign Amethyst** as the preferred foundation.
-   - Engineering executed a focused visual refinement pass prior to design lock:
-     * **High-Visibility Logo Redesign:** Solved light mode visibility via solid espresso-slate circular chassis (`#1c1917`), white internal module capsules, and 5.2px royal amethyst corona arc (`#6b21a8`), yielding a 14.2:1 contrast ratio against cashmere alabaster (`#f9f8f6`).
-     * **Refined Purple Theme:** Deep imperial amethyst (`#6b21a8`) achieving 8.5:1 AAA contrast in light mode without neon glare.
-     * **Three 12px Button Treatments:** Clean Solid, Refined Border, and Dimensional Specular Highlight across all 6 interactive states with tactile micro-press physics (`active:scale-[0.98]`).
-     * **Refined Course Cards:** Warm cashmere alabaster canvas (`#f9f8f6`), pure white cards (`#ffffff`), 1px stone-200 borders (`#e7e5e4`), and 16:9 widescreen thumbnails.
-     * **Figma Canvas Tracking:** Dedicated isolated design file created at `https://www.figma.com/design/q9xQdyJWMYwQF3F6tdh9a2` (`q9xQdyJWMYwQF3F6tdh9a2`).
-     * **Universal Platform Previews:** Interactive master studio delivered at `prototypes/phase-2-8-sovereign-amethyst-master/index.html` with 14 high-resolution Playwright screenshots across web, auth, video, admin, and Windows desktop.
-4. **Active Deliverables on Branch `design/phase-2-8-ui-ux-exploration`**:
+3. **Founder Directive DEC-023 (Official Brand Identity Approved)**:
+   - The founder officially selected **Concept 2 — Horizon E (Refined)** based on the ChatGPT reference image (`media_1792501217685_0d8510cc.jpg`).
+   - Sovereign Amethyst design tokens and 12px button physics remain unchanged.
+   - Implemented master vector SVGs (10 files) in `public/brand/` and `apps/edclipse-desktop/public/brand/`.
+   - Generated multi-resolution `favicon.ico` and desktop `icon.ico` (16, 32, 48, 128, 256), Apple touch icon, PWA icons, maskable icon, and Open Graph card.
+   - Updated Next.js metadata icons and PWA manifest.
+   - Replaced Windows desktop sidebar and About view amber placeholder with official `DesktopSymbol`.
+   - Upgraded `ThemeProvider` to three-theme compatibility (`dark`, `light`, `system`).
+   - Verified 144/144 desktop Vitest assertions pass, 46/46 security assertions pass, 0 TypeScript errors.
+4. **Active Deliverables on Branch `feat/brand-horizon-e-implementation`**:
+   - Brand Specification: `brain/EDCLIPSE_HORIZON_E_BRAND_SPECIFICATION.md`.
    - Master Specification: `brain/EDCLIPSE_SOVEREIGN_AMETHYST_MASTER_SPECIFICATION.md`.
-   - Master Refinement Proposal: `brain/EDCLIPSE_EXISTING_DESIGN_REFINEMENT_PROPOSAL.md`.
-   - Complete Screen Inventory: `brain/EDCLIPSE_SCREEN_INVENTORY.md`.
-   - Decision Log: `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (DEC-001 through DEC-022).
-   - Interactive Master Studio: `prototypes/phase-2-8-sovereign-amethyst-master/index.html`.
-   - 14 High-Resolution Screenshots in `prototypes/.../screenshots/` and `brain/screenshots/`.
+   - Decision Log: `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (DEC-001 through DEC-023).
+   - Brand Verification Studio: `prototypes/brand-horizon-e/index.html`.
+   - High-Resolution Verification Screenshots in `prototypes/brand-horizon-e/screenshots/` and `brain/screenshots/`.
    - Zero production application code modified (`src/`, `apps/`, `prisma/` untouched).
 
 ---

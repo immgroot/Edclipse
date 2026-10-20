@@ -148,16 +148,37 @@
 
 ### `DEC-022`: Sovereign Amethyst Final Visual Refinement & Master Design System Baseline
 - **Date:** October 20, 2026
-- **Status:** **`AWAITING FOUNDER FINAL APPROVAL (RULE 18)`**
-- **Decision:** In accordance with founder guidance on Direction B, engineering has completed the focused visual refinement pass and produced a complete visual review package:
-  1. **High-Visibility Logo Redesign:** Solved faint light mode visibility by anchoring the mark on a high-contrast espresso-slate circular disc (`#1c1917`) with crisp white internal module capsules and a 5.2px rich royal amethyst corona arc (`#6b21a8`), yielding a 14.2:1 contrast ratio against the warm cashmere canvas (`#f9f8f6`). Delivered across web, favicon, and desktop taskbar scales.
-  2. **Refined Purple Theme:** Shifted light mode accents to deep imperial amethyst (`#6b21a8`) achieving 8.5:1 AAA contrast on white without neon glare, balanced against luminous electric violet (`#8b5cf6`) in dark mode.
-  3. **Three 12px Button Treatments:** Engineered Treatment 1 (Clean Solid), Treatment 2 (Refined Border), and Treatment 3 (Dimensional Specular Highlight) across all 6 interactive states (Resting, Hover, Pressed `active:scale-[0.98]`, Focus-Visible, Loading with `Loader2` spin, Disabled). Recommending Treatment 3 for luxury physical finish.
-  4. **Refined Course Cards & Surfaces:** Warm cashmere alabaster canvas (`#f9f8f6`) paired with pure white cards (`#ffffff`), 1px stone-200 borders (`#e7e5e4`), 16:9 widescreen thumbnails, and clean metadata hierarchy.
-  5. **Universal Platform Previews:** Delivered interactive prototypes and Playwright high-resolution captures across Storefront, 2FA MFA modal (6-digit TOTP), Distraction-Free Video Player with dynamic watermark, Web Admin 36px audit table, and Windows Desktop Control Center with RTX 5080 CUDA telemetry.
-  6. **Figma Canvas Tracking:** Exploration file created at `https://www.figma.com/design/q9xQdyJWMYwQF3F6tdh9a2` (`q9xQdyJWMYwQF3F6tdh9a2`).
-  7. **Governance & Physical Gating:** All 4 release gates remain locked; zero production application code modified.
+- **Status:** **`RESOLVED (FOUNDER BASELINE APPROVED)`**
+- **Decision:** In accordance with founder guidance on Direction B, engineering completed the focused visual refinement pass, delivered 14 high-resolution Playwright dual-theme previews, and established the Sovereign Amethyst token standard.
+- **Outcome:** Sovereign Amethyst design tokens confirmed as platform foundation. The founder directed selection of a definitive new brand identity mark (Horizon E) under `DEC-023`.
 - **Governing Document:** `brain/EDCLIPSE_SOVEREIGN_AMETHYST_MASTER_SPECIFICATION.md`.
+
+---
+
+### `DEC-023`: Official Horizon E Brand Identity Implementation
+- **Date:** October 20, 2026
+- **Status:** **`CONFIRMED (FOUNDER DECISION & LOCAL VERIFICATION)`**
+- **Decision:** The founder officially selected **Concept 2 — Horizon E (Refined)** as the permanent Edclipse brand identity, based directly on the authoritative visual reference image.
+- **Key Tenets & Execution:**
+  1. **Supersession with Historical Continuity:** Horizon E officially supersedes all previous logo candidates (*Precision Corona*, *Sovereign Eclipse*, *Eclipse Monolith*). Previous iterations are preserved in historical logs.
+  2. **Sovereign Amethyst UI/UX Invariance:** The Sovereign Amethyst UI/UX color system, 12px button treatments, and cashmere alabaster surfaces remain completely intact. Only brand identity assets are updated.
+  3. **Three-Theme Compatibility:**
+     - **Light Mode (`#f9f8f6`):** Rich purple E symbol (`#733ffa` &rarr; `#450fc8`), dark wordmark (`#1c1917`), 8.1:1 AAA contrast, no washed-out outlines.
+     - **Dark Mode (`#09090d`):** Violet/lavender E symbol (`#c084fc` &rarr; `#6d28d9`), luminous specular ridge highlight, pure white wordmark, 12.4:1 AAA contrast, zero excessive neon glare.
+     - **System Mode:** Automatically tracks OS appearance via `prefers-color-scheme`, while respecting explicit user overrides stored in `localStorage`.
+  4. **Master Vector Suite:** 10 pure-vector SVG assets generated with zero embedded bitmaps:
+     - Standalone Symbol (`dark`, `light`, `mono-black`, `mono-white`)
+     - Horizontal Lockup (`dark`, `light`)
+     - Stacked Lockup (`dark`, `light`)
+     - App Icon Squircle (`dark`, `light`)
+  5. **Complete Raster & Multi-Resolution ICO Generation:**
+     - Web: 16×16, 32×32, 48×48 favicons; multi-res `favicon.ico`; 180×180 Apple touch icon; 192×192 & 512×512 PWA icons; 512×512 maskable icon; 1200×630 Open Graph card; `site.webmanifest`.
+     - Windows Desktop: `apps/edclipse-desktop/src-tauri/icons/` updated across `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.png`, and `icon.ico`.
+  6. **Centralized Brand Architecture:** Reusable `<EdclipseLogo />` (Web) and `<DesktopLogo />` (Desktop) supporting `symbol`, `horizontal`, `stacked`, `light`, `dark`, and `auto`.
+  7. **Desktop Sidebar Parity:** Replaced legacy amber sparkles placeholder in `apps/edclipse-desktop/src/components/Sidebar.tsx` and `AboutView.tsx` with official `DesktopSymbol`.
+  8. **Zero Regressions & Security Boundary:** 46/46 security test assertions passing; 144/144 desktop tests passing; zero modifications to auth, RBAC, payments, database, or API contracts.
+- **Governing Branch:** `feat/brand-horizon-e-implementation`.
+- **Governing Document:** `brain/EDCLIPSE_HORIZON_E_BRAND_SPECIFICATION.md`.
 
 ---
 

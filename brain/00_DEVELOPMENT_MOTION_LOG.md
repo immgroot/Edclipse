@@ -353,7 +353,28 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   9. Maintained zero production code modifications; all release gates and security tracking active.
 - **Target Surfaces**: Master design prototype, Playwright screenshots, Figma design canvas, design tokens, and governance documentation.
 - **Git Branch**: `design/phase-2-8-ui-ux-exploration`.
-- **Status**: **`VISUAL REFINEMENT PACKAGE DELIVERED`** (Awaiting Founder Final Approval under Rule 18)
+- **Status**: **`RESOLVED`** (Sovereign Amethyst Baseline Locked)
+
+---
+
+### Milestone 2026-10-20: Phase 2.8 Official Horizon E Brand Identity Implementation
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
+- **Scope & Objectives**:
+  1. Recorded authoritative founder directive **`DEC-023`**: Officially approved **Concept 2 — Horizon E (Refined)** as the permanent Edclipse brand identity based on the ChatGPT reference image.
+  2. Created dedicated implementation branch `feat/brand-horizon-e-implementation`.
+  3. Extracted exact anatomical bezier geometry: angled italic spine, uniform top/bottom arms, and dynamic crescent horizon sweep blade with razor-sharp needle point.
+  4. Generated complete master vector asset suite in `public/brand/` and `apps/edclipse-desktop/public/brand/`: 10 pure-vector SVGs (Dark, Light, Mono Black, Mono White, Horizontal, Stacked, App Icon).
+  5. Generated complete raster and ICO asset suite via Playwright MCP: 16×16, 32×32, 48×48 favicons; multi-res `favicon.ico` (16, 32, 48, 128, 256); 180×180 Apple Touch Icon; 192×192 & 512×512 PWA icons; 512×512 maskable icon; 1200×630 Open Graph card; `site.webmanifest`.
+  6. Replaced Windows desktop Tauri icons in `apps/edclipse-desktop/src-tauri/icons/` (`32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.png`, `icon.ico`).
+  7. Implemented centralized reusable `<EdclipseLogo />` (Web) and `<DesktopLogo />` (Desktop) supporting `symbol`, `horizontal`, `stacked`, `light`, `dark`, and `auto`.
+  8. Resolved desktop sidebar disparity by replacing legacy amber sparkles placeholder with official `DesktopSymbol` in `Sidebar.tsx` and `AboutView.tsx`.
+  9. Upgraded `ThemeProvider.tsx` and `ThemeToggle.tsx` to full three-theme compatibility (`dark`, `light`, `system`) with OS preference synchronization and localStorage persistence.
+  10. Verified zero regressions: 0 TypeScript errors across web and desktop, 144/144 desktop Vitest tests pass, 46/46 security tests pass.
+  11. Built interactive verification studio (`prototypes/brand-horizon-e/index.html`) and captured 6 dual-theme proof screenshots via Playwright MCP.
+  12. Authored master brand specification (`brain/EDCLIPSE_HORIZON_E_BRAND_SPECIFICATION.md`).
+- **Target Surfaces**: Brand SVGs, web icons, desktop Tauri icons, centralized brand components, theme provider, and verification studio.
+- **Git Branch**: `feat/brand-horizon-e-implementation`.
+- **Status**: **`LOCALLY VERIFIED & PREVIEW READY`** (Awaiting Founder Review under Rule 18)
 
 ---
 

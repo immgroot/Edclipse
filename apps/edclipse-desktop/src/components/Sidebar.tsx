@@ -8,7 +8,6 @@ import {
   Settings,
   Info,
   Compass,
-  Sparkles,
   ShieldCheck,
   Video,
   BookOpen,
@@ -32,6 +31,7 @@ import {
   DesktopAuthState,
 } from "../types";
 import { Badge } from "./ui/Badge";
+import { DesktopSymbol } from "./brand/DesktopLogo";
 
 interface SidebarProps {
   activeView: ActiveView;
@@ -217,8 +217,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="flex items-center gap-2.5 min-w-0 cursor-pointer"
             onClick={() => onSelectView("overview")}
           >
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-brand to-indigo-700 flex items-center justify-center shadow-md shadow-brand/20 shrink-0">
-              <Sparkles className="w-4 h-4 text-amber-300" />
+            <div className="w-8 h-8 rounded-xl bg-surface-elevated border border-border-base flex items-center justify-center shadow-md shadow-brand/10 shrink-0">
+              <DesktopSymbol size={22} />
             </div>
             {!isCollapsed && (
               <div className="min-w-0">
