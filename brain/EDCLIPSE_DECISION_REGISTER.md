@@ -144,7 +144,7 @@ Every architectural, product, commercial, and security decision governing the Ed
 - **Date**: 2026-10-20
 - **Owner**: Founder
 - **Status**: **`CONFIRMED`**
-- **Implementation State**: **`PLANNED`** (Phase 2.8)
+- **Implementation State**: **IMPLEMENTED & READY FOR PR (DEC-023)** (Active branch `feat/brand-horizon-e-implementation`, PR #30 opened targeting `main`)
 - **Decision**: A complete visual and interaction redesign of BOTH the Edclipse website (storefront, learning space, account, and 20 web admin consoles) and the Windows Desktop Control Center (all 15+ native views) is approved as the next major development priority following the review and merge of Phase 2.7, subject to a short security and architecture checkpoint.
 - **Key Principles & Requirements**:
   1. **Unified Design Identity**: One shared, premium Edclipse design identity across website and desktop, respecting platform ergonomics.
@@ -154,7 +154,7 @@ Every architectural, product, commercial, and security decision governing the Ed
   5. **Founder Design Review Gate**: Multiple visual concepts must be presented for explicit founder review and selection before any code implementation.
   6. **Staged Batch Delivery**: Execution must proceed in controlled, independently tested batches with visual, accessibility, and functional regression verification.
 - **Supersedes**: Fragmented view-by-view cosmetic tweaks and dark-only desktop constraint (`DEC-HIST-014`).
-- **Implementation Impact**: Added to master roadmap as Phase 2.8; establishes Rule 18 in `00_MASTER_RULES.md`; planned documents cataloged in `00_DOCUMENTATION_INDEX.md`. Strictly `PLANNED` in this documentation PR.
+- **Implementation Impact**: Added to master roadmap as Phase 2.8; establishes Rule 18 in `00_MASTER_RULES.md`; planned documents cataloged in `00_DOCUMENTATION_INDEX.md`. Initial planned state now fulfilled and superseded by `DEC-023` implementation.
 
 ---
 

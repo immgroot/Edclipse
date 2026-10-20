@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 export type DesktopLogoLayout = "symbol" | "horizontal" | "stacked";
 export type DesktopLogoTheme = "dark" | "light" | "auto";
 
@@ -27,8 +29,9 @@ export function DesktopSymbol({
   showBackdrop = false,
 }: DesktopSymbolProps) {
   const isDark = theme !== "light";
-  const gradId = isDark ? "desk-dark-grad" : "desk-light-grad";
-  const ridgeId = "desk-dark-ridge";
+  const uid = useId().replace(/:/g, "");
+  const gradId = isDark ? `desk-dark-grad-${uid}` : `desk-light-grad-${uid}`;
+  const ridgeId = `desk-dark-ridge-${uid}`;
 
   return (
     <svg
