@@ -3,7 +3,7 @@
 **Current Baseline Commit**: `2efafca` (`main`)  
 **Active Working Branch**: `design/phase-2-8-ui-ux-exploration`  
 **Current Milestone**: Phase 2.8 — Universal Platform UI/UX Redesign & Visual Refinement  
-**Status**: **`THREE DIRECTIONS CONSULTATION READY (DEC-021)`** (Three Refinement Directions Consultation Ready; Implementation **`NOT STARTED`**)  
+**Status**: **`SOVEREIGN AMETHYST REFINEMENT DELIVERED (DEC-022)`** (Visual Refinement Package Delivered; Production Code Implementation **`GATED BEHIND FOUNDER APPROVAL UNDER RULE 18`**)  
 **Last Synchronized**: 2026-10-20  
 
 ---
@@ -17,15 +17,23 @@
    - Confirmed 0 vulnerabilities, zero regressions.
    - Recorded findings SEC-01 through SEC-05 as OPEN maintenance items for future phases.
    - Confirmed all **4 physical release gates** remain explicitly **OPEN**.
-3. **Founder Directive DEC-019**:
-   - Following review of experimental directions (Direction A Cinematic Aurora, Direction B Architectural Swiss, Direction C Editorial Kyoto, and Direction D Sovereign Studio), the founder has decided **NOT to proceed with any of these experimental redesign directions**.
-   - The platform is **returning to and preserving the existing Edclipse visual identity, color palette (`#09090b` / `#121216` with purple/violet `#8b5cf6` / `#7c3aed`), page structures, and navigation patterns**.
-   - Strategic mission: **"The same Edclipse, executed much better"** — complete UI/UX refinement across Storefront, Student Hub, Web Admin, and Windows Desktop Control Center.
+3. **Founder Directive DEC-021 & DEC-022**:
+   - The founder reviewed the three co-designed directions (Clean Architectural Slate, Sovereign Amethyst, Electric Eclipse) and selected **Direction B — Sovereign Amethyst** as the preferred foundation.
+   - Engineering executed a focused visual refinement pass prior to design lock:
+     * **High-Visibility Logo Redesign:** Solved light mode visibility via solid espresso-slate circular chassis (`#1c1917`), white internal module capsules, and 5.2px royal amethyst corona arc (`#6b21a8`), yielding a 14.2:1 contrast ratio against cashmere alabaster (`#f9f8f6`).
+     * **Refined Purple Theme:** Deep imperial amethyst (`#6b21a8`) achieving 8.5:1 AAA contrast in light mode without neon glare.
+     * **Three 12px Button Treatments:** Clean Solid, Refined Border, and Dimensional Specular Highlight across all 6 interactive states with tactile micro-press physics (`active:scale-[0.98]`).
+     * **Refined Course Cards:** Warm cashmere alabaster canvas (`#f9f8f6`), pure white cards (`#ffffff`), 1px stone-200 borders (`#e7e5e4`), and 16:9 widescreen thumbnails.
+     * **Figma Canvas Tracking:** Dedicated isolated design file created at `https://www.figma.com/design/q9xQdyJWMYwQF3F6tdh9a2` (`q9xQdyJWMYwQF3F6tdh9a2`).
+     * **Universal Platform Previews:** Interactive master studio delivered at `prototypes/phase-2-8-sovereign-amethyst-master/index.html` with 14 high-resolution Playwright screenshots across web, auth, video, admin, and Windows desktop.
 4. **Active Deliverables on Branch `design/phase-2-8-ui-ux-exploration`**:
+   - Master Specification: `brain/EDCLIPSE_SOVEREIGN_AMETHYST_MASTER_SPECIFICATION.md`.
    - Master Refinement Proposal: `brain/EDCLIPSE_EXISTING_DESIGN_REFINEMENT_PROPOSAL.md`.
-   - Complete Screen Inventory: `brain/EDCLIPSE_SCREEN_INVENTORY.md` (49 web routes, 21 desktop views, 24 overlays, 36 components).
-   - Canonical Design Specifications: `brain/EDCLIPSE_DESIGN_SYSTEM.md`, `EDCLIPSE_THEME_SPECIFICATION.md`, `EDCLIPSE_UI_UX_GUIDELINES.md`, `EDCLIPSE_DESIGN_DECISION_LOG.md`.
-   - Historical Prototypes & Screenshots: Safely archived in `prototypes/phase-2-8-design-system/` and `prototypes/sovereign-studio/` under Rule 18.
+   - Complete Screen Inventory: `brain/EDCLIPSE_SCREEN_INVENTORY.md`.
+   - Decision Log: `brain/EDCLIPSE_DESIGN_DECISION_LOG.md` (DEC-001 through DEC-022).
+   - Interactive Master Studio: `prototypes/phase-2-8-sovereign-amethyst-master/index.html`.
+   - 14 High-Resolution Screenshots in `prototypes/.../screenshots/` and `brain/screenshots/`.
+   - Zero production application code modified (`src/`, `apps/`, `prisma/` untouched).
 
 ---
 

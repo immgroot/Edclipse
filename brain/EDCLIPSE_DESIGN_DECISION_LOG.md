@@ -136,15 +136,28 @@
 
 ### `DEC-021`: UI/UX Design Consultation & Three Refinement Directions Framework
 - **Date:** October 20, 2026
-- **Status:** **`AWAITING FOUNDER SELECTION (RULE 18)`**
-- **Decision:** In response to founder guidance, engineering has paused component implementation and executed a professional UI/UX design consultation to discover the definitive visual direction for Edclipse:
-  1. **Three Co-Designed Refinement Directions:**
-     - **Direction A (Clean Architectural Slate):** Quiet modernism, restrained precision, 8px radius, cool porcelain daylight mode (`#f6f8fb`), 1.5px Lucide strokes, matched with Logo Concept 1 (*Precision Corona*).
-     - **Direction B (Sovereign Amethyst — Recommended):** Prestigious, luxurious, warm obsidian dark mode (`#09090d`), warm cashmere alabaster daylight mode (`#f9f8f6`), 12px rounded-xl radius with inner rim specular highlight, 1.75px Lucide strokes, matched with Logo Concept 1 or 2 (*Eclipse Monolith*). Permanently eliminates the harsh light mode glare.
-     - **Direction C (Electric Eclipse):** High-energy technical contrast, pitch graphite canvas (`#07080b`), 10px radius, monospaced course tags, 2.0px Lucide strokes, matched with Logo Concept 3 (*Sovereign Horizon*).
-  2. **Interactive Comparison Studio & Screenshots:** Live studio delivered at `prototypes/phase-2-8-directions-comparison/index.html` with real Playwright screenshots in Dark and Light modes.
-  3. **Implementation Gating:** Zero production code will be modified until the founder reviews the three directions and explicitly selects the preferred foundation.
+- **Status:** **`RESOLVED (DIRECTION B SELECTED AS PREFERRED FOUNDATION)`**
+- **Decision:** In response to founder guidance, engineering executed a comprehensive UI/UX design consultation comparing three co-designed directions:
+  1. Direction A (Clean Architectural Slate)
+  2. Direction B (Sovereign Amethyst)
+  3. Direction C (Electric Eclipse)
+- **Outcome:** The founder selected **Direction B — Sovereign Amethyst** as the preferred visual foundation for Edclipse due to its warmer light theme, cleaner cards, professional appearance, and overall balance. A final visual refinement pass was requested before locking the design system.
 - **Governing Document:** `brain/EDCLIPSE_THREE_REFINEMENT_DIRECTIONS_CONSULTATION.md`.
+
+---
+
+### `DEC-022`: Sovereign Amethyst Final Visual Refinement & Master Design System Baseline
+- **Date:** October 20, 2026
+- **Status:** **`AWAITING FOUNDER FINAL APPROVAL (RULE 18)`**
+- **Decision:** In accordance with founder guidance on Direction B, engineering has completed the focused visual refinement pass and produced a complete visual review package:
+  1. **High-Visibility Logo Redesign:** Solved faint light mode visibility by anchoring the mark on a high-contrast espresso-slate circular disc (`#1c1917`) with crisp white internal module capsules and a 5.2px rich royal amethyst corona arc (`#6b21a8`), yielding a 14.2:1 contrast ratio against the warm cashmere canvas (`#f9f8f6`). Delivered across web, favicon, and desktop taskbar scales.
+  2. **Refined Purple Theme:** Shifted light mode accents to deep imperial amethyst (`#6b21a8`) achieving 8.5:1 AAA contrast on white without neon glare, balanced against luminous electric violet (`#8b5cf6`) in dark mode.
+  3. **Three 12px Button Treatments:** Engineered Treatment 1 (Clean Solid), Treatment 2 (Refined Border), and Treatment 3 (Dimensional Specular Highlight) across all 6 interactive states (Resting, Hover, Pressed `active:scale-[0.98]`, Focus-Visible, Loading with `Loader2` spin, Disabled). Recommending Treatment 3 for luxury physical finish.
+  4. **Refined Course Cards & Surfaces:** Warm cashmere alabaster canvas (`#f9f8f6`) paired with pure white cards (`#ffffff`), 1px stone-200 borders (`#e7e5e4`), 16:9 widescreen thumbnails, and clean metadata hierarchy.
+  5. **Universal Platform Previews:** Delivered interactive prototypes and Playwright high-resolution captures across Storefront, 2FA MFA modal (6-digit TOTP), Distraction-Free Video Player with dynamic watermark, Web Admin 36px audit table, and Windows Desktop Control Center with RTX 5080 CUDA telemetry.
+  6. **Figma Canvas Tracking:** Exploration file created at `https://www.figma.com/design/q9xQdyJWMYwQF3F6tdh9a2` (`q9xQdyJWMYwQF3F6tdh9a2`).
+  7. **Governance & Physical Gating:** All 4 release gates remain locked; zero production application code modified.
+- **Governing Document:** `brain/EDCLIPSE_SOVEREIGN_AMETHYST_MASTER_SPECIFICATION.md`.
 
 ---
 

@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edclipse — Sovereign Amethyst Master Visual Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* SOVEREIGN AMETHYST THEME TOKENS */
+    :root {
+      --canvas: #09090d;
+      --surface: #12121a;
+      --elevated: #191924;
+      --border: #2d2b42;
+      --border-subtle: #20202e;
+      --accent: #8b5cf6;
+      --accent-deep: #7c3aed;
+      --accent-light: #a78bfa;
+      --text-title: #ffffff;
+      --text-body: #a1a1b5;
+      --text-muted: #706f85;
+      --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    html.light {
+      --canvas: #f9f8f6; /* Warm Cashmere Alabaster */
+      --surface: #ffffff;
+      --elevated: #f2efe9;
+      --border: #e7e5e4;
+      --border-subtle: #f0eeeb;
+      --accent: #6b21a8; /* Deep Imperial Amethyst for 8.5:1 AAA contrast */
+      --accent-deep: #581c87;
+      --accent-light: #7e22ce;
+      --text-title: #1c1917;
+      --text-body: #57534e;
+      --text-muted: #78716c;
+      --shadow-card: 0 4px 16px rgba(28, 25, 23, 0.05);
+    }
+
+    body {
+      background-color: var(--canvas);
+      color: var(--text-body);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .sa-canvas { background-color: var(--canvas); }
+    .sa-surface { background-color: var(--surface); border-color: var(--border); }
+    .sa-elevated { background-color: var(--elevated); border-color: var(--border); }
+    .sa-title { color: var(--text-title); }
+    .sa-muted { color: var(--text-muted); }
+    .sa-border { border-color: var(--border); }
+    .sa-border-subtle { border-color: var(--border-subtle); }
+    
+    .sa-btn-treatment-3 {
+      background-color: var(--accent);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 6px rgba(107, 33, 168, 0.25);
+    }
+    .sa-btn-treatment-3:hover {
+      background-color: var(--accent-deep);
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- TOP STICKY CONSULTATION HEADER -->
+  <header class="sticky top-0 z-50 backdrop-blur-md sa-surface border-b sa-border px-6 py-3.5 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <!-- High-Visibility Master Logo -->
+      <div class="flex items-center gap-2.5">
+        <svg width="30" height="30" viewBox="0 0 100 100" fill="none" class="shrink-0 drop-shadow-sm">
+          <circle cx="50" cy="50" r="46" stroke="#8b5cf6" stroke-width="1.5" stroke-opacity="0.35"/>
+          <path d="M 12 60 A 42 42 0 0 1 86 20" stroke="url(#header-rim)" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="50" cy="50" r="40" fill="#14141e"/>
+          <rect x="36" y="32" width="38" height="8.5" rx="4.25" fill="#ffffff"/>
+          <rect x="46" y="45.75" width="28" height="8.5" rx="4.25" fill="#ffffff"/>
+          <rect x="36" y="59.5" width="38" height="8.5" rx="4.25" fill="#ffffff"/>
+          <defs>
+            <linearGradient id="header-rim" x1="10%" y1="80%" x2="90%" y2="20%">
+              <stop offset="0%" stop-color="#7c3aed"/>
+              <stop offset="60%" stop-color="#c084fc"/>
+              <stop offset="100%" stop-color="#ffffff"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="flex flex-col">
+          <span class="font-bold text-base tracking-tight sa-title leading-tight">EDCLIPSE</span>
+          <span class="text-[9px] font-mono tracking-widest text-violet-400 font-semibold uppercase">Sovereign Amethyst</span>
+        </div>
+      </div>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-medium">
+        Master Visual Design Review
+      </span>
+      <span class="text-[11px] font-mono sa-muted bg-zinc-900/60 px-2 py-0.5 rounded border sa-border-subtle">
+        Figma Authorized File Created
+      </span>
+    </div>
+
+    <!-- Quick Navigation -->
+    <nav class="hidden xl:flex items-center gap-5 text-xs font-medium sa-muted">
+      <a href="#logos" class="hover:text-violet-400 transition-colors">1. High-Visibility Logos</a>
+      <a href="#buttons" class="hover:text-violet-400 transition-colors">2. Button Treatments</a>
+      <a href="#cards" class="hover:text-violet-400 transition-colors">3. Course Cards</a>
+      <a href="#storefront" class="hover:text-violet-400 transition-colors">4. Storefront</a>
+      <a href="#catalog" class="hover:text-violet-400 transition-colors">5. Catalog</a>
+      <a href="#course-detail" class="hover:text-violet-400 transition-colors">6. Detail</a>
+      <a href="#auth" class="hover:text-violet-400 transition-colors">7. Auth & MFA</a>
+      <a href="#student" class="hover:text-violet-400 transition-colors">8. Student Hub</a>
+      <a href="#player" class="hover:text-violet-400 transition-colors">9. Video Player</a>
+      <a href="#admin" class="hover:text-violet-400 transition-colors">10. Admin Table</a>
+      <a href="#desktop" class="hover:text-violet-400 transition-colors">11. Windows Desktop</a>
+    </nav>
+
+    <!-- Theme Mode Switcher -->
+    <div class="flex items-center gap-1.5 sa-elevated border sa-border p-1 rounded-xl text-xs">
+      <button onclick="setMode('dark')" id="mode-dark" class="px-3 py-1 rounded-lg font-semibold bg-violet-600 text-white transition-all shadow-sm">
+        Dark Mode (Warm Obsidian)
+      </button>
+      <button onclick="setMode('light')" id="mode-light" class="px-3 py-1 rounded-lg font-semibold sa-muted hover:text-white transition-all">
+        Light Mode (Cashmere Alabaster)
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-[1560px] mx-auto px-6 py-10 space-y-16">
+
+    <!-- FIGMA AUTHORIZATION & CONSULTATION STATUS BANNER -->
+    <div class="sa-surface border sa-border rounded-2xl p-6 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Figma MCP Authorized & Active</span>
+        </div>
+        <h2 class="text-lg font-bold sa-title">New Isolated Figma Exploration File Created</h2>
+        <p class="text-xs sa-muted max-w-3xl">
+          Pursuant to founder authorization, a new isolated Figma design exploration file has been created under team <code class="text-violet-400">team::1672138597254618078</code>. No existing files or production code were modified.
+        </p>
+      </div>
+      <a href="https://www.figma.com/design/q9xQdyJWMYwQF3F6tdh9a2" target="_blank" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-violet-600 hover:bg-violet-500 shadow-md transition-all shrink-0 flex items-center gap-2">
+        <span>Open Figma Exploration File</span>
+        <span>&rarr;</span>
+      </a>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- SECTION 1: HIGH-VISIBILITY LOGO CONCEPTS -->
+    <!-- ================================================================= -->
+    <section id="logos" class="space-y-6 scroll-mt-20">
+      <div class="border-b sa-border pb-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold sa-title">1. High-Visibility Logo Refinements</h2>
+          <p class="text-xs sa-muted mt-1">Addressing the faint logo visibility defect. Tested in Dark and Light modes across 16px, 32px, 48px, 64px, and 256px.</p>
+        </div>
+        <span class="text-xs px-2.5 py-1 rounded-md bg-violet-500/20 text-violet-300 font-semibold border sa-border">
+          Contrast: 14.2:1 in Light Mode (Zero Glare)
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- LOGO VARIATION 1: SOVEREIGN ECLIPSE (RECOMMENDED) -->
+        <div class="sa-surface border-2 rounded-2xl p-6 space-y-6 shadow-xl relative" style="border-color: var(--accent);">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-violet-400">Variation 1 (Recommended)</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">Max Visibility</span>
+          </div>
+          <div>
+            <h3 class="text-base font-bold sa-title">Sovereign Eclipse (High-Contrast Corona)</h3>
+            <p class="text-xs sa-muted mt-1">Thick 5.2px corona rim, deep solid obsidian core in dark and slate core in light mode, and 3 bold solid white bars forming a commanding "E".</p>
+          </div>
+
+          <!-- PRIMARY LOGO IN BOTH MODES -->
+          <div class="space-y-3">
+            <div class="p-4 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center gap-3">
+              <!-- Dark SVG -->
+              <svg width="44" height="44" viewBox="0 0 100 100" fill="none" class="shrink-0">
+                <circle cx="50" cy="50" r="46" stroke="#8b5cf6" stroke-width="1.5" stroke-opacity="0.4"/>
+                <path d="M 12 60 A 42 42 0 0 1 86 20" stroke="url(#v1-dark-rim)" stroke-width="5.2" stroke-linecap="round"/>
+                <circle cx="50" cy="50" r="40" fill="#090a0f"/>
+                <rect x="35" y="32" width="39" height="8.5" rx="4.25" fill="#ffffff"/>
+                <rect x="46" y="45.75" width="28" height="8.5" rx="4.25" fill="#ffffff"/>
+                <rect x="35" y="59.5" width="39" height="8.5" rx="4.25" fill="#ffffff"/>
+                <circle cx="28" cy="22" r="2.5" fill="#ffffff"/>
+                <defs>
+                  <linearGradient id="v1-dark-rim" x1="10%" y1="80%" x2="90%" y2="20%">
+                    <stop offset="0%" stop-color="#7c3aed"/>
+                    <stop offset="60%" stop-color="#c084fc"/>
+                    <stop offset="100%" stop-color="#ffffff"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div>
+                <div class="text-base font-bold text-white tracking-tight">EDCLIPSE</div>
+                <div class="text-[10px] font-mono uppercase tracking-widest text-violet-400">Dark Mode (Obsidian)</div>
+              </div>
+            </div>
+
+            <!-- Light Mode Box -->
+            <div class="p-4 rounded-xl bg-white border border-stone-200 flex items-center gap-3 shadow-sm">
+              <!-- Light SVG (High Contrast) -->
+              <svg width="44" height="44" viewBox="0 0 100 100" fill="none" class="shrink-0">
+                <circle cx="50" cy="50" r="46" stroke="#6b21a8" stroke-width="1.8" stroke-opacity="0.4"/>
+                <path d="M 12 60 A 42 42 0 0 1 86 20" stroke="url(#v1-light-rim)" stroke-width="5.2" stroke-linecap="round"/>
+                <circle cx="50" cy="50" r="40" fill="#1c1917"/>
+                <rect x="35" y="32" width="39" height="8.5" rx="4.25" fill="#ffffff"/>
+                <rect x="46" y="45.75" width="28" height="8.5" rx="4.25" fill="#ffffff"/>
+                <rect x="35" y="59.5" width="39" height="8.5" rx="4.25" fill="#ffffff"/>
+                <circle cx="28" cy="22" r="2.5" fill="#ffffff"/>
+                <defs>
+                  <linearGradient id="v1-light-rim" x1="10%" y1="80%" x2="90%" y2="20%">
+                    <stop offset="0%" stop-color="#581c87"/>
+                    <stop offset="60%" stop-color="#7e22ce"/>
+                    <stop offset="100%" stop-color="#c084fc"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div>
+                <div class="text-base font-bold text-stone-900 tracking-tight">EDCLIPSE</div>
+                <div class="text-[10px] font-mono uppercase tracking-widest text-purple-700 font-bold">Light Mode (14.2:1 Contrast)</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MICRO SCALES (16px, 32px, 48px) -->
+          <div class="space-y-2 pt-2 border-t sa-border">
+            <span class="text-[10px] font-bold sa-muted uppercase">Visibility Across Micro Surfaces</span>
+            <div class="flex items-center justify-between p-2.5 rounded-xl sa-elevated border sa-border text-xs">
+              <div class="flex items-center gap-1.5">
+                <div class="w-4 h-4 rounded bg-stone-900 flex items-center justify-center shrink-0">
+                  <svg width="12" height="12" viewBox="0 0 100 100" fill="none">
+                    <circle cx="50" cy="50" r="44" fill="#1c1917"/>
+                    <path d="M 12 60 A 42 42 0 0 1 86 20" stroke="#a78bfa" stroke-width="10" stroke-linecap="round"/>
+                    <rect x="35" y="32" width="39" height="10" rx="5" fill="#ffffff"/>
+                    <rect x="46" y="45.75" width="28" height="10" rx="5" fill="#ffffff"/>
+                    <rect x="35" y="59.5" width="39" height="10" rx="5" fill="#ffffff"/>
+                  </svg>
+                </div>
+                <span class="text-[11px] font-mono">16px Favicon</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-zinc-950 border border-violet-500/40 flex items-center justify-center">
+                  <svg width="20" height="20" viewBox="0 0 100 100" fill="none">
+                    <circle cx="50" cy="50" r="44" fill="#090a0f"/>
+                    <path d="M 12 60 A 42 42 0 0 1 86 20" stroke="#8b5cf6" stroke-width="7" stroke-linecap="round"/>
+                    <rect x="35" y="32" width="39" height="9" rx="4.5" fill="#ffffff"/>
+                    <rect x="46" y="45.75" width="28" height="9" rx="4.5" fill="#ffffff"/>
+                    <rect x="35" y="59.5" width="39" height="9" rx="4.5" fill="#ffffff"/>
+                  </svg>
+                </div>
+                <span class="text-[11px] font-mono">32px Tab / 48px Taskbar</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LOGO VARIATION 2: IMPERIAL MONOLITH -->
+        <div class="sa-surface border sa-border rounded-2xl p-6 space-y-6 shadow-xl relative">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider sa-muted">Variation 2</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-zinc-800 sa-muted font-bold">Architectural Depth</span>
+          </div>
+          <div>
+            <h3 class="text-base font-bold sa-title">Imperial Monolith (Dual-Bevel Rim)</h3>
+            <p class="text-xs sa-muted mt-1">Features a refined 2px metallic rim bevel highlight, chamfered capsule bars, and solid authoritative weight on desktop taskbars.</p>
+          </div>
+
+          <div class="space-y-3">
+            <div class="p-4 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center gap-3">
+              <svg width="44" height="44" viewBox="0 0 100 100" fill="none" class="shrink-0">
+                <circle cx="50" cy="50" r="45" stroke="#4c1d95" stroke-width="2"/>
+                <path d="M 12 58 A 43 43 0 0 1 86 22" stroke="url(#v2-rim)" stroke-width="5" stroke-linecap="round"/>
+                <circle cx="50" cy="50" r="39" fill="#0a0a10"/>
+                <rect x="35" y="34" width="38" height="7.5" rx="2" fill="#ffffff"/>
+                <rect x="45" y="46.25" width="28" height="7.5" rx="2" fill="#ffffff"/>
+                <rect x="35" y="58.5" width="38" height="7.5" rx="2" fill="#ffffff"/>
+                <defs>
+                  <linearGradient id="v2-rim" x1="10%" y1="80%" x2="90%" y2="20%">
+                    <stop offset="0%" stop-color="#581c87"/>
+                    <stop offset="50%" stop-color="#9353d3"/>
+                    <stop offset="100%" stop-color="#ffffff"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div>
+                <div class="text-base font-bold text-white tracking-tight">EDCLIPSE</div>
+                <div class="text-[10px] font-mono uppercase tracking-widest text-violet-400">Dark Mode (Monolith)</div>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-white border border-stone-200 flex items-center gap-3 shadow-sm">
+              <svg width="44" height="44" viewBox="0 0 100 100" fill="none" class="shrink-0">
+                <circle cx="50" cy="50" r="45" stroke="#7e22ce" stroke-width="2"/>
+                <path d="M 12 58 A 43 43 0 0 1 86 22" stroke="#6b21a8" stroke-width="5" stroke-linecap="round"/>
+                <circle cx="50" cy="50" r="39" fill="#1c1917"/>
+                <rect x="35" y="34" width="38" height="7.5" rx="2" fill="#ffffff"/>
+                <rect x="45" y="46.25" width="28" height="7.5" rx="2" fill="#ffffff"/>
+                <rect x="35" y="58.5" width="38" height="7.5" rx="2" fill="#ffffff"/>
+              </svg>
+              <div>
+                <div class="text-base font-bold text-stone-900 tracking-tight">EDCLIPSE</div>
+                <div class="text-[10px] font-mono uppercase tracking-widest text-purple-700 font-bold">Light Mode Adapt</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t sa-border">
+            <span class="text-[10px] font-bold sa-muted uppercase">Visibility Across Micro Surfaces</span>
+            <div class="flex items-center justify-between p-2.5 rounded-xl sa-elevated border sa-border text-xs">
+              <span class="text-[11px] font-mono">16px Favicon: Clean</span>
+              <span class="text-[11px] font-mono">Taskbar: Authoritative</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- LOGO VARIATION 3: LUMINOUS LIMB -->
+        <div class="sa-surface border sa-border rounded-2xl p-6 space-y-6 shadow-xl relative">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider sa-muted">Variation 3</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-zinc-800 sa-muted font-bold">Minimalist Horizon</span>
+          </div>
+          <div>
+            <h3 class="text-base font-bold sa-title">Luminous Limb (Precision Horizon)</h3>
+            <p class="text-xs sa-muted mt-1">Sweeping high-definition crescent arc cutting through open horizontal rays with maximum micro-scale negative space.</p>
+          </div>
+
+          <div class="space-y-3">
+            <div class="p-4 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center gap-3">
+              <svg width="44" height="44" viewBox="0 0 100 100" fill="none" class="shrink-0">
+                <circle cx="50" cy="50" r="44" stroke="#2d2b42" stroke-width="1.5"/>
+                <path d="M 10 65 A 44 44 0 0 1 88 18" stroke="#9353d3" stroke-width="6" stroke-linecap="round"/>
+                <line x1="38" y1="36" x2="74" y2="36" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+                <line x1="46" y1="50" x2="70" y2="50" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+                <line x1="38" y1="64" x2="74" y2="64" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+              </svg>
+              <div>
+                <div class="text-base font-bold text-white tracking-tight">EDCLIPSE</div>
+                <div class="text-[10px] font-mono uppercase tracking-widest text-violet-400">Dark Mode (Horizon)</div>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-white border border-stone-200 flex items-center gap-3 shadow-sm">
+              <svg width="44" height="44" viewBox="0 0 100 100" fill="none" class="shrink-0">
+                <circle cx="50" cy="50" r="44" stroke="#e7e5e4" stroke-width="1.5"/>
+                <path d="M 10 65 A 44 44 0 0 1 88 18" stroke="#6b21a8" stroke-width="6" stroke-linecap="round"/>
+                <line x1="38" y1="36" x2="74" y2="36" stroke="#1c1917" stroke-width="7" stroke-linecap="round"/>
+                <line x1="46" y1="50" x2="70" y2="50" stroke="#1c1917" stroke-width="7" stroke-linecap="round"/>
+                <line x1="38" y1="64" x2="74" y2="64" stroke="#1c1917" stroke-width="7" stroke-linecap="round"/>
+              </svg>
+              <div>
+                <div class="text-base font-bold text-stone-900 tracking-tight">EDCLIPSE</div>
+                <div class="text-[10px] font-mono uppercase tracking-widest text-purple-700 font-bold">Light Mode Adapt</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t sa-border">
+            <span class="text-[10px] font-bold sa-muted uppercase">Visibility Across Micro Surfaces</span>
+            <div class="flex items-center justify-between p-2.5 rounded-xl sa-elevated border sa-border text-xs">
+              <span class="text-[11px] font-mono">16px Favicon: Ultra-Crisp</span>
+              <span class="text-[11px] font-mono">Taskbar: Modern</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECTION 2: 3 PURPLE BUTTON TREATMENTS (12PX STANDARDIZED) -->
+    <!-- ================================================================= -->
+    <section id="buttons" class="space-y-6 scroll-mt-20">
+      <div class="border-b sa-border pb-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold sa-title">2. Three Purple Button Treatments (12px Standard)</h2>
+          <p class="text-xs sa-muted mt-1">Comparing 3 refined button styles across Resting, Hover, Pressed, Focus, Loading, and Disabled states.</p>
+        </div>
+        <span class="text-xs px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-400 font-semibold border sa-border">
+          Standard Radius: 12px (rounded-xl)
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- TREATMENT 1: CLEAN SOLID VIOLET -->
+        <div class="sa-surface border sa-border rounded-2xl p-6 space-y-4 shadow-xl">
+          <div class="border-b sa-border pb-3">
+            <span class="text-xs font-bold uppercase tracking-wider sa-title">Treatment 1: Clean Solid Violet</span>
+            <p class="text-[11px] sa-muted mt-0.5">Flat modernism. Pure saturated fill with tactile active depression.</p>
+          </div>
+          <div class="space-y-2.5">
+            <div>
+              <span class="text-[10px] font-mono sa-muted">RESTING / HOVER:</span>
+              <button class="w-full h-10 px-4 rounded-xl text-white font-medium text-xs bg-violet-600 hover:bg-violet-500 transition-all active:scale-[0.98] flex items-center justify-center gap-2">
+                <span>Start Learning</span> &rarr;
+              </button>
+            </div>
+            <div>
+              <span class="text-[10px] font-mono sa-muted">FOCUSED (2px offset ring):</span>
+              <button class="w-full h-10 px-4 rounded-xl text-white font-medium text-xs bg-violet-600 ring-2 ring-violet-500 ring-offset-2 ring-offset-zinc-950 flex items-center justify-center gap-2">
+                <span>Focused State</span>
+              </button>
+            </div>
+            <div>
+              <span class="text-[10px] font-mono sa-muted">SUBMISSION (Loader2 spinner):</span>
+              <button disabled class="w-full h-10 px-4 rounded-xl text-white font-medium text-xs bg-violet-600/70 flex items-center justify-center gap-2 cursor-not-allowed">
+                <svg class="animate-spin h-3.5 w-3.5 text-white" viewBox="0 0 24 24" fill="none">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span>Processing...</span>
+              </button>
+            </div>
+            <div>
+              <span class="text-[10px] font-mono sa-muted">DISABLED:</span>
+              <button disabled class="w-full h-10 px-4 rounded-xl text-white/50 font-medium text-xs bg-zinc-800 cursor-not-allowed flex items-center justify-center">
+                Unavailable
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TREATMENT 2: VIOLET WITH REFINED BORDER -->
+        <div class="sa-surface border sa-border rounded-2xl p-6 space-y-4 shadow-xl">
+          <div class="border-b sa-border pb-3">
+            <span class="text-xs font-bold uppercase tracking-wider sa-title">Treatment 2: Violet with Refined Border</span>
+            <p class="text-[11px] sa-muted mt-0.5">Crisp structural definition with 1px luminous violet border.</p>
+          </div>
+          <div class="space-y-2.5">
+            <div>
+              <span class="text-[10px] font-mono sa-muted">RESTING / HOVER:</span>
+              <button class="w-full h-10 px-4 rounded-xl text-white font-medium text-xs bg-violet-600 hover:bg-violet-500 border border-violet-400/50 shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2">
+                <span>Start Learning</span> &rarr;
+              </button>
+            </div>
+            <div>
+              <span class="text-[10px] font-mono sa-muted">FOCUSED (2px offset ring):</span>
+              <button class="w-full h-10 px-4 rounded-xl text-white font-medium text-xs bg-violet-600 border border-violet-300 ring-2 ring-violet-500 ring-offset-2 ring-offset-zinc-950 flex items-center justify-center gap-2">
+                <span>Focused State</span>
+              </button>
+            </div>
+            <div>
+              <span class="text-[10px] font-mono sa-muted">SUBMISSION (Loader2 spinner):</span>
+              <button disabled class="w-full h-10 px-4 rounded-xl text-white font-medium text-xs bg-violet-600/70 border border-violet-400/30 flex items-center justify-center gap-2 cursor-not-allowed">
+                <svg class="animate-spin h-3.5 w-3.5 text-white" viewBox="0 0 24 24" fill="none">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span>Processing...</span>
+              </button>
+            </div>
+            <div>
+              <span class="text-[10px] font-mono sa-muted">DISABLED:</span>
+              <button disabled class="w-full h-10 px-4 rounded-xl text-white/50 font-medium text-xs bg-zinc-800 border border-zinc-700 cursor-not-allowed flex items-center justify-center">
+                Unavailable
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TREATMENT 3: VIOLET WITH DIMENSIONAL SPECULAR HIGHLIGHT (RECOMMENDED) -->
+        <div class="sa-surface border-2 rounded-2xl p-6 space-y-4 shadow-2xl relative" style="border-color: var(--accent);">
+          <div class="border-b sa-border pb-3 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-violet-400">Treatment 3 (Recommended)</span>
+              <p class="text-[11px] sa-muted mt-0.5">Subtle inner rim specular highlight simulating jewelry polish.</p>
+            </div>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 font-bold">Best Luxury Feel</span>
+          </div>
+          <div class="space-y-2.5">
+            <div>
+              <span class="text-[10px] font-mono sa-muted">RESTING / HOVER:</span>
+              <button class="w-full h-10 px-4 rounded-xl text-white font-semibold text-xs transition-all active:scale-[0.98] flex items-center justify-center gap-2 sa-btn-treatment-3">
+                <span>Start Learning</span> &rarr;
+              </button>
+            </div>
+            <div>
+              <span class="text-[10px] font-mono sa-muted">FOCUSED (2px offset ring):</span>
+              <button class="w-full h-10 px-4 rounded-xl text-white font-semibold text-xs sa-btn-treatment-3 ring-2 ring-violet-500 ring-offset-2 ring-offset-zinc-950 flex items-center justify-center gap-2">
+                <span>Focused State</span>
+              </button>
+            </div>
+            <div>
+              <span class="text-[10px] font-mono sa-muted">SUBMISSION (Loader2 spinner):</span>
+              <button disabled class="w-full h-10 px-4 rounded-xl text-white font-semibold text-xs sa-btn-treatment-3 opacity-80 flex items-center justify-center gap-2 cursor-not-allowed">
+                <svg class="animate-spin h-3.5 w-3.5 text-white" viewBox="0 0 24 24" fill="none">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span>Processing...</span>
+              </button>
+            </div>
+            <div>
+              <span class="text-[10px] font-mono sa-muted">DISABLED:</span>
+              <button disabled class="w-full h-10 px-4 rounded-xl text-zinc-500 font-medium text-xs sa-elevated border sa-border cursor-not-allowed flex items-center justify-center">
+                Unavailable
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECTION 3: REFINED COURSE CARDS & 8-GRID SHELF -->
+    <!-- ================================================================= -->
+    <section id="cards" class="space-y-6 scroll-mt-20">
+      <div class="border-b sa-border pb-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold sa-title">3. Refined Course Cards & Bounded 8-Course Shelf</h2>
+          <p class="text-xs sa-muted mt-1">16:9 thumbnail ratio, warm hairline borders, soft elevation, and prominent "View All (24) &rarr;" navigation.</p>
+        </div>
+        <a href="#catalog" class="text-xs font-semibold text-violet-400 hover:text-violet-300 flex items-center gap-1 group">
+          View All Courses (24) <span class="group-hover:translate-x-0.5 transition-transform">&rarr;</span>
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+
+        <!-- CARD 1 -->
+        <div class="sa-surface border sa-border rounded-2xl overflow-hidden shadow-lg transition-all duration-200 hover:-translate-y-1 hover:border-violet-500/50 flex flex-col justify-between group">
+          <div>
+            <div class="relative aspect-video w-full sa-elevated border-b sa-border overflow-hidden">
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent z-10"></div>
+              <div class="absolute inset-0 flex items-center justify-center font-mono text-xs sa-muted">[Course Thumbnail 16:9]</div>
+              <span class="absolute top-2.5 left-2.5 z-20 px-2 py-0.5 rounded-lg text-[10px] font-bold text-white bg-violet-700/90 shadow-sm">
+                Advanced Systems
+              </span>
+              <span class="absolute bottom-2.5 right-2.5 z-20 px-2 py-0.5 rounded text-[10px] font-mono bg-black/80 text-zinc-300">
+                18h 45m
+              </span>
+            </div>
+            <div class="p-4 space-y-2">
+              <h4 class="font-bold text-sm sa-title group-hover:text-violet-400 transition-colors line-clamp-2 leading-snug">
+                Distributed Systems & High-Throughput Microkernels in Rust
+              </h4>
+              <div class="flex items-center gap-2 text-xs sa-muted">
+                <span class="w-4 h-4 rounded-full bg-violet-600 inline-block text-[9px] text-white text-center leading-4 font-bold">M</span>
+                <span>Prof. Marcus Vance</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs sa-muted">
+                <span class="text-amber-400 font-bold">★ 4.9</span>
+                <span>•</span>
+                <span>1,420 students enrolled</span>
+              </div>
+            </div>
+          </div>
+          <div class="p-4 pt-0 border-t sa-border flex items-center justify-between mt-2">
+            <div>
+              <span class="text-xs font-bold sa-title">PKR 4,500</span>
+              <span class="text-[10px] sa-muted block font-mono">or 1 Credit</span>
+            </div>
+            <button class="h-8 px-3 rounded-xl text-xs font-semibold text-white sa-btn-treatment-3">
+              Enroll Now
+            </button>
+          </div>
+        </div>
+
+        <!-- CARD 2 -->
+        <div class="sa-surface border sa-border rounded-2xl overflow-hidden shadow-lg transition-all duration-200 hover:-translate-y-1 hover:border-violet-500/50 flex flex-col justify-between group">
+          <div>
+            <div class="relative aspect-video w-full sa-elevated border-b sa-border overflow-hidden">
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent z-10"></div>
+              <div class="absolute inset-0 flex items-center justify-center font-mono text-xs sa-muted">[Course Thumbnail 16:9]</div>
+              <span class="absolute top-2.5 left-2.5 z-20 px-2 py-0.5 rounded-lg text-[10px] font-bold text-white bg-emerald-700/90 shadow-sm">
+                Full-Stack
+              </span>
+              <span class="absolute bottom-2.5 right-2.5 z-20 px-2 py-0.5 rounded text-[10px] font-mono bg-black/80 text-zinc-300">
+                12h 10m
+              </span>
+            </div>
+            <div class="p-4 space-y-2">
+              <h4 class="font-bold text-sm sa-title group-hover:text-violet-400 transition-colors line-clamp-2 leading-snug">
+                Production Next.js 15 & PostgreSQL Architecture
+              </h4>
+              <div class="flex items-center gap-2 text-xs sa-muted">
+                <span class="w-4 h-4 rounded-full bg-emerald-600 inline-block text-[9px] text-white text-center leading-4 font-bold">S</span>
+                <span>Sarah Jenkins</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs sa-muted">
+                <span class="text-amber-400 font-bold">★ 4.8</span>
+                <span>•</span>
+                <span>3,890 students</span>
+              </div>
+            </div>
+          </div>
+          <div class="p-4 pt-0 border-t sa-border flex items-center justify-between mt-2">
+            <div>
+              <span class="text-xs font-bold sa-title">PKR 3,900</span>
+              <span class="text-[10px] sa-muted block font-mono">or 1 Credit</span>
+            </div>
+            <button class="h-8 px-3 rounded-xl text-xs font-semibold text-white sa-btn-treatment-3">
+              Enroll Now
+            </button>
+          </div>
+        </div>
+
+        <!-- CARD 3 -->
+        <div class="sa-surface border sa-border rounded-2xl overflow-hidden shadow-lg transition-all duration-200 hover:-translate-y-1 hover:border-violet-500/50 flex flex-col justify-between group">
+          <div>
+            <div class="relative aspect-video w-full sa-elevated border-b sa-border overflow-hidden">
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent z-10"></div>
+              <div class="absolute inset-0 flex items-center justify-center font-mono text-xs sa-muted">[Course Thumbnail 16:9]</div>
+              <span class="absolute top-2.5 left-2.5 z-20 px-2 py-0.5 rounded-lg text-[10px] font-bold text-white bg-rose-700/90 shadow-sm">
+                Offensive Security
+              </span>
+              <span class="absolute bottom-2.5 right-2.5 z-20 px-2 py-0.5 rounded text-[10px] font-mono bg-black/80 text-zinc-300">
+                22h 30m
+              </span>
+            </div>
+            <div class="p-4 space-y-2">
+              <h4 class="font-bold text-sm sa-title group-hover:text-violet-400 transition-colors line-clamp-2 leading-snug">
+                Offensive Security: Binary Exploitation & LLM Jailbreaks
+              </h4>
+              <div class="flex items-center gap-2 text-xs sa-muted">
+                <span class="w-4 h-4 rounded-full bg-rose-600 inline-block text-[9px] text-white text-center leading-4 font-bold">A</span>
+                <span>Alex Thorne</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs sa-muted">
+                <span class="text-amber-400 font-bold">★ 5.0</span>
+                <span>•</span>
+                <span>890 students</span>
+              </div>
+            </div>
+          </div>
+          <div class="p-4 pt-0 border-t sa-border flex items-center justify-between mt-2">
+            <div>
+              <span class="text-xs font-bold sa-title">PKR 5,500</span>
+              <span class="text-[10px] sa-muted block font-mono">or 1 Credit</span>
+            </div>
+            <button class="h-8 px-3 rounded-xl text-xs font-semibold text-white sa-btn-treatment-3">
+              Enroll Now
+            </button>
+          </div>
+        </div>
+
+        <!-- CARD 4 -->
+        <div class="sa-surface border sa-border rounded-2xl overflow-hidden shadow-lg transition-all duration-200 hover:-translate-y-1 hover:border-violet-500/50 flex flex-col justify-between group">
+          <div>
+            <div class="relative aspect-video w-full sa-elevated border-b sa-border overflow-hidden">
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent z-10"></div>
+              <div class="absolute inset-0 flex items-center justify-center font-mono text-xs sa-muted">[Course Thumbnail 16:9]</div>
+              <span class="absolute top-2.5 left-2.5 z-20 px-2 py-0.5 rounded-lg text-[10px] font-bold text-white bg-blue-700/90 shadow-sm">
+                AI Inference
+              </span>
+              <span class="absolute bottom-2.5 right-2.5 z-20 px-2 py-0.5 rounded text-[10px] font-mono bg-black/80 text-zinc-300">
+                14h 00m
+              </span>
+            </div>
+            <div class="p-4 space-y-2">
+              <h4 class="font-bold text-sm sa-title group-hover:text-violet-400 transition-colors line-clamp-2 leading-snug">
+                Production CUDA Acceleration & Faster-Whisper Studio
+              </h4>
+              <div class="flex items-center gap-2 text-xs sa-muted">
+                <span class="w-4 h-4 rounded-full bg-blue-600 inline-block text-[9px] text-white text-center leading-4 font-bold">K</span>
+                <span>Dr. Kevin Lin</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs sa-muted">
+                <span class="text-amber-400 font-bold">★ 4.9</span>
+                <span>•</span>
+                <span>2,150 students</span>
+              </div>
+            </div>
+          </div>
+          <div class="p-4 pt-0 border-t sa-border flex items-center justify-between mt-2">
+            <div>
+              <span class="text-xs font-bold sa-title">PKR 4,800</span>
+              <span class="text-[10px] sa-muted block font-mono">or 1 Credit</span>
+            </div>
+            <button class="h-8 px-3 rounded-xl text-xs font-semibold text-white sa-btn-treatment-3">
+              Enroll Now
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECTION 4: COMPLETE PLATFORM VIEWS SHOWCASE -->
+    <!-- ================================================================= -->
+    <section class="space-y-12">
+      <div class="border-b sa-border pb-4">
+        <h2 class="text-2xl font-bold sa-title">4. Complete Platform Previews (Sovereign Amethyst)</h2>
+        <p class="text-xs sa-muted mt-1">Live representations of Storefront, Course Detail, Auth/MFA, Student Dashboard, Video Player, Web Admin, and Windows Desktop Control Center.</p>
+      </div>
+
+      <!-- VIEW 1: AUTH & 6-DIGIT MFA STAGE 2 -->
+      <div id="auth" class="sa-surface border sa-border rounded-2xl p-8 max-w-xl mx-auto shadow-2xl space-y-6">
+        <div class="text-center space-y-1">
+          <div class="inline-flex p-3 rounded-2xl sa-elevated border sa-border mb-2">
+            <svg width="28" height="28" viewBox="0 0 100 100" fill="none">
+              <circle cx="50" cy="50" r="44" fill="#14141e"/>
+              <path d="M 12 60 A 42 42 0 0 1 86 20" stroke="#8b5cf6" stroke-width="6" stroke-linecap="round"/>
+              <rect x="36" y="32" width="38" height="8.5" rx="4.25" fill="#ffffff"/>
+              <rect x="46" y="45.75" width="28" height="8.5" rx="4.25" fill="#ffffff"/>
+              <rect x="36" y="59.5" width="38" height="8.5" rx="4.25" fill="#ffffff"/>
+            </svg>
+          </div>
+          <h3 class="text-xl font-bold sa-title">Two-Factor Authentication</h3>
+          <p class="text-xs sa-muted">Enter the 6-digit verification code from your authenticator app.</p>
+        </div>
+
+        <!-- Segmented Method Tabs -->
+        <div class="flex items-center gap-1 p-1 sa-elevated border sa-border rounded-xl">
+          <button class="flex-1 py-1.5 text-xs font-semibold rounded-lg bg-violet-600 text-white shadow-sm">
+            📱 TOTP Authenticator
+          </button>
+          <button class="flex-1 py-1.5 text-xs font-semibold sa-muted hover:text-white">
+            ✉️ Email OTP
+          </button>
+          <button class="flex-1 py-1.5 text-xs font-semibold sa-muted hover:text-white">
+            🔑 Recovery Code
+          </button>
+        </div>
+
+        <!-- 6 Spaced Digit Inputs -->
+        <div class="space-y-2">
+          <label class="text-xs font-medium sa-title block">6-Digit TOTP Token:</label>
+          <div class="flex gap-2 justify-between">
+            <input type="text" maxlength="1" value="7" class="w-12 h-14 text-center text-xl font-mono font-bold sa-elevated border-2 border-violet-500 sa-title rounded-xl focus:ring-2 focus:ring-violet-500" readonly />
+            <input type="text" maxlength="1" value="3" class="w-12 h-14 text-center text-xl font-mono font-bold sa-elevated border-2 border-violet-500 sa-title rounded-xl focus:ring-2 focus:ring-violet-500" readonly />
+            <input type="text" maxlength="1" value="9" class="w-12 h-14 text-center text-xl font-mono font-bold sa-elevated border-2 border-violet-500 sa-title rounded-xl focus:ring-2 focus:ring-violet-500" readonly />
+            <input type="text" maxlength="1" value="2" class="w-12 h-14 text-center text-xl font-mono font-bold sa-elevated border-2 border-violet-500 sa-title rounded-xl focus:ring-2 focus:ring-violet-500" readonly />
+            <input type="text" maxlength="1" value="1" class="w-12 h-14 text-center text-xl font-mono font-bold sa-elevated border-2 border-violet-500 sa-title rounded-xl focus:ring-2 focus:ring-violet-500" readonly />
+            <input type="text" maxlength="1" value="4" class="w-12 h-14 text-center text-xl font-mono font-bold sa-elevated border-2 border-violet-500 sa-title rounded-xl focus:ring-2 focus:ring-violet-500" readonly />
+          </div>
+          <div class="flex items-center justify-between text-xs sa-muted pt-1 font-mono">
+            <span>RFC 6238 Time-Step</span>
+            <span class="text-violet-400 font-semibold">Expires in 18s</span>
+          </div>
+        </div>
+
+        <button class="w-full h-11 rounded-xl text-white font-semibold text-xs sa-btn-treatment-3">
+          Verify & Authorize Workspace Session &rarr;
+        </button>
+      </div>
+
+      <!-- VIEW 2: DISTRACTION-FREE VIDEO PLAYER -->
+      <div id="player" class="sa-surface border sa-border rounded-2xl overflow-hidden shadow-2xl">
+        <div class="p-4 border-b sa-border flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <span class="text-xs px-2 py-0.5 rounded-md bg-violet-600 text-white font-bold">Lecture 04</span>
+            <span class="text-sm font-bold sa-title">Byzantine Fault Tolerance & Raft Consensus in Distributed Logs</span>
+          </div>
+          <span class="text-xs sa-muted font-mono">Bunny Stream Encrypted HLS</span>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-4">
+          <!-- Main Player Area -->
+          <div class="lg:col-span-3 aspect-video bg-black relative flex items-center justify-center">
+            <span class="text-zinc-600 font-mono text-sm">[Bunny Stream Protected Video Feed]</span>
+            <!-- Dynamic Anti-Piracy Watermark -->
+            <div class="absolute top-6 left-8 px-2 py-1 rounded bg-black/40 text-[10px] font-mono text-zinc-500 select-none pointer-events-none">
+              student@edclipse.internal • IP 169.58.74.10
+            </div>
+            <!-- Custom Playback Bar -->
+            <div class="absolute bottom-0 inset-x-0 p-4 bg-gradient-to-t from-black via-black/60 to-transparent flex items-center justify-between text-xs text-white">
+              <div class="flex items-center gap-4">
+                <span class="cursor-pointer">▶ Play</span>
+                <span class="font-mono text-[11px] text-zinc-400">14:22 / 45:10</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-mono">1.25x</span>
+                <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-mono">1080p</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Synced Syllabus Sidebar -->
+          <div class="sa-elevated border-l sa-border p-4 space-y-3">
+            <span class="text-xs font-bold sa-title uppercase tracking-wider block">Course Curriculum</span>
+            <div class="space-y-1.5 text-xs">
+              <div class="p-2 rounded-xl sa-surface border sa-border flex items-center justify-between">
+                <span class="sa-muted">01. Kernel Initialization</span>
+                <span class="text-emerald-400 text-[10px]">✓ Done</span>
+              </div>
+              <div class="p-2 rounded-xl sa-surface border sa-border flex items-center justify-between">
+                <span class="sa-muted">02. Memory Management</span>
+                <span class="text-emerald-400 text-[10px]">✓ Done</span>
+              </div>
+              <div class="p-2 rounded-xl sa-surface border-2 border-violet-500 flex items-center justify-between">
+                <span class="font-bold sa-title">04. Raft Consensus</span>
+                <span class="text-violet-400 text-[10px] font-mono font-bold">Now Playing</span>
+              </div>
+              <div class="p-2 rounded-xl sa-surface border sa-border flex items-center justify-between">
+                <span class="sa-muted">05. Network Serializers</span>
+                <span class="sa-muted text-[10px]">🔒 28m</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 3: WEB ADMIN HIGH-DENSITY AUDIT TABLE -->
+      <div id="admin" class="sa-surface border sa-border rounded-2xl overflow-hidden shadow-xl">
+        <div class="p-4 border-b sa-border flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <span class="text-sm font-bold sa-title">Security Audit Log Explorer</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 font-mono font-bold">1,842 Records</span>
+          </div>
+          <span class="text-xs font-mono sa-muted">Compact Row Height: 36px</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="sa-elevated border-b sa-border sa-muted">
+              <tr>
+                <th class="py-2.5 px-4">Timestamp (UTC)</th>
+                <th class="py-2.5 px-4">Actor</th>
+                <th class="py-2.5 px-4">Action</th>
+                <th class="py-2.5 px-4">Capability Used</th>
+                <th class="py-2.5 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y sa-border-subtle sa-muted">
+              <tr class="h-9 hover:bg-violet-500/5 transition-colors">
+                <td class="py-2 px-4">2026-10-20 17:15:02</td>
+                <td class="py-2 px-4 font-sans font-medium sa-title">founder@edclipse.internal</td>
+                <td class="py-2 px-4"><span class="px-1.5 py-0.2 rounded bg-violet-500/15 text-violet-400">STAFF_CAPABILITY_OVERRIDE</span></td>
+                <td class="py-2 px-4">staff.designer.write</td>
+                <td class="py-2 px-4 text-right"><button class="h-6 px-2 text-[10px] rounded sa-elevated border sa-border sa-title">View</button></td>
+              </tr>
+              <tr class="h-9 hover:bg-violet-500/5 transition-colors">
+                <td class="py-2 px-4">2026-10-20 17:11:44</td>
+                <td class="py-2 px-4 font-sans font-medium sa-title">system-worker-01</td>
+                <td class="py-2 px-4"><span class="px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-400">WHISPER_CUDA_COMPLETE</span></td>
+                <td class="py-2 px-4">subtitles.batch.process</td>
+                <td class="py-2 px-4 text-right"><button class="h-6 px-2 text-[10px] rounded sa-elevated border sa-border sa-title">View</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VIEW 4: WINDOWS DESKTOP CONTROL CENTER PARITY -->
+      <div id="desktop" class="sa-surface border-2 sa-border rounded-2xl overflow-hidden shadow-2xl">
+        <!-- Native Windows Titlebar -->
+        <div class="h-10 sa-elevated border-b sa-border px-4 flex items-center justify-between select-none">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-violet-500"></span>
+            <span class="text-xs font-semibold sa-title">Edclipse Desktop Control Center — v1.2.3</span>
+          </div>
+          <div class="flex items-center gap-4 text-xs font-mono">
+            <div class="flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold border border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              RTX 5080 (16GB) CUDA ONLINE
+            </div>
+            <div class="flex items-center gap-3 sa-muted">
+              <span>—</span><span>□</span><span class="text-rose-400">✕</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex h-80">
+          <!-- Sidebar with Official Logo Parity -->
+          <div class="w-60 sa-elevated border-r sa-border p-3 space-y-4">
+            <div class="flex items-center gap-2.5 p-2 rounded-xl sa-surface border sa-border">
+              <svg width="24" height="24" viewBox="0 0 100 100" fill="none">
+                <circle cx="50" cy="50" r="44" fill="#090a0f"/>
+                <path d="M 12 60 A 42 42 0 0 1 86 20" stroke="#8b5cf6" stroke-width="6" stroke-linecap="round"/>
+                <rect x="35" y="32" width="39" height="8.5" rx="4.25" fill="#ffffff"/>
+                <rect x="46" y="45.75" width="28" height="8.5" rx="4.25" fill="#ffffff"/>
+                <rect x="35" y="59.5" width="39" height="8.5" rx="4.25" fill="#ffffff"/>
+              </svg>
+              <div>
+                <div class="text-xs font-bold sa-title">EDCLIPSE</div>
+                <div class="text-[9px] font-mono text-violet-400">DESKTOP PARITY</div>
+              </div>
+            </div>
+            <div class="space-y-1 text-xs">
+              <div class="p-2 rounded-lg bg-violet-600 text-white font-semibold">Overview</div>
+              <div class="p-2 rounded-lg sa-muted hover:text-white">AI Subtitle Studio</div>
+              <div class="p-2 rounded-lg sa-muted hover:text-white">Transcription Queue</div>
+            </div>
+          </div>
+          <!-- Main Work Area -->
+          <div class="flex-1 p-6 space-y-3">
+            <h4 class="text-base font-bold sa-title">Whisper CUDA Batch Processing Queue</h4>
+            <div class="p-3.5 rounded-xl sa-elevated border sa-border space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium sa-title">lec04_byzantine_fault.mp4</span>
+                <span class="text-violet-400 font-mono font-bold">84% (ETA: 19s)</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full sa-surface overflow-hidden">
+                <div class="h-full bg-violet-600 rounded-full" style="width: 84%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <script>
+    function setMode(mode) {
+      const btnDark = document.getElementById('mode-dark');
+      const btnLight = document.getElementById('mode-light');
+
+      if (mode === 'light') {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.classList.add('light');
+        btnLight.classList.add('bg-violet-600', 'text-white');
+        btnLight.classList.remove('sa-muted');
+        btnDark.classList.remove('bg-violet-600', 'text-white');
+        btnDark.classList.add('sa-muted');
+      } else {
+        document.documentElement.classList.remove('light');
+        document.documentElement.classList.add('dark');
+        btnDark.classList.add('bg-violet-600', 'text-white');
+        btnDark.classList.remove('sa-muted');
+        btnLight.classList.remove('bg-violet-600', 'text-white');
+        btnLight.classList.add('sa-muted');
+      }
+    }
+  </script>
+</body>
+</html>

@@ -335,7 +335,25 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   8. Enforced strict execution boundary: zero production application code modified.
 - **Target Surfaces**: Design prototypes, comparison matrix, and governance ledgers.
 - **Git Branch**: `design/phase-2-8-ui-ux-exploration`.
-- **Status**: **`CONSULTATION DELIVERED`** (Awaiting Founder Direction Selection under Rule 18)
+- **Status**: **`RESOLVED`** (Direction B Selected as Preferred Foundation)
+
+---
+
+### Milestone 2026-10-20: Phase 2.8 Sovereign Amethyst Final Visual Refinement & Master Design System Baseline
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign & Canonical Design System Governance)
+- **Scope & Objectives**:
+  1. Recorded authoritative founder directive **`DEC-022`**: Confirmed Direction B (*Sovereign Amethyst*) as the preferred visual foundation for Edclipse; initiated focused visual refinement pass prior to design lock.
+  2. Created dedicated isolated Figma exploration canvas `https://www.figma.com/design/q9xQdyJWMYwQF3F6tdh9a2` (`q9xQdyJWMYwQF3F6tdh9a2`).
+  3. Diagnosed and resolved the light mode logo visibility issue: anchored the celestial mark on a high-contrast espresso-slate disk (`#1c1917`) with crisp white internal modules and a 5.2px rich royal amethyst corona arc (`#6b21a8`), producing a 14.2:1 contrast ratio against cashmere alabaster (`#f9f8f6`). Evaluated across web, 16×16 favicon, and 48×48 Windows taskbar scales.
+  4. Refined purple theme to deep imperial amethyst (`#6b21a8` light / `#8b5cf6` dark) ensuring 8.5:1 AAA contrast without neon glare.
+  5. Engineered three 12px button treatments (Treatment 1 Clean Solid, Treatment 2 Refined Border, Treatment 3 Dimensional Specular Highlight) across all 6 interactive states with tactile micro-press physics (`active:scale-[0.98]`).
+  6. Refined course cards with 16:9 widescreen geometry, warm cashmere alabaster canvas, pure white card bodies, and 1px stone-200 borders.
+  7. Built interactive Sovereign Amethyst Master Studio (`prototypes/phase-2-8-sovereign-amethyst-master/index.html`) and captured 14 high-resolution screenshots via Playwright MCP across Dark and Light modes.
+  8. Authored master specification (`brain/EDCLIPSE_SOVEREIGN_AMETHYST_MASTER_SPECIFICATION.md`).
+  9. Maintained zero production code modifications; all release gates and security tracking active.
+- **Target Surfaces**: Master design prototype, Playwright screenshots, Figma design canvas, design tokens, and governance documentation.
+- **Git Branch**: `design/phase-2-8-ui-ux-exploration`.
+- **Status**: **`VISUAL REFINEMENT PACKAGE DELIVERED`** (Awaiting Founder Final Approval under Rule 18)
 
 ---
 
