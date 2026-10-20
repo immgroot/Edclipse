@@ -412,9 +412,15 @@ const inputHtml = renderToString(
   })
 );
 
+function labelMatchesControl(html: string, controlTag: string): boolean {
+  const forValue = html.match(/<label[^>]*\sfor="([^"]+)"/)?.[1];
+  const idValue = html.match(new RegExp(`<${controlTag}[^>]*\\sid="([^"]+)"`))?.[1];
+  return Boolean(forValue && idValue && forValue === idValue);
+}
+
 assert(inputHtml.includes("<label"), "Input renders accessible <label>");
 assert(
-  /for="([^"]+)"/.test(inputHtml) && /id="([^"]+)"/.test(inputHtml),
+  labelMatchesControl(inputHtml, "input"),
   "Input label 'for' attribute matches input 'id' attribute"
 );
 assert(inputHtml.includes('aria-invalid="true"'), "Input with error sets aria-invalid='true'");
@@ -459,7 +465,7 @@ const selectHtml = renderToString(
 assert(selectHtml.includes("<select"), "Select renders correctly");
 assert(selectHtml.includes("<label"), "Select renders accessible <label>");
 assert(
-  /for="([^"]+)"/.test(selectHtml) && /id="([^"]+)"/.test(selectHtml),
+  labelMatchesControl(selectHtml, "select"),
   "Select label 'for' matches select 'id'"
 );
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { Button } from "../components/ui/Button";
 import { Badge } from "../components/ui/Badge";
 import { Input } from "../components/ui/Input";
@@ -156,6 +156,7 @@ describe("Phase 2.8 Batch 1 Desktop Primitives Battery", () => {
 
     it("handles clipboard rejection gracefully without showing 'Copied'", async () => {
       const writeTextMock = vi.fn().mockRejectedValue(new Error("Permission denied"));
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
       Object.assign(navigator, {
         clipboard: {
           writeText: writeTextMock,
@@ -167,7 +168,9 @@ describe("Phase 2.8 Batch 1 Desktop Primitives Battery", () => {
       fireEvent.click(copyBtn);
 
       expect(writeTextMock).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(warnSpy).toHaveBeenCalled());
       expect(screen.queryByText(/Copied/i)).not.toBeInTheDocument();
+      warnSpy.mockRestore();
     });
 
     it("renders overlay and overlay-brand badge variants", () => {
