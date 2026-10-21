@@ -32,6 +32,7 @@ export interface PlaybackDeliveryPayload {
   isSigned: boolean;
   duration: number;
   captions: PlaybackCaptionTrack[];
+  isAdExempt?: boolean;
 }
 
 export interface SecurePlaybackAuthResult {
@@ -47,6 +48,7 @@ export interface SecurePlaybackAuthResult {
     courseSlug: string;
     courseTitle: string;
     isStaffPreview: boolean;
+    isAdExempt?: boolean;
   };
   playback?: PlaybackDeliveryPayload;
 }
@@ -179,7 +181,7 @@ export async function resolveSecurePlaybackAuth(
     }
 
     // DEC-029: Direct cash/wallet purchases are 100% ad-free during valid access, even for Starter accounts.
-    const enrType = entitlement.enrollment?.enrollmentType || (entitlement.enrollment as any)?.type;
+    const enrType = (entitlement as any).enrollment?.enrollmentType || (entitlement as any).enrollment?.type;
     if (
       enrType === "PAID" ||
       enrType === "ADMIN_PAID" ||

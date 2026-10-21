@@ -469,6 +469,7 @@ export async function checkLectureEntitlement(
   hasAccess: boolean;
   reason?: string;
   lecture?: any;
+  enrollment?: any;
 }> {
   if (userRole === "ADMIN" || userRole === "SUPER_ADMIN" || userRole === "PLATFORM_ADMIN") {
     return { hasAccess: true };
