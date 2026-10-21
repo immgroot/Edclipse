@@ -165,7 +165,8 @@ export async function resolveSecurePlaybackAuth(
     }
   }
 
-  // 5. Verify Active Course Entitlement
+  // 5. Verify Active Course Entitlement & DEC-029 Ad Exemption
+  let isAdExempt = isStaffPreview;
   if (!isStaffPreview) {
     const entitlement = await checkLectureEntitlement(user.id, lectureId, user.role);
     if (!entitlement.hasAccess) {
@@ -175,6 +176,17 @@ export async function resolveSecurePlaybackAuth(
         error: "Active course enrollment required.",
         code: entitlement.reason || "NOT_ENROLLED",
       };
+    }
+
+    // DEC-029: Direct cash/wallet purchases are 100% ad-free during valid access, even for Starter accounts.
+    const enrType = entitlement.enrollment?.enrollmentType || (entitlement.enrollment as any)?.type;
+    if (
+      enrType === "PAID" ||
+      enrType === "ADMIN_PAID" ||
+      enrType === "ADMIN_COMPLIMENTARY" ||
+      enrType === "ADMIN_FREE"
+    ) {
+      isAdExempt = true;
     }
   }
 
@@ -307,8 +319,10 @@ export async function resolveSecurePlaybackAuth(
         courseSlug: lecture.section.course.slug,
         courseTitle: lecture.section.course.title,
         isStaffPreview,
+        isAdExempt,
       },
       playback: {
+        isAdExempt,
         provider: "bunny",
         videoId: bunnyId,
         libraryId: bunnyLib,
@@ -347,8 +361,10 @@ export async function resolveSecurePlaybackAuth(
         courseSlug: lecture.section.course.slug,
         courseTitle: lecture.section.course.title,
         isStaffPreview,
+        isAdExempt,
       },
       playback: {
+        isAdExempt,
         provider: "youtube",
         videoId: ytId,
         libraryId: null,
@@ -383,8 +399,10 @@ export async function resolveSecurePlaybackAuth(
         courseSlug: lecture.section.course.slug,
         courseTitle: lecture.section.course.title,
         isStaffPreview,
+        isAdExempt,
       },
       playback: {
+        isAdExempt,
         provider: "vimeo",
         videoId: vimeoId,
         libraryId: null,
@@ -425,8 +443,10 @@ export async function resolveSecurePlaybackAuth(
         courseSlug: lecture.section.course.slug,
         courseTitle: lecture.section.course.title,
         isStaffPreview,
+        isAdExempt,
       },
       playback: {
+        isAdExempt,
         provider: "direct",
         videoId: lecture.id,
         libraryId: null,

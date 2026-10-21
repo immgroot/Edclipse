@@ -414,6 +414,12 @@ export async function GET(
                 isUnlimited: entitlementResult.enrollment.isUnlimited,
                 status: entitlementResult.enrollment.status,
                 consumesFreeSlot: entitlementResult.enrollment.consumesFreeSlot,
+                isAdExempt:
+                  entitlementResult.enrollment.enrollmentType === "PAID" ||
+                  entitlementResult.enrollment.enrollmentType === "ADMIN_PAID" ||
+                  entitlementResult.enrollment.enrollmentType === "ADMIN_COMPLIMENTARY" ||
+                  user?.role === "ADMIN" ||
+                  user?.role === "SUPER_ADMIN",
               }
             : null,
           totalDuration,
