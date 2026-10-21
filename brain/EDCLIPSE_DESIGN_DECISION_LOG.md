@@ -301,58 +301,38 @@
 
 ---
 
-### `DEC-025`: Sovereign Amethyst Public Website & Course Catalog Redesign — Batch 2 Design Exploration
+### `DEC-025`: Sovereign Amethyst Public Website & Course Catalog Redesign — Batch 2 Refined Exploration
 - **Date:** October 21, 2026
-- **Status:** **`DESIGN PROTOTYPE COMPLETED & VERIFIED (BRANCH: feat/ui-phase-2-8-batch-2-storefront-design; AWAITING FOUNDER VISUAL APPROVAL; RULE 18 HOLD)`**
-- **Decision:** Executed design-first exploration for Phase 2.8 Batch 2 covering the public website, discovery course catalog, and course details overview without mutating production routes:
-  1. **Platform Audit & Architectural Assessment:**
-     - Identified hardcoded dark styling (`bg-[#09090b]`, `bg-zinc-950`) in `src/app/page.tsx` and `src/app/courses/page.tsx` that breaks light-mode fidelity.
-     - Identified missing primary navigation link to Course Catalog and absent desktop search bar in `src/components/Navbar.tsx`.
-     - Identified unbounded course shelves in `DiscoveryStorefront.tsx` risking vertical content overflow; standardized on bounded 8-course shelves with direct "View All" flows.
-     - Documented migration path to adopt centralized Batch 1 primitives (`CourseCardBase`, `Button`, `Badge`, `Input`, `SearchInput`, `Card`, `Tabs`).
-  2. **Isolated Prototype Studio (`prototypes/phase-2-8-batch-2/index.html`):**
-     - Standalone, zero-dependency, interactive prototype studio showcasing four dedicated views:
-       * **Homepage (Light & Dark):** Canonical Horizon E vector mark, sticky responsive navbar, live global search with instant client filtering, dynamic hero carousel (tracks, CTAs, interactive indicators), 4 specialized learning tracks with icon badges, 8-course discovery shelf using authentic CourseCardBase layout and canonical brand fallback artwork, authentic 3-tier membership comparison banner (Core $2.49/mo, Plus $3.99/mo, Elite $7.49/mo with credit allocations), community endorsement cards, and comprehensive platform footer.
-       * **Course Catalog (Light & Dark):** Breadcrumb header, live search query input with clear trigger, interactive category pills ("All Tracks", "Cybersecurity & Pentesting", "Cloud Architecture", "Full-Stack Web Dev", "Machine Learning & AI", "Reverse Engineering"), access filter pills ("All Courses", "Included in Pass", "My Enrolled"), sort dropdown ("Most Popular", "Highest Rated", "Newest Releases", "Price: Low to High", "Price: High to Low"), and responsive auto-fitting course card grid.
-       * **Course Details (`ethical-hacking`):** Breadcrumb hierarchy, competency badges, course title and rating summary, interactive accordion curriculum (3 sections, 10 lectures with duration and free-preview indicators), sticky desktop pricing/enrollment card with prominent 1-credit redemption action and membership access indicators, instructor bio card, and verified student reviews.
-       * **Component Usage Specs:** Comprehensive design token reference displaying surface colors, border hairlines, text hierarchies, corner radii standards (8px/12px/16px), elevation shadows, specular highlight metrics, and interactive states.
-  3. **Automated Visual Capture Suite (`scripts/capture_batch_2_screenshots.ts`):**
-     - Generated 17 high-resolution Playwright proofs across desktop (1440px), laptop/tablet (1024px/768px), mobile (375px), ultra-narrow (320px), mobile drawer, and wide (1920px) viewports:
-       1. `01-batch-2-homepage-dark-1440px.png`
-       2. `02-batch-2-homepage-light-1440px.png`
-       3. `03-batch-2-catalog-dark-1440px.png`
-       4. `04-batch-2-catalog-light-1440px.png`
-       5. `05-batch-2-details-dark-1440px.png`
-       6. `06-batch-2-details-light-1440px.png`
-       7. `07-batch-2-component-specs-dark.png`
-       8. `08-batch-2-tablet-768px-homepage-dark.png`
-       9. `09-batch-2-tablet-768px-catalog-light.png`
-       10. `10-batch-2-mobile-375px-homepage-dark.png`
-       11. `11-batch-2-mobile-375px-homepage-light.png`
-       12. `12-batch-2-mobile-375px-catalog-dark.png`
-       13. `13-batch-2-mobile-375px-details-light.png`
-       14. `14-batch-2-mobile-drawer-open-dark.png`
-       15. `15-batch-2-mobile-320px-homepage-dark.png`
-       16. `16-batch-2-mobile-320px-catalog-light.png`
-       17. `17-batch-2-wide-1920px-homepage-dark.png`
-  4. **WCAG AA Contrast & Accessibility Validation:**
-     - Primary button CTA (white on `#7c3aed` / `#8b5cf6`): 5.7:1 (dark), 7.1:1 (light) contrast (WCAG AA pass).
-     - Heading & title text (zinc-100 on `#09090d` / slate-900 on `#f9f8f6`): >15:1 contrast (WCAG AAA pass).
-     - Muted metadata & subtitle text (zinc-400 / stone-600): 7.76:1 (dark), 7.30:1 (light) contrast (WCAG AA pass).
-     - Border hairlines (`#2d2b42` / `#e7e5e4`): subtle, non-intrusive container definition.
-     - Responsive layouts verified at 320px without horizontal overflow or text clipping.
-  5. **Automated Test Battery & Regression Guard (100% Green):**
-     - Web & Desktop TypeScript (`tsc --noEmit`): 0 errors.
-     - Batch 1 Refinement Suite (`tests/test_batch_1_refinements.ts`): 109/109 assertions passing.
-     - Desktop Vitest Battery (`apps/edclipse-desktop`): 15/15 files, 162/162 tests passing.
-     - Theme Trimodal Suite (`tests/test_theme_initialization_and_persistence.ts`): 25/25 passing.
-     - Security Hotfix Suite (`tests/test_focused_security_verification_hotfix_v2.ts`): 46/46 passing.
-  6. **Rule 18 Hold & Boundaries:**
-     - Production routes untouched on this feature branch.
-     - Isolated prototype studio and screenshots delivered for founder visual review.
-     - Strictly NO merge to `main`, NO deployment to Contabo VPS (`169.58.74.10`), NO desktop installer publication, and all 4 physical release gates remain OPEN.
+- **Status:** **`APPROVED DESIGN DIRECTION — REFINED PROTOTYPE DELIVERED (BRANCH: feat/ui-phase-2-8-batch-2-storefront-design; RULE 18 HOLD; PRODUCTION IMPLEMENTATION NOT YET AUTHORIZED)`**
+- **Founder Guidance:** Direction approved. Layout decisions confirmed (8-course shelf cap, 4×2 desktop grid, horizontal catalog filters with mobile drawer, sticky pricing rail, accessible accordion). Directed thorough audit of real credit economics, membership rules, wallet isolation, regional pricing, and demonstration data disclaimers before production implementation.
+- **Refinement Execution & Architecture Audit:**
+  1. **Approved Visual Layout Decisions (Founder Confirmed):**
+     - **Homepage Shelf Density:** Strictly capped at **8 courses per shelf** (4 columns × 2 rows on desktop, 2 on tablet, 1 on mobile). Eliminates vertical scroll walls and standardizes visual pacing. Direct "View All in Catalog" link to filtered catalog.
+     - **Catalog Navigation:** Top horizontal category and access filter pills, sorting select dropdown, responsive card grid, interactive pagination, and accessible mobile filter drawer (`#catalog-mobile-filter-drawer`).
+     - **Course Details Layout:** Sticky desktop pricing rail (`top-24`) and stacked mobile pricing card with explicit dual actions (Credit unlock vs Monetary purchase).
+     - **Curriculum Presentation:** Accessible accordion with section lecture counts, duration summaries, and authentic "Free Preview" indicators.
+     - **Corner Radii Hierarchy:** 12px for standard controls, 8px for inner chips/badges, 16px/24px for card containers.
+  2. **Verified Business & Credit Rules (Strict Separation from Layout):**
+     - **Fixed 1-Credit Invariant (`DEC-002`):** Every credit-eligible course redemption costs **strictly 1 credit** across all tiers. Variable credit pricing (e.g. charging 2, 3, or 5 credits) is strictly prohibited.
+     - **Mandatory Manual Redemption (`DEC-003`):** Credit redemption requires an explicit, confirmed manual action by the student. Zero automatic spending or auto-renewal into course access.
+     - **Starter Free Tier (`DEC-004`):** 1 credit upon email verification, 1 credit per rolling 30-day account cycle. **Strictly non-stacking (max balance 1)**. Unused credit expires at cycle boundary. Student learning data (progress, completed lectures, notes, bookmarks) remains 100% preserved.
+     - **Advertisements Never Award Credits (`DEC-006`):** Starter students see display and lecture video ads (pre-roll + 50% mid-roll). Rewarded-ad credits are strictly prohibited.
+     - **Complete Ledger Isolation Invariant:** The platform maintains three completely independent ledgers: Course-Access Credits ≠ Monetary Wallet Funds (`User.walletBalanceMinor`) ≠ Loyalty Points (`User.loyaltyPoints`).
+     - **Five Course Access Modes (System 1):** `FREE` ($0, 0 credits), `PAID` (monetary only, 0 credits), `CREDIT_ONLY` (1 credit strictly; no cash checkout), `PAID_OR_CREDITS` (1 credit OR cash), and independent `MEMBERSHIP_INCLUDED` (active tier members access for 0 credits and $0).
+     - **Regional Pricing & Currency Binding (System 4, Payments 5.3.2):** Geographic binding to PKR, INR, USD. Tier prices ($2.49, $3.99, $7.49) and allowances (2/1, 5/3, 8/5) are **proposed starting catalog defaults (`OPEN-DEC-05`)**, admin-configurable via Admin Pricing Manager. Currency selectors are strictly prohibited on production buyer surfaces.
+  3. **Refined Interactive Prototype Studio (`prototypes/phase-2-8-batch-2/index.html`):**
+     - **Regional Currency Preview Switcher:** Global (USD $), Pakistan (PKR Rs), India (INR ₹) toggles showing authentic regional tier prices and course prices.
+     - **Mobile Catalog Filter Drawer:** Slide-over modal drawer with category pills, access pills, sort select, and apply/reset actions.
+     - **Interactive Pagination:** Responsive pagination with page numbers, items range ("Showing 1–8 of 8 courses"), and previous/next states.
+     - **Simulation Toggles:** Interactive toggles for Amethyst skeleton shimmer loading state and empty search results state.
+     - **Three Ledgers in Header:** Header explicitly displays Course Credits (1 Credit), Monetary Wallet Balance ($24.50 / Rs 4,200), and Membership Status (Plus Pass • 22d).
+     - **Demonstration Data Disclaimers:** Visible `[Demo Sample]` indicators on ratings, student enrollments, and reviews.
+  4. **Automated Visual Capture Suite (20 Proofs Captured):**
+     - Updated `scripts/capture_batch_2_screenshots.ts` to capture 20 high-resolution proofs including Mobile Filter Drawer (`18-batch-2-mobile-catalog-filter-drawer.png`), Regional Pricing PKR (`19-batch-2-catalog-regional-pkr.png`), and Skeleton Loading (`20-batch-2-homepage-skeleton-loading.png`).
+  5. **Rule 18 Boundaries & Next Steps:**
+     - Zero production routes rewritten. Stopped under Rule 18 for founder review of the refined prototype and verified business rules.
 - **Governing Branch:** `feat/ui-phase-2-8-batch-2-storefront-design`.
-- **Governing Rule 18 Hold:** Stopped for founder visual approval. Production implementation will only proceed after separate explicit authorization.
+- **Governing Rule 18 Hold:** Awaiting founder authorization for production implementation.
 
 ---
 

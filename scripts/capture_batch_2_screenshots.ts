@@ -26,7 +26,7 @@ async function saveScreenshot(buffer: Buffer, filename: string) {
 }
 
 async function run() {
-  console.log(`Starting Phase 2.8 Batch 2 visual capture...`);
+  console.log(`Starting Phase 2.8 Batch 2 visual capture (Refined)...`);
   console.log(`Prototype URL: ${PROTOTYPE_URL}`);
 
   const browser = await chromium.launch({ headless: true });
@@ -50,6 +50,8 @@ async function run() {
       setTheme('dark');
       // @ts-ignore
       switchView('homepage');
+      // @ts-ignore
+      setPricingRegion('GLOBAL');
     });
     await desktopPage.waitForTimeout(300);
     const hpDark = await desktopPage.screenshot({ fullPage: true });
@@ -61,6 +63,8 @@ async function run() {
       setTheme('light');
       // @ts-ignore
       switchView('homepage');
+      // @ts-ignore
+      setPricingRegion('GLOBAL');
     });
     await desktopPage.waitForTimeout(300);
     const hpLight = await desktopPage.screenshot({ fullPage: true });
@@ -110,7 +114,7 @@ async function run() {
     const detailsLight = await desktopPage.screenshot({ fullPage: true });
     await saveScreenshot(detailsLight, "06-batch-2-details-light-1440px.png");
 
-    // 1.7 Component Matrix - Dark
+    // 1.7 Component Matrix & Economics Audit - Dark
     await desktopPage.evaluate(() => {
       // @ts-ignore
       setTheme('dark');
@@ -120,6 +124,38 @@ async function run() {
     await desktopPage.waitForTimeout(300);
     const docsDark = await desktopPage.screenshot({ fullPage: true });
     await saveScreenshot(docsDark, "07-batch-2-component-specs-dark.png");
+
+    // 1.8 Regional Pricing Simulation in Catalog (PKR - Pakistan)
+    await desktopPage.evaluate(() => {
+      // @ts-ignore
+      setTheme('dark');
+      // @ts-ignore
+      switchView('catalog');
+      // @ts-ignore
+      setPricingRegion('PK');
+    });
+    await desktopPage.waitForTimeout(300);
+    const regPkr = await desktopPage.screenshot({ fullPage: true });
+    await saveScreenshot(regPkr, "19-batch-2-catalog-regional-pkr.png");
+
+    // 1.9 Skeleton Loading State Simulation (Homepage)
+    await desktopPage.evaluate(() => {
+      // @ts-ignore
+      switchView('homepage');
+      // @ts-ignore
+      toggleSkeletonLoading();
+    });
+    await desktopPage.waitForTimeout(300);
+    const skeletonLoading = await desktopPage.screenshot({ fullPage: true });
+    await saveScreenshot(skeletonLoading, "20-batch-2-homepage-skeleton-loading.png");
+
+    // Reset skeleton and region
+    await desktopPage.evaluate(() => {
+      // @ts-ignore
+      toggleSkeletonLoading();
+      // @ts-ignore
+      setPricingRegion('GLOBAL');
+    });
 
     await desktopPage.close();
 
@@ -224,6 +260,19 @@ async function run() {
     const mobDrawerDark = await mobilePage.screenshot({ fullPage: false });
     await saveScreenshot(mobDrawerDark, "14-batch-2-mobile-drawer-open-dark.png");
 
+    // 3.6 Mobile Catalog Filter Drawer Open (Dark)
+    await mobilePage.evaluate(() => {
+      // @ts-ignore
+      toggleMobileMenu(); // close nav drawer
+      // @ts-ignore
+      switchView('catalog');
+      // @ts-ignore
+      toggleMobileFilterDrawer(); // open filter drawer
+    });
+    await mobilePage.waitForTimeout(300);
+    const mobFilterDrawer = await mobilePage.screenshot({ fullPage: false });
+    await saveScreenshot(mobFilterDrawer, "18-batch-2-mobile-catalog-filter-drawer.png");
+
     await mobilePage.close();
 
     // =========================================================================
@@ -282,7 +331,7 @@ async function run() {
 
     await widePage.close();
 
-    console.log("\n>>> ALL 17 BATCH 2 VISUAL PROOFS SUCCESSFULLY CAPTURED <<<");
+    console.log("\n>>> ALL 20 BATCH 2 VISUAL PROOFS SUCCESSFULLY CAPTURED <<<");
   } finally {
     await browser.close();
   }
