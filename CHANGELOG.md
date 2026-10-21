@@ -2,6 +2,32 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.17.0-dev] — 2026-10-21 (Delivery Branch: `feat/ui-phase-2-8-batch-2-storefront-design`)
+### Phase 2.8 Batch 2: Sovereign Amethyst Storefront Prototypes & Business Policy Approvals (DEC-025 through DEC-030)
+
+#### Added & Enhanced (Storefront Design Exploration & Business Architecture)
+- **Sovereign Amethyst Storefront Prototype Studio (`prototypes/phase-2-8-batch-2/index.html`)**:
+  - Implemented standalone interactive prototype studio for Homepage, Course Catalog, Course Detail, and Checkout modal.
+  - Strict 8-course shelf limit (4×2 desktop grid, 2-col tablet, 1-col mobile) eliminating vertical scroll walls.
+  - Top horizontal category and access filter pills, responsive card grid, and interactive pagination.
+  - Accessible mobile catalog filter drawer (`#catalog-mobile-filter-drawer`) with keyboard `Esc` and backdrop click dismissal.
+  - Interactive simulation toggles: Amethyst skeleton shimmer loading state and empty search results state.
+  - Dedicated 3-ledger header: Course-Access Credits (Fixed 1-Credit Invariant), Monetary Wallet Balance, and Membership Status.
+  - Regional pricing preview switcher (USD $, PKR Rs, INR ₹) illustrating geographic currency binding.
+  - Captured 20 high-resolution visual proofs across desktop, tablet, mobile (375px/320px), drawer, PKR pricing, and skeleton states.
+- **Founder Business Policy Confirmations (`DEC-026` through `DEC-030`)**:
+  - `DEC-026` (`OPEN-DEC-01`): Manual subscription renewal only for initial release. No recurring auto-charges every 30 days. Pre-expiry notifications via existing notification channels. Zero silent wallet debits.
+  - `DEC-027` (`OPEN-DEC-02`): Pause Starter credit issuance while active paid membership exists. Do not accumulate deferred credits. Resume deterministically post-expiry without disrupting existing course access or learning history.
+  - `DEC-028` (`OPEN-DEC-03`): Course credit redemption grants strictly **30 full days** from timestamp of redemption (`Enrollment.expiresAt = now + 30d`), independent of membership cycle boundaries. Learning progress, notes, and bookmarks remain preserved post-expiry.
+  - `DEC-029` (`OPEN-DEC-04`): Individually purchased courses are **100% ad-free** during valid access period, even on Starter accounts.
+  - `DEC-030` (`OPEN-DEC-05`): Initial membership catalog configuration confirmed: Starter (Free, 1/1), Core ($2.49 / Rs 400, 2 initial / 1 renewal), Plus ($3.99 / Rs 699, 5 initial / 3 renewal), Elite ($7.49 / Rs 1,499, 8 initial / 5 renewal). Allowances are admin-configurable; no buyer currency toggles.
+- **Codebase Forensic Audit & Implementation Roadmapping**:
+  - Audited existing billing, enrollment, entitlement, and playback engines.
+  - Discovered critical enrollment expiration discrepancy in `src/app/api/courses/[slug]/enroll/route.ts` (currently setting `expiresAt: activeSub.expiresAt` vs `DEC-028` 30-day requirement).
+  - Traced additional allowances (1/3/5) to subsequent 30-day manual renewal allowances.
+  - Updated Rule 17 documentation across 10 core specification files.
+  - Maintained Invariant Rule 18 release hold: zero production routes modified; no merge to `main`; no VPS deployment; no desktop installer publication.
+
 ## [1.16.0-dev] — 2026-10-20 (Delivery Branch: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`, PR #31)
 ### Phase 2.8 Batch 1: Sovereign Amethyst Shared UI Foundation & Foundational Primitives (DEC-024 / DEC-024.1)
 

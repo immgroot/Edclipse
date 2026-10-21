@@ -301,10 +301,17 @@
 
 ---
 
-### `DEC-025`: Sovereign Amethyst Public Website & Course Catalog Redesign — Batch 2 Refined Exploration
+### `DEC-025`: Sovereign Amethyst Public Website & Course Catalog Redesign — Batch 2 Exploration & Business Policy Approvals
 - **Date:** October 21, 2026
-- **Status:** **`APPROVED DESIGN DIRECTION — REFINED PROTOTYPE DELIVERED (BRANCH: feat/ui-phase-2-8-batch-2-storefront-design; RULE 18 HOLD; PRODUCTION IMPLEMENTATION NOT YET AUTHORIZED)`**
-- **Founder Guidance:** Direction approved. Layout decisions confirmed (8-course shelf cap, 4×2 desktop grid, horizontal catalog filters with mobile drawer, sticky pricing rail, accessible accordion). Directed thorough audit of real credit economics, membership rules, wallet isolation, regional pricing, and demonstration data disclaimers before production implementation.
+- **Status:** **`APPROVED DESIGN DIRECTION & FOUNDER BUSINESS POLICIES CONFIRMED (DEC-026 to DEC-030; IMPLEMENTATION PENDING ON BRANCH: feat/ui-phase-2-8-batch-2-storefront-design; RULE 18 HOLD)`**
+- **Founder Guidance & Approvals:**
+  1. Direction approved. Visual layout decisions confirmed: maximum 8 courses per shelf, 4×2 desktop grid, horizontal catalog filters with mobile drawer, sticky pricing rail, accessible accordion curriculum.
+  2. Founder approved all five business policies (`OPEN-DEC-01` through `OPEN-DEC-05`):
+     - `DEC-026` (`OPEN-DEC-01`): Manual subscription renewal only for initial release; pre-expiry notifications; no silent recurring deductions.
+     - `DEC-027` (`OPEN-DEC-02`): Pause Starter credit issuance while active paid membership exists; no deferred credit accumulation; deterministic resume post-expiry.
+     - `DEC-028` (`OPEN-DEC-03`): Course credit redemption grants strictly **30 full days** from timestamp of redemption (`now + 30 days`), independent of membership cycle boundaries.
+     - `DEC-029` (`OPEN-DEC-04`): Courses purchased directly with cash or wallet are **100% ad-free** during valid access period, even on Starter accounts.
+     - `DEC-030` (`OPEN-DEC-05`): Initial membership catalog configuration confirmed: Starter (Free, 1/1), Core ($2.49 / Rs 400, 2 initial / 1 renewal), Plus ($3.99 / Rs 699, 5 initial / 3 renewal), Elite ($7.49 / Rs 1,499, 8 initial / 5 renewal). Allowances are admin-configurable; no buyer currency toggles.
 - **Refinement Execution & Architecture Audit:**
   1. **Approved Visual Layout Decisions (Founder Confirmed):**
      - **Homepage Shelf Density:** Strictly capped at **8 courses per shelf** (4 columns × 2 rows on desktop, 2 on tablet, 1 on mobile). Eliminates vertical scroll walls and standardizes visual pacing. Direct "View All in Catalog" link to filtered catalog.
@@ -314,12 +321,13 @@
      - **Corner Radii Hierarchy:** 12px for standard controls, 8px for inner chips/badges, 16px/24px for card containers.
   2. **Verified Business & Credit Rules (Strict Separation from Layout):**
      - **Fixed 1-Credit Invariant (`DEC-002`):** Every credit-eligible course redemption costs **strictly 1 credit** across all tiers. Variable credit pricing (e.g. charging 2, 3, or 5 credits) is strictly prohibited.
-     - **Mandatory Manual Redemption (`DEC-003`):** Credit redemption requires an explicit, confirmed manual action by the student. Zero automatic spending or auto-renewal into course access.
-     - **Starter Free Tier (`DEC-004`):** 1 credit upon email verification, 1 credit per rolling 30-day account cycle. **Strictly non-stacking (max balance 1)**. Unused credit expires at cycle boundary. Student learning data (progress, completed lectures, notes, bookmarks) remains 100% preserved.
-     - **Advertisements Never Award Credits (`DEC-006`):** Starter students see display and lecture video ads (pre-roll + 50% mid-roll). Rewarded-ad credits are strictly prohibited.
+     - **Mandatory Manual Redemption (`DEC-003` & `DEC-026`):** Credit redemption requires an explicit, confirmed manual action by the student. Zero automatic spending or auto-renewal into course access. Subscriptions also operate on manual renewal only for initial release.
+     - **Starter Free Tier (`DEC-004` & `DEC-027`):** 1 credit upon email verification, 1 credit per rolling 30-day account cycle. **Strictly non-stacking (max balance 1)**. Unused credit expires at cycle boundary. Paused during active paid subscriptions. Student learning data (progress, completed lectures, notes, bookmarks) remains 100% preserved.
+     - **Course Access Duration (`DEC-028`):** Unlocked courses grant strictly 30 days from timestamp of redemption (`now + 30 days`), independent of membership period end date.
+     - **Advertisements & Ad Exemptions (`DEC-006` & `DEC-029`):** Starter students see display and lecture video ads (pre-roll + 50% mid-roll). Ads NEVER award credits. Individually purchased paid courses are 100% ad-free during valid access period.
      - **Complete Ledger Isolation Invariant:** The platform maintains three completely independent ledgers: Course-Access Credits ≠ Monetary Wallet Funds (`User.walletBalanceMinor`) ≠ Loyalty Points (`User.loyaltyPoints`).
      - **Five Course Access Modes (System 1):** `FREE` ($0, 0 credits), `PAID` (monetary only, 0 credits), `CREDIT_ONLY` (1 credit strictly; no cash checkout), `PAID_OR_CREDITS` (1 credit OR cash), and independent `MEMBERSHIP_INCLUDED` (active tier members access for 0 credits and $0).
-     - **Regional Pricing & Currency Binding (System 4, Payments 5.3.2):** Geographic binding to PKR, INR, USD. Tier prices ($2.49, $3.99, $7.49) and allowances (2/1, 5/3, 8/5) are **proposed starting catalog defaults (`OPEN-DEC-05`)**, admin-configurable via Admin Pricing Manager. Currency selectors are strictly prohibited on production buyer surfaces.
+     - **Regional Pricing & Currency Binding (`DEC-030`, System 4, Payments 5.3.2):** Geographic binding to PKR, INR, USD. Initial catalog baseline confirmed with 1/3/5 renewal allowances. Currency selectors are strictly prohibited on production buyer surfaces.
   3. **Refined Interactive Prototype Studio (`prototypes/phase-2-8-batch-2/index.html`):**
      - **Regional Currency Preview Switcher:** Global (USD $), Pakistan (PKR Rs), India (INR ₹) toggles showing authentic regional tier prices and course prices.
      - **Mobile Catalog Filter Drawer:** Slide-over modal drawer with category pills, access pills, sort select, and apply/reset actions.
@@ -329,8 +337,12 @@
      - **Demonstration Data Disclaimers:** Visible `[Demo Sample]` indicators on ratings, student enrollments, and reviews.
   4. **Automated Visual Capture Suite (20 Proofs Captured):**
      - Updated `scripts/capture_batch_2_screenshots.ts` to capture 20 high-resolution proofs including Mobile Filter Drawer (`18-batch-2-mobile-catalog-filter-drawer.png`), Regional Pricing PKR (`19-batch-2-catalog-regional-pkr.png`), and Skeleton Loading (`20-batch-2-homepage-skeleton-loading.png`).
-  5. **Rule 18 Boundaries & Next Steps:**
-     - Zero production routes rewritten. Stopped under Rule 18 for founder review of the refined prototype and verified business rules.
+  5. **Implementation Gap Analysis & Roadmapping:**
+     - Discrepancy discovered in `src/app/api/courses/[slug]/enroll/route.ts` lines 266 and 279 (setting `expiresAt: activeSub.expiresAt` vs `DEC-028` 30-day requirement).
+     - Need for `renewalAllowance` schema property on `MembershipTier` or tier configuration model.
+     - Player controller check for `enrollment.enrollmentType === "PAID"` to suppress ads (`DEC-029`).
+  6. **Rule 18 Boundaries & Stop Condition:**
+     - Zero production routes rewritten. Documentation package delivered; stopped under Rule 18 awaiting founder authorization for production code implementation.
 - **Governing Branch:** `feat/ui-phase-2-8-batch-2-storefront-design`.
 - **Governing Rule 18 Hold:** Awaiting founder authorization for production implementation.
 
@@ -345,4 +357,4 @@
 | **`OPEN-DESIGN-02`** | Desktop Materials | Windows 11 Mica vs Acrylic vs Solid Canvas | Benchmark GPU power consumption of Tauri v2 Mica window backdrop on laptops vs solid `#09090b` canvas. | **`OPEN`** |
 
 ---
-*Status: PHASE 2.8 BATCH 2 SOVEREIGN AMETHYST STOREFRONT DESIGN PROTOTYPES COMPLETED & LOCALLY VERIFIED (DEC-025). STOPPED FOR FOUNDER VISUAL APPROVAL. RULE 18 RELEASE HOLD ACTIVE.*
+*Status: PHASE 2.8 BATCH 2 SOVEREIGN AMETHYST STOREFRONT PROTOTYPES & BUSINESS DECISIONS FINALIZED (DEC-025 to DEC-030). POLICY CONFIRMED; PRODUCTION IMPLEMENTATION PENDING UNDER RULE 18 RELEASE HOLD.*

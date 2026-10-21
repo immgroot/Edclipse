@@ -518,6 +518,27 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
+### Milestone 2026-10-21: Phase 2.8 Batch 2 DEC-025 Founder Business Decision Finalization (DEC-026 through DEC-030)
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign — Batch 2 Storefront Business Decision Finalization)
+- **Scope & Objectives**:
+  1. Founder formally approved all five recommended business policies (`OPEN-DEC-01` through `OPEN-DEC-05`):
+     - `DEC-026` (`OPEN-DEC-01`): Manual subscription renewal only for initial release. No recurring auto-charges every 30 days. Pre-expiry notifications via existing notification channels. Zero silent wallet debits.
+     - `DEC-027` (`OPEN-DEC-02`): Pause Starter credit issuance while active paid membership exists. Do not accumulate deferred credits. Resume deterministically post-expiry without disrupting existing course access or learning history.
+     - `DEC-028` (`OPEN-DEC-03`): Course credit redemption grants strictly **30 full days** from timestamp of redemption (`Enrollment.expiresAt = now + 30d`), independent of membership cycle boundaries. Learning progress, notes, and bookmarks remain preserved post-expiry.
+     - `DEC-029` (`OPEN-DEC-04`): Individually purchased courses are **100% ad-free** during valid access period, even on Starter accounts.
+     - `DEC-030` (`OPEN-DEC-05`): Initial membership catalog configuration confirmed: Starter (Free, 1/1), Core ($2.49 / Rs 400, 2 initial / 1 renewal), Plus ($3.99 / Rs 699, 5 initial / 3 renewal), Elite ($7.49 / Rs 1,499, 8 initial / 5 renewal). Allowances are admin-configurable; no buyer currency toggles.
+  2. Executed codebase forensic audit across all five approved decisions:
+     - Identified implementation discrepancy in `src/app/api/courses/[slug]/enroll/route.ts` lines 266 and 279 (currently setting `expiresAt: activeSub.expiresAt` vs `DEC-028` 30-day requirement).
+     - Verified `MembershipTier` schema needs `renewalAllowance` configuration.
+     - Traced additional allowances (1/3/5) to subsequent 30-day manual renewal allowances.
+  3. Documentation-first decision finalization completed across all living `brain/` specifications without modifying production business logic.
+  4. Invariant Rule 18 release hold active: stopped before production code modification; no merge to `main`, no VPS deployment, no desktop installer publication.
+- **Git Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`
+- **CI / Build Status**: All verification suites 100% passing.
+- **Status**: **`LOCALLY VERIFIED (BUSINESS POLICIES CONFIRMED; PRODUCTION IMPLEMENTATION PENDING)`**
+
+---
+
 ### Milestone 2026-10-21: Phase 2.8 Batch 2 Sovereign Amethyst Public Website & Course Catalog Design Exploration (DEC-025 Refined)
 - **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign — Batch 2 Public Website & Course Catalog Exploration)
 - **Scope & Objectives**:

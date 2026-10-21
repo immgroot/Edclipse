@@ -2,7 +2,7 @@
 
 **Audited Date:** October 21, 2026  
 **Auditor:** Antigravity AI Engineering Pair & Founder  
-**Baseline Main Branch:** `main` (Commit `cda3feb`, PR #30 Merged)  
+**Baseline Main Branch:** `main` (Commit `e46cfdd`, PR #31 Merged)  
 **Production Commit SHA:** `962cdc7` / `9749deb`  
 **Production VPS Host:** Contabo Cloud VPS (`169.58.74.10`, Ubuntu 24.04)  
 
@@ -16,7 +16,7 @@ The following files represent the permanent, living foundation of the Edclipse p
 |---|---|---|
 | [`EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md) | **Product Master** | **Canonical source of truth for all business and product rules**: Fixed 1-credit invariant, Starter 30-day non-stacking tier, 30-day paid memberships, YouTube-style pre-roll and 50% mid-roll video ads, 5 course access modes, and the 16 core platform systems. |
 | [`00_DEVELOPMENT_MOTION_LOG.md`](00_DEVELOPMENT_MOTION_LOG.md) | **Audit Ledger** | Permanent chronological engineering ledger tracking every phase, milestone, branch, commit, PR, CI run, test assertion result, blocker, and next action across the 10 platform statuses. |
-| [`EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md) | **Decisions** | Chronological register of confirmed founder decisions (`DEC-001` through `DEC-025`), 8 open founder decisions (`OPEN-DEC-01` through `OPEN-DEC-08`), and preserved historical superseded models. |
+| [`EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md) | **Decisions** | Chronological register of confirmed founder decisions (`DEC-001` through `DEC-030`), open founder decisions (`OPEN-DEC-06` through `OPEN-DEC-08`), and preserved historical superseded models. |
 | [`EDCLIPSE_PHASE_HANDOFF.md`](EDCLIPSE_PHASE_HANDOFF.md) | **Handoff** | Context-resilient session handoff detailing active branches, PRs, verified test batteries, 4 unexecuted physical hardware release gates, and strict negative constraints ("What NOT to do"). |
 | [`EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`](EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md) | **Founder Directive** | Permanent record of founder design guidance across Phase 2.8 (initial exploration, rejection of speculative redesigns, mandatory motion polish, trimodal themes, and security carry-forward). |
 | [`EDCLIPSE_DESIGN_SYSTEM.md`](EDCLIPSE_DESIGN_SYSTEM.md) | **Design System** | *(Draft — Awaiting Founder Approval)* Foundational design tokens (colors, semantic palettes, typography scale, spacing grids, elevation, shadows, radii, component state matrix). |
@@ -24,7 +24,7 @@ The following files represent the permanent, living foundation of the Edclipse p
 | [`EDCLIPSE_UI_UX_GUIDELINES.md`](EDCLIPSE_UI_UX_GUIDELINES.md) | **Guidelines** | *(Draft — Awaiting Founder Approval)* Reusable component standards, responsive layout breakpoints, interaction patterns, error states, and empty states. |
 | [`EDCLIPSE_MOTION_SPECIFICATION.md`](EDCLIPSE_MOTION_SPECIFICATION.md) | **Motion** | *(Draft — Awaiting Founder Approval)* Restrained motion tokens (80–300ms), microinteractions, tactile controls, transitions, and `prefers-reduced-motion` fallbacks. |
 | [`EDCLIPSE_SCREEN_INVENTORY.md`](EDCLIPSE_SCREEN_INVENTORY.md) | **Inventory** | Audited catalog of all 49 web routes, 21 desktop views, 24 interactive modals/drawers, and 36 design primitives. |
-| [`EDCLIPSE_DESIGN_DECISION_LOG.md`](EDCLIPSE_DESIGN_DECISION_LOG.md) | **Design Log** | Permanent chronological ledger of visual, motion, brand, and interaction design decisions (DEC-013 through DEC-023). |
+| [`EDCLIPSE_DESIGN_DECISION_LOG.md`](EDCLIPSE_DESIGN_DECISION_LOG.md) | **Design Log** | Permanent chronological ledger of visual, motion, brand, and interaction design decisions (DEC-013 through DEC-030). |
 | [`00_MASTER_RULES.md`](00_MASTER_RULES.md) | **Governance** | Inviolable architectural, operational, financial, and security invariants. Includes Rule 17 for mandatory documentation synchronization and Rule 18 for permanent UI/UX design system governance. |
 | [`00_PROJECT_STATUS.md`](00_PROJECT_STATUS.md) | **Living Status** | Authoritative status across the 10 platform lifecycle states for every platform component. |
 | [`01_UNIFIED_MASTER_ROADMAP.md`](01_UNIFIED_MASTER_ROADMAP.md) | **Roadmap** | Complete multi-phase master roadmap (Phases 0–7 and Systems 1–16) with dependencies and complexity ratings. |

@@ -2,8 +2,8 @@
 
 **Current Baseline Commit**: `e46cfdd` (`main`)  
 **Active Working Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`  
-**Current Milestone**: Phase 2.8 Batch 2 — Sovereign Amethyst Public Website & Course Catalog Redesign (Design Exploration)  
-**Status**: **`BATCH 2 REFINED DESIGN PROTOTYPES & BUSINESS AUDIT DELIVERED (DEC-025); APPROVED DESIGN DIRECTION; PRODUCTION HOLD UNDER RULE 18`**  
+**Current Milestone**: Phase 2.8 Batch 2 — Sovereign Amethyst Public Website & Course Catalog Redesign & Business Decisions Finalization (DEC-025 through DEC-030)  
+**Status**: **`BATCH 2 PROTOTYPES & BUSINESS DECISIONS FINALIZED (DEC-025 to DEC-030); POLICY CONFIRMED; PRODUCTION IMPLEMENTATION PENDING UNDER RULE 18`**  
 **Last Synchronized**: 2026-10-21  
 
 ---
@@ -57,13 +57,24 @@
      * Focused Backend Security: 46/46 passed.
      * Desktop Production Build: Vite production build succeeded in 1.97s.
      * Web Production Build: Next.js production build succeeded across all 39 routes.
-3. **Rule 18 Boundaries & Stop Condition**:
-   - PR #31 squash-merged into `main` at commit `e46cfddc4b3e8e67f1c940415e7670ea77ef33b9`. Post-merge CI Run #39478067236 passed 100% green.
+3. **Batch 2 Refined Exploration & Business Decisions Finalized (`DEC-025` through `DEC-030`)**:
+   - Refined prototype studio delivered at `prototypes/phase-2-8-batch-2/index.html` with 20 high-resolution visual proofs.
+   - Founder approved all five business policies:
+     * `DEC-026` (`OPEN-DEC-01`): Manual subscription renewal only for initial release; no silent recurring debits; pre-expiry alerts.
+     * `DEC-027` (`OPEN-DEC-02`): Pause Starter credit issuance during active paid subscriptions; no deferred accumulation; deterministic resume post-expiry.
+     * `DEC-028` (`OPEN-DEC-03`): Course credit redemption grants strictly **30 full days** from timestamp of redemption (`now + 30 days`), independent of membership cycle end date.
+     * `DEC-029` (`OPEN-DEC-04`): Individually purchased courses are **100% ad-free** during valid access period, even on Starter accounts.
+     * `DEC-030` (`OPEN-DEC-05`): Initial membership catalog configuration confirmed: Starter (Free, 1/1), Core ($2.49 / Rs 400, 2 initial / 1 renewal), Plus ($3.99 / Rs 699, 5 initial / 3 renewal), Elite ($7.49 / Rs 1,499, 8 initial / 5 renewal). Allowances are admin-configurable; no buyer currency toggles.
+   - Codebase audit completed: identified critical enrollment expiration discrepancy in `src/app/api/courses/[slug]/enroll/route.ts` to be resolved in production implementation.
+   - Living documentation synchronized under Rule 17.
+4. **Rule 18 Boundaries & Stop Condition**:
+   - Baseline on `main` is commit `e46cfddc4b3e8e67f1c940415e7670ea77ef33b9` (PR #31 merged).
+   - Active working branch: `feat/ui-phase-2-8-batch-2-storefront-design`.
    - No merge to `main`.
    - No deployment to Contabo VPS (`169.58.74.10`).
    - No publication of desktop installers.
    - All 4 physical release gates remain OPEN.
-   - Batch 2 must not begin without separate founder authorization.
+   - Production implementation held pending explicit founder implementation authorization.
 
 ---
 

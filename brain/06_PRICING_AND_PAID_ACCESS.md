@@ -5,12 +5,14 @@ This document details the commercial pricing architecture, server-authoritative 
 ---
 
 > [!IMPORTANT]
-> **AUTHORITATIVE RECONCILIATION NOTICE (October 20, 2026)**:
-> Per founder decisions `DEC-001`, `DEC-004`, and `DEC-007` in [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md) and [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md):
+> **AUTHORITATIVE RECONCILIATION NOTICE (October 20, 2026; Reconciled October 21, 2026)**:
+> Per founder decisions `DEC-001`, `DEC-004`, `DEC-007`, and `DEC-026` through `DEC-030` in [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md) and [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md):
 > 1. **30-Day Periods**: All platform memberships (Starter, Core, Plus, Elite) operate on **30-day periods**.
-> 2. **Admin-Editable Tier Allowances**: First-purchase and renewal credit allowances are separately configurable by administrators in the Admin Pricing Manager. Proposed catalog defaults are Core (2 first / 1 renewal), Plus (5 first / 3 renewal), and Elite (8 first / 5 renewal). Elite has a defined allowance and broader eligibility; it is not hardcoded unlimited courses.
-> 3. **Starter Free Tier**: Free permanent tier with 1 credit upon email verification and 1 credit per rolling 30-day cycle (strictly non-stacking; max balance 1). Display + lecture video ads (pre-roll + 50% mid-roll). **Ads NEVER award credits**.
-> 4. **Fixed 1-Credit Invariant**: Every credit-eligible course costs **EXACTLY 1 CREDIT** to unlock.
+> 2. **Admin-Editable Tier Allowances (`DEC-030` / `OPEN-DEC-05`)**: First-purchase and renewal credit allowances are separately configurable by administrators in the Admin Pricing Manager. Confirmed baseline catalog defaults are Starter (1 first / 1 renewal), Core (2 first / 1 renewal), Plus (5 first / 3 renewal), and Elite (8 first / 5 renewal). The figures 1, 3, 5 denote subsequent 30-day manual renewal allowances.
+> 3. **Manual Renewal Only (`DEC-026` / `OPEN-DEC-01`)**: Subscriptions do NOT automatically charge cards or wallets every 30 days. Pre-expiry notifications alert users; manual checkout is required. Expired subscriptions never silently deduct wallet funds.
+> 4. **Starter Free Tier & Pause Rule (`DEC-004` & `DEC-027`)**: Free permanent tier with 1 credit upon email verification and 1 credit per rolling 30-day cycle (strictly non-stacking; max balance 1). Paused during active paid subscriptions; resumes deterministically post-expiry. Display + lecture video ads (pre-roll + 50% mid-roll). **Ads NEVER award credits**.
+> 5. **Direct Purchase Ad Exemption (`DEC-029` / `OPEN-DEC-04`)**: Courses purchased directly via monetary payment are 100% ad-free during valid access period, even on Starter accounts.
+> 6. **Fixed 1-Credit Invariant & 30-Day Access (`DEC-002` & `DEC-028`)**: Every credit-eligible course costs **EXACTLY 1 CREDIT** to unlock and grants strictly **30 full days** of course access from redemption timestamp (`now + 30d`).
 
 ---
 
@@ -29,9 +31,17 @@ This document details the commercial pricing architecture, server-authoritative 
 | Tier | Global (USD) | Pakistan (PKR) | India (INR) | Duration | First-Purchase Allowance | Renewal Allowance | Ads |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Starter** | Free ($0) | Free (Rs 0) | Free (₹0) | 30 Days (Rolling) | 1 Credit | 1 Credit (Non-stacking) | Yes (Pre/Mid-roll) |
-| **Core** | $2.49 | Rs 400.00 | Admin-configured | 30 Days | Admin-Editable *(Prop: 2)* | Admin-Editable *(Prop: 1)* | None (100% Ad-Free) |
-| **Plus** | $3.99 | Rs 699.00 | Admin-configured | 30 Days | Admin-Editable *(Prop: 5)* | Admin-Editable *(Prop: 3)* | None (100% Ad-Free) |
-| **Elite** | $7.49 | Rs 1,499.00 | Admin-configured | 30 Days | Admin-Editable *(Prop: 8)* | Admin-Editable *(Prop: 5)* | None (100% Ad-Free) |
+| **Core** | $2.49 | Rs 400.00 | ₹199.00 (Configurable) | 30 Days | 2 Credits (Admin-Editable) | 1 Credit (Admin-Editable) | None (100% Ad-Free) |
+| **Plus** | $3.99 | Rs 699.00 | ₹349.00 (Configurable) | 30 Days | 5 Credits (Admin-Editable) | 3 Credits (Admin-Editable) | None (100% Ad-Free) |
+| **Elite** | $7.49 | Rs 1,499.00 | ₹599.00 (Configurable) | 30 Days | 8 Credits (Admin-Editable) | 5 Credits (Admin-Editable) | None (100% Ad-Free) |
+
+> [!NOTE]
+> **Understanding the Tier Allowances (`DEC-030` / `OPEN-DEC-05`)**:
+> - The paired numbers (2/1, 5/3, 8/5) represent `[First-Purchase Allowance] / [Subsequent Renewal Allowance]`.
+> - **Core**: 2 credits granted upon initial subscription purchase; 1 credit granted upon each subsequent 30-day manual renewal.
+> - **Plus**: 5 credits granted upon initial subscription purchase; 3 credits granted upon each subsequent 30-day manual renewal.
+> - **Elite**: 8 credits granted upon initial subscription purchase; 5 credits granted upon each subsequent 30-day manual renewal.
+> - **Manual Renewal Invariant (`DEC-026`)**: All renewals require explicit learner action. Zero automated recurring billing runs on initial release.
 
 - **Catalog Precedence**: Manual regional prices (`pricePKRMinor`, `priceINRMinor`) take absolute priority over automatic conversion.
 - **Undefined Regional Prices**: If an INR price is not explicitly configured on a tier or course in manual mode, the system does not fabricate or guess prices; it fails closed to the base USD price.
