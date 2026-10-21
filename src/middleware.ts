@@ -72,22 +72,25 @@ export async function middleware(req: NextRequest) {
   }
 
   // 3. PRIORITY 2: Public API Endpoints
-  // Explicit whitelist for unauthenticated platform access (auth, health, desktop auth, webhooks, owner claim)
-  // NOTE: In a private platform, /api/courses and catalog APIs require an active authenticated session.
+  // Explicit whitelist for unauthenticated platform access (auth, health, desktop auth, webhooks, owner claim, course discovery)
   const isPublicApi =
     pathname === "/api/health" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/desktop/") ||
     pathname === "/api/contact" ||
-    pathname.startsWith("/api/admin/owner-claim");
+    pathname.startsWith("/api/admin/owner-claim") ||
+    pathname === "/api/courses" ||
+    (pathname.startsWith("/api/courses/") && !pathname.endsWith("/enroll") && !pathname.includes("/enroll/"));
 
   if (isPublicApi) {
     return NextResponse.next();
   }
 
-  // 4. PRIORITY 3: Public Pages (Auth, Status, Verification, Emergency Owner Claim, Legal)
-  // In a private learning platform, / (homepage), /courses (catalog), and /subscribe are RESTRICTED.
+  // 4. PRIORITY 3: Public Pages (Storefront, Catalog, Course Overview, Auth, Status, Legal)
   const isPublicPage =
+    pathname === "/" ||
+    pathname === "/courses" ||
+    pathname.startsWith("/courses/") ||
     pathname === "/terms" ||
     pathname === "/privacy" ||
     pathname === "/copyright" ||

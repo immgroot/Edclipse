@@ -16,11 +16,7 @@ export default async function CourseDetailPage({
   const session = await getSession();
   const { slug } = await params;
 
-  if (!session) {
-    redirect(`/login?from=/courses/${encodeURIComponent(slug)}`);
-  }
-
-  if (!isPlatformStaffRole(session.role) && session.status !== "ACTIVE") {
+  if (session && !isPlatformStaffRole(session.role) && session.status !== "ACTIVE") {
     redirect("/account-status");
   }
 
