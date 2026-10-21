@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { resolvePurchaseAllowance } from "@/lib/membership-allowances";
 import { createAuditLog } from "@/lib/auth-server";
 import { creditUserWallet } from "@/lib/wallet";
 import { syncUserMembership } from "@/lib/subscription-resolver";
@@ -390,7 +391,13 @@ export async function fulfillConfirmedPayment(
         bonusLoyalty = order.offer.bonusLoyaltyPoints || 0;
       } else if (order.tier) {
         durationDays = order.tier.durationDays || 30;
-        totalAllowance = order.tier.courseAllowance;
+        // DEC-030: Resolve initial vs renewal allowance based on prior subscriptions for this tier
+        const priorTierCount = await tx.subscriptionPeriod.count({
+          where: { userId: order.userId, tierId: order.tier.id },
+        });
+        const isRenewal = priorTierCount > 0;
+        const { allowance: resolvedTierAllowance } = resolvePurchaseAllowance(order.tier, isRenewal);
+        totalAllowance = order.tier.isUnlimited ? 999 : resolvedTierAllowance;
         baseAllowance = totalAllowance;
         offerNameSnapshot = order.tier.name;
       }

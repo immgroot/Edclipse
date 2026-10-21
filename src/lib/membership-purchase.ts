@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { generateOrderNumber } from "@/lib/order-utils";
 import { resolveItemPriceForRegion, formatMoney } from "@/lib/payments/regional";
+import { resolvePurchaseAllowance } from "@/lib/membership-allowances";
 import { getOrCreateActiveWalletEra } from "@/lib/wallet";
 
 export interface PurchaseOfferResult {
@@ -555,7 +556,16 @@ export async function purchaseTierWithWallet(
 
   const durationDays = tier.durationDays || 30;
   const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
-  const totalAllowance = tier.isUnlimited ? 999 : tier.courseAllowance;
+
+  // DEC-030: Resolve initial vs renewal course allowance to prevent repeated initial bonuses
+  const priorTierSubscriptionsCount = await prisma.subscriptionPeriod.count({
+    where: {
+      userId: user.id,
+      tierId: tier.id,
+    },
+  });
+  const isRenewal = priorTierSubscriptionsCount > 0;
+  const { allowance: totalAllowance } = resolvePurchaseAllowance(tier, isRenewal);
   const receiptNumber = generateOrderNumber("EDC-MEM");
 
   // Stale Quote Protection

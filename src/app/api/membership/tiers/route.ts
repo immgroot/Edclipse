@@ -14,6 +14,7 @@ import {
   SupportedCurrency,
 } from "@/lib/payments/regional";
 import { requireStaffCapability40 } from "@/lib/permissions/service-4-0";
+import { getTierAllowanceConfig } from "@/lib/membership-allowances";
 
 export const dynamic = "force-dynamic";
 
@@ -96,6 +97,8 @@ export async function GET(req?: Request): Promise<NextResponse> {
         fxConfig,
       });
 
+      const allowanceConfig = getTierAllowanceConfig(tier);
+
       return {
         ...tier,
         benefits,
@@ -109,6 +112,9 @@ export async function GET(req?: Request): Promise<NextResponse> {
         isRegionalOverride: priceResolution.isRegionalOverride,
         pricingRegion: priceResolution.region,
         currencyOptions,
+        initialAllowance: allowanceConfig.initialAllowance,
+        renewalAllowance: allowanceConfig.renewalAllowance,
+        courseAllowance: allowanceConfig.initialAllowance,
       };
     });
 
