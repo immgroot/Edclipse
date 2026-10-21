@@ -301,18 +301,18 @@
 
 ---
 
-### `DEC-025`: Sovereign Amethyst Public Website & Course Catalog Redesign — Batch 2 Exploration, Business Policy Approvals & Workstream A Implementation
+### `DEC-025`: Sovereign Amethyst Public Website & Course Catalog Redesign — Batch 2 Exploration, Business Policy Approvals & Full Workstream A/B Implementation
 - **Date:** October 21, 2026
-- **Status:** **`WORKSTREAM A (STOREFRONT UI) IMPLEMENTED & LOCALLY VERIFIED; WORKSTREAM B (BUSINESS POLICIES DEC-026 TO DEC-030) PENDING ON BRANCH feat/ui-phase-2-8-batch-2-storefront-design; RULE 18 HOLD`**
+- **Status:** **`WORKSTREAMS A & B IMPLEMENTED & LOCALLY VERIFIED ON BRANCH feat/ui-phase-2-8-batch-2-storefront-design; RULE 18 HOLD AWAITING FOUNDER PR REVIEW`**
 - **Founder Guidance & Approvals:**
   1. Direction approved. Visual layout decisions confirmed: maximum 8 courses per shelf, 4×2 desktop grid, horizontal catalog filters with mobile drawer, sticky pricing rail, accessible accordion curriculum.
-  2. Founder approved all five business policies (`OPEN-DEC-01` through `OPEN-DEC-05`):
+  2. Founder approved all five business policies (`OPEN-DEC-01` through `OPEN-DEC-05`) implemented in Workstream B:
      - `DEC-026` (`OPEN-DEC-01`): Manual subscription renewal only for initial release; pre-expiry notifications; no silent recurring deductions.
      - `DEC-027` (`OPEN-DEC-02`): Pause Starter credit issuance while active paid membership exists; no deferred credit accumulation; deterministic resume post-expiry.
      - `DEC-028` (`OPEN-DEC-03`): Course credit redemption grants strictly **30 full days** from timestamp of redemption (`now + 30 days`), independent of membership cycle boundaries.
      - `DEC-029` (`OPEN-DEC-04`): Courses purchased directly with cash or wallet are **100% ad-free** during valid access period, even on Starter accounts.
      - `DEC-030` (`OPEN-DEC-05`): Initial membership catalog configuration confirmed: Starter (Free, 1/1), Core ($2.49 / Rs 400, 2 initial / 1 renewal), Plus ($3.99 / Rs 699, 5 initial / 3 renewal), Elite ($7.49 / Rs 1,499, 8 initial / 5 renewal). Allowances are admin-configurable; no buyer currency toggles.
-- **Workstream A Storefront UI Modernization (Completed):**
+- **Workstream A Storefront UI Modernization (Completed & Verified):**
   1. **Global Navigation (`src/components/Navbar.tsx`)**:
      - Upgraded to trimodal Sovereign Amethyst styling (`bg-white/90 dark:bg-[#12121a]/90 backdrop-blur-md border-b border-stone-200 dark:border-[#272732]`).
      - Added `/courses` Catalog link to `navLinks` with `Layers` icon.
@@ -335,15 +335,43 @@
      - Upgraded Curriculum Accordion with WAI-ARIA semantics (`aria-expanded`, `aria-controls`, `role="region"`).
      - Added genuine `FREE PREVIEW` badge with playable preview links for preview lectures, and `Locked` indicator for non-preview lectures.
      - Upgraded Verified Student Reviews & Ratings section, star breakdown bars, and review form with trimodal tokens.
-  5. **Verification & Quality Gate**:
-     - `npx tsc --noEmit`: 0 errors.
-     - `tests/test_batch_1_refinements.ts`: 109/109 assertions passing.
-     - `tests/test_theme_initialization_and_persistence.ts`: 25/25 assertions passing.
-     - `tests/test_batch_2_storefront_ui.ts`: 20/20 assertions passing.
-     - `npm run build`: Next.js production build compiled cleanly across all 39 static and dynamic routes.
-     - 20 visual proofs captured across viewports in `brain/screenshots/` and `prototypes/phase-2-8-batch-2/screenshots/`.
-- **Governing Branch:** `feat/ui-phase-2-8-batch-2-storefront-design`.
-- **Governing Rule 18 Hold:** Workstream A completed and held for founder review before starting Workstream B (DEC-026 through DEC-030). Zero VPS deployment, zero installer publication, release gates remain open.
+- **Workstream B Business Policies Implementation (Completed & Verified in 5 Independent Commits):**
+  1. **Commit 1 (`6b084c2`) — `DEC-028` Course Credit Redemption Duration**:
+     - Fixed expiration truncation in `src/app/api/courses/[slug]/enroll/route.ts` lines 266 and 279: set `expiresAt = now + 30 days`, independent of subscription cycle boundaries.
+     - Updated `src/lib/course-access-resolver.ts` and `src/lib/auth-server.ts` so credit-redeemed courses remain valid until `enrollment.expiresAt`, preserving student access and progress after membership expiration.
+     - Added `tests/test_dec_028_redemption_duration.ts` (5/5 assertions passed).
+  2. **Commit 2 (`a985517`) — `DEC-027` Starter Credit Issuance Pause & Resume**:
+     - Implemented `src/lib/starter-tier.ts` with `isStarterCreditPaused` and `evaluateStarterCreditIssuance`.
+     - Pauses rolling Starter credit issuance during active paid subscriptions (Core, Plus, Elite).
+     - Invariant: Zero deferred credits accumulate during pause.
+     - Deterministic resume: post-expiry 30-day rolling cycle anchors to subscription expiration date without backlog stacking.
+     - Integrated with `src/lib/subscription-resolver.ts`. Added `tests/test_dec_027_starter_credit_pause.ts` (5/5 assertions passed).
+  3. **Commit 3 (`5c85ef7`) — `DEC-030` Configurable Initial & Renewal Tier Allowances**:
+     - Implemented `src/lib/membership-allowances.ts` establishing baseline: Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5.
+     - Integrated into `src/lib/membership-purchase.ts`, `fulfillment-service-5-0.ts`, and `api/membership/tiers/route.ts`.
+     - Anti-exploit: Prior tier subscription check grants renewal allowance (1/3/5) on re-subscription, preventing repeated initial bonus exploits.
+     - Added `tests/test_dec_030_membership_allowances.ts` (7/7 assertions passed).
+  4. **Commit 4 (`023856e`) — `DEC-026` Manual-Only Subscription Renewal**:
+     - Implemented `src/lib/membership-renewal.ts` enforcing `MANUAL_RENEWAL_ONLY` platform policy; rejects automated non-interactive debits.
+     - Implemented idempotent `checkAndSendPreExpiryNotification` alert dispatching in-app alert when &le; 3 days remain.
+     - Integrated into `src/app/api/auth/me/route.ts` and `src/lib/membership-purchase.ts`. Added `tests/test_dec_026_manual_renewal.ts` (4/4 assertions passed).
+  5. **Commit 5 (`a629746` + `4cd094a`) — `DEC-029` Server-Authoritative Ad Exemption for Paid Purchases**:
+     - Updated `src/lib/video-delivery.ts` and `src/app/api/courses/[slug]/route.ts` to derive `isAdExempt: boolean` from `enrollment.enrollmentType === "PAID"`.
+     - Guarantees 100% ad-free video playback on directly purchased courses during valid access window, even for Starter accounts.
+     - Added `tests/test_dec_029_ad_exemption.ts` (5/5 assertions passed).
+- **Verification Battery Summary**:
+  - `test_dec_028_redemption_duration.ts`: 5/5 PASSED
+  - `test_dec_027_starter_credit_pause.ts`: 5/5 PASSED
+  - `test_dec_030_membership_allowances.ts`: 7/7 PASSED
+  - `test_dec_026_manual_renewal.ts`: 4/4 PASSED
+  - `test_dec_029_ad_exemption.ts`: 5/5 PASSED
+  - `test_batch_2_storefront_ui.ts`: 20/20 PASSED
+  - `test_batch_1_refinements.ts`: 109/109 PASSED
+  - `test_theme_initialization_and_persistence.ts`: 25/25 PASSED
+  - Real Playwright E2E (`test_storefront_playwright_e2e.ts`): 35/35 PASSED
+  - Next.js production build (`npm run build`): 39/39 routes compiled successfully with 0 errors.
+- **Governing Branch:** `feat/ui-phase-2-8-batch-2-storefront-design` (pushed to origin).
+- **Governing Rule 18 Hold:** Workstreams A & B completed and held for founder PR review. Zero VPS deployment, zero installer publication, release gates remain open.
 
 ---
 
@@ -356,4 +384,4 @@
 | **`OPEN-DESIGN-02`** | Desktop Materials | Windows 11 Mica vs Acrylic vs Solid Canvas | Benchmark GPU power consumption of Tauri v2 Mica window backdrop on laptops vs solid `#09090b` canvas. | **`OPEN`** |
 
 ---
-*Status: PHASE 2.8 BATCH 2 SOVEREIGN AMETHYST STOREFRONT PROTOTYPES & BUSINESS DECISIONS FINALIZED (DEC-025 to DEC-030). POLICY CONFIRMED; PRODUCTION IMPLEMENTATION PENDING UNDER RULE 18 RELEASE HOLD.*
+*Status: PHASE 2.8 BATCH 2 SOVEREIGN AMETHYST STOREFRONT & BUSINESS POLICIES FULLY IMPLEMENTED & VERIFIED ON BRANCH (DEC-025 to DEC-030). AWAITING FOUNDER PR REVIEW UNDER RULE 18 RELEASE HOLD.*

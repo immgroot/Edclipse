@@ -5,6 +5,40 @@ All notable architectural, security, financial, and performance changes to the *
 ## [1.17.0-dev] — 2026-10-21 (Delivery Branch: `feat/ui-phase-2-8-batch-2-storefront-design`)
 ### Phase 2.8 Batch 2: Sovereign Amethyst Storefront Modernization (DEC-025 Workstream A) & Business Policies (DEC-026 through DEC-030)
 
+#### Implemented & Locally Verified (Workstream B — Business Policies DEC-026 through DEC-030)
+- **Course Credit Redemption Duration (`DEC-028` — Commit `6b084c2`)**:
+  - Eliminated membership cycle truncation bug in `src/app/api/courses/[slug]/enroll/route.ts`.
+  - Redeemed credits grant strictly 30 full days of course access (`Enrollment.expiresAt = now + 30 days`) independent of membership expiration.
+  - Course access remains fully active in `course-access-resolver.ts` and `auth-server.ts` after membership month ends, preserving all notes, bookmarks, and learning progress.
+- **Starter Credit Issuance Pause & Resume (`DEC-027` — Commit `a985517`)**:
+  - Created `src/lib/starter-tier.ts` to govern Starter tier credit lifecycle.
+  - Pauses rolling Starter credit issuance while a qualifying paid subscription (Core, Plus, Elite) is active.
+  - Invariant: Zero deferred credits accumulate during pause (no debt stacking).
+  - Deterministic resume: post-expiry 30-day rolling cycle anchors to subscription expiration date without backlog stacking.
+- **Admin-Configurable Tier Initial & Renewal Allowances (`DEC-030` — Commit `5c85ef7`)**:
+  - Created `src/lib/membership-allowances.ts` establishing baseline catalog quotas: Starter (1/1), Core (2/1), Plus (5/3), Elite (8/5).
+  - Wired into `membership-purchase.ts`, `fulfillment-service-5-0.ts`, and `api/membership/tiers/route.ts`.
+  - Anti-exploit: Checks prior tier subscription records to grant renewal allowance (1/3/5) on re-subscription, preventing repeated initial bonus exploits.
+- **Manual-Only Subscription Renewal Policy (`DEC-026` — Commit `023856e`)**:
+  - Created `src/lib/membership-renewal.ts` establishing immutable `MANUAL_RENEWAL_ONLY` platform policy; rejects automated non-interactive debits.
+  - Implemented idempotent `checkAndSendPreExpiryNotification` alert dispatching in-app notification when &le; 3 days remain.
+  - Ensured student monetary wallet balance is never silently debited on subscription expiration.
+- **Server-Authoritative Ad Exemption for Paid Purchases (`DEC-029` — Commit `a629746` + `4cd094a`)**:
+  - Exposed `isAdExempt: boolean` in `video-delivery.ts` playback metadata and `courses/[slug]/route.ts` entitlement payload.
+  - Directly purchased courses (cash, card, wire, or wallet) are 100% ad-free during valid access periods, even on Starter accounts.
+- **Automated Verification Battery (100% green)**:
+  - 180 unit and integration assertions passing across 8 hermetic suites:
+    * `tests/test_dec_028_redemption_duration.ts`: 5/5 PASSED
+    * `tests/test_dec_027_starter_credit_pause.ts`: 5/5 PASSED
+    * `tests/test_dec_030_membership_allowances.ts`: 7/7 PASSED
+    * `tests/test_dec_026_manual_renewal.ts`: 4/4 PASSED
+    * `tests/test_dec_029_ad_exemption.ts`: 5/5 PASSED
+    * `tests/test_batch_2_storefront_ui.ts`: 20/20 PASSED
+    * `tests/test_batch_1_refinements.ts`: 109/109 PASSED
+    * `tests/test_theme_initialization_and_persistence.ts`: 25/25 PASSED
+  - Real Playwright Chromium E2E (`tests/test_storefront_playwright_e2e.ts`): 35/35 PASSED across 7 scenarios against running Next.js instance on port 3014.
+  - Next.js production build: 39/39 routes compiled successfully with 0 errors.
+
 #### Implemented & Locally Verified (Workstream A — Storefront UI Modernization)
 - **Global Navigation (`src/components/Navbar.tsx`)**:
   - Upgraded navigation bar to trimodal Sovereign Amethyst styling (`bg-white/90 dark:bg-[#12121a]/90 backdrop-blur-md border-b border-stone-200 dark:border-[#272732]`).

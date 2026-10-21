@@ -619,6 +619,55 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
+### Milestone 2026-10-21: Phase 2.8 Batch 2 Sovereign Amethyst Production Implementation — Workstream B Business Policies Implementation (DEC-026 through DEC-030)
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign — Batch 2 Production Implementation Workstream B)
+- **Scope & Objectives**:
+  1. Implemented all five founder-approved business policies across commerce, subscriptions, video delivery, and entitlement resolvers in 5 clean, reviewable git commits:
+     - **Commit 1 (`6b084c2`) — `DEC-028` Course Credit Redemption Duration**:
+       * Fixed expiration truncation in `src/app/api/courses/[slug]/enroll/route.ts` (lines 266 and 279): credit redemption grants strictly 30 full days (`expiresAt = now + 30 days`) independent of membership cycle boundaries.
+       * Updated `src/lib/course-access-resolver.ts` and `src/lib/auth-server.ts` so credit-redeemed courses remain active until `enrollment.expiresAt`, preserving student access and progress after membership expiration.
+       * Added hermetic test suite: `tests/test_dec_028_redemption_duration.ts` (5/5 assertions passed).
+     - **Commit 2 (`a985517`) — `DEC-027` Starter Credit Issuance Pause & Resume**:
+       * Created `src/lib/starter-tier.ts` providing `isStarterCreditPaused` and `evaluateStarterCreditIssuance`.
+       * Pauses rolling Starter credit issuance while a qualifying paid subscription (Core, Plus, Elite) is active.
+       * Invariant: Zero deferred credits accumulate during pause.
+       * Deterministic resume: post-expiry 30-day rolling cycle anchors to subscription expiration date without backlog stacking.
+       * Integrated with `src/lib/subscription-resolver.ts`. Added `tests/test_dec_027_starter_credit_pause.ts` (5/5 assertions passed).
+     - **Commit 3 (`5c85ef7`) — `DEC-030` Configurable Initial & Renewal Tier Allowances**:
+       * Created `src/lib/membership-allowances.ts` establishing baseline: Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5.
+       * Integrated into `src/lib/membership-purchase.ts`, `fulfillment-service-5-0.ts`, and `api/membership/tiers/route.ts`.
+       * Anti-exploit: Prior tier subscription count check grants renewal allowance (1/3/5) on re-subscription, preventing repeated initial bonus exploits.
+       * Added `tests/test_dec_030_membership_allowances.ts` (7/7 assertions passed).
+     - **Commit 4 (`023856e`) — `DEC-026` Manual-Only Subscription Renewal**:
+       * Created `src/lib/membership-renewal.ts` enforcing `MANUAL_RENEWAL_ONLY` platform policy; rejects automated non-interactive debits.
+       * Implemented idempotent `checkAndSendPreExpiryNotification` alert dispatching in-app notification when &le; 3 days remain.
+       * Integrated into `src/app/api/auth/me/route.ts` and `src/lib/membership-purchase.ts`. Added `tests/test_dec_026_manual_renewal.ts` (4/4 assertions passed).
+     - **Commit 5 (`a629746` + `4cd094a`) — `DEC-029` Server-Authoritative Ad Exemption for Paid Purchases**:
+       * Updated `src/lib/video-delivery.ts` and `src/app/api/courses/[slug]/route.ts` to derive `isAdExempt: boolean` from `enrollment.enrollmentType === "PAID"`.
+       * Guarantees 100% ad-free video playback on directly purchased courses during valid access window, even for Starter accounts.
+       * Added `tests/test_dec_029_ad_exemption.ts` (5/5 assertions passed).
+  2. Full Automated Verification Battery (100% green):
+     - `tests/test_dec_028_redemption_duration.ts`: 5/5 PASSED
+     - `tests/test_dec_027_starter_credit_pause.ts`: 5/5 PASSED
+     - `tests/test_dec_030_membership_allowances.ts`: 7/7 PASSED
+     - `tests/test_dec_026_manual_renewal.ts`: 4/4 PASSED
+     - `tests/test_dec_029_ad_exemption.ts`: 5/5 PASSED
+     - `tests/test_batch_2_storefront_ui.ts`: 20/20 PASSED
+     - `tests/test_batch_1_refinements.ts`: 109/109 PASSED
+     - `tests/test_theme_initialization_and_persistence.ts`: 25/25 PASSED
+     - Real Playwright Chromium E2E (`tests/test_storefront_playwright_e2e.ts`): 35/35 PASSED across 7 scenarios against live server on port 3014.
+     - Production Build: Next.js clean build across all 39 static and dynamic routes.
+  3. Rule 18 Invariant Hold:
+     - Stopped for founder review at Workstream B completion.
+     - Zero deployment to Contabo VPS (`169.58.74.10`).
+     - Zero desktop installer publication.
+     - All 4 physical release gates remain OPEN.
+- **Git Branch**: `feat/ui-phase-2-8-batch-2-storefront-design` (pushed to origin).
+- **CI / Build Status**: All verification suites 100% passing; Next.js 39 routes compile with 0 errors.
+- **Status**: **`LOCALLY VERIFIED (WORKSTREAMS A & B COMPLETE; RULE 18 HOLD AWAITING FOUNDER REVIEW)`**
+
+---
+
 ## 3. Summary of Core Systems Status (16 Blueprint Systems)
 
 | System # | System Name | Architectural Status | Implementation Gate |

@@ -2,8 +2,8 @@
 
 **Current Baseline Commit**: `e46cfdd` (`main`)  
 **Active Working Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`  
-**Current Milestone**: Phase 2.8 Batch 2 — Sovereign Amethyst Public Website & Course Catalog Redesign & Business Decisions Finalization (DEC-025 through DEC-030)  
-**Status**: **`BATCH 2 WORKSTREAM A STOREFRONT IMPLEMENTED & VERIFIED (DEC-025); WORKSTREAM B POLICIES PENDING UNDER RULE 18 HOLD`**  
+**Current Milestone**: Phase 2.8 Batch 2 — Sovereign Amethyst Public Website, Course Catalog Redesign & Business Policies Implementation (DEC-025 through DEC-030)  
+**Status**: **`BATCH 2 WORKSTREAMS A & B FULLY IMPLEMENTED & VERIFIED (DEC-025 to DEC-030); RULE 18 HOLD AWAITING FOUNDER PR REVIEW`**  
 **Last Synchronized**: 2026-10-21  
 
 ---
@@ -57,13 +57,23 @@
      * Focused Backend Security: 46/46 passed.
      * Desktop Production Build: Vite production build succeeded in 1.97s.
      * Web Production Build: Next.js production build succeeded across all 39 routes.
-3. **Batch 2 Refined Exploration, Business Decisions Finalized (`DEC-025` to `DEC-030`) & Workstream A Implemented**:
-   - Refined prototype studio delivered at `prototypes/phase-2-8-batch-2/index.html` with 20 high-resolution visual proofs.
-   - Founder approved all five business policies (`DEC-026` to `DEC-030`).
-   - Workstream A Storefront UI Modernization implemented across Homepage, Catalog, Course Overview Details, and global Navbar using Sovereign Amethyst trimodal tokens and Batch 1 primitives (`CourseCardBase`, `Button`, `Badge`, `Select`, `SearchInput`).
-   - 8-course shelf limit enforced, mobile filter drawer (`#catalog-mobile-filter-drawer`) active with WAI-ARIA dialog semantics and Esc key handling, sticky pricing rail and stacked mobile pricing card, accessible curriculum accordion with genuine free preview links, and verified student reviews section.
-   - Verification 100% green: 0 TypeScript errors, 109 Batch 1 refinement assertions, 25 theme assertions, 20 UI integration assertions, Next.js clean build across all 39 routes.
-   - Workstream B (Business Policies DEC-026 through DEC-030) held pending founder review of Workstream A.
+3. **Batch 2 Sovereign Amethyst Storefront Modernization (Workstream A) & Business Policies (Workstream B) FULLY IMPLEMENTED (DEC-025 to DEC-030)**:
+   - **Workstream A Storefront UI Modernization**:
+     * Global navigation upgraded with Sovereign Amethyst trimodal styling, direct `/courses` Catalog link, and unauthenticated visitor "Sign In" button.
+     * Homepage enforces 8-course shelf limit across 4 desktop columns using `CourseCardBase` and Horizon E canonical fallback mark.
+     * Course Catalog features horizontal filter pills, accessible mobile filter drawer (`#catalog-mobile-filter-drawer`) with focus trap and Esc dismissal, and responsive 4-column layout.
+     * Course Overview Details features sticky desktop pricing rail (`lg:sticky lg:top-24`), stacked mobile pricing card (`order-first lg:order-none`), Competencies & Learning Outcomes card, accessible Curriculum Accordion with genuine free preview badges and playable links, and Verified Student Reviews section.
+   - **Workstream B Business Policies Implementation (5 reviewable commits)**:
+     * `DEC-028` (Commit `6b084c2`): Course credit redemption duration strictly 30 days (`now + 30 days`) independent of membership cycle boundaries; access persists after membership expires.
+     * `DEC-027` (Commit `a985517`): Starter credit pause during active paid memberships; zero deferred credit debt; deterministic resume post-expiry.
+     * `DEC-030` (Commit `5c85ef7`): Baseline tier allowances (Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5) with admin editability and anti-exploit blocking repeated initial bonuses.
+     * `DEC-026` (Commit `023856e`): Manual-only renewal with zero automated wallet charges and idempotent pre-expiry notifications at &le; 3 days.
+     * `DEC-029` (Commit `a629746` + `4cd094a`): Server-authoritative 100% ad-exemption for direct cash/wallet purchases during valid access period, even on Starter accounts.
+   - **Verification Battery (100% green)**:
+     * 180 unit and integration assertions passing across 8 hermetic suites.
+     * 35 Playwright real-browser E2E assertions passing against live Next.js instance on port 3014.
+     * Next.js production build: 39/39 routes compiled successfully with 0 errors.
+     * 20 visual proofs captured across all viewports in `brain/screenshots/`.
 4. **Rule 18 Boundaries & Stop Condition**:
    - Baseline on `main` is commit `e46cfddc4b3e8e67f1c940415e7670ea77ef33b9` (PR #31 merged).
    - Active working branch: `feat/ui-phase-2-8-batch-2-storefront-design`.
