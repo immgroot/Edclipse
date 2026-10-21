@@ -40,6 +40,15 @@ export async function GET() {
     prisma.siteSetting.findFirst(),
   ]);
   if (!subData) {
+    // DEC-026: Idempotent pre-expiry alert when student has <= 3 days remaining
+    if (membership.isActive && typeof membership.daysRemaining === "number" && membership.daysRemaining <= 3 && membership.daysRemaining > 0) {
+      checkAndSendPreExpiryNotification(user.id, {
+        hasActiveMembership: true,
+        expiresAt: user.membershipExpiresAt,
+        tierName: (activeSubscription as any)?.tierNameSnapshot || (activeSubscription as any)?.tier?.name || "Membership",
+      } as any).catch(() => {});
+    }
+
     return NextResponse.json({ authenticated: false, error: "NOT_FOUND" }, { status: 404 });
   }
 

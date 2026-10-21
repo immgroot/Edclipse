@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { generateOrderNumber } from "@/lib/order-utils";
 import { resolveItemPriceForRegion, formatMoney } from "@/lib/payments/regional";
 import { resolvePurchaseAllowance } from "@/lib/membership-allowances";
+import { assertManualRenewalAuthorization } from "@/lib/membership-renewal";
 import { getOrCreateActiveWalletEra } from "@/lib/wallet";
 
 export interface PurchaseOfferResult {
@@ -38,6 +39,19 @@ export async function purchaseOfferWithWallet(
   options?: PurchaseConfirmationOptions
 ): Promise<PurchaseOfferResult> {
   const now = new Date();
+
+  // DEC-026: Enforce manual-only renewal policy (strictly blocks automated recurring charges)
+  const manualAuth = assertManualRenewalAuthorization({
+    isInteractiveUserAction: true,
+    paymentMethod: "WALLET",
+  });
+  if (!manualAuth.allowed) {
+    return {
+      success: false,
+      code: "AUTO_RENEW_PROHIBITED",
+      error: manualAuth.error,
+    };
+  }
 
   // 1. Validate User
   const user = await prisma.user.findUnique({
