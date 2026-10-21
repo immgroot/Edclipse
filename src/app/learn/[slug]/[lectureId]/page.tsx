@@ -21,7 +21,7 @@ export default async function LearnLecturePage({
   const watermarkEnabled = siteSetting?.videoWatermarkEnabled ?? true;
 
   return (
-    <div className="min-h-screen bg-[#09090b] flex flex-col text-zinc-100">
+    <div className="min-h-screen bg-stone-50 dark:bg-[#09090d] flex flex-col text-stone-900 dark:text-zinc-100 transition-colors">
       <LearnPlayerClient
         slug={slug}
         lectureId={lectureId}

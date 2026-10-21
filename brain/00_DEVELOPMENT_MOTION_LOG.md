@@ -732,3 +732,54 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   6. Phase 2.8 Batch 2 formally closed.
   7. Prepared implementation plan for Phase 2.8 Batch 3 (Student Learning Space & Authentication/Onboarding UI).
   8. Preserved Invariant Rule 18: Zero Contabo VPS deployment, zero production migrations, zero desktop installer releases. All 4 physical release gates remain OPEN.
+
+### Motion 2026-10-21.08 — Phase 2.8 Batch 3 Stage 1: Design-First Prototype Studio & Visual Proofs Delivered
+- **Authorizing Decision**: Founder Stage 1 Authorization (DEC-031)
+- **Branch**: `feat/ui-phase-2-8-batch-3-learner-space`
+- **Scope**: Student Learning Space & Authentication/Onboarding UI Prototype Studio
+- **Deliverables**:
+  1. Built complete interactive Prototype Studio at `prototypes/phase-2-8-batch-3/index.html` showcasing all 10 Batch 3 target screens:
+     - `/register`: Learner registration with live invite code verification badge (`ED-LAUNCH26`), dynamic 4-segment password strength meter, and terms agreement.
+     - `/verify-email` & `/account-status`: Status center state machine rendering all 5 authoritative account states (`UNVERIFIED`, `PENDING`, `ACTIVE`, `REJECTED`, `SUSPENDED`) with resend verification cooldown timer (60s) and token verification simulation.
+     - `/pending-approval`: Admissions holding room with live status polling simulation.
+     - `/subscribe`: Transparent 30-day membership tier comparison matrix (**Starter**, **Core**, **Plus**, **Elite**) under the **Authoritative Billing Rule** (students cannot manually switch currencies; currency is permanently determined by verified student billing residency: Pakistan PKR, India INR, Global USD).
+     - `/my-learning`: Student dashboard featuring Continue Watching hero card, progress bars, filter tabs (All, In Progress, Completed), and search suggestions.
+     - `/my-learning/library`: Master catalog with personalized entitlement status chips (*Enrolled*, *1-Credit Unlock*, *Included in Plus*, *Direct Cash*).
+     - `/learn/[slug]/[lectureId]`: Cinema learning player with 16:9 Bunny Stream frame, **drifting anti-piracy watermark** (`UID + IP + Timestamp`), collapsible curriculum syllabus drawer, and bottom tabbed panel (overview, markdown notes with timestamp insertion, and Q&A).
+     - `/bookmarks`: Timestamped video bookmarks with 1-click jump-to-time deep-links.
+     - `/notes`: Centralized personal study notes notebook with markdown preview and export.
+     - `Design Specs`: Design tokens, contrast table, and governance matrix.
+  2. Captured 26 high-resolution visual proofs across Desktop (1440px / 1920px), Tablet (768px), Mobile (375px), and Mobile Narrow (320px) in both Dark and Light modes using Playwright (`scripts/capture_batch_3_screenshots.ts`).
+  3. Enforced Dual-Track Independence: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` strictly unread, untouched, and uncopied.
+  4. Preserved Invariant Rule 18: Zero production route modifications, zero database schema mutations, zero Contabo VPS deployments, zero desktop installer publications. All 4 physical release gates remain OPEN. Stage 1 stop condition active awaiting founder visual review.
+
+
+### Motion 2026-10-21.09 — Phase 2.8 Batch 3 Stage 2: Local UI Implementation, Verification & Draft PR #33
+- **Authorizing Decision**: Founder Stage 2 Authorization
+- **Branch**: `feat/ui-phase-2-8-batch-3-learner-space` (Head commit: `c31b6dc`)
+- **PR Number**: [PR #33](https://github.com/immgroot/Edclipse/pull/33)
+- **CI / Build Status**: GitHub Actions CI Run [#39652169463](https://github.com/immgroot/Edclipse/actions/runs/39652169463) passed **100% GREEN** on PostgreSQL 16 container across all 25 jobs.
+- **Scope**: Local UI implementation of Sovereign Amethyst across Authentication, Onboarding, and Student Learning Space
+- **Deliverables**:
+  1. **Workstream A (Authentication & Onboarding Modernization)**:
+     - `/register` (`src/app/register/page.tsx`): Upgraded to Sovereign Amethyst tokens (`bg-stone-50 dark:bg-[#09090d]`, elevated card `bg-white dark:bg-[#12121a]`, borders `border-stone-200 dark:border-[#272732]`). Integrated dynamic 4-segment password strength meter, specular button sheen, explicit consent gating (`termsAgreed` initialized to `false` with `required` checkbox and submit-button lock), and aligned referral code notice eliminating prototype bonus credit promise while preserving DEC-027 pause and DEC-030 baseline tier allowance protections. Preserved `POST /api/auth/register` and redirect to `/account-status`.
+     - `/account-status` (`src/app/account-status/page.tsx`): Implemented 4-stage lifecycle stepper (`Account Created` &rarr; `Email Verification` &rarr; `Admin Review` &rarr; `Platform Access`) and all 7 account states (`UNVERIFIED`, `PENDING`, `ACTIVE`, `REJECTED`, `SUSPENDED`, `DELETED`, `UNAUTHENTICATED`). Preserved token verification in URL, 60s resend cooldown timer, Discord support CTA, and 5s bounded revalidation.
+     - `/subscribe` (`src/app/subscribe/page.tsx`): Enforced the **Mandatory Billing Rule** (zero student currency switcher controls; student payment currency permanently bound to assigned billing residency: Pakistan PKR ₨, India INR ₹, Global USD $). Dynamically integrated `initialAllowance`, `renewalAllowance`, and `formattedPrice` from `/api/membership/tiers`. Preserved wallet checkout, `CheckoutModal`, `ConfirmModal`, and order receipts.
+  2. **Workstream B (Student Learning Space Modernization)**:
+     - `/my-learning` (`src/app/my-learning/page.tsx` & `src/app/StudentDashboardClient.tsx`): Sovereign Amethyst dashboard with Welcome Hero, debounced live search suggestions, active membership allowance pill, Continue Watching Hero card with deep-link resume seek, status filter tabs (All, In Progress, Completed, Not Started), topic and category filters, and enrolled course cards.
+     - `/my-learning/library` (`src/app/my-learning/library/page.tsx` & `src/components/learning/PersonalLibraryClient.tsx`): Dedicated enrolled library view with multi-faceted search, sorting options (recent, title, progress), tag drawer, and pagination controls.
+     - `/learn/[slug]/[lectureId]` (`src/app/learn/[slug]/[lectureId]/page.tsx`, `src/app/learn/[slug]/[lectureId]/LearnPlayerClient.tsx`, `src/components/player/CourseSidebar.tsx`, `src/components/player/LectureNotes.tsx`): Cinema learning stage preserving Bunny Stream video delivery and anti-piracy forensic watermark. Modernized top navigation, one-way completion button, bookmarks toggle, Previous/Next navigation, Overview and Study Materials cards with in-app viewer, and notes editor.
+     - `/bookmarks` (`src/app/bookmarks/page.tsx`): Revision bookmarks view with timestamp deep-links into the player.
+     - `/notes` (`src/app/notes/page.tsx`): Centralized study notebook with course/lecture deep links and note deletion.
+     - `src/app/globals.css`: Added `.btn-specular` highlight animation utility.
+  3. **Verification Battery**:
+     - `npx tsc --noEmit`: Passed with **0 errors**.
+     - `npm run build`: Next.js production build compiled **39/39 routes cleanly** with 0 errors.
+     - `tests/test_phase_2_8_batch_3_learner_space_regression.ts`: Passed **12/12 gates 100% green** (Registration consent gating, referral 0-credit invariant, regional billing locking, DEC-028 30-day course redemption, and Bunny Stream forensic watermark integrity).
+     - `tests/test_middleware_routing_dec_025.ts`: Passed **50/50 tests 100% green**.
+     - `tests/test_dec_027_starter_credit_pause.ts`: Passed **5/5 tests 100% green**.
+     - `scripts/capture_batch_3_screenshots.ts`: Recaptured all **26 high-resolution Playwright proofs** across 5 viewports with updated consent state and referral banner.
+     - CodeRabbit Review Remediation: Resolved all 5 review recommendations across tests, subscribe badge fallbacks, password hints, and artifact path safety; 0 blocking findings remain.
+     - GitHub Actions CI Run #39652169463, #39653222731, and #39655468564 passed 100% green on PostgreSQL 16 container.
+  4. **Dual-Track Independence**: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` remains 100% untouched and unread.
+  5. **Invariant Rule 18**: Zero Contabo VPS deployments, zero database schema mutations, zero Windows desktop installer publications. All 4 physical release gates remain OPEN. Draft PR #33 opened for founder review only.
