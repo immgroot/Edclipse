@@ -2,7 +2,7 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
-## [1.18.0] — 2026-10-21 (Working Branch: `feat/ui-phase-2-8-batch-3-learner-space`)
+## [1.18.0] — 2026-10-22 (Squash-Merged into `main` — Commit `2f5407b`)
 ### Phase 2.8 Batch 3: Sovereign Amethyst Learner Space Modernization (Stage 2: Local UI Implementation)
 
 #### Implemented & Locally Verified (Workstream A — Authentication & Onboarding)

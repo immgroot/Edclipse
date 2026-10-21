@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `798d79c` (`main`)  
-**Active Working Branch**: `feat/ui-phase-2-8-batch-3-learner-space`  
-**Current Milestone**: Phase 2.8 Batch 3 — Sovereign Amethyst Student Learning Space & Authentication/Onboarding UI  
-**Status**: **`STAGE 2 LOCAL UI IMPLEMENTATION COMPLETED & VERIFIED; DRAFT PR #33 OPEN; CI 100% GREEN; READY FOR FOUNDER REVIEW; RULE 18 ACTIVE`**  
+**Current Baseline Commit**: `2f5407b` (`main`)  
+**Active Working Branch**: `feat/ui-phase-2-8-batch-4-account-wallet-rewards` (Ready for initialization)  
+**Current Milestone**: Phase 2.8 Batch 4 — Sovereign Amethyst Student Account, Digital Wallet, Rewards & Support/Legal UI  
+**Status**: **`BATCHES 1, 2 & 3 SQUASH-MERGED TO MAIN (PR #30, #31, #32, #33); ARCHIVE CHECKPOINTS PRESERVED; BATCH 4 PLANNING PRESENTED; RULE 18 ACTIVE`**  
 **Last Synchronized**: 2026-10-21  
 
 ---
@@ -51,6 +51,21 @@
       * `tests/test_middleware_routing_dec_025.ts`: Passed **50/50 tests 100% green**.
       * `tests/test_dec_027_starter_credit_pause.ts`: Passed **5/5 tests 100% green**.
       * `scripts/capture_batch_3_screenshots.ts`: Recaptured all **26 high-resolution Playwright proofs** across 5 viewports.
+
+
+7. **Phase 2.8 Batch 3 SQUASH-MERGED TO MAIN (PR #33, Commit `2f5407b`)**:
+   - Deliverables: Registration consent gating, 4-stage lifecycle stepper, 7 account states, strict regional billing residency currency locking (PKR, INR, USD; zero student currency switchers), Continue Watching hero, personal library with multi-sort, cinema learning player with Bunny Stream delivery and drifting forensic watermark, and centralized notes/bookmarks notebooks.
+   - Pre-merge baseline archived at annotated tag `v1.18.0-batch3-sovereign-amethyst-verified` and branch `archive/antigravity-sovereign-amethyst-batch-3-learner-space` (`c040196`).
+   - Post-merge GitHub Actions CI Run #39661067451 passed 100% GREEN across all 25 jobs on PostgreSQL 16 container.
+   - All 5 CodeRabbit review recommendations resolved; 0 blocking findings.
+
+8. **Phase 2.8 Batch 4 Scope & Architecture (Student Account, Wallet, Rewards & Support/Legal)**:
+   - Target Routes:
+     * `/account` & `/account/security`: Profile details, avatar, notification preferences, active sessions, trusted devices, session termination.
+     * `/wallet`: Digital wallet balance, top-up modal (SafePay PKR / NowPayments crypto / manual bank transfer), and transaction ledger with receipts.
+     * `/rewards`: Loyalty points balance, points-per-action guide, referral link generator, and redemptions catalog.
+     * Legal & Support surfaces: `/support`, `/terms`, `/privacy`, `/copyright`, `/contact`, `/faq`.
+   - Invariant: Zero backend/schema modifications; preserve all payment, wallet, security, and RBAC contracts; strictly maintain dual-track separation from Codex workspace.
 
 6. **Rule 18 Boundaries & Stop Condition**:
    - Active branch: `feat/ui-phase-2-8-batch-3-learner-space`.

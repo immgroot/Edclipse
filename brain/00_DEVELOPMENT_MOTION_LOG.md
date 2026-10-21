@@ -783,3 +783,19 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - GitHub Actions CI Run #39652169463, #39653222731, and #39655468564 passed 100% green on PostgreSQL 16 container.
   4. **Dual-Track Independence**: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` remains 100% untouched and unread.
   5. **Invariant Rule 18**: Zero Contabo VPS deployments, zero database schema mutations, zero Windows desktop installer publications. All 4 physical release gates remain OPEN. Draft PR #33 opened for founder review only.
+
+### Motion 2026-10-22.01 — Phase 2.8 Batch 3 Baseline Preservation & PR #33 Squash-Merge
+- **Authorizing Decision**: Founder Batch 3 Merge Authorization (DEC-031)
+- **Baseline Archival Tag**: `v1.18.0-batch3-sovereign-amethyst-verified` (`c040196e8556571c3d40bbb38201ff0af7c5da8c`)
+- **Archival Branch**: `archive/antigravity-sovereign-amethyst-batch-3-learner-space` (`c040196e8556571c3d40bbb38201ff0af7c5da8c`)
+- **Squash-Merge Target**: `main` (Resulting Commit SHA: `2f5407b1ac973cbb9100cb734fcf821ba8e3037a`)
+- **PR Number**: [PR #33](https://github.com/immgroot/Edclipse/pull/33)
+- **Deliverables**:
+  1. Archived exact pre-merge verified commit `c040196` to immutable annotated tag `v1.18.0-batch3-sovereign-amethyst-verified` and pushed to origin.
+  2. Created and pushed dedicated archival branch `archive/antigravity-sovereign-amethyst-batch-3-learner-space` preserving full un-squashed commit history.
+  3. Verified both remote references on GitHub via `git ls-remote origin`.
+  4. Marked PR #33 Ready for Review via GraphQL mutation and executed squash-merge into `main`.
+  5. Post-merge GitHub Actions CI Run #39661067451 on commit `2f5407b` passed **100% GREEN** across all 25 jobs on PostgreSQL 16 container.
+  6. Phase 2.8 Batch 3 formally closed.
+  7. Prepared implementation plan for Phase 2.8 Batch 4 (Account, Wallet, Rewards, Support & Legal).
+  8. Preserved Invariant Rule 18: Zero Contabo VPS deployment, zero production migrations, zero desktop installer releases. All 4 physical release gates remain OPEN.
