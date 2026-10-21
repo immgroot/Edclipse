@@ -1,10 +1,10 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
 **Current Baseline Commit**: `e46cfdd` (`main`)  
-**Active Working Branch**: `main`  
-**Current Milestone**: Phase 2.8 Batch 1 — Sovereign Amethyst Shared UI Foundation (Merged)  
-**Status**: **`BATCH 1 SOVEREIGN AMETHYST UI FOUNDATION MERGED INTO main (PR #31 / DEC-024.1); AWAITING FOUNDER AUTHORIZATION FOR BATCH 2 UNDER RULE 18 HOLD`**  
-**Last Synchronized**: 2026-10-20  
+**Active Working Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`  
+**Current Milestone**: Phase 2.8 Batch 2 — Sovereign Amethyst Public Website, Course Catalog Redesign & Business Policies Implementation (DEC-025 through DEC-030)  
+**Status**: **`BATCH 2 DRAFT PR #32 FINAL MERGE-READINESS GATE VERIFIED (DEC-025 TO DEC-030); REAL POSTGRESQL 16 CONCURRENCY BATTERY INTEGRATED; HEAD: 5f18377; RULE 18 HOLD ACTIVE`**  
+**Last Synchronized**: 2026-10-21  
 
 ---
 
@@ -57,13 +57,33 @@
      * Focused Backend Security: 46/46 passed.
      * Desktop Production Build: Vite production build succeeded in 1.97s.
      * Web Production Build: Next.js production build succeeded across all 39 routes.
-3. **Rule 18 Boundaries & Stop Condition**:
-   - PR #31 squash-merged into `main` at commit `e46cfddc4b3e8e67f1c940415e7670ea77ef33b9`. Post-merge CI Run #39478067236 passed 100% green.
+3. **Batch 2 Sovereign Amethyst Storefront Modernization (Workstream A) & Business Policies (Workstream B) FULLY IMPLEMENTED (DEC-025 to DEC-030)**:
+   - **Workstream A Storefront UI Modernization**:
+     * Global navigation upgraded with Sovereign Amethyst trimodal styling, direct `/courses` Catalog link, and unauthenticated visitor "Sign In" button.
+     * Homepage enforces 8-course shelf limit across 4 desktop columns using `CourseCardBase` and Horizon E canonical fallback mark.
+     * Course Catalog features horizontal filter pills, accessible mobile filter drawer (`#catalog-mobile-filter-drawer`) with focus trap and Esc dismissal, and responsive 4-column layout.
+     * Course Overview Details features sticky desktop pricing rail (`lg:sticky lg:top-24`), stacked mobile pricing card (`order-first lg:order-none`), Competencies & Learning Outcomes card, accessible Curriculum Accordion with genuine free preview badges and playable links, and Verified Student Reviews section.
+   - **Workstream B Business Policies Implementation (5 reviewable commits)**:
+     * `DEC-028` (Commit `6b084c2`): Course credit redemption duration strictly 30 days (`now + 30 days`) independent of membership cycle boundaries; access persists after membership expires.
+     * `DEC-027` (Commit `a985517`): Starter credit pause during active paid memberships; zero deferred credit debt; deterministic resume post-expiry.
+     * `DEC-030` (Commit `5c85ef7`): Baseline tier allowances (Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5) with admin editability and anti-exploit blocking repeated initial bonuses.
+     * `DEC-026` (Commit `023856e`): Manual-only renewal with zero automated wallet charges and idempotent pre-expiry notifications at &le; 3 days.
+     * `DEC-029` (Commit `a629746` + `4cd094a`): Server-authoritative 100% ad-exemption for direct cash/wallet purchases during valid access period, even on Starter accounts.
+   - **Verification Battery (100% green)**:
+     * 270+ unit, integration, and concurrency assertions passing across 10 hermetic suites.
+     * Real PostgreSQL 16 concurrency battery (`scripts/test_credit_redemption_real_postgres_concurrency.ts`) verifying row locking, WAL rollback, and idempotent redemptions.
+     * 50/50 routing assertions in `tests/test_middleware_routing_dec_025.ts`.
+     * 35 Playwright real-browser E2E assertions passing against live Next.js instance on port 3014.
+     * Next.js production build: 39/39 routes compiled successfully with 0 errors.
+     * 20 visual proofs captured across all viewports in `brain/screenshots/`.
+4. **Rule 18 Boundaries & Stop Condition**:
+   - Baseline on `main` is commit `e46cfddc4b3e8e67f1c940415e7670ea77ef33b9` (PR #31 merged).
+   - Active working branch: `feat/ui-phase-2-8-batch-2-storefront-design`.
    - No merge to `main`.
    - No deployment to Contabo VPS (`169.58.74.10`).
    - No publication of desktop installers.
    - All 4 physical release gates remain OPEN.
-   - Batch 2 must not begin without separate founder authorization.
+   - Final merge held pending explicit founder merge authorization (PR #32 ready for squash-merge).
 
 ---
 

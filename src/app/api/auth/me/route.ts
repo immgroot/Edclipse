@@ -10,6 +10,7 @@ import { evaluateAllEffectiveCapabilities40 } from "@/lib/permissions/effective-
 import { getEffectivePermissions } from "@/lib/permissions/service";
 import { getAuthorizedWorkspaces40 } from "@/lib/permissions/navigation";
 import { isPlatformStaffRole } from "@/lib/types";
+import { checkAndSendPreExpiryNotification } from "@/lib/membership-renewal";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,15 @@ export async function GET() {
   }
 
   const { user, activeSubscription, membership, allowance } = subData;
+
+  // DEC-026: Idempotent pre-expiry alert when student has <= 3 days remaining
+  if (membership?.isActive && typeof membership.daysRemaining === "number" && membership.daysRemaining <= 3 && membership.daysRemaining > 0) {
+    checkAndSendPreExpiryNotification(user.id, {
+      hasActiveMembership: true,
+      expiresAt: user.membershipExpiresAt,
+      tierName: (activeSubscription as any)?.tierNameSnapshot || (activeSubscription as any)?.tier?.name || "Membership",
+    } as any).catch(() => {});
+  }
 
   // Lightweight database-level count of enrolled/accessible courses (avoids loading all sections, lectures, and progress)
   const enrolledCoursesCount = await countUserEnrolledCourses(user.id, user, activeSubscription);

@@ -1,7 +1,7 @@
 # EDCLIPSE — Master Product Plan & Commercial Architecture
 
 **Document Type:** Authoritative Master Product Specification & Business Rules  
-**Date Established:** October 20, 2026  
+**Date Established:** October 20, 2026 (Updated October 21, 2026)  
 **Repository:** `immgroot/Edclipse`  
 **Author:** Antigravity AI Engineering Pair & Founder  
 **Status:** Canonical Source of Truth for Product Decisions  
@@ -22,6 +22,7 @@ This document serves as the permanent, single source of truth for platform produ
 - **Strictly 1 Credit per Course Unlock**: Every course-access credit redemption costs **exactly 1 credit** for 1 eligible course unlock across all tiers.
 - **Variable Credit Pricing Prohibited**: The system strictly prohibits variable course credit costs (e.g. charging 2, 3, or 5 credits for premium courses). A course's availability to a tier is governed exclusively by eligibility flags, never by variable credit prices.
 - **Manual, Explicit Student Action**: Credit redemption requires an explicit, confirmed manual action by the student. The platform **NEVER** automatically spends, debits, or rolls over credits into course access.
+- **30-Day Course Access Duration on Redemption (`DEC-028` / `OPEN-DEC-03`)**: Each redeemed credit grants strictly **30 full days** of course access from the exact timestamp of redemption (`Enrollment.expiresAt = now + 30 days`). Course access does **NOT** expire merely because the learner's active membership cycle or subscription period ends. Learning progress, completed lectures, personal notes, bookmarks, and quiz scores remain 100% preserved post-expiry.
 - **Idempotency & Concurrency Defense**: Redemptions execute as atomic, idempotent server-side operations with row-level database locks, preventing double-redemptions or concurrent debit races.
 
 ### 2.2 Five Course Access Modes
@@ -37,6 +38,9 @@ Every published course on Edclipse operates under one primary access mode, with 
 
 > [!IMPORTANT]
 > A `CREDIT_ONLY` course must **NEVER** be silently treated as a $0 / free course. If a student lacks eligible credits, they cannot access the course; direct cash purchase is disabled.
+
+> [!NOTE]
+> **Ad Exemption for Directly Purchased Courses (`DEC-029` / `OPEN-DEC-04`)**: Courses purchased directly via monetary payment (`PAID` mode or cash option under `PAID_OR_CREDITS`) are 100% ad-free during their valid access window, even for accounts on the Starter tier. The presence of Starter video ads is strictly confined to free Starter catalog consumption and credit-unlocked courses.
 
 ### 2.3 Strict Ledger Isolation Invariant
 The platform maintains three completely independent financial and reward ledgers:
@@ -57,6 +61,7 @@ The **Starter Tier** provides a permanent, barrier-free entry point into the Edc
 - **Strict Non-Stacking Invariant**: The maximum Starter credit balance is **1**. At the 30-day cycle boundary, any unused credit expires and is replaced by 1 new credit. Starter credits never accumulate.
 - **Anti-Abuse Protections**: First credit issuance is tied to unique verified email accounts and audited in an immutable issuance ledger. Repeated logins, device changes, IP changes, or browser refreshes cannot duplicate credit issuance.
 - **Preservation of Learning Data**: When a credit-redeemed course access window expires, the student's **learning progress, completed lectures, personal notes, bookmarks, and quiz scores remain 100% preserved**. The learner can manually re-unlock the same course or unlock a different eligible course upon the next cycle.
+- **Starter/Paid Membership Overlap Handling (`DEC-027` / `OPEN-DEC-02`)**: Starter 30-day rolling credit issuance is **strictly paused** while an active paid membership (Core, Plus, Elite) is active. The platform does not accumulate or defer Starter credits during paid membership periods (no retroactive back-crediting). Starter credit issuance resumes deterministically after the paid membership ends, without disrupting legitimate existing course entitlements or learning history.
 - **Ads Never Award Credits**: The platform enforces a strict invariant: **Viewing advertisements NEVER awards credits**. Rewarded-ad credit mechanics are strictly prohibited.
 
 ---
@@ -75,13 +80,14 @@ All paid memberships on Edclipse operate on standardized **30-day periods**, sup
 | **Elite** | 30 Days | **Admin-Editable** *(Suggested: 8)* | **Admin-Editable** *(Suggested: 5)* | **None (100% Ad-Free)** | Core + Plus + Elite Courses |
 
 > [!NOTE]
-> The numbers 2/1, 5/3, and 8/5 are **starting catalog proposals**, NOT hardcoded system constants. Platform administrators can adjust first-purchase and renewal allowances via the Admin Pricing Manager.
+> The baseline allowances (Core: 2 first / 1 renewal, Plus: 5 first / 3 renewal, Elite: 8 first / 5 renewal) and pricing (USD $2.49 / Rs 400, $3.99 / Rs 699, $7.49 / Rs 1499) are confirmed initial catalog defaults (`DEC-030` / `OPEN-DEC-05`), NOT hardcoded client constants. Platform administrators can adjust all tier pricing and allowances via the Admin Pricing Manager. Client-facing currency toggles remain strictly disabled on buyer surfaces.
 
 ### 4.2 Membership Lifecycle Invariants
-1. **Payment-Verified Provisioning**: First-purchase and renewal allowances are credited **only upon verified payment confirmation** or an authorized, audited administrative complimentary grant. Failed renewal payments issue zero credits.
-2. **Anti-Farming Tier Switching**: Introductory first-purchase allowances cannot be farmed by repeatedly canceling and re-purchasing subscriptions. Upgrades calculate differential allowances; downgrades take effect at the next renewal boundary.
-3. **Cancellation vs Revocation**: Subscription cancellation stops recurring billing commitments but preserves active membership entitlements and course access through the current `paidThroughDate`.
-4. **Direct Membership Inclusions**: Administrators can configure specific courses to be directly included in Core, Plus, or Elite tiers. These courses open instantly for active members with **zero credit deduction**.
+1. **Manual Renewal Only Invariant (`DEC-026` / `OPEN-DEC-01`)**: Subscriptions do NOT auto-renew or silently charge the student's card, bank account, or internal monetary wallet balance every 30 days. Renewal requires an explicit, confirmed manual purchase by the student. The system dispatches pre-expiry notifications via existing notification channels prior to membership expiration. Expired memberships transition safely to inactive status without silent financial deductions.
+2. **Payment-Verified Provisioning**: First-purchase and renewal allowances are credited **only upon verified payment confirmation** or an authorized, audited administrative complimentary grant. Failed renewal payments issue zero credits.
+3. **Anti-Farming Tier Switching**: Introductory first-purchase allowances cannot be farmed by repeatedly canceling and re-purchasing subscriptions. Upgrades calculate differential allowances; downgrades take effect at the next renewal boundary.
+4. **Cancellation vs Revocation**: Subscription cancellation stops recurring billing commitments but preserves active membership entitlements and course access through the current `paidThroughDate`.
+5. **Direct Membership Inclusions**: Administrators can configure specific courses to be directly included in Core, Plus, or Elite tiers. These courses open instantly for active members with **zero credit deduction**.
 
 ---
 
@@ -99,6 +105,7 @@ The advertising model monetizes free Starter viewing while ensuring zero disrupt
 | **Course Landing Page** | Starter Students & Guests | Sidebar / Footer Display | Never obscures syllabus or enroll actions. |
 | **Lecture Video Ad #1** | Starter Students | **Pre-Roll Video Ad** | Plays immediately prior to lecture start. |
 | **Lecture Video Ad #2** | Starter Students | **Mid-Roll Video Ad** | Triggers at exactly **50% of lecture progress**. |
+| **Direct Cash Purchases (`DEC-029`)** | All Students (including Starter) | **None** | **100% ad-free playback** for that course during valid access window. |
 | **Paid Core / Plus / Elite**| Paid Subscribers | **None** | **100% platform ad-free** across all surfaces. |
 | **Staff Previews** | Staff / Instructors | **None** | 100% ad-free during authoring/review. |
 
@@ -107,6 +114,7 @@ The advertising model monetizes free Starter viewing while ensuring zero disrupt
 - **Session State & Non-Repetition**: Ad breaks do not replay if a student pauses, resumes, seeks within an already-viewed segment, or refreshes the page during an active playback session.
 - **Graceful Degradation**: If an ad provider fails, network times out, or ad inventory is unavailable, the player fails open to genuine course playback rather than trapping the learner.
 - **Subtitles & Controls**: Video ads must never obscure course subtitles or persistent player controls. Subtitles are paused during ad breaks and resumed upon lecture continuation.
+- **Direct Cash Purchase Ad Exemption (`DEC-029` / `OPEN-DEC-04`)**: If a Starter tier student directly purchases a course with money or internal wallet balance (`enrollmentType: "PAID"`), that specific course's lecture playback is **100% ad-free** during its valid access period. Pre-roll and mid-roll video ads are strictly suppressed.
 - **Player Architecture**: Ads must be delivered via an entitlement-aware player controller overlay. Ad creative is **NEVER** permanently baked into Bunny Stream video masters.
 
 ---
@@ -199,31 +207,31 @@ The redesign phase will execute according to the approved roadmap sequence:
 
 ---
 
-## 9. Open Founder Decisions Ledger (Recorded as OPEN)
+## 9. Founder Decisions Ledger (Policy Confirmations & Open Items)
 
-As instructed by the founder, the following eight decisions from our audit are officially recorded as **`OPEN`**. No default policies or speculative implementations may be coded until the founder explicitly confirms each item:
+The following ledger tracks open and resolved platform policy decisions. Decisions `OPEN-DEC-01` through `OPEN-DEC-05` have been formally confirmed by the founder (recorded in `DEC-026` through `DEC-030`) with implementation pending. Decisions `OPEN-DEC-06` through `OPEN-DEC-08` remain officially **`OPEN`**:
 
 1. **`OPEN-DEC-01`: Automatic vs Manual Billing Renewal for Paid Memberships**
-   - *Status*: **`OPEN`**
-   - *Context*: Manual course-credit redemption is confirmed. Whether recurring payment rails (cards/wallets) charge automatically every 30 days or require manual invoice payment remains open.
+   - *Status*: **`CONFIRMED (FOUNDER-APPROVED; IMPLEMENTATION PENDING)`** (`DEC-026`)
+   - *Resolution*: Manual renewal only for initial release. No auto-charges every 30 days. Pre-expiry notifications via existing notification channels. No silent wallet charges.
 2. **`OPEN-DEC-02`: Starter Credit Issuance During Active Paid Subscriptions**
-   - *Status*: **`OPEN`**
-   - *Context*: Whether free Starter 30-day credit issuance pauses during an active Core/Plus/Elite subscription and resumes upon expiry, or lapses.
+   - *Status*: **CONFIRMED (FOUNDER-APPROVED; IMPLEMENTATION PENDING)** (DEC-027)
+   - *Resolution*: Pause Starter credit issuance while active paid membership exists. Do not accumulate deferred credits. Resume deterministically post-expiry without disrupting existing entitlements or learning history.
 3. **`OPEN-DEC-03`: Course-Access Expiration Alignment on Redemption**
-   - *Status*: **`OPEN`**
-   - *Context*: Whether a redeemed course expires at the active 30-day membership cycle boundary, or grants a full 30 days from the timestamp of redemption.
+   - *Status*: **CONFIRMED (FOUNDER-APPROVED; IMPLEMENTATION PENDING)** (DEC-028)
+   - *Resolution*: Each redeemed credit grants strictly 30 full days from timestamp of redemption (`Enrollment.expiresAt = now + 30d`). Course access does NOT expire merely because the membership cycle ends. Learning progress preserved.
 4. **`OPEN-DEC-04`: Ad Exemption for Individually Purchased Courses**
-   - *Status*: **`OPEN`**
-   - *Context*: Whether Starter students who purchase an individual course with money/wallet are 100% ad-free during that course's playback.
+   - *Status*: **CONFIRMED (FOUNDER-APPROVED; IMPLEMENTATION PENDING)** (DEC-029)
+   - *Resolution*: Courses purchased directly with cash or wallet are 100% ad-free during valid access period, even on Starter tier accounts.
 5. **`OPEN-DEC-05`: Baseline Admin-Configured Tier Allowances**
-   - *Status*: **`OPEN`**
-   - *Context*: Founder approval of proposed default catalog figures: Core (2 first / 1 renewal), Plus (5 first / 3 renewal), Elite (8 first / 5 renewal).
+   - *Status*: **CONFIRMED (FOUNDER-APPROVED; IMPLEMENTATION PENDING)** (DEC-030)
+   - *Resolution*: Confirmed initial catalog defaults: Starter (Free, 1 credit/30d), Core ($2.49 / Rs 400, 2 initial / 1 renewal), Plus ($3.99 / Rs 699, 5 initial / 3 renewal), Elite ($7.49 / Rs 1,499, 8 initial / 5 renewal). Admin-editable via Admin Pricing Manager; no buyer currency toggles.
 6. **`OPEN-DEC-06`: Student Unique Username Migration Strategy**
-   - *Status*: **`OPEN`**
+   - *Status*: **OPEN**
    - *Context*: Transition plan for existing accounts lacking a unique `username` (e.g. auto-slugification with prompt to customize).
 7. **`OPEN-DEC-07`: Referral Reward Points Re-Benchmarking for 30-Day Plans**
-   - *Status*: **`OPEN`**
+   - *Status*: **OPEN**
    - *Context*: Historical plan awarded 250 points for 45-day subscriptions; needs re-benchmarking for 30-day plans.
 8. **`OPEN-DEC-08`: Bunny Stream Video Ad Provider & Player Feasibility Spike**
-   - *Status*: **`OPEN`**
+   - *Status*: **OPEN**
    - *Context*: Selection of technical ad provider SDK and verification of player hook compatibility before implementation.

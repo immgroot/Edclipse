@@ -222,14 +222,6 @@ export async function POST(
           : activeSub.totalAllowanceSnapshot || activeSub.tier?.courseAllowance || 3;
         const remaining = isUnlimited ? 999 : Math.max(0, totalAllowance - usedCount);
 
-        if (!isUnlimited && remaining < neededCost) {
-          throw new Error(
-            `Insufficient membership course credits. This course costs ${neededCost} credit${
-              neededCost > 1 ? "s" : ""
-            }, but you only have ${remaining} remaining.`
-          );
-        }
-
         // Re-verify if already actively enrolled under lock to prevent double redemption on concurrent requests
         const existing = await tx.enrollment.findUnique({
           where: {
@@ -250,6 +242,21 @@ export async function POST(
           };
         }
 
+        if (!isUnlimited && remaining < neededCost) {
+          throw new Error(
+            `Insufficient membership course credits. This course costs ${neededCost} credit${
+              neededCost > 1 ? "s" : ""
+            }, but you only have ${remaining} remaining.`
+          );
+        }
+
+        // DEC-028: Each redeemed credit grants strictly 30 full days of course access
+        // from the exact timestamp of redemption, independent of underlying membership cycle.
+        const CREDIT_COURSE_ACCESS_DAYS = 30;
+        const creditExpiresAt = isUnlimited
+          ? null
+          : new Date(now.getTime() + CREDIT_COURSE_ACCESS_DAYS * 24 * 60 * 60 * 1000);
+
         // Upsert enrollment record
         const enrollment = await tx.enrollment.upsert({
           where: {
@@ -263,7 +270,7 @@ export async function POST(
             courseId: course.id,
             enrollmentType: "FREE_ALLOWANCE",
             grantedAt: now,
-            expiresAt: activeSub.expiresAt,
+            expiresAt: creditExpiresAt,
             isUnlimited: isUnlimited,
             status: "ACTIVE",
             consumesFreeSlot: true,
@@ -271,12 +278,12 @@ export async function POST(
             subscriptionPeriodId: activeSub.id,
             notes: `Allowance course (cost: ${neededCost}) under ${
               activeSub.tierNameSnapshot || activeSub.tier?.name || "Membership"
-            }`,
+            } (30-day credit access per DEC-028)`,
           },
           update: {
             enrollmentType: "FREE_ALLOWANCE",
             grantedAt: now,
-            expiresAt: activeSub.expiresAt,
+            expiresAt: creditExpiresAt,
             isUnlimited: isUnlimited,
             status: "ACTIVE",
             consumesFreeSlot: true,
@@ -284,7 +291,7 @@ export async function POST(
             subscriptionPeriodId: activeSub.id,
             notes: `Allowance course (cost: ${neededCost}) under ${
               activeSub.tierNameSnapshot || activeSub.tier?.name || "Membership"
-            }`,
+            } (30-day credit access renewed per DEC-028)`,
           },
         });
 

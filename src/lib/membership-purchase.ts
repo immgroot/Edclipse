@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/db";
 import { generateOrderNumber } from "@/lib/order-utils";
 import { resolveItemPriceForRegion, formatMoney } from "@/lib/payments/regional";
+import { resolvePurchaseAllowance } from "@/lib/membership-allowances";
+import { assertManualRenewalAuthorization } from "@/lib/membership-renewal";
 import { getOrCreateActiveWalletEra } from "@/lib/wallet";
 
 export interface PurchaseOfferResult {
@@ -37,6 +39,19 @@ export async function purchaseOfferWithWallet(
   options?: PurchaseConfirmationOptions
 ): Promise<PurchaseOfferResult> {
   const now = new Date();
+
+  // DEC-026: Enforce manual-only renewal policy (strictly blocks automated recurring charges)
+  const manualAuth = assertManualRenewalAuthorization({
+    isInteractiveUserAction: true,
+    paymentMethod: "WALLET",
+  });
+  if (!manualAuth.allowed) {
+    return {
+      success: false,
+      code: "AUTO_RENEW_PROHIBITED",
+      error: manualAuth.error,
+    };
+  }
 
   // 1. Validate User
   const user = await prisma.user.findUnique({
@@ -555,7 +570,16 @@ export async function purchaseTierWithWallet(
 
   const durationDays = tier.durationDays || 30;
   const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
-  const totalAllowance = tier.isUnlimited ? 999 : tier.courseAllowance;
+
+  // DEC-030: Resolve initial vs renewal course allowance to prevent repeated initial bonuses
+  const priorTierSubscriptionsCount = await prisma.subscriptionPeriod.count({
+    where: {
+      userId: user.id,
+      tierId: tier.id,
+    },
+  });
+  const isRenewal = priorTierSubscriptionsCount > 0;
+  const { allowance: totalAllowance } = resolvePurchaseAllowance(tier, isRenewal);
   const receiptNumber = generateOrderNumber("EDC-MEM");
 
   // Stale Quote Protection

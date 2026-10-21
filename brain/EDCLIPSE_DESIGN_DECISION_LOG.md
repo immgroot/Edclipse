@@ -301,6 +301,80 @@
 
 ---
 
+### `DEC-025`: Sovereign Amethyst Public Website & Course Catalog Redesign — Batch 2 Exploration, Business Policy Approvals & Full Workstream A/B Implementation
+- **Date:** October 21, 2026
+- **Status:** **`WORKSTREAMS A & B IMPLEMENTED & LOCALLY VERIFIED ON BRANCH feat/ui-phase-2-8-batch-2-storefront-design; RULE 18 HOLD AWAITING FOUNDER PR REVIEW`**
+- **Founder Guidance & Approvals:**
+  1. Direction approved. Visual layout decisions confirmed: maximum 8 courses per shelf, 4×2 desktop grid, horizontal catalog filters with mobile drawer, sticky pricing rail, accessible accordion curriculum.
+  2. Founder approved all five business policies (`OPEN-DEC-01` through `OPEN-DEC-05`) implemented in Workstream B:
+     - `DEC-026` (`OPEN-DEC-01`): Manual subscription renewal only for initial release; pre-expiry notifications; no silent recurring deductions.
+     - `DEC-027` (`OPEN-DEC-02`): Pause Starter credit issuance while active paid membership exists; no deferred credit accumulation; deterministic resume post-expiry.
+     - `DEC-028` (`OPEN-DEC-03`): Course credit redemption grants strictly **30 full days** from timestamp of redemption (`now + 30 days`), independent of membership cycle boundaries.
+     - `DEC-029` (`OPEN-DEC-04`): Courses purchased directly with cash or wallet are **100% ad-free** during valid access period, even on Starter accounts.
+     - `DEC-030` (`OPEN-DEC-05`): Initial membership catalog configuration confirmed: Starter (Free, 1/1), Core ($2.49 / Rs 400, 2 initial / 1 renewal), Plus ($3.99 / Rs 699, 5 initial / 3 renewal), Elite ($7.49 / Rs 1,499, 8 initial / 5 renewal). Allowances are admin-configurable; no buyer currency toggles.
+- **Workstream A Storefront UI Modernization (Completed & Verified):**
+  1. **Global Navigation (`src/components/Navbar.tsx`)**:
+     - Upgraded to trimodal Sovereign Amethyst styling (`bg-white/90 dark:bg-[#12121a]/90 backdrop-blur-md border-b border-stone-200 dark:border-[#272732]`).
+     - Added `/courses` Catalog link to `navLinks` with `Layers` icon.
+     - Added unauthenticated visitor "Sign In" button linking to `/login`.
+     - Modernized wallet balance pill, membership status chip, and mobile menu dropdown with high-contrast tokens.
+  2. **Homepage (`src/app/page.tsx`, `DiscoveryStorefront.tsx`, `CourseCollectionSection.tsx`)**:
+     - Upgraded canvas container to trimodal `bg-stone-50 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100`.
+     - Strictly enforced 8-course shelf limit (4 columns × 2 rows on desktop: `grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`, `limit: 8`).
+     - Replaced custom cards with approved Batch 1 `CourseCardBase` primitive (16:9 thumbnail, canonical Horizon E fallback, `PriceBadge`, and `MembershipChips`).
+     - Modernized Hero slide carousel, category chips, topic filter pills, and search input.
+  3. **Course Catalog (`src/app/courses/page.tsx`, `CourseCatalogClient.tsx`)**:
+     - Upgraded canvas container to trimodal `bg-stone-50 dark:bg-[#09090d]`.
+     - Added horizontal scrolling category pills and accessible search & filter controls.
+     - Implemented accessible mobile filter drawer (`#catalog-mobile-filter-drawer`) with backdrop, focus trap, `Esc` key dismissal, and body scroll lock.
+     - Rendered course catalog grid in 4 desktop columns using `CourseCardBase`.
+     - Enhanced empty results state and trimodal pagination controls.
+  4. **Course Overview Details (`src/app/courses/[slug]/page.tsx`, `CourseOverviewClient.tsx`)**:
+     - Responsive 2:1 desktop layout with sticky pricing rail (`lg:sticky lg:top-24`) and stacked mobile pricing card (`order-first lg:order-none`).
+     - Added Competencies & Learning Outcomes card.
+     - Upgraded Curriculum Accordion with WAI-ARIA semantics (`aria-expanded`, `aria-controls`, `role="region"`).
+     - Added genuine `FREE PREVIEW` badge with playable preview links for preview lectures, and `Locked` indicator for non-preview lectures.
+     - Upgraded Verified Student Reviews & Ratings section, star breakdown bars, and review form with trimodal tokens.
+- **Workstream B Business Policies Implementation (Completed & Verified in 5 Independent Commits):**
+  1. **Commit 1 (`6b084c2`) — `DEC-028` Course Credit Redemption Duration**:
+     - Fixed expiration truncation in `src/app/api/courses/[slug]/enroll/route.ts` lines 266 and 279: set `expiresAt = now + 30 days`, independent of subscription cycle boundaries.
+     - Updated `src/lib/course-access-resolver.ts` and `src/lib/auth-server.ts` so credit-redeemed courses remain valid until `enrollment.expiresAt`, preserving student access and progress after membership expiration.
+     - Added `tests/test_dec_028_redemption_duration.ts` (5/5 assertions passed).
+  2. **Commit 2 (`a985517`) — `DEC-027` Starter Credit Issuance Pause & Resume**:
+     - Implemented `src/lib/starter-tier.ts` with `isStarterCreditPaused` and `evaluateStarterCreditIssuance`.
+     - Pauses rolling Starter credit issuance during active paid subscriptions (Core, Plus, Elite).
+     - Invariant: Zero deferred credits accumulate during pause.
+     - Deterministic resume: post-expiry 30-day rolling cycle anchors to subscription expiration date without backlog stacking.
+     - Integrated with `src/lib/subscription-resolver.ts`. Added `tests/test_dec_027_starter_credit_pause.ts` (5/5 assertions passed).
+  3. **Commit 3 (`5c85ef7`) — `DEC-030` Configurable Initial & Renewal Tier Allowances**:
+     - Implemented `src/lib/membership-allowances.ts` establishing baseline: Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5.
+     - Integrated into `src/lib/membership-purchase.ts`, `fulfillment-service-5-0.ts`, and `api/membership/tiers/route.ts`.
+     - Anti-exploit: Prior tier subscription check grants renewal allowance (1/3/5) on re-subscription, preventing repeated initial bonus exploits.
+     - Added `tests/test_dec_030_membership_allowances.ts` (7/7 assertions passed).
+  4. **Commit 4 (`023856e`) — `DEC-026` Manual-Only Subscription Renewal**:
+     - Implemented `src/lib/membership-renewal.ts` enforcing `MANUAL_RENEWAL_ONLY` platform policy; rejects automated non-interactive debits.
+     - Implemented idempotent `checkAndSendPreExpiryNotification` alert dispatching in-app alert when &le; 3 days remain.
+     - Integrated into `src/app/api/auth/me/route.ts` and `src/lib/membership-purchase.ts`. Added `tests/test_dec_026_manual_renewal.ts` (4/4 assertions passed).
+  5. **Commit 5 (`a629746` + `4cd094a`) — `DEC-029` Server-Authoritative Ad Exemption for Paid Purchases**:
+     - Updated `src/lib/video-delivery.ts` and `src/app/api/courses/[slug]/route.ts` to derive `isAdExempt: boolean` from `enrollment.enrollmentType === "PAID"`.
+     - Guarantees 100% ad-free video playback on directly purchased courses during valid access window, even for Starter accounts.
+     - Added `tests/test_dec_029_ad_exemption.ts` (5/5 assertions passed).
+- **Verification Battery Summary**:
+  - `test_dec_028_redemption_duration.ts`: 5/5 PASSED
+  - `test_dec_027_starter_credit_pause.ts`: 5/5 PASSED
+  - `test_dec_030_membership_allowances.ts`: 7/7 PASSED
+  - `test_dec_026_manual_renewal.ts`: 4/4 PASSED
+  - `test_dec_029_ad_exemption.ts`: 5/5 PASSED
+  - `test_batch_2_storefront_ui.ts`: 20/20 PASSED
+  - `test_batch_1_refinements.ts`: 109/109 PASSED
+  - `test_theme_initialization_and_persistence.ts`: 25/25 PASSED
+  - Real Playwright E2E (`test_storefront_playwright_e2e.ts`): 35/35 PASSED
+  - Next.js production build (`npm run build`): 39/39 routes compiled successfully with 0 errors.
+- **Governing Branch:** `feat/ui-phase-2-8-batch-2-storefront-design` (pushed to origin).
+- **Governing Rule 18 Hold:** Workstreams A & B completed and held for founder PR review. Zero VPS deployment, zero installer publication, release gates remain open.
+
+---
+
 ## 2. Open Design & Architectural Decisions
 
 | Decision ID | Domain | Topic | Context & Current Status | Status |
@@ -310,4 +384,4 @@
 | **`OPEN-DESIGN-02`** | Desktop Materials | Windows 11 Mica vs Acrylic vs Solid Canvas | Benchmark GPU power consumption of Tauri v2 Mica window backdrop on laptops vs solid `#09090b` canvas. | **`OPEN`** |
 
 ---
-*Status: PHASE 2.8 BATCH 1 SOVEREIGN AMETHYST UI FOUNDATION MERGED INTO main VIA PR #31 (commit e46cfdd / DEC-024 & DEC-024.1). POST-MERGE CI RUN #39478067236 PASSED. RULE 18 RELEASE HOLD ACTIVE.*
+*Status: PHASE 2.8 BATCH 2 SOVEREIGN AMETHYST STOREFRONT & BUSINESS POLICIES FULLY IMPLEMENTED & VERIFIED ON BRANCH (DEC-025 to DEC-030). AWAITING FOUNDER PR REVIEW UNDER RULE 18 RELEASE HOLD.*

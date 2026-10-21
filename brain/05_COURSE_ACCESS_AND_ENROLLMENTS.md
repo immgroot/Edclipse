@@ -5,13 +5,15 @@ This document details the course enrollment architecture, authoritative entitlem
 ---
 
 > [!IMPORTANT]
-> **AUTHORITATIVE RECONCILIATION NOTICE (October 20, 2026)**:
-> Per founder decisions `DEC-002`, `DEC-003`, and `DEC-004` in [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md) and [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md):
+> **AUTHORITATIVE RECONCILIATION NOTICE (October 20, 2026; Reconciled October 21, 2026)**:
+> Per founder decisions `DEC-002`, `DEC-003`, `DEC-004`, `DEC-028`, and `DEC-029` in [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md) and [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md):
 > 1. **Legacy 5-Course Free Allowance Superseded**: The historical 5-free-course allowance (`freeCourseAllowance: 5`) described in Section 3 is **SUPERSEDED** by the **Starter Free Tier** (1 credit upon email verification, 1 credit per rolling 30-day cycle, strictly non-stacking).
 > 2. **Fixed 1-Credit Cost Invariant**: Every credit-eligible course redemption costs **EXACTLY 1 CREDIT**. Variable course credit prices (e.g. 2, 3, 5 credits) are strictly prohibited.
 > 3. **Manual Redemption Only**: Credit-based course unlocking is 100% manual. Automatic debiting or rollover into course access is strictly prohibited.
 > 4. **Five Course Access Modes**: The platform supports `FREE`, `PAID`, `CREDIT_ONLY`, `PAID_OR_CREDITS`, and independent `MEMBERSHIP_INCLUDED`.
-> 5. The historical mechanics below are preserved for architectural auditability. New engineering must conform to [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md).
+> 5. **30-Day Course Access on Credit Redemption (`DEC-028` / `OPEN-DEC-03`)**: Each course unlocked via credit redemption grants strictly **30 full days** from the redemption timestamp (`Enrollment.expiresAt = now + 30 days`), completely independent of when the learner's active membership cycle or subscription period ends. Learning progress, notes, and bookmarks remain 100% preserved post-expiry.
+> 6. **Cash Purchases 100% Ad-Free (`DEC-029` / `OPEN-DEC-04`)**: Courses purchased directly via monetary payment (`enrollmentType: "PAID"`) are 100% ad-free during their valid access period, even on Starter accounts.
+> 7. The historical mechanics below are preserved for architectural auditability. New engineering must conform to [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md).
 
 ---
 
@@ -48,10 +50,13 @@ For any course `courseId`, an entitlement is considered **VALID & ACTIVE** if:
 | `enrollmentType` | Initiated By | Consumes Free Slot | Default Duration |
 | :--- | :--- | :--- | :--- |
 | `FREE_COURSE` | Student self-enrollment | `false` | Course `accessDurationDays` (default 90) |
-| `FREE_ALLOWANCE`| Student self-enrollment | `true` | Course `accessDurationDays` (default 90) |
-| `PAID` | Payment verification | `false` | Course `accessDurationDays` (default 90) |
+| `FREE_ALLOWANCE`| Student self-enrollment | `true` (1 Credit) | Strictly **30 full days** from redemption (`now + 30d`, `DEC-028`) |
+| `PAID` | Payment verification | `false` | Course `accessDurationDays` (default 90; 100% ad-free, `DEC-029`) |
 | `ADMIN_COMPLIMENTARY`| Admin manual grant | `false` | Custom days or Unlimited |
 | `UNLIMITED` | Admin VIP grant | `false` | Unlimited (No expiry) |
+
+> [!NOTE]
+> **Implementation Note on `FREE_ALLOWANCE` (`DEC-028`)**: In the existing codebase, `src/app/api/courses/[slug]/enroll/route.ts` lines 266 and 279 currently set `expiresAt: activeSub.expiresAt`. During the upcoming business logic implementation phase, this must be updated to `expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)` so that credit-redeemed courses grant 30 full days regardless of membership cycle boundaries.
 
 ---
 

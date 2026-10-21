@@ -313,18 +313,15 @@ export async function checkCourseEntitlement(
     },
   });
 
-  const isMembershipDerived =
+  const isDirectMembershipInclusion =
     enrollment?.enrollmentType === "MEMBERSHIP_ALL_ACCESS" ||
     enrollment?.enrollmentType === "MEMBERSHIP_DIRECT" ||
-    enrollment?.enrollmentType === "MEMBERSHIP_INCLUDED" ||
-    enrollment?.enrollmentType === "FREE_ALLOWANCE" ||
-    enrollment?.enrollmentType === "MEMBERSHIP_ALLOWANCE" ||
-    Boolean(enrollment?.consumesFreeSlot);
+    enrollment?.enrollmentType === "MEMBERSHIP_INCLUDED";
 
   if (
     enrollment &&
     enrollment.status === "ACTIVE" &&
-    !isMembershipDerived &&
+    !isDirectMembershipInclusion &&
     !enrollment.isTrialEnrollment
   ) {
     const hasExplicitFutureExpiry = Boolean(
@@ -472,6 +469,7 @@ export async function checkLectureEntitlement(
   hasAccess: boolean;
   reason?: string;
   lecture?: any;
+  enrollment?: any;
 }> {
   if (userRole === "ADMIN" || userRole === "SUPER_ADMIN" || userRole === "PLATFORM_ADMIN") {
     return { hasAccess: true };

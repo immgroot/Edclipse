@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { evaluateStarterCreditIssuance, StarterIssuanceEvaluation } from "./starter-tier";
 
 export interface ResolvedAllowance {
   total: number;
@@ -24,6 +25,7 @@ export interface ResolvedSubscriptionState {
   isExpired: boolean;
   isCancelled: boolean;
   lastSubscriptionStatus?: string | null;
+  starterIssuance?: StarterIssuanceEvaluation;
 }
 
 /**
@@ -119,6 +121,11 @@ export async function resolveUserSubscription(
       isExpired: false,
       isCancelled: false,
       lastSubscriptionStatus: "ACTIVE",
+      starterIssuance: evaluateStarterCreditIssuance({
+        userId,
+        activeSubscription: activeSub,
+        now,
+      }),
     };
   }
 
@@ -164,6 +171,12 @@ export async function resolveUserSubscription(
     isExpired,
     isCancelled,
     lastSubscriptionStatus: latestHistoricalSub?.status || null,
+    starterIssuance: evaluateStarterCreditIssuance({
+      userId,
+      activeSubscription: null,
+      lastExpiredSubscription: latestHistoricalSub,
+      now,
+    }),
   };
 }
 

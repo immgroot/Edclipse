@@ -108,6 +108,9 @@ jobs:
       - name: Run Real PostgreSQL 16 Wallet Atomicity Tests
         run: pnpm exec tsx scripts/test_wallet_real_postgres_integration.ts
 
+      - name: Run Real PostgreSQL 16 Credit Redemption Concurrency Battery
+        run: pnpm exec tsx scripts/test_credit_redemption_real_postgres_concurrency.ts
+
       - name: Run Payment Methods & Top-Up Verification Battery
         run: pnpm exec tsx scripts/test_payment_methods_and_topup.ts
 

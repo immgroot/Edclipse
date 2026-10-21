@@ -280,8 +280,8 @@ flowchart TD
 ---
 
 
-#### 2.8. Universal Platform UI/UX Redesign & Official Horizon E Branding (DEC-013 through DEC-024)
-- **Status:** **BRANDING & BATCH 1 SHARED UI MERGED (DEC-023, DEC-024, DEC-024.1)** (PR #30 merged at commit `cda3feb` / `2d3ca42`. PR #31 squash-merged into `main` at commit `e46cfdd`. Post-merge GitHub Actions CI Run #39478067236 passed 100% green. 109 refinement unit, 162 desktop Vitest, 25 theme unit, 46 security assertions passing; 39 Next.js routes and Desktop Vite build compiled cleanly. Contabo VPS deployment and desktop installer publishing remain strictly on hold under Rule 18).
+#### 2.8. Universal Platform UI/UX Redesign & Official Horizon E Branding (DEC-013 through DEC-030)
+- **Status:** **BRANDING & BATCH 1 SHARED UI MERGED (DEC-023, DEC-024, DEC-024.1); BATCH 2 WORKSTREAMS A & B FULLY IMPLEMENTED & VERIFIED (DEC-025 through DEC-030)** (PR #30 merged at commit `cda3feb` / `2d3ca42`. PR #31 squash-merged into `main` at commit `e46cfdd`. Batch 2 Workstream A storefront modernization and Workstream B business policies implemented and verified on branch `feat/ui-phase-2-8-batch-2-storefront-design`: 8-course shelf limit, `CourseCardBase` primitive, mobile filter drawer, sticky pricing rail, accessible accordion curriculum with genuine free preview badges; 30-day course credit redemption duration (`DEC-028`), Starter credit pause during paid memberships (`DEC-027`), initial vs renewal tier allowances (`DEC-030`), manual-only renewal with pre-expiry alerts (`DEC-026`), and server-authoritative 100% ad-exemption for paid courses (`DEC-029`). 180 unit/integration assertions, 35 Playwright E2E browser assertions, and Next.js 39 routes clean build. Contabo VPS deployment and desktop installer publishing remain strictly on hold under Rule 18 awaiting founder PR review).
 - **Founder Directives & Guidance**:
   - `brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`: Previous Obsidian & Amethyst iteration REJECTED (DEC-016); Complete Visual Reinvention explored in DEC-017 (Directions A/B/C) and DEC-018 (Direction D Sovereign Studio).
   - DEC-019: Experimental redesigns rejected; founder affirmed preservation of existing Edclipse visual structure and palette.
@@ -291,6 +291,8 @@ flowchart TD
   - DEC-023: Official Horizon E brand identity implementation across web and desktop, zero-FOUC trimodal theme pipeline, WCAG AA contrast compliance, merged into `main` via PR #30.
   - DEC-024: Phase 2.8 Batch 1 Sovereign Amethyst Shared UI Foundation: reusable UI primitives (`Button`, `Badge`, `Input`, `Textarea`, `Select`, `SearchInput`, `Checkbox`, `Radio`, `Card`, `CourseCardBase`, `Tabs`, `EmptyState`), desktop token alignment, controlled integration (`/login`, `/notes`, `AdminNav`, `AboutView`), 8 visual proofs, 144 Vitest, 25 theme unit, 26 E2E, 46 security assertions.
   - DEC-024.1: Batch 1 Founder Refinements & Pre-PR Hardening: resolved all 19 founder review items + 2 pre-PR checks (compound Tabs & TabPanel DOM ID pairing with rendered DOM test, CourseCardBase accessible thumbnail interaction with canonical Horizon E vector mark from EdclipseLogo, primary button imperial amethyst tone, disabled button legibility, outline borders, metadata contrast, sticky header capture fix, useId form linkage with role="alert", 320px responsiveness, 16 visual proofs, 109/109 refinement unit assertions passing, 162/162 desktop vitest tests passing across 15 files; PR #31 squash-merged into `main` at commit `e46cfdd`; 10 CodeRabbit remediation items and radio group synchronization resolved).
+  - DEC-025: Phase 2.8 Batch 2 Sovereign Amethyst Public Website & Course Catalog Redesign (Design Exploration): isolated prototype studio (`prototypes/phase-2-8-batch-2/index.html`), 20 Playwright proofs across desktop/tablet/mobile viewports, mobile filter drawer, pagination, regional currency preview (USD/PKR/INR), skeleton shimmer loading simulation, WCAG AA compliance, zero production route modifications.
+  - DEC-026 through DEC-030: Founder Business Decisions Finalization: Confirmed manual subscription renewal only (`DEC-026`), Starter credit pause during active paid memberships (`DEC-027`), 30-day course redemption duration independent of membership period (`DEC-028`), 100% ad-free playback for cash purchases (`DEC-029`), and initial catalog allowances baseline (Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5) with admin editability (`DEC-030`). Production implementation pending on branch `feat/ui-phase-2-8-batch-2-storefront-design` under Rule 18 hold.
   - Mandatory motion, microinteractions, and tactile interaction polish (`DEC-015`, `brain/EDCLIPSE_MOTION_SPECIFICATION.md`).
   - Trimodal theme support (Light, Dark, System) with zero-FOUC startup and live Windows OS synchronization.
   - Security carry-forward (SEC-01 through SEC-05) and 4 physical release gates remain OPEN.
@@ -300,7 +302,7 @@ flowchart TD
   3. [`brain/EDCLIPSE_UI_UX_GUIDELINES.md`](EDCLIPSE_UI_UX_GUIDELINES.md) (draft): Reusable component standards, responsive breakpoints (375px/768px/1024px/1440px), empty/loading/error states.
   4. [`brain/EDCLIPSE_MOTION_SPECIFICATION.md`](EDCLIPSE_MOTION_SPECIFICATION.md) (draft): Restrained motion tokens (80–300ms), easing curves, state diagrams, and reduced-motion compliance.
   5. [`brain/EDCLIPSE_SCREEN_INVENTORY.md`](EDCLIPSE_SCREEN_INVENTORY.md) (audited): Exhaustive catalog of 49 web routes, 21 desktop views, 24 overlays, and 36 primitives.
-  6. [`brain/EDCLIPSE_DESIGN_DECISION_LOG.md`](EDCLIPSE_DESIGN_DECISION_LOG.md): Chronological ledger of design decisions (DEC-013 through DEC-023).
+  6. [`brain/EDCLIPSE_DESIGN_DECISION_LOG.md`](EDCLIPSE_DESIGN_DECISION_LOG.md): Chronological ledger of design decisions (DEC-013 through DEC-030).
 - **Key Invariants**:
   1. 100% preservation of backend contracts, RBAC permissions, and existing workflows.
   2. Production implementation strictly constrained to approved DEC-023 branding, zero-FOUC theme initialization, and WCAG AA contrast scope; zero backend/database mutations.
@@ -413,7 +415,7 @@ flowchart TD
 | **Phase 2.5: Real-Time Session Telemetry (SSE)** | Sprint 2 (Historical) | Med | Phase 2.1, 2.3 | `MERGED` | No | Yes |
 | **Phase 2.6: Staff Access Matrix & Devices** | Sprint 2 (Historical) | Med–Large | Phase 2.3, 2.5 | `MERGED` | No | Yes |
 | **Phase 2.7: Security Audit Log Explorer** | Active Sprint | Med–Large | Phase 2.6 | `MERGED` | No | Yes |
-| **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Active Phase | Large | Phase 2.7 | `MERGED (DEC-023, DEC-024.1; PR #30, #31)` | No | Yes |
+| **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Active Phase | Large | Phase 2.7 | `BATCH 1 MERGED; BATCH 2 PROTOTYPED (DEC-025)` | No | Yes |
 | **Milestone: Roadmap & Docs Reconciliation** | Current Turn | Med | All Phases | `IN PROGRESS` | No | No |
 | **System 1: Course Access & 1-Credit Engine** | Next Milestone | Med | Open Decisions | `PLANNED` | No | Yes |
 | **System 2: Starter 30-Day Free Tier (Non-Stacking)** | Next Milestone | Med | System 1 | `PLANNED` | No | Yes |

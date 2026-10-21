@@ -26,6 +26,7 @@ out/
 # Production build artifacts
 build/
 dist/
+graphify-out/
 
 # Debug logs
 npm-debug.log*

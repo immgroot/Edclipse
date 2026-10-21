@@ -1,0 +1,1683 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edclipse — Sovereign Amethyst Storefront & Catalog Prototype (Batch 2 Refined)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              200: '#ddd6fe',
+              300: '#c4b5fd',
+              400: '#a78bfa',
+              500: '#8b5cf6',
+              600: '#7c3aed',
+              700: '#6d28d9',
+              800: '#5b21b6',
+              900: '#4c1d95',
+              950: '#2e1065',
+            },
+            sovereign: {
+              canvas: {
+                dark: '#09090d',
+                light: '#f9f8f6'
+              },
+              surface: {
+                dark: '#12121a',
+                light: '#ffffff',
+                elevatedDark: '#181824',
+                elevatedLight: '#f2efe9'
+              },
+              border: {
+                dark: '#272732',
+                light: '#e7e5e4'
+              }
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar & focus transitions */
+    * {
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Sovereign Amethyst specular highlight */
+    .btn-specular {
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 6px rgba(109, 40, 217, 0.28);
+    }
+    /* Shimmer animation for loading states */
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .animate-shimmer {
+      background: linear-gradient(90deg, rgba(139,92,246,0.05) 25%, rgba(139,92,246,0.18) 50%, rgba(139,92,246,0.05) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+    }
+  </style>
+</head>
+<body class="bg-stone-100 dark:bg-zinc-950 text-stone-900 dark:text-zinc-100 font-sans antialiased min-h-screen">
+
+  <!-- ========================================================================= -->
+  <!-- TOP STUDIO TOOLBAR (For Navigation, Theme, and Prototype Controls)       -->
+  <!-- ========================================================================= -->
+  <header id="studio-toolbar" class="sticky top-0 z-50 bg-stone-900 text-stone-200 border-b border-stone-800 px-4 py-2 shadow-md">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 font-bold tracking-tight text-white">
+          <span class="w-2.5 h-2.5 rounded-full bg-violet-500 animate-pulse"></span>
+          <span>EDCLIPSE PHASE 2.8 BATCH 2</span>
+          <span class="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-violet-950 text-violet-300 border border-violet-700/60">DEC-025 Studio</span>
+        </div>
+        <span class="text-stone-500">|</span>
+        <!-- View selector pills -->
+        <nav class="flex items-center gap-1 bg-stone-800/80 p-0.5 rounded-lg border border-stone-700/60" role="tablist">
+          <button onclick="switchView('homepage')" id="tab-homepage" class="view-tab px-3 py-1 rounded-md font-medium text-white bg-violet-600 transition-colors cursor-pointer">Homepage</button>
+          <button onclick="switchView('catalog')" id="tab-catalog" class="view-tab px-3 py-1 rounded-md font-medium text-stone-400 hover:text-white transition-colors cursor-pointer">Course Catalog</button>
+          <button onclick="switchView('details')" id="tab-details" class="view-tab px-3 py-1 rounded-md font-medium text-stone-400 hover:text-white transition-colors cursor-pointer">Course Details</button>
+          <button onclick="switchView('docs')" id="tab-docs" class="view-tab px-3 py-1 rounded-md font-medium text-stone-400 hover:text-white transition-colors cursor-pointer">Economics &amp; Specs</button>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- Regional Pricing Switcher (DEC-011 / DEC-012 Simulation) -->
+        <div class="flex items-center gap-1 bg-stone-800 p-0.5 rounded-lg border border-stone-700">
+          <span class="text-stone-400 text-[10px] px-1.5 font-mono">Region Preview:</span>
+          <button onclick="setPricingRegion('GLOBAL')" id="btn-region-global" class="region-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-violet-600 text-white cursor-pointer" title="Global USD ($)">Global (USD $)</button>
+          <button onclick="setPricingRegion('PK')" id="btn-region-pk" class="region-btn px-2 py-0.5 rounded text-[11px] font-semibold text-stone-400 hover:text-white cursor-pointer" title="Pakistan PKR (Rs)">Pakistan (PKR)</button>
+          <button onclick="setPricingRegion('IN')" id="btn-region-in" class="region-btn px-2 py-0.5 rounded text-[11px] font-semibold text-stone-400 hover:text-white cursor-pointer" title="India INR (₹)">India (INR)</button>
+        </div>
+
+        <!-- Simulation Toggles (Loading & Empty States) -->
+        <div class="flex items-center gap-1 bg-stone-800 p-0.5 rounded-lg border border-stone-700">
+          <button onclick="toggleSkeletonLoading()" id="btn-toggle-loading" class="px-2 py-0.5 rounded text-[11px] font-semibold text-stone-300 hover:text-white hover:bg-stone-700 transition-colors cursor-pointer" title="Simulate Amethyst Skeleton Loading State">
+            Loading State
+          </button>
+          <button onclick="toggleEmptyState()" id="btn-toggle-empty" class="px-2 py-0.5 rounded text-[11px] font-semibold text-stone-300 hover:text-white hover:bg-stone-700 transition-colors cursor-pointer" title="Simulate Empty Catalog Results State">
+            Empty State
+          </button>
+        </div>
+
+        <!-- Theme Toggle Controls -->
+        <div class="flex items-center gap-1 bg-stone-800 p-0.5 rounded-lg border border-stone-700">
+          <button onclick="setTheme('dark')" id="btn-theme-dark" class="theme-btn px-2.5 py-0.5 rounded text-[11px] font-semibold bg-violet-600 text-white cursor-pointer">Dark</button>
+          <button onclick="setTheme('light')" id="btn-theme-light" class="theme-btn px-2.5 py-0.5 rounded text-[11px] font-semibold text-stone-400 hover:text-white cursor-pointer">Light</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================= -->
+  <!-- MAIN PROTOTYPE CONTAINER                                                  -->
+  <!-- ========================================================================= -->
+  <div id="prototype-canvas" class="w-full min-h-screen bg-[#f9f8f6] dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 flex flex-col">
+
+    <!-- ===================================================================== -->
+    <!-- 1. SOVEREIGN AMETHYST PUBLIC & STUDENT NAVBAR                         -->
+    <!-- ===================================================================== -->
+    <header class="sticky top-0 z-40 w-full border-b border-stone-200 dark:border-[#272732] bg-white/90 dark:bg-[#12121a]/90 backdrop-blur-md transition-colors">
+      <div class="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10">
+        <div class="flex items-center justify-between h-16 w-full gap-4">
+
+          <!-- Left: Horizon E Brand Logo & Primary Navigation Links -->
+          <div class="flex items-center gap-6 lg:gap-8 shrink-0">
+            <a href="javascript:switchView('homepage')" class="flex items-center gap-3 group focus:outline-none shrink-0" aria-label="Edclipse Home">
+              <!-- Canonical Horizon E SVG Symbol -->
+              <svg width="34" height="34" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="shrink-0" role="img" aria-label="Edclipse Horizon E">
+                <defs>
+                  <linearGradient id="proto-grad-dark" x1="15%" y1="10%" x2="85%" y2="90%">
+                    <stop offset="0%" stop-color="#c084fc" />
+                    <stop offset="35%" stop-color="#a855f7" />
+                    <stop offset="70%" stop-color="#8b5cf6" />
+                    <stop offset="100%" stop-color="#6d28d9" />
+                  </linearGradient>
+                  <linearGradient id="proto-grad-light" x1="15%" y1="10%" x2="85%" y2="90%">
+                    <stop offset="0%" stop-color="#733ffa" />
+                    <stop offset="35%" stop-color="#6428f5" />
+                    <stop offset="70%" stop-color="#5518e0" />
+                    <stop offset="100%" stop-color="#450fc8" />
+                  </linearGradient>
+                  <linearGradient id="proto-ridge" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9" />
+                    <stop offset="40%" stop-color="#f3e8ff" stop-opacity="0.95" />
+                    <stop offset="75%" stop-color="#c084fc" stop-opacity="0.75" />
+                    <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <!-- Dark Mode Paths -->
+                <g class="hidden dark:inline">
+                  <path d="M 40.15 23.58 L 80.28 23.58 C 82.78 23.58, 83.53 25.57, 82.53 28.07 L 78.04 34.55 C 76.55 37.04, 73.55 38.53, 69.07 38.53 L 42.9 38.53 L 37.91 48.5 L 29.69 48.5 L 34.67 36.04 L 40.15 23.58 Z" fill="url(#proto-grad-dark)" />
+                  <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47 C 83.53 58.97, 72.81 57.48, 62.09 55.98 C 49.13 53.99, 37.91 55.48, 28.69 60.97 C 20.46 65.95, 13.73 72.18, 8 73.93 Z" fill="url(#proto-grad-dark)" />
+                  <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47" stroke="url(#proto-ridge)" stroke-width="1.4" stroke-linecap="round" />
+                  <path d="M 25.45 60.97 L 66.08 62.96 C 69.07 63.46, 70.56 65.95, 69.57 68.94 L 67.07 72.93 C 65.58 75.42, 62.84 76.42, 58.6 76.42 L 19.47 76.42 C 16.72 76.42, 15.73 73.93, 16.72 70.94 L 20.21 60.97 L 25.45 60.97 Z" fill="url(#proto-grad-dark)" />
+                </g>
+                <!-- Light Mode Paths -->
+                <g class="inline dark:hidden">
+                  <path d="M 40.15 23.58 L 80.28 23.58 C 82.78 23.58, 83.53 25.57, 82.53 28.07 L 78.04 34.55 C 76.55 37.04, 73.55 38.53, 69.07 38.53 L 42.9 38.53 L 37.91 48.5 L 29.69 48.5 L 34.67 36.04 L 40.15 23.58 Z" fill="url(#proto-grad-light)" />
+                  <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47 C 83.53 58.97, 72.81 57.48, 62.09 55.98 C 49.13 53.99, 37.91 55.48, 28.69 60.97 C 20.46 65.95, 13.73 72.18, 8 73.93 Z" fill="url(#proto-grad-light)" />
+                  <path d="M 25.45 60.97 L 66.08 62.96 C 69.07 63.46, 70.56 65.95, 69.57 68.94 L 67.07 72.93 C 65.58 75.42, 62.84 76.42, 58.6 76.42 L 19.47 76.42 C 16.72 76.42, 15.73 73.93, 16.72 70.94 L 20.21 60.97 L 25.45 60.97 Z" fill="url(#proto-grad-light)" />
+                </g>
+              </svg>
+              <span class="text-xl font-extrabold tracking-tight text-stone-900 dark:text-white">EDCLIPSE</span>
+            </a>
+
+            <!-- Desktop Navigation Links -->
+            <nav class="hidden md:flex items-center gap-1.5" aria-label="Main Navigation">
+              <a href="javascript:switchView('homepage')" id="navlink-home" class="nav-link flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold transition-colors bg-stone-100 dark:bg-[#181824] text-violet-700 dark:text-violet-400 border border-stone-200 dark:border-[#2d2b42]">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                <span>Home</span>
+              </a>
+              <a href="javascript:switchView('catalog')" id="navlink-catalog" class="nav-link flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-[#181824] transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                <span>Curriculum Catalog</span>
+              </a>
+              <a href="javascript:switchView('homepage'); document.getElementById('membership-section').scrollIntoView({behavior:'smooth'});" class="nav-link flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-[#181824] transition-colors">
+                <svg class="w-4 h-4 text-violet-600 dark:text-violet-400" fill="currentColor" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                <span>All-Access Passes</span>
+              </a>
+            </nav>
+          </div>
+
+          <!-- Center: Global Quick-Search Input (Batch 1 SearchInput primitive) -->
+          <div class="hidden lg:flex items-center flex-1 max-w-md mx-4">
+            <div class="relative w-full">
+              <svg class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              <input
+                id="global-search-input"
+                type="search"
+                oninput="handleGlobalSearch(this.value)"
+                placeholder="Search courses, skills, technologies (e.g. Kali, LLM, Rust)..."
+                class="w-full bg-stone-100 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl pl-10 pr-12 py-2 text-xs text-stone-900 dark:text-zinc-100 placeholder-[#64748b] focus:outline-none focus:ring-2 focus:ring-violet-600 focus:border-transparent transition-all"
+              />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-stone-200 dark:bg-zinc-800 text-stone-500 dark:text-zinc-400 border border-stone-300 dark:border-zinc-700 pointer-events-none">Ctrl+K</span>
+            </div>
+          </div>
+
+          <!-- Right: Three Isolated Ledgers Breakdown & User Controls -->
+          <div class="hidden md:flex items-center gap-2 shrink-0">
+
+            <!-- Ledger 1: Course Access Credits (Fixed 1-Credit Invariant) -->
+            <div class="px-2.5 py-1 rounded-full bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-700/50 text-[11px] font-mono font-bold text-violet-800 dark:text-violet-300 flex items-center gap-1.5" title="Course Access Credit Ledger (Fixed 1-Credit Invariant: 1 credit = 1 course unlock)">
+              <svg class="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              <span>1 Credit</span>
+            </div>
+
+            <!-- Ledger 2: Monetary Wallet Balance (Strictly Regional Currency) -->
+            <a href="javascript:void(0)" class="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-500/30 text-[11px] font-mono font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 transition-colors" title="Monetary Wallet Balance (Stored real funds in bound currency)">
+              <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+              <span id="nav-wallet-balance">$24.50</span>
+            </a>
+
+            <!-- Active Membership Tier Status -->
+            <span class="px-2.5 py-1 rounded-full bg-stone-100 dark:bg-[#181824] border border-stone-200 dark:border-[#2d2b42] text-[11px] font-semibold text-stone-700 dark:text-zinc-300 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span>Plus Pass • 22d</span>
+            </span>
+
+            <!-- Account Menu Trigger -->
+            <div class="flex items-center gap-2 pl-2 border-l border-stone-200 dark:border-[#272732]">
+              <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center text-white text-xs font-bold shadow-sm">
+                SL
+              </div>
+              <span class="text-xs font-semibold text-stone-700 dark:text-zinc-300 hidden xl:inline">Student</span>
+            </div>
+          </div>
+
+          <!-- Mobile Menu Hamburger Button -->
+          <div class="flex md:hidden items-center gap-2">
+            <button onclick="toggleMobileMenu()" aria-label="Toggle mobile navigation" class="p-2 rounded-xl text-stone-600 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-[#181824] transition-colors focus:outline-none">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Mobile Navigation Drawer -->
+      <div id="mobile-nav-drawer" class="hidden md:hidden border-t border-stone-200 dark:border-[#272732] bg-white dark:bg-[#12121a] px-4 py-4 space-y-3 shadow-xl">
+        <div class="relative w-full mb-3">
+          <svg class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input
+            type="search"
+            oninput="handleGlobalSearch(this.value)"
+            placeholder="Search catalog..."
+            class="w-full bg-stone-100 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] rounded-xl pl-10 pr-4 py-2 text-xs text-stone-900 dark:text-zinc-100"
+          />
+        </div>
+        <a href="javascript:switchView('homepage'); toggleMobileMenu();" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold bg-stone-100 dark:bg-[#181824] text-violet-700 dark:text-violet-400">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          <span>Home</span>
+        </a>
+        <a href="javascript:switchView('catalog'); toggleMobileMenu();" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-stone-700 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-[#181824]">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          <span>Curriculum Catalog</span>
+        </a>
+        <div class="pt-3 border-t border-stone-200 dark:border-[#272732] space-y-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-stone-500">Course Credits:</span>
+            <span class="px-2 py-0.5 rounded bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-300 font-bold font-mono">1 Credit (Fixed Invariant)</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-stone-500">Wallet Balance:</span>
+            <span id="mobile-wallet-balance" class="text-emerald-600 dark:text-emerald-400 font-bold font-mono">$24.50</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-stone-500">Active Membership:</span>
+            <span class="font-semibold text-stone-700 dark:text-zinc-300">Plus Plan (22d left)</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: HOMEPAGE STOREFRONT                                           -->
+    <!-- ===================================================================== -->
+    <main id="view-homepage" class="view-panel flex-1 max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8 space-y-10 sm:space-y-14">
+
+      <!-- SECTION 1: HERO PROMOTIONAL CAROUSEL -->
+      <section class="relative rounded-2xl sm:rounded-3xl overflow-hidden bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-xl transition-all" onmouseenter="pauseHeroCarousel(true)" onmouseleave="pauseHeroCarousel(false)">
+        <!-- Subtle amethyst glow backdrop -->
+        <div class="absolute inset-0 bg-gradient-to-r from-violet-600/10 via-purple-600/5 to-transparent dark:from-violet-950/40 dark:via-zinc-900/60 dark:to-transparent pointer-events-none"></div>
+
+        <!-- Slide 1 Content -->
+        <div id="hero-slide-1" class="hero-slide relative z-10 px-6 sm:px-12 lg:px-16 py-10 sm:py-16 lg:py-20 max-w-4xl space-y-4 sm:space-y-6">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-violet-100 dark:bg-violet-950/70 border border-violet-300 dark:border-violet-700/60 text-violet-800 dark:text-violet-300">
+            <svg class="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            <span>2026 CYBER DEFENSE CURRICULUM</span>
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-extrabold text-stone-900 dark:text-white tracking-tight leading-[1.15]">
+            Master Modern Offensive &amp; Defensive Cybersecurity
+          </h1>
+          <p class="text-sm sm:text-base text-stone-600 dark:text-zinc-300 leading-relaxed max-w-2xl">
+            Hands-on penetration testing, isolated virtual laboratory construction with Kali Linux, reverse engineering, and enterprise threat defense taught by certified senior practitioners.
+          </p>
+          <div class="pt-2 flex flex-wrap items-center gap-3.5">
+            <a href="javascript:switchView('details')" class="px-6 py-3 rounded-xl font-bold text-sm bg-violet-700 hover:bg-violet-800 dark:bg-violet-600 dark:hover:bg-violet-500 text-white btn-specular shadow-lg transition-transform active:scale-[0.98] flex items-center gap-2">
+              <span>Start Ethical Hacking Lab</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </a>
+            <a href="javascript:switchView('catalog')" class="px-5 py-3 rounded-xl font-semibold text-sm bg-stone-100 hover:bg-stone-200 dark:bg-[#181824] dark:hover:bg-zinc-800 text-stone-800 dark:text-zinc-200 border border-stone-300 dark:border-[#2d2b42] transition-colors flex items-center gap-2">
+              <svg class="w-4 h-4 text-violet-600 dark:text-violet-400" fill="currentColor" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+              <span>Explore All Curriculum (8 Tracks)</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Carousel Navigation Controls & Progress Dots -->
+        <div class="absolute bottom-6 right-6 sm:bottom-10 sm:right-12 z-20 flex items-center gap-3">
+          <div class="flex items-center gap-1.5 mr-2">
+            <span class="w-6 h-2 rounded-full bg-violet-600 transition-all"></span>
+            <span class="w-2 h-2 rounded-full bg-stone-300 dark:bg-zinc-700"></span>
+            <span class="w-2 h-2 rounded-full bg-stone-300 dark:bg-zinc-700"></span>
+          </div>
+          <button class="p-2 rounded-xl bg-white/80 dark:bg-zinc-900/80 hover:bg-white dark:hover:bg-zinc-800 text-stone-700 dark:text-zinc-300 border border-stone-300 dark:border-zinc-700 transition-colors shadow-sm cursor-pointer" aria-label="Previous slide">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <button class="p-2 rounded-xl bg-white/80 dark:bg-zinc-900/80 hover:bg-white dark:hover:bg-zinc-800 text-stone-700 dark:text-zinc-300 border border-stone-300 dark:border-zinc-700 transition-colors shadow-sm cursor-pointer" aria-label="Next slide">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- SECTION 2: SPECIALIZED SKILL TRACKS SHELF -->
+      <section class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-violet-700 dark:text-violet-400 font-bold">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+              <span>Targeted Technical Domains</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold text-stone-900 dark:text-zinc-100 mt-1">Explore Core Engineering Tracks</h2>
+          </div>
+          <p class="text-xs text-stone-600 dark:text-zinc-400 max-w-sm">Rigorous curricula structured by systems architects, red-team leads, and ML researchers.</p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+          <!-- Track 1: Cybersecurity -->
+          <button onclick="filterByTrack('Cybersecurity')" class="text-left p-4 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] hover:border-violet-500/60 dark:hover:border-violet-500/60 hover:shadow-lg transition-all group cursor-pointer flex flex-col justify-between">
+            <div class="flex items-center justify-between w-full mb-3">
+              <div class="p-2.5 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-400 border border-violet-200 dark:border-violet-800/40">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+              </div>
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400 border border-stone-200 dark:border-zinc-700">2 Courses</span>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-stone-900 dark:text-zinc-100 group-hover:text-violet-700 dark:group-hover:text-violet-300 transition-colors">Cybersecurity</h3>
+              <p class="text-xs text-stone-600 dark:text-zinc-400 mt-1 line-clamp-2">Penetration testing, network forensics, threat hunting.</p>
+            </div>
+          </button>
+
+          <!-- Track 2: AI & LLM Systems -->
+          <button onclick="filterByTrack('AI & ML')" class="text-left p-4 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] hover:border-violet-500/60 dark:hover:border-violet-500/60 hover:shadow-lg transition-all group cursor-pointer flex flex-col justify-between">
+            <div class="flex items-center justify-between w-full mb-3">
+              <div class="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/40">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+              </div>
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400 border border-stone-200 dark:border-zinc-700">1 Course</span>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-stone-900 dark:text-zinc-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors">AI &amp; LLMs</h3>
+              <p class="text-xs text-stone-600 dark:text-zinc-400 mt-1 line-clamp-2">Autonomous agent loops, RAG pipelines, fine-tuning.</p>
+            </div>
+          </button>
+
+          <!-- Track 3: Software Engineering -->
+          <button onclick="filterByTrack('Software Engineering')" class="text-left p-4 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] hover:border-violet-500/60 dark:hover:border-violet-500/60 hover:shadow-lg transition-all group cursor-pointer flex flex-col justify-between">
+            <div class="flex items-center justify-between w-full mb-3">
+              <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+              </div>
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400 border border-stone-200 dark:border-zinc-700">1 Course</span>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-stone-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-300 transition-colors">Software Engineering</h3>
+              <p class="text-xs text-stone-600 dark:text-zinc-400 mt-1 line-clamp-2">Distributed microservices, Docker, PostgreSQL tuning.</p>
+            </div>
+          </button>
+
+          <!-- Track 4: Cloud & DevOps -->
+          <button onclick="filterByTrack('Cloud & DevOps')" class="text-left p-4 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] hover:border-violet-500/60 dark:hover:border-violet-500/60 hover:shadow-lg transition-all group cursor-pointer flex flex-col justify-between">
+            <div class="flex items-center justify-between w-full mb-3">
+              <div class="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-800/40">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 00-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
+              </div>
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400 border border-stone-200 dark:border-zinc-700">1 Course</span>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-stone-900 dark:text-zinc-100 group-hover:text-sky-600 dark:group-hover:text-sky-300 transition-colors">Cloud &amp; DevOps</h3>
+              <p class="text-xs text-stone-600 dark:text-zinc-400 mt-1 line-clamp-2">Kubernetes, Terraform, CI/CD, cloud hardening.</p>
+            </div>
+          </button>
+
+          <!-- Track 5: Low-Level Systems -->
+          <button onclick="filterByTrack('Systems')" class="text-left p-4 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] hover:border-violet-500/60 dark:hover:border-violet-500/60 hover:shadow-lg transition-all group cursor-pointer flex flex-col justify-between">
+            <div class="flex items-center justify-between w-full mb-3">
+              <div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/40">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/></svg>
+              </div>
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400 border border-stone-200 dark:border-zinc-700">2 Courses</span>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-stone-900 dark:text-zinc-100 group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors">Systems &amp; Rust</h3>
+              <p class="text-xs text-stone-600 dark:text-zinc-400 mt-1 line-clamp-2">Linux kernel, memory safety, high-throughput engines.</p>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- SECTION 3: COURSE DISCOVERY SHELF (Max 8 Desktop Cards per Section Invariant) -->
+      <section id="homepage-courses-shelf" class="space-y-6">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-violet-700 dark:text-violet-400 font-bold">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+              <span>Featured Discovery Shelf</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold text-stone-900 dark:text-zinc-100 mt-1">
+              Trending Technical Curricula
+            </h2>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-stone-500 dark:text-zinc-400">Strict 8-Course Shelf Cap (4×2 Desktop Grid)</span>
+            <a href="javascript:switchView('catalog')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-violet-700 dark:text-violet-300 bg-violet-100 dark:bg-violet-950/60 border border-violet-300 dark:border-violet-800/40 hover:bg-violet-200 dark:hover:bg-violet-900/40 transition-colors">
+              <span>View All Catalog (8)</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- Course Cards Responsive Grid (Batch 1 CourseCardBase Architecture) -->
+        <div id="homepage-courses-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <!-- Rendered dynamically via renderCards() -->
+        </div>
+      </section>
+
+      <!-- SECTION 4: ALL-ACCESS MEMBERSHIP TIERS PROMOTION BANNER -->
+      <section id="membership-section" class="relative rounded-2xl sm:rounded-3xl overflow-hidden bg-gradient-to-r from-violet-900/10 via-purple-900/5 to-white dark:from-violet-950/60 dark:via-[#181824] dark:to-[#12121a] border border-violet-300 dark:border-violet-800/40 p-6 sm:p-10 shadow-xl transition-all">
+        <div class="space-y-6">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div class="space-y-2 max-w-2xl">
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-violet-600 text-white shadow-sm">
+                <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                <span>30-Day Platform Memberships (DEC-001)</span>
+              </div>
+              <h2 class="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-white tracking-tight">
+                Authentic Tier Plans &amp; Credit Allowances
+              </h2>
+              <p class="text-xs sm:text-sm text-stone-600 dark:text-zinc-300 leading-relaxed">
+                Standardized 30-day periods across all tiers. Fixed 1-credit course redemptions. Displayed tier pricing and credit allowances reflect admin-configurable starting proposals (<code class="text-violet-600 dark:text-violet-400 font-mono">OPEN-DEC-05</code>).
+              </p>
+            </div>
+
+            <!-- Regional Pricing Notice Badge -->
+            <div class="shrink-0 p-3 rounded-xl bg-white/70 dark:bg-black/40 border border-stone-200 dark:border-zinc-800 text-[11px] text-stone-600 dark:text-zinc-400 max-w-xs">
+              <span class="font-bold text-stone-800 dark:text-zinc-200 block mb-0.5">Regional Currency Binding:</span>
+              <span>Prices automatically resolve to USD, PKR, or INR based on client geolocation. No manual currency toggle on buyer surfaces.</span>
+            </div>
+          </div>
+
+          <!-- Authentic 4-Tier Comparison Cards (Starter, Core, Plus, Elite) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+
+            <!-- Tier 1: Starter Free (DEC-004) -->
+            <div class="p-4 rounded-2xl bg-white/80 dark:bg-black/30 border border-stone-200 dark:border-zinc-800 flex flex-col justify-between space-y-3">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-stone-800 dark:text-zinc-200">Starter Tier</span>
+                  <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400">PERMANENT FREE</span>
+                </div>
+                <div class="text-lg font-mono font-extrabold text-stone-900 dark:text-white mt-1" id="price-tier-starter">$0.00 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span></div>
+                <ul class="text-[11px] text-stone-600 dark:text-zinc-400 mt-2 space-y-1.5">
+                  <li class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>1 credit upon verification</span>
+                  </li>
+                  <li class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>1 credit/30d (non-stacking, max 1)</span>
+                  </li>
+                  <li class="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span>Pre &amp; 50% mid-roll ads (DEC-005)</span>
+                  </li>
+                </ul>
+              </div>
+              <div class="text-[10px] text-stone-400 border-t border-stone-100 dark:border-zinc-800 pt-2">
+                *Viewing ads never awards credits (DEC-006)
+              </div>
+            </div>
+
+            <!-- Tier 2: Core Pass -->
+            <div class="p-4 rounded-2xl bg-white/80 dark:bg-black/30 border border-stone-200 dark:border-zinc-800 flex flex-col justify-between space-y-3">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-stone-800 dark:text-zinc-200">Core Pass</span>
+                  <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300">AD-FREE</span>
+                </div>
+                <div class="text-lg font-mono font-extrabold text-violet-700 dark:text-violet-400 mt-1" id="price-tier-core">$2.49 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span></div>
+                <ul class="text-[11px] text-stone-600 dark:text-zinc-400 mt-2 space-y-1.5">
+                  <li class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>2 credits 1st purchase (Prop.)</span>
+                  </li>
+                  <li class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>1 renewal credit / 30 days</span>
+                  </li>
+                  <li class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>100% Ad-Free Video Playback</span>
+                  </li>
+                </ul>
+              </div>
+              <div class="text-[10px] text-stone-400 border-t border-stone-100 dark:border-zinc-800 pt-2">
+                Core-eligible course redemptions
+              </div>
+            </div>
+
+            <!-- Tier 3: Plus Pass (Popular) -->
+            <div class="p-4 rounded-2xl bg-violet-50/80 dark:bg-violet-950/40 border border-violet-300 dark:border-violet-700/60 relative flex flex-col justify-between space-y-3">
+              <span class="absolute -top-2.5 right-3 text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-violet-600 text-white shadow-sm">MOST POPULAR</span>
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-violet-900 dark:text-violet-200">Plus Pass</span>
+                  <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-violet-200 dark:bg-violet-900/60 text-violet-800 dark:text-violet-200">1080p HD</span>
+                </div>
+                <div class="text-lg font-mono font-extrabold text-violet-700 dark:text-violet-300 mt-1" id="price-tier-plus">$3.99 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span></div>
+                <ul class="text-[11px] text-stone-700 dark:text-zinc-300 mt-2 space-y-1.5">
+                  <li class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>5 credits 1st purchase (Prop.)</span>
+                  </li>
+                  <li class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>3 renewal credits / 30 days</span>
+                  </li>
+                  <li class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>Core + Plus Course Eligibility</span>
+                  </li>
+                </ul>
+              </div>
+              <div class="text-[10px] text-violet-700 dark:text-violet-400 border-t border-violet-200 dark:border-violet-800/60 pt-2 font-medium">
+                Offline notes &amp; high-bitrate stream
+              </div>
+            </div>
+
+            <!-- Tier 4: Elite Pass -->
+            <div class="p-4 rounded-2xl bg-white/80 dark:bg-black/30 border border-stone-200 dark:border-zinc-800 flex flex-col justify-between space-y-3">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-stone-800 dark:text-zinc-200">Elite Pass</span>
+                  <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">MAX ACCESS</span>
+                </div>
+                <div class="text-lg font-mono font-extrabold text-violet-700 dark:text-violet-400 mt-1" id="price-tier-elite">$7.49 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span></div>
+                <ul class="text-[11px] text-stone-600 dark:text-zinc-400 mt-2 space-y-1.5">
+                  <li class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>8 credits 1st purchase (Prop.)</span>
+                  </li>
+                  <li class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>5 renewal credits / 30 days</span>
+                  </li>
+                  <li class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>All Published Courses Eligible</span>
+                  </li>
+                </ul>
+              </div>
+              <div class="text-[10px] text-stone-400 border-t border-stone-100 dark:border-zinc-800 pt-2">
+                Priority instructor support &amp; lab review
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 5: COMMUNITY & DESKTOP COMPANION MODULE -->
+      <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] flex flex-col justify-between space-y-4">
+          <div class="space-y-2">
+            <div class="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-400 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            </div>
+            <h3 class="text-lg font-bold text-stone-900 dark:text-white">Edclipse Desktop Control Center</h3>
+            <p class="text-xs text-stone-600 dark:text-zinc-400 leading-relaxed">
+              Accelerate your workflow with local RTX-powered AI transcription, offline media caching, and real-time session telemetry on Windows 11.
+            </p>
+          </div>
+          <div class="pt-2">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-violet-700 dark:text-violet-400 hover:underline">
+              <span>View Desktop Specs (Tauri v2 Native)</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </span>
+          </div>
+        </div>
+
+        <div class="p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] flex flex-col justify-between space-y-4">
+          <div class="space-y-2">
+            <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+            </div>
+            <h3 class="text-lg font-bold text-stone-900 dark:text-white">Peer Discussion &amp; Instructor Support</h3>
+            <p class="text-xs text-stone-600 dark:text-zinc-400 leading-relaxed">
+              Every course includes lecture-synced timestamped notes, question-and-answer threads with verified staff, and peer project review.
+            </p>
+          </div>
+          <div class="pt-2">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline">
+              <span>Browse Student Q&amp;A Community</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: COURSE CATALOG & ACADEMY BROWSING                             -->
+    <!-- ===================================================================== -->
+    <main id="view-catalog" class="view-panel hidden flex-1 max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8 space-y-8">
+
+      <!-- Catalog Page Header -->
+      <div class="space-y-2">
+        <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-violet-700 dark:text-violet-400 font-bold">
+          <a href="javascript:switchView('homepage')" class="hover:underline">Edclipse</a>
+          <span>/</span>
+          <span class="text-stone-500 dark:text-zinc-400">Curriculum Catalog</span>
+        </div>
+        <h1 class="text-2xl sm:text-4xl font-extrabold text-stone-900 dark:text-white tracking-tight">
+          Engineering &amp; Security Academy Catalog
+        </h1>
+        <p class="text-xs sm:text-sm text-stone-600 dark:text-zinc-300 max-w-2xl leading-relaxed">
+          Filter across technical tracks, cybersecurity defense labs, systems programming, and production architectures. Every credit-eligible course costs <strong class="text-violet-700 dark:text-violet-400 font-bold">strictly 1 credit</strong> to unlock.
+        </p>
+      </div>
+
+      <!-- Advanced Filter & Search Toolbar (Batch 1 Primitives) -->
+      <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+
+          <!-- Search Input -->
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input
+              id="catalog-search-input"
+              type="search"
+              oninput="handleCatalogSearch(this.value)"
+              placeholder="Search by keyword, topic, or technology..."
+              class="w-full bg-stone-50 dark:bg-[#181824] border border-stone-300 dark:border-[#272732] rounded-xl pl-10 pr-4 py-2 text-xs text-stone-900 dark:text-zinc-100 placeholder-[#64748b] focus:outline-none focus:ring-2 focus:ring-violet-600 transition-all"
+            />
+          </div>
+
+          <!-- Mobile Filter Drawer Trigger Button (Mobile only) -->
+          <button onclick="toggleMobileFilterDrawer()" class="md:hidden flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-violet-700 text-white shadow-sm cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+            <span>Filters &amp; Sorting</span>
+          </button>
+
+          <!-- Desktop Sort Dropdown -->
+          <div class="hidden md:flex items-center gap-2 shrink-0">
+            <span class="text-xs font-semibold text-stone-600 dark:text-zinc-400 whitespace-nowrap">Sort By:</span>
+            <select id="catalog-sort-select" onchange="handleSortChange(this.value)" class="bg-stone-50 dark:bg-[#181824] border border-stone-300 dark:border-[#272732] rounded-xl px-3 py-2 text-xs font-semibold text-stone-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-violet-600 cursor-pointer">
+              <option value="featured">Featured / Recommended</option>
+              <option value="newest">Newest Releases</option>
+              <option value="duration-desc">Longest Duration</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+            </select>
+          </div>
+
+        </div>
+
+        <!-- Filter Pills Bar: Categories & Access Modes (Desktop & Tablet) -->
+        <div class="hidden md:flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-stone-100 dark:border-zinc-800/80">
+          <!-- Category Pills -->
+          <div class="flex flex-wrap items-center gap-1.5" id="catalog-category-pills">
+            <button onclick="setCatalogCategory('ALL')" class="cat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-violet-700 dark:bg-violet-600 text-white shadow-sm cursor-pointer" data-cat="ALL">All Tracks</button>
+            <button onclick="setCatalogCategory('Cybersecurity')" class="cat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-700 dark:text-zinc-300 hover:bg-stone-200 dark:hover:bg-zinc-800 border border-stone-200 dark:border-zinc-800 cursor-pointer" data-cat="Cybersecurity">Cybersecurity</button>
+            <button onclick="setCatalogCategory('AI & ML')" class="cat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-700 dark:text-zinc-300 hover:bg-stone-200 dark:hover:bg-zinc-800 border border-stone-200 dark:border-zinc-800 cursor-pointer" data-cat="AI & ML">AI &amp; ML</button>
+            <button onclick="setCatalogCategory('Software Engineering')" class="cat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-700 dark:text-zinc-300 hover:bg-stone-200 dark:hover:bg-zinc-800 border border-stone-200 dark:border-zinc-800 cursor-pointer" data-cat="Software Engineering">Software Engineering</button>
+            <button onclick="setCatalogCategory('Cloud & DevOps')" class="cat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-700 dark:text-zinc-300 hover:bg-stone-200 dark:hover:bg-zinc-800 border border-stone-200 dark:border-zinc-800 cursor-pointer" data-cat="Cloud & DevOps">Cloud &amp; DevOps</button>
+            <button onclick="setCatalogCategory('Systems')" class="cat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-700 dark:text-zinc-300 hover:bg-stone-200 dark:hover:bg-zinc-800 border border-stone-200 dark:border-zinc-800 cursor-pointer" data-cat="Systems">Systems &amp; Rust</button>
+          </div>
+
+          <!-- Entitlement / Access Filters -->
+          <div class="flex items-center gap-1.5" id="catalog-access-pills">
+            <span class="text-[11px] font-mono font-semibold text-stone-500 dark:text-zinc-400">Access:</span>
+            <button onclick="setCatalogAccess('ALL')" class="access-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-stone-200 dark:bg-zinc-800 text-stone-800 dark:text-zinc-200 cursor-pointer" data-access="ALL">All</button>
+            <button onclick="setCatalogAccess('CREDIT')" class="access-pill px-2.5 py-1 rounded-lg text-xs font-medium text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white cursor-pointer" data-access="CREDIT">1-Credit Unlock</button>
+            <button onclick="setCatalogAccess('MEMBERSHIP')" class="access-pill px-2.5 py-1 rounded-lg text-xs font-medium text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white cursor-pointer" data-access="MEMBERSHIP">Included in Pass</button>
+            <button onclick="setCatalogAccess('FREE')" class="access-pill px-2.5 py-1 rounded-lg text-xs font-medium text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white cursor-pointer" data-access="FREE">Free Courses</button>
+            <button onclick="setCatalogAccess('AVAILABLE')" class="access-pill px-2.5 py-1 rounded-lg text-xs font-medium text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white cursor-pointer" data-access="AVAILABLE">My Enrolled</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Catalog Results Summary & Grid -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between text-xs text-stone-600 dark:text-zinc-400 font-medium">
+          <span id="catalog-count-label">Showing 8 of 8 courses</span>
+          <span class="text-violet-700 dark:text-violet-400 font-bold">100% WCAG AA Contrast Compliance</span>
+        </div>
+
+        <div id="catalog-courses-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <!-- Rendered dynamically via renderCards() -->
+        </div>
+
+        <!-- Catalog Interactive Pagination Controls -->
+        <div id="catalog-pagination" class="flex items-center justify-between pt-6 border-t border-stone-200 dark:border-[#272732]">
+          <span id="pagination-status" class="text-xs text-stone-500 dark:text-zinc-400">Page 1 of 1</span>
+          <div class="flex items-center gap-2">
+            <button id="pagination-prev-btn" onclick="prevCatalogPage()" disabled class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-400 dark:text-zinc-600 border border-stone-200 dark:border-zinc-800 cursor-not-allowed">Previous</button>
+            <span class="px-3 py-1.5 rounded-lg text-xs font-bold bg-violet-700 dark:bg-violet-600 text-white">1</span>
+            <button id="pagination-next-btn" onclick="nextCatalogPage()" disabled class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-400 dark:text-zinc-600 border border-stone-200 dark:border-zinc-800 cursor-not-allowed">Next</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- MOBILE FILTER DRAWER MODAL (Accessible Slide-Over Drawer for Catalog) -->
+    <div id="catalog-mobile-filter-drawer" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end" role="dialog" aria-modal="true" aria-labelledby="mobile-filter-title">
+      <div class="w-full max-w-xs bg-white dark:bg-[#12121a] h-full p-6 flex flex-col justify-between shadow-2xl border-l border-stone-200 dark:border-[#272732] overflow-y-auto">
+        <div class="space-y-6">
+          <div class="flex items-center justify-between border-b border-stone-200 dark:border-[#272732] pb-3">
+            <h3 id="mobile-filter-title" class="font-bold text-base text-stone-900 dark:text-white">Filter &amp; Sort</h3>
+            <button onclick="toggleMobileFilterDrawer()" class="p-1 rounded-lg text-stone-500 hover:text-stone-900 dark:hover:text-white" aria-label="Close filters">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+
+          <!-- Mobile Sort -->
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-stone-700 dark:text-zinc-300">Sort By:</label>
+            <select onchange="handleSortChange(this.value)" class="w-full bg-stone-100 dark:bg-[#181824] border border-stone-300 dark:border-[#272732] rounded-xl px-3 py-2 text-xs font-semibold text-stone-800 dark:text-zinc-200">
+              <option value="featured">Featured / Recommended</option>
+              <option value="newest">Newest Releases</option>
+              <option value="duration-desc">Longest Duration</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+            </select>
+          </div>
+
+          <!-- Mobile Categories -->
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-stone-700 dark:text-zinc-300">Category Track:</label>
+            <div class="flex flex-col gap-1.5">
+              <button onclick="setCatalogCategory('ALL'); toggleMobileFilterDrawer();" class="text-left px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-800 dark:text-zinc-200">All Tracks</button>
+              <button onclick="setCatalogCategory('Cybersecurity'); toggleMobileFilterDrawer();" class="text-left px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-800 dark:text-zinc-200">Cybersecurity</button>
+              <button onclick="setCatalogCategory('AI & ML'); toggleMobileFilterDrawer();" class="text-left px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-800 dark:text-zinc-200">AI &amp; ML</button>
+              <button onclick="setCatalogCategory('Software Engineering'); toggleMobileFilterDrawer();" class="text-left px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-800 dark:text-zinc-200">Software Engineering</button>
+              <button onclick="setCatalogCategory('Cloud & DevOps'); toggleMobileFilterDrawer();" class="text-left px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-800 dark:text-zinc-200">Cloud &amp; DevOps</button>
+              <button onclick="setCatalogCategory('Systems'); toggleMobileFilterDrawer();" class="text-left px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-800 dark:text-zinc-200">Systems &amp; Rust</button>
+            </div>
+          </div>
+
+          <!-- Mobile Access Mode -->
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-stone-700 dark:text-zinc-300">Access Mode:</label>
+            <div class="flex flex-col gap-1.5">
+              <button onclick="setCatalogAccess('ALL'); toggleMobileFilterDrawer();" class="text-left px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-800 dark:text-zinc-200">All Modes</button>
+              <button onclick="setCatalogAccess('CREDIT'); toggleMobileFilterDrawer();" class="text-left px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-800 dark:text-zinc-200">1-Credit Unlock</button>
+              <button onclick="setCatalogAccess('MEMBERSHIP'); toggleMobileFilterDrawer();" class="text-left px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-800 dark:text-zinc-200">Included in Pass</button>
+              <button onclick="setCatalogAccess('FREE'); toggleMobileFilterDrawer();" class="text-left px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-800 dark:text-zinc-200">Free Courses</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-stone-200 dark:border-[#272732] space-y-2">
+          <button onclick="resetFilters(); toggleMobileFilterDrawer();" class="w-full py-2.5 rounded-xl text-xs font-bold bg-stone-100 dark:bg-[#181824] text-stone-800 dark:text-zinc-200 border border-stone-300 dark:border-zinc-700">
+            Reset Filters
+          </button>
+          <button onclick="toggleMobileFilterDrawer()" class="w-full py-2.5 rounded-xl text-xs font-bold bg-violet-700 text-white">
+            Apply Filters
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 3: COURSE OVERVIEW & DETAILS PAGE                                -->
+    <!-- ===================================================================== -->
+    <main id="view-details" class="view-panel hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+
+      <!-- Breadcrumbs & Course Header Banner -->
+      <div class="space-y-4">
+        <nav class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-violet-700 dark:text-violet-400 font-bold">
+          <a href="javascript:switchView('homepage')" class="hover:underline">Edclipse</a>
+          <span>/</span>
+          <a href="javascript:switchView('catalog')" class="hover:underline">Courses</a>
+          <span>/</span>
+          <span class="text-stone-500 dark:text-zinc-400">Cybersecurity</span>
+        </nav>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+
+          <!-- Left 2 Cols: Main Course Content -->
+          <div class="lg:col-span-2 space-y-6">
+            <div class="space-y-3">
+              <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full text-xs font-bold bg-violet-100 dark:bg-violet-950/70 border border-violet-300 dark:border-violet-700/60 text-violet-800 dark:text-violet-300">
+                <span>CYBERSECURITY TRACK</span>
+                <span>•</span>
+                <span>PAID_OR_CREDITS MODE (SYSTEM 1)</span>
+              </div>
+              <h1 class="text-2xl sm:text-4xl font-extrabold text-stone-900 dark:text-white tracking-tight leading-tight">
+                Complete Ethical Hacking: Penetration Testing &amp; Defense
+              </h1>
+              <p class="text-sm sm:text-base text-stone-600 dark:text-zinc-300 leading-relaxed">
+                Build an isolated virtual penetration testing laboratory on your workstation, master Kali Linux terminal operations, conduct vulnerability scans, and implement robust defense measures against real-world exploits.
+              </p>
+            </div>
+
+            <!-- Metadata Strip (Explicitly Marked as Demonstration Data) -->
+            <div class="flex flex-wrap items-center gap-4 text-xs font-mono text-stone-600 dark:text-zinc-400 pb-4 border-b border-stone-200 dark:border-[#272732]">
+              <div class="flex items-center gap-1.5">
+                <span class="text-amber-500">★</span>
+                <strong class="text-stone-900 dark:text-white font-bold">4.92</strong>
+                <span>(128 ratings) <em class="text-[10px] text-stone-400 font-sans">[Demo Sample]</em></span>
+              </div>
+              <span>•</span>
+              <div class="flex items-center gap-1">
+                <span>542 enrolled students <em class="text-[10px] text-stone-400 font-sans">[Demo Sample]</em></span>
+              </div>
+              <span>•</span>
+              <div class="flex items-center gap-1">
+                <span>Updated: October 2026</span>
+              </div>
+            </div>
+
+            <!-- What You Will Learn Card -->
+            <div class="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] space-y-4">
+              <h3 class="text-base font-bold text-stone-900 dark:text-white">Curriculum Competencies &amp; Lab Outcomes</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-stone-700 dark:text-zinc-300">
+                <div class="flex items-start gap-2.5">
+                  <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                  <span>Build isolated VirtualBox / VMware network lab environments</span>
+                </div>
+                <div class="flex items-start gap-2.5">
+                  <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                  <span>Master Kali Linux command line, grep, awk, and scripting</span>
+                </div>
+                <div class="flex items-start gap-2.5">
+                  <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                  <span>Exploit vulnerable Metasploitable targets ethically</span>
+                </div>
+                <div class="flex items-start gap-2.5">
+                  <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                  <span>Analyze Wireshark network captures and diagnose attacks</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive Curriculum Accordion -->
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-stone-900 dark:text-white">Course Curriculum (3 Sections • 10 Lectures • 6h 40m)</h3>
+                <span class="text-xs text-stone-500 dark:text-zinc-400">Click section header to expand</span>
+              </div>
+
+              <!-- Section 1 -->
+              <div class="rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] overflow-hidden">
+                <button onclick="toggleSection('curriculum-sec-1')" class="w-full px-5 py-4 flex items-center justify-between text-left font-bold text-sm text-stone-900 dark:text-zinc-100 bg-stone-50/60 dark:bg-[#181824]/60 hover:bg-stone-100 dark:hover:bg-zinc-800/60 transition-colors cursor-pointer">
+                  <div class="flex items-center gap-2">
+                    <svg id="arrow-curriculum-sec-1" class="w-4 h-4 text-violet-600 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    <span>Section 1: Course Introduction &amp; Orientation</span>
+                  </div>
+                  <span class="text-xs text-stone-500 dark:text-zinc-400 font-mono font-normal">3 lectures • 21m</span>
+                </button>
+                <div id="curriculum-sec-1" class="divide-y divide-stone-100 dark:divide-zinc-800/60">
+                  <div class="px-5 py-3 flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2.5">
+                      <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/></svg>
+                      <span class="text-stone-800 dark:text-zinc-200">1. Teaser — Modern Threat Landscape</span>
+                    </div>
+                    <div class="flex items-center gap-2 font-mono text-stone-500 dark:text-zinc-400">
+                      <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300">FREE PREVIEW</span>
+                      <span>6:20</span>
+                    </div>
+                  </div>
+                  <div class="px-5 py-3 flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2.5">
+                      <svg class="w-4 h-4 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                      <span class="text-stone-800 dark:text-zinc-200">2. Course Introduction &amp; Lab Architecture</span>
+                    </div>
+                    <span class="font-mono text-stone-500 dark:text-zinc-400">6:50</span>
+                  </div>
+                  <div class="px-5 py-3 flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2.5">
+                      <svg class="w-4 h-4 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                      <span class="text-stone-800 dark:text-zinc-200">3. What Is Ethical Hacking &amp; Scopes of Engagement</span>
+                    </div>
+                    <span class="font-mono text-stone-500 dark:text-zinc-400">8:40</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Section 2 -->
+              <div class="rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] overflow-hidden">
+                <button onclick="toggleSection('curriculum-sec-2')" class="w-full px-5 py-4 flex items-center justify-between text-left font-bold text-sm text-stone-900 dark:text-zinc-100 bg-stone-50/60 dark:bg-[#181824]/60 hover:bg-stone-100 dark:hover:bg-zinc-800/60 transition-colors cursor-pointer">
+                  <div class="flex items-center gap-2">
+                    <svg id="arrow-curriculum-sec-2" class="w-4 h-4 text-violet-600 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    <span>Section 2: Setting up a Hacking Lab</span>
+                  </div>
+                  <span class="text-xs text-stone-500 dark:text-zinc-400 font-mono font-normal">5 lectures • 46m</span>
+                </button>
+                <div id="curriculum-sec-2" class="divide-y divide-stone-100 dark:divide-zinc-800/60">
+                  <div class="px-5 py-3 flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2.5">
+                      <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/></svg>
+                      <span class="text-stone-800 dark:text-zinc-200">1. Update Notice &amp; Software Requirements</span>
+                    </div>
+                    <span class="font-mono text-stone-500 dark:text-zinc-400">5:00</span>
+                  </div>
+                  <div class="px-5 py-3 flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2.5">
+                      <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/></svg>
+                      <span class="text-stone-800 dark:text-zinc-200">2. Lab Architecture &amp; Network Topology</span>
+                    </div>
+                    <span class="font-mono text-stone-500 dark:text-zinc-400">9:00</span>
+                  </div>
+                  <div class="px-5 py-3 flex items-center justify-between text-xs bg-violet-50/40 dark:bg-violet-950/20">
+                    <div class="flex items-center gap-2.5">
+                      <span class="w-2 h-2 rounded-full bg-violet-600"></span>
+                      <span class="font-semibold text-violet-900 dark:text-violet-200">3. Installing Kali Linux as a VM on Windows (In Progress • 7:42 / 9:16)</span>
+                    </div>
+                    <span class="font-mono text-violet-700 dark:text-violet-400 font-bold">9:16</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Col: Sticky Enrollment & Pricing Card -->
+          <div class="space-y-6 lg:sticky lg:top-24">
+            <div class="rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] p-6 shadow-xl space-y-5">
+              <!-- Video Preview Thumbnail Card -->
+              <div class="relative aspect-video rounded-xl bg-stone-900 overflow-hidden group cursor-pointer border border-stone-200 dark:border-zinc-800">
+                <img src="https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&auto=format&fit=crop&q=80" alt="Preview Thumbnail" class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                <div class="absolute inset-0 bg-black/40 flex items-center justify-center">
+                  <div class="w-12 h-12 rounded-full bg-violet-600/90 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                    <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                  </div>
+                </div>
+                <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-black/80 text-white">Preview Free Lecture</span>
+              </div>
+
+              <!-- Price Display & Access Options -->
+              <div class="space-y-2">
+                <div class="flex items-baseline gap-2">
+                  <span id="details-course-price" class="text-3xl font-extrabold text-stone-900 dark:text-white font-mono">$49.00</span>
+                  <span class="text-xs font-mono px-2 py-0.5 rounded bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 font-bold">PAID_OR_CREDITS</span>
+                </div>
+                <div class="text-xs text-stone-600 dark:text-zinc-400">
+                  Fixed Credit Rule: Unlocks for <strong class="text-violet-700 dark:text-violet-400 font-bold">strictly 1 credit</strong> (<code class="font-mono text-[10px]">DEC-002</code>).
+                </div>
+              </div>
+
+              <!-- Primary CTAs -->
+              <div class="space-y-2.5">
+                <button class="w-full py-3.5 rounded-xl font-bold text-sm bg-violet-700 hover:bg-violet-800 dark:bg-violet-600 dark:hover:bg-violet-500 text-white btn-specular shadow-lg transition-transform active:scale-[0.98] cursor-pointer">
+                  Unlock with 1 Course Credit
+                </button>
+                <button id="details-buy-btn" class="w-full py-3 rounded-xl font-semibold text-xs bg-stone-100 hover:bg-stone-200 dark:bg-[#181824] dark:hover:bg-zinc-800 text-stone-800 dark:text-zinc-200 border border-stone-300 dark:border-[#2d2b42] transition-colors cursor-pointer">
+                  Buy with Wallet / Direct ($49.00)
+                </button>
+              </div>
+
+              <!-- Membership Pass Notice -->
+              <div class="p-3 rounded-xl bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/40 text-[11px] text-violet-900 dark:text-violet-300">
+                <span class="font-bold block mb-0.5">Membership Inclusion:</span>
+                <span>Directly included in <strong class="font-semibold">Plus Pass &amp; Elite Pass</strong> without consuming credits.</span>
+              </div>
+
+              <!-- Course Features List -->
+              <div class="space-y-2 text-xs text-stone-600 dark:text-zinc-400 pt-3 border-t border-stone-100 dark:border-zinc-800">
+                <div class="font-bold text-stone-800 dark:text-zinc-200 mb-1">Entitlement includes:</div>
+                <div class="flex items-center gap-2">
+                  <svg class="w-4 h-4 text-violet-600 dark:text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/></svg>
+                  <span>6 hours 40 minutes on-demand video</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <svg class="w-4 h-4 text-violet-600 dark:text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                  <span>8 downloadable lab scripts &amp; OVA configs</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <svg class="w-4 h-4 text-violet-600 dark:text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                  <span>Persistent notes &amp; lecture progress</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 4: COMPONENT MATRIX & BUSINESS ECONOMICS AUDIT                   -->
+    <!-- ===================================================================== -->
+    <main id="view-docs" class="view-panel hidden flex-1 max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8 space-y-8">
+      <div class="space-y-2">
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-white">Batch 2 Architecture &amp; Business Rules Audit</h1>
+        <p class="text-xs sm:text-sm text-stone-600 dark:text-zinc-400">Strictly separating APPROVED VISUAL DESIGN from VERIFIED BUSINESS RULES and OPEN DECISIONS.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        <!-- Approved Visual Design Specs -->
+        <div class="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] space-y-4">
+          <div class="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+            <span>APPROVED VISUAL LAYOUT DECISIONS (FOUNDER CONFIRMED)</span>
+          </div>
+          <ul class="text-xs text-stone-600 dark:text-zinc-300 space-y-2.5 list-disc pl-4">
+            <li><strong>Homepage Shelf Density:</strong> Strict maximum of <strong>8 courses per shelf</strong> (4 columns × 2 rows on desktop, 2 columns on tablet, 1 on mobile). Eliminates vertical scroll walls.</li>
+            <li><strong>Catalog Navigation:</strong> Horizontal category and access filter pills, sorting select dropdown, responsive card grid, and accessible mobile filter drawer.</li>
+            <li><strong>Course Details Layout:</strong> Sticky desktop pricing rail (<code class="text-violet-600">top-24</code>) and stacked mobile pricing card with clear dual actions (Credit unlock vs Monetary purchase).</li>
+            <li><strong>Curriculum Accordion:</strong> Accessible accordion with section lecture counts, duration summaries, and genuine "Free Preview" indicators.</li>
+            <li><strong>Corner Radii Hierarchy:</strong> 12px for standard controls, 8px for inner chips/badges, 16px/24px for card containers.</li>
+          </ul>
+        </div>
+
+        <!-- Verified Business & Credit Rules -->
+        <div class="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] space-y-4">
+          <div class="flex items-center gap-2 text-xs font-bold text-violet-600 dark:text-violet-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+            <span>VERIFIED BUSINESS &amp; CREDIT ECONOMICS (DEC-001 TO DEC-007)</span>
+          </div>
+          <ul class="text-xs text-stone-600 dark:text-zinc-300 space-y-2.5 list-disc pl-4">
+            <li><strong>Fixed 1-Credit Invariant (DEC-002):</strong> Every credit-eligible course redemption costs <strong>strictly 1 credit</strong>. Variable credit costs (e.g. 2, 3, 5) are strictly prohibited.</li>
+            <li><strong>Manual Redemption Only (DEC-003):</strong> Course unlocks require an explicit, confirmed student action. The system never automatically debits credits.</li>
+            <li><strong>Starter Free Tier (DEC-004):</strong> 1 credit upon verification, 1 credit/30d rolling cycle. <strong>Strictly non-stacking (max balance 1)</strong>. Unused credit expires at cycle boundary.</li>
+            <li><strong>Ads Never Award Credits (DEC-006):</strong> Starter students see display and lecture video ads (pre-roll + 50% mid-roll). Rewarded-ad credits are strictly prohibited.</li>
+            <li><strong>Three Independent Ledgers:</strong> Course Credits &ne; Monetary Wallet Funds &ne; Loyalty Points. They are completely decoupled.</li>
+            <li><strong>Five Course Access Modes:</strong> <code class="text-violet-600 font-mono">FREE</code>, <code class="text-violet-600 font-mono">PAID</code>, <code class="text-violet-600 font-mono">CREDIT_ONLY</code>, <code class="text-violet-600 font-mono">PAID_OR_CREDITS</code>, and independent <code class="text-violet-600 font-mono">MEMBERSHIP_INCLUDED</code>.</li>
+            <li><strong>Regional Pricing (Payments 5.3.2):</strong> Geographic binding to PKR, INR, USD. Tier prices ($2.49, $3.99, $7.49) are <strong>proposed starting catalog defaults (OPEN-DEC-05)</strong>, admin-configurable via Admin Pricing Manager.</li>
+          </ul>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- FOOTER                                                                -->
+    <!-- ===================================================================== -->
+    <footer class="mt-auto border-t border-stone-200 dark:border-[#272732] bg-white dark:bg-[#0c0c12] py-8 text-xs text-stone-500 dark:text-zinc-500">
+      <div class="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-stone-900 dark:text-zinc-200">EDCLIPSE</span>
+          <span>•</span>
+          <span>Sovereign Amethyst Design System (DEC-024 / DEC-025)</span>
+        </div>
+        <div class="flex items-center gap-4">
+          <span>Rule 18 Hold: Prototypes Only</span>
+          <span>•</span>
+          <span>Zero Production Mutations</span>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- CLIENT LOGIC & INTERACTIVITY ENGINE                                       -->
+  <!-- ========================================================================= -->
+  <script>
+    // Authentic Course Dataset with Explicit Access Modes & Regional Pricing
+    const SAMPLE_COURSES = [
+      {
+        id: "c-1",
+        title: "Complete Ethical Hacking: Penetration Testing & Defense",
+        slug: "ethical-hacking",
+        category: "Cybersecurity",
+        description: "Master modern cybersecurity, lab setup with Kali Linux, vulnerability scanning, and defense.",
+        thumbnailUrl: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&auto=format&fit=crop&q=80",
+        lessons: 24,
+        duration: "6h 40m",
+        accessMode: "PAID_OR_CREDITS", // 1 Credit OR Cash
+        prices: { GLOBAL: "$49.00", PK: "Rs 8,500", IN: "₹3,999" },
+        tiers: ["Plus", "Elite"],
+        isEnrolled: true
+      },
+      {
+        id: "c-2",
+        title: "Full-Stack System Architecture & Cloud Engineering",
+        slug: "fullstack-system-architecture",
+        category: "Software Engineering",
+        description: "Deep dive into distributed microservices, Docker containerization, PostgreSQL tuning, and Redis caching.",
+        thumbnailUrl: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&auto=format&fit=crop&q=80",
+        lessons: 18,
+        duration: "8h 15m",
+        accessMode: "PAID_OR_CREDITS",
+        prices: { GLOBAL: "$59.00", PK: "Rs 9,900", IN: "₹4,999" },
+        tiers: ["Plus", "Elite"],
+        isEnrolled: false
+      },
+      {
+        id: "c-3",
+        title: "Production LLM Engineering & Agentic Systems",
+        slug: "llm-engineering-production",
+        category: "AI & ML",
+        description: "Build robust autonomous agent loops, vector RAG search, local Whisper inference, and fine-tuning.",
+        thumbnailUrl: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80",
+        lessons: 32,
+        duration: "10h 30m",
+        accessMode: "CREDIT_ONLY", // Strictly 1 credit, no cash checkout!
+        prices: { GLOBAL: "1 Credit Only", PK: "1 Credit Only", IN: "1 Credit Only" },
+        tiers: ["Plus", "Elite"],
+        isEnrolled: false
+      },
+      {
+        id: "c-4",
+        title: "Enterprise Cloud Infrastructure & Terraform",
+        slug: "cloud-infrastructure-terraform",
+        category: "Cloud & DevOps",
+        description: "Architect multi-region AWS cloud foundations with immutable infrastructure as code and zero trust.",
+        thumbnailUrl: "https://images.unsplash.com/photo-1484417894907-623942c8ec29?w=800&auto=format&fit=crop&q=80",
+        lessons: 20,
+        duration: "7h 20m",
+        accessMode: "PAID_OR_CREDITS",
+        prices: { GLOBAL: "$49.00", PK: "Rs 8,500", IN: "₹3,999" },
+        tiers: ["Core", "Plus", "Elite"],
+        isEnrolled: false
+      },
+      {
+        id: "c-5",
+        title: "Linux Kernel Internals & Systems Programming",
+        slug: "linux-kernel-internals",
+        category: "Systems",
+        description: "Explore Linux memory management, virtual filesystem layers, eBPF telemetry, and custom modules.",
+        thumbnailUrl: null, // Tests canonical Horizon E geometric fallback artwork!
+        lessons: 28,
+        duration: "11h 45m",
+        accessMode: "PAID_OR_CREDITS",
+        prices: { GLOBAL: "$69.00", PK: "Rs 11,900", IN: "₹5,499" },
+        tiers: ["Elite"],
+        isEnrolled: false
+      },
+      {
+        id: "c-6",
+        title: "Advanced Network Forensics & Threat Hunting",
+        slug: "advanced-network-forensics",
+        category: "Cybersecurity",
+        description: "Analyze pcap captures, dissect stealth command-and-control channels, and build detection rules.",
+        thumbnailUrl: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&auto=format&fit=crop&q=80",
+        lessons: 22,
+        duration: "8h 50m",
+        accessMode: "PAID", // Monetary only, no credits
+        prices: { GLOBAL: "$55.00", PK: "Rs 9,500", IN: "₹4,499" },
+        tiers: [],
+        isEnrolled: false
+      },
+      {
+        id: "c-7",
+        title: "Modern Data Engineering with Spark & Kafka",
+        slug: "data-engineering-spark",
+        category: "Software Engineering",
+        description: "Design streaming event backbones, partition high-throughput queues, and run distributed ETL pipelines.",
+        thumbnailUrl: "https://images.unsplash.com/photo-1504639725590-34d0984388bd?w=800&auto=format&fit=crop&q=80",
+        lessons: 26,
+        duration: "9h 10m",
+        accessMode: "PAID_OR_CREDITS",
+        prices: { GLOBAL: "$59.00", PK: "Rs 9,900", IN: "₹4,999" },
+        tiers: ["Plus", "Elite"],
+        isEnrolled: false
+      },
+      {
+        id: "c-8",
+        title: "High-Performance Rust for Production Systems",
+        slug: "rust-systems-foundations",
+        category: "Systems",
+        description: "Leverage zero-cost abstractions, fearless concurrency, async Tokio runtimes, and low-latency networking.",
+        thumbnailUrl: "https://images.unsplash.com/photo-1515879218367-8466d910aaa4?w=800&auto=format&fit=crop&q=80",
+        lessons: 16,
+        duration: "5h 30m",
+        accessMode: "FREE", // 100% Free course ($0, 0 credits)
+        prices: { GLOBAL: "Free ($0)", PK: "Free (Rs 0)", IN: "Free (₹0)" },
+        tiers: ["Core", "Plus", "Elite"],
+        isEnrolled: false
+      }
+    ];
+
+    let currentCategory = "ALL";
+    let currentAccess = "ALL";
+    let currentSearch = "";
+    let currentSort = "featured";
+    let currentPricingRegion = "GLOBAL";
+    let isSkeletonLoading = false;
+    let isForcedEmpty = false;
+    let catalogPage = 1;
+    const CATALOG_PAGE_SIZE = 8;
+
+    // Renders CourseCardBase elements
+    function renderCourseCard(course) {
+      const fallbackSvg = `
+        <div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-violet-950 via-zinc-900 to-black text-center p-4">
+          <svg width="42" height="42" viewBox="0 0 100 100" fill="none">
+            <path d="M 40.15 23.58 L 80.28 23.58 C 82.78 23.58, 83.53 25.57, 82.53 28.07 L 78.04 34.55 C 76.55 37.04, 73.55 38.53, 69.07 38.53 L 42.9 38.53 L 37.91 48.5 L 29.69 48.5 L 34.67 36.04 L 40.15 23.58 Z" fill="#8b5cf6" />
+            <path d="M 8 73.93 C 10.49 65.95, 16.23 55.98, 22.96 48.5 C 30.43 40.53, 42.9 41.53, 57.85 45.51 C 71.56 49, 85.27 54.49, 92 58.47 C 83.53 58.97, 72.81 57.48, 62.09 55.98 C 49.13 53.99, 37.91 55.48, 28.69 60.97 C 20.46 65.95, 13.73 72.18, 8 73.93 Z" fill="#a855f7" />
+            <path d="M 25.45 60.97 L 66.08 62.96 C 69.07 63.46, 70.56 65.95, 69.57 68.94 L 67.07 72.93 C 65.58 75.42, 62.84 76.42, 58.6 76.42 L 19.47 76.42 C 16.72 76.42, 15.73 73.93, 16.72 70.94 L 20.21 60.97 L 25.45 60.97 Z" fill="#7c3aed" />
+          </svg>
+          <span class="text-[10px] font-mono tracking-widest text-violet-400 mt-2 font-bold uppercase">EDCLIPSE ORIGINAL</span>
+        </div>
+      `;
+
+      // Access Mode Badge configuration
+      let accessBadge = '';
+      if (course.accessMode === 'CREDIT_ONLY') {
+        accessBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-violet-600 text-white shadow">1-CREDIT ONLY</span>`;
+      } else if (course.accessMode === 'FREE') {
+        accessBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-600 text-white shadow">FREE</span>`;
+      } else if (course.accessMode === 'PAID') {
+        accessBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-stone-700 text-white shadow">CASH ONLY</span>`;
+      } else {
+        accessBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-black/60 text-white backdrop-blur-md border border-white/20">CREDIT / BUY</span>`;
+      }
+
+      const activePrice = course.prices[currentPricingRegion] || course.prices.GLOBAL;
+
+      return `
+        <article class="group rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] hover:border-violet-500/60 dark:hover:border-violet-500/60 overflow-hidden flex flex-col justify-between transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-violet-900/10">
+          <div>
+            <!-- Accessible Thumbnail Link -->
+            <a href="javascript:switchView('details')" aria-label="View course: ${course.title}" class="block relative aspect-video w-full bg-stone-100 dark:bg-black overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-600">
+              ${course.thumbnailUrl ? `<img src="${course.thumbnailUrl}" alt="${course.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />` : fallbackSvg}
+              
+              <!-- Dedicated Overlay Badges (Batch 1 Finding 5) -->
+              <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-black/60 text-white backdrop-blur-md border border-white/20 uppercase">${course.category}</span>
+                ${accessBadge}
+              </div>
+
+              ${course.isEnrolled ? `
+                <div class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500 text-stone-950 shadow-md">Enrolled</div>
+              ` : ''}
+            </a>
+
+            <!-- Course Info -->
+            <div class="p-4 space-y-2">
+              <a href="javascript:switchView('details')" class="block">
+                <h3 class="text-sm font-bold text-stone-900 dark:text-zinc-100 group-hover:text-violet-700 dark:group-hover:text-violet-300 transition-colors line-clamp-2 leading-snug">
+                  ${course.title}
+                </h3>
+              </a>
+              <p class="text-xs text-stone-600 dark:text-zinc-400 line-clamp-2 leading-relaxed">
+                ${course.description}
+              </p>
+            </div>
+          </div>
+
+          <!-- Footer Metadata & Pricing -->
+          <div class="p-4 pt-0 space-y-3">
+            <div class="flex items-center justify-between text-[11px] text-stone-500 dark:text-zinc-400 font-mono border-t border-stone-100 dark:border-zinc-800/80 pt-3">
+              <span>${course.lessons} lessons</span>
+              <span>${course.duration}</span>
+            </div>
+
+            <!-- Truthful Tier Eligibility Chips -->
+            <div class="flex items-center gap-1">
+              <span class="text-[10px] text-stone-500 dark:text-zinc-500">Tier access:</span>
+              ${course.tiers.length > 0 ? course.tiers.map(t => `
+                <span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800/40 font-bold">${t}</span>
+              `).join('') : '<span class="text-[9px] text-stone-400">Direct Purchase Only</span>'}
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-sm font-mono font-extrabold text-stone-900 dark:text-white">${activePrice}</span>
+              <a href="javascript:switchView('details')" class="text-xs font-bold text-violet-700 dark:text-violet-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
+                <span>View Details</span>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+              </a>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    // Skeleton Shimmer Card Template
+    function renderSkeletonCard() {
+      return `
+        <div class="rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] overflow-hidden flex flex-col justify-between p-0 shadow-sm animate-pulse">
+          <div class="aspect-video w-full bg-stone-200 dark:bg-zinc-800 animate-shimmer"></div>
+          <div class="p-4 space-y-3">
+            <div class="h-4 bg-stone-200 dark:bg-zinc-800 rounded w-3/4 animate-shimmer"></div>
+            <div class="h-3 bg-stone-200 dark:bg-zinc-800 rounded w-full animate-shimmer"></div>
+            <div class="h-3 bg-stone-200 dark:bg-zinc-800 rounded w-2/3 animate-shimmer"></div>
+          </div>
+          <div class="p-4 pt-0 space-y-2">
+            <div class="h-3 bg-stone-200 dark:bg-zinc-800 rounded w-1/2"></div>
+            <div class="h-6 bg-stone-200 dark:bg-zinc-800 rounded w-1/3"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Dynamic Filter & Sort Pipeline
+    function filterCourses(items) {
+      if (isForcedEmpty) return [];
+
+      return items.filter(course => {
+        // Search filter
+        if (currentSearch.trim()) {
+          const q = currentSearch.toLowerCase();
+          const matchTitle = course.title.toLowerCase().includes(q);
+          const matchDesc = course.description.toLowerCase().includes(q);
+          const matchCat = course.category.toLowerCase().includes(q);
+          if (!matchTitle && !matchDesc && !matchCat) return false;
+        }
+
+        // Category filter
+        if (currentCategory !== "ALL") {
+          if (course.category.toLowerCase() !== currentCategory.toLowerCase()) {
+            return false;
+          }
+        }
+
+        // Access filter
+        if (currentAccess === "AVAILABLE") {
+          if (!course.isEnrolled) return false;
+        } else if (currentAccess === "MEMBERSHIP") {
+          if (course.tiers.length === 0) return false;
+        } else if (currentAccess === "CREDIT") {
+          if (course.accessMode !== "PAID_OR_CREDITS" && course.accessMode !== "CREDIT_ONLY") return false;
+        } else if (currentAccess === "FREE") {
+          if (course.accessMode !== "FREE") return false;
+        }
+
+        return true;
+      });
+    }
+
+    function renderGrids() {
+      const homeGrid = document.getElementById("homepage-courses-grid");
+      const catalogGrid = document.getElementById("catalog-courses-grid");
+      const countLabel = document.getElementById("catalog-count-label");
+
+      if (isSkeletonLoading) {
+        const skeletons = Array(8).fill(0).map(renderSkeletonCard).join('');
+        if (homeGrid) homeGrid.innerHTML = skeletons;
+        if (catalogGrid) catalogGrid.innerHTML = skeletons;
+        if (countLabel) countLabel.textContent = "Loading curricula...";
+        return;
+      }
+
+      // 1. Homepage Grid: strictly up to 8 courses (4 cols × 2 rows on desktop)
+      const homeCourses = filterCourses(SAMPLE_COURSES).slice(0, 8);
+      if (homeGrid) {
+        if (homeCourses.length === 0) {
+          homeGrid.innerHTML = `
+            <div class="col-span-full py-12 text-center text-stone-500 dark:text-zinc-400">
+              <p class="text-sm font-semibold">No courses match your criteria</p>
+              <button onclick="resetFilters()" class="mt-2 text-xs text-violet-600 font-bold hover:underline">Reset Filters</button>
+            </div>
+          `;
+        } else {
+          homeGrid.innerHTML = homeCourses.map(renderCourseCard).join('');
+        }
+      }
+
+      // 2. Catalog Grid: full filtered set with pagination
+      const catalogCourses = filterCourses(SAMPLE_COURSES);
+      const totalPages = Math.max(1, Math.ceil(catalogCourses.length / CATALOG_PAGE_SIZE));
+      catalogPage = Math.min(catalogPage, totalPages);
+
+      const startIndex = (catalogPage - 1) * CATALOG_PAGE_SIZE;
+      const paginatedCourses = catalogCourses.slice(startIndex, startIndex + CATALOG_PAGE_SIZE);
+
+      if (countLabel) {
+        countLabel.textContent = `Showing ${catalogCourses.length > 0 ? startIndex + 1 : 0}–${Math.min(startIndex + CATALOG_PAGE_SIZE, catalogCourses.length)} of ${catalogCourses.length} courses (DEC-025)`;
+      }
+
+      const paginationStatus = document.getElementById("pagination-status");
+      const prevBtn = document.getElementById("pagination-prev-btn");
+      const nextBtn = document.getElementById("pagination-next-btn");
+      if (paginationStatus) paginationStatus.textContent = `Page ${catalogPage} of ${totalPages}`;
+      if (prevBtn) prevBtn.disabled = catalogPage <= 1;
+      if (nextBtn) nextBtn.disabled = catalogPage >= totalPages;
+
+      if (catalogGrid) {
+        if (catalogCourses.length === 0) {
+          catalogGrid.innerHTML = `
+            <div class="col-span-full py-16 text-center text-stone-500 dark:text-zinc-400">
+              <div class="w-12 h-12 mx-auto rounded-full bg-stone-100 dark:bg-[#181824] flex items-center justify-center text-stone-400 mb-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </div>
+              <p class="text-base font-semibold text-stone-800 dark:text-zinc-200">No engineering courses found</p>
+              <p class="text-xs text-stone-400 mt-1">Try relaxing your search terms or selecting another category.</p>
+              <button onclick="resetFilters()" class="mt-4 px-4 py-2 rounded-xl text-xs font-bold bg-violet-600 text-white cursor-pointer">Clear All Filters</button>
+            </div>
+          `;
+        } else {
+          catalogGrid.innerHTML = paginatedCourses.map(renderCourseCard).join('');
+        }
+      }
+    }
+
+    // Regional Pricing Toggle (Simulation for DEC-011 / DEC-012)
+    function setPricingRegion(region) {
+      currentPricingRegion = region;
+      document.querySelectorAll('.region-btn').forEach(b => {
+        b.classList.remove('bg-violet-600', 'text-white');
+        b.classList.add('text-stone-400');
+      });
+      const activeBtn = document.getElementById(`btn-region-${region.toLowerCase()}`);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-violet-600', 'text-white');
+        activeBtn.classList.remove('text-stone-400');
+      }
+
+      // Update Header Wallet Display
+      const navWallet = document.getElementById('nav-wallet-balance');
+      const mobWallet = document.getElementById('mobile-wallet-balance');
+      const detPrice = document.getElementById('details-course-price');
+      const detBuyBtn = document.getElementById('details-buy-btn');
+
+      const tierStarter = document.getElementById('price-tier-starter');
+      const tierCore = document.getElementById('price-tier-core');
+      const tierPlus = document.getElementById('price-tier-plus');
+      const tierElite = document.getElementById('price-tier-elite');
+
+      if (region === 'PK') {
+        if (navWallet) navWallet.textContent = "Rs 4,200";
+        if (mobWallet) mobWallet.textContent = "Rs 4,200";
+        if (detPrice) detPrice.textContent = "Rs 8,500";
+        if (detBuyBtn) detBuyBtn.textContent = "Buy with Wallet / Direct (Rs 8,500)";
+        if (tierStarter) tierStarter.innerHTML = 'Free (Rs 0) <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span>';
+        if (tierCore) tierCore.innerHTML = 'Rs 400 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span>';
+        if (tierPlus) tierPlus.innerHTML = 'Rs 699 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span>';
+        if (tierElite) tierElite.innerHTML = 'Rs 1,499 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span>';
+      } else if (region === 'IN') {
+        if (navWallet) navWallet.textContent = "₹1,950";
+        if (mobWallet) mobWallet.textContent = "₹1,950";
+        if (detPrice) detPrice.textContent = "₹3,999";
+        if (detBuyBtn) detBuyBtn.textContent = "Buy with Wallet / Direct (₹3,999)";
+        if (tierStarter) tierStarter.innerHTML = 'Free (₹0) <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span>';
+        if (tierCore) tierCore.innerHTML = '₹199 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span>';
+        if (tierPlus) tierPlus.innerHTML = '₹349 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span>';
+        if (tierElite) tierElite.innerHTML = '₹599 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span>';
+      } else {
+        if (navWallet) navWallet.textContent = "$24.50";
+        if (mobWallet) mobWallet.textContent = "$24.50";
+        if (detPrice) detPrice.textContent = "$49.00";
+        if (detBuyBtn) detBuyBtn.textContent = "Buy with Wallet / Direct ($49.00)";
+        if (tierStarter) tierStarter.innerHTML = '$0.00 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span>';
+        if (tierCore) tierCore.innerHTML = '$2.49 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span>';
+        if (tierPlus) tierPlus.innerHTML = '$3.99 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span>';
+        if (tierElite) tierElite.innerHTML = '$7.49 <span class="text-[10px] text-stone-500 font-normal">/ 30 days</span>';
+      }
+
+      renderGrids();
+    }
+
+    // State Toggles
+    function toggleSkeletonLoading() {
+      isSkeletonLoading = !isSkeletonLoading;
+      const btn = document.getElementById('btn-toggle-loading');
+      if (btn) {
+        if (isSkeletonLoading) {
+          btn.classList.add('bg-violet-600', 'text-white');
+        } else {
+          btn.classList.remove('bg-violet-600', 'text-white');
+        }
+      }
+      renderGrids();
+    }
+
+    function toggleEmptyState() {
+      isForcedEmpty = !isForcedEmpty;
+      const btn = document.getElementById('btn-toggle-empty');
+      if (btn) {
+        if (isForcedEmpty) {
+          btn.classList.add('bg-violet-600', 'text-white');
+        } else {
+          btn.classList.remove('bg-violet-600', 'text-white');
+        }
+      }
+      renderGrids();
+    }
+
+    // Pagination handlers
+    function prevCatalogPage() {
+      if (catalogPage > 1) {
+        catalogPage--;
+        renderGrids();
+      }
+    }
+
+    function nextCatalogPage() {
+      catalogPage++;
+      renderGrids();
+    }
+
+    // View Switching
+    function switchView(viewName) {
+      document.querySelectorAll('.view-panel').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.view-tab').forEach(t => {
+        t.classList.remove('bg-violet-600', 'text-white');
+        t.classList.add('text-stone-400');
+      });
+
+      const target = document.getElementById(`view-${viewName}`);
+      const tab = document.getElementById(`tab-${viewName}`);
+      if (target) target.classList.remove('hidden');
+      if (tab) {
+        tab.classList.add('bg-violet-600', 'text-white');
+        tab.classList.remove('text-stone-400');
+      }
+
+      // Update Navlink active highlight
+      const navHome = document.getElementById('navlink-home');
+      const navCatalog = document.getElementById('navlink-catalog');
+      if (navHome && navCatalog) {
+        if (viewName === 'homepage') {
+          navHome.className = 'nav-link flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold transition-colors bg-stone-100 dark:bg-[#181824] text-violet-700 dark:text-violet-400 border border-stone-200 dark:border-[#2d2b42]';
+          navCatalog.className = 'nav-link flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-[#181824] transition-colors';
+        } else if (viewName === 'catalog') {
+          navCatalog.className = 'nav-link flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold transition-colors bg-stone-100 dark:bg-[#181824] text-violet-700 dark:text-violet-400 border border-stone-200 dark:border-[#2d2b42]';
+          navHome.className = 'nav-link flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-[#181824] transition-colors';
+        }
+      }
+
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    // Theme Switching
+    function setTheme(mode) {
+      const html = document.documentElement;
+      const btnDark = document.getElementById('btn-theme-dark');
+      const btnLight = document.getElementById('btn-theme-light');
+
+      if (mode === 'dark') {
+        html.classList.add('dark');
+        btnDark.className = 'theme-btn px-2.5 py-0.5 rounded text-[11px] font-semibold bg-violet-600 text-white cursor-pointer';
+        btnLight.className = 'theme-btn px-2.5 py-0.5 rounded text-[11px] font-semibold text-stone-400 hover:text-white cursor-pointer';
+      } else {
+        html.classList.remove('dark');
+        btnLight.className = 'theme-btn px-2.5 py-0.5 rounded text-[11px] font-semibold bg-violet-600 text-white cursor-pointer';
+        btnDark.className = 'theme-btn px-2.5 py-0.5 rounded text-[11px] font-semibold text-stone-400 hover:text-white cursor-pointer';
+      }
+    }
+
+    // Filter Events
+    function handleGlobalSearch(query) {
+      currentSearch = query;
+      const catInput = document.getElementById('catalog-search-input');
+      if (catInput && catInput.value !== query) catInput.value = query;
+      renderGrids();
+    }
+
+    function handleCatalogSearch(query) {
+      currentSearch = query;
+      const globInput = document.getElementById('global-search-input');
+      if (globInput && globInput.value !== query) globInput.value = query;
+      renderGrids();
+    }
+
+    function handleSortChange(sort) {
+      currentSort = sort;
+      renderGrids();
+    }
+
+    function setCatalogCategory(cat) {
+      currentCategory = cat;
+      document.querySelectorAll('.cat-pill').forEach(btn => {
+        if (btn.dataset.cat === cat) {
+          btn.className = 'cat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-violet-700 dark:bg-violet-600 text-white shadow-sm cursor-pointer';
+        } else {
+          btn.className = 'cat-pill px-3 py-1 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-[#181824] text-stone-700 dark:text-zinc-300 hover:bg-stone-200 dark:hover:bg-zinc-800 border border-stone-200 dark:border-zinc-800 cursor-pointer';
+        }
+      });
+      renderGrids();
+    }
+
+    function filterByTrack(trackName) {
+      switchView('catalog');
+      setCatalogCategory(trackName);
+    }
+
+    function setCatalogAccess(access) {
+      currentAccess = access;
+      document.querySelectorAll('.access-pill').forEach(btn => {
+        if (btn.dataset.access === access) {
+          btn.className = 'access-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-stone-200 dark:bg-zinc-800 text-stone-800 dark:text-zinc-200 cursor-pointer';
+        } else {
+          btn.className = 'access-pill px-2.5 py-1 rounded-lg text-xs font-medium text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white cursor-pointer';
+        }
+      });
+      renderGrids();
+    }
+
+    function resetFilters() {
+      currentSearch = "";
+      currentCategory = "ALL";
+      currentAccess = "ALL";
+      isForcedEmpty = false;
+      const g = document.getElementById('global-search-input');
+      const c = document.getElementById('catalog-search-input');
+      if (g) g.value = "";
+      if (c) c.value = "";
+      setCatalogCategory("ALL");
+      setCatalogAccess("ALL");
+      const emptyBtn = document.getElementById('btn-toggle-empty');
+      if (emptyBtn) emptyBtn.classList.remove('bg-violet-600', 'text-white');
+      renderGrids();
+    }
+
+    function toggleMobileMenu() {
+      const drawer = document.getElementById('mobile-nav-drawer');
+      if (drawer) {
+        drawer.classList.toggle('hidden');
+      }
+    }
+
+    function toggleMobileFilterDrawer() {
+      const drawer = document.getElementById('catalog-mobile-filter-drawer');
+      if (drawer) {
+        drawer.classList.toggle('hidden');
+      }
+    }
+
+    function toggleSection(secId) {
+      const sec = document.getElementById(secId);
+      const arrow = document.getElementById(`arrow-${secId}`);
+      if (sec) {
+        sec.classList.toggle('hidden');
+        if (arrow) {
+          arrow.classList.toggle('rotate-180');
+        }
+      }
+    }
+
+    function pauseHeroCarousel(pause) {
+      // Pause hook
+    }
+
+    // Keyboard ESC closes mobile drawers
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const filterDrawer = document.getElementById('catalog-mobile-filter-drawer');
+        if (filterDrawer && !filterDrawer.classList.contains('hidden')) {
+          filterDrawer.classList.add('hidden');
+        }
+        const navDrawer = document.getElementById('mobile-nav-drawer');
+        if (navDrawer && !navDrawer.classList.contains('hidden')) {
+          navDrawer.classList.add('hidden');
+        }
+      }
+    });
+
+    // Initialize
+    window.addEventListener('DOMContentLoaded', () => {
+      renderGrids();
+    });
+  </script>
+</body>
+</html>

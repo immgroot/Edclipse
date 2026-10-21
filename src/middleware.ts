@@ -71,23 +71,58 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 3. PRIORITY 2: Public API Endpoints
-  // Explicit whitelist for unauthenticated platform access (auth, health, desktop auth, webhooks, owner claim)
-  // NOTE: In a private platform, /api/courses and catalog APIs require an active authenticated session.
+  const session = await getSessionFromRequest(req);
+
+  // 3. PRIORITY 2: Student Status Enforcement (Suspended, Pending, Unverified accounts)
+  // Authenticated non-active student sessions are strictly restricted to status/verification surfaces
+  // and essential auth endpoints (e.g. logout).
+  if (session && session.status !== "ACTIVE" && !isStaffRole(session.role)) {
+    const isAllowedForNonActive =
+      pathname === "/account-status" ||
+      pathname === "/pending-approval" ||
+      pathname === "/verify-email" ||
+      pathname === "/login" ||
+      pathname === "/register" ||
+      pathname.startsWith("/api/auth/");
+
+    if (!isAllowedForNonActive) {
+      if (pathname.startsWith("/api/")) {
+        return NextResponse.json(
+          { error: `Account status is ${session.status}. Access restricted.` },
+          { status: 403 }
+        );
+      }
+      return NextResponse.redirect(new URL("/account-status", req.url));
+    }
+  }
+
+  // 4. PRIORITY 3: Public API Endpoints
+  // Explicit whitelist for unauthenticated platform access (auth, health, desktop auth, webhooks, owner claim, course discovery)
+  // Note: Only GET /api/courses (catalog) and GET /api/courses/[slug] (course overview) are public.
+  // Sensitive course sub-routes (/trial, /enroll, /manage, /admin-edit, /reviews, /purchase) strictly require authentication.
+  const coursePathParts = pathname.split("/").filter(Boolean);
+  const isCourseOverviewApi =
+    req.method === "GET" &&
+    (pathname === "/api/courses" ||
+      (coursePathParts.length === 3 && coursePathParts[0] === "api" && coursePathParts[1] === "courses"));
+
   const isPublicApi =
     pathname === "/api/health" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/desktop/") ||
     pathname === "/api/contact" ||
-    pathname.startsWith("/api/admin/owner-claim");
+    pathname.startsWith("/api/admin/owner-claim") ||
+    isCourseOverviewApi;
 
   if (isPublicApi) {
     return NextResponse.next();
   }
 
-  // 4. PRIORITY 3: Public Pages (Auth, Status, Verification, Emergency Owner Claim, Legal)
-  // In a private learning platform, / (homepage), /courses (catalog), and /subscribe are RESTRICTED.
+  // 5. PRIORITY 4: Public Pages (Storefront, Catalog, Course Overview, Auth, Status, Legal)
   const isPublicPage =
+    pathname === "/" ||
+    pathname === "/courses" ||
+    pathname.startsWith("/courses/") ||
     pathname === "/terms" ||
     pathname === "/privacy" ||
     pathname === "/copyright" ||
@@ -98,8 +133,6 @@ export async function middleware(req: NextRequest) {
     pathname === "/auth/mfa/setup" ||
     pathname.startsWith("/auth/mfa/setup") ||
     pathname.startsWith("/invite");
-
-  const session = await getSessionFromRequest(req);
 
   // 5. Login & Register page routing
   if (pathname === "/login" || pathname === "/register") {

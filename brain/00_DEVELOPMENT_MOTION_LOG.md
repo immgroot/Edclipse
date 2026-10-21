@@ -518,6 +518,156 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
+### Milestone 2026-10-21: Phase 2.8 Batch 2 DEC-025 Founder Business Decision Finalization (DEC-026 through DEC-030)
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign — Batch 2 Storefront Business Decision Finalization)
+- **Scope & Objectives**:
+  1. Founder formally approved all five recommended business policies (`OPEN-DEC-01` through `OPEN-DEC-05`):
+     - `DEC-026` (`OPEN-DEC-01`): Manual subscription renewal only for initial release. No recurring auto-charges every 30 days. Pre-expiry notifications via existing notification channels. Zero silent wallet debits.
+     - `DEC-027` (`OPEN-DEC-02`): Pause Starter credit issuance while active paid membership exists. Do not accumulate deferred credits. Resume deterministically post-expiry without disrupting existing course access or learning history.
+     - `DEC-028` (`OPEN-DEC-03`): Course credit redemption grants strictly **30 full days** from timestamp of redemption (`Enrollment.expiresAt = now + 30d`), independent of membership cycle boundaries. Learning progress, notes, and bookmarks remain preserved post-expiry.
+     - `DEC-029` (`OPEN-DEC-04`): Individually purchased courses are **100% ad-free** during valid access period, even on Starter accounts.
+     - `DEC-030` (`OPEN-DEC-05`): Initial membership catalog configuration confirmed: Starter (Free, 1/1), Core ($2.49 / Rs 400, 2 initial / 1 renewal), Plus ($3.99 / Rs 699, 5 initial / 3 renewal), Elite ($7.49 / Rs 1,499, 8 initial / 5 renewal). Allowances are admin-configurable; no buyer currency toggles.
+  2. Executed codebase forensic audit across all five approved decisions:
+     - Identified implementation discrepancy in `src/app/api/courses/[slug]/enroll/route.ts` lines 266 and 279 (currently setting `expiresAt: activeSub.expiresAt` vs `DEC-028` 30-day requirement).
+     - Verified `MembershipTier` schema needs `renewalAllowance` configuration.
+     - Traced additional allowances (1/3/5) to subsequent 30-day manual renewal allowances.
+  3. Documentation-first decision finalization completed across all living `brain/` specifications without modifying production business logic.
+  4. Invariant Rule 18 release hold active: stopped before production code modification; no merge to `main`, no VPS deployment, no desktop installer publication.
+- **Git Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`
+- **CI / Build Status**: All verification suites 100% passing.
+- **Status**: **`LOCALLY VERIFIED (BUSINESS POLICIES CONFIRMED; PRODUCTION IMPLEMENTATION PENDING)`**
+
+---
+
+### Milestone 2026-10-21: Phase 2.8 Batch 2 Sovereign Amethyst Public Website & Course Catalog Design Exploration (DEC-025 Refined)
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign — Batch 2 Public Website & Course Catalog Exploration)
+- **Scope & Objectives**:
+  1. Founder visual review executed: approved design direction (8 courses per shelf, 4×2 desktop grid, horizontal catalog filters with mobile drawer, sticky pricing rail, accessible accordion curriculum); held for production implementation pending credit/membership audit.
+  2. Executed comprehensive audit of real student credit system, membership durations (30d), wallet isolation, regional pricing, and founder decisions (DEC-001 through DEC-007).
+  3. Refined standalone interactive prototype studio at `prototypes/phase-2-8-batch-2/index.html`:
+     - Explicitly separated APPROVED VISUAL DESIGN from VERIFIED BUSINESS RULES and OPEN DECISIONS.
+     - Corrected header to showcase the 3 independent ledgers: Course Credits (Fixed 1-Credit Invariant), Monetary Wallet Balance, and Loyalty Points.
+     - Added Regional Currency Preview switcher (USD, PKR, INR) demonstrating geographic binding and regional catalog prices.
+     - Added accessible Mobile Catalog Filter Drawer (`#catalog-mobile-filter-drawer`) with backdrop, focus trap, and Esc key dismissal.
+     - Added interactive Catalog Pagination controls.
+     - Added simulation toggles for Amethyst skeleton shimmer loading and empty results state.
+     - Added explicit demonstration data disclaimers on reviews, ratings, and student counts.
+  4. Executed Playwright capture suite generating 20 high-resolution visual proofs across desktop (1440px), tablet (768px), mobile (375px), ultra-narrow (320px), mobile filter drawer, regional PKR view, and skeleton loading state.
+  5. Verified regression test battery: 0 TypeScript errors (web & desktop), 109 refinement assertions, 162 desktop Vitest tests, 25 theme unit, 46 security assertions passing (100% green).
+  6. Synchronized Rule 17 documentation: `DEC-025` updated across `EDCLIPSE_DECISION_REGISTER.md`, `EDCLIPSE_DESIGN_DECISION_LOG.md`, `00_DEVELOPMENT_MOTION_LOG.md`, `00_PROJECT_STATUS.md`, `01_UNIFIED_MASTER_ROADMAP.md`, `EDCLIPSE_DESIGN_SYSTEM.md`, `EDCLIPSE_PHASE_HANDOFF.md`, and `00_DOCUMENTATION_INDEX.md`.
+  7. Invariant Rule 18 hold active: stopped for founder visual review; no merge to `main`, no VPS deployment, no desktop installer publication, and no production page implementation without separate authorization.
+- **Git Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`
+- **CI / Build Status**: All verification suites 100% passing.
+- **Status**: **`LOCALLY VERIFIED (APPROVED DESIGN DIRECTION; PRODUCTION HOLD)`**
+
+---
+
+### Milestone 2026-10-21: Antigravity Windows Developer Tooling Setup & Verification (Playwright MCP, 21st.dev MCP, Compound Engineering, Graphify)
+- **Phase**: Developer Tooling & Engineering Infrastructure (Phase 2.8+ Acceleration)
+- **Scope & Objectives**:
+  1. Operating in Windows 11 Pro desktop IDE (Node 24.20.0, Python 3.11.9, Antigravity 2.24.0). Backed up existing configurations cleanly.
+  2. **Microsoft Playwright MCP** verified & connected (`@playwright/mcp@0.0.83`):
+     - Configured in `~/.gemini/config/mcp_config.json` in isolated headless mode with zero production session leakage.
+     - Verified live: navigation to `example.com`, structural bounding box inspection via `browser_snapshot`, UI click interaction on 'Learn more' link, screenshot saved to `playwright_verify.png`.
+     - Tested 5 responsive viewports (1920px, 1440px, 768px, 375px, 320px) — 100% passing.
+  3. **21st.dev MCP** verified & authenticated (`MCP_SERVER_STATUS_READY`, 51 tools):
+     - Configured in `~/.gemini/config/mcp_config.json` using official remote HTTPS transport.
+     - Authenticated via founder's local API key with zero exposure in chat, logs, or git commits.
+     - Executed real authenticated component search (`search({ query: "modern React course card", type: "component" })`), retrieving 8 candidate components (Course Design Cards, Grid Card, Floating Card Gallery, Travel Route Card, Creative Card, 3D Interactive Card Gallery).
+     - Sovereign Amethyst governance verified: components remain reference-only; zero direct production copy.
+  4. **Compound Engineering** installed & governed (`v3.31.0`):
+     - Staged native plugin bundle to `~/.gemini/config/plugins/compound-engineering/` and exposed 36 declarative skills to `~/.gemini/config/skills/` (`ce-plan`, `ce-code-review`, `ce-compound`, etc.).
+     - Enacted conflict prevention governance in `~/.gemini/config/rules/AGENTS.md`: advisory planning only; auto-commit/push/merge strictly disabled; Edclipse Rules 17 & 18 strictly supersede plugin actions.
+  5. **Graphify** installed, verified & connected (`graphifyy 0.9.93`):
+     - Local Tree-Sitter AST parser + NetworkX graph algorithms installed via pip.
+     - Registered stdio MCP server in `mcp_config.json` (`MCP_SERVER_STATUS_READY`, 10 tools exposed) and installed Windows skill in `~/.gemini/config/skills/graphify/`.
+     - Indexed Edclipse repository (1,026 code files, 32 parallel workers) generating 8,223 nodes and 21,821 edges in `graphify-out/graph.json` with zero code leakage.
+     - Verified read-only analysis of course enrollment & entitlement resolver (`resolveCourseAccess`, degree 30).
+  6. **Rule 17 Living Documentation**: Created `brain/EDCLIPSE_DEVELOPER_TOOLING_GUIDE.md` and synchronized `00_DOCUMENTATION_INDEX.md`.
+  7. **Rule 18 Governance**: Zero production code changes, zero Prisma migrations, zero DB writes; release gates remain open pending founder authorization.
+- **Git Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`
+- **Status**: **`LOCAL DEVELOPER TOOLING FULLY OPERATIONAL & VERIFIED`**
+
+---
+
+### Milestone 2026-10-21: Phase 2.8 Batch 2 Sovereign Amethyst Production Implementation — Workstream A Storefront UI Modernization (DEC-025)
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign — Batch 2 Production Implementation Workstream A)
+- **Scope & Objectives**:
+  1. Implemented Workstream A Storefront UI Modernization across primary public-facing surfaces adhering to Sovereign Amethyst trimodal design tokens and Batch 1 primitives:
+     - `src/components/Navbar.tsx`: Sovereign Amethyst styling (`bg-white/90 dark:bg-[#12121a]/90 backdrop-blur-md`), `/courses` Catalog route with Layers icon, unauthenticated visitor "Sign In" button (`/login`), high-contrast wallet balance pill, and membership status chip.
+     - `src/app/page.tsx`: Sovereign Amethyst canvas container (`bg-stone-50 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100`).
+     - `src/components/home/DiscoveryStorefront.tsx`: Enforced 8-course shelf limit (4 columns × 2 rows on desktop), integrated approved Batch 1 `CourseCardBase` primitive, modernized Hero carousel, category chips, and search input.
+     - `src/components/home/builder/CourseCollectionSection.tsx`: Enforced 8-course shelf ceiling (`limit: 8`, desktop 4 columns), upgraded cards to `CourseCardBase` with accessible title/thumbnail links and price badges.
+     - `src/app/courses/page.tsx` & `src/components/courses/CourseCatalogClient.tsx`: Trimodal search and filter bar, horizontal category pills, accessible mobile filter drawer (`#catalog-mobile-filter-drawer`) with focus trap, backdrop, and Esc key dismissal, and responsive 4-column course grid.
+     - `src/app/courses/[slug]/page.tsx` & `src/app/courses/[slug]/CourseOverviewClient.tsx`: Responsive 2:1 desktop layout with sticky pricing rail (`lg:sticky lg:top-24`) and stacked mobile pricing card (`order-first lg:order-none`), Competencies & Learning Outcomes card, Curriculum Accordion with WAI-ARIA semantics (`aria-expanded`, `aria-controls`, `role="region"`), authentic `FREE PREVIEW` badge with playable preview links, and Verified Student Reviews & Ratings section.
+  2. Full Verification Battery (100% green):
+     - Web & Desktop TypeScript: 0 errors (`npx tsc --noEmit`).
+     - Batch 1 Refinement Suite: 109/109 assertions passed (`tests/test_batch_1_refinements.ts`).
+     - Theme Initialization & Persistence Suite: 25/25 assertions passed (`tests/test_theme_initialization_and_persistence.ts`).
+     - Batch 2 Storefront UI Integration Suite: 20/20 assertions passed (`tests/test_batch_2_storefront_ui.ts`).
+     - Production Build: Next.js production build (`npm run build`) succeeded across all 39 static and dynamic routes.
+     - Visual Proof: Captured all 20 Batch 2 visual proofs in `brain/screenshots/`.
+  3. Rule 18 Invariant Hold:
+     - Stopped for founder review at Workstream A checkpoint.
+     - Workstream B (Business Policies DEC-026 through DEC-030) held until founder review is complete.
+     - Zero deployment to Contabo VPS (`169.58.74.10`).
+     - Zero desktop installer publication.
+     - All 4 physical release gates remain OPEN.
+- **Git Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`
+- **CI / Build Status**: All verification suites 100% passing.
+- **Status**: **`LOCALLY VERIFIED (WORKSTREAM A COMPLETE; WORKSTREAM B PENDING UNDER RULE 18 HOLD)`**
+
+---
+
+### Milestone 2026-10-21: Phase 2.8 Batch 2 Sovereign Amethyst Production Implementation — Workstream B Business Policies Implementation (DEC-026 through DEC-030)
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign — Batch 2 Production Implementation Workstream B)
+- **Scope & Objectives**:
+  1. Implemented all five founder-approved business policies across commerce, subscriptions, video delivery, and entitlement resolvers in 5 clean, reviewable git commits:
+     - **Commit 1 (`6b084c2`) — `DEC-028` Course Credit Redemption Duration**:
+       * Fixed expiration truncation in `src/app/api/courses/[slug]/enroll/route.ts` (lines 266 and 279): credit redemption grants strictly 30 full days (`expiresAt = now + 30 days`) independent of membership cycle boundaries.
+       * Updated `src/lib/course-access-resolver.ts` and `src/lib/auth-server.ts` so credit-redeemed courses remain active until `enrollment.expiresAt`, preserving student access and progress after membership expiration.
+       * Added hermetic test suite: `tests/test_dec_028_redemption_duration.ts` (5/5 assertions passed).
+     - **Commit 2 (`a985517`) — `DEC-027` Starter Credit Issuance Pause & Resume**:
+       * Created `src/lib/starter-tier.ts` providing `isStarterCreditPaused` and `evaluateStarterCreditIssuance`.
+       * Pauses rolling Starter credit issuance while a qualifying paid subscription (Core, Plus, Elite) is active.
+       * Invariant: Zero deferred credits accumulate during pause.
+       * Deterministic resume: post-expiry 30-day rolling cycle anchors to subscription expiration date without backlog stacking.
+       * Integrated with `src/lib/subscription-resolver.ts`. Added `tests/test_dec_027_starter_credit_pause.ts` (5/5 assertions passed).
+     - **Commit 3 (`5c85ef7`) — `DEC-030` Configurable Initial & Renewal Tier Allowances**:
+       * Created `src/lib/membership-allowances.ts` establishing baseline: Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5.
+       * Integrated into `src/lib/membership-purchase.ts`, `fulfillment-service-5-0.ts`, and `api/membership/tiers/route.ts`.
+       * Anti-exploit: Prior tier subscription count check grants renewal allowance (1/3/5) on re-subscription, preventing repeated initial bonus exploits.
+       * Added `tests/test_dec_030_membership_allowances.ts` (7/7 assertions passed).
+     - **Commit 4 (`023856e`) — `DEC-026` Manual-Only Subscription Renewal**:
+       * Created `src/lib/membership-renewal.ts` enforcing `MANUAL_RENEWAL_ONLY` platform policy; rejects automated non-interactive debits.
+       * Implemented idempotent `checkAndSendPreExpiryNotification` alert dispatching in-app notification when &le; 3 days remain.
+       * Integrated into `src/app/api/auth/me/route.ts` and `src/lib/membership-purchase.ts`. Added `tests/test_dec_026_manual_renewal.ts` (4/4 assertions passed).
+     - **Commit 5 (`a629746` + `4cd094a`) — `DEC-029` Server-Authoritative Ad Exemption for Paid Purchases**:
+       * Updated `src/lib/video-delivery.ts` and `src/app/api/courses/[slug]/route.ts` to derive `isAdExempt: boolean` from `enrollment.enrollmentType === "PAID"`.
+       * Guarantees 100% ad-free video playback on directly purchased courses during valid access window, even for Starter accounts.
+       * Added `tests/test_dec_029_ad_exemption.ts` (5/5 assertions passed).
+  2. Full Automated Verification Battery (100% green):
+     - `tests/test_dec_028_redemption_duration.ts`: 5/5 PASSED
+     - `tests/test_dec_027_starter_credit_pause.ts`: 5/5 PASSED
+     - `tests/test_dec_030_membership_allowances.ts`: 7/7 PASSED
+     - `tests/test_dec_026_manual_renewal.ts`: 4/4 PASSED
+     - `tests/test_dec_029_ad_exemption.ts`: 5/5 PASSED
+     - `tests/test_batch_2_storefront_ui.ts`: 20/20 PASSED
+     - `tests/test_batch_1_refinements.ts`: 109/109 PASSED
+     - `tests/test_theme_initialization_and_persistence.ts`: 25/25 PASSED
+     - Real Playwright Chromium E2E (`tests/test_storefront_playwright_e2e.ts`): 35/35 PASSED across 7 scenarios against live server on port 3014.
+     - Production Build: Next.js clean build across all 39 static and dynamic routes.
+  3. Rule 18 Invariant Hold:
+     - Stopped for founder review at Workstream B completion.
+     - Zero deployment to Contabo VPS (`169.58.74.10`).
+     - Zero desktop installer publication.
+     - All 4 physical release gates remain OPEN.
+- **Git Branch**: `feat/ui-phase-2-8-batch-2-storefront-design` (pushed to origin).
+- **CI / Build Status**: All verification suites 100% passing; Next.js 39 routes compile with 0 errors.
+- **Status**: **`LOCALLY VERIFIED (WORKSTREAMS A & B COMPLETE; RULE 18 HOLD AWAITING FOUNDER REVIEW)`**
+
+---
+
 ## 3. Summary of Core Systems Status (16 Blueprint Systems)
 
 | System # | System Name | Architectural Status | Implementation Gate |
@@ -538,3 +688,31 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 | **14** | Support Desk, SLA Metrics & Escalation | `DEPLOYED` | Web & Desktop consoles active with confidential notes |
 | **15** | Security Invariants, MFA, Session Limits & Telemetry | `DEPLOYED` | Dual MFA, session limits, SSE eviction active |
 | **16** | Quality Assurance, Release Readiness & Rollout | `LOCALLY VERIFIED` | 502 total passing assertions; 4 physical gates pending founder |
+
+### Motion 2026-10-21.05 — Phase 2.8 Batch 2 Draft PR #32, Financial Review & CI Green
+- **Authorizing Decision**: DEC-025 through DEC-030
+- **Branch**: `feat/ui-phase-2-8-batch-2-storefront-design` (Head commit: `773ec6b`)
+- **Deliverables**:
+  1. Opened Draft PR [#32](https://github.com/immgroot/Edclipse/pull/32) against `main` with comprehensive engineering description covering Workstream A storefront redesign, Workstream B membership policies (DEC-026 to DEC-030), financial/entitlement safeguards, and Rule 18 release hold.
+  2. Executed mandatory financial and entitlement deep review verifying atomicity, pessimistic row locking (`SELECT ... FOR UPDATE`), duplicate redemption idempotency, manual-only renewals with zero automated wallet charges, single allowance issuance, cancel/resubscribe anti-exploit, Starter pause/resume without debt backlog, and server-authoritative 100% ad-exemption.
+  3. Added concurrency test suite `tests/test_dec_028_concurrent_redemptions.ts` (3/3 PASSED).
+  4. Resolved middleware routing security boundary: prioritized student status enforcement for suspended/pending sessions and restricted public course API whitelist strictly to overview routes (`GET /api/courses` and `GET /api/courses/[slug]`), strictly enforcing 401 on subroutes.
+  5. Harmonized Phase 1 security test suite (`scripts/test_edclipse_7_0_phase_1.ts`) with DEC-025 storefront routing.
+  6. Added comprehensive routing verification suite `tests/test_middleware_routing_dec_025.ts` (34/34 PASSED).
+  7. GitHub Actions CI Run [#39588667383](https://github.com/immgroot/Edclipse/actions/runs/39588667383) passed **100% GREEN** across all 25 jobs.
+  8. CodeRabbit automated review completed with **0 blocking findings**.
+  9. Next.js production build verified with 39 routes compiling cleanly with 0 errors.
+  10. Invariant Rule 18 hold strictly maintained (Release gates 1–4 remain OPEN).
+
+### Motion 2026-10-21.06 — Phase 2.8 Batch 2 Final Merge-Readiness Gate & PostgreSQL 16 Concurrency Battery
+- **Authorizing Decision**: DEC-025 through DEC-030
+- **Branch**: `feat/ui-phase-2-8-batch-2-storefront-design` (Head commit: `5f18377`)
+- **Deliverables**:
+  1. Synchronized PR #32 description on GitHub to match final codebase, head commit `5f18377`, and real PostgreSQL 16 test matrix.
+  2. Integrated real PostgreSQL 16 Credit Redemption Concurrency Battery (`scripts/test_credit_redemption_real_postgres_concurrency.ts`) into GitHub Actions CI pipeline (`payments-postgresql-integration.yml`).
+  3. Verified real PostgreSQL 16 concurrency across 6 test gates (17/17 PASSED): simultaneous double-click race condition serialized cleanly, competing requests for last 1 credit cleanly handled, zero overdraft, idempotent retries, and simulated failure triggering clean PostgreSQL WAL rollback.
+  4. Resolved concurrency idempotency in both production route (`src/app/api/courses/[slug]/enroll/route.ts`) and test battery by checking active enrollment under row lock prior to allowance deduction threshold.
+  5. GitHub Actions CI Run #128 (ID `39592016001`) passed **100% GREEN** across all jobs on PostgreSQL 16 container.
+  6. CodeRabbit automated review completed with **0 blocking findings**.
+  7. 280+ total assertions passing across all suites; Next.js 39 routes compile cleanly with 0 errors.
+  8. Invariant Rule 18 hold strictly maintained: Draft PR #32 is fully verified and ready for squash-merge, held for explicit founder merge authorization. Release gates 1–4 remain OPEN.

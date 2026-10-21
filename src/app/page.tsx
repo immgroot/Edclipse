@@ -22,66 +22,68 @@ export default async function DiscoveryHomePage() {
     }
   }
 
-  // 2. Private Learning Platform Rule: Unauthenticated visitors must log in
-  if (!session) {
-    redirect("/login");
-  }
+  // 2. Hydrate server-authoritative subscription & profile context for authenticated students
+  let authoritativeUser: (SessionUser & HydratedUserAudienceContext) | null = null;
 
-  // 3. Hydrate server-authoritative subscription & profile context for authenticated students
-  // Resolves actual database state before render to eliminate wrong-content flash
-  const [subState, dbUser, enrollments] = await Promise.all([
-    resolveUserSubscription(session.userId),
-    prisma.user.findUnique({
-      where: { id: session.userId },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        status: true,
-        pricingRegion: true,
-        trialStatus: true,
-        trialUsed: true,
-        trialExpiresAt: true,
-      },
-    }),
-    prisma.enrollment.findMany({
-      where: {
+  if (session) {
+    try {
+      const [subState, dbUser, enrollments] = await Promise.all([
+        resolveUserSubscription(session.userId),
+        prisma.user.findUnique({
+          where: { id: session.userId },
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            status: true,
+            pricingRegion: true,
+            trialStatus: true,
+            trialUsed: true,
+            trialExpiresAt: true,
+          },
+        }),
+        prisma.enrollment.findMany({
+          where: {
+            userId: session.userId,
+            status: "ACTIVE",
+          },
+          select: { courseId: true },
+        }),
+      ]);
+
+      const enrolledCourseIds = enrollments.map((e) => e.courseId);
+
+      authoritativeUser = {
+        ...session,
+        id: session.userId,
         userId: session.userId,
-        status: "ACTIVE",
-      },
-      select: { courseId: true },
-    }),
-  ]);
-
-  const enrolledCourseIds = enrollments.map((e) => e.courseId);
-
-  const authoritativeUser: SessionUser & HydratedUserAudienceContext = {
-    ...session,
-    id: session.userId,
-    userId: session.userId,
-    email: dbUser?.email || session.email,
-    name: dbUser?.name || session.name,
-    role: session.role,
-    status: (dbUser?.status as any) || session.status,
-    isPlatformStaff: isPlatformStaffRole(session.role),
-    hasActiveMembership: subState.hasActiveMembership,
-    membershipTierId: subState.tierId,
-    tierId: subState.tierId,
-    tierSlug: subState.tierSlug,
-    tierName: subState.tierName,
-    allowanceRemaining: subState.allowance.remaining,
-    pricingRegion: dbUser?.pricingRegion || null,
-    trialStatus: dbUser?.trialStatus || "INACTIVE",
-    trialUsed: dbUser?.trialUsed || false,
-    accessibleCourseIds: enrolledCourseIds,
-    enrolledCourseIds: enrolledCourseIds,
-  };
+        email: dbUser?.email || session.email,
+        name: dbUser?.name || session.name,
+        role: session.role,
+        status: (dbUser?.status as any) || session.status,
+        isPlatformStaff: isPlatformStaffRole(session.role),
+        hasActiveMembership: subState.hasActiveMembership,
+        membershipTierId: subState.tierId,
+        tierId: subState.tierId,
+        tierSlug: subState.tierSlug,
+        tierName: subState.tierName,
+        allowanceRemaining: subState.allowance.remaining,
+        pricingRegion: dbUser?.pricingRegion || null,
+        trialStatus: dbUser?.trialStatus || "INACTIVE",
+        trialUsed: dbUser?.trialUsed || false,
+        accessibleCourseIds: enrolledCourseIds,
+        enrolledCourseIds: enrolledCourseIds,
+      };
+    } catch {
+      authoritativeUser = null;
+    }
+  }
 
   const homepageConfig = await getAuthoritativeHomepageConfig();
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#09090b]">
+    <div className="min-h-screen flex flex-col bg-stone-50 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 transition-colors">
       <Navbar user={authoritativeUser} />
       <main className="flex-1 max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-8">
         <DiscoveryStorefront user={authoritativeUser} config={homepageConfig} />

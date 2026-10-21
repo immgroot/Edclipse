@@ -2,6 +2,112 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.17.0-dev] — 2026-10-21 (Delivery Branch: `feat/ui-phase-2-8-batch-2-storefront-design`)
+### Phase 2.8 Batch 2: Sovereign Amethyst Storefront Modernization (DEC-025 Workstream A) & Business Policies (DEC-026 through DEC-030)
+
+#### Implemented & Locally Verified (Workstream B — Business Policies DEC-026 through DEC-030)
+- **Course Credit Redemption Duration (`DEC-028` — Commit `6b084c2`)**:
+  - Eliminated membership cycle truncation bug in `src/app/api/courses/[slug]/enroll/route.ts`.
+  - Redeemed credits grant strictly 30 full days of course access (`Enrollment.expiresAt = now + 30 days`) independent of membership expiration.
+  - Course access remains fully active in `course-access-resolver.ts` and `auth-server.ts` after membership month ends, preserving all notes, bookmarks, and learning progress.
+- **Starter Credit Issuance Pause & Resume (`DEC-027` — Commit `a985517`)**:
+  - Created `src/lib/starter-tier.ts` to govern Starter tier credit lifecycle.
+  - Pauses rolling Starter credit issuance while a qualifying paid subscription (Core, Plus, Elite) is active.
+  - Invariant: Zero deferred credits accumulate during pause (no debt stacking).
+  - Deterministic resume: post-expiry 30-day rolling cycle anchors to subscription expiration date without backlog stacking.
+- **Admin-Configurable Tier Initial & Renewal Allowances (`DEC-030` — Commit `5c85ef7`)**:
+  - Created `src/lib/membership-allowances.ts` establishing baseline catalog quotas: Starter (1/1), Core (2/1), Plus (5/3), Elite (8/5).
+  - Wired into `membership-purchase.ts`, `fulfillment-service-5-0.ts`, and `api/membership/tiers/route.ts`.
+  - Anti-exploit: Checks prior tier subscription records to grant renewal allowance (1/3/5) on re-subscription, preventing repeated initial bonus exploits.
+- **Manual-Only Subscription Renewal Policy (`DEC-026` — Commit `023856e`)**:
+  - Created `src/lib/membership-renewal.ts` establishing immutable `MANUAL_RENEWAL_ONLY` platform policy; rejects automated non-interactive debits.
+  - Implemented idempotent `checkAndSendPreExpiryNotification` alert dispatching in-app notification when &le; 3 days remain.
+  - Ensured student monetary wallet balance is never silently debited on subscription expiration.
+- **Server-Authoritative Ad Exemption for Paid Purchases (`DEC-029` — Commit `a629746` + `4cd094a`)**:
+  - Exposed `isAdExempt: boolean` in `video-delivery.ts` playback metadata and `courses/[slug]/route.ts` entitlement payload.
+  - Directly purchased courses (cash, card, wire, or wallet) are 100% ad-free during valid access periods, even on Starter accounts.
+- **Automated Verification Battery (100% green)**:
+  - 180 unit and integration assertions passing across 8 hermetic suites:
+    * `tests/test_dec_028_redemption_duration.ts`: 5/5 PASSED
+    * `tests/test_dec_027_starter_credit_pause.ts`: 5/5 PASSED
+    * `tests/test_dec_030_membership_allowances.ts`: 7/7 PASSED
+    * `tests/test_dec_026_manual_renewal.ts`: 4/4 PASSED
+    * `tests/test_dec_029_ad_exemption.ts`: 5/5 PASSED
+    * `tests/test_batch_2_storefront_ui.ts`: 20/20 PASSED
+    * `tests/test_batch_1_refinements.ts`: 109/109 PASSED
+    * `tests/test_theme_initialization_and_persistence.ts`: 25/25 PASSED
+  - Real Playwright Chromium E2E (`tests/test_storefront_playwright_e2e.ts`): 35/35 PASSED across 7 scenarios against running Next.js instance on port 3014.
+  - Next.js production build: 39/39 routes compiled successfully with 0 errors.
+
+- **Phase 2.8 Batch 2 Draft PR #32 Final Merge-Readiness Gate Verified**:
+  - Draft PR [#32](https://github.com/immgroot/Edclipse/pull/32) updated from `feat/ui-phase-2-8-batch-2-storefront-design` against `main` at head commit `5f18377`.
+  - GitHub Actions CI passed **100% GREEN** across all jobs including the real PostgreSQL 16 Credit Redemption Concurrency Battery (`scripts/test_credit_redemption_real_postgres_concurrency.ts`).
+  - Pessimistic row locking (`SELECT FOR UPDATE`), idempotent duplicate resolution, and WAL rollback verified against real PostgreSQL 16 container.
+  - Prioritized student status enforcement in `src/middleware.ts` ensuring non-active accounts (PENDING/SUSPENDED) are strictly restricted to `/account-status` and 403 on API routes.
+  - Restricted course public API whitelist strictly to overview routes (`GET /api/courses` and `GET /api/courses/[slug]`), enforcing 401 on subroutes (`/enroll`, `/purchase`, `/trial`, `/reviews`, `/manage`, `/admin-edit`).
+  - Added concurrency and pessimistic row locking verification suite (`tests/test_dec_028_concurrent_redemptions.ts`): 3/3 PASSED.
+  - Added routing and security policy verification suite (`tests/test_middleware_routing_dec_025.ts`): 50/50 PASSED.
+  - Harmonized Edclipse 7.0 Phase 1 test suite (`scripts/test_edclipse_7_0_phase_1.ts`) with DEC-025 storefront routing.
+  - CodeRabbit automated PR review completed across all 51 changed files with **0 blocking findings**.
+  - All 4 physical release gates remain OPEN under Invariant Rule 18.
+
+#### Implemented & Locally Verified (Workstream A — Storefront UI Modernization)
+- **Global Navigation (`src/components/Navbar.tsx`)**:
+  - Upgraded navigation bar to trimodal Sovereign Amethyst styling (`bg-white/90 dark:bg-[#12121a]/90 backdrop-blur-md border-b border-stone-200 dark:border-[#272732]`).
+  - Added direct link to `/courses` Catalog in main navigation with `Layers` icon.
+  - Added unauthenticated visitor "Sign In" button linking to `/login`.
+  - Modernized wallet balance pill, membership status chip, and mobile menu dropdown with high-contrast trimodal tokens.
+- **Storefront Homepage (`src/app/page.tsx`, `DiscoveryStorefront.tsx`, `CourseCollectionSection.tsx`)**:
+  - Upgraded canvas container to trimodal `bg-stone-50 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100`.
+  - Strictly enforced 8-course shelf limit (4 columns × 2 rows on desktop: `grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`, `limit: 8`, `Math.min(limit, 8)`).
+  - Upgraded course cards to approved Batch 1 `CourseCardBase` primitive (16:9 thumbnail, canonical Horizon E fallback vector mark, `PriceBadge`, and `MembershipChips`).
+  - Modernized Hero slide carousel, category chips, topic filter pills, and search input with Sovereign Amethyst tokens.
+- **Course Catalog (`src/app/courses/page.tsx`, `CourseCatalogClient.tsx`)**:
+  - Upgraded canvas container to trimodal `bg-stone-50 dark:bg-[#09090d]`.
+  - Added horizontal scrolling category pills and accessible search & filter controls.
+  - Implemented accessible mobile filter drawer (`#catalog-mobile-filter-drawer`) with backdrop, focus trap, `Esc` key dismissal, and body scroll lock.
+  - Rendered course catalog grid in 4 desktop columns using `CourseCardBase`.
+  - Enhanced empty results state and trimodal pagination controls.
+- **Course Overview Details (`src/app/courses/[slug]/page.tsx`, `CourseOverviewClient.tsx`)**:
+  - Structured responsive 2:1 desktop layout with sticky pricing rail (`lg:sticky lg:top-24`) and stacked mobile pricing card (`order-first lg:order-none`).
+  - Added Competencies & Learning Outcomes section.
+  - Upgraded Curriculum Accordion with WAI-ARIA semantics (`aria-expanded`, `aria-controls`, `role="region"`).
+  - Added genuine `FREE PREVIEW` badge with playable preview links for preview lectures, and `Locked` indicator for non-preview lectures.
+  - Upgraded Verified Student Reviews & Ratings section, star breakdown bars, and review form with trimodal tokens.
+- **Automated Verification & Build**:
+  - Web & Desktop TypeScript: 0 errors (`npx tsc --noEmit`).
+  - Batch 1 Refinements: 109/109 assertions passed (`tests/test_batch_1_refinements.ts`).
+  - Theme Initialization & Persistence: 25/25 assertions passed (`tests/test_theme_initialization_and_persistence.ts`).
+  - Batch 2 Storefront UI Integration: 20/20 assertions passed (`tests/test_batch_2_storefront_ui.ts`).
+  - Production Build: Next.js clean build across all 39 static and dynamic routes.
+  - Visual Proof: Captured all 20 Batch 2 visual proofs in `brain/screenshots/`.
+- **Governance Invariant Hold**:
+  - Stopped for founder review at Workstream A checkpoint before starting Workstream B (DEC-026 through DEC-030).
+  - Zero VPS deployment, zero installer publication, release gates remain OPEN under Rule 18.
+
+#### Added & Enhanced (Storefront Design Exploration & Business Architecture)
+- **Sovereign Amethyst Storefront Prototype Studio (`prototypes/phase-2-8-batch-2/index.html`)**:
+  - Implemented standalone interactive prototype studio for Homepage, Course Catalog, Course Detail, and Checkout modal.
+  - Strict 8-course shelf limit (4×2 desktop grid, 2-col tablet, 1-col mobile) eliminating vertical scroll walls.
+  - Top horizontal category and access filter pills, responsive card grid, and interactive pagination.
+  - Accessible mobile catalog filter drawer (`#catalog-mobile-filter-drawer`) with keyboard `Esc` and backdrop click dismissal.
+  - Interactive simulation toggles: Amethyst skeleton shimmer loading state and empty search results state.
+  - Dedicated 3-ledger header: Course-Access Credits (Fixed 1-Credit Invariant), Monetary Wallet Balance, and Membership Status.
+  - Regional pricing preview switcher (USD $, PKR Rs, INR ₹) illustrating geographic currency binding.
+  - Captured 20 high-resolution visual proofs across desktop, tablet, mobile (375px/320px), drawer, PKR pricing, and skeleton states.
+- **Founder Business Policy Confirmations (`DEC-026` through `DEC-030`)**:
+  - `DEC-026` (`OPEN-DEC-01`): Manual subscription renewal only for initial release. No recurring auto-charges every 30 days. Pre-expiry notifications via existing notification channels. Zero silent wallet debits.
+  - `DEC-027` (`OPEN-DEC-02`): Pause Starter credit issuance while active paid membership exists. Do not accumulate deferred credits. Resume deterministically post-expiry without disrupting existing course access or learning history.
+  - `DEC-028` (`OPEN-DEC-03`): Course credit redemption grants strictly **30 full days** from timestamp of redemption (`Enrollment.expiresAt = now + 30d`), independent of membership cycle boundaries. Learning progress, notes, and bookmarks remain preserved post-expiry.
+  - `DEC-029` (`OPEN-DEC-04`): Individually purchased courses are **100% ad-free** during valid access period, even on Starter accounts.
+  - `DEC-030` (`OPEN-DEC-05`): Initial membership catalog configuration confirmed: Starter (Free, 1/1), Core ($2.49 / Rs 400, 2 initial / 1 renewal), Plus ($3.99 / Rs 699, 5 initial / 3 renewal), Elite ($7.49 / Rs 1,499, 8 initial / 5 renewal). Allowances are admin-configurable; no buyer currency toggles.
+- **Codebase Forensic Audit & Implementation Roadmapping**:
+  - Audited existing billing, enrollment, entitlement, and playback engines.
+  - Discovered critical enrollment expiration discrepancy in `src/app/api/courses/[slug]/enroll/route.ts` (currently setting `expiresAt: activeSub.expiresAt` vs `DEC-028` 30-day requirement).
+  - Traced additional allowances (1/3/5) to subsequent 30-day manual renewal allowances.
+  - Updated Rule 17 documentation across 10 core specification files.
+  - Maintained Invariant Rule 18 release hold: zero production routes modified; no merge to `main`; no VPS deployment; no desktop installer publication.
+
 ## [1.16.0-dev] — 2026-10-20 (Delivery Branch: `feat/ui-phase-2-8-batch-1-sovereign-amethyst`, PR #31)
 ### Phase 2.8 Batch 1: Sovereign Amethyst Shared UI Foundation & Foundational Primitives (DEC-024 / DEC-024.1)
 

@@ -5,13 +5,17 @@ This document details the membership system, platform access windows, expiration
 ---
 
 > [!IMPORTANT]
-> **AUTHORITATIVE RECONCILIATION NOTICE (October 20, 2026)**:
-> Per founder decisions `DEC-001` and `DEC-004` in [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md) and [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md):
+> **AUTHORITATIVE RECONCILIATION NOTICE (October 20, 2026; Reconciled October 21, 2026)**:
+> Per founder decisions `DEC-001`, `DEC-004`, `DEC-007`, and `DEC-026` through `DEC-030` in [`brain/EDCLIPSE_DECISION_REGISTER.md`](EDCLIPSE_DECISION_REGISTER.md) and [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md):
 > 1. All platform membership periods are standardized to **30 DAYS** (Starter, Core, Plus, Elite). Historical 45-day duration periods described below are **SUPERSEDED**.
 > 2. The legacy "One-Time 24-Hour Trial" and 0-allowance model is **SUPERSEDED** by the permanent **Starter Free Tier** (1 credit upon email verification, 1 credit per rolling 30-day account cycle, strictly non-stacking with max balance 1, manual redemption, and YouTube-style pre-roll and 50% mid-roll video ads).
 > 3. Unused Starter credits expire at 30-day cycle boundaries. Learning progress, notes, and history remain 100% preserved. Ads NEVER award credits.
-> 4. Paid tiers (Core, Plus, Elite) have distinct first-purchase and renewal allowances, **admin-editable** (suggested 2/1, 5/3, 8/5 are catalog starting proposals).
-> 5. The historical specifications below are preserved for architectural and database migration auditability. New engineering must conform to the 30-day rules in [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md).
+> 4. Paid tiers (Core, Plus, Elite) have distinct first-purchase and renewal allowances, **admin-editable** (Starter: 1/1, Core: 2/1, Plus: 5/3, Elite: 8/5 confirmed baseline catalog defaults per `DEC-030`).
+> 5. **Manual Renewal Only (`DEC-026` / `OPEN-DEC-01`)**: Subscriptions do NOT auto-renew or charge cards/wallets every 30 days. Pre-expiry notifications alert learners.
+> 6. **Starter Pause During Paid Subscriptions (`DEC-027` / `OPEN-DEC-02`)**: Starter credit issuance pauses during active paid subscriptions; no deferred accumulation; resumes deterministically post-expiry.
+> 7. **30-Day Course Access Duration on Redemption (`DEC-028` / `OPEN-DEC-03`)**: Each redeemed credit grants strictly **30 full days** from redemption timestamp (`now + 30 days`), independent of membership cycle boundary.
+> 8. **Cash Purchases 100% Ad-Free (`DEC-029` / `OPEN-DEC-04`)**: Directly purchased courses are 100% ad-free during valid access period, even on Starter accounts.
+> 9. The historical specifications below are preserved for architectural and database migration auditability. New engineering must conform to [`brain/EDCLIPSE_MASTER_PRODUCT_PLAN.md`](EDCLIPSE_MASTER_PRODUCT_PLAN.md).
 
 ---
 
@@ -168,9 +172,14 @@ To prevent double-billing and overlapping quotas, a student may hold **at most O
 - Attempting to subscribe while holding an active subscription period immediately returns `{ error: "ACTIVE_SUBSCRIPTION_EXISTS" }`.
 - Renewals and plan switches occur seamlessly when the active subscription expires.
 
-### 8.2 Subscription-Tied Course Expiration
-- Courses enrolled via subscription allowances have `consumesFreeSlot = true` and `subscriptionPeriodId = period.id`.
-- The enrollment's `expiresAt` is set directly to `subscriptionPeriod.expiresAt`.
+### 8.2 Subscription-Tied Course Expiration (SUPERSEDED BY DEC-028)
+> [!WARNING]
+> **SUPERSEDED BY DEC-028 / OPEN-DEC-03 (October 21, 2026)**:
+> The historical rule below setting `expiresAt = subscriptionPeriod.expiresAt` is **SUPERSEDED**. Per `DEC-028`, each course unlocked via credit redemption grants strictly **30 full days** from the exact timestamp of redemption (`Enrollment.expiresAt = now + 30 days`), completely independent of when the active subscription period ends.
+> *Implementation Discrepancy Note*: In the existing codebase, `src/app/api/courses/[slug]/enroll/route.ts` lines 266 and 279 currently set `expiresAt: activeSub.expiresAt`. In the upcoming business logic implementation phase, this must be updated to `expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)` along with regression test updates.
+
+- *(Historical Rule - Preserved for Audit)*: Courses enrolled via subscription allowances have `consumesFreeSlot = true` and `subscriptionPeriodId = period.id`.
+- *(Historical Rule - Preserved for Audit)*: The enrollment's `expiresAt` was originally set directly to `subscriptionPeriod.expiresAt`.
 - Unused course allowance slots expire with the subscription period and do not roll over.
 
 ### 8.3 Paid Course Independence
