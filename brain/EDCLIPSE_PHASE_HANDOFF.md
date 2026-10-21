@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `e46cfdd` (`main`)  
-**Active Working Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`  
-**Current Milestone**: Phase 2.8 Batch 2 — Sovereign Amethyst Public Website, Course Catalog Redesign & Business Policies Implementation (DEC-025 through DEC-030)  
-**Status**: **`BATCH 2 DRAFT PR #32 FINAL MERGE-READINESS GATE VERIFIED (DEC-025 TO DEC-030); REAL POSTGRESQL 16 CONCURRENCY BATTERY INTEGRATED; HEAD: 5f18377; RULE 18 HOLD ACTIVE`**  
+**Current Baseline Commit**: `798d79c` (`main`)  
+**Active Working Branch**: `main` (Preparing `feat/ui-phase-2-8-batch-3-learner-space`)  
+**Current Milestone**: Phase 2.8 Batch 3 — Sovereign Amethyst Student Learning Space & Authentication/Onboarding UI  
+**Status**: **`BATCHES 1 & 2 SQUASH-MERGED INTO MAIN; ARCHIVAL CHECKPOINT VERIFIED; BATCH 3 READY FOR FOUNDER APPROVAL; RULE 18 ACTIVE`**  
 **Last Synchronized**: 2026-10-21  
 
 ---
@@ -77,13 +77,13 @@
      * Next.js production build: 39/39 routes compiled successfully with 0 errors.
      * 20 visual proofs captured across all viewports in `brain/screenshots/`.
 4. **Rule 18 Boundaries & Stop Condition**:
-   - Baseline on `main` is commit `e46cfddc4b3e8e67f1c940415e7670ea77ef33b9` (PR #31 merged).
+   - Baseline on `main` is commit `798d79c16f9a6739310fb5a4ff77acb255df58e0` (PR #32 squash-merged).
    - Active working branch: `feat/ui-phase-2-8-batch-2-storefront-design`.
    - No merge to `main`.
    - No deployment to Contabo VPS (`169.58.74.10`).
    - No publication of desktop installers.
    - All 4 physical release gates remain OPEN.
-   - Final merge held pending explicit founder merge authorization (PR #32 ready for squash-merge).
+   - Batch 2 formally closed and archived (tag `v1.17.0-batch2-sovereign-amethyst-verified` at `d192c5f`). Batch 3 planned awaiting founder implementation authorization.
 
 ---
 

@@ -716,3 +716,19 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   6. CodeRabbit automated review completed with **0 blocking findings**.
   7. 280+ total assertions passing across all suites; Next.js 39 routes compile cleanly with 0 errors.
   8. Invariant Rule 18 hold strictly maintained: Draft PR #32 is fully verified and ready for squash-merge, held for explicit founder merge authorization. Release gates 1–4 remain OPEN.
+
+### Motion 2026-10-21.07 — Phase 2.8 Batch 2 Baseline Preservation & PR #32 Squash-Merge
+- **Authorizing Decision**: DEC-025 through DEC-030
+- **Baseline Archival Tag**: `v1.17.0-batch2-sovereign-amethyst-verified` (`d192c5fee5a33b0bb777a0fabf59adce226b8e2d`)
+- **Archival Branch**: `archive/antigravity-sovereign-amethyst-batch-2-storefront` (`d192c5fee5a33b0bb777a0fabf59adce226b8e2d`)
+- **Squash-Merge Target**: `main` (Resulting Commit SHA: `798d79c16f9a6739310fb5a4ff77acb255df58e0`)
+- **PR Number**: [PR #32](https://github.com/immgroot/Edclipse/pull/32)
+- **Deliverables**:
+  1. Archived exact pre-merge verified commit `d192c5f` to immutable annotated tag `v1.17.0-batch2-sovereign-amethyst-verified` and pushed to origin.
+  2. Created and pushed dedicated archival branch `archive/antigravity-sovereign-amethyst-batch-2-storefront` preserving the un-squashed 21-commit history of Batch 2.
+  3. Verified both remote references on GitHub via `git ls-remote origin`.
+  4. Marked PR #32 Ready for Review via GraphQL mutation and executed squash-merge into `main`.
+  5. Post-merge GitHub Actions CI Run #130 (ID `39633137566`) on commit `798d79c` passed **100% GREEN** across all jobs on PostgreSQL 16 container.
+  6. Phase 2.8 Batch 2 formally closed.
+  7. Prepared implementation plan for Phase 2.8 Batch 3 (Student Learning Space & Authentication/Onboarding UI).
+  8. Preserved Invariant Rule 18: Zero Contabo VPS deployment, zero production migrations, zero desktop installer releases. All 4 physical release gates remain OPEN.

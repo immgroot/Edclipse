@@ -2,7 +2,7 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
-## [1.17.0-dev] — 2026-10-21 (Delivery Branch: `feat/ui-phase-2-8-batch-2-storefront-design`)
+## [1.17.0] — 2026-10-21 (Squash-Merged into `main` — Commit `798d79c`)
 ### Phase 2.8 Batch 2: Sovereign Amethyst Storefront Modernization (DEC-025 Workstream A) & Business Policies (DEC-026 through DEC-030)
 
 #### Implemented & Locally Verified (Workstream B — Business Policies DEC-026 through DEC-030)
@@ -39,7 +39,10 @@ All notable architectural, security, financial, and performance changes to the *
   - Real Playwright Chromium E2E (`tests/test_storefront_playwright_e2e.ts`): 35/35 PASSED across 7 scenarios against running Next.js instance on port 3014.
   - Next.js production build: 39/39 routes compiled successfully with 0 errors.
 
-- **Phase 2.8 Batch 2 Draft PR #32 Final Merge-Readiness Gate Verified**:
+- **Phase 2.8 Batch 2 Squash-Merged to `main` (Commit `798d79c`)**:
+  - Exact pre-merge verified baseline preserved at immutable annotated tag `v1.17.0-batch2-sovereign-amethyst-verified` and dedicated branch `archive/antigravity-sovereign-amethyst-batch-2-storefront` at commit `d192c5f`.
+  - Remote references verified on GitHub via `git ls-remote origin`.
+  - PR #32 squash-merged into `main` at commit `798d79c`. Post-merge CI Run #130 passed 100% GREEN.
   - Draft PR [#32](https://github.com/immgroot/Edclipse/pull/32) updated from `feat/ui-phase-2-8-batch-2-storefront-design` against `main` at head commit `5f18377`.
   - GitHub Actions CI passed **100% GREEN** across all jobs including the real PostgreSQL 16 Credit Redemption Concurrency Battery (`scripts/test_credit_redemption_real_postgres_concurrency.ts`).
   - Pessimistic row locking (`SELECT FOR UPDATE`), idempotent duplicate resolution, and WAL rollback verified against real PostgreSQL 16 container.
