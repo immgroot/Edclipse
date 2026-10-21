@@ -98,14 +98,21 @@ export async function middleware(req: NextRequest) {
 
   // 4. PRIORITY 3: Public API Endpoints
   // Explicit whitelist for unauthenticated platform access (auth, health, desktop auth, webhooks, owner claim, course discovery)
+  // Note: Only GET /api/courses (catalog) and GET /api/courses/[slug] (course overview) are public.
+  // Sensitive course sub-routes (/trial, /enroll, /manage, /admin-edit, /reviews, /purchase) strictly require authentication.
+  const coursePathParts = pathname.split("/").filter(Boolean);
+  const isCourseOverviewApi =
+    req.method === "GET" &&
+    (pathname === "/api/courses" ||
+      (coursePathParts.length === 3 && coursePathParts[0] === "api" && coursePathParts[1] === "courses"));
+
   const isPublicApi =
     pathname === "/api/health" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/desktop/") ||
     pathname === "/api/contact" ||
     pathname.startsWith("/api/admin/owner-claim") ||
-    pathname === "/api/courses" ||
-    (pathname.startsWith("/api/courses/") && !pathname.endsWith("/enroll") && !pathname.includes("/enroll/"));
+    isCourseOverviewApi;
 
   if (isPublicApi) {
     return NextResponse.next();

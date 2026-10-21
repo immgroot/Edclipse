@@ -66,16 +66,25 @@ async function testMiddlewareRouting() {
 
   // 4. Unauthenticated guest access to protected APIs
   const protectedApis = [
-    "/api/courses/foundations-of-software-security/enroll",
-    "/api/wallet",
-    "/api/faq",
-    "/api/settings",
-    "/api/membership-comparison",
-    "/api/membership/tiers",
+    { path: "/api/courses/foundations-of-software-security/enroll", method: "POST" },
+    { path: "/api/courses/foundations-of-software-security/enroll", method: "GET" },
+    { path: "/api/courses/foundations-of-software-security/purchase", method: "POST" },
+    { path: "/api/courses/foundations-of-software-security/purchase", method: "GET" },
+    { path: "/api/courses/foundations-of-software-security/trial", method: "POST" },
+    { path: "/api/courses/foundations-of-software-security/trial", method: "GET" },
+    { path: "/api/courses/foundations-of-software-security/reviews", method: "POST" },
+    { path: "/api/courses/foundations-of-software-security/reviews", method: "GET" },
+    { path: "/api/courses/foundations-of-software-security/manage", method: "GET" },
+    { path: "/api/courses/foundations-of-software-security/admin-edit", method: "GET" },
+    { path: "/api/wallet", method: "GET" },
+    { path: "/api/faq", method: "GET" },
+    { path: "/api/settings", method: "GET" },
+    { path: "/api/membership-comparison", method: "GET" },
+    { path: "/api/membership/tiers", method: "GET" },
   ];
-  for (const api of protectedApis) {
-    const res = await simulateMiddleware(api, "GET");
-    test(`Guest blocked with 401 on protected API ${api}`, res.status === 401);
+  for (const { path: api, method } of protectedApis) {
+    const res = await simulateMiddleware(api, method);
+    test(`Guest blocked with 401 on protected API ${method} ${api}`, res.status === 401, `status=${res.status}`);
   }
 
   // 5. Suspended student session
