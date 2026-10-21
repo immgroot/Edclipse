@@ -230,8 +230,11 @@ async function runRealPostgreSqlCreditConcurrencySuite() {
         status: "ACTIVE",
         startedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
         expiresAt: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000),
-        totalAllowanceSnapshot: 1,
+        offerNameSnapshot: testTier.name,
         tierNameSnapshot: testTier.name,
+        durationDaysSnapshot: 30,
+        baseAllowanceSnapshot: 1,
+        totalAllowanceSnapshot: 1,
       },
     });
 
@@ -241,7 +244,7 @@ async function runRealPostgreSqlCreditConcurrencySuite() {
         slug: `qa-security-101-${suffix}`,
         description: "Test Course 1",
         priceMinor: 4999,
-        published: true,
+        status: "PUBLISHED",
       },
     });
 
@@ -251,7 +254,7 @@ async function runRealPostgreSqlCreditConcurrencySuite() {
         slug: `qa-systems-201-${suffix}`,
         description: "Test Course 2",
         priceMinor: 5999,
-        published: true,
+        status: "PUBLISHED",
       },
     });
 
@@ -323,7 +326,7 @@ async function runRealPostgreSqlCreditConcurrencySuite() {
         title: `QA Rust 301 ${suffix}`,
         slug: `qa-rust-301-${suffix}`,
         priceMinor: 6999,
-        published: true,
+        status: "PUBLISHED",
       },
     });
 
@@ -369,7 +372,7 @@ async function runRealPostgreSqlCreditConcurrencySuite() {
         title: `QA Rollback 401 ${suffix}`,
         slug: `qa-rollback-401-${suffix}`,
         priceMinor: 3999,
-        published: true,
+        status: "PUBLISHED",
       },
     });
 
