@@ -94,12 +94,6 @@ async function executeRedemptionTransaction(params: {
       : activeSub.totalAllowanceSnapshot || activeSub.tier?.courseAllowance || 3;
     const remaining = isUnlimited ? 999 : Math.max(0, totalAllowance - usedCount);
 
-    if (!isUnlimited && remaining < neededCost) {
-      throw new Error(
-        `Insufficient membership course credits. Needed: ${neededCost}, Remaining: ${remaining}`
-      );
-    }
-
     // 4. Re-verify if already actively enrolled under lock
     const existing = await tx.enrollment.findUnique({
       where: {
@@ -118,6 +112,12 @@ async function executeRedemptionTransaction(params: {
         activeSub,
         alreadyEnrolled: true,
       };
+    }
+
+    if (!isUnlimited && remaining < neededCost) {
+      throw new Error(
+        `Insufficient membership course credits. Needed: ${neededCost}, Remaining: ${remaining}`
+      );
     }
 
     // 5. DEC-028: Strictly 30 full days from timestamp of redemption

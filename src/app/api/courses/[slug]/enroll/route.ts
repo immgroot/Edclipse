@@ -222,14 +222,6 @@ export async function POST(
           : activeSub.totalAllowanceSnapshot || activeSub.tier?.courseAllowance || 3;
         const remaining = isUnlimited ? 999 : Math.max(0, totalAllowance - usedCount);
 
-        if (!isUnlimited && remaining < neededCost) {
-          throw new Error(
-            `Insufficient membership course credits. This course costs ${neededCost} credit${
-              neededCost > 1 ? "s" : ""
-            }, but you only have ${remaining} remaining.`
-          );
-        }
-
         // Re-verify if already actively enrolled under lock to prevent double redemption on concurrent requests
         const existing = await tx.enrollment.findUnique({
           where: {
@@ -248,6 +240,14 @@ export async function POST(
             activeSub,
             alreadyEnrolled: true,
           };
+        }
+
+        if (!isUnlimited && remaining < neededCost) {
+          throw new Error(
+            `Insufficient membership course credits. This course costs ${neededCost} credit${
+              neededCost > 1 ? "s" : ""
+            }, but you only have ${remaining} remaining.`
+          );
         }
 
         // DEC-028: Each redeemed credit grants strictly 30 full days of course access
