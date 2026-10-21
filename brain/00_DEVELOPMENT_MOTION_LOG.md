@@ -688,3 +688,18 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 | **14** | Support Desk, SLA Metrics & Escalation | `DEPLOYED` | Web & Desktop consoles active with confidential notes |
 | **15** | Security Invariants, MFA, Session Limits & Telemetry | `DEPLOYED` | Dual MFA, session limits, SSE eviction active |
 | **16** | Quality Assurance, Release Readiness & Rollout | `LOCALLY VERIFIED` | 502 total passing assertions; 4 physical gates pending founder |
+
+### Motion 2026-10-21.05 — Phase 2.8 Batch 2 Draft PR #32, Financial Review & CI Green
+- **Authorizing Decision**: DEC-025 through DEC-030
+- **Branch**: `feat/ui-phase-2-8-batch-2-storefront-design` (Head commit: `773ec6b`)
+- **Deliverables**:
+  1. Opened Draft PR [#32](https://github.com/immgroot/Edclipse/pull/32) against `main` with comprehensive engineering description covering Workstream A storefront redesign, Workstream B membership policies (DEC-026 to DEC-030), financial/entitlement safeguards, and Rule 18 release hold.
+  2. Executed mandatory financial and entitlement deep review verifying atomicity, pessimistic row locking (`SELECT ... FOR UPDATE`), duplicate redemption idempotency, manual-only renewals with zero automated wallet charges, single allowance issuance, cancel/resubscribe anti-exploit, Starter pause/resume without debt backlog, and server-authoritative 100% ad-exemption.
+  3. Added concurrency test suite `tests/test_dec_028_concurrent_redemptions.ts` (3/3 PASSED).
+  4. Resolved middleware routing security boundary: prioritized student status enforcement for suspended/pending sessions and restricted public course API whitelist strictly to overview routes (`GET /api/courses` and `GET /api/courses/[slug]`), strictly enforcing 401 on subroutes.
+  5. Harmonized Phase 1 security test suite (`scripts/test_edclipse_7_0_phase_1.ts`) with DEC-025 storefront routing.
+  6. Added comprehensive routing verification suite `tests/test_middleware_routing_dec_025.ts` (34/34 PASSED).
+  7. GitHub Actions CI Run [#39588667383](https://github.com/immgroot/Edclipse/actions/runs/39588667383) passed **100% GREEN** across all 25 jobs.
+  8. CodeRabbit automated review completed with **0 blocking findings**.
+  9. Next.js production build verified with 39 routes compiling cleanly with 0 errors.
+  10. Invariant Rule 18 hold strictly maintained (Release gates 1–4 remain OPEN).
