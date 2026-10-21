@@ -81,7 +81,7 @@ export default async function DiscoveryHomePage() {
   const homepageConfig = await getAuthoritativeHomepageConfig();
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#09090b]">
+    <div className="min-h-screen flex flex-col bg-stone-50 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 transition-colors">
       <Navbar user={authoritativeUser} />
       <main className="flex-1 max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-8">
         <DiscoveryStorefront user={authoritativeUser} config={homepageConfig} />

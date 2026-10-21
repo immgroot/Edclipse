@@ -590,6 +590,35 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
+### Milestone 2026-10-21: Phase 2.8 Batch 2 Sovereign Amethyst Production Implementation — Workstream A Storefront UI Modernization (DEC-025)
+- **Phase**: Phase 2.8 (Universal Platform UI/UX Redesign — Batch 2 Production Implementation Workstream A)
+- **Scope & Objectives**:
+  1. Implemented Workstream A Storefront UI Modernization across primary public-facing surfaces adhering to Sovereign Amethyst trimodal design tokens and Batch 1 primitives:
+     - `src/components/Navbar.tsx`: Sovereign Amethyst styling (`bg-white/90 dark:bg-[#12121a]/90 backdrop-blur-md`), `/courses` Catalog route with Layers icon, unauthenticated visitor "Sign In" button (`/login`), high-contrast wallet balance pill, and membership status chip.
+     - `src/app/page.tsx`: Sovereign Amethyst canvas container (`bg-stone-50 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100`).
+     - `src/components/home/DiscoveryStorefront.tsx`: Enforced 8-course shelf limit (4 columns × 2 rows on desktop), integrated approved Batch 1 `CourseCardBase` primitive, modernized Hero carousel, category chips, and search input.
+     - `src/components/home/builder/CourseCollectionSection.tsx`: Enforced 8-course shelf ceiling (`limit: 8`, desktop 4 columns), upgraded cards to `CourseCardBase` with accessible title/thumbnail links and price badges.
+     - `src/app/courses/page.tsx` & `src/components/courses/CourseCatalogClient.tsx`: Trimodal search and filter bar, horizontal category pills, accessible mobile filter drawer (`#catalog-mobile-filter-drawer`) with focus trap, backdrop, and Esc key dismissal, and responsive 4-column course grid.
+     - `src/app/courses/[slug]/page.tsx` & `src/app/courses/[slug]/CourseOverviewClient.tsx`: Responsive 2:1 desktop layout with sticky pricing rail (`lg:sticky lg:top-24`) and stacked mobile pricing card (`order-first lg:order-none`), Competencies & Learning Outcomes card, Curriculum Accordion with WAI-ARIA semantics (`aria-expanded`, `aria-controls`, `role="region"`), authentic `FREE PREVIEW` badge with playable preview links, and Verified Student Reviews & Ratings section.
+  2. Full Verification Battery (100% green):
+     - Web & Desktop TypeScript: 0 errors (`npx tsc --noEmit`).
+     - Batch 1 Refinement Suite: 109/109 assertions passed (`tests/test_batch_1_refinements.ts`).
+     - Theme Initialization & Persistence Suite: 25/25 assertions passed (`tests/test_theme_initialization_and_persistence.ts`).
+     - Batch 2 Storefront UI Integration Suite: 20/20 assertions passed (`tests/test_batch_2_storefront_ui.ts`).
+     - Production Build: Next.js production build (`npm run build`) succeeded across all 39 static and dynamic routes.
+     - Visual Proof: Captured all 20 Batch 2 visual proofs in `brain/screenshots/`.
+  3. Rule 18 Invariant Hold:
+     - Stopped for founder review at Workstream A checkpoint.
+     - Workstream B (Business Policies DEC-026 through DEC-030) held until founder review is complete.
+     - Zero deployment to Contabo VPS (`169.58.74.10`).
+     - Zero desktop installer publication.
+     - All 4 physical release gates remain OPEN.
+- **Git Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`
+- **CI / Build Status**: All verification suites 100% passing.
+- **Status**: **`LOCALLY VERIFIED (WORKSTREAM A COMPLETE; WORKSTREAM B PENDING UNDER RULE 18 HOLD)`**
+
+---
+
 ## 3. Summary of Core Systems Status (16 Blueprint Systems)
 
 | System # | System Name | Architectural Status | Implementation Gate |

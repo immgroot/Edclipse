@@ -3,7 +3,41 @@
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
 ## [1.17.0-dev] — 2026-10-21 (Delivery Branch: `feat/ui-phase-2-8-batch-2-storefront-design`)
-### Phase 2.8 Batch 2: Sovereign Amethyst Storefront Prototypes & Business Policy Approvals (DEC-025 through DEC-030)
+### Phase 2.8 Batch 2: Sovereign Amethyst Storefront Modernization (DEC-025 Workstream A) & Business Policies (DEC-026 through DEC-030)
+
+#### Implemented & Locally Verified (Workstream A — Storefront UI Modernization)
+- **Global Navigation (`src/components/Navbar.tsx`)**:
+  - Upgraded navigation bar to trimodal Sovereign Amethyst styling (`bg-white/90 dark:bg-[#12121a]/90 backdrop-blur-md border-b border-stone-200 dark:border-[#272732]`).
+  - Added direct link to `/courses` Catalog in main navigation with `Layers` icon.
+  - Added unauthenticated visitor "Sign In" button linking to `/login`.
+  - Modernized wallet balance pill, membership status chip, and mobile menu dropdown with high-contrast trimodal tokens.
+- **Storefront Homepage (`src/app/page.tsx`, `DiscoveryStorefront.tsx`, `CourseCollectionSection.tsx`)**:
+  - Upgraded canvas container to trimodal `bg-stone-50 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100`.
+  - Strictly enforced 8-course shelf limit (4 columns × 2 rows on desktop: `grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`, `limit: 8`, `Math.min(limit, 8)`).
+  - Upgraded course cards to approved Batch 1 `CourseCardBase` primitive (16:9 thumbnail, canonical Horizon E fallback vector mark, `PriceBadge`, and `MembershipChips`).
+  - Modernized Hero slide carousel, category chips, topic filter pills, and search input with Sovereign Amethyst tokens.
+- **Course Catalog (`src/app/courses/page.tsx`, `CourseCatalogClient.tsx`)**:
+  - Upgraded canvas container to trimodal `bg-stone-50 dark:bg-[#09090d]`.
+  - Added horizontal scrolling category pills and accessible search & filter controls.
+  - Implemented accessible mobile filter drawer (`#catalog-mobile-filter-drawer`) with backdrop, focus trap, `Esc` key dismissal, and body scroll lock.
+  - Rendered course catalog grid in 4 desktop columns using `CourseCardBase`.
+  - Enhanced empty results state and trimodal pagination controls.
+- **Course Overview Details (`src/app/courses/[slug]/page.tsx`, `CourseOverviewClient.tsx`)**:
+  - Structured responsive 2:1 desktop layout with sticky pricing rail (`lg:sticky lg:top-24`) and stacked mobile pricing card (`order-first lg:order-none`).
+  - Added Competencies & Learning Outcomes section.
+  - Upgraded Curriculum Accordion with WAI-ARIA semantics (`aria-expanded`, `aria-controls`, `role="region"`).
+  - Added genuine `FREE PREVIEW` badge with playable preview links for preview lectures, and `Locked` indicator for non-preview lectures.
+  - Upgraded Verified Student Reviews & Ratings section, star breakdown bars, and review form with trimodal tokens.
+- **Automated Verification & Build**:
+  - Web & Desktop TypeScript: 0 errors (`npx tsc --noEmit`).
+  - Batch 1 Refinements: 109/109 assertions passed (`tests/test_batch_1_refinements.ts`).
+  - Theme Initialization & Persistence: 25/25 assertions passed (`tests/test_theme_initialization_and_persistence.ts`).
+  - Batch 2 Storefront UI Integration: 20/20 assertions passed (`tests/test_batch_2_storefront_ui.ts`).
+  - Production Build: Next.js clean build across all 39 static and dynamic routes.
+  - Visual Proof: Captured all 20 Batch 2 visual proofs in `brain/screenshots/`.
+- **Governance Invariant Hold**:
+  - Stopped for founder review at Workstream A checkpoint before starting Workstream B (DEC-026 through DEC-030).
+  - Zero VPS deployment, zero installer publication, release gates remain OPEN under Rule 18.
 
 #### Added & Enhanced (Storefront Design Exploration & Business Architecture)
 - **Sovereign Amethyst Storefront Prototype Studio (`prototypes/phase-2-8-batch-2/index.html`)**:

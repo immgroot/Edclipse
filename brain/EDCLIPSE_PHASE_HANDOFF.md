@@ -3,7 +3,7 @@
 **Current Baseline Commit**: `e46cfdd` (`main`)  
 **Active Working Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`  
 **Current Milestone**: Phase 2.8 Batch 2 — Sovereign Amethyst Public Website & Course Catalog Redesign & Business Decisions Finalization (DEC-025 through DEC-030)  
-**Status**: **`BATCH 2 PROTOTYPES & BUSINESS DECISIONS FINALIZED (DEC-025 to DEC-030); POLICY CONFIRMED; PRODUCTION IMPLEMENTATION PENDING UNDER RULE 18`**  
+**Status**: **`BATCH 2 WORKSTREAM A STOREFRONT IMPLEMENTED & VERIFIED (DEC-025); WORKSTREAM B POLICIES PENDING UNDER RULE 18 HOLD`**  
 **Last Synchronized**: 2026-10-21  
 
 ---
@@ -57,16 +57,13 @@
      * Focused Backend Security: 46/46 passed.
      * Desktop Production Build: Vite production build succeeded in 1.97s.
      * Web Production Build: Next.js production build succeeded across all 39 routes.
-3. **Batch 2 Refined Exploration & Business Decisions Finalized (`DEC-025` through `DEC-030`)**:
+3. **Batch 2 Refined Exploration, Business Decisions Finalized (`DEC-025` to `DEC-030`) & Workstream A Implemented**:
    - Refined prototype studio delivered at `prototypes/phase-2-8-batch-2/index.html` with 20 high-resolution visual proofs.
-   - Founder approved all five business policies:
-     * `DEC-026` (`OPEN-DEC-01`): Manual subscription renewal only for initial release; no silent recurring debits; pre-expiry alerts.
-     * `DEC-027` (`OPEN-DEC-02`): Pause Starter credit issuance during active paid subscriptions; no deferred accumulation; deterministic resume post-expiry.
-     * `DEC-028` (`OPEN-DEC-03`): Course credit redemption grants strictly **30 full days** from timestamp of redemption (`now + 30 days`), independent of membership cycle end date.
-     * `DEC-029` (`OPEN-DEC-04`): Individually purchased courses are **100% ad-free** during valid access period, even on Starter accounts.
-     * `DEC-030` (`OPEN-DEC-05`): Initial membership catalog configuration confirmed: Starter (Free, 1/1), Core ($2.49 / Rs 400, 2 initial / 1 renewal), Plus ($3.99 / Rs 699, 5 initial / 3 renewal), Elite ($7.49 / Rs 1,499, 8 initial / 5 renewal). Allowances are admin-configurable; no buyer currency toggles.
-   - Codebase audit completed: identified critical enrollment expiration discrepancy in `src/app/api/courses/[slug]/enroll/route.ts` to be resolved in production implementation.
-   - Living documentation synchronized under Rule 17.
+   - Founder approved all five business policies (`DEC-026` to `DEC-030`).
+   - Workstream A Storefront UI Modernization implemented across Homepage, Catalog, Course Overview Details, and global Navbar using Sovereign Amethyst trimodal tokens and Batch 1 primitives (`CourseCardBase`, `Button`, `Badge`, `Select`, `SearchInput`).
+   - 8-course shelf limit enforced, mobile filter drawer (`#catalog-mobile-filter-drawer`) active with WAI-ARIA dialog semantics and Esc key handling, sticky pricing rail and stacked mobile pricing card, accessible curriculum accordion with genuine free preview links, and verified student reviews section.
+   - Verification 100% green: 0 TypeScript errors, 109 Batch 1 refinement assertions, 25 theme assertions, 20 UI integration assertions, Next.js clean build across all 39 routes.
+   - Workstream B (Business Policies DEC-026 through DEC-030) held pending founder review of Workstream A.
 4. **Rule 18 Boundaries & Stop Condition**:
    - Baseline on `main` is commit `e46cfddc4b3e8e67f1c940415e7670ea77ef33b9` (PR #31 merged).
    - Active working branch: `feat/ui-phase-2-8-batch-2-storefront-design`.

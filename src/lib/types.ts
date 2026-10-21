@@ -63,6 +63,7 @@ export interface LectureItemData {
   hasGoogleSource?: boolean; // Deprecated: Bunny Stream is exclusive video provider
   defaultProvider?: "bunny-embed" | null;
   bunnyVideoId?: string | null;
+  isPreview?: boolean;
   googleDriveId?: string | null; // Deprecated
 }
 

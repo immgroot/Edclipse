@@ -301,9 +301,9 @@
 
 ---
 
-### `DEC-025`: Sovereign Amethyst Public Website & Course Catalog Redesign — Batch 2 Exploration & Business Policy Approvals
+### `DEC-025`: Sovereign Amethyst Public Website & Course Catalog Redesign — Batch 2 Exploration, Business Policy Approvals & Workstream A Implementation
 - **Date:** October 21, 2026
-- **Status:** **`APPROVED DESIGN DIRECTION & FOUNDER BUSINESS POLICIES CONFIRMED (DEC-026 to DEC-030; IMPLEMENTATION PENDING ON BRANCH: feat/ui-phase-2-8-batch-2-storefront-design; RULE 18 HOLD)`**
+- **Status:** **`WORKSTREAM A (STOREFRONT UI) IMPLEMENTED & LOCALLY VERIFIED; WORKSTREAM B (BUSINESS POLICIES DEC-026 TO DEC-030) PENDING ON BRANCH feat/ui-phase-2-8-batch-2-storefront-design; RULE 18 HOLD`**
 - **Founder Guidance & Approvals:**
   1. Direction approved. Visual layout decisions confirmed: maximum 8 courses per shelf, 4×2 desktop grid, horizontal catalog filters with mobile drawer, sticky pricing rail, accessible accordion curriculum.
   2. Founder approved all five business policies (`OPEN-DEC-01` through `OPEN-DEC-05`):
@@ -312,39 +312,38 @@
      - `DEC-028` (`OPEN-DEC-03`): Course credit redemption grants strictly **30 full days** from timestamp of redemption (`now + 30 days`), independent of membership cycle boundaries.
      - `DEC-029` (`OPEN-DEC-04`): Courses purchased directly with cash or wallet are **100% ad-free** during valid access period, even on Starter accounts.
      - `DEC-030` (`OPEN-DEC-05`): Initial membership catalog configuration confirmed: Starter (Free, 1/1), Core ($2.49 / Rs 400, 2 initial / 1 renewal), Plus ($3.99 / Rs 699, 5 initial / 3 renewal), Elite ($7.49 / Rs 1,499, 8 initial / 5 renewal). Allowances are admin-configurable; no buyer currency toggles.
-- **Refinement Execution & Architecture Audit:**
-  1. **Approved Visual Layout Decisions (Founder Confirmed):**
-     - **Homepage Shelf Density:** Strictly capped at **8 courses per shelf** (4 columns × 2 rows on desktop, 2 on tablet, 1 on mobile). Eliminates vertical scroll walls and standardizes visual pacing. Direct "View All in Catalog" link to filtered catalog.
-     - **Catalog Navigation:** Top horizontal category and access filter pills, sorting select dropdown, responsive card grid, interactive pagination, and accessible mobile filter drawer (`#catalog-mobile-filter-drawer`).
-     - **Course Details Layout:** Sticky desktop pricing rail (`top-24`) and stacked mobile pricing card with explicit dual actions (Credit unlock vs Monetary purchase).
-     - **Curriculum Presentation:** Accessible accordion with section lecture counts, duration summaries, and authentic "Free Preview" indicators.
-     - **Corner Radii Hierarchy:** 12px for standard controls, 8px for inner chips/badges, 16px/24px for card containers.
-  2. **Verified Business & Credit Rules (Strict Separation from Layout):**
-     - **Fixed 1-Credit Invariant (`DEC-002`):** Every credit-eligible course redemption costs **strictly 1 credit** across all tiers. Variable credit pricing (e.g. charging 2, 3, or 5 credits) is strictly prohibited.
-     - **Mandatory Manual Redemption (`DEC-003` & `DEC-026`):** Credit redemption requires an explicit, confirmed manual action by the student. Zero automatic spending or auto-renewal into course access. Subscriptions also operate on manual renewal only for initial release.
-     - **Starter Free Tier (`DEC-004` & `DEC-027`):** 1 credit upon email verification, 1 credit per rolling 30-day account cycle. **Strictly non-stacking (max balance 1)**. Unused credit expires at cycle boundary. Paused during active paid subscriptions. Student learning data (progress, completed lectures, notes, bookmarks) remains 100% preserved.
-     - **Course Access Duration (`DEC-028`):** Unlocked courses grant strictly 30 days from timestamp of redemption (`now + 30 days`), independent of membership period end date.
-     - **Advertisements & Ad Exemptions (`DEC-006` & `DEC-029`):** Starter students see display and lecture video ads (pre-roll + 50% mid-roll). Ads NEVER award credits. Individually purchased paid courses are 100% ad-free during valid access period.
-     - **Complete Ledger Isolation Invariant:** The platform maintains three completely independent ledgers: Course-Access Credits ≠ Monetary Wallet Funds (`User.walletBalanceMinor`) ≠ Loyalty Points (`User.loyaltyPoints`).
-     - **Five Course Access Modes (System 1):** `FREE` ($0, 0 credits), `PAID` (monetary only, 0 credits), `CREDIT_ONLY` (1 credit strictly; no cash checkout), `PAID_OR_CREDITS` (1 credit OR cash), and independent `MEMBERSHIP_INCLUDED` (active tier members access for 0 credits and $0).
-     - **Regional Pricing & Currency Binding (`DEC-030`, System 4, Payments 5.3.2):** Geographic binding to PKR, INR, USD. Initial catalog baseline confirmed with 1/3/5 renewal allowances. Currency selectors are strictly prohibited on production buyer surfaces.
-  3. **Refined Interactive Prototype Studio (`prototypes/phase-2-8-batch-2/index.html`):**
-     - **Regional Currency Preview Switcher:** Global (USD $), Pakistan (PKR Rs), India (INR ₹) toggles showing authentic regional tier prices and course prices.
-     - **Mobile Catalog Filter Drawer:** Slide-over modal drawer with category pills, access pills, sort select, and apply/reset actions.
-     - **Interactive Pagination:** Responsive pagination with page numbers, items range ("Showing 1–8 of 8 courses"), and previous/next states.
-     - **Simulation Toggles:** Interactive toggles for Amethyst skeleton shimmer loading state and empty search results state.
-     - **Three Ledgers in Header:** Header explicitly displays Course Credits (1 Credit), Monetary Wallet Balance ($24.50 / Rs 4,200), and Membership Status (Plus Pass • 22d).
-     - **Demonstration Data Disclaimers:** Visible `[Demo Sample]` indicators on ratings, student enrollments, and reviews.
-  4. **Automated Visual Capture Suite (20 Proofs Captured):**
-     - Updated `scripts/capture_batch_2_screenshots.ts` to capture 20 high-resolution proofs including Mobile Filter Drawer (`18-batch-2-mobile-catalog-filter-drawer.png`), Regional Pricing PKR (`19-batch-2-catalog-regional-pkr.png`), and Skeleton Loading (`20-batch-2-homepage-skeleton-loading.png`).
-  5. **Implementation Gap Analysis & Roadmapping:**
-     - Discrepancy discovered in `src/app/api/courses/[slug]/enroll/route.ts` lines 266 and 279 (setting `expiresAt: activeSub.expiresAt` vs `DEC-028` 30-day requirement).
-     - Need for `renewalAllowance` schema property on `MembershipTier` or tier configuration model.
-     - Player controller check for `enrollment.enrollmentType === "PAID"` to suppress ads (`DEC-029`).
-  6. **Rule 18 Boundaries & Stop Condition:**
-     - Zero production routes rewritten. Documentation package delivered; stopped under Rule 18 awaiting founder authorization for production code implementation.
+- **Workstream A Storefront UI Modernization (Completed):**
+  1. **Global Navigation (`src/components/Navbar.tsx`)**:
+     - Upgraded to trimodal Sovereign Amethyst styling (`bg-white/90 dark:bg-[#12121a]/90 backdrop-blur-md border-b border-stone-200 dark:border-[#272732]`).
+     - Added `/courses` Catalog link to `navLinks` with `Layers` icon.
+     - Added unauthenticated visitor "Sign In" button linking to `/login`.
+     - Modernized wallet balance pill, membership status chip, and mobile menu dropdown with high-contrast tokens.
+  2. **Homepage (`src/app/page.tsx`, `DiscoveryStorefront.tsx`, `CourseCollectionSection.tsx`)**:
+     - Upgraded canvas container to trimodal `bg-stone-50 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100`.
+     - Strictly enforced 8-course shelf limit (4 columns × 2 rows on desktop: `grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`, `limit: 8`).
+     - Replaced custom cards with approved Batch 1 `CourseCardBase` primitive (16:9 thumbnail, canonical Horizon E fallback, `PriceBadge`, and `MembershipChips`).
+     - Modernized Hero slide carousel, category chips, topic filter pills, and search input.
+  3. **Course Catalog (`src/app/courses/page.tsx`, `CourseCatalogClient.tsx`)**:
+     - Upgraded canvas container to trimodal `bg-stone-50 dark:bg-[#09090d]`.
+     - Added horizontal scrolling category pills and accessible search & filter controls.
+     - Implemented accessible mobile filter drawer (`#catalog-mobile-filter-drawer`) with backdrop, focus trap, `Esc` key dismissal, and body scroll lock.
+     - Rendered course catalog grid in 4 desktop columns using `CourseCardBase`.
+     - Enhanced empty results state and trimodal pagination controls.
+  4. **Course Overview Details (`src/app/courses/[slug]/page.tsx`, `CourseOverviewClient.tsx`)**:
+     - Responsive 2:1 desktop layout with sticky pricing rail (`lg:sticky lg:top-24`) and stacked mobile pricing card (`order-first lg:order-none`).
+     - Added Competencies & Learning Outcomes card.
+     - Upgraded Curriculum Accordion with WAI-ARIA semantics (`aria-expanded`, `aria-controls`, `role="region"`).
+     - Added genuine `FREE PREVIEW` badge with playable preview links for preview lectures, and `Locked` indicator for non-preview lectures.
+     - Upgraded Verified Student Reviews & Ratings section, star breakdown bars, and review form with trimodal tokens.
+  5. **Verification & Quality Gate**:
+     - `npx tsc --noEmit`: 0 errors.
+     - `tests/test_batch_1_refinements.ts`: 109/109 assertions passing.
+     - `tests/test_theme_initialization_and_persistence.ts`: 25/25 assertions passing.
+     - `tests/test_batch_2_storefront_ui.ts`: 20/20 assertions passing.
+     - `npm run build`: Next.js production build compiled cleanly across all 39 static and dynamic routes.
+     - 20 visual proofs captured across viewports in `brain/screenshots/` and `prototypes/phase-2-8-batch-2/screenshots/`.
 - **Governing Branch:** `feat/ui-phase-2-8-batch-2-storefront-design`.
-- **Governing Rule 18 Hold:** Awaiting founder authorization for production implementation.
+- **Governing Rule 18 Hold:** Workstream A completed and held for founder review before starting Workstream B (DEC-026 through DEC-030). Zero VPS deployment, zero installer publication, release gates remain open.
 
 ---
 
