@@ -8,7 +8,7 @@ const PROTOTYPE_URL = `file://${PROTOTYPE_HTML_PATH.replace(/\\/g, "/")}`;
 const LOCAL_SCREENSHOTS_DIR = path.resolve(__dirname, "../prototypes/phase-2-8-batch-3/screenshots");
 const ARTIFACT_SCREENSHOTS_DIR = process.env.SCREENSHOT_ARTIFACT_DIR
   ? path.resolve(process.env.SCREENSHOT_ARTIFACT_DIR)
-  : path.resolve("C:/Users/omarm/.gemini/antigravity/brain/0c638420-58e7-4f04-a1a2-e85394836adb/screenshots");
+  : null;
 
 fs.mkdirSync(LOCAL_SCREENSHOTS_DIR, { recursive: true });
 if (ARTIFACT_SCREENSHOTS_DIR) {

@@ -391,10 +391,16 @@ export default function SubscribePage() {
     );
   }
 
+  const effectiveRegion =
+    pricingRegion !== "GLOBAL"
+      ? pricingRegion
+      : user?.pricingRegion ||
+        (selectedCurrency === "PKR" ? "PK" : selectedCurrency === "INR" ? "IN" : "GLOBAL");
+
   const regionDisplayLabel =
-    pricingRegion === "PK"
+    effectiveRegion === "PK"
       ? "Pakistan Residency (PKR ₨)"
-      : pricingRegion === "IN"
+      : effectiveRegion === "IN"
       ? "India Residency (INR ₹)"
       : "Global Residency (USD $)";
 

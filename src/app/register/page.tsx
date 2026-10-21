@@ -311,7 +311,7 @@ function RegisterForm() {
                 </div>
               )}
               <p className="text-[11px] text-stone-500 dark:text-zinc-500 mt-1.5">
-                Must be at least 8 characters with numbers and symbols.
+                Minimum 8 characters. Numbers, mixed case, and symbols increase strength.
               </p>
             </div>
 

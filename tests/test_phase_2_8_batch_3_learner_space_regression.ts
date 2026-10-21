@@ -153,7 +153,7 @@ async function runTestSuite() {
     const starter = getTierAllowanceConfig({ slug: "starter" });
     const core = getTierAllowanceConfig({ slug: "core" });
     const plus = getTierAllowanceConfig({ slug: "plus" });
-    const elite = getTierAllowanceConfig({ slug: "elite", isUnlimited: true });
+    const elite = getTierAllowanceConfig({ slug: "elite" });
 
     assert.strictEqual(starter.initialAllowance, 1, "Starter baseline initial allowance is 1 credit upon activation");
     assert.strictEqual(starter.renewalAllowance, 1, "Starter renewal allowance is 1 credit per 30d");
@@ -161,7 +161,8 @@ async function runTestSuite() {
     assert.strictEqual(core.renewalAllowance, 1, "Core renewal allowance is 1 credit");
     assert.strictEqual(plus.initialAllowance, 5, "Plus initial allowance is 5 credits");
     assert.strictEqual(plus.renewalAllowance, 3, "Plus renewal allowance is 3 credits");
-    assert.strictEqual(elite.isUnlimited, true, "Elite is unlimited courses");
+    assert.strictEqual(elite.initialAllowance, 8, "Elite baseline initial allowance is 8 credits");
+    assert.strictEqual(elite.renewalAllowance, 5, "Elite renewal allowance is 5 credits");
   });
 
   // ---------------------------------------------------------------------------

@@ -779,6 +779,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - `tests/test_middleware_routing_dec_025.ts`: Passed **50/50 tests 100% green**.
      - `tests/test_dec_027_starter_credit_pause.ts`: Passed **5/5 tests 100% green**.
      - `scripts/capture_batch_3_screenshots.ts`: Recaptured all **26 high-resolution Playwright proofs** across 5 viewports with updated consent state and referral banner.
-     - GitHub Actions CI Run #39652169463 & #39653222731 passed 100% green on PostgreSQL 16 container.
+     - CodeRabbit Review Remediation: Resolved all 5 review recommendations across tests, subscribe badge fallbacks, password hints, and artifact path safety; 0 blocking findings remain.
+     - GitHub Actions CI Run #39652169463, #39653222731, and #39655468564 passed 100% green on PostgreSQL 16 container.
   4. **Dual-Track Independence**: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` remains 100% untouched and unread.
   5. **Invariant Rule 18**: Zero Contabo VPS deployments, zero database schema mutations, zero Windows desktop installer publications. All 4 physical release gates remain OPEN. Draft PR #33 opened for founder review only.

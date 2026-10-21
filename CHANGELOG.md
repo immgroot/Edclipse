@@ -41,10 +41,15 @@ All notable architectural, security, financial, and performance changes to the *
 - **Global Styles (`src/app/globals.css`)**:
   - Added `.btn-specular` highlight sheen animation utility.
 
-#### Automated Verification Battery
+#### Automated Verification Battery & CodeRabbit Remediation
 - TypeScript typecheck (`npx tsc --noEmit`): Passed with **0 errors**.
 - Next.js production build (`npm run build`): All 39 static and dynamic routes compiled successfully with **0 errors**.
-- GitHub Actions CI Run [#39652169463](https://github.com/immgroot/Edclipse/actions/runs/39652169463) passed **100% GREEN** on PostgreSQL 16 container across all 25 jobs.
+- Focused Batch 3 Regression Battery (`tests/test_phase_2_8_batch_3_learner_space_regression.ts`): Passed **12/12 gates 100% green**.
+- Middleware & Entitlement Suite (`tests/test_middleware_routing_dec_025.ts`): Passed **50/50 tests 100% green**.
+- Starter Credit Pause Engine (`tests/test_dec_027_starter_credit_pause.ts`): Passed **5/5 tests 100% green**.
+- Playwright Visual Proofs (`scripts/capture_batch_3_screenshots.ts`): Captured all 26 high-resolution viewports (320px–1920px).
+- CodeRabbit Review Remediation: Resolved all 5 review recommendations (Elite 8/5 DEC-030 verification, dynamic residency badge fallback in `/subscribe`, password hint accuracy, environment-variable artifact paths, and project status table accuracy). Zero remaining blocking findings.
+- GitHub Actions CI Run [#39655468564](https://github.com/immgroot/Edclipse/actions/runs/39655468564) passed **100% GREEN** on PostgreSQL 16 container across all 25 jobs.
 - Draft Pull Request: [PR #33](https://github.com/immgroot/Edclipse/pull/33) opened on GitHub against `main`.
 - Invariant Rule 18 hold strictly maintained: zero production migrations, zero VPS deployments, zero installer releases. All 4 physical release gates remain OPEN.
 
