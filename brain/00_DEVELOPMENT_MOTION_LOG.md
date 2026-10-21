@@ -762,7 +762,7 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 - **Scope**: Local UI implementation of Sovereign Amethyst across Authentication, Onboarding, and Student Learning Space
 - **Deliverables**:
   1. **Workstream A (Authentication & Onboarding Modernization)**:
-     - `/register` (`src/app/register/page.tsx`): Upgraded to Sovereign Amethyst tokens (`bg-stone-50 dark:bg-[#09090d]`, elevated card `bg-white dark:bg-[#12121a]`, borders `border-stone-200 dark:border-[#272732]`). Integrated dynamic 4-segment password strength meter, referral bonus chip, terms checkbox, and specular button sheen. Preserved `POST /api/auth/register` and redirect to `/account-status`.
+     - `/register` (`src/app/register/page.tsx`): Upgraded to Sovereign Amethyst tokens (`bg-stone-50 dark:bg-[#09090d]`, elevated card `bg-white dark:bg-[#12121a]`, borders `border-stone-200 dark:border-[#272732]`). Integrated dynamic 4-segment password strength meter, specular button sheen, explicit consent gating (`termsAgreed` initialized to `false` with `required` checkbox and submit-button lock), and aligned referral code notice eliminating prototype bonus credit promise while preserving DEC-027 pause and DEC-030 baseline tier allowance protections. Preserved `POST /api/auth/register` and redirect to `/account-status`.
      - `/account-status` (`src/app/account-status/page.tsx`): Implemented 4-stage lifecycle stepper (`Account Created` &rarr; `Email Verification` &rarr; `Admin Review` &rarr; `Platform Access`) and all 7 account states (`UNVERIFIED`, `PENDING`, `ACTIVE`, `REJECTED`, `SUSPENDED`, `DELETED`, `UNAUTHENTICATED`). Preserved token verification in URL, 60s resend cooldown timer, Discord support CTA, and 5s bounded revalidation.
      - `/subscribe` (`src/app/subscribe/page.tsx`): Enforced the **Mandatory Billing Rule** (zero student currency switcher controls; student payment currency permanently bound to assigned billing residency: Pakistan PKR ₨, India INR ₹, Global USD $). Dynamically integrated `initialAllowance`, `renewalAllowance`, and `formattedPrice` from `/api/membership/tiers`. Preserved wallet checkout, `CheckoutModal`, `ConfirmModal`, and order receipts.
   2. **Workstream B (Student Learning Space Modernization)**:
@@ -775,6 +775,10 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   3. **Verification Battery**:
      - `npx tsc --noEmit`: Passed with **0 errors**.
      - `npm run build`: Next.js production build compiled **39/39 routes cleanly** with 0 errors.
-     - GitHub Actions CI Run #39652169463 passed 100% green on PostgreSQL 16 container.
+     - `tests/test_phase_2_8_batch_3_learner_space_regression.ts`: Passed **12/12 gates 100% green** (Registration consent gating, referral 0-credit invariant, regional billing locking, DEC-028 30-day course redemption, and Bunny Stream forensic watermark integrity).
+     - `tests/test_middleware_routing_dec_025.ts`: Passed **50/50 tests 100% green**.
+     - `tests/test_dec_027_starter_credit_pause.ts`: Passed **5/5 tests 100% green**.
+     - `scripts/capture_batch_3_screenshots.ts`: Recaptured all **26 high-resolution Playwright proofs** across 5 viewports with updated consent state and referral banner.
+     - GitHub Actions CI Run #39652169463 & #39653222731 passed 100% green on PostgreSQL 16 container.
   4. **Dual-Track Independence**: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` remains 100% untouched and unread.
   5. **Invariant Rule 18**: Zero Contabo VPS deployments, zero database schema mutations, zero Windows desktop installer publications. All 4 physical release gates remain OPEN. Draft PR #33 opened for founder review only.

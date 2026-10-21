@@ -33,7 +33,7 @@
 
 5. **Phase 2.8 Batch 3 Stage 2 (Local UI Implementation & Verification) COMPLETED & VERIFIED**:
    - **Workstream A (Authentication & Onboarding Modernization)**:
-     * `/register` (`src/app/register/page.tsx`): Sovereign Amethyst card layout, 4-segment dynamic password strength meter, referral bonus chip, terms checkbox, and specular button sheen. Preserved `POST /api/auth/register`.
+     * `/register` (`src/app/register/page.tsx`): Sovereign Amethyst card layout, 4-segment dynamic password strength meter, explicit consent gating (`termsAgreed` initialized to `false` with `required` checkbox and submit-button lock), aligned referral code notice, and specular button sheen. Preserved `POST /api/auth/register`.
      * `/account-status` (`src/app/account-status/page.tsx`): 4-step lifecycle stepper (`Account Created` → `Email Verification` → `Admin Review` → `Platform Access`), all 7 account states, token verification, 60s cooldown resend timer, Discord admissions card, and bounded 5s polling.
      * `/subscribe` (`src/app/subscribe/page.tsx`): Strict enforcement of the **Mandatory Billing Rule** (zero student currency switcher controls; student payment currency permanently locked to assigned billing residency: Pakistan PKR ₨, India INR ₹, Global USD $). Dynamically integrated `initialAllowance`, `renewalAllowance`, and `formattedPrice` from `/api/membership/tiers`. Preserved multi-rail checkout modal, confirmation modal, and receipts.
    - **Workstream B (Student Learning Space Modernization)**:
@@ -46,6 +46,11 @@
    - **Automated Verification Battery**:
      * `npx tsc --noEmit`: Passed with **0 errors**.
      * `npm run build`: Next.js production build compiled **39/39 routes cleanly** with 0 errors.
+    - **Comprehensive Regression Battery**:
+      * `tests/test_phase_2_8_batch_3_learner_space_regression.ts`: Passed **12/12 gates 100% green**.
+      * `tests/test_middleware_routing_dec_025.ts`: Passed **50/50 tests 100% green**.
+      * `tests/test_dec_027_starter_credit_pause.ts`: Passed **5/5 tests 100% green**.
+      * `scripts/capture_batch_3_screenshots.ts`: Recaptured all **26 high-resolution Playwright proofs** across 5 viewports.
 
 6. **Rule 18 Boundaries & Stop Condition**:
    - Active branch: `feat/ui-phase-2-8-batch-3-learner-space`.

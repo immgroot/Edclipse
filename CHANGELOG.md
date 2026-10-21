@@ -9,7 +9,8 @@ All notable architectural, security, financial, and performance changes to the *
 - **Learner Registration (`src/app/register/page.tsx`)**:
   - Modernized with Sovereign Amethyst tokens (`bg-stone-50 dark:bg-[#09090d]`, elevated card `bg-white dark:bg-[#12121a]`, borders `border-stone-200 dark:border-[#272732]`).
   - Integrated dynamic 4-segment password strength meter (Weak, Fair, Good, Sovereign Grade).
-  - Integrated invite referral code bonus callout, honor code / terms agreement checkbox, and specular button sheen.
+  - Explicit Registration Consent: `termsAgreed` strictly initialized to `false` with `required` checkbox enforcement and submit-button disabling until active student consent is provided.
+  - Aligned Referral Code Messaging: replaced prototype bonus promise with accurate referral linking notice, preserving DEC-027 pause and DEC-030 baseline tier allowance protections.
   - Preserved `POST /api/auth/register` and seamless redirect to `/account-status`.
 - **Account Verification & Status Center (`src/app/account-status/page.tsx`)**:
   - Implemented 4-stage lifecycle stepper (`Account Created` → `Email Verification` → `Admin Review` → `Platform Access`).

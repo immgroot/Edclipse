@@ -50,7 +50,7 @@ function RegisterForm() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [referralCode, setReferralCode] = useState(initialRef);
-  const [termsAgreed, setTermsAgreed] = useState(true);
+  const [termsAgreed, setTermsAgreed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -146,19 +146,19 @@ function RegisterForm() {
 
         {/* Registration Card */}
         <div className="w-full bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 sm:p-8 shadow-xl dark:shadow-2xl space-y-5">
-          {/* Invite Code Notice (if present) */}
+          {/* Invite / Referral Code Notice (if present) */}
           {referralCode ? (
             <div className="p-3 rounded-xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800/60 flex items-start gap-2.5">
               <Gift className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0 mt-0.5" />
               <div className="text-xs">
                 <p className="font-semibold text-violet-900 dark:text-violet-300">
-                  Invite Code Applied:{" "}
+                  Referral Code Attached:{" "}
                   <span className="font-mono bg-violet-100 dark:bg-violet-900/60 px-1.5 py-0.5 rounded text-violet-700 dark:text-violet-200">
                     {referralCode}
                   </span>
                 </p>
                 <p className="text-violet-700 dark:text-violet-400 text-[11px] mt-0.5">
-                  1 Free Starter Credit bonus will be eligible upon admissions approval.
+                  Your registration will be linked to your referrer upon account verification.
                 </p>
               </div>
             </div>
@@ -385,6 +385,7 @@ function RegisterForm() {
                 type="checkbox"
                 checked={termsAgreed}
                 onChange={(e) => setTermsAgreed(e.target.checked)}
+                required
                 className="mt-0.5 rounded border-stone-300 dark:border-zinc-700 text-violet-600 focus:ring-violet-500 cursor-pointer"
               />
               <label
