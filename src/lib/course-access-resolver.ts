@@ -791,25 +791,32 @@ export async function resolveCourseAccess(
     } else if (
       enrollment.enrollmentType === "MEMBERSHIP_ALL_ACCESS" ||
       enrollment.enrollmentType === "MEMBERSHIP_DIRECT" ||
-      enrollment.enrollmentType === "MEMBERSHIP_INCLUDED" ||
-      enrollment.enrollmentType === "FREE_ALLOWANCE" ||
-      enrollment.enrollmentType === "MEMBERSHIP_ALLOWANCE" ||
-      enrollment.consumesFreeSlot
+      enrollment.enrollmentType === "MEMBERSHIP_INCLUDED"
     ) {
-      // CRITICAL INVARIANT (Section 8, 46): Membership-derived access must NOT outlive active membership!
+      // Direct membership-included access requires active membership!
       if (!subState.hasActiveMembership || (subState.expiresAt && subState.expiresAt <= now)) {
         isStillValid = false;
       } else {
         if (enrollment.enrollmentType === "MEMBERSHIP_ALL_ACCESS") {
           canonicalSource = "MEMBERSHIP_ALL_ACCESS";
           accessType = "MEMBERSHIP";
-        } else if (enrollment.enrollmentType === "MEMBERSHIP_DIRECT" || enrollment.enrollmentType === "MEMBERSHIP_INCLUDED" || !enrollment.consumesFreeSlot) {
+        } else {
           canonicalSource = "MEMBERSHIP_DIRECT";
           accessType = "MEMBERSHIP";
-        } else {
-          canonicalSource = "MEMBERSHIP_ALLOWANCE";
-          accessType = "MEMBERSHIP";
         }
+      }
+    } else if (
+      enrollment.enrollmentType === "FREE_ALLOWANCE" ||
+      enrollment.enrollmentType === "MEMBERSHIP_ALLOWANCE" ||
+      enrollment.consumesFreeSlot
+    ) {
+      // DEC-028: Each redeemed credit grants strictly 30 full days of course access
+      // from timestamp of redemption, independent of underlying membership cycle.
+      if (enrollment.expiresAt && enrollment.expiresAt <= now) {
+        isStillValid = false;
+      } else {
+        canonicalSource = "MEMBERSHIP_ALLOWANCE";
+        accessType = "MEMBERSHIP";
       }
     } else {
       // Individual course purchase (PAID, ADMIN_PAID)
