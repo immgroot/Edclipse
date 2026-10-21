@@ -26,6 +26,7 @@ The following files represent the permanent, living foundation of the Edclipse p
 | [`EDCLIPSE_SCREEN_INVENTORY.md`](EDCLIPSE_SCREEN_INVENTORY.md) | **Inventory** | Audited catalog of all 49 web routes, 21 desktop views, 24 interactive modals/drawers, and 36 design primitives. |
 | [`EDCLIPSE_DESIGN_DECISION_LOG.md`](EDCLIPSE_DESIGN_DECISION_LOG.md) | **Design Log** | Permanent chronological ledger of visual, motion, brand, and interaction design decisions (DEC-013 through DEC-030). |
 | [`00_MASTER_RULES.md`](00_MASTER_RULES.md) | **Governance** | Inviolable architectural, operational, financial, and security invariants. Includes Rule 17 for mandatory documentation synchronization and Rule 18 for permanent UI/UX design system governance. |
+| [`EDCLIPSE_DEVELOPER_TOOLING_GUIDE.md`](EDCLIPSE_DEVELOPER_TOOLING_GUIDE.md) | **Tooling Manual** | Engineering workflow architecture and operational manual for installed developer tools (Playwright MCP, 21st.dev MCP, Compound Engineering, Graphify). |
 | [`00_PROJECT_STATUS.md`](00_PROJECT_STATUS.md) | **Living Status** | Authoritative status across the 10 platform lifecycle states for every platform component. |
 | [`01_UNIFIED_MASTER_ROADMAP.md`](01_UNIFIED_MASTER_ROADMAP.md) | **Roadmap** | Complete multi-phase master roadmap (Phases 0–7 and Systems 1–16) with dependencies and complexity ratings. |
 | [`00_DOCUMENTATION_INDEX.md`](00_DOCUMENTATION_INDEX.md) | **Index** | This master sitemap and document catalog. |

@@ -562,6 +562,34 @@ Every phase, feature, and architectural motion in this ledger is classified unde
 
 ---
 
+### Milestone 2026-10-21: Antigravity Windows Developer Tooling Setup & Verification (Playwright MCP, 21st.dev MCP, Compound Engineering, Graphify)
+- **Phase**: Developer Tooling & Engineering Infrastructure (Phase 2.8+ Acceleration)
+- **Scope & Objectives**:
+  1. Operating in Windows 11 Pro desktop IDE (Node 24.20.0, Python 3.11.9, Antigravity 2.24.0). Backed up existing configurations cleanly.
+  2. **Microsoft Playwright MCP** verified & connected (`@playwright/mcp@0.0.83`):
+     - Configured in `~/.gemini/config/mcp_config.json` in isolated headless mode with zero production session leakage.
+     - Verified live: navigation to `example.com`, structural bounding box inspection via `browser_snapshot`, UI click interaction on 'Learn more' link, screenshot saved to `playwright_verify.png`.
+     - Tested 5 responsive viewports (1920px, 1440px, 768px, 375px, 320px) — 100% passing.
+  3. **21st.dev MCP** verified & authenticated (`MCP_SERVER_STATUS_READY`, 51 tools):
+     - Configured in `~/.gemini/config/mcp_config.json` using official remote HTTPS transport.
+     - Authenticated via founder's local API key with zero exposure in chat, logs, or git commits.
+     - Executed real authenticated component search (`search({ query: "modern React course card", type: "component" })`), retrieving 8 candidate components (Course Design Cards, Grid Card, Floating Card Gallery, Travel Route Card, Creative Card, 3D Interactive Card Gallery).
+     - Sovereign Amethyst governance verified: components remain reference-only; zero direct production copy.
+  4. **Compound Engineering** installed & governed (`v3.31.0`):
+     - Staged native plugin bundle to `~/.gemini/config/plugins/compound-engineering/` and exposed 36 declarative skills to `~/.gemini/config/skills/` (`ce-plan`, `ce-code-review`, `ce-compound`, etc.).
+     - Enacted conflict prevention governance in `~/.gemini/config/rules/AGENTS.md`: advisory planning only; auto-commit/push/merge strictly disabled; Edclipse Rules 17 & 18 strictly supersede plugin actions.
+  5. **Graphify** installed, verified & connected (`graphifyy 0.9.93`):
+     - Local Tree-Sitter AST parser + NetworkX graph algorithms installed via pip.
+     - Registered stdio MCP server in `mcp_config.json` (`MCP_SERVER_STATUS_READY`, 10 tools exposed) and installed Windows skill in `~/.gemini/config/skills/graphify/`.
+     - Indexed Edclipse repository (1,026 code files, 32 parallel workers) generating 8,223 nodes and 21,821 edges in `graphify-out/graph.json` with zero code leakage.
+     - Verified read-only analysis of course enrollment & entitlement resolver (`resolveCourseAccess`, degree 30).
+  6. **Rule 17 Living Documentation**: Created `brain/EDCLIPSE_DEVELOPER_TOOLING_GUIDE.md` and synchronized `00_DOCUMENTATION_INDEX.md`.
+  7. **Rule 18 Governance**: Zero production code changes, zero Prisma migrations, zero DB writes; release gates remain open pending founder authorization.
+- **Git Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`
+- **Status**: **`LOCAL DEVELOPER TOOLING FULLY OPERATIONAL & VERIFIED`**
+
+---
+
 ## 3. Summary of Core Systems Status (16 Blueprint Systems)
 
 | System # | System Name | Architectural Status | Implementation Gate |
