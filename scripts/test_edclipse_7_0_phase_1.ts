@@ -330,8 +330,11 @@ async function runTestSuite() {
   // ============================================================================
   console.log("\n--- TEST SUITE 3: PRIVATE LMS PLATFORM ROUTING POLICY (v1.2.1) ---");
 
-  // 3.1 Public Legal, Contact, Auth & Registration Surfaces (Accessible Unauthenticated)
+  // 3.1 Public Storefront, Legal, Contact, Auth & Registration Surfaces (Accessible Unauthenticated per DEC-025)
   const publicPages = [
+    "/",
+    "/courses",
+    "/courses/foundations-of-software-security",
     "/terms",
     "/privacy",
     "/copyright",
@@ -356,23 +359,13 @@ async function runTestSuite() {
     );
   }
 
-  // 3.2 Private LMS Marketing, Discovery, Catalog & Content Pages (Unauthenticated Visitors Redirected to Login)
-  // In a private learning platform (v1.2.1 commit 8d75866), /, /courses, /subscribe, and /faq are RESTRICTED.
-  const homeRes = await simulateMiddleware("/", "GET");
-  const homeLoc = homeRes.headers.get("location") || "";
-  assert(
-    homeRes.status === 307 && homeLoc.endsWith("/login"),
-    "Private LMS homepage / strictly redirects unauthenticated visitor to /login"
-  );
-
-  const privateContentPages = [
-    "/courses",
-    "/courses/foundations-of-software-security",
+  // 3.2 Gated Content, Marketing & Subscription Pages (Unauthenticated Visitors Redirected to Login)
+  const gatedContentPages = [
     "/subscribe",
     "/faq",
   ];
 
-  for (const pagePath of privateContentPages) {
+  for (const pagePath of gatedContentPages) {
     const res = await simulateMiddleware(pagePath, "GET");
     const location = res.headers.get("location") || "";
     const isRedirectToLogin =
@@ -381,17 +374,19 @@ async function runTestSuite() {
       location.includes(`from=${encodeURIComponent(pagePath)}`);
     assert(
       isRedirectToLogin,
-      `Private LMS page ${pagePath} strictly redirects unauthenticated visitor to /login?from=...`,
+      `Gated page ${pagePath} strictly redirects unauthenticated visitor to /login?from=...`,
       `Status: ${res.status}, Location: ${location}`
     );
   }
 
-  // 3.3 Public API Endpoints (Accessible Unauthenticated)
+  // 3.3 Public API Endpoints (Accessible Unauthenticated for Course Discovery per DEC-025)
   const publicApis = [
     "/api/health",
     "/api/contact",
     "/api/admin/owner-claim/status",
     "/api/desktop/capabilities",
+    "/api/courses",
+    "/api/courses/foundations-of-software-security",
   ];
 
   for (const apiPath of publicApis) {
@@ -403,15 +398,13 @@ async function runTestSuite() {
     );
   }
 
-  // 3.4 Private LMS Discovery, Catalog, Membership & Settings APIs (Unauthenticated Access Blocked with 401)
+  // 3.4 Gated / Protected Discovery, Membership & Settings APIs (Unauthenticated Access Blocked with 401)
   const restrictedDiscoveryApis = [
     "/api/faq",
     "/api/settings",
     "/api/membership-comparison",
-    "/api/courses/search",
-    "/api/courses",
-    "/api/courses/foundations-of-software-security",
     "/api/membership/tiers",
+    "/api/courses/foundations-of-software-security/enroll",
   ];
 
   for (const apiPath of restrictedDiscoveryApis) {
