@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edclipse — Sovereign Amethyst Learner Space & Auth Studio (Phase 2.8 Batch 3)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              200: '#ddd6fe',
+              300: '#c4b5fd',
+              400: '#a78bfa',
+              500: '#8b5cf6',
+              600: '#7c3aed',
+              700: '#6d28d9',
+              800: '#5b21b6',
+              900: '#4c1d95',
+              950: '#2e1065',
+            },
+            sovereign: {
+              canvas: {
+                dark: '#09090d',
+                light: '#f9f8f6'
+              },
+              surface: {
+                dark: '#12121a',
+                light: '#ffffff',
+                elevatedDark: '#181824',
+                elevatedLight: '#f2efe9'
+              },
+              border: {
+                dark: '#272732',
+                light: '#e7e5e4'
+              }
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Sovereign Amethyst specular highlight */
+    .btn-specular {
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 6px rgba(109, 40, 217, 0.28);
+    }
+    /* Floating anti-piracy watermark drift */
+    @keyframes drift {
+      0% { top: 14%; left: 10%; opacity: 0.35; }
+      25% { top: 28%; left: 62%; opacity: 0.22; }
+      50% { top: 72%; left: 45%; opacity: 0.38; }
+      75% { top: 48%; left: 16%; opacity: 0.25; }
+      100% { top: 14%; left: 10%; opacity: 0.35; }
+    }
+    .drifting-watermark {
+      animation: drift 24s ease-in-out infinite;
+    }
+    /* Shimmer loading */
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .animate-shimmer {
+      background: linear-gradient(90deg, rgba(139,92,246,0.05) 25%, rgba(139,92,246,0.18) 50%, rgba(139,92,246,0.05) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+    }
+  </style>
+</head>
+<body class="bg-stone-100 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 font-sans antialiased min-h-screen overflow-x-hidden w-full">
+
+  <!-- ========================================================================= -->
+  <!-- TOP STUDIO TOOLBAR (For Navigation, Theme, and Simulated Student Context) -->
+  <!-- ========================================================================= -->
+  <header id="studio-toolbar" class="sticky top-0 z-50 bg-stone-900 text-stone-200 border-b border-stone-800 px-3 sm:px-4 py-2 shadow-md w-full">
+    <div class="max-w-7xl mx-auto flex flex-col gap-2 text-xs">
+      <!-- Top Row: Brand & Controls -->
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2 font-bold tracking-tight text-white shrink-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-violet-500 animate-pulse"></span>
+          <span>EDCLIPSE PHASE 2.8 BATCH 3</span>
+          <span class="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-violet-950 text-violet-300 border border-violet-700/60 hidden sm:inline">Learner Space &amp; Auth</span>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Billing Region Preview Selector (For reviewer/testing only: sets simulated student's assigned residency) -->
+          <div class="flex items-center gap-1.5 bg-stone-800/90 px-2 py-1 rounded-md border border-stone-700">
+            <span class="text-stone-400 text-[10px] uppercase font-mono tracking-wider hidden sm:inline">Assigned:</span>
+            <select id="select-pricing-region" onchange="setAssignedRegion(this.value)" class="bg-stone-900 text-violet-300 font-semibold text-xs rounded px-1.5 py-0.5 border border-stone-700 focus:outline-none focus:border-violet-500 cursor-pointer">
+              <option value="PKR">Pakistan (PKR ₨)</option>
+              <option value="INR">India (INR ₹)</option>
+              <option value="USD">Global (USD $)</option>
+            </select>
+          </div>
+
+          <!-- Account State Selector (Visible when in Account Status View) -->
+          <div id="account-state-controls" class="hidden flex items-center gap-1 bg-stone-800/90 px-2 py-1 rounded-md border border-stone-700">
+            <select id="select-account-state" onchange="setSimulatedAccountStatus(this.value)" class="bg-stone-900 text-stone-200 text-xs rounded px-1 py-0.5 border border-stone-700 cursor-pointer">
+              <option value="UNVERIFIED">UNVERIFIED</option>
+              <option value="PENDING">PENDING</option>
+              <option value="ACTIVE" selected>ACTIVE</option>
+              <option value="REJECTED">REJECTED</option>
+              <option value="SUSPENDED">SUSPENDED</option>
+            </select>
+          </div>
+
+          <!-- Theme Toggle -->
+          <div class="flex items-center bg-stone-800 p-0.5 rounded-lg border border-stone-700">
+            <button onclick="setTheme('dark')" id="btn-theme-dark" class="theme-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-violet-600 text-white cursor-pointer" title="Dark Mode">🌙</button>
+            <button onclick="setTheme('light')" id="btn-theme-light" class="theme-btn px-2 py-0.5 rounded text-[11px] font-semibold text-stone-400 hover:text-white cursor-pointer" title="Light Mode">☀️</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Scrollable View Selector Strip -->
+      <div class="w-full overflow-x-auto no-scrollbar">
+        <nav class="flex items-center gap-1 bg-stone-800/80 p-0.5 rounded-lg border border-stone-700/60 w-max" role="tablist">
+          <button onclick="switchView('register')" id="tab-register" class="view-tab px-2.5 py-1 rounded-md font-medium text-stone-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap">Register</button>
+          <button onclick="switchView('account-status')" id="tab-account-status" class="view-tab px-2.5 py-1 rounded-md font-medium text-stone-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap">Account Status</button>
+          <button onclick="switchView('subscribe')" id="tab-subscribe" class="view-tab px-2.5 py-1 rounded-md font-medium text-stone-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap">Pricing &amp; Matrix</button>
+          <button onclick="switchView('my-learning')" id="tab-my-learning" class="view-tab px-2.5 py-1 rounded-md font-medium text-white bg-violet-600 transition-colors cursor-pointer whitespace-nowrap">My Learning</button>
+          <button onclick="switchView('library')" id="tab-library" class="view-tab px-2.5 py-1 rounded-md font-medium text-stone-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap">Personal Library</button>
+          <button onclick="switchView('player')" id="tab-player" class="view-tab px-2.5 py-1 rounded-md font-medium text-stone-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap">Learning Player</button>
+          <button onclick="switchView('bookmarks')" id="tab-bookmarks" class="view-tab px-2.5 py-1 rounded-md font-medium text-stone-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap">Bookmarks</button>
+          <button onclick="switchView('notes')" id="tab-notes" class="view-tab px-2.5 py-1 rounded-md font-medium text-stone-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap">Notes</button>
+          <button onclick="switchView('specs')" id="tab-specs" class="view-tab px-2.5 py-1 rounded-md font-medium text-stone-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap">Design Specs</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================= -->
+  <!-- MAIN APP CONTAINER (Trimodal & Theme Reactive)                            -->
+  <!-- ========================================================================= -->
+  <div id="prototype-canvas" class="min-h-[calc(100vh-45px)] flex flex-col justify-between">
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 1: REGISTRATION & ONBOARDING (/register)                             -->
+    <!-- ========================================================================= -->
+    <section id="view-register" class="prototype-view hidden flex-1 py-12 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-md w-full mx-auto space-y-6">
+        <!-- Horizon E Logo & Header -->
+        <div class="text-center space-y-2">
+          <div class="inline-flex items-center justify-center p-3 rounded-2xl bg-violet-600/10 border border-violet-500/20 text-violet-600 dark:text-violet-400 shadow-inner">
+            <!-- Canonical Horizon E SVG -->
+            <svg width="36" height="36" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="15" y="15" width="70" height="14" rx="7" fill="url(#brand-grad)" />
+              <rect x="15" y="43" width="52" height="14" rx="7" fill="url(#brand-grad)" />
+              <rect x="15" y="71" width="70" height="14" rx="7" fill="url(#brand-grad)" />
+              <path d="M 85 22 C 95 38 95 62 85 78" stroke="url(#brand-grad)" stroke-width="8" stroke-linecap="round" fill="none" />
+              <defs>
+                <linearGradient id="brand-grad" x1="15" y1="15" x2="95" y2="85" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#a78bfa" />
+                  <stop offset="1" stop-color="#7c3aed" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <h1 class="text-2xl font-bold tracking-tight text-stone-900 dark:text-white">Create your Edclipse Account</h1>
+          <p class="text-sm text-stone-600 dark:text-zinc-400">Join our cohort of elite software and AI engineers.</p>
+        </div>
+
+        <!-- Registration Card -->
+        <div class="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 sm:p-8 shadow-xl space-y-5">
+          <!-- Invite / Referral Code Notice -->
+          <div class="p-3 rounded-xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800/60 flex items-start gap-3">
+            <span class="text-lg">🎁</span>
+            <div class="text-xs">
+              <p class="font-semibold text-violet-900 dark:text-violet-300">Invite Code Verified: <span class="font-mono bg-violet-100 dark:bg-violet-900/60 px-1.5 py-0.5 rounded text-violet-700 dark:text-violet-200">ED-LAUNCH26</span></p>
+              <p class="text-violet-700 dark:text-violet-400 mt-0.5">1 Free Starter Credit will be granted upon admissions approval.</p>
+            </div>
+          </div>
+
+          <form onsubmit="event.preventDefault(); simulateRegistration();" class="space-y-4">
+            <!-- Full Name -->
+            <div>
+              <label class="block text-xs font-semibold text-stone-700 dark:text-zinc-300 mb-1.5" for="reg-name">Full Name</label>
+              <input id="reg-name" type="text" value="Hamza Tariq" required placeholder="e.g. Tariq Khan" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-stone-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] text-stone-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500 transition-all">
+            </div>
+
+            <!-- Email Address -->
+            <div>
+              <label class="block text-xs font-semibold text-stone-700 dark:text-zinc-300 mb-1.5" for="reg-email">Student Email Address</label>
+              <input id="reg-email" type="email" value="hamza.tariq@example.com" required placeholder="student@university.edu or name@email.com" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-stone-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] text-stone-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500 transition-all">
+            </div>
+
+            <!-- Password with Dynamic Strength Meter -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="block text-xs font-semibold text-stone-700 dark:text-zinc-300" for="reg-password">Password</label>
+                <span id="pwd-strength-label" class="text-[11px] font-mono font-medium text-emerald-600 dark:text-emerald-400">Sovereign Grade</span>
+              </div>
+              <input id="reg-password" type="password" value="SovereignSecure!2026" oninput="updatePasswordMeter(this.value)" required class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-stone-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] text-stone-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500 transition-all">
+              
+              <!-- 4-Stage Strength Bar -->
+              <div class="grid grid-cols-4 gap-1.5 mt-2">
+                <div id="pwd-bar-1" class="h-1.5 rounded-full bg-emerald-500 transition-all"></div>
+                <div id="pwd-bar-2" class="h-1.5 rounded-full bg-emerald-500 transition-all"></div>
+                <div id="pwd-bar-3" class="h-1.5 rounded-full bg-emerald-500 transition-all"></div>
+                <div id="pwd-bar-4" class="h-1.5 rounded-full bg-emerald-500 transition-all"></div>
+              </div>
+              <p class="text-[11px] text-stone-500 dark:text-zinc-500 mt-1.5">Must be at least 8 characters with numbers and symbols.</p>
+            </div>
+
+            <!-- Confirm Password -->
+            <div>
+              <label class="block text-xs font-semibold text-stone-700 dark:text-zinc-300 mb-1.5" for="reg-confirm">Confirm Password</label>
+              <input id="reg-confirm" type="password" value="SovereignSecure!2026" required class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-stone-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] text-stone-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500 transition-all">
+            </div>
+
+            <!-- Terms agreement -->
+            <div class="flex items-start gap-2 pt-1">
+              <input id="terms-chk" type="checkbox" checked required class="mt-0.5 rounded border-stone-300 dark:border-zinc-700 text-violet-600 focus:ring-violet-500">
+              <label for="terms-chk" class="text-xs text-stone-600 dark:text-zinc-400">
+                I agree to the <a href="#" class="text-violet-600 dark:text-violet-400 hover:underline">Terms of Service</a>, <a href="#" class="text-violet-600 dark:text-violet-400 hover:underline">Single-Device Access Policy</a>, and <a href="#" class="text-violet-600 dark:text-violet-400 hover:underline">Honor Code</a>.
+              </label>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" class="btn-specular w-full py-3 px-4 rounded-xl font-semibold text-sm text-white bg-violet-600 hover:bg-violet-700 active:bg-violet-800 transition-all shadow-md cursor-pointer flex items-center justify-center gap-2">
+              <span>Complete Registration</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </button>
+          </form>
+
+          <div class="pt-2 text-center text-xs text-stone-500 dark:text-zinc-400 border-t border-stone-100 dark:border-[#1f1f2e]">
+            Already have an account? 
+            <a href="javascript:void(0)" onclick="alert('Redirects to /login')" class="font-semibold text-violet-600 dark:text-violet-400 hover:underline">Sign In</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 2: ACCOUNT STATUS CENTER (/account-status & /verify-email)           -->
+    <!-- ========================================================================= -->
+    <section id="view-account-status" class="prototype-view hidden flex-1 py-12 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-xl w-full mx-auto space-y-6">
+        <!-- Breadcrumb / Header -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-stone-500 dark:text-zinc-400">
+            <span>Identity &amp; Governance</span>
+            <span>/</span>
+            <span class="text-violet-600 dark:text-violet-400">Account Status</span>
+          </div>
+          <span class="text-xs text-stone-500 dark:text-zinc-500">ID: usr_89f2a</span>
+        </div>
+
+        <!-- Dynamic State Card (Simulates all 5 states) -->
+        <div id="status-card-container" class="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 sm:p-8 shadow-xl space-y-6">
+          
+          <!-- State 1: UNVERIFIED -->
+          <div id="state-unverified" class="account-state-panel hidden space-y-5">
+            <div class="flex items-start gap-4">
+              <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center text-xl shrink-0">
+                ✉️
+              </div>
+              <div class="space-y-1">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                  <span>UNVERIFIED</span>
+                </div>
+                <h2 class="text-lg font-bold text-stone-900 dark:text-white">Verify Your Email Address</h2>
+                <p class="text-sm text-stone-600 dark:text-zinc-400">We sent a 24-hour verification link to <span class="font-medium text-stone-900 dark:text-zinc-200">hamza.tariq@example.com</span>. Please click the link to advance your admission review.</p>
+              </div>
+            </div>
+
+            <!-- Resend Box with Cooldown Timer -->
+            <div class="p-4 rounded-xl bg-stone-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] flex items-center justify-between gap-4">
+              <div class="text-xs">
+                <p class="font-semibold text-stone-800 dark:text-zinc-200">Haven't received the email?</p>
+                <p class="text-stone-500 dark:text-zinc-400">Check your spam folder or trigger a new secure token.</p>
+              </div>
+              <button id="btn-resend" onclick="triggerResendVerification()" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-stone-200 dark:bg-zinc-800 text-stone-800 dark:text-zinc-200 hover:bg-violet-600 hover:text-white dark:hover:bg-violet-600 transition-colors shrink-0 cursor-pointer">
+                Resend Email (<span id="resend-countdown">48s</span>)
+              </button>
+            </div>
+
+            <!-- Token Simulation Banner -->
+            <div class="p-3 rounded-lg border border-violet-500/30 bg-violet-500/5 text-xs text-violet-700 dark:text-violet-300 flex items-center justify-between">
+              <span>Simulation: Testing email verification token?</span>
+              <button onclick="setSimulatedAccountStatus('PENDING'); alert('Cryptographic 24h token verified! Account status transitioned to PENDING review.');" class="underline font-semibold cursor-pointer">Simulate Token Click</button>
+            </div>
+          </div>
+
+          <!-- State 2: PENDING REVIEW -->
+          <div id="state-pending" class="account-state-panel hidden space-y-5">
+            <div class="flex items-start gap-4">
+              <div class="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-500 flex items-center justify-center text-xl shrink-0">
+                ⏳
+              </div>
+              <div class="space-y-1">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
+                  <span>PENDING APPROVAL</span>
+                </div>
+                <h2 class="text-lg font-bold text-stone-900 dark:text-white">Admissions Review in Progress</h2>
+                <p class="text-sm text-stone-600 dark:text-zinc-400">Your email has been verified. Founder and admissions staff are reviewing your application to preserve high peer discussion standards.</p>
+              </div>
+            </div>
+
+            <!-- Live Status Polling Indicator -->
+            <div class="p-4 rounded-xl bg-stone-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-stone-700 dark:text-zinc-300">Live Status Polling</span>
+                <span class="text-stone-500 dark:text-zinc-500 font-mono">Next check in 14s</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-stone-200 dark:bg-zinc-800 overflow-hidden">
+                <div class="h-full bg-blue-500 w-2/3 animate-pulse"></div>
+              </div>
+              <p class="text-[11px] text-stone-500 dark:text-zinc-400">Typical turnaround is under 24 hours. You will receive an email notice when approved.</p>
+            </div>
+
+            <!-- Developer Simulation CTA -->
+            <button onclick="setSimulatedAccountStatus('ACTIVE');" class="w-full py-2.5 rounded-xl border border-dashed border-violet-500/50 text-xs font-semibold text-violet-600 dark:text-violet-400 hover:bg-violet-500/10 transition-colors cursor-pointer">
+              [Reviewer Action: Simulate Founder Approval &rarr; Make ACTIVE]
+            </button>
+          </div>
+
+          <!-- State 3: ACTIVE (Approved) -->
+          <div id="state-active" class="account-state-panel space-y-5">
+            <div class="flex items-start gap-4">
+              <div class="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center text-xl shrink-0">
+                ✓
+              </div>
+              <div class="space-y-1">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  <span>ACTIVE STUDENT</span>
+                </div>
+                <h2 class="text-lg font-bold text-stone-900 dark:text-white">Account Verified &amp; Active</h2>
+                <p class="text-sm text-stone-600 dark:text-zinc-400">You have full access to Edclipse. Your wallet and Starter entitlement have been initialized.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="p-3 rounded-xl bg-stone-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732]">
+                <span class="text-stone-500 dark:text-zinc-500 block">Current Plan:</span>
+                <span class="font-bold text-stone-900 dark:text-white text-sm">Plus Member</span>
+              </div>
+              <div class="p-3 rounded-xl bg-stone-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732]">
+                <span class="text-stone-500 dark:text-zinc-500 block">Available Credits:</span>
+                <span class="font-bold text-violet-600 dark:text-violet-400 text-sm">3 Credits</span>
+              </div>
+            </div>
+
+            <button onclick="switchView('my-learning')" class="btn-specular w-full py-3 rounded-xl font-semibold text-sm text-white bg-violet-600 hover:bg-violet-700 transition-all shadow-md cursor-pointer flex items-center justify-center gap-2">
+              <span>Go to My Learning Workspace</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </button>
+          </div>
+
+          <!-- State 4: REJECTED -->
+          <div id="state-rejected" class="account-state-panel hidden space-y-5">
+            <div class="flex items-start gap-4">
+              <div class="w-12 h-12 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 flex items-center justify-center text-xl shrink-0">
+                ✕
+              </div>
+              <div class="space-y-1">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-300 dark:border-red-800">
+                  <span>APPLICATION NOT APPROVED</span>
+                </div>
+                <h2 class="text-lg font-bold text-stone-900 dark:text-white">Admission Review Decision</h2>
+                <p class="text-sm text-stone-600 dark:text-zinc-400">Unfortunately, your application could not be admitted in this cohort due to capacity constraints or unverified invitation credentials.</p>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-stone-50 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] text-xs space-y-2">
+              <p class="font-semibold text-stone-800 dark:text-zinc-200">What are my options?</p>
+              <ul class="list-disc pl-4 space-y-1 text-stone-600 dark:text-zinc-400">
+                <li>You may re-apply with an updated portfolio after 30 days.</li>
+                <li>If you have an institutional sponsorship letter, submit an appeal below.</li>
+              </ul>
+            </div>
+
+            <button onclick="alert('Opens support desk modal for admissions appeal');" class="w-full py-2.5 rounded-xl border border-stone-300 dark:border-zinc-700 text-xs font-semibold text-stone-700 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+              Contact Admissions Appeal Desk
+            </button>
+          </div>
+
+          <!-- State 5: SUSPENDED -->
+          <div id="state-suspended" class="account-state-panel hidden space-y-5">
+            <div class="flex items-start gap-4">
+              <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center text-xl shrink-0">
+                🔒
+              </div>
+              <div class="space-y-1">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                  <span>ACCOUNT SUSPENDED</span>
+                </div>
+                <h2 class="text-lg font-bold text-stone-900 dark:text-white">Security Suspension (Single-Device Violation)</h2>
+                <p class="text-sm text-stone-600 dark:text-zinc-400">Automated security detected simultaneous streaming sessions across 3 distinct IP addresses in violation of Rule 14 Single-Device policy.</p>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300 space-y-1">
+              <p class="font-semibold">Security Incident #SEC-2026-981</p>
+              <p>Your enrollment credentials and wallet funds are locked pending identity verification.</p>
+            </div>
+
+            <button onclick="alert('Redirects to security appeal verification flow');" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors cursor-pointer">
+              Submit Device Security Verification
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 3: 30-DAY MEMBERSHIP MATRIX (/subscribe)                             -->
+    <!-- ========================================================================= -->
+    <section id="view-subscribe" class="prototype-view hidden flex-1 py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-10">
+      <!-- Title & Policy Assurance -->
+      <div class="text-center max-w-3xl mx-auto space-y-3">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-300 dark:border-violet-800">
+          <span>⚡ 30-Day Institutional Learning Passes</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-stone-900 dark:text-white">Predictable, Transparent Education</h1>
+        <p class="text-sm sm:text-base text-stone-600 dark:text-zinc-400">Unlock complete course tracks with monthly credits. Switch or cancel anytime without surprise charges.</p>
+        
+        <!-- BILLING MANDATE: Fixed Region Banner (No currency switching dropdown for students!) -->
+        <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-stone-100 dark:bg-[#181824] border border-stone-200 dark:border-[#272732] text-xs text-stone-700 dark:text-zinc-300 mt-2">
+          <span class="text-base">📍</span>
+          <div>
+            <span class="font-semibold">Verified Student Billing Residency:</span> 
+            <span id="label-assigned-residency" class="text-violet-600 dark:text-violet-400 font-mono font-bold">Pakistan (PKR ₨)</span>
+            <span class="text-stone-500 dark:text-zinc-500 text-[11px] ml-1.5">— Pricing is fixed per institutional profile. Students cannot modify currency.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4-Tier Matrix Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        
+        <!-- TIER 1: STARTER -->
+        <div class="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 flex flex-col justify-between space-y-6 shadow-sm hover:border-stone-300 dark:hover:border-zinc-700 transition-all">
+          <div class="space-y-4">
+            <div class="space-y-1">
+              <span class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-zinc-400 font-mono">Starter Tier</span>
+              <h3 class="text-xl font-bold text-stone-900 dark:text-white">Community</h3>
+              <p class="text-xs text-stone-500 dark:text-zinc-400">Included free for all admitted students.</p>
+            </div>
+            
+            <div class="py-2">
+              <div class="flex items-baseline gap-1">
+                <span class="text-3xl font-extrabold text-stone-900 dark:text-white">Free</span>
+                <span class="text-xs text-stone-500 dark:text-zinc-400">/ 30 Days</span>
+              </div>
+              <span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">Automatic with admission approval</span>
+            </div>
+
+            <!-- Features Checklist -->
+            <ul class="space-y-2.5 text-xs text-stone-600 dark:text-zinc-300 pt-2 border-t border-stone-100 dark:border-zinc-800/80">
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span><strong>1 Course Credit</strong> / 30 Days</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span><strong>1 Concurrent</strong> Enrollment Slot</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span>720p Video Streaming</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span>Community Discussion Forum</span>
+              </li>
+              <li class="flex items-center gap-2 text-stone-400 dark:text-zinc-500">
+                <span>✕</span>
+                <span>Offline Downloads</span>
+              </li>
+            </ul>
+          </div>
+
+          <button disabled class="w-full py-2.5 rounded-xl font-semibold text-xs bg-stone-100 dark:bg-zinc-800/60 text-stone-400 dark:text-zinc-500 border border-stone-200 dark:border-zinc-700/50 cursor-not-allowed">
+            Current Baseline
+          </button>
+        </div>
+
+        <!-- TIER 2: CORE -->
+        <div class="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 flex flex-col justify-between space-y-6 shadow-sm hover:border-violet-500/50 transition-all">
+          <div class="space-y-4">
+            <div class="space-y-1">
+              <span class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-zinc-400 font-mono">Core Tier</span>
+              <h3 class="text-xl font-bold text-stone-900 dark:text-white">Foundational</h3>
+              <p class="text-xs text-stone-500 dark:text-zinc-400">For steady, continuous software learning.</p>
+            </div>
+            
+            <div class="py-2">
+              <div class="flex items-baseline gap-1">
+                <span id="price-core" class="text-3xl font-extrabold text-stone-900 dark:text-white">₨ 4,999</span>
+                <span class="text-xs text-stone-500 dark:text-zinc-400">/ 30 Days</span>
+              </div>
+              <span class="text-[11px] text-stone-500 dark:text-zinc-400">Manual 30-day pass • No auto-charge</span>
+            </div>
+
+            <!-- Features Checklist -->
+            <ul class="space-y-2.5 text-xs text-stone-600 dark:text-zinc-300 pt-2 border-t border-stone-100 dark:border-zinc-800/80">
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span><strong>2 Course Credits</strong> / 30 Days</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span><strong>1 Concurrent</strong> Enrollment Slot</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span>Full 1080p HD Streaming</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span>Downloadable Slide Decks</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span>Instructor Q&amp;A Responses</span>
+              </li>
+            </ul>
+          </div>
+
+          <button onclick="alert('Opens Wallet / Checkout Modal for Core tier');" class="w-full py-2.5 rounded-xl font-semibold text-xs text-stone-800 dark:text-zinc-200 bg-stone-100 dark:bg-zinc-800 hover:bg-violet-600 hover:text-white dark:hover:bg-violet-600 transition-colors cursor-pointer">
+            Select Core Pass
+          </button>
+        </div>
+
+        <!-- TIER 3: PLUS (Featured / Amethyst Highlight) -->
+        <div class="relative bg-white dark:bg-[#151522] border-2 border-violet-500/80 rounded-2xl p-6 flex flex-col justify-between space-y-6 shadow-xl shadow-violet-500/10">
+          <div class="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-violet-600 text-white text-[10px] font-bold tracking-wider uppercase shadow-md">
+            Most Popular
+          </div>
+
+          <div class="space-y-4">
+            <div class="space-y-1">
+              <span class="text-xs font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400 font-mono">Plus Tier</span>
+              <h3 class="text-xl font-bold text-stone-900 dark:text-white">Accelerated</h3>
+              <p class="text-xs text-stone-500 dark:text-zinc-400">For ambitious engineers mastering complex stacks.</p>
+            </div>
+            
+            <div class="py-2">
+              <div class="flex items-baseline gap-1">
+                <span id="price-plus" class="text-3xl font-extrabold text-stone-900 dark:text-white">₨ 9,999</span>
+                <span class="text-xs text-stone-500 dark:text-zinc-400">/ 30 Days</span>
+              </div>
+              <span class="text-[11px] text-violet-600 dark:text-violet-400 font-semibold">Active Plan • 18 Days Left</span>
+            </div>
+
+            <!-- Features Checklist -->
+            <ul class="space-y-2.5 text-xs text-stone-600 dark:text-zinc-300 pt-2 border-t border-stone-100 dark:border-zinc-800/80">
+              <li class="flex items-center gap-2">
+                <span class="text-violet-500 font-bold">✓</span>
+                <span><strong>5 Course Credits</strong> / 30 Days</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-violet-500 font-bold">✓</span>
+                <span><strong>3 Concurrent</strong> Enrollment Slots</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-violet-500 font-bold">✓</span>
+                <span>Priority 1080p Multi-CDN Stream</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-violet-500 font-bold">✓</span>
+                <span>Subtitle Studio AI Dual-Captions</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-violet-500 font-bold">✓</span>
+                <span>Full Source Code ZIPs &amp; Repos</span>
+              </li>
+            </ul>
+          </div>
+
+          <button onclick="alert('You are currently on Plus plan. Option to extend 30 days.');" class="btn-specular w-full py-2.5 rounded-xl font-semibold text-xs text-white bg-violet-600 hover:bg-violet-700 transition-all shadow-md cursor-pointer">
+            Extend 30 Days
+          </button>
+        </div>
+
+        <!-- TIER 4: ELITE -->
+        <div class="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 flex flex-col justify-between space-y-6 shadow-sm hover:border-violet-500/50 transition-all">
+          <div class="space-y-4">
+            <div class="space-y-1">
+              <span class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-zinc-400 font-mono">Elite Tier</span>
+              <h3 class="text-xl font-bold text-stone-900 dark:text-white">Mastery Track</h3>
+              <p class="text-xs text-stone-500 dark:text-zinc-400">Total access for senior leaders &amp; architects.</p>
+            </div>
+            
+            <div class="py-2">
+              <div class="flex items-baseline gap-1">
+                <span id="price-elite" class="text-3xl font-extrabold text-stone-900 dark:text-white">₨ 18,999</span>
+                <span class="text-xs text-stone-500 dark:text-zinc-400">/ 30 Days</span>
+              </div>
+              <span class="text-[11px] text-stone-500 dark:text-zinc-400">Maximum allowances baseline</span>
+            </div>
+
+            <!-- Features Checklist -->
+            <ul class="space-y-2.5 text-xs text-stone-600 dark:text-zinc-300 pt-2 border-t border-stone-100 dark:border-zinc-800/80">
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span><strong>8 Course Credits</strong> / 30 Days</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span><strong>5 Concurrent</strong> Enrollment Slots</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span>Bi-Weekly Live Founder Office Hours</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span>All Specialized Career Tracks</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="text-emerald-500 font-bold">✓</span>
+                <span>Priority Certificate Verification</span>
+              </li>
+            </ul>
+          </div>
+
+          <button onclick="alert('Opens Wallet / Checkout Modal for Elite tier');" class="w-full py-2.5 rounded-xl font-semibold text-xs text-stone-800 dark:text-zinc-200 bg-stone-100 dark:bg-zinc-800 hover:bg-violet-600 hover:text-white dark:hover:bg-violet-600 transition-colors cursor-pointer">
+            Select Elite Pass
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Business Decision Transparency Strip -->
+      <div class="rounded-2xl p-6 bg-stone-50 dark:bg-[#151520] border border-stone-200 dark:border-[#272732] grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-2 font-semibold text-stone-900 dark:text-white">
+            <span class="text-violet-500">🛡️</span>
+            <span>DEC-026: Manual Renewal Guarantee</span>
+          </div>
+          <p class="text-stone-500 dark:text-zinc-400">No sneaky recurring card charges. We send reminder notices 3 days prior. You choose when to top-up and renew.</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-2 font-semibold text-stone-900 dark:text-white">
+            <span class="text-violet-500">⏱️</span>
+            <span>DEC-028: 30-Day Course Access</span>
+          </div>
+          <p class="text-stone-500 dark:text-zinc-400">Each credit redeemed gives you a full 30 days of lecture streaming, even if your underlying membership cycle concludes earlier.</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-2 font-semibold text-stone-900 dark:text-white">
+            <span class="text-violet-500">✨</span>
+            <span>DEC-029: 100% Ad-Free Direct Purchases</span>
+          </div>
+          <p class="text-stone-500 dark:text-zinc-400">Courses purchased directly via digital wallet or Safepay receive permanent commercial uninterrupted playback.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 4: MY LEARNING DASHBOARD (/my-learning)                              -->
+    <!-- ========================================================================= -->
+    <section id="view-my-learning" class="prototype-view flex-1 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-8">
+      <!-- Learner Welcome & Metrics Strip -->
+      <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-6 border-b border-stone-200 dark:border-[#272732]">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-stone-500 dark:text-zinc-400">
+            <span>Student Learning Space</span>
+            <span>/</span>
+            <span class="text-violet-600 dark:text-violet-400">Workspace</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-white">Welcome back, Hamza</h1>
+          <p class="text-xs sm:text-sm text-stone-600 dark:text-zinc-400">You're making great progress in your GPU Optimization track.</p>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="px-3.5 py-2 rounded-xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] flex items-center gap-3 shadow-sm">
+            <span class="text-xl">🔥</span>
+            <div class="text-xs">
+              <span class="font-bold text-stone-900 dark:text-white block">5-Day Streak</span>
+              <span class="text-stone-500 dark:text-zinc-400">28.4 total hours</span>
+            </div>
+          </div>
+
+          <div class="px-3.5 py-2 rounded-xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800/60 flex items-center gap-3">
+            <span class="text-xl">🎟️</span>
+            <div class="text-xs">
+              <span class="font-bold text-violet-900 dark:text-violet-300 block">3 Credits Available</span>
+              <span class="text-violet-700 dark:text-violet-400">Plus Plan (18d left)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONTINUE WATCHING HERO CARD -->
+      <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-stone-900 via-stone-900 to-[#1e152f] text-white p-6 sm:p-8 border border-stone-800 shadow-2xl">
+        <div class="max-w-2xl space-y-4">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-500/20 text-violet-300 border border-violet-500/30">
+            <span class="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse"></span>
+            <span>CONTINUE WATCHING</span>
+          </div>
+
+          <div class="space-y-1">
+            <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Deep Learning Systems with PyTorch &amp; CUDA</h2>
+            <p class="text-sm text-zinc-300">Lecture 14: Custom GPU Kernels &amp; Triton Compiler Basics (Section 3)</p>
+          </div>
+
+          <!-- Progress Bar & Position -->
+          <div class="space-y-1.5 max-w-lg">
+            <div class="flex items-center justify-between text-xs text-zinc-400 font-mono">
+              <span>Position: 18:24 / 24:50</span>
+              <span class="text-violet-400 font-semibold">74% Complete</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+              <div class="h-full bg-violet-500 rounded-full" style="width: 74%;"></div>
+            </div>
+          </div>
+
+          <div class="pt-2 flex flex-wrap items-center gap-3">
+            <button onclick="switchView('player')" class="btn-specular px-5 py-2.5 rounded-xl font-semibold text-xs text-white bg-violet-600 hover:bg-violet-700 transition-all shadow-lg flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <span>Resume Lecture [18:24]</span>
+            </button>
+            <button onclick="switchView('notes')" class="px-4 py-2.5 rounded-xl font-semibold text-xs text-zinc-300 bg-zinc-800/80 hover:bg-zinc-700 transition-colors border border-zinc-700 flex items-center gap-2 cursor-pointer">
+              <span>View Lecture Notes (2)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FILTER TABS & SEARCH -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+        <!-- Tabs -->
+        <div class="flex items-center gap-1 p-1 rounded-xl bg-stone-100 dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] text-xs">
+          <button onclick="filterMyLearningTab('ALL')" id="ml-tab-ALL" class="ml-tab px-3.5 py-1.5 rounded-lg font-semibold bg-white dark:bg-violet-600 text-stone-900 dark:text-white shadow-sm transition-colors cursor-pointer">All Courses (3)</button>
+          <button onclick="filterMyLearningTab('IN_PROGRESS')" id="ml-tab-IN_PROGRESS" class="ml-tab px-3.5 py-1.5 rounded-lg font-medium text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer">In Progress (2)</button>
+          <button onclick="filterMyLearningTab('COMPLETED')" id="ml-tab-COMPLETED" class="ml-tab px-3.5 py-1.5 rounded-lg font-medium text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer">Completed (1)</button>
+        </div>
+
+        <!-- Search with instant debounce -->
+        <div class="relative w-full sm:w-72">
+          <input type="text" placeholder="Search my courses..." oninput="filterMyLearningSearch(this.value)" class="w-full px-3.5 py-2 pl-9 rounded-xl text-xs bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] text-stone-900 dark:text-zinc-100 placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-violet-500">
+          <svg class="w-4 h-4 text-stone-400 dark:text-zinc-500 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        </div>
+      </div>
+
+      <!-- COURSE CARDS GRID -->
+      <div id="mylearning-courses-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        
+        <!-- Course 1: In Progress -->
+        <div class="mylearning-card bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all group flex flex-col justify-between" data-status="IN_PROGRESS" data-title="Deep Learning Systems with PyTorch & CUDA">
+          <div>
+            <!-- Thumbnail with overlay -->
+            <div class="relative aspect-video bg-zinc-900 overflow-hidden cursor-pointer" onclick="switchView('player')">
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent z-10"></div>
+              <div class="w-full h-full flex items-center justify-center bg-violet-950/40 text-violet-400 group-hover:scale-105 transition-transform duration-300">
+                <span class="text-4xl">⚡</span>
+              </div>
+              <div class="absolute bottom-2.5 left-3 right-3 z-20 flex items-center justify-between text-[11px] text-zinc-300">
+                <span class="font-mono">28 of 38 Lectures</span>
+                <span class="px-2 py-0.5 rounded-full bg-violet-600 text-white font-bold">74%</span>
+              </div>
+            </div>
+
+            <!-- Content -->
+            <div class="p-5 space-y-3">
+              <div class="space-y-1">
+                <span class="text-[10px] uppercase font-mono font-bold text-violet-600 dark:text-violet-400">AI &amp; Systems</span>
+                <h3 class="text-base font-bold text-stone-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">Deep Learning Systems with PyTorch &amp; CUDA</h3>
+              </div>
+              
+              <!-- Progress Bar -->
+              <div class="w-full h-1.5 rounded-full bg-stone-100 dark:bg-zinc-800 overflow-hidden">
+                <div class="h-full bg-violet-600" style="width: 74%;"></div>
+              </div>
+
+              <p class="text-xs text-stone-500 dark:text-zinc-400 line-clamp-2">Next: Lecture 14 • Custom GPU Kernels and Triton Basics</p>
+            </div>
+          </div>
+
+          <div class="p-5 pt-0">
+            <button onclick="switchView('player')" class="w-full py-2.5 rounded-xl font-semibold text-xs text-white bg-violet-600 hover:bg-violet-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+              <span>Resume Lecture</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Course 2: In Progress -->
+        <div class="mylearning-card bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all group flex flex-col justify-between" data-status="IN_PROGRESS" data-title="Production Next.js 15 & Server Actions">
+          <div>
+            <div class="relative aspect-video bg-zinc-900 overflow-hidden cursor-pointer" onclick="switchView('player')">
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent z-10"></div>
+              <div class="w-full h-full flex items-center justify-center bg-cyan-950/40 text-cyan-400 group-hover:scale-105 transition-transform duration-300">
+                <span class="text-4xl">🌐</span>
+              </div>
+              <div class="absolute bottom-2.5 left-3 right-3 z-20 flex items-center justify-between text-[11px] text-zinc-300">
+                <span class="font-mono">18 of 42 Lectures</span>
+                <span class="px-2 py-0.5 rounded-full bg-cyan-600 text-white font-bold">42%</span>
+              </div>
+            </div>
+
+            <div class="p-5 space-y-3">
+              <div class="space-y-1">
+                <span class="text-[10px] uppercase font-mono font-bold text-cyan-600 dark:text-cyan-400">Full-Stack Web</span>
+                <h3 class="text-base font-bold text-stone-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition-colors">Production Next.js 15 &amp; Server Actions</h3>
+              </div>
+              
+              <div class="w-full h-1.5 rounded-full bg-stone-100 dark:bg-zinc-800 overflow-hidden">
+                <div class="h-full bg-cyan-600" style="width: 42%;"></div>
+              </div>
+
+              <p class="text-xs text-stone-500 dark:text-zinc-400 line-clamp-2">Next: Lecture 19 • Streaming Metadata &amp; Parallel Routes</p>
+            </div>
+          </div>
+
+          <div class="p-5 pt-0">
+            <button onclick="switchView('player')" class="w-full py-2.5 rounded-xl font-semibold text-xs text-stone-800 dark:text-zinc-200 bg-stone-100 dark:bg-zinc-800 hover:bg-cyan-600 hover:text-white dark:hover:bg-cyan-600 transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+              <span>Resume Lecture</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Course 3: Completed -->
+        <div class="mylearning-card bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all group flex flex-col justify-between" data-status="COMPLETED" data-title="Distributed Microservices with Go & gRPC">
+          <div>
+            <div class="relative aspect-video bg-zinc-900 overflow-hidden cursor-pointer" onclick="switchView('player')">
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent z-10"></div>
+              <div class="w-full h-full flex items-center justify-center bg-emerald-950/40 text-emerald-400 group-hover:scale-105 transition-transform duration-300">
+                <span class="text-4xl">🛡️</span>
+              </div>
+              <div class="absolute top-2.5 right-2.5 z-20 px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold tracking-wider uppercase">
+                COMPLETED ✓
+              </div>
+              <div class="absolute bottom-2.5 left-3 right-3 z-20 flex items-center justify-between text-[11px] text-zinc-300">
+                <span class="font-mono">32 of 32 Lectures</span>
+                <span class="text-emerald-400 font-bold">100%</span>
+              </div>
+            </div>
+
+            <div class="p-5 space-y-3">
+              <div class="space-y-1">
+                <span class="text-[10px] uppercase font-mono font-bold text-emerald-600 dark:text-emerald-400">Backend Architecture</span>
+                <h3 class="text-base font-bold text-stone-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">Distributed Microservices with Go &amp; gRPC</h3>
+              </div>
+              
+              <div class="w-full h-1.5 rounded-full bg-emerald-500 overflow-hidden">
+                <div class="h-full bg-emerald-500" style="width: 100%;"></div>
+              </div>
+
+              <p class="text-xs text-stone-500 dark:text-zinc-400 line-clamp-2">Completed on Oct 14, 2026 • Certificate Verified</p>
+            </div>
+          </div>
+
+          <div class="p-5 pt-0 flex gap-2">
+            <button onclick="alert('Viewing issued cryptographic certificate');" class="flex-1 py-2 rounded-xl font-semibold text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition-colors cursor-pointer">
+              Certificate
+            </button>
+            <button onclick="switchView('player')" class="px-3 py-2 rounded-xl font-semibold text-xs text-stone-700 dark:text-zinc-300 bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 transition-colors cursor-pointer">
+              Review
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 5: PERSONAL LIBRARY WITH ENTITLEMENT BADGES (/my-learning/library)  -->
+    <!-- ========================================================================= -->
+    <section id="view-library" class="prototype-view hidden flex-1 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-8">
+      <div class="space-y-2">
+        <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-stone-500 dark:text-zinc-400">
+          <span>Student Learning Space</span>
+          <span>/</span>
+          <span class="text-violet-600 dark:text-violet-400">Personal Master Library</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-white">Course Catalog &amp; Entitlement Matrix</h1>
+        <p class="text-xs sm:text-sm text-stone-600 dark:text-zinc-400">Every course displays your personalized access status based on your Plus membership (3 credits available).</p>
+      </div>
+
+      <!-- Catalog Grid with Personalized Badges -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        
+        <!-- Item 1: Already Enrolled -->
+        <div class="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="relative aspect-video bg-zinc-900 flex items-center justify-center text-3xl">
+              ⚡
+              <div class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider">
+                ENROLLED
+              </div>
+            </div>
+            <div class="p-4 space-y-2">
+              <span class="text-[10px] font-mono text-stone-400">38 Lectures • 18.5 hrs</span>
+              <h3 class="text-sm font-bold text-stone-900 dark:text-white line-clamp-1">Deep Learning Systems with PyTorch</h3>
+              <p class="text-xs text-stone-500 dark:text-zinc-400 line-clamp-2">Low-level GPU architecture and CUDA memory coalescing.</p>
+            </div>
+          </div>
+          <div class="p-4 pt-0">
+            <button onclick="switchView('player')" class="w-full py-2 rounded-xl text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition-colors cursor-pointer">
+              Go to Player (Enrolled)
+            </button>
+          </div>
+        </div>
+
+        <!-- Item 2: 1-Credit Unlock Available -->
+        <div class="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="relative aspect-video bg-zinc-900 flex items-center justify-center text-3xl">
+              💎
+              <div class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-violet-600 text-white text-[10px] font-bold uppercase tracking-wider">
+                1-CREDIT UNLOCK
+              </div>
+            </div>
+            <div class="p-4 space-y-2">
+              <span class="text-[10px] font-mono text-stone-400">26 Lectures • 12.0 hrs</span>
+              <h3 class="text-sm font-bold text-stone-900 dark:text-white line-clamp-1">Advanced TypeScript 5 Patterns</h3>
+              <p class="text-xs text-stone-500 dark:text-zinc-400 line-clamp-2">Template literals, type gymnastics, and compiler internals.</p>
+            </div>
+          </div>
+          <div class="p-4 pt-0">
+            <button onclick="simulateCreditRedemption('Advanced TypeScript 5 Patterns')" class="btn-specular w-full py-2 rounded-xl text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 transition-colors cursor-pointer">
+              Unlock with 1 Credit
+            </button>
+          </div>
+        </div>
+
+        <!-- Item 3: Included in Plus Membership -->
+        <div class="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="relative aspect-video bg-zinc-900 flex items-center justify-center text-3xl">
+              ☁️
+              <div class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-purple-700 text-white text-[10px] font-bold uppercase tracking-wider">
+                INCLUDED IN PLUS
+              </div>
+            </div>
+            <div class="p-4 space-y-2">
+              <span class="text-[10px] font-mono text-stone-400">44 Lectures • 22.4 hrs</span>
+              <h3 class="text-sm font-bold text-stone-900 dark:text-white line-clamp-1">Kubernetes at Hyperscale</h3>
+              <p class="text-xs text-stone-500 dark:text-zinc-400 line-clamp-2">Multi-cluster routing, Cilium eBPF, and zero-trust mesh.</p>
+            </div>
+          </div>
+          <div class="p-4 pt-0">
+            <button onclick="alert('Enrolling into course included in your Plus plan');" class="w-full py-2 rounded-xl text-xs font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 hover:bg-purple-100 transition-colors cursor-pointer">
+              Activate Included Course
+            </button>
+          </div>
+        </div>
+
+        <!-- Item 4: Direct Purchase Required -->
+        <div class="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="relative aspect-video bg-zinc-900 flex items-center justify-center text-3xl">
+              📈
+              <div class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-stone-700 text-white text-[10px] font-bold uppercase tracking-wider">
+                DIRECT CASH
+              </div>
+            </div>
+            <div class="p-4 space-y-2">
+              <span class="text-[10px] font-mono text-stone-400">50 Lectures • 34.0 hrs</span>
+              <h3 class="text-sm font-bold text-stone-900 dark:text-white line-clamp-1">Quant Trading Systems in Rust</h3>
+              <p class="text-xs text-stone-500 dark:text-zinc-400 line-clamp-2">Order book reconstruction and sub-millisecond execution.</p>
+            </div>
+          </div>
+          <div class="p-4 pt-0">
+            <button onclick="alert('Opens checkout modal for direct cash/wallet purchase');" class="w-full py-2 rounded-xl text-xs font-semibold text-stone-800 dark:text-zinc-200 bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 transition-colors cursor-pointer">
+              Purchase (<span class="currency-tag">₨ 8,500</span>)
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 6: CINEMA LEARNING PLAYER (/learn/[slug]/[lectureId])                 -->
+    <!-- ========================================================================= -->
+    <section id="view-player" class="prototype-view hidden flex-1 flex flex-col bg-black text-white">
+      <!-- Player Top Bar -->
+      <div class="h-12 bg-[#09090d] border-b border-[#272732] px-4 flex items-center justify-between text-xs z-20">
+        <div class="flex items-center gap-3">
+          <button onclick="switchView('my-learning')" class="text-zinc-400 hover:text-white transition-colors flex items-center gap-1 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            <span class="hidden sm:inline">My Learning</span>
+          </button>
+          <span class="text-zinc-700">|</span>
+          <span class="font-semibold text-zinc-200 line-clamp-1">Deep Learning Systems &gt; Lecture 14: Custom GPU Kernels &amp; Triton Basics</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Bookmark Button (Interactive Toggle) -->
+          <button id="player-bookmark-btn" onclick="togglePlayerBookmark()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors flex items-center gap-1.5 cursor-pointer">
+            <span id="player-bookmark-icon">🔖</span>
+            <span id="player-bookmark-label">Bookmark [08:42]</span>
+          </button>
+
+          <!-- Toggle Sidebar -->
+          <button onclick="togglePlayerSidebar()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-violet-600 text-white hover:bg-violet-700 transition-colors cursor-pointer">
+            Curriculum
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Player Viewport & Drawer Layout -->
+      <div class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+        
+        <!-- Video Cinema Stage -->
+        <div class="flex-1 flex flex-col justify-between bg-black relative min-h-[360px] sm:min-h-[480px]">
+          
+          <!-- SIMULATED BUNNY STREAM FRAME -->
+          <div class="relative w-full h-full flex-1 flex items-center justify-center overflow-hidden bg-gradient-to-br from-zinc-950 via-zinc-900 to-black">
+            
+            <!-- VIDEO CONTENT MOCKUP -->
+            <div class="text-center space-y-3 p-6 pointer-events-none select-none">
+              <div class="w-16 h-16 rounded-full bg-violet-600/30 border border-violet-500/50 flex items-center justify-center mx-auto text-violet-300 text-2xl shadow-lg">
+                ▶
+              </div>
+              <p class="font-mono text-xs text-zinc-400">1080p 60fps • Encoded via Bunny Stream CDN</p>
+              <div class="p-3 bg-zinc-950/80 rounded-xl border border-zinc-800 text-[11px] font-mono text-violet-300 max-w-sm mx-auto text-left">
+                <code>__global__ void matmul_kernel(...) {<br/>
+                &nbsp;&nbsp;__shared__ float smem[TILE_SIZE][TILE_SIZE];<br/>
+                &nbsp;&nbsp;// GPU coalesced thread memory access<br/>
+                }</code>
+              </div>
+            </div>
+
+            <!-- MANDATORY ANTI-PIRACY WATERMARK (Drifting subtly across frame) -->
+            <div class="drifting-watermark absolute pointer-events-none select-none text-[10px] font-mono text-zinc-400/35 bg-black/40 backdrop-blur-xs px-2.5 py-1 rounded-md border border-zinc-700/30">
+              UID: usr_89f2a • IP: 182.180.12.94 • 2026-10-21 22:08:14
+            </div>
+
+            <!-- Video Player Controls Overlay -->
+            <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/70 to-transparent space-y-2 z-10">
+              <!-- Timeline Bar -->
+              <div class="relative w-full h-1.5 bg-zinc-700 rounded-full cursor-pointer group">
+                <div class="absolute top-0 left-0 bottom-0 bg-violet-500 rounded-full" style="width: 35%;"></div>
+                <div class="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white shadow-md" style="left: 35%;"></div>
+              </div>
+
+              <!-- Control Buttons -->
+              <div class="flex items-center justify-between text-xs text-zinc-300">
+                <div class="flex items-center gap-3">
+                  <button class="hover:text-white cursor-pointer">▶ Play</button>
+                  <span class="font-mono text-[11px]">08:42 / 24:50</span>
+                  <span class="text-zinc-600">|</span>
+                  <button class="hover:text-white cursor-pointer">🔊 80%</button>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-mono">1080p HD</span>
+                  <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-mono">1.25x</span>
+                  <button class="hover:text-white cursor-pointer">⛶ Fullscreen</button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Tabs Below Player (Overview, Notes, Resources) -->
+          <div class="bg-[#12121a] border-t border-[#272732] p-4 sm:p-6 space-y-4">
+            <div class="flex items-center gap-4 border-b border-[#272732] pb-2 text-xs">
+              <button onclick="switchPlayerTab('overview')" id="ptab-overview" class="ptab font-semibold text-violet-400 border-b-2 border-violet-500 pb-2 -mb-2.5 cursor-pointer">Overview &amp; Downloads</button>
+              <button onclick="switchPlayerTab('notes')" id="ptab-notes" class="ptab font-medium text-zinc-400 hover:text-white pb-2 cursor-pointer">Lecture Notes</button>
+              <button onclick="switchPlayerTab('qa')" id="ptab-qa" class="ptab font-medium text-zinc-400 hover:text-white pb-2 cursor-pointer">Q&amp;A Discussion</button>
+            </div>
+
+            <!-- Tab 1: Overview & Resources -->
+            <div id="pcontent-overview" class="player-tab-content space-y-4 text-xs">
+              <div class="space-y-1">
+                <h3 class="text-sm font-bold text-white">Custom GPU Kernels and Triton Basics</h3>
+                <p class="text-zinc-400 leading-relaxed">In this lecture, we examine why high-level PyTorch abstractions occasionally bottleneck on memory bandwidth. We write our first custom Triton kernel, compare memory wall profiles, and benchmark execution time against standard cuBLAS.</p>
+              </div>
+
+              <!-- Downloadable Collateral -->
+              <div class="space-y-2">
+                <span class="font-semibold text-zinc-300 block">Downloadable Materials:</span>
+                <div class="flex flex-wrap gap-2">
+                  <a href="javascript:void(0)" onclick="alert('Downloading lecture-14-kernel-architecture.pdf');" class="px-3 py-1.5 rounded-lg bg-[#181824] border border-[#272732] hover:border-violet-500 text-zinc-300 flex items-center gap-2 cursor-pointer">
+                    <span>📄</span>
+                    <span>lecture-14-architecture.pdf (2.4 MB)</span>
+                  </a>
+                  <a href="javascript:void(0)" onclick="alert('Downloading triton-starter-repo.zip');" class="px-3 py-1.5 rounded-lg bg-[#181824] border border-[#272732] hover:border-violet-500 text-zinc-300 flex items-center gap-2 cursor-pointer">
+                    <span>📦</span>
+                    <span>triton-starter-kit.zip (850 KB)</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 2: Lecture Notes Editor -->
+            <div id="pcontent-notes" class="player-tab-content hidden space-y-3 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-zinc-300">Inline Markdown Study Notes</span>
+                <button onclick="insertPlayerTimestampNote()" class="px-2.5 py-1 rounded bg-violet-600/30 text-violet-300 border border-violet-500/40 hover:bg-violet-600 hover:text-white transition-colors cursor-pointer">
+                  + Insert Timestamp [08:42]
+                </button>
+              </div>
+              <textarea id="player-notes-textarea" rows="4" class="w-full p-3 rounded-xl bg-[#181824] border border-[#272732] text-zinc-200 text-xs font-mono focus:outline-none focus:border-violet-500" placeholder="Type Markdown notes for this lecture..."></textarea>
+              <div class="flex items-center justify-between text-[11px] text-zinc-500">
+                <span>Autosaved to your Edclipse notebook.</span>
+                <button onclick="alert('Notes saved successfully');" class="px-3 py-1 rounded-lg bg-violet-600 text-white font-semibold cursor-pointer">Save Note</button>
+              </div>
+            </div>
+
+            <!-- Tab 3: Q&A -->
+            <div id="pcontent-qa" class="player-tab-content hidden space-y-3 text-xs">
+              <p class="text-zinc-400">Ask a technical question to the cohort instructor and teaching fellows.</p>
+              <input type="text" placeholder="Post a question..." class="w-full px-3 py-2 rounded-xl bg-[#181824] border border-[#272732] text-zinc-200 focus:outline-none focus:border-violet-500">
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Collapsible Curriculum Sidebar -->
+        <aside id="player-sidebar" class="w-full lg:w-80 bg-[#12121a] border-t lg:border-t-0 lg:border-l border-[#272732] flex flex-col justify-between overflow-y-auto">
+          <div class="p-4 border-b border-[#272732] flex items-center justify-between">
+            <span class="font-bold text-xs uppercase tracking-wider text-zinc-300">Course Syllabus</span>
+            <span class="text-xs font-mono text-violet-400">62% Completed</span>
+          </div>
+
+          <div class="p-3 space-y-4 flex-1 text-xs">
+            <!-- Section 1 -->
+            <div class="space-y-1">
+              <span class="font-semibold text-zinc-400 block px-2">Section 1: Hardware Foundations</span>
+              <div class="space-y-0.5">
+                <div class="p-2 rounded-lg bg-[#181824] text-zinc-300 flex items-center justify-between">
+                  <span>1. GPU Architecture Overview</span>
+                  <span class="text-emerald-400 font-bold">✓</span>
+                </div>
+                <div class="p-2 rounded-lg bg-[#181824] text-zinc-300 flex items-center justify-between">
+                  <span>2. Warp Schedulers &amp; SIMD</span>
+                  <span class="text-emerald-400 font-bold">✓</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 2 -->
+            <div class="space-y-1">
+              <span class="font-semibold text-zinc-400 block px-2">Section 2: Memory &amp; Kernels</span>
+              <div class="space-y-0.5">
+                <div class="p-2 rounded-lg bg-violet-600/20 border border-violet-500/40 text-violet-300 font-semibold flex items-center justify-between">
+                  <span>14. Custom GPU Kernels (Playing)</span>
+                  <span class="text-violet-400 animate-pulse">▷</span>
+                </div>
+                <div class="p-2 rounded-lg bg-[#181824] text-zinc-400 flex items-center justify-between">
+                  <span>15. Shared Memory Coalescing</span>
+                  <span class="text-zinc-600 font-mono text-[10px]">14:20</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 7: STUDENT BOOKMARKS (/bookmarks)                                    -->
+    <!-- ========================================================================= -->
+    <section id="view-bookmarks" class="prototype-view hidden flex-1 py-8 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full space-y-6">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-stone-500 dark:text-zinc-400">
+          <span>Student Learning Space</span>
+          <span>/</span>
+          <span class="text-violet-600 dark:text-violet-400">Timestamped Bookmarks</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-white">Saved Lecture Bookmarks</h1>
+        <p class="text-xs sm:text-sm text-stone-600 dark:text-zinc-400">Instant deep-links into specific lecture moments across all enrolled courses.</p>
+      </div>
+
+      <!-- Bookmarks List -->
+      <div class="space-y-3">
+        <!-- Bookmark 1 -->
+        <div class="p-4 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-violet-500/40 transition-colors">
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-300 dark:border-violet-800">
+                08:42
+              </span>
+              <span class="text-xs font-semibold text-stone-900 dark:text-white">Deep Learning Systems with PyTorch &amp; CUDA</span>
+            </div>
+            <p class="text-xs text-stone-600 dark:text-zinc-300">Lecture 14 • Shared memory matrix multiplication tile formula</p>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="switchView('player')" class="px-3.5 py-1.5 rounded-xl font-semibold text-xs text-white bg-violet-600 hover:bg-violet-700 transition-colors cursor-pointer">
+              Jump to [08:42]
+            </button>
+            <button onclick="this.closest('.p-4').remove();" class="p-2 rounded-xl text-stone-400 hover:text-red-500 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer" title="Delete Bookmark">
+              🗑️
+            </button>
+          </div>
+        </div>
+
+        <!-- Bookmark 2 -->
+        <div class="p-4 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-violet-500/40 transition-colors">
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-300 dark:border-violet-800">
+                14:19
+              </span>
+              <span class="text-xs font-semibold text-stone-900 dark:text-white">Production Next.js 15 &amp; Server Actions</span>
+            </div>
+            <p class="text-xs text-stone-600 dark:text-zinc-300">Lecture 18 • Optimistic UI rollback on network error pattern</p>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="switchView('player')" class="px-3.5 py-1.5 rounded-xl font-semibold text-xs text-white bg-violet-600 hover:bg-violet-700 transition-colors cursor-pointer">
+              Jump to [14:19]
+            </button>
+            <button onclick="this.closest('.p-4').remove();" class="p-2 rounded-xl text-stone-400 hover:text-red-500 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer" title="Delete Bookmark">
+              🗑️
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 8: PERSONAL STUDY NOTES (/notes)                                     -->
+    <!-- ========================================================================= -->
+    <section id="view-notes" class="prototype-view hidden flex-1 py-8 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-stone-500 dark:text-zinc-400">
+            <span>Student Learning Space</span>
+            <span>/</span>
+            <span class="text-violet-600 dark:text-violet-400">Notebook</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-white">Personal Study Notes</h1>
+          <p class="text-xs sm:text-sm text-stone-600 dark:text-zinc-400">Your timestamp-linked markdown notes across all courses.</p>
+        </div>
+
+        <button onclick="alert('Exporting notes as markdown archive');" class="px-4 py-2 rounded-xl text-xs font-semibold text-stone-800 dark:text-zinc-200 bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 transition-colors flex items-center gap-2 cursor-pointer self-start sm:self-auto">
+          <span>📥</span>
+          <span>Export All Notes (Markdown)</span>
+        </button>
+      </div>
+
+      <!-- Notes Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Note 1 -->
+        <div class="p-5 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm space-y-3">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-violet-600 dark:text-violet-400">Deep Learning Systems with PyTorch</span>
+            <span class="px-2 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 font-mono text-[10px]">Lecture 14 [08:42]</span>
+          </div>
+          <h3 class="text-sm font-bold text-stone-900 dark:text-white">Triton Tile Memory Allocator Invariants</h3>
+          <p class="text-xs text-stone-600 dark:text-zinc-300 leading-relaxed font-mono bg-stone-50 dark:bg-[#181824] p-3 rounded-xl border border-stone-200 dark:border-[#272732]">
+            Always guarantee block dimension divides matrix size evenly to prevent bank conflicts during reduction phases.
+          </p>
+          <div class="flex items-center justify-between text-[11px] text-stone-500 dark:text-zinc-400 pt-2 border-t border-stone-100 dark:border-zinc-800">
+            <span>Updated 2 hours ago</span>
+            <button onclick="switchView('player')" class="text-violet-600 dark:text-violet-400 font-semibold hover:underline cursor-pointer">Open in Player &rarr;</button>
+          </div>
+        </div>
+
+        <!-- Note 2 -->
+        <div class="p-5 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm space-y-3">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-cyan-600 dark:text-cyan-400">Production Next.js 15</span>
+            <span class="px-2 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 font-mono text-[10px]">Lecture 18 [14:19]</span>
+          </div>
+          <h3 class="text-sm font-bold text-stone-900 dark:text-white">Optimistic UI State Pattern</h3>
+          <p class="text-xs text-stone-600 dark:text-zinc-300 leading-relaxed font-mono bg-stone-50 dark:bg-[#181824] p-3 rounded-xl border border-stone-200 dark:border-[#272732]">
+            Use useOptimistic combined with server action dispatch to eliminate perceived latency on student enrollment buttons.
+          </p>
+          <div class="flex items-center justify-between text-[11px] text-stone-500 dark:text-zinc-400 pt-2 border-t border-stone-100 dark:border-zinc-800">
+            <span>Updated yesterday</span>
+            <button onclick="switchView('player')" class="text-cyan-600 dark:text-cyan-400 font-semibold hover:underline cursor-pointer">Open in Player &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 9: DESIGN SPECIFICATIONS & TOKENS REFERENCE                          -->
+    <!-- ========================================================================= -->
+    <section id="view-specs" class="prototype-view hidden flex-1 py-8 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full space-y-8">
+      <div class="space-y-1">
+        <h1 class="text-2xl font-bold text-stone-900 dark:text-white">Sovereign Amethyst Tokens &amp; Governance Matrix</h1>
+        <p class="text-xs text-stone-500 dark:text-zinc-400">Design specifications for Phase 2.8 Batch 3 Learner Space &amp; Authentication.</p>
+      </div>
+
+      <div class="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] space-y-6 text-xs">
+        <div>
+          <h3 class="font-bold text-sm text-stone-900 dark:text-white mb-2">1. Regional Billing Invariant (Admin Authoritative)</h3>
+          <p class="text-stone-600 dark:text-zinc-300 mb-3">Students must not manually select payment currency. The verified student billing region determines currency permanently:</p>
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-stone-200 dark:border-zinc-800 text-stone-500 font-mono">
+                <th class="py-2">Billing Region</th>
+                <th class="py-2">Currency Symbol</th>
+                <th class="py-2">Core (30d)</th>
+                <th class="py-2">Plus (30d)</th>
+                <th class="py-2">Elite (30d)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100 dark:divide-zinc-800/60 font-mono">
+              <tr>
+                <td class="py-2 font-bold text-stone-900 dark:text-white">Pakistan</td>
+                <td class="py-2 text-violet-500">PKR (₨)</td>
+                <td class="py-2">₨ 4,999</td>
+                <td class="py-2">₨ 9,999</td>
+                <td class="py-2">₨ 18,999</td>
+              </tr>
+              <tr>
+                <td class="py-2 font-bold text-stone-900 dark:text-white">India</td>
+                <td class="py-2 text-violet-500">INR (₹)</td>
+                <td class="py-2">₹ 1,499</td>
+                <td class="py-2">₹ 2,999</td>
+                <td class="py-2">₹ 5,999</td>
+              </tr>
+              <tr>
+                <td class="py-2 font-bold text-stone-900 dark:text-white">Global</td>
+                <td class="py-2 text-violet-500">USD ($)</td>
+                <td class="py-2">$19</td>
+                <td class="py-2">$39</td>
+                <td class="py-2">$79</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pt-4 border-t border-stone-200 dark:border-zinc-800">
+          <h3 class="font-bold text-sm text-stone-900 dark:text-white mb-2">2. Dynamic Anti-Piracy Watermarking</h3>
+          <p class="text-stone-600 dark:text-zinc-300">Video player overlay renders floating subtle identifier <code>user.id + ip + timestamp</code> with continuous 24s non-repeating drift to preserve video forensic traceability without obstructing code legibility.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="mt-auto border-t border-stone-200 dark:border-[#1f1f2e] bg-white dark:bg-[#09090d] py-6 px-4 text-center text-xs text-stone-500 dark:text-zinc-500">
+      <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-stone-900 dark:text-white">Edclipse</span>
+          <span>•</span>
+          <span>Sovereign Amethyst Batch 3 Design Prototype</span>
+        </div>
+        <span>Rule 18 Gated • Stage 1 Offline Prototype Only</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- JAVASCRIPT STATE MACHINE & CONTROLS                                       -->
+  <!-- ========================================================================= -->
+  <script>
+    let activeRegion = 'PKR';
+    let currentAccountState = 'ACTIVE';
+    let isBookmarked = false;
+    let resendTimer = null;
+    let resendSeconds = 48;
+
+    // View Navigation
+    function switchView(viewId) {
+      document.querySelectorAll('.prototype-view').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById(`view-${viewId}`);
+      if (target) {
+        target.classList.remove('hidden');
+      }
+
+      document.querySelectorAll('.view-tab').forEach(tab => {
+        tab.className = 'view-tab px-2.5 py-1 rounded-md font-medium text-stone-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap';
+      });
+      const activeTab = document.getElementById(`tab-${viewId}`);
+      if (activeTab) {
+        activeTab.className = 'view-tab px-2.5 py-1 rounded-md font-medium text-white bg-violet-600 transition-colors cursor-pointer whitespace-nowrap';
+      }
+
+      // Show account status controls only when on account-status view
+      const accControls = document.getElementById('account-state-controls');
+      if (accControls) {
+        if (viewId === 'account-status') {
+          accControls.classList.remove('hidden');
+        } else {
+          accControls.classList.add('hidden');
+        }
+      }
+
+      window.scrollTo(0, 0);
+    }
+
+    // Theme Switcher
+    function setTheme(mode) {
+      const html = document.documentElement;
+      const btnDark = document.getElementById('btn-theme-dark');
+      const btnLight = document.getElementById('btn-theme-light');
+      if (mode === 'dark') {
+        html.classList.add('dark');
+        btnDark.className = 'theme-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-violet-600 text-white cursor-pointer';
+        btnLight.className = 'theme-btn px-2 py-0.5 rounded text-[11px] font-semibold text-stone-400 hover:text-white cursor-pointer';
+      } else {
+        html.classList.remove('dark');
+        btnLight.className = 'theme-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-violet-600 text-white cursor-pointer';
+        btnDark.className = 'theme-btn px-2 py-0.5 rounded text-[11px] font-semibold text-stone-400 hover:text-white cursor-pointer';
+      }
+    }
+
+    // Billing Region Simulator (Updates the displayed fixed region and prices)
+    function setAssignedRegion(region) {
+      activeRegion = region;
+      const select = document.getElementById('select-pricing-region');
+      if (select) select.value = region;
+
+      const residencyLabel = document.getElementById('label-assigned-residency');
+      const priceCore = document.getElementById('price-core');
+      const pricePlus = document.getElementById('price-plus');
+      const priceElite = document.getElementById('price-elite');
+
+      if (region === 'PKR') {
+        if (residencyLabel) residencyLabel.innerText = 'Pakistan (PKR ₨)';
+        if (priceCore) priceCore.innerText = '₨ 4,999';
+        if (pricePlus) pricePlus.innerText = '₨ 9,999';
+        if (priceElite) priceElite.innerText = '₨ 18,999';
+        document.querySelectorAll('.currency-tag').forEach(el => el.innerText = '₨ 8,500');
+      } else if (region === 'INR') {
+        if (residencyLabel) residencyLabel.innerText = 'India (INR ₹)';
+        if (priceCore) priceCore.innerText = '₹ 1,499';
+        if (pricePlus) pricePlus.innerText = '₹ 2,999';
+        if (priceElite) priceElite.innerText = '₹ 5,999';
+        document.querySelectorAll('.currency-tag').forEach(el => el.innerText = '₹ 2,999');
+      } else {
+        if (residencyLabel) residencyLabel.innerText = 'Global (USD $)';
+        if (priceCore) priceCore.innerText = '$19';
+        if (pricePlus) pricePlus.innerText = '$39';
+        if (priceElite) priceElite.innerText = '$79';
+        document.querySelectorAll('.currency-tag').forEach(el => el.innerText = '$49');
+      }
+    }
+
+    // Account Status Simulator
+    function setSimulatedAccountStatus(state) {
+      currentAccountState = state;
+      const select = document.getElementById('select-account-state');
+      if (select) select.value = state;
+
+      document.querySelectorAll('.account-state-panel').forEach(p => p.classList.add('hidden'));
+      const target = document.getElementById(`state-${state.toLowerCase()}`);
+      if (target) {
+        target.classList.remove('hidden');
+      }
+    }
+
+    // Password Strength Meter
+    function updatePasswordMeter(pwd) {
+      const b1 = document.getElementById('pwd-bar-1');
+      const b2 = document.getElementById('pwd-bar-2');
+      const b3 = document.getElementById('pwd-bar-3');
+      const b4 = document.getElementById('pwd-bar-4');
+      const lbl = document.getElementById('pwd-strength-label');
+
+      [b1, b2, b3, b4].forEach(b => b.className = 'h-1.5 rounded-full bg-stone-200 dark:bg-zinc-800 transition-all');
+
+      if (!pwd || pwd.length < 4) {
+        lbl.innerText = 'Too Weak';
+        lbl.className = 'text-[11px] font-mono font-medium text-stone-400';
+      } else if (pwd.length < 8) {
+        b1.className = 'h-1.5 rounded-full bg-red-500 transition-all';
+        lbl.innerText = 'Weak';
+        lbl.className = 'text-[11px] font-mono font-medium text-red-500';
+      } else if (pwd.length < 10 || !/[0-9]/.test(pwd)) {
+        b1.className = 'h-1.5 rounded-full bg-amber-500 transition-all';
+        b2.className = 'h-1.5 rounded-full bg-amber-500 transition-all';
+        lbl.innerText = 'Moderate';
+        lbl.className = 'text-[11px] font-mono font-medium text-amber-500';
+      } else if (pwd.length < 14 || !/[!@#$%^&*]/.test(pwd)) {
+        b1.className = 'h-1.5 rounded-full bg-emerald-500 transition-all';
+        b2.className = 'h-1.5 rounded-full bg-emerald-500 transition-all';
+        b3.className = 'h-1.5 rounded-full bg-emerald-500 transition-all';
+        lbl.innerText = 'Strong';
+        lbl.className = 'text-[11px] font-mono font-medium text-emerald-500';
+      } else {
+        b1.className = 'h-1.5 rounded-full bg-emerald-500 transition-all';
+        b2.className = 'h-1.5 rounded-full bg-emerald-500 transition-all';
+        b3.className = 'h-1.5 rounded-full bg-emerald-500 transition-all';
+        b4.className = 'h-1.5 rounded-full bg-emerald-500 transition-all';
+        lbl.innerText = 'Sovereign Grade';
+        lbl.className = 'text-[11px] font-mono font-medium text-emerald-500';
+      }
+    }
+
+    // Simulate Registration Flow
+    function simulateRegistration() {
+      alert('Registration successful! Verification token sent to student email. Redirecting to Account Status...');
+      switchView('account-status');
+      setSimulatedAccountStatus('UNVERIFIED');
+    }
+
+    // Resend Verification Timer
+    function triggerResendVerification() {
+      const btn = document.getElementById('btn-resend');
+      btn.disabled = true;
+      resendSeconds = 60;
+      btn.innerText = `Sent! (${resendSeconds}s)`;
+      if (resendTimer) clearInterval(resendTimer);
+      resendTimer = setInterval(() => {
+        resendSeconds--;
+        if (resendSeconds <= 0) {
+          clearInterval(resendTimer);
+          btn.disabled = false;
+          btn.innerText = 'Resend Email';
+        } else {
+          btn.innerText = `Resend Email (${resendSeconds}s)`;
+        }
+      }, 1000);
+    }
+
+    // My Learning Tab Filter
+    function filterMyLearningTab(tab) {
+      document.querySelectorAll('.ml-tab').forEach(b => {
+        b.className = 'ml-tab px-3.5 py-1.5 rounded-lg font-medium text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer';
+      });
+      const active = document.getElementById(`ml-tab-${tab}`);
+      if (active) {
+        active.className = 'ml-tab px-3.5 py-1.5 rounded-lg font-semibold bg-white dark:bg-violet-600 text-stone-900 dark:text-white shadow-sm transition-colors cursor-pointer';
+      }
+
+      document.querySelectorAll('.mylearning-card').forEach(card => {
+        if (tab === 'ALL' || card.dataset.status === tab) {
+          card.classList.remove('hidden');
+        } else {
+          card.classList.add('hidden');
+        }
+      });
+    }
+
+    // My Learning Search Filter
+    function filterMyLearningSearch(query) {
+      const q = query.toLowerCase().trim();
+      document.querySelectorAll('.mylearning-card').forEach(card => {
+        const title = card.dataset.title.toLowerCase();
+        if (!q || title.includes(q)) {
+          card.classList.remove('hidden');
+        } else {
+          card.classList.add('hidden');
+        }
+      });
+    }
+
+    // Credit Redemption Simulator
+    function simulateCreditRedemption(courseName) {
+      if (confirm(`Redeem 1 Credit for 30-Day Access to "${courseName}"?\n\n(Remaining Balance after redemption: 2 Credits)`)) {
+        alert(`Success! Enrolled in "${courseName}". Access valid for 30 days per DEC-028.`);
+        switchView('my-learning');
+      }
+    }
+
+    // Player UI Functions
+    function togglePlayerBookmark() {
+      isBookmarked = !isBookmarked;
+      const btn = document.getElementById('player-bookmark-btn');
+      const icon = document.getElementById('player-bookmark-icon');
+      const lbl = document.getElementById('player-bookmark-label');
+      if (isBookmarked) {
+        btn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-violet-600 text-white transition-colors flex items-center gap-1.5 cursor-pointer';
+        lbl.innerText = 'Bookmarked [08:42]';
+      } else {
+        btn.className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors flex items-center gap-1.5 cursor-pointer';
+        lbl.innerText = 'Bookmark [08:42]';
+      }
+    }
+
+    function togglePlayerSidebar() {
+      const sidebar = document.getElementById('player-sidebar');
+      if (sidebar) sidebar.classList.toggle('hidden');
+    }
+
+    function switchPlayerTab(tabId) {
+      document.querySelectorAll('.player-tab-content').forEach(c => c.classList.add('hidden'));
+      document.querySelectorAll('.ptab').forEach(t => {
+        t.className = 'ptab font-medium text-zinc-400 hover:text-white pb-2 cursor-pointer';
+      });
+      const content = document.getElementById(`pcontent-${tabId}`);
+      const tab = document.getElementById(`ptab-${tabId}`);
+      if (content) content.classList.remove('hidden');
+      if (tab) tab.className = 'ptab font-semibold text-violet-400 border-b-2 border-violet-500 pb-2 -mb-2.5 cursor-pointer';
+    }
+
+    function insertPlayerTimestampNote() {
+      const textarea = document.getElementById('player-notes-textarea');
+      if (textarea) {
+        textarea.value += '\n\n**[08:42]** - Note on kernel execution latency: ';
+        textarea.focus();
+      }
+    }
+
+    // Keyboard ESC Closes Drawers
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const sidebar = document.getElementById('player-sidebar');
+        if (sidebar && !sidebar.classList.contains('hidden') && window.innerWidth < 1024) {
+          sidebar.classList.add('hidden');
+        }
+      }
+    });
+
+    // Default initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      setAssignedRegion('PKR');
+      setSimulatedAccountStatus('ACTIVE');
+    });
+  </script>
+</body>
+</html>

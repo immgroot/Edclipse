@@ -2,6 +2,49 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.18.0] — 2026-10-21 (Working Branch: `feat/ui-phase-2-8-batch-3-learner-space`)
+### Phase 2.8 Batch 3: Sovereign Amethyst Learner Space Modernization (Stage 2: Local UI Implementation)
+
+#### Implemented & Locally Verified (Workstream A — Authentication & Onboarding)
+- **Learner Registration (`src/app/register/page.tsx`)**:
+  - Modernized with Sovereign Amethyst tokens (`bg-stone-50 dark:bg-[#09090d]`, elevated card `bg-white dark:bg-[#12121a]`, borders `border-stone-200 dark:border-[#272732]`).
+  - Integrated dynamic 4-segment password strength meter (Weak, Fair, Good, Sovereign Grade).
+  - Integrated invite referral code bonus callout, honor code / terms agreement checkbox, and specular button sheen.
+  - Preserved `POST /api/auth/register` and seamless redirect to `/account-status`.
+- **Account Verification & Status Center (`src/app/account-status/page.tsx`)**:
+  - Implemented 4-stage lifecycle stepper (`Account Created` → `Email Verification` → `Admin Review` → `Platform Access`).
+  - Modernized all 7 account states (`UNVERIFIED`, `PENDING`, `ACTIVE`, `REJECTED`, `SUSPENDED`, `DELETED`, `UNAUTHENTICATED`).
+  - Preserved automatic query token verification, 60s cooldown resend timer, Discord admissions support card, and bounded 5s status polling.
+- **Membership & Regional Pricing Tiers (`src/app/subscribe/page.tsx`)**:
+  - Enforced the **Mandatory Billing Rule**: student payment currency is permanently locked to assigned billing residency (Pakistan PKR ₨, India INR ₹, Global USD $); eliminated all student currency switcher controls.
+  - Dynamically consumed `initialAllowance`, `renewalAllowance`, `formattedPrice`, and `durationDays` from server-authoritative `/api/membership/tiers`.
+  - Preserved single active plan identification, wallet checkout flow, multi-rail `CheckoutModal`, `ConfirmModal`, and order confirmation receipts.
+
+#### Implemented & Locally Verified (Workstream B — Student Learning Space & Cinema Player)
+- **My Learning Dashboard (`src/app/my-learning/page.tsx` & `src/app/StudentDashboardClient.tsx`)**:
+  - Modernized with Welcome Hero, debounced live search with keyboard-navigable suggestions dropdown.
+  - Continue Watching Hero card with last-watched lecture title and seek position resume.
+  - Status filter tabs (All, In Progress, Completed, Not Started) and collapsible topic/category filter drawer.
+  - Course cards with progress percentage and direct player link.
+- **Personal Course Library (`src/app/my-learning/library/page.tsx` & `src/components/learning/PersonalLibraryClient.tsx`)**:
+  - Dedicated enrolled library interface with search, status filtering, multi-option sorting (recent, title, progress), and paginated load more.
+- **Cinema Learning Player (`src/app/learn/[slug]/[lectureId]/page.tsx` & `src/app/learn/[slug]/[lectureId]/LearnPlayerClient.tsx`)**:
+  - Preserved permanent cinema stage, Bunny Stream video delivery, and drifting anti-piracy forensic watermark.
+  - Modernized header navigation, ONE-WAY Mark Done button, lecture bookmarking toggle, Previous/Next navigation, and collapsible curriculum syllabus sidebar (`CourseSidebar.tsx`).
+  - Overview tab with study materials attachment cards, in-app modal preview, and download links.
+  - Integrated timestamped lecture note-taking (`LectureNotes.tsx`).
+- **Revision Bookmarks (`src/app/bookmarks/page.tsx`)**:
+  - Modernized bookmarked lectures gallery with timestamp deep links directly into the player.
+- **Study Notes Notebook (`src/app/notes/page.tsx`)**:
+  - Centralized study notes interface with course and lecture links, timestamp seek pills, note deletion, and Markdown styling.
+- **Global Styles (`src/app/globals.css`)**:
+  - Added `.btn-specular` highlight sheen animation utility.
+
+#### Automated Verification Battery
+- TypeScript typecheck (`npx tsc --noEmit`): Passed with **0 errors**.
+- Next.js production build (`npm run build`): All 39 static and dynamic routes compiled successfully with **0 errors**.
+- Invariant Rule 18 hold strictly maintained: zero production migrations, zero VPS deployments, zero installer releases. All 4 physical release gates remain OPEN.
+
 ## [1.17.0] — 2026-10-21 (Squash-Merged into `main` — Commit `798d79c`)
 ### Phase 2.8 Batch 2: Sovereign Amethyst Storefront Modernization (DEC-025 Workstream A) & Business Policies (DEC-026 through DEC-030)
 
