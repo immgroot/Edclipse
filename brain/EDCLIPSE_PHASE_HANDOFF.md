@@ -3,7 +3,7 @@
 **Current Baseline Commit**: `e46cfdd` (`main`)  
 **Active Working Branch**: `feat/ui-phase-2-8-batch-2-storefront-design`  
 **Current Milestone**: Phase 2.8 Batch 2 — Sovereign Amethyst Public Website, Course Catalog Redesign & Business Policies Implementation (DEC-025 through DEC-030)  
-**Status**: **`BATCH 2 DRAFT PR #32 OPENED & VERIFIED (DEC-025 TO DEC-030); CI RUN #39588667383 100% GREEN; CODERABBIT 0 BLOCKING FINDINGS; RULE 18 HOLD ACTIVE`**  
+**Status**: **`BATCH 2 DRAFT PR #32 FINAL MERGE-READINESS GATE VERIFIED (DEC-025 TO DEC-030); REAL POSTGRESQL 16 CONCURRENCY BATTERY INTEGRATED; HEAD: 5f18377; RULE 18 HOLD ACTIVE`**  
 **Last Synchronized**: 2026-10-21  
 
 ---
@@ -70,7 +70,9 @@
      * `DEC-026` (Commit `023856e`): Manual-only renewal with zero automated wallet charges and idempotent pre-expiry notifications at &le; 3 days.
      * `DEC-029` (Commit `a629746` + `4cd094a`): Server-authoritative 100% ad-exemption for direct cash/wallet purchases during valid access period, even on Starter accounts.
    - **Verification Battery (100% green)**:
-     * 180 unit and integration assertions passing across 8 hermetic suites.
+     * 270+ unit, integration, and concurrency assertions passing across 10 hermetic suites.
+     * Real PostgreSQL 16 concurrency battery (`scripts/test_credit_redemption_real_postgres_concurrency.ts`) verifying row locking, WAL rollback, and idempotent redemptions.
+     * 50/50 routing assertions in `tests/test_middleware_routing_dec_025.ts`.
      * 35 Playwright real-browser E2E assertions passing against live Next.js instance on port 3014.
      * Next.js production build: 39/39 routes compiled successfully with 0 errors.
      * 20 visual proofs captured across all viewports in `brain/screenshots/`.
@@ -81,7 +83,7 @@
    - No deployment to Contabo VPS (`169.58.74.10`).
    - No publication of desktop installers.
    - All 4 physical release gates remain OPEN.
-   - Production implementation held pending explicit founder implementation authorization.
+   - Final merge held pending explicit founder merge authorization (PR #32 ready for squash-merge).
 
 ---
 

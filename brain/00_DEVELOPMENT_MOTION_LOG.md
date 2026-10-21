@@ -703,3 +703,16 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   8. CodeRabbit automated review completed with **0 blocking findings**.
   9. Next.js production build verified with 39 routes compiling cleanly with 0 errors.
   10. Invariant Rule 18 hold strictly maintained (Release gates 1–4 remain OPEN).
+
+### Motion 2026-10-21.06 — Phase 2.8 Batch 2 Final Merge-Readiness Gate & PostgreSQL 16 Concurrency Battery
+- **Authorizing Decision**: DEC-025 through DEC-030
+- **Branch**: `feat/ui-phase-2-8-batch-2-storefront-design` (Head commit: `5f18377`)
+- **Deliverables**:
+  1. Synchronized PR #32 description on GitHub to match final codebase, head commit `5f18377`, and real PostgreSQL 16 test matrix.
+  2. Integrated real PostgreSQL 16 Credit Redemption Concurrency Battery (`scripts/test_credit_redemption_real_postgres_concurrency.ts`) into GitHub Actions CI pipeline (`payments-postgresql-integration.yml`).
+  3. Verified real PostgreSQL 16 concurrency across 6 test gates (17/17 PASSED): simultaneous double-click race condition serialized cleanly, competing requests for last 1 credit cleanly handled, zero overdraft, idempotent retries, and simulated failure triggering clean PostgreSQL WAL rollback.
+  4. Resolved concurrency idempotency in both production route (`src/app/api/courses/[slug]/enroll/route.ts`) and test battery by checking active enrollment under row lock prior to allowance deduction threshold.
+  5. GitHub Actions CI Run #128 (ID `39592016001`) passed **100% GREEN** across all jobs on PostgreSQL 16 container.
+  6. CodeRabbit automated review completed with **0 blocking findings**.
+  7. 280+ total assertions passing across all suites; Next.js 39 routes compile cleanly with 0 errors.
+  8. Invariant Rule 18 hold strictly maintained: Draft PR #32 is fully verified and ready for squash-merge, held for explicit founder merge authorization. Release gates 1–4 remain OPEN.

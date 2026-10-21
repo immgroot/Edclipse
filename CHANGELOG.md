@@ -39,13 +39,14 @@ All notable architectural, security, financial, and performance changes to the *
   - Real Playwright Chromium E2E (`tests/test_storefront_playwright_e2e.ts`): 35/35 PASSED across 7 scenarios against running Next.js instance on port 3014.
   - Next.js production build: 39/39 routes compiled successfully with 0 errors.
 
-- **Phase 2.8 Batch 2 Draft PR #32 Opened & GitHub CI Green**:
-  - Opened Draft PR [#32](https://github.com/immgroot/Edclipse/pull/32) from `feat/ui-phase-2-8-batch-2-storefront-design` against `main` at head commit `773ec6b`.
-  - GitHub Actions CI Run [#39588667383](https://github.com/immgroot/Edclipse/actions/runs/39588667383) passed **100% GREEN** across all 25 pipeline jobs.
+- **Phase 2.8 Batch 2 Draft PR #32 Final Merge-Readiness Gate Verified**:
+  - Draft PR [#32](https://github.com/immgroot/Edclipse/pull/32) updated from `feat/ui-phase-2-8-batch-2-storefront-design` against `main` at head commit `5f18377`.
+  - GitHub Actions CI passed **100% GREEN** across all jobs including the real PostgreSQL 16 Credit Redemption Concurrency Battery (`scripts/test_credit_redemption_real_postgres_concurrency.ts`).
+  - Pessimistic row locking (`SELECT FOR UPDATE`), idempotent duplicate resolution, and WAL rollback verified against real PostgreSQL 16 container.
   - Prioritized student status enforcement in `src/middleware.ts` ensuring non-active accounts (PENDING/SUSPENDED) are strictly restricted to `/account-status` and 403 on API routes.
   - Restricted course public API whitelist strictly to overview routes (`GET /api/courses` and `GET /api/courses/[slug]`), enforcing 401 on subroutes (`/enroll`, `/purchase`, `/trial`, `/reviews`, `/manage`, `/admin-edit`).
   - Added concurrency and pessimistic row locking verification suite (`tests/test_dec_028_concurrent_redemptions.ts`): 3/3 PASSED.
-  - Added routing and security policy verification suite (`tests/test_middleware_routing_dec_025.ts`): 34/34 PASSED.
+  - Added routing and security policy verification suite (`tests/test_middleware_routing_dec_025.ts`): 50/50 PASSED.
   - Harmonized Edclipse 7.0 Phase 1 test suite (`scripts/test_edclipse_7_0_phase_1.ts`) with DEC-025 storefront routing.
   - CodeRabbit automated PR review completed across all 51 changed files with **0 blocking findings**.
   - All 4 physical release gates remain OPEN under Invariant Rule 18.
