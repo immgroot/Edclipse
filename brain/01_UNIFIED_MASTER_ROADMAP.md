@@ -281,7 +281,7 @@ flowchart TD
 
 
 #### 2.8. Universal Platform UI/UX Redesign & Official Horizon E Branding (DEC-013 through DEC-030)
-- **Status:** **BRANDING, BATCH 1 & BATCH 2 MERGED TO MAIN (DEC-023 through DEC-030); ARCHIVAL CHECKPOINT PRESERVED; BATCH 3 PLANNED** (PR #30 merged at commit `cda3feb`. PR #31 squash-merged at commit `e46cfdd`. PR #32 squash-merged into `main` at commit `798d79c` with post-merge CI Run #130 green. Batch 2 pre-merge baseline permanently archived at tag `v1.17.0-batch2-sovereign-amethyst-verified` and branch `archive/antigravity-sovereign-amethyst-batch-2-storefront` at `d192c5f`. Batch 3 Student Learning Space & Auth planned. Contabo VPS deployment and desktop installer publishing remain strictly on hold under Rule 18).
+- **Status:** **BRANDING & BATCHES 1, 2, 3 & 4 SQUASH-MERGED TO MAIN (PR #30, #31, #32, #33, #34); ARCHIVAL CHECKPOINTS PRESERVED; BATCH 5 ADMIN & STAFF CONSOLE PLANNED** (PR #30 merged at commit `cda3feb`. PR #31 squash-merged at commit `e46cfdd`. PR #32 squash-merged at commit `798d79c`. PR #33 squash-merged at commit `2f5407b`. PR #34 squash-merged at commit `2a6990e` with post-merge CI Run #39721471042 green. Archival baselines permanently preserved at tags `v1.17.0-batch2-sovereign-amethyst-verified`, `v1.18.0-batch3-sovereign-amethyst-verified`, and `v1.19.0-batch4-sovereign-amethyst-verified` (`d7f26a7`). Batch 5 Admin & Staff Console planned on `feat/ui-phase-2-8-batch-5-admin-staff-console`. Contabo VPS deployment and desktop installer publishing remain strictly on hold under Rule 18).
 - **Founder Directives & Guidance**:
   - `brain/EDCLIPSE_PHASE_2_8_FOUNDER_DESIGN_DIRECTIVE.md`: Previous Obsidian & Amethyst iteration REJECTED (DEC-016); Complete Visual Reinvention explored in DEC-017 (Directions A/B/C) and DEC-018 (Direction D Sovereign Studio).
   - DEC-019: Experimental redesigns rejected; founder affirmed preservation of existing Edclipse visual structure and palette.
@@ -415,7 +415,7 @@ flowchart TD
 | **Phase 2.5: Real-Time Session Telemetry (SSE)** | Sprint 2 (Historical) | Med | Phase 2.1, 2.3 | `MERGED` | No | Yes |
 | **Phase 2.6: Staff Access Matrix & Devices** | Sprint 2 (Historical) | Med–Large | Phase 2.3, 2.5 | `MERGED` | No | Yes |
 | **Phase 2.7: Security Audit Log Explorer** | Active Sprint | Med–Large | Phase 2.6 | `MERGED` | No | Yes |
-| **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Active Phase | Large | Phase 2.7 | `BATCHES 1, 2 & 3 MERGED (PR #31, #32, #33)` | No | Yes |
+| **Phase 2.8: Universal Platform UI/UX Refinement & Brand Modernization** | Active Phase | Large | Phase 2.7 | `BATCHES 1, 2, 3 & 4 MERGED (PR #31, #32, #33, #34)` | No | Yes |
 | **Milestone: Roadmap & Docs Reconciliation** | Current Turn | Med | All Phases | `IN PROGRESS` | No | No |
 | **System 1: Course Access & 1-Credit Engine** | Next Milestone | Med | Open Decisions | `PLANNED` | No | Yes |
 | **System 2: Starter 30-Day Free Tier (Non-Stacking)** | Next Milestone | Med | System 1 | `PLANNED` | No | Yes |

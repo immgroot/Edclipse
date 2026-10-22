@@ -2,6 +2,66 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.19.0] — 2026-10-22 (Squash-Merged into `main` — Commit `2a6990e`)
+### Phase 2.8 Batch 4: Sovereign Amethyst Student Account, Digital Wallet, Rewards & Support/Legal Modernization
+
+#### Implemented & Locally Verified (Student Account & Security)
+- **Student Account & Profile (`src/app/account/page.tsx`)**:
+  - Full-page Sovereign Amethyst layout with dual-theme (dark & light) support (`bg-stone-50 dark:bg-[#09090d]`, `bg-white dark:bg-[#12121a]`).
+  - Verified institutional residency indicator (`PK (Pakistan)`, `IN (India)`, `GLOBAL`) and wallet currency tag.
+  - 30-Day membership allowance card with renewal countdown (DEC-026 & DEC-027) and dedicated "No Expiry" label for Unlimited tier accounts.
+  - Enrolled courses progress summary with real access status (`Access Active` / `Access Expired`) and direct continue-learning player jumps.
+  - Contract Exception #1: Display name editing modal disabled with informative notice referencing institutional identity verification policy and linking to `/support`.
+- **Account Security & Device Sessions (`src/app/account/security/page.tsx`)**:
+  - Dual-theme Sovereign Amethyst security shield overview.
+  - RFC 6238 TOTP two-factor enrollment with Step-Up verification modal.
+  - Email OTP verification with cooldown countdown timer.
+  - 64-bit single-use backup recovery codes with `.txt` export.
+  - Device concurrency policy radio controls (Single vs Two Devices).
+  - Active web sessions inventory from `GET /api/auth/sessions` with masked IPs (`182.185.xxx.xxx`) and remote termination modal (`DELETE /api/auth/sessions`).
+  - Authorized desktop applications panel (`GET /api/auth/desktop-devices`) with remote revocation modal (`DELETE /api/auth/desktop-devices`).
+  - 30-Day trusted browsers inventory with revocation controls.
+  - Emergency Sign Out Everywhere modal revoking all other browser sessions and desktop applications while preserving current active browser session.
+
+#### Implemented & Locally Verified (Wallet, Rewards, Support & Legal)
+- **Digital Wallet & Transaction Ledger (`src/app/wallet/page.tsx`)**:
+  - **Mandatory Billing Residency Rule**: Student wallet currency strictly locked to verified residency (Pakistan PKR ₨, India INR ₹, Global USD $); zero client currency switcher controls.
+  - Pending top-up banner (`UNDER_REVIEW`) with atomic cancellation modal (`POST /api/wallet/topup/cancel`) enforcing single pending request invariant.
+  - Top-up modal (`POST /api/wallet/topup`) supporting SafePay, manual bank wire, and NowPayments crypto with regional limits (PKR: ₨500–₨200,000; INR: ₹200–₹100,000; USD: $5–$1,000).
+  - Authoritative transaction history ledger table bound to genuine backend records from `GET /api/wallet`. Zero prototype transactions or sample bank receipts in production.
+- **Rewards, Loyalty & Referrals (`src/app/rewards/page.tsx`)**:
+  - Loyalty balance hero and ambassador earning rules guide.
+  - Personal referral code and link with 1-click copy toast notification.
+  - Privacy-masked referrals table (`u***@***.com`).
+  - Authoritative rewards redemption catalog strictly sourced from server catalog (`GET /api/loyalty`, Contract Exception #2) with active subscriber protection.
+- **Student Support Desk (`src/app/support/page.tsx`)**:
+  - Single unresolved ticket invariant alert banner.
+  - Live threaded SSE message stream (`/api/support/[id]/events`) with adaptive polling fallback.
+  - Staff vs student message bubble styling with verified staff badges.
+  - Screenshot attachment viewer with data retention policy badge.
+  - Reply composer with image upload preview and enlarged image modal.
+  - New support ticket modal enforcing the single open ticket invariant.
+- **Searchable FAQ & Rate-Limited Contact (`src/app/faq/page.tsx` & `src/app/contact/page.tsx`)**:
+  - Category-filtered FAQ accordion (Billing, Membership, Security, Video) with accessible WAI-ARIA controls.
+  - Rate-limited contact inquiry form with live 24-hour cooldown timer (`formatCooldown`).
+  - Multi-channel support cards (Support Desk, Discord Community, Direct Email).
+- **Legal Repositories (`src/app/terms/page.tsx`, `src/app/privacy/page.tsx`, `src/app/copyright/page.tsx`)**:
+  - Full-page Sovereign Amethyst typography containers with dual-theme readability.
+  - Contract Exception #4: 100% of approved legal clauses, wording, forensic watermarking notices (`EDCLIPSE@username`), wallet non-refundability terms, and DMCA notice procedures preserved verbatim.
+
+#### Archival Preservation & Pull Request Closure
+- **Archival Annotated Tag**: `v1.19.0-batch4-sovereign-amethyst-verified` (commit `d7f26a7774b02fe63b06b8ad51600d98c07d2729`).
+- **Archival Branch**: `archive/antigravity-sovereign-amethyst-batch-4-account-wallet-rewards` (commit `d7f26a7774b02fe63b06b8ad51600d98c07d2729`).
+- **Squash-Merged into `main`**: PR #34 (Commit `2a6990e94aefa6681ef90bd05f8d68c60298519d`).
+- **Automated Verification**:
+  - TypeScript typecheck: 0 errors (`tsc --noEmit`).
+  - Next.js production build: 39/39 routes compiled cleanly with 0 errors (`next build`).
+  - Cumulative Phase 2.8 Regression Assertions: **241/241 PASSED, 0 FAILED** (Batch 1: 109, Batch 2: 20, Batch 3: 12, Batch 4: 21, Financial & DEC: 29, Middleware: 50).
+  - CodeRabbit CLI Review: 7/7 findings remediated across contrast, course access status, prototype navigation, and URL encoding.
+  - GitHub Actions Pre-Merge CI Run #39719833279: **100% GREEN** on PostgreSQL 16 container.
+  - GitHub Actions Post-Merge CI Run #39721471042: **100% GREEN** on PostgreSQL 16 container.
+- **Rule 18 Governance Invariant**: Zero Contabo VPS deployments, zero database schema mutations, zero desktop installer publications. All 4 physical release gates remain OPEN.
+
 ## [1.18.0] — 2026-10-22 (Squash-Merged into `main` — Commit `2f5407b`)
 ### Phase 2.8 Batch 3: Sovereign Amethyst Learner Space Modernization (Stage 2: Local UI Implementation)
 

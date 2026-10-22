@@ -818,3 +818,43 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   3. Authored formal design specification contract `brain/EDCLIPSE_PHASE_2_8_BATCH_4_DESIGN_SPECIFICATION.md`.
   4. Enforced Dual-Track Independence: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` strictly unread, untouched, and uncopied.
   5. Preserved Invariant Rule 18: Zero production route modifications, zero database schema mutations, zero Contabo VPS deployments, zero desktop installer publications. All 4 physical release gates remain OPEN. Stage 1 stop condition active awaiting founder visual review.
+
+### Motion 2026-10-22.03 — Phase 2.8 Batch 4 Stage 2: Local UI Implementation & Verification
+- **Authorizing Decision**: Founder Stage 2 Authorization (Phase 2.8 Batch 4)
+- **Branch**: `feat/ui-phase-2-8-batch-4-account-wallet-rewards`
+- **Scope**: Production UI Modernization for Student Account, Security, Digital Wallet, Rewards, Support & Legal Repositories
+- **Deliverables**:
+  1. Modernized all 8 production surfaces adhering strictly to Sovereign Amethyst design tokens and responsive constraints:
+     - `src/app/account/page.tsx`: Profile overview, verified residency badge (`PK`, `IN`, `GLOBAL`), wallet currency indicator, DEC-026/027 30-day allowance card, quick metrics, course progress summary with access status tags, and institutional name-change policy notice modal (Contract Exception #1).
+     - `src/app/account/security/page.tsx`: Dual-theme Sovereign Amethyst card layout, RFC 6238 TOTP with Step-Up verification modal, Email OTP verification, 64-bit backup recovery codes with `.txt` export, device policy radio controls, active web sessions list with masked IPs, authorized desktop applications panel, 30-day trusted browsers list, and emergency sign-out everywhere modal.
+     - `src/app/wallet/page.tsx`: Authoritative balance hero under the Mandatory Billing Residency Rule (zero client currency switcher controls), pending top-up banner (`UNDER_REVIEW`) with atomic cancellation modal (`POST /api/wallet/topup/cancel`), top-up modal with regional bounds, and authoritative transaction history ledger table bound to genuine backend records (zero prototype data).
+     - `src/app/rewards/page.tsx`: Loyalty balance card, ambassador earning guide, personal referral code/link with 1-click copy toast notification, privacy-masked referrals table, and authoritative rewards redemption catalog strictly sourced from server catalog (`GET /api/loyalty`, Contract Exception #2) with subscription lockout protection.
+     - `src/app/support/page.tsx`: Support desk with single active ticket banner, live threaded SSE message stream with adaptive polling fallback, staff vs student message bubble styling, image attachment viewer with data retention policy badge, reply composer with image upload preview, enlarged image modal, and new support ticket modal enforcing the single unresolved ticket policy.
+     - `src/app/faq/page.tsx` & `src/app/contact/page.tsx`: Searchable FAQ accordion with category filters (Billing, Membership, Security, Video) and instant expand/collapse controls; 3 contact channels (Support Desk, Discord Community, Direct Email), 24-hour rate-limited inquiry form with live countdown timer (`formatCooldown`), and Discord community bridge.
+     - `src/app/terms/page.tsx`, `src/app/privacy/page.tsx`, `src/app/copyright/page.tsx`: Modernized into Sovereign Amethyst container and typography cards while preserving 100% of approved legal clauses, wording, forensic watermarking notices (`EDCLIPSE@username`), wallet non-refundability terms, and DMCA notice procedures verbatim (Contract Exception #4).
+  2. Automated Verification Battery:
+     - TypeScript typecheck (`tsc --noEmit`): Passed with **0 errors**.
+     - Next.js production build (`next build`): All 39 static and dynamic routes compiled successfully with **0 errors**.
+     - Focused Batch 4 Regression Battery (`tests/test_phase_2_8_batch_4_account_wallet_rewards_regression.ts`): Passed **21/21 gates 100% green**.
+     - Cumulative Phase 2.8 Regression Assertions: **241/241 PASSED, 0 FAILED**.
+  3. CodeRabbit Review Remediation: Resolved all 19 findings across contrast, course status, prototype navigation, and URL path safety; 0 blocking findings remain.
+  4. Enforced Dual-Track Independence: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` remains 100% untouched and unread.
+  5. Preserved Invariant Rule 18: Zero Contabo VPS deployments, zero database schema mutations, zero desktop installer publications. All 4 physical release gates remain OPEN.
+
+### Motion 2026-10-22.04 — Phase 2.8 Batch 4 Baseline Preservation & PR #34 Squash-Merge
+- **Authorizing Decision**: Founder Batch 4 Merge Authorization (DEC-032)
+- **Baseline Archival Tag**: `v1.19.0-batch4-sovereign-amethyst-verified` (`d7f26a7774b02fe63b06b8ad51600d98c07d2729`)
+- **Archival Branch**: `archive/antigravity-sovereign-amethyst-batch-4-account-wallet-rewards` (`d7f26a7774b02fe63b06b8ad51600d98c07d2729`)
+- **Squash-Merge Target**: `main` (Resulting Commit SHA: `2a6990e94aefa6681ef90bd05f8d68c60298519d`)
+- **PR Number**: [PR #34](https://github.com/immgroot/Edclipse/pull/34)
+- **Deliverables**:
+  1. Archived exact pre-merge verified commit `d7f26a7` to immutable annotated tag `v1.19.0-batch4-sovereign-amethyst-verified` and pushed to origin.
+  2. Created and pushed dedicated archival branch `archive/antigravity-sovereign-amethyst-batch-4-account-wallet-rewards` preserving full un-squashed commit history.
+  3. Verified both remote references on GitHub via `git ls-remote origin`.
+  4. Marked PR #34 Ready for Review via GraphQL mutation and executed squash-merge into `main`.
+  5. Pre-merge GitHub Actions CI Run #39719833279 on commit `d7f26a7` passed **100% GREEN**.
+  6. Post-merge GitHub Actions CI Run #39721471042 on commit `2a6990e` passed **100% GREEN** across all 29 jobs on PostgreSQL 16 container.
+  7. Phase 2.8 Batch 4 formally closed.
+  8. Synchronized Rule 17 documentation: `CHANGELOG.md`, `brain/00_PROJECT_STATUS.md`, `brain/01_UNIFIED_MASTER_ROADMAP.md`, `brain/EDCLIPSE_PHASE_HANDOFF.md`, and `brain/00_DEVELOPMENT_MOTION_LOG.md`.
+  9. Prepared implementation and contract-audit plan for Phase 2.8 Batch 5 (Web Admin & Staff Console).
+  10. Preserved Invariant Rule 18: Zero Contabo VPS deployment, zero production migrations, zero desktop installer releases. All 4 physical release gates remain OPEN.
