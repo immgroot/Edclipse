@@ -1183,3 +1183,50 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   - Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
   - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
 - **Status**: **`LOCALLY VERIFIED & LIVING DOCS SYNCHRONIZED / DRAFT PR PREPARED`**
+
+---
+
+### Motion 2026-10-22.21 — Phase 2.10 PR #37 Founder Hardening, Real PostgreSQL 16 Battery & Migration Runbook Revision
+
+- **Branch**: `feat/credit-engine-starter-lifecycle-phase-2-10`
+- **Target PR**: [immgroot/Edclipse#37](https://github.com/immgroot/Edclipse/pull/37)
+- **Baseline Commit on `main`**: `258d6e75b1c26a9230cae35d726235c92fc0a31b`
+- **Hardening Scope & Deliverables**:
+  1. **Starter Lifecycle Execution Model Verification**:
+     - Verified that NO background daemon/scheduler exists. Feature operates strictly via:
+       * Initial 1-credit grant stamped on first email verification (`src/lib/tokens.ts`).
+       * Server-authoritative lazy evaluation on authenticated requests from `cycleAnchor` (`emailVerifiedAt` or last expired paid membership).
+       * Inactivity (30, 60, 90 days) mathematically capped at exactly 1 credit via `Math.floor(elapsedMs / STARTER_CYCLE_MS)`. Zero deferred backlog debt.
+       * Transactional pre-redemption reconciliation executed under `SELECT ... FOR UPDATE` pessimistic row lock.
+  2. **Real PostgreSQL 16 Concurrency & Entitlement Battery (`tests/test_real_postgres_starter_concurrency.ts`)**:
+     - **27/27 assertions passed 100% GREEN** against live PostgreSQL 16 service:
+       * Simultaneous redemptions competing for 1 credit: serialized under row lock, exactly 1 succeeds, 1 rejected with `INSUFFICIENT_STARTER_CREDITS`, balance never overdrafted or negative.
+       * Duplicate requests & retries: idempotent, returns `alreadyEnrolled: true` with 0 deduction.
+       * Concurrent initial credit grants: 5 simultaneous calls strictly cap allowance at 1 (non-stacking).
+       * Concurrent cycle renewal and redemption: exactly 1 credit renewed and redeemed for cycle 2.
+       * Paid membership pause and resume (DEC-027): pauses issuance during active membership, resumes post-expiry with 0 accumulated debt.
+       * Expiry & reactivation: expired access blocks video playback (403), while notes, bookmarks, and progress records remain 100% preserved; reactivation restores access with fresh 30 days while retaining historical learning records.
+       * PostgreSQL WAL rollback: mid-transaction crash cleanly rolls back without orphaned rows or corrupted user balances.
+  3. **Phase 2.9 Migration Reconciliation Runbook Revision**:
+     - Clarified that `prisma migrate resolve --applied "20261017_phase3a_mfa_schema"` mutates migration metadata (`_prisma_migrations`), even though it does not execute DDL on user or course tables.
+     - Decoupled migration 15 deployment as a distinct production change requiring separate founder authorization.
+     - Eliminated raw SQL deletes and in-place `pg_restore` over running database from ordinary runbook in favor of traffic isolation and formal disaster recovery. Zero database mutations executed.
+  4. **Entitlement Security & Commercial Rules**:
+     - Verified server-authoritative entitlement enforcement across `resolveSecurePlaybackAuth`, `checkCourseEntitlement`, and `resolveCourseAccess`.
+     - Confirmed DEC-002, DEC-003, DEC-004, DEC-027, DEC-028, DEC-029, DEC-030 invariants.
+     - Maintained mandatory billing residency rule (PKR ₨, INR ₹, USD $) without client currency switchers.
+- **Automated Verification Outcomes**:
+  - `tests/test_real_postgres_starter_concurrency.ts`: 27/27 real PostgreSQL 16 tests passed 100% green.
+  - `tests/test_phase_2_10_credit_engine.ts`: 15/15 unit assertions passed 100% green.
+  - `tests/test_dec_027_starter_credit_pause.ts`: 5/5 tests passed 100% green.
+  - `tests/test_dec_029_ad_exemption.ts`: 5/5 tests passed 100% green.
+  - TypeScript: `tsc --noEmit` passed with 0 errors.
+  - Desktop Vitest: 17/17 test files passed, 193/193 tests 100% green.
+  - Next.js Production Build: 39 static and dynamic routes compiled and optimized cleanly with 0 errors.
+- **Rule 18 Physical Gates**:
+  - Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments to Contabo VPS `169.58.74.10`).
+  - Gate 2 (Production Database Migrations): **LOCKED / BLOCKED** (0 migrations executed).
+  - Gate 3 (Production Storage & CDN): **LOCKED / BLOCKED** (0 mutations).
+  - Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
+  - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+- **Status**: **`FINAL HARDENING COMPLETE / PR #37 UPDATED / AWAITING FOUNDER REVIEW`**

@@ -141,27 +141,32 @@
     - Physical Verification Invariant: Passing browser-based Vitest and Linux container CI does not constitute Windows installer release qualification. Native Windows binary packaging (MSI/NSIS), runtime Tauri IPC, and physical workstation GPU validation (RTX 5080) remain mandatory release gates.
     - Stop condition strictly enforced: Batch 6 squash-merged and verified, post-merge CI green, complete living documentation synchronized, and comprehensive roadmap audit completed. Stopped awaiting explicit founder authorization for the next development phase.
 
-12. **Phase 2.9 Read-Only Migration Reconciliation Assessment Completed**:
+12. **Phase 2.9 Revised Read-Only Migration Reconciliation Assessment & Staged Runbook**:
     - Target: Contabo Cloud VPS (`169.58.74.10`) PostgreSQL 16 metadata.
-    - Forensics: Verified migration 14 (`20261017_phase3a_mfa_schema`) was physically applied via Hotfix v2 direct idempotent DDL in production, but `_prisma_migrations` only records migrations 1–13.
-    - Resolution Plan: Running `npx prisma migrate resolve --applied "20261017_phase3a_mfa_schema"` inserts the tracking record without re-executing DDL, allowing migration 15 to deploy cleanly.
-    - Production Runbook: Detailed pre-flight, execution, and rollback runbook prepared. Zero database mutations executed.
+    - Forensics: Confirmed migration 14 (`20261017_phase3a_mfa_schema`) DDL was physically applied via Hotfix v2 direct idempotent SQL, but `_prisma_migrations` only records migrations 1–13.
+    - Reconciled Strategy:
+      * Stage 1: Running `prisma migrate resolve --applied "20261017_phase3a_mfa_schema"` mutates migration metadata only (inserts SHA-256 checksum and applied timestamp), changing tracking state without executing DDL.
+      * Stage 2: Migration 15 deployment (`20261018120000_desktop_workspace_foreign_key_indexes`) decoupled as a distinct production change requiring separate founder authorization.
+      * Safety Protocol: Direct in-place SQL deletes from `_prisma_migrations` and blind `pg_restore` over running database removed from ordinary runbook. Zero database mutations executed.
 
-13. **Phase 2.10 Credit Redemption & Starter Lifecycle Engine Locally Implemented**:
+13. **Phase 2.10 Credit Redemption & Starter Lifecycle Engine Hardened & Real PostgreSQL Verified**:
     - Target: `src/lib/starter-lifecycle.ts`, `src/lib/course-access-resolver.ts`, `src/lib/subscription-resolver.ts`, `src/lib/tokens.ts`, `src/app/api/courses/[slug]/enroll/route.ts`.
+    - Lifecycle Execution Model:
+      * Zero background automation / no cron daemons.
+      * Initial credit stamped once on email verification hook.
+      * Rolling 30-day window ($30 \times 86,400$s) evaluated lazily and server-authoritatively on authenticated requests.
+      * Inactivity (30, 60, 90 days) caps balance strictly at 1 credit (zero deferred backlog accumulation).
+      * Lazy issuance reconciled under pessimistic row-level lock (`SELECT ... FOR UPDATE`) before redemption.
     - Codified Business Rules:
       * **DEC-002**: Fixed 1-Credit Course Redemption Invariant. Every credit-eligible unlock costs strictly 1 credit across all tiers.
       * **DEC-003**: Mandatory explicit manual confirmation by student in confirmation modal.
-      * **DEC-004**: Starter Free Tier rolling 30-day lifecycle ($30 \times 86,400$s), initial credit grant on email verification, max 1 credit, non-stacking, learning progress retention.
+      * **DEC-004**: Starter Free Tier rolling 30-day lifecycle, initial credit grant on email verification, max 1 credit, non-stacking, learning progress retention.
       * **DEC-027**: Starter credit issuance strictly paused during active paid membership (Core, Plus, Elite); resumes post-expiry with 0 deferred backlog debt.
       * **DEC-028**: Redeemed course access duration is strictly 30 days from timestamp of redemption (`Enrollment.expiresAt = now + 30 days`), independent of underlying membership cycle duration.
       * **DEC-029**: Direct cash/wallet purchases are 100% ad-exempt during valid access, even for users on the free Starter tier.
       * 5 Course Access Modes: `FREE`, `PAID`, `CREDIT_ONLY`, `PAID_OR_CREDITS`, `MEMBERSHIP_INCLUDED`.
-    - Concurrency & Error Safety:
-      * Row-level pessimistic locking (`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`) in `/api/courses/[slug]/enroll`.
-      * Early return on duplicate active enrollment without duplicate audit logs or balance deductions.
-      * Non-destructive enrollment reactivation preserving student progress, notes, and bookmarks.
-      * Structured `EnrollmentRuleError` with 400/403 responses and sanitized generic 500 fallback.
+    - Real PostgreSQL 16 Concurrency Battery (`tests/test_real_postgres_starter_concurrency.ts`):
+      * **27/27 assertions passed 100% green** against live PostgreSQL 16 database covering simultaneous spends, duplicate retries, concurrent initial grants, cycle renewal, paid membership pause/resume, entitlement expiry/reactivation, and WAL rollback.
     - Automated Test Verification:
       * `tests/test_phase_2_10_credit_engine.ts`: 15/15 passed 100% green.
       * `tests/test_dec_027_starter_credit_pause.ts`: 5/5 passed 100% green.
