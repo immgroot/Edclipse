@@ -1146,3 +1146,40 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   - Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications)
   - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes)
 - **Status**: **`MERGED & ARCHIVED`**
+
+---
+
+### Motion 2026-10-22.20 — Phase 2.9 Read-Only Migration Reconciliation Assessment & Phase 2.10 Credit Engine & Starter Lifecycle
+
+- **Branch**: `feat/credit-engine-starter-lifecycle-phase-2-10`
+- **Baseline Commit on `main`**: `258d6e75b1c26a9230cae35d726235c92fc0a31b`
+- **Milestone Scope**:
+  - **Part A (Phase 2.9)**: READ-ONLY forensic assessment of Prisma migration history on Contabo VPS (`169.58.74.10`), resolving tracking discrepancy for migration 14 (`20261017_phase3a_mfa_schema`) and formulating zero-risk production runbook with rollback instructions. Zero production mutations executed.
+  - **Part B & C (Phase 2.10)**: Local implementation of Fixed 1-Credit Course Redemption Engine (`DEC-002`), Starter Free Tier 30-day rolling lifecycle engine (`DEC-004`, `DEC-027`, `DEC-028`, `DEC-029`), and 5 Course Access Modes (`FREE`, `PAID`, `CREDIT_ONLY`, `PAID_OR_CREDITS`, `MEMBERSHIP_INCLUDED`).
+  - **Part D**: Comprehensive automated test battery with 15 test requirements covering eligibility, first credit, rolling renewal, non-stacking cap, paid membership pause/resume, pessimistic row-level locking, duplicate redemption idempotency, 30-day duration, learning progress preservation, access modes, free enrollment, ad exemption, video entitlement, auth failure defense, and transaction rollback.
+  - **Part E**: CodeRabbit review execution, resolving all findings locally.
+  - **Part F**: Master Rule 17 Living Documentation synchronization and Master Rule 18 Release Gate enforcement.
+- **Architectural & Business Rule Deliverables**:
+  - `src/lib/starter-lifecycle.ts`: Created Starter lifecycle engine enforcing rolling 30-day intervals ($30 \times 86,400$s), initial credit upon email verification, max 1 balance cap, and pause during paid membership.
+  - `src/lib/course-access-resolver.ts`: Implemented 5 Course Access Modes, fixed 1-credit cost invariant across all tiers (`allowanceCost = 1`), synchronized top-level `accessMode` with canonical course access, guest purchase restriction for `CREDIT_ONLY`, and Starter allowance integration.
+  - `src/lib/subscription-resolver.ts`: Tied free learner allowance directly to `getStarterCycleState`.
+  - `src/lib/tokens.ts`: First-time email verification hook stamps `emailVerifiedAt` and guards initial `freeCourseAllowance = 1` only if `tokenRecord.user.emailVerifiedAt` was null.
+  - `src/app/api/courses/[slug]/enroll/route.ts`: Atomic transaction with pessimistic row-level lock (`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`), early return on active enrollment without duplicate audit logs or allowance deduction, non-destructive enrollment reactivation, and structured `EnrollmentRuleError` handling.
+- **Automated Verification Outcomes**:
+  - `tests/test_phase_2_10_credit_engine.ts`: 15/15 tests passed 100% green.
+  - `tests/test_dec_027_starter_credit_pause.ts`: 5/5 tests passed 100% green.
+  - `tests/test_dec_029_ad_exemption.ts`: 5/5 tests passed 100% green.
+  - TypeScript: `tsc --noEmit` passed with 0 errors.
+  - Desktop Vitest: 17/17 test files passed, 193/193 tests 100% green.
+  - Next.js Production Build: 39 static and dynamic routes compiled and optimized cleanly with 0 errors.
+- **CodeRabbit Review Remediations**:
+  - Top-level `accessMode` assignment aligned with `canonical.course.accessMode`.
+  - Starter credit allowance check incorporates fallback to `userRecord.freeCourseAllowance` when not in an active paid membership.
+  - 1-credit deduction verified across all redemption pathways.
+- **Release Constraints & Rule 18 Physical Gates**:
+  - Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments to Contabo VPS `169.58.74.10`).
+  - Gate 2 (Production Database Migrations): **LOCKED / BLOCKED** (0 migrations executed).
+  - Gate 3 (Production Storage & CDN): **LOCKED / BLOCKED** (0 mutations).
+  - Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
+  - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+- **Status**: **`LOCALLY VERIFIED & LIVING DOCS SYNCHRONIZED / DRAFT PR PREPARED`**

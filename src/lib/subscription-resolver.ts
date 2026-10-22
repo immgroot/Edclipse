@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { evaluateStarterCreditIssuance, StarterIssuanceEvaluation } from "./starter-tier";
+import { getStarterCycleState } from "./starter-lifecycle";
 
 export interface ResolvedAllowance {
   total: number;
@@ -149,6 +150,8 @@ export async function resolveUserSubscription(
         latestHistoricalSub.status === "REFUNDED")
   );
 
+  const starterState = await getStarterCycleState(userId, { now });
+
   return {
     hasActiveMembership: false,
     membershipType: "NONE",
@@ -156,17 +159,17 @@ export async function resolveUserSubscription(
     startedAt: latestHistoricalSub?.startedAt || null,
     subscriptionId: null,
     tierId: null,
-    tierName: null,
-    tierSlug: null,
+    tierName: starterState.isEligible ? "Starter (Free)" : null,
+    tierSlug: starterState.isEligible ? "starter" : null,
     accessMode: null,
     offerName: null,
     allowance: {
-      total: 0,
-      used: 0,
-      remaining: 0,
+      total: starterState.isEligible ? 1 : 0,
+      used: starterState.cycleRedeemed ? 1 : 0,
+      remaining: starterState.availableCredits,
       isUnlimited: false,
       offerName: latestHistoricalSub?.offerNameSnapshot || undefined,
-      tierName: latestHistoricalSub?.tierNameSnapshot || undefined,
+      tierName: starterState.isEligible ? "Starter (Free)" : (latestHistoricalSub?.tierNameSnapshot || undefined),
     },
     isExpired,
     isCancelled,

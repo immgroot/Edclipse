@@ -2,6 +2,45 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.22.0] — 2026-10-22 (Phase 2.10 Credit Redemption & Starter Rolling Lifecycle Engine)
+### Phase 2.9: Read-Only Prisma Migration Reconciliation Assessment (Contabo VPS `169.58.74.10`)
+- **Forensic Assessment**:
+  - Examined all 15 migrations in `prisma/migrations/`.
+  - Confirmed migration 14 (`20261017_phase3a_mfa_schema`) was physically applied to production PostgreSQL during Master Hotfix v2 via idempotent SQL, but `_prisma_migrations` tracking table only lists migrations 1–13.
+  - Validated that `npx prisma migrate resolve --applied "20261017_phase3a_mfa_schema"` safely inserts the tracking record without re-executing DDL, unblocking migration 15 (`20261018120000_desktop_workspace_foreign_key_indexes`).
+  - Formulated complete, zero-mutation production runbook with pre-flight verification, rollback plan, and post-application validation.
+  - Zero production database mutations performed; Master Rule 18 preserved.
+
+### Phase 2.10: Fixed 1-Credit Course Redemption Engine & Starter 30-Day Rolling Lifecycle
+- **Canonical Business Decisions Codified**:
+  - **DEC-002 (Fixed 1-Credit Course Redemption Invariant)**: Every credit-eligible unlock costs strictly 1 credit across all tiers; variable pricing prohibited (`allowanceCost = 1`).
+  - **DEC-003 (Explicit Manual Confirmation)**: Redemption requires student's active manual click in confirmation modal; auto-spending or surprise renewals prohibited.
+  - **DEC-004 (Starter Free Tier 30-Day Rolling Lifecycle)**: Non-stacking 1 credit grant on initial email verification, 1 credit per rolling 30-day interval ($30 \times 86,400$s), maximum balance capped at 1, cycle expiration for unspent credits, and permanent retention of student learning progress.
+  - **DEC-027 (Starter Credit Pause Under Paid Membership)**: Starter credit issuance strictly pauses while user holds an active paid membership (Core, Plus, Elite); upon membership expiration, Starter issuance resumes with zero accumulated deferred backlog debt.
+  - **DEC-028 (30-Day Redeemed Course Access Duration)**: Each redeemed credit grants strictly 30 full days of course access (`Enrollment.expiresAt = now + 30 days`), independent of underlying membership cycle length.
+  - **DEC-029 (Ad-Exemption Invariant for Direct Cash Purchases)**: Direct cash/wallet purchases (`enrollmentType: "PAID"` or `"ADMIN_PAID"`) are 100% ad-exempt during valid access, even for learners on the free Starter tier.
+- **Architectural Deliverables & Engine Components**:
+  - `src/lib/starter-lifecycle.ts`: Comprehensive Starter tier lifecycle engine (`getStarterCycleState`, `grantInitialStarterCredit`, `determineCourseAccessMode`).
+  - `src/lib/course-access-resolver.ts`: Integrated 5 Course Access Modes (`FREE`, `PAID`, `CREDIT_ONLY`, `PAID_OR_CREDITS`, `MEMBERSHIP_INCLUDED`), fixed 1-credit cost invariant (`allowanceCost = 1`), synchronized top-level `accessMode` with canonical course access, guest purchase restriction on `CREDIT_ONLY`, and Starter balance resolution.
+  - `src/lib/subscription-resolver.ts`: Tied free learner allowance directly to `getStarterCycleState` with 30-day rolling cycle evaluation.
+  - `src/lib/tokens.ts`: First-time email verification hook stamps `emailVerifiedAt` and guards initial `freeCourseAllowance = 1` only if `tokenRecord.user.emailVerifiedAt` was previously null.
+  - `src/app/api/courses/[slug]/enroll/route.ts`:
+    - Atomic transaction with row-level pessimistic lock (`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`) serializing concurrent spends.
+    - Idempotent enrollment: early return on active enrollment without duplicate audit logs or allowance deduction.
+    - Non-destructive enrollment reactivation: reactivates expired enrollments without deleting student progress, notes, or bookmarks.
+    - Error hygiene: `EnrollmentRuleError` returning structured 400/403 responses (`STARTER_INELIGIBLE`, `EMAIL_VERIFICATION_REQUIRED`, `ACCOUNT_NOT_ACTIVE`, `INSUFFICIENT_STARTER_CREDITS`, `INSUFFICIENT_CREDITS`, `ALL_ACCESS_INCLUDED`) and sanitized generic 500 fallback.
+- **Automated Verification & Test Battery**:
+  - `tests/test_phase_2_10_credit_engine.ts`: 15/15 test requirements passed 100% green.
+  - `tests/test_dec_027_starter_credit_pause.ts`: 5/5 tests passed 100% green.
+  - `tests/test_dec_029_ad_exemption.ts`: 5/5 tests passed 100% green.
+  - Desktop Vitest: 17/17 test files passed, 193/193 tests 100% green.
+  - TypeScript: `tsc --noEmit` passed with 0 errors.
+  - Next.js Production Build: 39 static and dynamic routes compiled and optimized cleanly with 0 errors.
+- **CodeRabbit Review**:
+  - All review findings addressed: top-level accessMode alignment, Starter allowance fallback, and fixed 1-credit deduction.
+- **Rule 18 Physical Gates**:
+  - All 4 physical release gates remain strictly **LOCKED / BLOCKED** (0 Contabo VPS deployments, 0 production DB migrations, 0 Bunny mutations, 0 desktop installer releases).
+
 ## [1.21.0] — 2026-10-22 (Squash-Merged into `main` — Commit `9cb6f28`)
 ### Phase 2.8 Batch 6: Sovereign Amethyst Windows Desktop Control Center Modernization (Squash-Merged into `main` — Commit `9cb6f28`)
 

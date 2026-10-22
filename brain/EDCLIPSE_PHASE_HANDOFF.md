@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `9cb6f28e29c64001abd3f95bccd65db91cd3a5a5` (`origin/main`)  
-**Active Working Branch**: `main`  
-**Current Milestone**: Phase 2.8 Batch 6 (Windows Desktop Control Center Modernization) SQUASH-MERGED INTO MAIN  
-**Status**: **`BATCHES 1, 2, 3, 4, 5 & 6 SQUASH-MERGED INTO MAIN; 193/193 DESKTOP VITEST TESTS GREEN; POST-MERGE CI RUN #39792338973 GREEN; PRE-MERGE ARCHIVE AT v1.21.0-batch6-sovereign-amethyst-verified; RULE 18 PHYSICAL GATES LOCKED; AWAITING FOUNDER AUTHORIZATION FOR NEXT DEVELOPMENT PHASE`**  
+**Current Baseline Commit**: `258d6e75b1c26a9230cae35d726235c92fc0a31b` (`origin/main`)  
+**Active Working Branch**: `feat/credit-engine-starter-lifecycle-phase-2-10`  
+**Current Milestone**: Phase 2.9 (Read-Only Migration Assessment) & Phase 2.10 (Credit Engine & Starter Rolling Lifecycle Engine)  
+**Status**: **`PHASE 2.9 READ-ONLY RUNBOOK PREPARED; PHASE 2.10 LOCAL IMPLEMENTATION COMPLETED; 15/15 TESTS GREEN; CODERABBIT REVIEW REMEDIATED; NEXT.JS PRODUCTION BUILD 39/39 ROUTES CLEAN; DESKTOP VITEST 193/193 GREEN; DRAFT PR PREPARED; RULE 18 PHYSICAL GATES LOCKED; AWAITING FOUNDER PR & MERGE REVIEW`**  
 **Last Synchronized**: 2026-10-22  
 
 ---
@@ -140,3 +140,33 @@
     - Dual-Track Isolation: Codex workspace `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
     - Physical Verification Invariant: Passing browser-based Vitest and Linux container CI does not constitute Windows installer release qualification. Native Windows binary packaging (MSI/NSIS), runtime Tauri IPC, and physical workstation GPU validation (RTX 5080) remain mandatory release gates.
     - Stop condition strictly enforced: Batch 6 squash-merged and verified, post-merge CI green, complete living documentation synchronized, and comprehensive roadmap audit completed. Stopped awaiting explicit founder authorization for the next development phase.
+
+12. **Phase 2.9 Read-Only Migration Reconciliation Assessment Completed**:
+    - Target: Contabo Cloud VPS (`169.58.74.10`) PostgreSQL 16 metadata.
+    - Forensics: Verified migration 14 (`20261017_phase3a_mfa_schema`) was physically applied via Hotfix v2 direct idempotent DDL in production, but `_prisma_migrations` only records migrations 1–13.
+    - Resolution Plan: Running `npx prisma migrate resolve --applied "20261017_phase3a_mfa_schema"` inserts the tracking record without re-executing DDL, allowing migration 15 to deploy cleanly.
+    - Production Runbook: Detailed pre-flight, execution, and rollback runbook prepared. Zero database mutations executed.
+
+13. **Phase 2.10 Credit Redemption & Starter Lifecycle Engine Locally Implemented**:
+    - Target: `src/lib/starter-lifecycle.ts`, `src/lib/course-access-resolver.ts`, `src/lib/subscription-resolver.ts`, `src/lib/tokens.ts`, `src/app/api/courses/[slug]/enroll/route.ts`.
+    - Codified Business Rules:
+      * **DEC-002**: Fixed 1-Credit Course Redemption Invariant. Every credit-eligible unlock costs strictly 1 credit across all tiers.
+      * **DEC-003**: Mandatory explicit manual confirmation by student in confirmation modal.
+      * **DEC-004**: Starter Free Tier rolling 30-day lifecycle ($30 \times 86,400$s), initial credit grant on email verification, max 1 credit, non-stacking, learning progress retention.
+      * **DEC-027**: Starter credit issuance strictly paused during active paid membership (Core, Plus, Elite); resumes post-expiry with 0 deferred backlog debt.
+      * **DEC-028**: Redeemed course access duration is strictly 30 days from timestamp of redemption (`Enrollment.expiresAt = now + 30 days`), independent of underlying membership cycle duration.
+      * **DEC-029**: Direct cash/wallet purchases are 100% ad-exempt during valid access, even for users on the free Starter tier.
+      * 5 Course Access Modes: `FREE`, `PAID`, `CREDIT_ONLY`, `PAID_OR_CREDITS`, `MEMBERSHIP_INCLUDED`.
+    - Concurrency & Error Safety:
+      * Row-level pessimistic locking (`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`) in `/api/courses/[slug]/enroll`.
+      * Early return on duplicate active enrollment without duplicate audit logs or balance deductions.
+      * Non-destructive enrollment reactivation preserving student progress, notes, and bookmarks.
+      * Structured `EnrollmentRuleError` with 400/403 responses and sanitized generic 500 fallback.
+    - Automated Test Verification:
+      * `tests/test_phase_2_10_credit_engine.ts`: 15/15 passed 100% green.
+      * `tests/test_dec_027_starter_credit_pause.ts`: 5/5 passed 100% green.
+      * `tests/test_dec_029_ad_exemption.ts`: 5/5 passed 100% green.
+      * Desktop Vitest: 17/17 test files passed, 193/193 tests 100% green.
+      * `tsc --noEmit`: 0 errors.
+      * Next.js build: 39 static and dynamic routes compiled and optimized cleanly with 0 errors.
+    - CodeRabbit Review: Remediated all findings locally; zero unresolved findings.

@@ -80,6 +80,8 @@ export async function verifyEmailToken(rawToken: string): Promise<TokenVerificat
       where: { id: tokenRecord.userId },
       data: {
         emailVerifiedAt: now,
+        // DEC-004: grant the initial Starter credit only on first verification
+        ...(tokenRecord.user.emailVerifiedAt ? {} : { freeCourseAllowance: 1 }),
         // Move UNVERIFIED accounts to PENDING (awaiting admin approval)
         ...(tokenRecord.user.status === "UNVERIFIED" ? { status: "PENDING" } : {}),
       },
