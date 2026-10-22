@@ -502,7 +502,7 @@ export default function WalletPage() {
   const isEnabled = isFeatureEnabled("feature.wallet", true) && !featureBlocked;
   if (!isEnabled && !loading) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
+      <div className="min-h-screen bg-stone-100 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 flex flex-col font-sans antialiased">
         <Navbar user={user} />
         <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <FeatureUnavailable
@@ -515,7 +515,7 @@ export default function WalletPage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
+    <div className="min-h-screen bg-stone-100 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 flex flex-col font-sans antialiased">
       <Navbar user={user} />
 
       <main className="flex-1 max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-8 space-y-8">
@@ -546,7 +546,7 @@ export default function WalletPage() {
         )}
 
         {/* Navigation Breadcrumb / Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 dark:border-[#272732] pb-4">
           <div>
             <div className="flex items-center gap-2 text-xs text-zinc-400 mb-1">
               <Link href="/account" className="hover:text-zinc-200 transition-colors">
@@ -555,14 +555,14 @@ export default function WalletPage() {
               <span>/</span>
               <span className="text-emerald-400 font-medium">Wallet</span>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-zinc-100 flex items-center gap-2.5">
               <Wallet className="w-6 h-6 text-emerald-400" />
               <span>Edclipse Wallet</span>
             </h1>
           </div>
 
           {/* Quick Subpage Navigation */}
-          <div className="flex items-center gap-1.5 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800 text-xs font-medium">
+          <div className="flex items-center gap-1.5 bg-stone-200/80 dark:bg-stone-900/80 p-1 rounded-xl border border-stone-300 dark:border-stone-800 text-xs font-medium max-w-full overflow-x-auto no-scrollbar">
             <Link
               href="/account"
               className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
@@ -575,7 +575,7 @@ export default function WalletPage() {
             >
               Security &amp; Sessions
             </Link>
-            <span className="px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+            <span className="px-3 py-1.5 rounded-lg bg-white dark:bg-stone-800 text-emerald-600 dark:text-emerald-400 font-semibold shadow-xs whitespace-nowrap">
               Wallet &amp; Payments
             </span>
             <Link
@@ -678,7 +678,7 @@ export default function WalletPage() {
         {/* 1. Authoritative Balance & Action Card */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Main Balance Card */}
-          <div className="md:col-span-2 bg-gradient-to-br from-zinc-900 to-zinc-900/60 border border-emerald-500/30 rounded-2xl p-6 sm:p-8 relative overflow-hidden shadow-xl">
+          <div className="md:col-span-2 bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 sm:p-8 relative overflow-hidden shadow-sm text-stone-900 dark:text-zinc-100">
             <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
 
             <div className="flex items-center justify-between mb-4">
@@ -701,10 +701,10 @@ export default function WalletPage() {
                 <div className="h-12 w-48 bg-zinc-800 rounded animate-pulse" />
               ) : (
                 <>
-                  <span className="text-4xl sm:text-5xl font-black font-mono tracking-tight text-white">
+                  <span className="text-4xl sm:text-5xl font-black font-mono tracking-tight text-stone-900 dark:text-zinc-100">
                     {walletBalanceFormatted || "—"}
                   </span>
-                  <span className="text-xs text-zinc-400">
+                  <span className="text-xs text-stone-500 dark:text-zinc-400">
                     {walletCurrency} • Server-Authoritative
                   </span>
                 </>
@@ -730,7 +730,7 @@ export default function WalletPage() {
 
               <Link
                 href="/subscribe"
-                className="px-4 py-2.5 rounded-xl font-medium text-sm text-zinc-300 hover:text-white bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/60 transition-colors flex items-center gap-2"
+                className="px-4 py-2.5 rounded-xl font-medium text-sm text-stone-700 dark:text-zinc-300 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-zinc-800/80 hover:bg-stone-200 dark:hover:bg-zinc-800 border border-stone-200 dark:border-zinc-700/60 transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Zap className="w-4 h-4 text-violet-400" />
                 <span>Spend on Membership</span>
@@ -739,7 +739,7 @@ export default function WalletPage() {
           </div>
 
           {/* Membership / Quick Info Card */}
-          <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-6 flex flex-col justify-between">
+          <div className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 flex flex-col justify-between shadow-sm text-stone-900 dark:text-zinc-100">
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
@@ -747,21 +747,21 @@ export default function WalletPage() {
                 </span>
                 <Zap className="w-4 h-4 text-violet-400" />
               </div>
-              <h3 className="text-lg font-bold text-zinc-100">
+              <h3 className="text-lg font-bold text-stone-900 dark:text-zinc-100">
                 {hasActiveMembership
                   ? activePlanName
                     ? `Active Plan: ${activePlanName}`
                     : "Active Membership"
                   : "No Active Membership"}
               </h3>
-              <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
+              <p className="text-xs text-stone-500 dark:text-zinc-400 mt-1 leading-relaxed">
                 {hasActiveMembership
                   ? `${daysRemaining === Infinity ? "Unlimited" : daysRemaining} days remaining on your platform access plan.`
                   : "Use your wallet funds to unlock courses or platform subscriptions."}
               </p>
             </div>
 
-            <div className="pt-4 border-t border-zinc-800/80 mt-4">
+            <div className="pt-4 border-t border-stone-200 dark:border-zinc-800/80 mt-4">
               <Link
                 href="/subscribe"
                 className="text-xs text-violet-400 hover:text-violet-300 font-semibold flex items-center gap-1.5"
@@ -775,7 +775,7 @@ export default function WalletPage() {
 
         {/* 2. Active Pending Top-Up Banner (Enforced Invariant) */}
         {pendingTopup && (
-          <div className="bg-amber-950/30 border border-amber-500/40 rounded-2xl p-6 sm:p-7 relative overflow-hidden shadow-lg animate-fade-in">
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-6 sm:p-7 relative overflow-hidden shadow-sm animate-fade-in text-stone-900 dark:text-zinc-100">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="space-y-3">
                 <div className="flex items-center gap-2.5">
@@ -793,17 +793,17 @@ export default function WalletPage() {
                         : "AWAITING PAYMENT / VERIFICATION"}
                     </span>
                   </span>
-                  <span className="text-xs text-zinc-400">
+                  <span className="text-xs text-stone-500 dark:text-zinc-400">
                     Created {new Date(pendingTopup.createdAt).toLocaleDateString()}
                   </span>
                 </div>
 
                 <div>
-                  <h3 className="text-xl font-bold text-zinc-100">
+                  <h3 className="text-xl font-bold text-stone-900 dark:text-zinc-100">
                     Pending Wallet Top-Up Request:{" "}
                     <span className="font-mono text-emerald-400">{pendingTopup.amountFormatted}</span>
                   </h3>
-                  <p className="text-xs text-zinc-300 mt-1 max-w-2xl leading-relaxed">
+                  <p className="text-xs text-stone-600 dark:text-zinc-300 mt-1 max-w-2xl leading-relaxed">
                     {pendingTopup.status === "UNDER_REVIEW"
                       ? "Your payment proof receipt has been submitted and is currently being verified by platform staff. Your wallet balance will be credited automatically once confirmed."
                       : paymentInstructions ||
@@ -812,7 +812,7 @@ export default function WalletPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <div className="flex items-center gap-2 bg-zinc-900/90 px-3 py-1.5 rounded-lg border border-zinc-700/60 font-mono text-xs text-zinc-200">
+                  <div className="flex items-center gap-2 bg-stone-100 dark:bg-zinc-900/90 px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700/60 font-mono text-xs text-stone-800 dark:text-zinc-200">
                     <span className="text-zinc-500 select-none">Order ID:</span>
                     <span className="font-bold text-violet-300">{pendingTopup.orderNumber}</span>
                     <button
@@ -849,8 +849,8 @@ export default function WalletPage() {
               </div>
 
               {/* Notice note */}
-              <div className="bg-zinc-900/80 p-4 rounded-xl border border-zinc-800 text-xs text-zinc-400 space-y-1.5 md:w-72 shrink-0">
-                <div className="font-semibold text-zinc-200 flex items-center gap-1.5">
+              <div className="bg-stone-50 dark:bg-zinc-900/80 p-4 rounded-xl border border-stone-200 dark:border-zinc-800 text-xs text-stone-600 dark:text-zinc-400 space-y-1.5 md:w-72 shrink-0">
+                <div className="font-semibold text-stone-900 dark:text-zinc-200 flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Administrative Security</span>
                 </div>
@@ -863,12 +863,12 @@ export default function WalletPage() {
         )}
 
         {/* 3. Authoritative Wallet Transaction Ledger */}
-        <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6 space-y-4">
+        <div className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 space-y-4 shadow-sm text-stone-900 dark:text-zinc-100">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
+              <h2 className="text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
                 <span>Wallet Ledger Transactions</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700 font-mono">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-100 dark:bg-zinc-800 text-stone-700 dark:text-zinc-300 border border-stone-200 dark:border-zinc-700 font-mono">
                   {transactions.length}
                 </span>
               </h2>
@@ -890,7 +890,7 @@ export default function WalletPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-zinc-800 text-zinc-400 font-mono uppercase text-[10px]">
+                  <tr className="border-b border-stone-200 dark:border-zinc-800 text-stone-500 dark:text-zinc-400 font-mono uppercase text-[10px]">
                     <th className="py-3 px-3">Date</th>
                     <th className="py-3 px-3">Type</th>
                     <th className="py-3 px-3">Description</th>
@@ -898,11 +898,11 @@ export default function WalletPage() {
                     <th className="py-3 px-3 text-right">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-800/60 font-sans">
+                <tbody className="divide-y divide-stone-100 dark:divide-zinc-800/60 font-sans">
                   {transactions.map((tx) => {
                     const isCredit = tx.amountMinor > 0;
                     return (
-                      <tr key={tx.id} className="hover:bg-zinc-800/30 transition-colors">
+                      <tr key={tx.id} className="hover:bg-stone-50 dark:hover:bg-zinc-800/30 transition-colors">
                         <td className="py-3 px-3 text-zinc-400 font-mono text-[11px] whitespace-nowrap">
                           {new Date(tx.createdAt).toLocaleDateString()}{" "}
                           <span className="text-zinc-600">
@@ -917,7 +917,7 @@ export default function WalletPage() {
                             {tx.type}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-zinc-300 max-w-xs truncate">
+                        <td className="py-3 px-3 text-stone-700 dark:text-zinc-300 max-w-xs truncate">
                           {tx.description || "Wallet Transaction"}
                           {tx.payment?.orderNumber && (
                             <span className="ml-1.5 font-mono text-[10px] text-zinc-500">
@@ -945,12 +945,12 @@ export default function WalletPage() {
         </div>
 
         {/* 4. Top-Up Requests History */}
-        <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6 space-y-4">
+        <div className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 space-y-4 shadow-sm text-stone-900 dark:text-zinc-100">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
+              <h2 className="text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
                 <span>Top-Up Requests History</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700 font-mono">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-100 dark:bg-zinc-800 text-stone-700 dark:text-zinc-300 border border-stone-200 dark:border-zinc-700 font-mono">
                   {topupHistory.length}
                 </span>
               </h2>
@@ -969,7 +969,7 @@ export default function WalletPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-zinc-800 text-zinc-400 font-mono uppercase text-[10px]">
+                    <tr className="border-b border-stone-200 dark:border-zinc-800 text-stone-500 dark:text-zinc-400 font-mono uppercase text-[10px]">
                       <th className="py-3 px-3">Order Number</th>
                       <th className="py-3 px-3">Date</th>
                       <th className="py-3 px-3">Amount</th>
@@ -977,7 +977,7 @@ export default function WalletPage() {
                       <th className="py-3 px-3 text-right">Details</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-800/60 font-sans">
+                  <tbody className="divide-y divide-stone-100 dark:divide-zinc-800/60 font-sans">
                     {(showAllHistory
                       ? topupHistory.slice(
                           (historyPage - 1) * HISTORY_PER_PAGE,
@@ -985,14 +985,14 @@ export default function WalletPage() {
                         )
                       : topupHistory.slice(0, 3)
                     ).map((req) => (
-                      <tr key={req.id} className="hover:bg-zinc-800/30 transition-colors">
+                      <tr key={req.id} className="hover:bg-stone-50 dark:hover:bg-zinc-800/30 transition-colors">
                         <td className="py-3 px-3 font-mono font-bold text-violet-300 whitespace-nowrap">
                           {req.orderNumber}
                         </td>
                         <td className="py-3 px-3 text-zinc-400 font-mono text-[11px] whitespace-nowrap">
                           {new Date(req.createdAt).toLocaleDateString()}
                         </td>
-                        <td className="py-3 px-3 font-mono font-semibold text-zinc-100 whitespace-nowrap">
+                        <td className="py-3 px-3 font-mono font-semibold text-stone-900 dark:text-zinc-100 whitespace-nowrap">
                           {req.amountFormatted}
                         </td>
                         <td className="py-3 px-3 whitespace-nowrap">
@@ -1101,9 +1101,9 @@ export default function WalletPage() {
         </div>
 
         {/* 5. Support / Help Info Box */}
-        <div className="bg-zinc-900/30 border border-zinc-800 rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm text-stone-900 dark:text-zinc-100">
           <div className="space-y-1">
-            <h4 className="text-sm font-bold text-zinc-200 flex items-center gap-2">
+            <h4 className="text-sm font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span>Need help with a payment or top-up?</span>
             </h4>
             <p className="text-xs text-zinc-400 max-w-2xl leading-relaxed">
@@ -1114,7 +1114,7 @@ export default function WalletPage() {
             href={discordSupportUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white border border-zinc-700 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-xl text-xs font-semibold bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-800 dark:text-zinc-200 hover:text-stone-900 dark:hover:text-white border border-stone-200 dark:border-zinc-700 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>Visit Discord Support</span>
             <ExternalLink className="w-3.5 h-3.5" />
@@ -1125,15 +1125,15 @@ export default function WalletPage() {
       {/* Top Up Modal */}
       {showTopUpModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 animate-scale-up">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-              <div className="flex items-center gap-2 text-zinc-100 font-bold">
+          <div className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 animate-scale-up text-stone-900 dark:text-zinc-100">
+            <div className="flex items-center justify-between border-b border-stone-200 dark:border-zinc-800 pb-3">
+              <div className="flex items-center gap-2 text-stone-900 dark:text-zinc-100 font-bold">
                 <Wallet className="w-5 h-5 text-emerald-400" />
                 <span>Top Up Wallet</span>
               </div>
               <button
                 onClick={() => setShowTopUpModal(false)}
-                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+                className="p-1 rounded-lg text-stone-400 hover:text-stone-600 dark:hover:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1448,14 +1448,14 @@ export default function WalletPage() {
       {selectedHistoryDetail && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scale-up">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+            <div className="flex items-center justify-between border-b border-stone-200 dark:border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
                 <Info className="w-5 h-5 text-violet-400" />
                 <h3 className="font-bold text-sm text-zinc-100">Top-Up Request Details</h3>
               </div>
               <button
                 onClick={() => setSelectedHistoryDetail(null)}
-                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+                className="p-1 rounded-lg text-stone-400 hover:text-stone-600 dark:hover:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

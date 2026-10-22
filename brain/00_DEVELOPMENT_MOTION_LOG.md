@@ -799,3 +799,22 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   6. Phase 2.8 Batch 3 formally closed.
   7. Prepared implementation plan for Phase 2.8 Batch 4 (Account, Wallet, Rewards, Support & Legal).
   8. Preserved Invariant Rule 18: Zero Contabo VPS deployment, zero production migrations, zero desktop installer releases. All 4 physical release gates remain OPEN.
+
+### Motion 2026-10-22.02 — Phase 2.8 Batch 4 Stage 1: Design-First Prototype Studio & Visual Proofs Delivered
+- **Authorizing Decision**: Founder Stage 1 Authorization (Phase 2.8 Batch 4)
+- **Branch**: `feat/ui-phase-2-8-batch-4-account-wallet-rewards`
+- **Scope**: Account, Security, Digital Wallet, Loyalty Rewards, Support Desk & Legal Prototype Studio
+- **Deliverables**:
+  1. Built complete interactive Prototype Studio at `prototypes/phase-2-8-batch-4/index.html` showcasing all target Batch 4 surfaces:
+     - `/account`: Student profile overview hero, avatar, institutional residency badge (`PK`, `IN`, `GLOBAL`), wallet currency tag (`PKR`, `INR`, `USD`), 30-day membership allowance status card with renewal countdown, inline name edit modal simulation (`PATCH /api/auth/me`), and enrolled courses progress summary with direct continue-learning player jumps.
+     - `/account/security`: Security shield overview, 2FA status card, password hygiene rating, active device sessions inventory (`GET /api/auth/sessions`) with browser, OS, masked IP (`182.185.xxx.xxx`), location, and current-device badge, remote session termination modal (`DELETE /api/auth/sessions`), trusted browsers list (`GET /api/auth/trusted-devices`), and password change modal with Step-Up TOTP verification (`POST /api/auth/change-password`).
+     - `/wallet`: Authoritative digital wallet balance hero under the **Mandatory Billing Residency Rule** (zero student currency switcher controls; student payment currency permanently locked to verified residency: Pakistan PKR ₨, India INR ₹, Global USD $), pending top-up banner (`UNDER_REVIEW`) with cancellation modal (`POST /api/wallet/topup/cancel`), top-up modal (`POST /api/wallet/topup`) supporting SafePay, manual bank transfer, and NowPayments crypto with regional limits, and transaction history ledger with proof-of-payment receipt viewer modal (`GET /api/orders/[id]/receipt`).
+     - `/rewards`: Loyalty balance hero (450 Pts), ambassador earning guide, personal referral code (`ED-OMAR-7842`) and link with 1-click copy and toast notification, privacy-masked referrals table, and rewards redemption catalog (Course credit, Pro extension) with confirmation modal (`POST /api/loyalty/redeem`).
+     - `/support`: Engineering support overview, single unresolved ticket invariant alert, filterable ticket list, and live threaded reply view with staff badges and screenshot attachments (`GET/POST /api/support/[id]`).
+     - `/faq` & `/contact`: Searchable FAQ accordion with category filters (Billing, Membership, Security, Video), 24-hour rate-limited inquiry form, and Discord community bridge card.
+     - `/terms`, `/privacy`, `/copyright`: Structured legal policy repositories featuring Sovereign Amethyst typography and highlight callouts.
+     - `Design Specs`: Design token palette swatches (Amethyst 50-950, Canvas, Surface) and prototype-to-production contract classification matrix mapping 16 endpoints.
+  2. Captured all **32 high-resolution visual proofs** across 5 viewports (Desktop 1440px / 1920px, Tablet 768px, Mobile 375px, Mobile Narrow 320px) in Dark and Light themes via Playwright (`scripts/capture_batch_4_screenshots.ts`).
+  3. Authored formal design specification contract `brain/EDCLIPSE_PHASE_2_8_BATCH_4_DESIGN_SPECIFICATION.md`.
+  4. Enforced Dual-Track Independence: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` strictly unread, untouched, and uncopied.
+  5. Preserved Invariant Rule 18: Zero production route modifications, zero database schema mutations, zero Contabo VPS deployments, zero desktop installer publications. All 4 physical release gates remain OPEN. Stage 1 stop condition active awaiting founder visual review.

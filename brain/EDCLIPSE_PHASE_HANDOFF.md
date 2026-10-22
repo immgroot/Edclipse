@@ -1,10 +1,10 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `2f5407b` (`main`)  
-**Active Working Branch**: `feat/ui-phase-2-8-batch-4-account-wallet-rewards` (Ready for initialization)  
+**Current Baseline Commit**: `8ae4e8d` (`origin/feat/ui-phase-2-8-batch-4-account-wallet-rewards`)  
+**Active Working Branch**: `feat/ui-phase-2-8-batch-4-account-wallet-rewards`  
 **Current Milestone**: Phase 2.8 Batch 4 — Sovereign Amethyst Student Account, Digital Wallet, Rewards & Support/Legal UI  
-**Status**: **`BATCHES 1, 2 & 3 SQUASH-MERGED TO MAIN (PR #30, #31, #32, #33); ARCHIVE CHECKPOINTS PRESERVED; BATCH 4 PLANNING PRESENTED; RULE 18 ACTIVE`**  
-**Last Synchronized**: 2026-10-21  
+**Status**: **`BATCH 4 STAGE 2 (LOCAL UI IMPLEMENTATION) COMPLETED; 21/21 INTEGRATION TESTS PASS; NEXT.JS 39 ROUTES COMPILED; RULE 18 PHYSICAL GATES OPEN`**  
+**Last Synchronized**: 2026-10-22  
 
 ---
 
@@ -26,49 +26,44 @@
    - Exact pre-merge baseline preserved at immutable tag `v1.17.0-batch2-sovereign-amethyst-verified` (`d192c5f`) and branch `archive/antigravity-sovereign-amethyst-batch-2-storefront`.
    - Verified real PostgreSQL 16 concurrency battery (`scripts/test_credit_redemption_real_postgres_concurrency.ts`).
 
-4. **Phase 2.8 Batch 3 Stage 1 (Prototype Studio & Visual Proofs) COMPLETED & VERIFIED**:
-   - Built complete interactive prototype studio at `prototypes/phase-2-8-batch-3/index.html` covering all 10 target views.
-   - Captured 26 Playwright visual proofs across Desktop (1440px / 1920px), Tablet (768px), Mobile (375px), and Mobile Narrow (320px).
-   - Audited prototype-to-production contracts: verified `/api/membership/tiers` schema, regional billing residency binding, and account status state machine.
-
-5. **Phase 2.8 Batch 3 Stage 2 (Local UI Implementation & Verification) COMPLETED & VERIFIED**:
-   - **Workstream A (Authentication & Onboarding Modernization)**:
-     * `/register` (`src/app/register/page.tsx`): Sovereign Amethyst card layout, 4-segment dynamic password strength meter, explicit consent gating (`termsAgreed` initialized to `false` with `required` checkbox and submit-button lock), aligned referral code notice, and specular button sheen. Preserved `POST /api/auth/register`.
-     * `/account-status` (`src/app/account-status/page.tsx`): 4-step lifecycle stepper (`Account Created` → `Email Verification` → `Admin Review` → `Platform Access`), all 7 account states, token verification, 60s cooldown resend timer, Discord admissions card, and bounded 5s polling.
-     * `/subscribe` (`src/app/subscribe/page.tsx`): Strict enforcement of the **Mandatory Billing Rule** (zero student currency switcher controls; student payment currency permanently locked to assigned billing residency: Pakistan PKR ₨, India INR ₹, Global USD $). Dynamically integrated `initialAllowance`, `renewalAllowance`, and `formattedPrice` from `/api/membership/tiers`. Preserved multi-rail checkout modal, confirmation modal, and receipts.
-   - **Workstream B (Student Learning Space Modernization)**:
-     * `/my-learning` (`src/app/my-learning/page.tsx` & `src/app/StudentDashboardClient.tsx`): Welcome hero with debounced live search suggestions, active membership allowance pill, Continue Watching Hero card with last-watched lecture title and seek position resume, filter tabs, topic/category filters, and enrolled course cards.
-     * `/my-learning/library` (`src/app/my-learning/library/page.tsx` & `src/components/learning/PersonalLibraryClient.tsx`): Dedicated library with search, status filtering, multi-option sorting (recent, title, progress), and paginated load more.
-     * `/learn/[slug]/[lectureId]` (`src/app/learn/[slug]/[lectureId]/page.tsx`, `src/app/learn/[slug]/[lectureId]/LearnPlayerClient.tsx`, `src/components/player/CourseSidebar.tsx`, `src/components/player/LectureNotes.tsx`): Cinema learning player stage preserving Bunny Stream video delivery and anti-piracy forensic watermark. Modernized top navigation, one-way completion button, bookmarks toggle, Previous/Next navigation, Overview and Study Materials cards with in-app viewer, and notes editor.
-     * `/bookmarks` (`src/app/bookmarks/page.tsx`): Revision bookmarks view with timestamp deep-links into the player.
-     * `/notes` (`src/app/notes/page.tsx`): Centralized study notebook with course/lecture deep links and note deletion.
-     * `src/app/globals.css`: Added `.btn-specular` highlight animation utility.
-   - **Automated Verification Battery**:
-     * `npx tsc --noEmit`: Passed with **0 errors**.
-     * `npm run build`: Next.js production build compiled **39/39 routes cleanly** with 0 errors.
-    - **Comprehensive Regression Battery**:
-      * `tests/test_phase_2_8_batch_3_learner_space_regression.ts`: Passed **12/12 gates 100% green**.
-      * `tests/test_middleware_routing_dec_025.ts`: Passed **50/50 tests 100% green**.
-      * `tests/test_dec_027_starter_credit_pause.ts`: Passed **5/5 tests 100% green**.
-      * `scripts/capture_batch_3_screenshots.ts`: Recaptured all **26 high-resolution Playwright proofs** across 5 viewports.
-
-
-7. **Phase 2.8 Batch 3 SQUASH-MERGED TO MAIN (PR #33, Commit `2f5407b`)**:
+4. **Phase 2.8 Batch 3 SQUASH-MERGED TO MAIN (PR #33, Commit `2f5407b`)**:
    - Deliverables: Registration consent gating, 4-stage lifecycle stepper, 7 account states, strict regional billing residency currency locking (PKR, INR, USD; zero student currency switchers), Continue Watching hero, personal library with multi-sort, cinema learning player with Bunny Stream delivery and drifting forensic watermark, and centralized notes/bookmarks notebooks.
    - Pre-merge baseline archived at annotated tag `v1.18.0-batch3-sovereign-amethyst-verified` and branch `archive/antigravity-sovereign-amethyst-batch-3-learner-space` (`c040196`).
    - Post-merge GitHub Actions CI Run #39661067451 passed 100% GREEN across all 25 jobs on PostgreSQL 16 container.
    - All 5 CodeRabbit review recommendations resolved; 0 blocking findings.
 
-8. **Phase 2.8 Batch 4 Scope & Architecture (Student Account, Wallet, Rewards & Support/Legal)**:
-   - Target Routes:
-     * `/account` & `/account/security`: Profile details, avatar, notification preferences, active sessions, trusted devices, session termination.
-     * `/wallet`: Digital wallet balance, top-up modal (SafePay PKR / NowPayments crypto / manual bank transfer), and transaction ledger with receipts.
-     * `/rewards`: Loyalty points balance, points-per-action guide, referral link generator, and redemptions catalog.
-     * Legal & Support surfaces: `/support`, `/terms`, `/privacy`, `/copyright`, `/contact`, `/faq`.
-   - Invariant: Zero backend/schema modifications; preserve all payment, wallet, security, and RBAC contracts; strictly maintain dual-track separation from Codex workspace.
+5. **Phase 2.8 Batch 4 Stage 1 (Prototype Studio & Visual Proofs) DELIVERED & AUDITED**:
+   - Built complete interactive prototype studio at `prototypes/phase-2-8-batch-4/index.html` covering all 8 target views:
+     * `/account`: Student profile overview hero, avatar, residency tag (`PK`, `IN`, `GLOBAL`), wallet currency tag (`PKR`, `INR`, `USD`), 30-day membership allowance status card with renewal countdown, inline name edit modal simulation (`PATCH /api/auth/me`), and enrolled courses progress summary with direct continue-learning player jumps.
+     * `/account/security`: Security shield overview, 2FA status card, password hygiene rating, active device sessions inventory (`GET /api/auth/sessions`) with browser, OS, masked IP (`182.185.xxx.xxx`), location, and current-device badge, remote session termination modal (`DELETE /api/auth/sessions`), trusted browsers list (`GET /api/auth/trusted-devices`), and password change modal with Step-Up TOTP verification (`POST /api/auth/change-password`).
+     * `/wallet`: Authoritative digital wallet balance hero under the **Mandatory Billing Residency Rule** (zero student currency switcher controls; student payment currency permanently locked to verified residency: Pakistan PKR ₨, India INR ₹, Global USD $), pending top-up banner (`UNDER_REVIEW`) with cancellation modal (`POST /api/wallet/topup/cancel`), top-up modal (`POST /api/wallet/topup`) supporting SafePay, manual bank transfer, and NowPayments crypto with regional limits, and transaction history ledger with proof-of-payment receipt viewer modal (`GET /api/orders/[id]/receipt`).
+     * `/rewards`: Loyalty balance hero (450 Pts), ambassador earning guide, personal referral code (`ED-OMAR-7842`) and link with 1-click copy and toast notification, privacy-masked referrals table, and rewards redemption catalog (Course credit, Pro extension) with confirmation modal (`POST /api/loyalty/redeem`).
+     * `/support`: Engineering support overview, single unresolved ticket invariant alert, filterable ticket list, and live threaded reply view with staff badges and screenshot attachments (`GET/POST /api/support/[id]`).
+     * `/faq` & `/contact`: Searchable FAQ accordion with category filters (Billing, Membership, Security, Video), 24-hour rate-limited inquiry form, and Discord community bridge card.
+     * `/terms`, `/privacy`, `/copyright`: Structured legal policy repositories featuring Sovereign Amethyst typography and highlight callouts.
+     * `Design Specs`: Design token palette swatches (Amethyst 50-950, Canvas, Surface) and prototype-to-production contract classification matrix mapping 16 endpoints.
+   - All 32 high-resolution Playwright proofs captured into `prototypes/phase-2-8-batch-4/screenshots/` across 5 viewports (1920px, 1440px, 768px, 375px, 320px).
+   - Design specification completed at `brain/EDCLIPSE_PHASE_2_8_BATCH_4_DESIGN_SPECIFICATION.md`.
 
-6. **Rule 18 Boundaries & Stop Condition**:
-   - Active branch: `feat/ui-phase-2-8-batch-3-learner-space`.
+6. **Phase 2.8 Batch 4 Stage 2 (Local UI Implementation & Quality Gate Battery) 100% COMPLETE & COMMITTED (`f6152ff`)**:
+   - Modernized all 8 production surfaces adhering strictly to Sovereign Amethyst design tokens and responsive constraints:
+     * `src/app/account/page.tsx`: Profile overview, verified residency badge (`PK`, `IN`, `GLOBAL`), wallet currency indicator, DEC-026/027 30-day allowance card, quick metrics, course progress summary with player deep links, and institutional name-change policy notice modal (Contract Exception #1).
+     * `src/app/account/security/page.tsx`: Dual-theme Sovereign Amethyst card layout, RFC 6238 TOTP with Step-Up verification modal, Email OTP verification, 64-bit backup recovery codes with `.txt` export, device policy radio controls, active web sessions list with masked IPs, authorized desktop applications panel, 30-day trusted browsers list, and emergency sign-out everywhere modal.
+     * `src/app/wallet/page.tsx`: Authoritative balance hero under the Mandatory Billing Residency Rule (zero client currency switcher controls), pending top-up banner (`UNDER_REVIEW`) with atomic cancellation modal (`POST /api/wallet/topup/cancel`), top-up modal with regional bounds, and authoritative transaction history ledger table with sample bank receipt viewer modal (`GET /api/orders/[id]/receipt`).
+     * `src/app/rewards/page.tsx`: Loyalty balance card, ambassador earning guide, personal referral code/link with 1-click copy toast notification, privacy-masked referrals table, and authoritative rewards redemption catalog strictly sourced from server catalog (`GET /api/loyalty`, Contract Exception #2) with subscription lockout protection.
+     * `src/app/support/page.tsx`: Support desk with single active ticket banner, live threaded SSE message stream with adaptive polling fallback, staff vs student message bubble styling, image attachment viewer with data retention policy badge, reply composer with image upload preview, enlarged image modal, and new support ticket modal enforcing the single unresolved ticket policy.
+     * `src/app/faq/page.tsx` & `src/app/contact/page.tsx`: Searchable FAQ accordion with category filters (Billing, Membership, Security, Video) and instant expand/collapse controls; 3 contact channels (Support Desk, Discord Community, Direct Email), 24-hour rate-limited inquiry form with live countdown timer (`formatCooldown`), and Discord community bridge.
+     * `src/app/terms/page.tsx`, `src/app/privacy/page.tsx`, `src/app/copyright/page.tsx`: Modernized into Sovereign Amethyst container and typography cards while preserving 100% of approved legal clauses, wording, forensic watermarking notices (`EDCLIPSE@username`), wallet non-refundability terms, and DMCA notice procedures verbatim (Contract Exception #4).
+   - Automated Verification:
+     * `tsc --noEmit`: 0 errors.
+     * `next build`: 39/39 routes compiled and statically/dynamically optimized cleanly with 0 errors.
+     * `test_phase_2_8_batch_4_account_wallet_rewards_regression.ts`: 21/21 PASSED across all 6 gates.
+     * Cumulative Phase 2.8 regression tests: 162/162 PASSED across Batches 1, 2, 3, and 4.
+     * CodeRabbit Review: 12/12 findings remediated across light-mode contrast, currency fallback, and audit logging.
+   - Commit `f6152ff` pushed to `origin/feat/ui-phase-2-8-batch-4-account-wallet-rewards`.
+
+7. **Rule 18 Boundaries & Stop Condition**:
+   - Active branch: `feat/ui-phase-2-8-batch-4-account-wallet-rewards`.
    - Zero merge to `main`.
    - Zero deployment to Contabo VPS (`169.58.74.10`).
    - Zero database migrations or schema mutations.

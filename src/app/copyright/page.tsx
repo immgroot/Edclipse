@@ -12,29 +12,29 @@ export default function CopyrightPolicyPage() {
   const contactEmail = settings.contactEmail || settings.supportEmail || "support@edclipse.com";
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#09090b]">
+    <div className="min-h-screen bg-stone-100 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 flex flex-col font-sans antialiased">
       <Navbar />
 
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
         {/* Header */}
-        <div className="space-y-3 border-b border-zinc-800 pb-8">
+        <div className="space-y-3 border-b border-stone-200 dark:border-[#272732] pb-8">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-950/60 border border-violet-800/40 text-violet-300 text-xs font-mono">
             <ShieldAlert className="w-3.5 h-3.5" />
             <span>Intellectual Property</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-100 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-zinc-100 tracking-tight">
             Copyright &amp; DMCA Policy
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-400">
+          <p className="text-xs sm:text-sm text-stone-500 dark:text-zinc-400">
             Last Updated: January 2026 • Course Material Protection &amp; Infringement Reporting
           </p>
         </div>
 
         {/* Content Body */}
-        <div className="space-y-8 text-xs sm:text-sm text-zinc-300 leading-relaxed">
+        <div className="space-y-8 text-xs sm:text-sm text-stone-700 dark:text-zinc-300 leading-relaxed bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 sm:p-8 shadow-sm">
           {/* Section 1 */}
           <section className="space-y-3">
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span className="text-violet-400 font-mono text-sm">01.</span>
               <span>Proprietary Course Content</span>
             </h2>
@@ -45,11 +45,11 @@ export default function CopyrightPolicyPage() {
 
           {/* Section 2 */}
           <section className="space-y-3">
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span className="text-violet-400 font-mono text-sm">02.</span>
               <span>Forensic Watermarking &amp; Traceability</span>
             </h2>
-            <div className="p-4 rounded-xl bg-rose-950/20 border border-rose-800/30 space-y-2">
+            <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/30 space-y-2 text-stone-800 dark:text-zinc-200">
               <div className="flex items-center gap-2 text-rose-300 font-semibold text-xs sm:text-sm">
                 <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
                 <span>Zero Tolerance for Content Leaks</span>
@@ -62,7 +62,7 @@ export default function CopyrightPolicyPage() {
 
           {/* Section 3 */}
           <section className="space-y-3">
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span className="text-violet-400 font-mono text-sm">03.</span>
               <span>Prohibition of Circumvention</span>
             </h2>
@@ -73,7 +73,7 @@ export default function CopyrightPolicyPage() {
 
           {/* Section 4 */}
           <section className="space-y-3">
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span className="text-violet-400 font-mono text-sm">04.</span>
               <span>Filing a DMCA Infringement Notice</span>
             </h2>
@@ -92,11 +92,11 @@ export default function CopyrightPolicyPage() {
 
           {/* Section 5 */}
           <section className="space-y-3">
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span className="text-violet-400 font-mono text-sm">05.</span>
               <span>Designated Copyright Agent Contact</span>
             </h2>
-            <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2">
+            <div className="p-4 rounded-xl bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 space-y-2 text-stone-800 dark:text-zinc-200">
               <p className="text-xs text-zinc-300">
                 Please transmit formal DMCA notifications and copyright claims to our designated legal inbox:
               </p>
@@ -114,7 +114,7 @@ export default function CopyrightPolicyPage() {
 
           {/* Section 6 */}
           <section className="space-y-3">
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span className="text-violet-400 font-mono text-sm">06.</span>
               <span>Repeat Infringer Policy</span>
             </h2>

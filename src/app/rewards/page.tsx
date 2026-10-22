@@ -180,7 +180,7 @@ export default function RewardsPage() {
 
   if (!isFeatureEnabled("feature.rewards", true)) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
+      <div className="min-h-screen bg-stone-100 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 flex flex-col font-sans antialiased">
         <Navbar user={user} />
         <main className="flex-1 max-w-4xl mx-auto px-4 py-16 w-full flex items-center justify-center">
           <FeatureUnavailable
@@ -193,12 +193,12 @@ export default function RewardsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
+    <div className="min-h-screen bg-stone-100 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 flex flex-col font-sans antialiased">
       <Navbar user={user} />
 
       <main className="flex-1 max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-8 space-y-8">
         {/* Navigation Breadcrumb / Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 dark:border-[#272732] pb-4">
           <div>
             <div className="flex items-center gap-2 text-xs text-zinc-400 mb-1">
               <Link href="/account" className="hover:text-zinc-200 transition-colors">
@@ -207,14 +207,14 @@ export default function RewardsPage() {
               <span>/</span>
               <span className="text-amber-400 font-medium">Rewards &amp; Referrals</span>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-zinc-100 flex items-center gap-2.5">
               <Award className="w-6 h-6 text-amber-400" />
               <span>Loyalty &amp; Referral Rewards</span>
             </h1>
           </div>
 
           {/* Quick Subpage Navigation */}
-          <div className="flex items-center gap-1.5 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800 text-xs font-medium">
+          <div className="flex items-center gap-1.5 bg-stone-200/80 dark:bg-stone-900/80 p-1 rounded-xl border border-stone-300 dark:border-stone-800 text-xs font-medium max-w-full overflow-x-auto no-scrollbar">
             <Link
               href="/account"
               className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
@@ -233,8 +233,8 @@ export default function RewardsPage() {
             >
               Wallet &amp; Payments
             </Link>
-            <span className="px-3 py-1.5 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30 whitespace-nowrap">
-              Rewards
+            <span className="px-3 py-1.5 rounded-lg bg-white dark:bg-stone-800 text-amber-600 dark:text-amber-400 font-semibold shadow-xs whitespace-nowrap">
+              Rewards &amp; Referrals
             </span>
             <Link
               href="/subscribe"
@@ -274,7 +274,7 @@ export default function RewardsPage() {
         {/* 1. Points Balance & Referral Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Points Balance Card */}
-          <div className="bg-gradient-to-br from-zinc-900 to-zinc-900/60 border border-amber-500/30 rounded-2xl p-6 sm:p-8 relative overflow-hidden shadow-xl">
+          <div className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 sm:p-8 relative overflow-hidden shadow-sm text-stone-900 dark:text-zinc-100">
             <div className="absolute top-0 right-0 w-48 h-48 bg-amber-500/5 rounded-full blur-2xl pointer-events-none" />
 
             <div className="flex items-center justify-between mb-4">
@@ -293,19 +293,19 @@ export default function RewardsPage() {
             </div>
 
             <div className="flex items-baseline gap-2 mb-4">
-              <span className="text-4xl sm:text-5xl font-black font-mono tracking-tight text-white">
+              <span className="text-4xl sm:text-5xl font-black font-mono tracking-tight text-stone-900 dark:text-zinc-100">
                 {loyaltyPoints}
               </span>
               <span className="text-sm font-bold text-amber-400 font-mono">PTS</span>
             </div>
 
-            <p className="text-xs text-zinc-400 leading-relaxed">
+            <p className="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">
               Earn +{pointsPerReferral} points whenever a friend activates an eligible platform subscription through your invite link.
             </p>
           </div>
 
           {/* Referral Link & Code Card */}
-          <div className="md:col-span-2 bg-zinc-900/70 border border-zinc-800 rounded-2xl p-6 sm:p-7 space-y-4 flex flex-col justify-between">
+          <div className="md:col-span-2 bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 sm:p-7 space-y-4 flex flex-col justify-between shadow-sm text-stone-900 dark:text-zinc-100">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
@@ -320,18 +320,18 @@ export default function RewardsPage() {
               {/* Referral Code & Link Box */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 {/* Code */}
-                <div className="bg-zinc-950/80 p-3 rounded-xl border border-zinc-800 flex items-center justify-between gap-2">
+                <div className="bg-stone-50 dark:bg-zinc-950/80 p-3 rounded-xl border border-stone-200 dark:border-zinc-800 flex items-center justify-between gap-2">
                   <div className="min-w-0 text-xs">
                     <span className="text-zinc-500 text-[10px] uppercase font-mono block">
                       Referral Code
                     </span>
-                    <span className="font-mono font-bold text-amber-300 tracking-wider">
+                    <span className="font-mono font-bold text-amber-700 dark:text-amber-300 tracking-wider">
                       {referralCode || "—"}
                     </span>
                   </div>
                   <button
                     onClick={handleCopyCode}
-                    className="p-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg transition-colors cursor-pointer shrink-0"
+                    className="p-1.5 bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 rounded-lg transition-colors cursor-pointer shrink-0"
                     title="Copy code"
                   >
                     {copiedCode ? (
@@ -343,18 +343,18 @@ export default function RewardsPage() {
                 </div>
 
                 {/* Link */}
-                <div className="bg-zinc-950/80 p-3 rounded-xl border border-zinc-800 flex items-center justify-between gap-2">
+                <div className="bg-stone-50 dark:bg-zinc-950/80 p-3 rounded-xl border border-stone-200 dark:border-zinc-800 flex items-center justify-between gap-2">
                   <div className="min-w-0 text-xs">
                     <span className="text-zinc-500 text-[10px] uppercase font-mono block">
                       Direct Invite Link
                     </span>
-                    <span className="font-mono text-[11px] text-zinc-300 truncate block">
+                    <span className="font-mono text-[11px] text-stone-800 dark:text-zinc-300 truncate block">
                       {referralLink || "—"}
                     </span>
                   </div>
                   <button
                     onClick={handleCopyLink}
-                    className="p-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg transition-colors cursor-pointer shrink-0"
+                    className="p-1.5 bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 rounded-lg transition-colors cursor-pointer shrink-0"
                     title="Copy invite link"
                   >
                     {copiedLink ? (
@@ -368,9 +368,9 @@ export default function RewardsPage() {
             </div>
 
             {/* Quick Stats Grid */}
-            <div className="grid grid-cols-3 gap-2 pt-3 border-t border-zinc-800/80 text-center">
+            <div className="grid grid-cols-3 gap-2 pt-3 border-t border-stone-200 dark:border-zinc-800/80 text-center">
               <div>
-                <span className="text-base font-bold font-mono text-zinc-100 block">
+                <span className="text-base font-bold font-mono text-stone-900 dark:text-zinc-100 block">
                   {stats.totalReferrals}
                 </span>
                 <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-mono">
@@ -399,13 +399,13 @@ export default function RewardsPage() {
 
         {/* 2. Rewards Catalog */}
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-zinc-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-stone-200 dark:border-zinc-800">
             <div>
-              <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
+              <h2 className="text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
                 <Gift className="w-5 h-5 text-amber-400" />
                 <span>Available Rewards Catalog</span>
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-stone-500 dark:text-zinc-400">
                 Redeem your earned points for platform extensions and membership packages.
               </p>
             </div>
@@ -428,7 +428,7 @@ export default function RewardsPage() {
                 return (
                   <div
                     key={reward.id}
-                    className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col justify-between space-y-4 relative shadow-xl"
+                    className="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] hover:border-amber-500/40 transition-all flex flex-col justify-between space-y-4 relative shadow-sm text-stone-900 dark:text-zinc-100"
                   >
                     {reward.badge && (
                       <div className="absolute -top-3 right-6">
@@ -440,18 +440,18 @@ export default function RewardsPage() {
 
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <h3 className="text-base font-bold text-zinc-100">{reward.name}</h3>
+                        <h3 className="text-base font-bold text-stone-900 dark:text-zinc-100">{reward.name}</h3>
                         <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30">
                           {reward.costPoints} Pts
                         </span>
                       </div>
 
-                      <p className="text-xs text-zinc-400 leading-relaxed">
+                      <p className="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">
                         {reward.description || "Platform access reward unlockable with points."}
                       </p>
                     </div>
 
-                    <div className="pt-3 border-t border-zinc-800/80">
+                    <div className="pt-3 border-t border-stone-200 dark:border-zinc-800/80">
                       <button
                         type="button"
                         onClick={() => handleRedeemReward(reward)}
@@ -496,12 +496,12 @@ export default function RewardsPage() {
         </div>
 
         {/* 3. Past Redemptions History */}
-        <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6 space-y-4">
+        <div className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 space-y-4 shadow-sm text-stone-900 dark:text-zinc-100">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
+              <h2 className="text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
                 <span>Redemption History</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700 font-mono">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-100 dark:bg-zinc-800 text-stone-700 dark:text-zinc-300 border border-stone-200 dark:border-zinc-700 font-mono">
                   {redemptions.length}
                 </span>
               </h2>
@@ -519,7 +519,7 @@ export default function RewardsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-zinc-800 text-zinc-400 font-mono uppercase text-[10px]">
+                  <tr className="border-b border-stone-200 dark:border-zinc-800 text-stone-500 dark:text-zinc-400 font-mono uppercase text-[10px]">
                     <th className="py-3 px-3">Date</th>
                     <th className="py-3 px-3">Reward</th>
                     <th className="py-3 px-3">Points Spent</th>
@@ -527,13 +527,13 @@ export default function RewardsPage() {
                     <th className="py-3 px-3 text-right">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-800/60 font-sans">
+                <tbody className="divide-y divide-stone-100 dark:divide-zinc-800/60 font-sans">
                   {redemptions.map((red) => (
-                    <tr key={red.id} className="hover:bg-zinc-800/30 transition-colors">
+                    <tr key={red.id} className="hover:bg-stone-50 dark:hover:bg-zinc-800/30 transition-colors">
                       <td className="py-3 px-3 text-zinc-400 font-mono text-[11px] whitespace-nowrap">
                         {new Date(red.createdAt).toLocaleDateString()}
                       </td>
-                      <td className="py-3 px-3 font-semibold text-zinc-200">
+                      <td className="py-3 px-3 font-semibold text-stone-900 dark:text-zinc-200">
                         {red.rewardNameSnapshot}
                       </td>
                       <td className="py-3 px-3 font-mono font-bold text-amber-400">
@@ -562,12 +562,12 @@ export default function RewardsPage() {
         </div>
 
         {/* 4. Friends Referred Table */}
-        <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6 space-y-4">
+        <div className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 space-y-4 shadow-sm text-stone-900 dark:text-zinc-100">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
+              <h2 className="text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
                 <span>Referred Students</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700 font-mono">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-100 dark:bg-zinc-800 text-stone-700 dark:text-zinc-300 border border-stone-200 dark:border-zinc-700 font-mono">
                   {referrals.length}
                 </span>
               </h2>
@@ -587,17 +587,17 @@ export default function RewardsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-zinc-800 text-zinc-400 font-mono uppercase text-[10px]">
+                  <tr className="border-b border-stone-200 dark:border-zinc-800 text-stone-500 dark:text-zinc-400 font-mono uppercase text-[10px]">
                     <th className="py-3 px-3">Student</th>
                     <th className="py-3 px-3">Registered Date</th>
                     <th className="py-3 px-3">Status</th>
                     <th className="py-3 px-3 text-right">Reward Awarded</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-800/60 font-sans">
+                <tbody className="divide-y divide-stone-100 dark:divide-zinc-800/60 font-sans">
                   {referrals.map((ref) => (
-                    <tr key={ref.id} className="hover:bg-zinc-800/30 transition-colors">
-                      <td className="py-3 px-3 font-semibold text-zinc-200">
+                    <tr key={ref.id} className="hover:bg-stone-50 dark:hover:bg-zinc-800/30 transition-colors">
+                      <td className="py-3 px-3 font-semibold text-stone-900 dark:text-zinc-200">
                         {ref.referredUserName}
                       </td>
                       <td className="py-3 px-3 text-zinc-400 font-mono text-[11px] whitespace-nowrap">

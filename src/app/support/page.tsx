@@ -471,7 +471,7 @@ export default function StudentSupportDesk() {
 
   if (!isFeatureEnabled("feature.support", true)) {
     return (
-      <div className="min-h-screen flex flex-col bg-[#09090b] text-zinc-100">
+      <div className="min-h-screen flex flex-col bg-stone-100 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 font-sans antialiased">
         <Navbar />
         <main className="flex-1 max-w-4xl mx-auto px-4 py-16 w-full flex items-center justify-center">
           <FeatureUnavailable
@@ -485,7 +485,7 @@ export default function StudentSupportDesk() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#09090b] text-zinc-100">
+    <div className="min-h-screen flex flex-col bg-stone-100 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 font-sans antialiased">
       <Navbar />
 
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
@@ -500,7 +500,7 @@ export default function StudentSupportDesk() {
           /* =================================================================== */
           <div className="space-y-4">
             {/* Conversation Header Card */}
-            <div className="p-5 sm:p-6 rounded-2xl bg-zinc-900/90 border border-zinc-800 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-stone-900 dark:text-zinc-100">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/20">
@@ -510,7 +510,7 @@ export default function StudentSupportDesk() {
                     Ticket #{activeTicket.id.slice(-6).toUpperCase()}
                   </span>
                 </div>
-                <h1 className="text-xl sm:text-2xl font-black text-zinc-100 tracking-tight">
+                <h1 className="text-xl sm:text-2xl font-black text-stone-900 dark:text-zinc-100 tracking-tight">
                   {activeTicket.subject}
                 </h1>
               </div>
@@ -528,9 +528,9 @@ export default function StudentSupportDesk() {
             </div>
 
             {/* Chat Messages Panel */}
-            <div className="rounded-2xl bg-zinc-900/70 border border-zinc-800 shadow-xl overflow-hidden flex flex-col min-h-[420px] max-h-[640px]">
+            <div className="rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm overflow-hidden flex flex-col min-h-[420px] max-h-[640px]">
               {/* Message History Scroller */}
-              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-stone-50/50 dark:bg-zinc-950/40">
                 {loadingMessages ? (
                   <div className="py-12 text-center text-xs text-zinc-500">
                     Loading conversation history...
@@ -551,7 +551,7 @@ export default function StudentSupportDesk() {
                         <div className="flex items-center gap-2 mb-1 px-1 text-[11px] text-zinc-400">
                           {isStudent ? (
                             <>
-                              <span className="font-semibold text-zinc-300">You</span>
+                              <span className="font-semibold text-stone-900 dark:text-zinc-300">You</span>
                               <span>•</span>
                               <span>{formatTime(msg.createdAt)}</span>
                             </>
@@ -572,7 +572,7 @@ export default function StudentSupportDesk() {
                           className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap break-words ${
                             isStudent
                               ? "bg-violet-600 text-white rounded-br-sm shadow-md shadow-violet-950/20"
-                              : "bg-zinc-800/90 text-zinc-100 border border-zinc-700/60 rounded-bl-sm shadow-md"
+                              : "bg-stone-100 dark:bg-zinc-800/90 text-stone-900 dark:text-zinc-100 border border-stone-200 dark:border-zinc-700/60 rounded-bl-sm shadow-xs"
                           }`}
                         >
                           {msg.content && <p>{msg.content || msg.body}</p>}
@@ -588,7 +588,7 @@ export default function StudentSupportDesk() {
                                   {att.isPurged ? (
                                     <div className="p-2.5 text-[11px] text-zinc-400 italic flex items-center gap-2 bg-zinc-900/90">
                                       <Clock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                                      <span>[Image purged after 5h per retention policy]</span>
+                                      <span>[Attachment purged per data retention policy]</span>
                                     </div>
                                   ) : (
                                     <div
@@ -672,7 +672,7 @@ export default function StudentSupportDesk() {
               )}
 
               {/* Composer */}
-              <div className="p-3 sm:p-4 bg-zinc-950 border-t border-zinc-800">
+              <div className="p-3 sm:p-4 bg-stone-50 dark:bg-zinc-950 border-t border-stone-200 dark:border-zinc-800">
                 {sendError && (
                   <div className="mb-2 text-xs text-rose-400 flex items-center gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -691,7 +691,7 @@ export default function StudentSupportDesk() {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploadingAttachment}
-                    className="p-3 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-zinc-800 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                    className="p-3 text-stone-500 dark:text-zinc-400 hover:text-stone-800 dark:hover:text-zinc-200 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                     title="Attach Image (Max 5 MB - JPG, PNG, WEBP)"
                   >
                     {uploadingAttachment ? (
@@ -711,7 +711,7 @@ export default function StudentSupportDesk() {
                       }
                     }}
                     placeholder="Type your reply... (Press Enter to send)"
-                    className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl p-3 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 resize-none transition-colors"
+                    className="flex-1 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-xl p-3 text-xs text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 resize-none transition-colors"
                   />
                   <button
                     type="submit"
@@ -737,7 +737,7 @@ export default function StudentSupportDesk() {
           /* VIEW B: NO ACTIVE UNRESOLVED TICKET (Clean Landing State)           */
           /* =================================================================== */
           <div className="space-y-8">
-            <div className="p-8 sm:p-12 rounded-3xl bg-zinc-900/80 border border-zinc-800 text-center space-y-6 shadow-2xl">
+            <div className="p-8 sm:p-12 rounded-3xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] text-center space-y-6 shadow-sm text-stone-900 dark:text-zinc-100">
               <div className="w-14 h-14 rounded-2xl bg-violet-600/10 border border-violet-500/30 text-violet-400 flex items-center justify-center mx-auto shadow-inner">
                 <LifeBuoy className="w-7 h-7" />
               </div>
@@ -747,10 +747,10 @@ export default function StudentSupportDesk() {
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>EDCLIPSE SUPPORT</span>
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-black text-zinc-100 tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-black text-stone-900 dark:text-zinc-100 tracking-tight">
                   Need help?
                 </h1>
-                <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                <p className="text-xs sm:text-sm text-stone-500 dark:text-zinc-400 leading-relaxed">
                   Talk directly with the Edclipse support team. Open a support ticket to get help with video playback, course allowances, or wallet transactions.
                 </p>
               </div>
@@ -768,7 +768,7 @@ export default function StudentSupportDesk() {
               </div>
 
               {/* Secondary Actions */}
-              <div className="pt-4 border-t border-zinc-800/80 flex flex-wrap items-center justify-center gap-4 text-xs">
+              <div className="pt-4 border-t border-stone-200 dark:border-zinc-800/80 flex flex-wrap items-center justify-center gap-4 text-xs">
                 <Link
                   href="/faq"
                   className="text-zinc-400 hover:text-zinc-200 flex items-center gap-1.5 transition-colors"
@@ -799,9 +799,9 @@ export default function StudentSupportDesk() {
               <div className="space-y-3">
                 <button
                   onClick={() => setShowResolvedHistory(!showResolvedHistory)}
-                  className="flex items-center justify-between w-full p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
+                  className="flex items-center justify-between w-full p-4 rounded-xl bg-white dark:bg-zinc-900/60 border border-stone-200 dark:border-zinc-800 text-xs text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200 transition-colors cursor-pointer"
                 >
-                  <span className="font-semibold text-zinc-300">
+                  <span className="font-semibold text-stone-900 dark:text-zinc-300">
                     Past Resolved Requests ({conversations.length})
                   </span>
                   {showResolvedHistory ? (
@@ -816,11 +816,11 @@ export default function StudentSupportDesk() {
                     {conversations.map((ticket) => (
                       <div
                         key={ticket.id}
-                        className="p-4 rounded-xl bg-zinc-900/40 border border-zinc-800/80 flex items-center justify-between gap-4 text-xs"
+                        className="p-4 rounded-xl bg-white dark:bg-zinc-900/40 border border-stone-200 dark:border-zinc-800/80 flex items-center justify-between gap-4 text-xs"
                       >
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-zinc-200">{ticket.subject}</span>
+                            <span className="font-semibold text-stone-900 dark:text-zinc-200">{ticket.subject}</span>
                             <span className="text-[10px] text-zinc-400 font-mono">
                               #{ticket.id.slice(-6).toUpperCase()}
                             </span>
@@ -845,8 +845,8 @@ export default function StudentSupportDesk() {
         {/* Modal: New Support Request Form */}
         {isModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+            <div className="w-full max-w-lg bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 shadow-2xl space-y-5 text-stone-900 dark:text-zinc-100">
+              <div className="flex items-center justify-between pb-3 border-b border-stone-200 dark:border-zinc-800">
                 <div className="flex items-center gap-2">
                   <div className="p-1.5 bg-violet-600/20 text-violet-400 rounded-lg">
                     <MessageSquare className="w-4 h-4" />

@@ -107,13 +107,13 @@ function Modal({
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
       <div
-        className={`bg-zinc-900 border border-zinc-800 rounded-2xl w-full ${maxWidth} p-6 shadow-2xl space-y-4 animate-scale-up max-h-[90vh] overflow-y-auto`}
+        className={`bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl w-full ${maxWidth} p-6 shadow-2xl space-y-4 animate-scale-up max-h-[90vh] overflow-y-auto text-stone-900 dark:text-zinc-100`}
       >
-        <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-          <h3 className="text-base font-bold text-zinc-100">{title}</h3>
+        <div className="flex items-center justify-between border-b border-stone-200 dark:border-stone-800 pb-3">
+          <h3 className="text-base font-bold text-stone-900 dark:text-zinc-100">{title}</h3>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+            className="p-1 rounded-lg text-stone-400 hover:text-stone-600 dark:hover:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -627,7 +627,7 @@ export default function SecurityPage() {
         type: "success",
         message:
           data.message ||
-          "All other browser sessions, desktop applications, and trusted browsers signed out successfully.",
+          "All other browser sessions and desktop applications signed out successfully. Current session remains active.",
       });
       await fetchSecurityData();
     } catch {
@@ -846,12 +846,12 @@ export default function SecurityPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
+    <div className="min-h-screen bg-stone-100 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 flex flex-col font-sans antialiased">
       <Navbar user={user} />
 
       <main className="flex-1 max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-8 space-y-8">
         {/* Navigation Breadcrumb */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 dark:border-[#272732] pb-4">
           <div>
             <div className="flex items-center gap-2 text-xs text-zinc-400 mb-1">
               <Link href="/account" className="hover:text-zinc-200 transition-colors">
@@ -860,20 +860,20 @@ export default function SecurityPage() {
               <span>/</span>
               <span className="text-violet-400 font-medium">Security &amp; Sessions</span>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-zinc-100 flex items-center gap-2.5">
               <Shield className="w-6 h-6 text-violet-400" />
-              <span>Account Security &amp; Two-Factor Authentication</span>
+              <span>Account Security &amp; Device Sessions</span>
             </h1>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800 text-xs font-medium">
+          <div className="flex items-center gap-1.5 bg-stone-200/80 dark:bg-stone-900/80 p-1 rounded-xl border border-stone-300 dark:border-stone-800 text-xs font-medium">
             <Link
               href="/account"
               className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
             >
               Overview
             </Link>
-            <span className="px-3 py-1.5 rounded-lg bg-violet-500/10 text-violet-400 border border-violet-500/30 whitespace-nowrap">
+            <span className="px-3 py-1.5 rounded-lg bg-white dark:bg-stone-800 text-violet-600 dark:text-violet-400 font-semibold shadow-xs whitespace-nowrap">
               Security &amp; Sessions
             </span>
           </div>
@@ -962,10 +962,10 @@ export default function SecurityPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Method Card 1: Authenticator App (TOTP) */}
-            <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl flex flex-col justify-between space-y-4">
+            <div className="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm flex flex-col justify-between space-y-4 text-stone-900 dark:text-zinc-100">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5 text-zinc-200 text-sm font-bold">
+                  <div className="flex items-center gap-2.5 text-stone-900 dark:text-zinc-100 text-sm font-bold">
                     <Smartphone className="w-4 h-4 text-violet-400" />
                     <span>Authenticator App (TOTP)</span>
                   </div>
@@ -980,12 +980,12 @@ export default function SecurityPage() {
                   </span>
                 </div>
 
-                <p className="text-xs text-zinc-400 leading-relaxed">
+                <p className="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">
                   Generate secure 30-second verification codes using Google Authenticator, Microsoft Authenticator, 1Password, or Apple Passwords.
                 </p>
 
                 {mfaStatus?.mfaTotpEnabled && (
-                  <div className="p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] font-mono text-zinc-400 flex items-center justify-between">
+                  <div className="p-2.5 rounded-xl bg-stone-50 dark:bg-zinc-950/60 border border-stone-200 dark:border-zinc-800 text-[11px] font-mono text-stone-600 dark:text-zinc-400 flex items-center justify-between">
                     <span>Algorithm: RFC 6238 • 30s Step</span>
                     {mfaStatus.mfaPreferredMethod === "TOTP" && (
                       <span className="text-violet-400 font-bold uppercase tracking-wider text-[10px]">
@@ -996,7 +996,7 @@ export default function SecurityPage() {
                 )}
               </div>
 
-              <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-2">
+              <div className="pt-3 border-t border-stone-200 dark:border-zinc-800/80 flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={handleOpenTotpModal}
@@ -1010,7 +1010,7 @@ export default function SecurityPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenDisableModal("TOTP")}
-                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-rose-950/60 hover:text-rose-300 hover:border-rose-700/50 border border-zinc-700 text-zinc-400 transition-colors cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 dark:bg-zinc-800 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-stone-700 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-300 border border-stone-200 dark:border-zinc-700 transition-colors cursor-pointer"
                   >
                     Disable
                   </button>
@@ -1019,10 +1019,10 @@ export default function SecurityPage() {
             </div>
 
             {/* Method Card 2: Email Verification (Email OTP) */}
-            <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl flex flex-col justify-between space-y-4">
+            <div className="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm flex flex-col justify-between space-y-4 text-stone-900 dark:text-zinc-100">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5 text-zinc-200 text-sm font-bold">
+                  <div className="flex items-center gap-2.5 text-stone-900 dark:text-zinc-100 text-sm font-bold">
                     <Mail className="w-4 h-4 text-violet-400" />
                     <span>Email OTP Verification</span>
                   </div>
@@ -1037,12 +1037,12 @@ export default function SecurityPage() {
                   </span>
                 </div>
 
-                <p className="text-xs text-zinc-400 leading-relaxed">
+                <p className="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">
                   Receive a single-use 6-digit cryptographic passcode via email on every sign-in attempt from an untrusted browser.
                 </p>
 
                 {mfaStatus?.mfaEmailEnabled && (
-                  <div className="p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] font-mono text-zinc-400 flex items-center justify-between">
+                  <div className="p-2.5 rounded-xl bg-stone-50 dark:bg-zinc-950/60 border border-stone-200 dark:border-zinc-800 text-[11px] font-mono text-stone-600 dark:text-zinc-400 flex items-center justify-between">
                     <span>Delivered to: {user?.email || "Account email"}</span>
                     {mfaStatus.mfaPreferredMethod === "EMAIL" && (
                       <span className="text-violet-400 font-bold uppercase tracking-wider text-[10px]">
@@ -1053,7 +1053,7 @@ export default function SecurityPage() {
                 )}
               </div>
 
-              <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-2">
+              <div className="pt-3 border-t border-stone-200 dark:border-zinc-800/80 flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={handleOpenEmailModal}
@@ -1067,7 +1067,7 @@ export default function SecurityPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenDisableModal("EMAIL")}
-                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-rose-950/60 hover:text-rose-300 hover:border-rose-700/50 border border-zinc-700 text-zinc-400 transition-colors cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 dark:bg-zinc-800 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-stone-700 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-300 border border-stone-200 dark:border-zinc-700 transition-colors cursor-pointer"
                   >
                     Disable
                   </button>
@@ -1078,9 +1078,9 @@ export default function SecurityPage() {
 
           {/* Preferred Method Selector (shown when both methods are enabled) */}
           {mfaStatus?.mfaTotpEnabled && mfaStatus?.mfaEmailEnabled && (
-            <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-0.5">
-                <span className="text-xs font-bold text-zinc-200">Default Sign-In Challenge</span>
+                <span className="text-xs font-bold text-stone-900 dark:text-zinc-200">Default Sign-In Challenge</span>
                 <p className="text-[11px] text-zinc-400">
                   Select which Two-Factor challenge method is presented first during sign-in.
                 </p>
@@ -1113,12 +1113,12 @@ export default function SecurityPage() {
 
           {/* Single-Use 64-Bit Recovery Codes Card */}
           {mfaStatus?.mfaEnabled && (
-            <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800">
+            <div className="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200 dark:border-zinc-800">
                 <div className="flex items-center gap-2.5">
                   <FileCode className="w-5 h-5 text-violet-400" />
                   <div>
-                    <h3 className="text-sm font-bold text-zinc-100">Backup Recovery Codes</h3>
+                    <h3 className="text-sm font-bold text-stone-900 dark:text-zinc-100">Backup Recovery Codes</h3>
                     <p className="text-xs text-zinc-400">
                       High-entropy 64-bit emergency recovery codes to restore account access if your phone or email is unavailable.
                     </p>
@@ -1126,7 +1126,7 @@ export default function SecurityPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-zinc-800 border border-zinc-700 text-zinc-300">
+                  <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-stone-100 dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-stone-700 dark:text-zinc-300">
                     {mfaStatus.recoveryCodesCount} Codes Remaining
                   </span>
                   <button
@@ -1136,7 +1136,7 @@ export default function SecurityPage() {
                       setRecoveryError("");
                       setIsRecoveryModalOpen(true);
                     }}
-                    className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition-colors cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-800 dark:text-zinc-200 border border-stone-200 dark:border-zinc-700 transition-colors cursor-pointer"
                   >
                     Regenerate Codes
                   </button>
@@ -1147,12 +1147,12 @@ export default function SecurityPage() {
         </div>
 
         {/* ================= SECTION 2: DEVICE POLICY & SESSIONS ================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-zinc-800">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-stone-200 dark:border-zinc-800">
           {/* Device Sign-In Policy Card (Bug 4) */}
-          <div className="p-6 sm:p-7 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl flex flex-col justify-between space-y-4">
+          <div className="p-6 sm:p-7 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm flex flex-col justify-between space-y-4 text-stone-900 dark:text-zinc-100">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-zinc-200 text-sm font-bold">
+                <div className="flex items-center gap-2 text-stone-900 dark:text-zinc-100 text-sm font-bold">
                   <Laptop className="w-4 h-4 text-violet-400" />
                   <span>Device Sign-In Policy</span>
                 </div>
@@ -1172,7 +1172,7 @@ export default function SecurityPage() {
                   <p className="text-xs text-zinc-300 leading-relaxed">
                     Platform staff and administrative roles are granted up to {maxAllowedSessions || 5} concurrent browser sessions across administrative workstations and mobile devices. Concurrency limits are automatically managed.
                   </p>
-                  <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800 text-xs space-y-2">
+                  <div className="p-3.5 rounded-xl bg-stone-50 dark:bg-zinc-950/60 border border-stone-200 dark:border-zinc-800 text-xs space-y-2">
                     <div className="flex items-center gap-2 text-emerald-400 font-semibold">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
                       <span>Multi-Device Administrative Access Active</span>
@@ -1184,7 +1184,7 @@ export default function SecurityPage() {
                 </div>
               ) : (
                 <>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
+                  <p className="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">
                     Control how many simultaneous devices you can remain signed into.
                   </p>
 
@@ -1194,7 +1194,7 @@ export default function SecurityPage() {
                       className={`flex items-start gap-3 p-2.5 rounded-xl border cursor-pointer transition-colors ${
                         devicePolicy === "SINGLE_DEVICE"
                           ? "bg-violet-950/30 border-violet-700/60 text-zinc-100"
-                          : "bg-zinc-950/40 border-zinc-800 text-zinc-400 hover:border-zinc-700"
+                          : "bg-stone-50 dark:bg-zinc-950/40 border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-400 hover:border-stone-300 dark:hover:border-zinc-700"
                       }`}
                     >
                       <input
@@ -1205,7 +1205,7 @@ export default function SecurityPage() {
                         className="mt-0.5 text-violet-600 focus:ring-violet-500"
                       />
                       <div className="text-xs">
-                        <span className="font-semibold block text-zinc-200">
+                        <span className="font-semibold block text-stone-900 dark:text-zinc-200">
                           Single Device (Recommended)
                         </span>
                         <span className="text-[11px] text-zinc-400">
@@ -1219,7 +1219,7 @@ export default function SecurityPage() {
                       className={`flex items-start gap-3 p-2.5 rounded-xl border cursor-pointer transition-colors ${
                         devicePolicy === "TWO_DEVICES"
                           ? "bg-violet-950/30 border-violet-700/60 text-zinc-100"
-                          : "bg-zinc-950/40 border-zinc-800 text-zinc-400 hover:border-zinc-700"
+                          : "bg-stone-50 dark:bg-zinc-950/40 border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-400 hover:border-stone-300 dark:hover:border-zinc-700"
                       }`}
                     >
                       <input
@@ -1230,7 +1230,7 @@ export default function SecurityPage() {
                         className="mt-0.5 text-violet-600 focus:ring-violet-500"
                       />
                       <div className="text-xs">
-                        <span className="font-semibold block text-zinc-200">
+                        <span className="font-semibold block text-stone-900 dark:text-zinc-200">
                           Up to Two Devices
                         </span>
                         <span className="text-[11px] text-zinc-400">
@@ -1257,10 +1257,10 @@ export default function SecurityPage() {
 
             return (
               <div className="p-6 sm:p-7 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200 dark:border-zinc-800">
                   <div className="flex items-center gap-2">
                     <Monitor className="w-4 h-4 text-violet-400" />
-                    <h4 className="text-sm font-bold text-zinc-100">
+                    <h4 className="text-sm font-bold text-stone-900 dark:text-zinc-100">
                       Active Web Browser Sessions ({activeSessions.length})
                     </h4>
                   </div>
@@ -1289,20 +1289,20 @@ export default function SecurityPage() {
                       className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
                         s.isCurrent
                           ? "bg-violet-950/20 border-violet-700/40"
-                          : "bg-zinc-950/60 border-zinc-800/80"
+                          : "bg-stone-50 dark:bg-zinc-950/60 border-stone-200 dark:border-zinc-800/80"
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
                           className={`p-2 rounded-lg ${
-                            s.isCurrent ? "bg-violet-600/20 text-violet-400" : "bg-zinc-800 text-zinc-400"
+                            s.isCurrent ? "bg-violet-600/20 text-violet-400" : "bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400"
                           }`}
                         >
                           <Monitor className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 text-xs">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-zinc-200 truncate">
+                            <span className="font-semibold text-stone-900 dark:text-zinc-200 truncate">
                               {s.browser || s.browserFamily || "Web Browser"} on {s.os || s.osFamily || "Operating System"}
                             </span>
                             {s.isCurrent && (
@@ -1322,7 +1322,7 @@ export default function SecurityPage() {
                           type="button"
                           onClick={() => handleRevokeSession(s.id)}
                           disabled={isRevokingSession === s.id}
-                          className="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-rose-300 hover:bg-rose-950/40 border border-transparent hover:border-rose-800/50 transition-colors cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg text-xs font-medium text-stone-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/50 transition-colors cursor-pointer"
                         >
                           {isRevokingSession === s.id ? (
                             <RefreshCw className="w-3 h-3 animate-spin" />
@@ -1341,12 +1341,12 @@ export default function SecurityPage() {
 
         {/* ================= SECTION 3: AUTHORIZED DESKTOP APPLICATIONS (Bug 7) ================= */}
         {isStaffUser && (
-          <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800">
+          <div className="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200 dark:border-zinc-800">
               <div className="flex items-center gap-2.5">
                 <Laptop className="w-5 h-5 text-violet-400" />
                 <div>
-                  <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
                     <span>Authorized Desktop Applications ({desktopDevices.filter((d) => d.isActive).length})</span>
                   </h3>
                   <p className="text-xs text-zinc-400 mt-0.5">
@@ -1386,7 +1386,7 @@ export default function SecurityPage() {
                       <Laptop className={`w-4 h-4 shrink-0 ${dev.isActive ? "text-violet-400" : "text-zinc-500"}`} />
                       <div className="min-w-0 text-xs">
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-zinc-100 truncate">{dev.deviceLabel}</span>
+                          <span className="font-semibold text-stone-900 dark:text-zinc-100 truncate">{dev.deviceLabel}</span>
                           <span
                             className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold border ${
                               dev.isActive
@@ -1410,7 +1410,7 @@ export default function SecurityPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenRevokeDesktopModal(dev, false)}
-                        className="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-rose-300 hover:bg-rose-950/40 border border-transparent hover:border-rose-800/50 transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg text-xs font-medium text-stone-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/50 transition-colors cursor-pointer"
                       >
                         Revoke
                       </button>
@@ -1423,10 +1423,10 @@ export default function SecurityPage() {
         )}
 
         {/* 30-Day Trusted Devices Panel */}
-        <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800">
+        <div className="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200 dark:border-zinc-800">
             <div>
-              <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+              <h3 className="text-sm font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
                 <span>30-Day Trusted Browsers ({trustedDevices.length})</span>
               </h3>
@@ -1440,7 +1440,7 @@ export default function SecurityPage() {
                 type="button"
                 onClick={handleRevokeAllTrustedDevices}
                 disabled={isRevokingAllTrusted}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-rose-950/40 hover:text-rose-300 border border-zinc-700 hover:border-rose-800/60 text-zinc-300 transition-colors cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 dark:bg-zinc-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-300 border border-stone-200 dark:border-zinc-700 hover:border-rose-300 dark:hover:border-rose-800/60 text-stone-700 dark:text-zinc-300 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {isRevokingAllTrusted ? "Revoking..." : "Revoke All Trusted Browsers"}
               </button>
@@ -1459,14 +1459,14 @@ export default function SecurityPage() {
                   className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
                     dev.isCurrent
                       ? "bg-emerald-950/20 border-emerald-700/40"
-                      : "bg-zinc-950/60 border-zinc-800/80"
+                      : "bg-stone-50 dark:bg-zinc-950/60 border-stone-200 dark:border-zinc-800/80"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Laptop className="w-4 h-4 text-emerald-400 shrink-0" />
                     <div className="min-w-0 text-xs">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-zinc-100 truncate">{dev.deviceLabel}</span>
+                        <span className="font-semibold text-stone-900 dark:text-zinc-100 truncate">{dev.deviceLabel}</span>
                         {dev.isCurrent && (
                           <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                             CURRENT
@@ -1483,7 +1483,7 @@ export default function SecurityPage() {
                     type="button"
                     onClick={() => handleRevokeTrustedDevice(dev.id)}
                     disabled={isRevokingTrusted === dev.id}
-                    className="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-rose-300 hover:bg-rose-950/40 border border-transparent hover:border-rose-800/50 transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg text-xs font-medium text-stone-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/50 transition-colors cursor-pointer"
                   >
                     Revoke
                   </button>
@@ -1494,10 +1494,10 @@ export default function SecurityPage() {
         </div>
 
         {/* ================= SECTION 4: UNIFIED SESSIONS & ACCOUNT-WIDE SIGN OUT (Bug 7 / 8.7) ================= */}
-        <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800">
+        <div className="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200 dark:border-zinc-800">
             <div>
-              <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+              <h3 className="text-sm font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-rose-400" />
                 <span>Account-Wide Security &amp; Emergency Sign-Out</span>
               </h3>
@@ -1517,20 +1517,20 @@ export default function SecurityPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-            <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-1">
-              <span className="font-bold text-zinc-200 block">1. Web Browser Sessions</span>
+            <div className="p-3.5 rounded-xl bg-stone-50 dark:bg-zinc-950/60 border border-stone-200 dark:border-zinc-800 space-y-1">
+              <span className="font-bold text-stone-900 dark:text-zinc-200 block">1. Web Browser Sessions</span>
               <p className="text-[11px] text-zinc-400 leading-relaxed">
                 Active Next.js browser sessions ({sessions.filter((s) => s.isActive !== false).length} active). Concurrency limited to {isStaffUser ? 5 : 2}.
               </p>
             </div>
-            <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-1">
-              <span className="font-bold text-zinc-200 block">2. Desktop Applications</span>
+            <div className="p-3.5 rounded-xl bg-stone-50 dark:bg-zinc-950/60 border border-stone-200 dark:border-zinc-800 space-y-1">
+              <span className="font-bold text-stone-900 dark:text-zinc-200 block">2. Desktop Applications</span>
               <p className="text-[11px] text-zinc-400 leading-relaxed">
                 Tauri v2 native control centers ({desktopDevices.filter((d) => d.isActive).length} linked). Native tokens terminate upon revocation.
               </p>
             </div>
-            <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-1">
-              <span className="font-bold text-zinc-200 block">3. 30-Day Trusted Browsers</span>
+            <div className="p-3.5 rounded-xl bg-stone-50 dark:bg-zinc-950/60 border border-stone-200 dark:border-zinc-800 space-y-1">
+              <span className="font-bold text-stone-900 dark:text-zinc-200 block">3. 30-Day Trusted Browsers</span>
               <p className="text-[11px] text-zinc-400 leading-relaxed">
                 Web-only MFA skip credentials ({trustedDevices.length} active). Invalidation forces 2FA on subsequent sign-ins.
               </p>
@@ -1576,7 +1576,7 @@ export default function SecurityPage() {
                     onChange={(e) => setTotpStepUpCode(e.target.value.replace(/\D/g, ""))}
                     placeholder="000000"
                     required
-                    className="w-full text-center tracking-[0.3em] font-mono font-extrabold text-xl py-2.5 bg-zinc-950 border border-zinc-800 focus:border-violet-500 rounded-xl text-zinc-100"
+                    className="w-full text-center tracking-[0.3em] font-mono font-extrabold text-xl py-2.5 bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 focus:border-violet-500 rounded-xl text-stone-900 dark:text-zinc-100"
                   />
                 </div>
 
@@ -1598,7 +1598,7 @@ export default function SecurityPage() {
                   <button
                     type="button"
                     onClick={handleCancelTotpSetup}
-                    className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                    className="py-2.5 px-4 bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -1645,7 +1645,7 @@ export default function SecurityPage() {
                 )}
 
                 {totpSetupData?.secret && (
-                  <div className="p-3 rounded-xl bg-zinc-950/70 border border-zinc-800 text-center space-y-1.5">
+                  <div className="p-3 rounded-xl bg-stone-50 dark:bg-zinc-950/70 border border-stone-200 dark:border-zinc-800 text-center space-y-1.5">
                     <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-500 block">
                       Manual Entry Secret Key:
                     </span>
@@ -1687,7 +1687,7 @@ export default function SecurityPage() {
                       onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
                       placeholder="000000"
                       required
-                      className="w-full text-center tracking-[0.3em] font-mono font-extrabold text-xl py-2.5 bg-zinc-950 border border-zinc-800 focus:border-violet-500 rounded-xl text-zinc-100"
+                      className="w-full text-center tracking-[0.3em] font-mono font-extrabold text-xl py-2.5 bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 focus:border-violet-500 rounded-xl text-stone-900 dark:text-zinc-100"
                     />
                   </div>
 
@@ -1709,7 +1709,7 @@ export default function SecurityPage() {
                     <button
                       type="button"
                       onClick={handleCancelTotpSetup}
-                      className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                      className="py-2.5 px-4 bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -1741,7 +1741,7 @@ export default function SecurityPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-between p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-xs">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 text-xs">
               <span className="text-zinc-400">Need a verification code?</span>
               <button
                 type="button"
@@ -1768,7 +1768,7 @@ export default function SecurityPage() {
                   onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, ""))}
                   placeholder="000000"
                   required
-                  className="w-full text-center tracking-[0.3em] font-mono font-extrabold text-xl py-2.5 bg-zinc-950 border border-zinc-800 focus:border-violet-500 rounded-xl text-zinc-100"
+                  className="w-full text-center tracking-[0.3em] font-mono font-extrabold text-xl py-2.5 bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 focus:border-violet-500 rounded-xl text-stone-900 dark:text-zinc-100"
                 />
               </div>
 
@@ -1790,7 +1790,7 @@ export default function SecurityPage() {
                 <button
                   type="button"
                   onClick={() => setIsEmailModalOpen(false)}
-                  className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                  className="py-2.5 px-4 bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1822,7 +1822,7 @@ export default function SecurityPage() {
                   onChange={(e) => setRecoveryPassword(e.target.value)}
                   placeholder="Enter your password"
                   required
-                  className="w-full bg-zinc-950 border border-zinc-800 focus:border-violet-500 rounded-xl px-3.5 py-2.5 text-xs text-zinc-100"
+                  className="w-full bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 focus:border-violet-500 rounded-xl px-3.5 py-2.5 text-xs text-stone-900 dark:text-zinc-100"
                 />
 
                 {recoveryError && (
@@ -1843,7 +1843,7 @@ export default function SecurityPage() {
                   <button
                     type="button"
                     onClick={() => setIsRecoveryModalOpen(false)}
-                    className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                    className="py-2.5 px-4 bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -1859,9 +1859,9 @@ export default function SecurityPage() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 p-3.5 bg-zinc-950 rounded-xl border border-zinc-800">
+                <div className="grid grid-cols-2 gap-2 p-3.5 bg-stone-50 dark:bg-zinc-950 rounded-xl border border-stone-200 dark:border-zinc-800">
                   {displayRecoveryCodes.map((c, i) => (
-                    <div key={i} className="flex items-center gap-2 font-mono text-xs text-zinc-200 py-1 px-2 rounded bg-zinc-900/60">
+                    <div key={i} className="flex items-center gap-2 font-mono text-xs text-stone-900 dark:text-zinc-200 py-1 px-2 rounded bg-white dark:bg-zinc-900/60 border border-stone-100 dark:border-zinc-800">
                       <span className="text-zinc-500 text-[10px] w-4">{i + 1}.</span>
                       <span className="font-bold tracking-wider">{c}</span>
                     </div>
@@ -1965,7 +1965,7 @@ export default function SecurityPage() {
                       onChange={(e) => setDisablePassword(e.target.value)}
                       placeholder="Enter password"
                       required
-                      className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 transition-colors"
+                      className="w-full bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-600 transition-colors"
                     />
                   </div>
 
@@ -1981,7 +1981,7 @@ export default function SecurityPage() {
                       value={disableMfaCode}
                       onChange={(e) => setDisableMfaCode(e.target.value.replace(/\D/g, ""))}
                       placeholder="000000"
-                      className="w-full text-center tracking-widest font-mono font-bold bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-sm text-zinc-100"
+                      className="w-full text-center tracking-widest font-mono font-bold bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-sm text-stone-900 dark:text-zinc-100"
                     />
                   </div>
 
@@ -2003,7 +2003,7 @@ export default function SecurityPage() {
                     <button
                       type="button"
                       onClick={() => setIsDisableModalOpen(false)}
-                      className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                      className="py-2.5 px-4 bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -2042,7 +2042,7 @@ export default function SecurityPage() {
                 value={revokeDesktopPassword}
                 onChange={(e) => setRevokeDesktopPassword(e.target.value)}
                 placeholder="Enter password"
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 transition-colors"
+                className="w-full bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-600 transition-colors"
               />
             </div>
 
@@ -2058,7 +2058,7 @@ export default function SecurityPage() {
                 value={revokeDesktopMfaCode}
                 onChange={(e) => setRevokeDesktopMfaCode(e.target.value.replace(/\D/g, ""))}
                 placeholder="000000"
-                className="w-full text-center tracking-widest font-mono font-bold bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-sm text-zinc-100"
+                className="w-full text-center tracking-widest font-mono font-bold bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-sm text-stone-900 dark:text-zinc-100"
               />
             </div>
 
@@ -2080,7 +2080,7 @@ export default function SecurityPage() {
               <button
                 type="button"
                 onClick={() => setIsRevokeDesktopModalOpen(false)}
-                className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="py-2.5 px-4 bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -2101,7 +2101,7 @@ export default function SecurityPage() {
             <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300 flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               <p>
-                <strong>Emergency Account Lockdown:</strong> This will immediately sign out all other web browsers, revoke all linked Desktop Control Centers, and clear all 30-day trusted browsers. Only this current browser session will remain active.
+                <strong>Emergency Account Lockdown:</strong> This will immediately sign out all other web browser sessions and revoke all linked Desktop Control Centers. Only this current browser session will remain active.
               </p>
             </div>
 
@@ -2114,7 +2114,7 @@ export default function SecurityPage() {
                 value={signOutEverywherePassword}
                 onChange={(e) => setSignOutEverywherePassword(e.target.value)}
                 placeholder="Enter password"
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 transition-colors"
+                className="w-full bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-600 transition-colors"
               />
             </div>
 
@@ -2130,7 +2130,7 @@ export default function SecurityPage() {
                 value={signOutEverywhereMfaCode}
                 onChange={(e) => setSignOutEverywhereMfaCode(e.target.value.replace(/\D/g, ""))}
                 placeholder="000000"
-                className="w-full text-center tracking-widest font-mono font-bold bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-sm text-zinc-100"
+                className="w-full text-center tracking-widest font-mono font-bold bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 focus:border-rose-500 rounded-xl px-3.5 py-2 text-sm text-stone-900 dark:text-zinc-100"
               />
             </div>
 
@@ -2152,7 +2152,7 @@ export default function SecurityPage() {
               <button
                 type="button"
                 onClick={() => setIsSignOutEverywhereModalOpen(false)}
-                className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="py-2.5 px-4 bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Cancel
               </button>

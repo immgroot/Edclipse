@@ -20,6 +20,10 @@ import {
   AlertCircle,
   Sparkles,
   BookOpen,
+  HelpCircle,
+  X,
+  CreditCard,
+  MessageSquare,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -65,12 +69,12 @@ class AccountErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="p-8 my-12 max-w-xl mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 text-center space-y-4 shadow-2xl">
-          <div className="w-12 h-12 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-400 flex items-center justify-center mx-auto">
+        <div className="p-8 my-12 max-w-xl mx-auto rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] text-center space-y-4 shadow-2xl">
+          <div className="w-12 h-12 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-600 dark:text-violet-400 flex items-center justify-center mx-auto">
             <AlertCircle className="w-6 h-6" />
           </div>
-          <h2 className="text-lg font-bold text-zinc-100">Unable to display account details</h2>
-          <p className="text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
+          <h2 className="text-lg font-bold text-stone-900 dark:text-zinc-100">Unable to display account details</h2>
+          <p className="text-xs text-stone-500 dark:text-zinc-400 max-w-md mx-auto leading-relaxed">
             A temporary issue occurred while rendering your account overview. Your profile, membership, and enrollments remain secure.
           </p>
           <div className="pt-2 flex justify-center gap-3">
@@ -79,13 +83,13 @@ class AccountErrorBoundary extends React.Component<
                 this.setState({ hasError: false, error: null });
                 window.location.reload();
               }}
-              className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold rounded-xl shadow-md transition-colors"
+              className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold rounded-xl shadow-md transition-colors cursor-pointer"
             >
               Refresh Page
             </button>
             <Link
               href="/"
-              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium rounded-xl border border-zinc-700 transition-colors"
+              className="px-4 py-2 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-zinc-200 text-xs font-medium rounded-xl border border-stone-200 dark:border-stone-700 transition-colors"
             >
               Return Home
             </Link>
@@ -113,6 +117,7 @@ export default function AccountOverviewPage() {
   const [sessionsError, setSessionsError] = useState(false);
   const [enrolledCourses, setEnrolledCourses] = useState<EnrolledCourse[]>([]);
   const [coursesError, setCoursesError] = useState(false);
+  const [showNameModal, setShowNameModal] = useState(false);
 
   const fetchOverviewData = async () => {
     try {
@@ -220,6 +225,16 @@ export default function AccountOverviewPage() {
   const user = account?.user;
   const isMfaEnabled = Boolean(user?.mfaEnabled);
   const devicePolicy = user?.devicePolicy || "SINGLE_DEVICE";
+  const pricingRegion = user?.pricingRegion || "GLOBAL";
+  const effectiveCurrency = walletCurrency || (pricingRegion === "PK" ? "PKR" : pricingRegion === "IN" ? "INR" : "USD");
+
+  // Region badge text
+  const regionLabel =
+    pricingRegion === "PK"
+      ? "PK (Pakistan)"
+      : pricingRegion === "IN"
+      ? "IN (India)"
+      : "GLOBAL (International)";
 
   // Authoritative Membership calculation
   const now = new Date();
@@ -254,7 +269,7 @@ export default function AccountOverviewPage() {
     }
   };
 
-  // Safe numerical allowance normalization (prevents React Error #31)
+  // Safe numerical allowance normalization
   const rawAllowance = user?.freeCourseAllowance;
   const isUnlimitedAllowance = Boolean(
     user?.isUnlimited ||
@@ -279,524 +294,476 @@ export default function AccountOverviewPage() {
       ? user.freeCourseAllowanceTotal
       : 0;
 
+  const activeSubscription = user?.activeSubscription;
+  const planName =
+    activeSubscription?.tierName ||
+    activeSubscription?.offerName ||
+    (membershipType === "UNLIMITED" ? "Lifetime Unlimited" : hasActiveMembership ? "Active Membership" : "Starter Learner");
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
+    <div className="min-h-screen bg-stone-100 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 flex flex-col font-sans antialiased">
       <Navbar user={user} />
 
       <AccountErrorBoundary>
         <main className="flex-1 max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-8 space-y-8">
-          {/* Navigation Breadcrumb & Quick Subpage Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+          
+          {/* Navigation Breadcrumb & Subpage Navigation */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 dark:border-[#272732] pb-4">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
-                <User className="w-6 h-6 text-violet-400" />
-                <span>Account Overview</span>
+              <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-violet-600 dark:text-violet-400">
+                <span className="w-2 h-2 rounded-full bg-violet-500 animate-pulse" />
+                <span>Student Control Center</span>
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-zinc-100 mt-1 flex items-center gap-2.5">
+                <User className="w-6 h-6 text-violet-600 dark:text-violet-400" />
+                <span>Account &amp; Profile</span>
               </h1>
-              <p className="text-xs text-zinc-400 mt-1">
-                Your platform access, security status, and educational profile.
-              </p>
             </div>
 
-            {/* Quick Subpage Navigation */}
-            <div className="flex items-center gap-1.5 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800 text-xs font-medium max-w-full overflow-x-auto no-scrollbar scroll-smooth">
-              <span className="px-3 py-1.5 rounded-lg bg-zinc-800 text-violet-400 border border-zinc-700 whitespace-nowrap">
+            {/* Subpage Links */}
+            <div className="flex items-center gap-1.5 bg-stone-200/80 dark:bg-stone-900/80 p-1 rounded-xl border border-stone-300 dark:border-stone-800 text-xs font-medium max-w-full overflow-x-auto no-scrollbar">
+              <span className="px-3 py-1.5 rounded-lg bg-white dark:bg-stone-800 text-violet-600 dark:text-violet-400 font-semibold shadow-xs whitespace-nowrap">
                 Overview
               </span>
               <Link
                 href="/account/security"
-                className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
+                className="px-3 py-1.5 rounded-lg text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200 hover:bg-stone-300/40 dark:hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
               >
                 Security &amp; Sessions
               </Link>
               <Link
                 href="/wallet"
-                className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
+                className="px-3 py-1.5 rounded-lg text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200 hover:bg-stone-300/40 dark:hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
               >
-                Wallet &amp; Payments
+                Digital Wallet
               </Link>
               <Link
                 href="/rewards"
-                className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
+                className="px-3 py-1.5 rounded-lg text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200 hover:bg-stone-300/40 dark:hover:bg-zinc-800/50 transition-colors whitespace-nowrap"
               >
-                Rewards
+                Rewards Hub
               </Link>
               <Link
                 href="/subscribe"
-                className="px-3 py-1.5 rounded-lg text-violet-400 hover:text-violet-300 hover:bg-violet-950/40 transition-colors whitespace-nowrap"
+                className="px-3 py-1.5 rounded-lg text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-950/40 transition-colors whitespace-nowrap"
               >
-                Subscribe Store
+                Memberships
               </Link>
             </div>
           </div>
 
-          {/* Profile Header Card */}
-          <div className="p-6 sm:p-7 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            {loading || !user ? (
-              <div className="flex items-center gap-4 animate-pulse">
-                <div className="w-14 h-14 rounded-2xl bg-zinc-800 shrink-0" />
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <div className="h-5 w-32 bg-zinc-800 rounded" />
-                    <div className="h-4 w-14 bg-zinc-800/60 rounded-full" />
-                    <div className="h-4 w-16 bg-zinc-800/60 rounded-full" />
+          {/* Top Profile Header Hero */}
+          <section className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 sm:p-8 shadow-sm">
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+              {loading || !user ? (
+                <div className="flex items-center gap-5 animate-pulse">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-stone-200 dark:bg-stone-800 shrink-0" />
+                  <div className="space-y-2">
+                    <div className="h-6 w-48 bg-stone-200 dark:bg-stone-800 rounded" />
+                    <div className="h-4 w-32 bg-stone-200 dark:bg-stone-800 rounded" />
                   </div>
-                  <div className="h-3 w-44 bg-zinc-800/50 rounded" />
                 </div>
-              </div>
-            ) : (
-              <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-violet-900/30 shrink-0">
-                  {user?.name ? user.name[0].toUpperCase() : "U"}
-                </div>
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-bold text-zinc-100 truncate">{user?.name || "Student"}</h2>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono">
-                      {user?.status || "ACTIVE"}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/30 font-mono">
-                      {user?.role || "STUDENT"}
-                    </span>
-                  </div>
-                  <p className="text-xs text-zinc-400 font-mono">{user?.email}</p>
-                </div>
-              </div>
-            )}
-
-            <button
-              onClick={fetchOverviewData}
-              disabled={loading}
-              className="self-start sm:self-auto p-2 text-zinc-400 hover:text-zinc-200 rounded-xl hover:bg-zinc-800 border border-zinc-800 transition-colors cursor-pointer"
-              title="Refresh Account Details"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            </button>
-          </div>
-
-          {/* 4 Summary Cards Grid */}
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-44 rounded-2xl bg-zinc-900/60 border border-zinc-800 animate-pulse" />
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* 1. Membership Snapshot */}
-              <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col justify-between space-y-4 shadow-lg">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-zinc-300 text-sm font-bold">
-                      <Zap className="w-4 h-4 text-violet-400" />
-                      <span>Platform Membership</span>
+              ) : (
+                <div className="flex items-center gap-5">
+                  <div className="relative shrink-0">
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-800 text-white flex items-center justify-center font-extrabold text-2xl shadow-lg shadow-violet-900/20 border border-violet-400/30">
+                      {user?.name ? user.name[0].toUpperCase() : "S"}
                     </div>
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${
-                        hasActiveMembership
-                          ? "bg-violet-500/10 text-violet-300 border-violet-500/30"
-                          : "bg-zinc-800 text-zinc-400 border-zinc-700"
-                      }`}
+                      className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white dark:border-[#12121a] flex items-center justify-center text-[10px] text-white"
+                      title="Verified Student Account"
                     >
-                      {membershipType === "UNLIMITED"
-                        ? "Unlimited Access"
-                        : hasActiveMembership
-                        ? "Active Plan"
-                        : "No Active Plan"}
+                      ✓
                     </span>
                   </div>
-
-                  <div className="pt-1">
-                    {hasActiveMembership ? (
-                      <div className="space-y-1">
-                        <p className="text-2xl font-black font-mono text-zinc-100">
-                          {membershipType === "UNLIMITED" ? "Lifetime Unlimited" : `${membershipDaysRemaining} Days Left`}
-                        </p>
-                        <p className="text-xs text-zinc-400">
-                          Course Selection Allowance:{" "}
-                          <strong className="text-emerald-400 font-mono">
-                            {isUnlimitedAllowance ? "Unlimited slots" : `${allowanceRemaining} / ${allowanceTotal} slots`}
-                          </strong>
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-1">
-                        <p className="text-lg font-bold text-zinc-200">No active subscription</p>
-                        <p className="text-xs text-zinc-400 leading-relaxed">
-                          Choose an access plan to unlock video lectures, curriculum materials, and course selections.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
-                  <span className="text-[11px] text-zinc-500 font-mono">
-                    {membershipType === "UNLIMITED"
-                      ? "Status: Lifetime Unlimited"
-                      : membershipExpiresAt
-                      ? `Expires: ${formatSafeDate(membershipExpiresAt, "No expiry")}`
-                      : "Status: Inactive"}
-                  </span>
-                  <Link
-                    href="/subscribe"
-                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-md shadow-violet-900/30 transition-all flex items-center gap-1.5"
-                  >
-                    <span>Manage Membership</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-
-              {/* 2. Wallet Snapshot */}
-              <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col justify-between space-y-4 shadow-lg">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-zinc-300 text-sm font-bold">
-                      <Wallet className="w-4 h-4 text-emerald-400" />
-                      <span>Edclipse Wallet</span>
+                  <div>
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <h2 className="text-xl sm:text-2xl font-bold text-stone-900 dark:text-zinc-100">{user?.name || "Student"}</h2>
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/60 font-mono">
+                        {user?.status || "ACTIVE"}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-violet-100 dark:bg-violet-950/80 text-violet-800 dark:text-violet-300 border border-violet-300 dark:border-violet-800/60">
+                        {regionLabel}
+                      </span>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                      Authoritative
-                    </span>
-                  </div>
-
-                  <div className="pt-1 space-y-1">
-                    <span className="text-3xl font-black font-mono text-zinc-100">
-                      {walletError ? "—" : walletBalanceFormatted || "—"}
-                    </span>
-                    <p className="text-xs text-zinc-400">
-                      {walletError
-                        ? "Wallet balance temporarily unavailable."
-                        : "Stored balance for 1-click subscription activations and course enrollments."}
+                    <p className="text-xs sm:text-sm text-stone-500 dark:text-zinc-400 mt-1 font-mono">
+                      {user?.email} • Student ID: <span className="text-violet-600 dark:text-violet-400">{user?.id?.slice(0, 12) || "USR-2026"}</span>
                     </p>
+                    <div className="flex items-center gap-4 mt-3 text-xs text-stone-600 dark:text-zinc-400 flex-wrap">
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-violet-500" />
+                        {devicePolicy === "TWO_DEVICES" ? "Dual Device Policy" : "Single Device Active"}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className={`w-2 h-2 rounded-full ${isMfaEnabled ? "bg-emerald-500" : "bg-amber-500"}`} />
+                        {isMfaEnabled ? "2FA Protected" : "2FA Recommended"}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-blue-500" />
+                        Currency: <strong className="text-stone-800 dark:text-zinc-200">{effectiveCurrency}</strong>
+                      </span>
+                    </div>
                   </div>
                 </div>
+              )}
 
-                <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
-                  <span className="text-[11px] text-zinc-500 font-mono">
-                    {(walletCurrency || (account?.user?.pricingRegion === "PK" ? "PKR" : account?.user?.pricingRegion === "IN" ? "INR" : "USD"))} Balance
-                  </span>
-                  <Link
-                    href="/wallet"
-                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-950/40 transition-all flex items-center gap-1.5"
-                  >
-                    <span>Manage Wallet</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-
-          {/* 3. Security & Devices Snapshot */}
-          <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col justify-between space-y-4 shadow-lg">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-zinc-300 text-sm font-bold">
-                  <ShieldCheck className="w-4 h-4 text-violet-400" />
-                  <span>Security &amp; Devices</span>
-                </div>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${
-                    isMfaEnabled
-                      ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                      : "bg-zinc-800 text-zinc-400 border-zinc-700"
-                  }`}
+              <div className="flex items-center gap-3 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => setShowNameModal(true)}
+                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/80 hover:bg-stone-100 dark:hover:bg-stone-700 text-stone-800 dark:text-zinc-200 text-xs font-semibold shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
-                  {isMfaEnabled ? "2FA Active" : "2FA Off"}
-                </span>
-              </div>
-
-              <div className="pt-1 space-y-1 text-xs text-zinc-400">
-                <p>
-                  Active Login Sessions:{" "}
-                  <strong className="text-zinc-200 font-mono">
-                    {sessionsError ? "1 device" : `${activeSessionsCount} device(s)`}
-                  </strong>
-                </p>
-                <p>
-                  Sign-In Policy:{" "}
-                  <strong className="text-zinc-200">
-                    {devicePolicy === "TWO_DEVICES" ? "Up to Two Devices" : "Single Device"}
-                  </strong>
-                </p>
+                  <User className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+                  <span>Profile Info</span>
+                </button>
+                <Link
+                  href="/account/security"
+                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold shadow-xs btn-specular transition-colors cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <Shield className="w-4 h-4" />
+                  <span>Security Settings</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={fetchOverviewData}
+                  disabled={loading}
+                  className="p-2.5 text-stone-500 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-100 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 border border-stone-200 dark:border-stone-800 transition-colors cursor-pointer shrink-0"
+                  title="Refresh Overview"
+                >
+                  <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+                </button>
               </div>
             </div>
+          </section>
 
-            <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
-              <span className="text-[11px] text-zinc-500 font-mono">
-                {isMfaEnabled ? "TOTP Protected" : "Standard Auth"}
-              </span>
+          {/* 30-Day Membership Allowance & Status Card (DEC-026 & DEC-027) */}
+          <section className="bg-zinc-900 bg-gradient-to-r from-violet-950/40 via-purple-950/20 to-zinc-900 border border-violet-800/30 rounded-2xl p-6 sm:p-7 relative overflow-hidden shadow-lg">
+            <div className="absolute -right-16 -top-16 w-56 h-56 bg-violet-600/10 rounded-full blur-3xl pointer-events-none" />
+            <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
+              <div className="space-y-3 max-w-2xl">
+                <div className="flex items-center gap-2.5">
+                  <span className="px-2.5 py-0.5 rounded-md text-[11px] font-mono font-bold tracking-wide uppercase bg-violet-600 text-white shadow-xs">
+                    {planName}
+                  </span>
+                  <span className="text-xs text-violet-300/80 font-mono">30-Day Allowance Cycle</span>
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">Active Membership Entitlements</h2>
+                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                  {hasActiveMembership ? (
+                    <>
+                      Your active plan provides access to course streaming and monthly catalog selection credits.
+                      Per institutional rule <strong className="text-violet-300">DEC-027</strong>, unused credits refresh every 30 days and do not accumulate.
+                    </>
+                  ) : (
+                    <>
+                      You currently do not have an active membership pass. Subscribe to a 30-day membership tier to unlock full-length courses, curriculum materials, and offline notes.
+                    </>
+                  )}
+                </p>
+                <div className="flex items-center gap-4 text-xs text-zinc-400 font-mono pt-1">
+                  <span>Next Renewal: <strong className="text-zinc-200">{membershipExpiresAt ? formatSafeDate(membershipExpiresAt) : "None scheduled"}</strong></span>
+                  <span>•</span>
+                  <span className={!isUnlimitedAllowance && membershipDaysRemaining <= 3 && membershipDaysRemaining > 0 ? "text-amber-400 font-semibold" : "text-violet-400 font-semibold"}>
+                    {membershipType === "UNLIMITED"
+                      ? "No Expiry"
+                      : hasActiveMembership
+                      ? `${membershipDaysRemaining} Days Remaining`
+                      : "Inactive"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Allowance Meter */}
+              <div className="bg-black/50 border border-violet-500/20 rounded-xl p-5 w-full lg:w-72 shrink-0 space-y-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-zinc-400 font-medium">Course Unlocks:</span>
+                  <span className="text-base font-bold text-violet-400 font-mono">
+                    {isUnlimitedAllowance ? "Unlimited" : `${allowanceRemaining} / ${allowanceTotal} Left`}
+                  </span>
+                </div>
+                {/* Progress bar */}
+                <div className="w-full bg-zinc-800 rounded-full h-2.5 overflow-hidden">
+                  <div
+                    className="bg-gradient-to-r from-violet-600 to-indigo-500 h-2.5 rounded-full transition-all duration-300"
+                    style={{
+                      width: isUnlimitedAllowance
+                        ? "100%"
+                        : allowanceTotal > 0
+                        ? `${Math.min(100, Math.max(0, (allowanceRemaining / allowanceTotal) * 100))}%`
+                        : "0%",
+                    }}
+                  />
+                </div>
+                <p className="text-[11px] text-zinc-400 leading-tight">
+                  {isUnlimitedAllowance
+                    ? "Full unlimited catalog access unlocked."
+                    : `${allowanceRemaining} unlock credit(s) available this 30-day period.`}
+                </p>
+                <Link
+                  href="/subscribe"
+                  className="w-full text-center text-xs font-semibold text-violet-400 hover:text-violet-300 hover:underline pt-1 block"
+                >
+                  Manage Membership &amp; Upgrades →
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          {/* Quick Metrics Grid */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Metric 1: Wallet Balance */}
+            <Link
+              href="/wallet"
+              className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] hover:border-violet-500/50 p-5 rounded-2xl shadow-xs transition-all group block"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-stone-500 dark:text-zinc-400">Digital Wallet</span>
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+                  <Wallet className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="text-xl sm:text-2xl font-bold font-mono text-stone-900 dark:text-zinc-100 mt-2">
+                {walletError || loading ? "—" : walletBalanceFormatted || `${effectiveCurrency} 0.00`}
+              </div>
+              <p className="text-[11px] text-stone-500 dark:text-zinc-400 mt-1 flex items-center justify-between">
+                <span>Locked to {effectiveCurrency}</span>
+                <span className="text-violet-600 dark:text-violet-400 group-hover:translate-x-0.5 transition-transform">Top Up →</span>
+              </p>
+            </Link>
+
+            {/* Metric 2: Loyalty Rewards */}
+            <Link
+              href="/rewards"
+              className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] hover:border-violet-500/50 p-5 rounded-2xl shadow-xs transition-all group block"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-stone-500 dark:text-zinc-400">Loyalty Rewards</span>
+                <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                  <Award className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="text-xl sm:text-2xl font-bold font-mono text-stone-900 dark:text-zinc-100 mt-2">
+                {loyaltyError ? "—" : `${loyaltyPoints} PTS`}
+              </div>
+              <p className="text-[11px] text-stone-500 dark:text-zinc-400 mt-1 flex items-center justify-between">
+                <span>{totalReferrals} referrals sent</span>
+                <span className="text-violet-600 dark:text-violet-400 group-hover:translate-x-0.5 transition-transform">Redeem →</span>
+              </p>
+            </Link>
+
+            {/* Metric 3: Active Device Sessions */}
+            <Link
+              href="/account/security"
+              className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] hover:border-violet-500/50 p-5 rounded-2xl shadow-xs transition-all group block"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-stone-500 dark:text-zinc-400">Device Security</span>
+                <div className="w-8 h-8 rounded-lg bg-violet-500/10 text-violet-500 flex items-center justify-center">
+                  <Laptop className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="text-xl sm:text-2xl font-bold font-mono text-stone-900 dark:text-zinc-100 mt-2">
+                {sessionsError ? "1 Active" : `${activeSessionsCount} Active`}
+              </div>
+              <p className="text-[11px] text-stone-500 dark:text-zinc-400 mt-1 flex items-center justify-between">
+                <span>{devicePolicy === "TWO_DEVICES" ? "Up to 2 Devices" : "Single Device Limit"}</span>
+                <span className="text-violet-600 dark:text-violet-400 group-hover:translate-x-0.5 transition-transform">Manage →</span>
+              </p>
+            </Link>
+
+            {/* Metric 4: Support Desk */}
+            <Link
+              href="/support"
+              className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] hover:border-violet-500/50 p-5 rounded-2xl shadow-xs transition-all group block"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-stone-500 dark:text-zinc-400">Support Desk</span>
+                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                  <MessageSquare className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="text-xl sm:text-2xl font-bold font-mono text-stone-900 dark:text-zinc-100 mt-2">
+                Engineering Desk
+              </div>
+              <p className="text-[11px] text-stone-500 dark:text-zinc-400 mt-1 flex items-center justify-between">
+                <span>Direct 1-on-1 Assistance</span>
+                <span className="text-violet-600 dark:text-violet-400 group-hover:translate-x-0.5 transition-transform">Open Desk →</span>
+              </p>
+            </Link>
+          </section>
+
+          {/* Enrolled Courses Progress Summary */}
+          <section className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 sm:p-7 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
+                  <Layers className="w-5 h-5 text-violet-600 dark:text-violet-400" />
+                  <span>Enrolled Courses ({enrolledCourses.length})</span>
+                </h3>
+                <p className="text-xs text-stone-500 dark:text-zinc-400 mt-0.5">
+                  Track your lecture completion progress and jump right back into active player lessons.
+                </p>
+              </div>
               <Link
-                href="/account/security"
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition-colors flex items-center gap-1.5"
+                href="/my-learning/library"
+                className="text-xs text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1 font-semibold"
               >
-                <span>Security Settings</span>
+                <span>View Full Library</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
-          </div>
 
-          {/* 4. Rewards Snapshot */}
-          <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col justify-between space-y-4 shadow-lg">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-zinc-300 text-sm font-bold">
-                  <Award className="w-4 h-4 text-amber-400" />
-                  <span>Loyalty &amp; Referrals</span>
-                </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30">
-                  {loyaltyError ? "—" : `${loyaltyPoints} Pts`}
-                </span>
+            {coursesError ? (
+              <div className="p-8 rounded-xl bg-stone-50 dark:bg-stone-900/40 border border-dashed border-stone-300 dark:border-stone-800 text-center space-y-2">
+                <AlertCircle className="w-8 h-8 text-amber-500 mx-auto" />
+                <p className="text-xs text-stone-600 dark:text-zinc-400">
+                  Unable to load your enrolled courses at this moment.
+                </p>
+                <button
+                  type="button"
+                  onClick={fetchOverviewData}
+                  className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 text-stone-800 dark:text-zinc-200 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  <span>Retry</span>
+                </button>
+              </div>
+            ) : enrolledCourses.length === 0 ? (
+              <div className="p-8 rounded-xl bg-stone-50 dark:bg-stone-900/40 border border-dashed border-stone-300 dark:border-stone-800 text-center space-y-2">
+                <BookOpen className="w-8 h-8 text-stone-400 dark:text-zinc-600 mx-auto" />
+                <p className="text-xs text-stone-600 dark:text-zinc-400">
+                  You are not currently enrolled in any courses.
+                </p>
+                <Link
+                  href="/"
+                  className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white rounded-xl text-xs font-semibold shadow-xs"
+                >
+                  <span>Browse Catalog</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {enrolledCourses.slice(0, 3).map((c) => {
+                  const enrollmentType = c.enrollmentType || c.entitlement?.enrollmentType || "ENROLLED";
+                  const status = c.accessStatus || (c.hasAccess ? "ACTIVE" : "EXPIRED");
+
+                  return (
+                    <div
+                      key={c.id}
+                      className="bg-stone-50/50 dark:bg-stone-900/40 border border-stone-200 dark:border-[#272732] rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between hover:border-violet-500/40 transition-all"
+                    >
+                      <div className="p-5 space-y-4">
+                        <div className="flex items-center justify-between">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-violet-100 dark:bg-violet-950/80 text-violet-800 dark:text-violet-300">
+                            {enrollmentType.replace(/_/g, " ")}
+                          </span>
+                          <span className="text-xs font-mono font-bold text-violet-600 dark:text-violet-400">
+                            {c.progressPercentage}%
+                          </span>
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-sm text-stone-900 dark:text-zinc-100 line-clamp-1">
+                            {c.title}
+                          </h4>
+                          <p className="text-xs text-stone-500 dark:text-zinc-400 mt-0.5 font-mono">
+                            {c.completedLectures || 0} of {c.totalLectures || 0} lectures completed
+                          </p>
+                        </div>
+                        <div className="w-full bg-stone-200 dark:bg-stone-800 rounded-full h-2 overflow-hidden">
+                          <div
+                            className="bg-violet-600 h-2 rounded-full transition-all duration-300"
+                            style={{ width: `${Math.min(100, Math.max(0, c.progressPercentage))}%` }}
+                          />
+                        </div>
+                        {c.lastWatchedLecture?.title && (
+                          <p className="text-[11px] text-stone-500 dark:text-zinc-400 bg-white dark:bg-stone-950/60 p-2.5 rounded-lg border border-stone-200 dark:border-stone-800">
+                            Last Watched: <strong className="text-stone-800 dark:text-zinc-200">{c.lastWatchedLecture.title}</strong>
+                          </p>
+                        )}
+                      </div>
+                      <div className="p-4 bg-white dark:bg-stone-900/60 border-t border-stone-200 dark:border-[#272732] flex items-center justify-between">
+                        <span className={`text-xs font-mono ${status === "ACTIVE" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
+                          {status === "ACTIVE" ? "Access Active" : `Access ${status.replace(/_/g, " ")}`}
+                        </span>
+                        <Link
+                          href={
+                            c.lastWatchedLecture?.id
+                              ? `/learn/${c.slug}/${c.lastWatchedLecture.id}`
+                              : `/courses/${c.slug}`
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold shadow-xs transition-colors"
+                        >
+                          {c.progressPercentage > 0 ? "Continue →" : "Start Course →"}
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+        </main>
+      </AccountErrorBoundary>
+
+      {/* Profile Name Information Modal (Founder Exception #1) */}
+      {showNameModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-stone-200 dark:border-stone-800 pb-3">
+              <h3 className="font-bold text-base text-stone-900 dark:text-zinc-100 flex items-center gap-2">
+                <User className="w-5 h-5 text-violet-600 dark:text-violet-400" />
+                <span>Student Profile Name</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowNameModal(false)}
+                className="text-stone-400 hover:text-stone-600 dark:hover:text-zinc-200 p-1 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs text-stone-600 dark:text-zinc-300 leading-relaxed">
+              <div className="space-y-1">
+                <label className="font-semibold text-stone-700 dark:text-zinc-300">Current Registered Name</label>
+                <input
+                  type="text"
+                  readOnly
+                  value={user?.name || "Student"}
+                  className="w-full bg-stone-100 dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl px-3.5 py-2 text-stone-500 dark:text-zinc-400 cursor-not-allowed select-all"
+                />
               </div>
 
-              <div className="pt-1 space-y-1 text-xs text-zinc-400">
-                <p>
-                  Available Reward Points:{" "}
-                  <strong className="text-amber-300 font-mono">
-                    {loyaltyError ? "—" : `${loyaltyPoints} PTS`}
-                  </strong>
+              <div className="p-3.5 rounded-xl bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/40 space-y-1.5">
+                <p className="font-bold text-violet-900 dark:text-violet-300 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+                  <span>Institutional Verification Policy</span>
                 </p>
-                <p>
-                  Referred Students:{" "}
-                  <strong className="text-zinc-200 font-mono">
-                    {loyaltyError ? "—" : `${totalReferrals} invites`}
-                  </strong>
+                <p className="text-[11px] text-violet-800 dark:text-violet-300/80 leading-normal">
+                  To protect course completion certificates and institutional credentials from unauthorized transfer, self-service name changes are locked. If you need to correct your legal name or spelling, please submit a ticket to the Engineering Support Desk.
                 </p>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
-              <span className="text-[11px] text-zinc-500 font-mono">
-                Code: {user?.referralCode || "—"}
-              </span>
-              <Link
-                href="/rewards"
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white shadow-md shadow-amber-950/40 transition-all flex items-center gap-1.5"
+            <div className="pt-2 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setShowNameModal(false)}
+                className="px-4 py-2 rounded-xl border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-zinc-300 text-xs font-semibold cursor-pointer"
               >
-                <span>View Rewards</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                Close
+              </button>
+              <Link
+                href="/support"
+                className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold shadow-xs"
+              >
+                Contact Support Desk →
               </Link>
             </div>
           </div>
         </div>
       )}
-
-        {/* 5. Active Enrolled Courses */}
-        <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
-              <Layers className="w-4 h-4 text-violet-400" />
-              <span>Enrolled Courses ({enrolledCourses.length})</span>
-            </h3>
-            <Link
-              href="/my-learning/library"
-              className="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1 font-semibold"
-            >
-              <span>View Full Library</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          {coursesError ? (
-            <div className="p-8 rounded-xl bg-zinc-950/50 border border-dashed border-zinc-800 text-center space-y-2">
-              <AlertCircle className="w-8 h-8 text-amber-500/80 mx-auto" />
-              <p className="text-xs text-zinc-400">
-                Unable to load your enrolled courses at this moment.
-              </p>
-              <button
-                type="button"
-                onClick={fetchOverviewData}
-                className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
-              >
-                <span>Retry</span>
-              </button>
-            </div>
-          ) : enrolledCourses.length === 0 ? (
-            <div className="p-8 rounded-xl bg-zinc-950/50 border border-dashed border-zinc-800 text-center space-y-2">
-              <BookOpen className="w-8 h-8 text-zinc-600 mx-auto" />
-              <p className="text-xs text-zinc-400">
-                You are not enrolled in any courses yet.
-              </p>
-              <Link
-                href="/"
-                className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-xs font-semibold shadow-md shadow-violet-900/30"
-              >
-                <span>Browse Catalog</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {enrolledCourses.slice(0, 3).map((c) => {
-                const enrollmentType = c.enrollmentType || c.entitlement?.enrollmentType || "ENROLLED";
-                const status = c.accessStatus || (c.hasAccess ? "ACTIVE" : "EXPIRED");
-
-                return (
-                  <div
-                    key={c.id}
-                    className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800 hover:border-zinc-700 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-violet-400 bg-violet-950/50 px-2 py-0.5 rounded border border-violet-800/40">
-                          {enrollmentType.replace(/_/g, " ")}
-                        </span>
-                        <span
-                          className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border ${
-                            status === "ACTIVE"
-                              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                              : "bg-rose-500/10 text-rose-400 border-rose-500/30"
-                          }`}
-                        >
-                          {status}
-                        </span>
-                        <span className="text-[11px] text-zinc-500 font-mono">
-                          {c.completedLectures || 0}/{c.totalLectures || 0} lectures ({c.progressPercentage}%)
-                        </span>
-                      </div>
-
-                      <h4 className="text-sm font-bold text-zinc-100 truncate">
-                        {c.title}
-                      </h4>
-
-                      <div className="w-full max-w-md">
-                        <div className="h-1.5 w-full bg-zinc-800 rounded-full overflow-hidden mt-1">
-                          <div
-                            className="h-full bg-gradient-to-r from-violet-600 to-indigo-500 transition-all duration-300"
-                            style={{ width: `${Math.min(100, Math.max(0, c.progressPercentage))}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Link
-                        href={`/courses/${c.slug}`}
-                        className="py-1.5 px-3 text-xs text-zinc-400 hover:text-zinc-200 bg-zinc-900 border border-zinc-800 rounded-lg transition-colors"
-                      >
-                        Overview
-                      </Link>
-                      <Link
-                        href={
-                          c.lastWatchedLecture?.id
-                            ? `/learn/${c.slug}/${c.lastWatchedLecture.id}`
-                            : `/courses/${c.slug}`
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-xs font-semibold shadow-md shadow-violet-900/30 transition-colors"
-                      >
-                        <span>{c.progressPercentage > 0 ? "Continue" : "Start"}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {/* Link to Full Library */}
-              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <span className="text-zinc-400">
-                  Showing {Math.min(3, enrolledCourses.length)} of {enrolledCourses.length} enrolled courses
-                </span>
-                <Link
-                  href="/my-learning/library"
-                  className="text-violet-400 hover:text-violet-300 font-semibold flex items-center gap-1.5"
-                >
-                  <span>View all {enrolledCourses.length} courses in your Library</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* 6. Help & Community Support Section */}
-        <div className="p-6 sm:p-8 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-violet-400" />
-                <span>Help &amp; Community Support</span>
-              </h3>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                Need help with your account, course access, or wallet top-up?
-              </p>
-            </div>
-            <span className="text-[11px] font-mono text-zinc-500">
-              {settings.supportOfflineMessage || "Support replies during standard hours"}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Ticket Support */}
-            <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800 flex flex-col justify-between space-y-3">
-              <div className="space-y-1.5">
-                <p className="text-xs font-bold text-zinc-200">Support Desk</p>
-                <p className="text-[11px] text-zinc-400 leading-relaxed">
-                  Open a ticket conversation with staff regarding playback or billing.
-                </p>
-              </div>
-              <Link
-                href="/support"
-                className="py-2 px-3 text-xs font-semibold text-center text-white bg-violet-600 hover:bg-violet-500 rounded-lg transition-colors inline-block"
-              >
-                Open Support Desk
-              </Link>
-            </div>
-
-            {/* Discord */}
-            {settings.discordEnabled && settings.discordInviteUrl ? (
-              <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800 flex flex-col justify-between space-y-3">
-                <div className="space-y-1.5">
-                  <p className="text-xs font-bold text-zinc-200">Discord Community</p>
-                  <p className="text-[11px] text-zinc-400 leading-relaxed">
-                    Join our student community for technical discussions and updates.
-                  </p>
-                </div>
-                <a
-                  href={settings.discordInviteUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="py-2 px-3 text-xs font-semibold text-center text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg transition-colors inline-flex items-center justify-center gap-1.5"
-                >
-                  <span>{settings.discordButtonLabel || "Join Official Discord"}</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
-            ) : (
-              <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800 flex flex-col justify-between space-y-3">
-                <div className="space-y-1.5">
-                  <p className="text-xs font-bold text-zinc-200">Contact Us</p>
-                  <p className="text-[11px] text-zinc-400 leading-relaxed">
-                    Write to our team for administrative inquiries.
-                  </p>
-                </div>
-                <Link
-                  href="/contact"
-                  className="py-2 px-3 text-xs font-semibold text-center text-zinc-200 bg-zinc-800 hover:bg-zinc-700 rounded-lg transition-colors inline-block"
-                >
-                  Contact Form
-                </Link>
-              </div>
-            )}
-
-            {/* Help & FAQ */}
-            <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800 flex flex-col justify-between space-y-3">
-              <div className="space-y-1.5">
-                <p className="text-xs font-bold text-zinc-200">Knowledge Base &amp; FAQ</p>
-                <p className="text-[11px] text-zinc-400 leading-relaxed">
-                  Browse answers to frequently asked questions and troubleshooting guides.
-                </p>
-              </div>
-              <Link
-                href="/faq"
-                className="py-2 px-3 text-xs font-semibold text-center text-zinc-200 bg-zinc-800 hover:bg-zinc-700 rounded-lg transition-colors inline-block"
-              >
-                Browse FAQ
-              </Link>
-            </div>
-          </div>
-        </div>
-      </main>
-      </AccountErrorBoundary>
 
       <Footer />
     </div>
