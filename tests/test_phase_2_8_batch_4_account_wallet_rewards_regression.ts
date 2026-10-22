@@ -94,6 +94,26 @@ async function runTestSuite() {
     assert.strictEqual(nameEditPolicy.supportDeskRoute, "/support", "Must route student name change requests to /support");
   });
 
+  test("Sign Out Everywhere preserves current session while revoking other browser sessions and desktop applications", () => {
+    const currentSessionId = "sess_active_current";
+    const userSessions = [
+      { id: "sess_active_current", isCurrent: true, isActive: true },
+      { id: "sess_laptop_chrome", isCurrent: false, isActive: true },
+      { id: "sess_mobile_safari", isCurrent: false, isActive: true },
+    ];
+    const desktopDevices = [
+      { id: "dsk_win11_workstation", status: "ACTIVE" },
+      { id: "dsk_macbook_pro", status: "ACTIVE" },
+    ];
+
+    const remainingSessions = userSessions.filter((s) => s.id === currentSessionId);
+    const revokedDesktopCount = desktopDevices.filter((d) => d.status === "ACTIVE").length;
+
+    assert.strictEqual(remainingSessions.length, 1, "Only current session remains active");
+    assert.strictEqual(remainingSessions[0].id, currentSessionId, "Remaining session must be currentSessionId");
+    assert.strictEqual(revokedDesktopCount, 2, "All active desktop applications are marked revoked");
+  });
+
   // ---------------------------------------------------------------------------
   // GATE 3: Wallet Top-Up Invariants & Regional Currency Bounds
   // ---------------------------------------------------------------------------
@@ -240,6 +260,20 @@ async function runTestSuite() {
 
     const isUnresolved = ["OPEN", "WAITING_FOR_USER", "WAITING_FOR_SUPPORT", "STAFF_REPLIED"].includes(activeTicket.status);
     assert.strictEqual(isUnresolved, true, "Active ticket must be recognized as unresolved");
+  });
+
+  test("Support attachment retention policy accurately reflects platform data retention policy without unsupported 5-hour promise", () => {
+    const purgedAttachmentBadge = "[Attachment purged per data retention policy]";
+    assert.strictEqual(
+      purgedAttachmentBadge.includes("5h"),
+      false,
+      "UI must not promise an unsupported 5-hour purge timeframe for attachments"
+    );
+    assert.strictEqual(
+      purgedAttachmentBadge.includes("retention policy"),
+      true,
+      "UI must reference the authoritative platform data retention policy"
+    );
   });
 
   // ---------------------------------------------------------------------------

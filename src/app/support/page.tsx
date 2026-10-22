@@ -588,7 +588,7 @@ export default function StudentSupportDesk() {
                                   {att.isPurged ? (
                                     <div className="p-2.5 text-[11px] text-zinc-400 italic flex items-center gap-2 bg-zinc-900/90">
                                       <Clock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                                      <span>[Image purged after 5h per retention policy]</span>
+                                      <span>[Attachment purged per data retention policy]</span>
                                     </div>
                                   ) : (
                                     <div

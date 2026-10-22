@@ -627,7 +627,7 @@ export default function SecurityPage() {
         type: "success",
         message:
           data.message ||
-          "All other browser sessions, desktop applications, and trusted browsers signed out successfully.",
+          "All other browser sessions and desktop applications signed out successfully. Current session remains active.",
       });
       await fetchSecurityData();
     } catch {
@@ -2101,7 +2101,7 @@ export default function SecurityPage() {
             <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300 flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               <p>
-                <strong>Emergency Account Lockdown:</strong> This will immediately sign out all other web browsers, revoke all linked Desktop Control Centers, and clear all 30-day trusted browsers. Only this current browser session will remain active.
+                <strong>Emergency Account Lockdown:</strong> This will immediately sign out all other web browser sessions and revoke all linked Desktop Control Centers. Only this current browser session will remain active.
               </p>
             </div>
 
