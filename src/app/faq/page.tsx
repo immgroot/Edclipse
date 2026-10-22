@@ -153,7 +153,7 @@ export default function FAQPage() {
   const isGlobalSearch = Boolean(searchQuery.trim());
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col [scrollbar-gutter:stable]">
+    <div className="min-h-screen bg-stone-100 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 flex flex-col font-sans antialiased [scrollbar-gutter:stable]">
       <Navbar user={user} />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-12 space-y-10">
@@ -164,10 +164,10 @@ export default function FAQPage() {
             <span>KNOWLEDGE BASE &amp; FAQ</span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-zinc-100">
+          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-stone-900 dark:text-zinc-100">
             Frequently Asked Questions
           </h1>
-          <p className="text-sm text-zinc-400 leading-relaxed">
+          <p className="text-sm text-stone-500 dark:text-zinc-400 leading-relaxed">
             Everything you need to know about Edclipse Free Tier, course trials, memberships, wallet billing, course allowances, and loyalty rewards.
           </p>
 
@@ -179,7 +179,7 @@ export default function FAQPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search all questions (e.g. trial, refund, wallet, password)..."
-              className="w-full bg-zinc-900/90 border border-zinc-800 rounded-2xl pl-11 pr-10 py-3 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 transition-colors shadow-xl"
+              className="w-full bg-white dark:bg-zinc-900/90 border border-stone-200 dark:border-zinc-800 rounded-2xl pl-11 pr-10 py-3 text-xs sm:text-sm text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 transition-colors shadow-sm"
             />
             {searchQuery && (
               <button
@@ -208,14 +208,14 @@ export default function FAQPage() {
                   className={`px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 transition-all cursor-pointer ${
                     isActive
                       ? "bg-violet-600 text-white shadow-md shadow-violet-600/30 border border-violet-500"
-                      : "bg-zinc-900/80 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800"
+                      : "bg-white dark:bg-zinc-900/80 hover:bg-stone-50 dark:hover:bg-zinc-800 text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200 border border-stone-200 dark:border-zinc-800 shadow-xs"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{config.label}</span>
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                      isActive ? "bg-white/20 text-white" : "bg-zinc-800 text-zinc-400"
+                      isActive ? "bg-white/20 text-white" : "bg-stone-100 dark:bg-zinc-800 text-stone-500 dark:text-zinc-400"
                     }`}
                   >
                     {isLoading ? "—" : count}
@@ -242,7 +242,7 @@ export default function FAQPage() {
         )}
 
         {/* Expand / Collapse Controls */}
-        <div className="flex items-center justify-between text-xs text-zinc-400 px-1">
+        <div className="flex items-center justify-between text-xs text-stone-500 dark:text-zinc-400 px-1">
           <div className="flex items-center gap-2 font-mono">
             <Layers className="w-3.5 h-3.5 text-violet-400" />
             <span>
@@ -309,8 +309,8 @@ export default function FAQPage() {
                   key={faq.id}
                   className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
                     isOpen
-                      ? "bg-zinc-900/90 border-violet-500/40 shadow-lg shadow-violet-950/20"
-                      : "bg-zinc-900/50 hover:bg-zinc-900/80 border-zinc-800 hover:border-zinc-700/80"
+                      ? "bg-white dark:bg-[#12121a] border-violet-500/50 shadow-sm"
+                      : "bg-white dark:bg-[#12121a] hover:bg-stone-50 dark:hover:bg-zinc-900/80 border-stone-200 dark:border-[#272732] shadow-xs"
                   }`}
                 >
                   <button
@@ -322,12 +322,12 @@ export default function FAQPage() {
                         className={`p-2 rounded-xl shrink-0 transition-colors ${
                           isOpen
                             ? "bg-violet-600/20 text-violet-400"
-                            : "bg-zinc-800 text-zinc-400"
+                            : "bg-stone-100 dark:bg-zinc-800 text-stone-500 dark:text-zinc-400"
                         }`}
                       >
                         <Icon className="w-3.5 h-3.5" />
                       </div>
-                      <span className="text-sm font-semibold text-zinc-100">
+                      <span className="text-sm font-semibold text-stone-900 dark:text-zinc-100">
                         {faq.question}
                       </span>
                     </div>
@@ -342,8 +342,8 @@ export default function FAQPage() {
                   </button>
 
                   {isOpen && (
-                    <div className="px-5 pb-5 pt-1 text-xs text-zinc-300 leading-relaxed border-t border-zinc-800/60 mt-1">
-                      <p className="whitespace-pre-line pl-10 text-zinc-300">
+                    <div className="px-5 pb-5 pt-1 text-xs text-stone-600 dark:text-zinc-300 leading-relaxed border-t border-stone-200 dark:border-zinc-800/60 mt-1">
+                      <p className="whitespace-pre-line pl-10 text-stone-600 dark:text-zinc-300">
                         {faq.answer}
                       </p>
                     </div>
@@ -355,13 +355,13 @@ export default function FAQPage() {
         )}
 
         {/* Support & Community Bottom CTA: [ Chat with Support ] [ Join Discord ] */}
-        <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-violet-950/30 to-zinc-950 border border-indigo-800/40 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-6">
+        <div className="p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm flex flex-col sm:flex-row items-center justify-between gap-6 text-stone-900 dark:text-zinc-100">
           <div className="space-y-2 text-center sm:text-left">
             <div className="flex items-center justify-center sm:justify-start gap-2">
               <span className="p-1 rounded-md bg-indigo-500/20 text-indigo-400">
                 <MessageSquare className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-zinc-100">
+              <h3 className="text-base font-bold text-stone-900 dark:text-zinc-100">
                 Still have questions or need assistance?
               </h3>
             </div>

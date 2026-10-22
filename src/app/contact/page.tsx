@@ -123,10 +123,10 @@ export default function ContactPage() {
             <Mail className="w-3.5 h-3.5" />
             <span>Get In Touch</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-100 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-zinc-100 tracking-tight">
             Contact Edclipse Support
           </h1>
-          <p className="text-sm text-zinc-400 leading-relaxed">
+          <p className="text-sm text-stone-500 dark:text-zinc-400 leading-relaxed">
             {settings.contactMessage ||
               "Have questions about courses, enterprise licensing, billing, or technical issues? We're here to help."}
           </p>
@@ -135,13 +135,13 @@ export default function ContactPage() {
         {/* 3 Contact Channels */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {/* 1. Support Desk */}
-          <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 flex flex-col justify-between space-y-4 shadow-lg hover:border-zinc-700/80 transition-colors">
+          <div className="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] flex flex-col justify-between space-y-4 shadow-sm hover:border-violet-500/40 transition-colors text-stone-900 dark:text-zinc-100">
             <div className="space-y-3">
               <div className="w-10 h-10 rounded-xl bg-violet-950/70 border border-violet-800/60 flex items-center justify-center text-violet-400">
                 <MessageSquare className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-bold text-zinc-100">Student Support Desk</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
+              <h3 className="text-base font-bold text-stone-900 dark:text-zinc-100">Student Support Desk</h3>
+              <p className="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">
                 Registered students can open direct ticket conversations with staff for playback, course access, or wallet issues.
               </p>
             </div>
@@ -155,13 +155,13 @@ export default function ContactPage() {
 
           {/* 2. Discord Community */}
           {settings.discordEnabled && settings.discordInviteUrl ? (
-            <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 flex flex-col justify-between space-y-4 shadow-lg hover:border-zinc-700/80 transition-colors">
+            <div className="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] flex flex-col justify-between space-y-4 shadow-sm hover:border-violet-500/40 transition-colors text-stone-900 dark:text-zinc-100">
               <div className="space-y-3">
                 <div className="w-10 h-10 rounded-xl bg-indigo-950/70 border border-indigo-800/60 flex items-center justify-center text-indigo-400">
                   <ExternalLink className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-bold text-zinc-100">Discord Community</h3>
-                <p className="text-xs text-zinc-400 leading-relaxed">
+                <h3 className="text-base font-bold text-stone-900 dark:text-zinc-100">Discord Community</h3>
+                <p className="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">
                   Join our official Discord server for peer technical help, announcements, and quick staff verification.
                 </p>
               </div>
@@ -181,8 +181,8 @@ export default function ContactPage() {
                 <div className="w-10 h-10 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300">
                   <HelpCircle className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-bold text-zinc-100">Help Center &amp; FAQ</h3>
-                <p className="text-xs text-zinc-400 leading-relaxed">
+                <h3 className="text-base font-bold text-stone-900 dark:text-zinc-100">Help Center &amp; FAQ</h3>
+                <p className="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">
                   Browse frequently asked questions regarding memberships, video playback, and security.
                 </p>
               </div>
@@ -196,19 +196,19 @@ export default function ContactPage() {
           )}
 
           {/* 3. Direct Email */}
-          <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 flex flex-col justify-between space-y-4 shadow-lg hover:border-zinc-700/80 transition-colors">
+          <div className="p-6 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] flex flex-col justify-between space-y-4 shadow-sm hover:border-violet-500/40 transition-colors text-stone-900 dark:text-zinc-100">
             <div className="space-y-3">
               <div className="w-10 h-10 rounded-xl bg-emerald-950/70 border border-emerald-800/60 flex items-center justify-center text-emerald-400">
                 <Mail className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-bold text-zinc-100">Direct Email</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
+              <h3 className="text-base font-bold text-stone-900 dark:text-zinc-100">Direct Email</h3>
+              <p className="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">
                 For administrative, security, DMCA, or billing inquiries, write directly to our official inbox.
               </p>
             </div>
             <a
               href={`mailto:${contactEmail}`}
-              className="w-full py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white font-mono text-xs rounded-xl transition-colors text-center truncate inline-block"
+              className="w-full py-2.5 px-4 bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-800 dark:text-zinc-200 hover:text-stone-900 dark:hover:text-white font-mono text-xs rounded-xl transition-colors text-center truncate inline-block cursor-pointer"
             >
               {contactEmail}
             </a>
@@ -216,20 +216,20 @@ export default function ContactPage() {
         </div>
 
         {/* Honest Availability Notice */}
-        <div className="p-4 rounded-xl bg-zinc-900/50 border border-zinc-800 flex items-center gap-3 text-xs text-zinc-400">
+        <div className="p-4 rounded-xl bg-stone-50 dark:bg-zinc-900/50 border border-stone-200 dark:border-zinc-800 flex items-center gap-3 text-xs text-stone-600 dark:text-zinc-400">
           <Clock className="w-4 h-4 text-violet-400 shrink-0" />
           <p>
-            <strong className="text-zinc-200">Support Hours: </strong>
+            <strong className="text-stone-900 dark:text-zinc-200">Support Hours: </strong>
             {settings.supportOfflineMessage ||
               "Our support team handles requests during standard business hours and will reply when available."}
           </p>
         </div>
 
         {/* Contact Form / Cooldown Container */}
-        <div className="p-6 sm:p-8 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-xl space-y-6">
+        <div className="p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] shadow-sm space-y-6 text-stone-900 dark:text-zinc-100">
           <div>
-            <h3 className="text-lg font-bold text-zinc-100">Send a Message</h3>
-            <p className="text-xs text-zinc-400 mt-1">
+            <h3 className="text-lg font-bold text-stone-900 dark:text-zinc-100">Send a Message</h3>
+            <p className="text-xs text-stone-500 dark:text-zinc-400 mt-1">
               Prefer filling out a form? Fill in your details below and our team will review your message.
             </p>
           </div>
@@ -330,51 +330,51 @@ export default function ContactPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-zinc-300">Your Name</label>
+                  <label className="text-xs font-medium text-stone-700 dark:text-zinc-300">Your Name</label>
                   <input
                     type="text"
                     required
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="e.g. John Doe"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 transition-colors"
+                    className="w-full bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 transition-colors"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-zinc-300">Your Email Address</label>
+                  <label className="text-xs font-medium text-stone-700 dark:text-zinc-300">Your Email Address</label>
                   <input
                     type="email"
                     required
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     placeholder="e.g. john@example.com"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 transition-colors"
+                    className="w-full bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 transition-colors"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300">Subject</label>
+                <label className="text-xs font-medium text-stone-700 dark:text-zinc-300">Subject</label>
                 <input
                   type="text"
                   required
                   value={formData.subject}
                   onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                   placeholder="e.g. Course access question or billing inquiry"
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 transition-colors"
+                  className="w-full bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 transition-colors"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300">Message</label>
+                <label className="text-xs font-medium text-stone-700 dark:text-zinc-300">Message</label>
                 <textarea
                   required
                   rows={4}
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                   placeholder="Describe your inquiry in detail..."
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 transition-colors resize-none"
+                  className="w-full bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-600 focus:outline-none focus:border-violet-500 transition-colors resize-none"
                 />
               </div>
 

@@ -12,29 +12,29 @@ export default function TermsOfServicePage() {
   const contactEmail = settings.contactEmail || settings.supportEmail || "support@edclipse.com";
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#09090b]">
+    <div className="min-h-screen bg-stone-100 dark:bg-[#09090d] text-stone-900 dark:text-zinc-100 flex flex-col font-sans antialiased">
       <Navbar />
 
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
         {/* Header */}
-        <div className="space-y-3 border-b border-zinc-800 pb-8">
+        <div className="space-y-3 border-b border-stone-200 dark:border-[#272732] pb-8">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-950/60 border border-violet-800/40 text-violet-300 text-xs font-mono">
             <FileText className="w-3.5 h-3.5" />
             <span>Legal Documentation</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-100 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-zinc-100 tracking-tight">
             Terms of Service
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-400">
+          <p className="text-xs sm:text-sm text-stone-500 dark:text-zinc-400">
             Last Updated: January 2026 • Effective Immediately for All Registered Students
           </p>
         </div>
 
         {/* Content Body */}
-        <div className="space-y-8 text-xs sm:text-sm text-zinc-300 leading-relaxed">
+        <div className="space-y-8 text-xs sm:text-sm text-stone-700 dark:text-zinc-300 leading-relaxed bg-white dark:bg-[#12121a] border border-stone-200 dark:border-[#272732] rounded-2xl p-6 sm:p-8 shadow-sm">
           {/* Section 1 */}
           <section className="space-y-3">
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span className="text-violet-400 font-mono text-sm">01.</span>
               <span>Acceptance &amp; Private Platform Nature</span>
             </h2>
@@ -45,12 +45,12 @@ export default function TermsOfServicePage() {
 
           {/* Section 2 */}
           <section className="space-y-3">
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span className="text-violet-400 font-mono text-sm">02.</span>
               <span>Account Registration, Approval &amp; Security</span>
             </h2>
             <p>
-              To access course content, students must register with a valid email address and undergo verification. Accounts are initially created in a <code className="bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-200">PENDING</code> status and must be formally approved by an administrator before access to courses is enabled.
+              To access course content, students must register with a valid email address and undergo verification. Accounts are initially created in a <code className="bg-stone-100 dark:bg-zinc-900 px-1.5 py-0.5 rounded text-violet-700 dark:text-violet-300 font-mono text-xs">PENDING</code> status and must be formally approved by an administrator before access to courses is enabled.
             </p>
             <p>
               You are strictly responsible for maintaining the confidentiality of your account credentials, sessions, and multi-factor authentication (MFA) tokens. You agree not to share, sell, transfer, or allow any third party to use your login credentials. Concurrent or suspicious sessions may trigger automated revocation or review.
@@ -59,17 +59,17 @@ export default function TermsOfServicePage() {
 
           {/* Section 3 */}
           <section className="space-y-3">
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span className="text-violet-400 font-mono text-sm">03.</span>
               <span>Forensic Watermarking &amp; Anti-Piracy Protection</span>
             </h2>
-            <div className="p-4 rounded-xl bg-violet-950/30 border border-violet-800/40 space-y-2">
-              <div className="flex items-center gap-2 text-violet-300 font-semibold text-xs sm:text-sm">
-                <Shield className="w-4 h-4 text-violet-400 shrink-0" />
+            <div className="p-4 rounded-xl bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/40 space-y-2 text-stone-800 dark:text-zinc-200">
+              <div className="flex items-center gap-2 text-violet-800 dark:text-violet-300 font-semibold text-xs sm:text-sm">
+                <Shield className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
                 <span>Dynamic Identity Watermarking Notice</span>
               </div>
-              <p className="text-xs text-zinc-300 leading-relaxed">
-                All video streams on Edclipse feature dynamic, cryptographically verifiable watermarks displaying your registered username (e.g., <code className="bg-zinc-900 px-1 rounded text-violet-200">EDCLIPSE@username</code>). Any attempt to capture, screen-record, rip, re-encode, or distribute Edclipse course content is strictly prohibited and constitutes an immediate violation of civil and criminal copyright laws.
+              <p className="text-xs text-stone-700 dark:text-zinc-300 leading-relaxed">
+                All video streams on Edclipse feature dynamic, cryptographically verifiable watermarks displaying your registered username (e.g., <code className="bg-stone-100 dark:bg-zinc-900 px-1 rounded text-violet-700 dark:text-violet-300 font-mono text-xs">EDCLIPSE@username</code>). Any attempt to capture, screen-record, rip, re-encode, or distribute Edclipse course content is strictly prohibited and constitutes an immediate violation of civil and criminal copyright laws.
               </p>
             </div>
             <p>
@@ -79,11 +79,11 @@ export default function TermsOfServicePage() {
 
           {/* Section 4 */}
           <section className="space-y-3">
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span className="text-violet-400 font-mono text-sm">04.</span>
               <span>Memberships, Free Tier Allowances &amp; Wallets</span>
             </h2>
-            <ul className="list-disc list-inside space-y-1.5 pl-2 text-zinc-300">
+            <ul className="list-disc list-inside space-y-1.5 pl-2 text-stone-700 dark:text-zinc-300">
               <li>
                 <strong>Free Tier &amp; One-Time Trial:</strong> Registered students may receive a one-time course trial and designated monthly free course slots at platform discretion.
               </li>
@@ -98,12 +98,12 @@ export default function TermsOfServicePage() {
 
           {/* Section 5 */}
           <section className="space-y-3">
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span className="text-violet-400 font-mono text-sm">05.</span>
               <span>Prohibited Activities</span>
             </h2>
             <p>You agree NOT to engage in any of the following activities:</p>
-            <ul className="list-disc list-inside space-y-1 pl-2 text-zinc-300">
+            <ul className="list-disc list-inside space-y-1 pl-2 text-stone-700 dark:text-zinc-300">
               <li>Circumventing video player security masks, reverse proxies, or tokenized embed URLs.</li>
               <li>Automated scraping, crawling, or downloading lecture media or attachments.</li>
               <li>Attempting to bypass administrator role invariants or authorization checks.</li>
@@ -114,7 +114,7 @@ export default function TermsOfServicePage() {
 
           {/* Section 6 */}
           <section className="space-y-3">
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span className="text-violet-400 font-mono text-sm">06.</span>
               <span>Account Termination &amp; Suspension</span>
             </h2>
@@ -125,7 +125,7 @@ export default function TermsOfServicePage() {
 
           {/* Section 7 */}
           <section className="space-y-3">
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-zinc-100 flex items-center gap-2">
               <span className="text-violet-400 font-mono text-sm">07.</span>
               <span>Questions &amp; Contact</span>
             </h2>
