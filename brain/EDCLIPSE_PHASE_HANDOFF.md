@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `e741bebe2f8a8ea8d3b769f3fe2b542e74e4c275` (`origin/main`)  
-**Active Working Branch**: `feat/ui-phase-2-8-batch-6-windows-desktop`  
-**Current Milestone**: Phase 2.8 Batch 6 — Stage 2 Extension (Complete Modernization of All 14 Operational Views) COMPLETED  
-**Status**: **`BATCH 6 STAGE 2 EXTENSION COMPLETED; ALL 14 OPERATIONAL VIEWS MODERNIZED; 0 LEGACY COLOR TOKENS; 193/193 DESKTOP VITEST TESTS 100% GREEN; CODERABBIT 0 FINDINGS; PRODUCTION VITE BUILD VERIFIED; RULE 18 PHYSICAL GATES LOCKED; AWAITING FOUNDER AUTHORIZATION FOR PR #36 SQUASH-MERGE`**  
+**Current Baseline Commit**: `9cb6f28e29c64001abd3f95bccd65db91cd3a5a5` (`origin/main`)  
+**Active Working Branch**: `main`  
+**Current Milestone**: Phase 2.8 Batch 6 (Windows Desktop Control Center Modernization) SQUASH-MERGED INTO MAIN  
+**Status**: **`BATCHES 1, 2, 3, 4, 5 & 6 SQUASH-MERGED INTO MAIN; 193/193 DESKTOP VITEST TESTS GREEN; POST-MERGE CI RUN #39792338973 GREEN; PRE-MERGE ARCHIVE AT v1.21.0-batch6-sovereign-amethyst-verified; RULE 18 PHYSICAL GATES LOCKED; AWAITING FOUNDER AUTHORIZATION FOR NEXT DEVELOPMENT PHASE`**  
 **Last Synchronized**: 2026-10-22  
 
 ---
@@ -111,23 +111,32 @@
      * Automated Test Suite: Expanded to **179/179 Vitest tests passing 100% GREEN** across 16 test files in 14.45s.
      * Production Build & Typecheck: `tsc --noEmit` passed with 0 errors; Vite production build compiled in 1.99s (2,020 modules transformed).
 
-10. **Phase 2.8 Batch 6 Stage 2 Extension Completed (Complete Modernization of All 14 Operational Views)**:
-    - Target Application: `apps/edclipse-desktop` (Tauri 2.0 / Vite 6 / React 19 / TypeScript 5.7 / Rust Core).
-    - Scope & Deliverables:
-      * Upgraded all 14 previously partially modernized operational views to full Sovereign Amethyst semantic design: `ActivityView`, `SubtitleStudioView`, `SubtitleQueueView`, `ModelManagerView`, `LocalHistoryView`, `VideoLibraryView`, `CourseWorkspaceView`, `CurriculumEditorView`, `SmartCourseImporterView`, `PaymentsLedgerView`, `SupportDeskView`, `AuditLogExplorerView`, `SettingsView`, and `RoadmapView`.
-      * Hardened Shared Primitives: `TitleBar.tsx` light-theme badge contrast, `VideoPreviewModal.tsx` contrast on black video player, `Badge.tsx` semantic tokens, `DesktopLogo.tsx`, and `LockedWelcomeScreen.tsx` neutral inference text.
-      * Legacy Token Purge: Zero instances of `slate-*`, `zinc-*`, `gray-*`, or `stone-*` remain across the entire `apps/edclipse-desktop/src/` directory.
-      * CodeRabbit Remediation: Resolved all 6 review findings (audio waveform labeling, forensic watermark badge, hardware card & CUDA predicate, black video overlay contrast, CSV export formula injection safety, canonical model path). CodeRabbit completed with **0 findings**.
-      * Test Battery: Added `apps/edclipse-desktop/src/test/batch-6-operational-views.test.tsx` (14 new assertions). Vitest test suite expanded to **17/17 test files, 193/193 tests passed 100% GREEN**.
-      * Production Build: Vite production build compiled in 2.93s with 33 optimized chunks (2,033 modules transformed, 0 TypeScript errors).
-      * Visual Proofs: 40 pixel-perfect screenshots re-captured and verified across all viewports, themes, and modals.
+10. **Phase 2.8 Batch 6 SQUASH-MERGED TO MAIN (PR #36, Commit `9cb6f28`)**:
+    - Deliverables: Complete modernization of all 21 Windows Desktop views across 5 navigation domains.
+      * Frameless Windows 11 Desktop Shell & TitleBar with native window controls (`core:window:allow-minimize`, `core:window:allow-toggle-maximize`, `core:window:allow-close`, `core:window:allow-start-dragging`).
+      * 20 fully modernized operational views using Sovereign Amethyst semantic design tokens (`app`, `surface`, `surface-elevated`, `border-border-base`, `content-primary`, `content-secondary`, `content-muted`).
+      * 0 instances of hardcoded legacy color tokens remain (`slate-*`, `zinc-*`, `gray-*`, `stone-*`).
+      * StudentsView preserved as proposed design delegating via authenticated SSO bridge to `/admin/users` (0 unsupported desktop student APIs invented).
+      * Dynamic hardware telemetry: real-time GPU compute status, unverified CUDA warning state, CPU int8 quantization fallback, and probing state.
+      * Safe sanitized CSV export via `Blob` and `URL.createObjectURL` with formula injection defense.
+    - Milestone Archival:
+      * Pre-merge baseline commit: `620ddcb778203da166a04cbfc09bda281d9fe298`.
+      * Archival branch: `archive/antigravity-sovereign-amethyst-batch-6-windows-desktop`.
+      * Annotated tag: `v1.21.0-batch6-sovereign-amethyst-verified`.
+      * Pre-merge CI Run #39781523624: 100% GREEN.
+      * Post-merge CI Run #39792338973 on `main`: 100% GREEN across 51 steps on PostgreSQL 16 container.
+      * CodeRabbit review: all 6 findings resolved, 0 unresolved threads.
+      * Test battery: 17/17 test files, 193/193 desktop Vitest tests passed 100% GREEN.
+      * Production build: Vite compiled in 2.93s with 33 optimized chunks (2,033 modules transformed, 0 TypeScript errors).
+      * Visual proofs: 40 pixel-perfect screenshots preserved across viewports, themes, modals, and edge states.
 
 11. **Rule 18 Boundaries & Stop Condition**:
-   - Baseline branch: `main` (Commit `e741bebe2f8a8ea8d3b769f3fe2b542e74e4c275`).
-   - Clean feature branch: `feat/ui-phase-2-8-batch-6-windows-desktop`.
-   - Gate 1: Production VPS Deployment (`169.58.74.10`) — **LOCKED / BLOCKED** (0 deployments).
-   - Gate 2: Production Database Schema Migrations / DDL — **LOCKED / BLOCKED** (0 mutations).
-   - Gate 3: Production Bunny Storage & Stream CDN — **LOCKED / BLOCKED** (0 mutations).
-   - Gate 4: Desktop Standalone Installer Publishing (NSIS/MSI) — **LOCKED / BLOCKED** (0 publications).
-   - Dual-Track Isolation: Codex workspace `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
-   - Stop condition strictly enforced: Local Stage 2 Extension review, 21-view implementation coverage audit, CodeRabbit remediation, test battery expansion to 193/193 tests, and living documentation completed. Awaiting explicit founder authorization before Draft PR #36 merge.
+    - Baseline branch: `main` (Commit `9cb6f28e29c64001abd3f95bccd65db91cd3a5a5`).
+    - Working branch: `main` (synchronized with `origin/main`).
+    - Gate 1: Production VPS Deployment (`169.58.74.10`) — **LOCKED / BLOCKED** (0 deployments).
+    - Gate 2: Production Database Schema Migrations / DDL — **LOCKED / BLOCKED** (0 mutations).
+    - Gate 3: Production Bunny Storage & Stream CDN — **LOCKED / BLOCKED** (0 mutations).
+    - Gate 4: Desktop Standalone Installer Publishing (NSIS/MSI) — **LOCKED / BLOCKED** (0 publications).
+    - Dual-Track Isolation: Codex workspace `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+    - Physical Verification Invariant: Passing browser-based Vitest and Linux container CI does not constitute Windows installer release qualification. Native Windows binary packaging (MSI/NSIS), runtime Tauri IPC, and physical workstation GPU validation (RTX 5080) remain mandatory release gates.
+    - Stop condition strictly enforced: Batch 6 squash-merged and verified, post-merge CI green, complete living documentation synchronized, and comprehensive roadmap audit completed. Stopped awaiting explicit founder authorization for the next development phase.

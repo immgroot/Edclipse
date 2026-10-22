@@ -2,6 +2,71 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.21.0] — 2026-10-22 (Squash-Merged into `main` — Commit `9cb6f28`)
+### Phase 2.8 Batch 6: Sovereign Amethyst Windows Desktop Control Center Modernization (Squash-Merged into `main` — Commit `9cb6f28`)
+
+#### Milestone Preservation & Merge Evidence
+- **PR #36 Squash-Merge SHA**: `9cb6f28e29c64001abd3f95bccd65db91cd3a5a5`
+- **Archival Branch**: `archive/antigravity-sovereign-amethyst-batch-6-windows-desktop`
+- **Annotated Tag**: `v1.21.0-batch6-sovereign-amethyst-verified` (referencing exact pre-merge commit `620ddcb778203da166a04cbfc09bda281d9fe298`)
+- **Pre-Merge CI Run**: Run #39781523624 (100% GREEN)
+- **Post-Merge CI Run**: Run #39792338973 (100% GREEN, 51/51 steps passed on PostgreSQL 16 container)
+- **CodeRabbit Review**: All 6 review findings remediated; 0 unresolved review threads.
+- **Rule 18 Physical Gates**: All 4 physical release gates remain strictly **LOCKED / BLOCKED** (0 Contabo VPS deployments, 0 production DB migrations, 0 Bunny Stream/Storage mutations, 0 desktop installer releases).
+- **Physical Verification Constraint**: Browser-based Vitest (193/193) and Linux CI passing does NOT prove Windows desktop installer readiness. Native Windows binary verification (MSI/NSIS packaging, Tauri IPC on Windows 11 x64, physical workstation GPU execution) remains strictly required before installer release.
+
+#### Implemented & Locally Verified (All 21 Planned Views Across 5 Navigation Domains)
+- **Frameless Windows 11 Desktop Shell & TitleBar (`src/components/TitleBar.tsx`)**:
+  - Official Horizon E `DesktopSymbol` vector brand emblem and product mark.
+  - Native frameless window controls (Minimize, Maximize/Restore, Close) bound to `@tauri-apps/api/window`.
+  - Dynamic hardware telemetry badge (`CUDA float16` vs `CPU int8` fallback) reflecting real hardware state.
+  - Live connection beacon (`ONLINE (WATCHDOG 60s)` / `SIMULATION` / `OFFLINE`).
+  - Scoped Tauri 2.0 window capabilities in `src-tauri/capabilities/default.json` (`core:window:allow-minimize`, `core:window:allow-toggle-maximize`, `core:window:allow-close`, `core:window:allow-start-dragging`).
+- **Sidebar & Desktop Navigation (`src/components/Sidebar.tsx`)**:
+  - Sovereign Amethyst navigation items with active accent borders, badges, and tooltips.
+  - Dynamic inference telemetry indicator and status pills.
+  - Explicit `(Proposed)` badge for deferred `Students` directory.
+- **Home & Activity Domain (3 Views)**:
+  - **Overview (`src/views/OverviewView.tsx`)**: System health, active inference worker, queue KPIs, quick action cards, zero static fallbacks.
+  - **Activity Stream (`src/views/ActivityView.tsx`)**: Dual-mode toggle (Live Stream & Forensic Ledger Table), search query filter, category filter pills (`ALL`, `SUBTITLES`, `SECURITY`, `SYNC`), in-memory buffer clear/restore.
+  - **Local History (`src/views/LocalHistoryView.tsx`)**: Summary KPI cards, sanitized CSV export via `Blob` and `URL.createObjectURL` with formula injection prevention (`=`, `+`, `-`, `@`), dynamic CUDA metric predicate, and clear modal.
+- **Content & Studio Domain (4 Views)**:
+  - **Video Library (`src/views/VideoLibraryView.tsx`)**: Grid/table view modes, video preview modal with high-contrast text overlay (`text-white/80`), details modal, upload modal, Bunny CDN token integration.
+  - **Course Workspace (`src/views/CourseWorkspaceView.tsx`)**: Scoped course switcher, folder hierarchy tree, asset explorer, resource uploader, inline status banners.
+  - **Curriculum Editor (`src/views/CurriculumEditorView.tsx`)**: Course catalog cards, syllabus tree, lecture editor, subtitles tab, access & publish settings.
+  - **Smart Course Importer (`src/views/SmartCourseImporterView.tsx`)**: TUS 1.0.0 dropzone, standby queue, byte-level chunk resume, natural numeric sort, Bunny deduplication.
+- **Local AI Lab Domain (4 Views)**:
+  - **Subtitle Studio (`src/views/SubtitleStudioView.tsx`)**: Simulated audio waveform preview, forensic watermark badge `EDCLIPSE@staff`, millisecond cue editor, drag-and-drop ingestion, zero-cloud privacy footer.
+  - **Transcription Queue (`src/views/SubtitleQueueView.tsx`)**: KPI summary cards, batch transcription table, sequential local worker badge, stage filter pills.
+  - **Model Manager (`src/views/ModelManagerView.tsx`)**: Canonical `~/.edclipse/models` path, memory footprint gauges, quantized model cards, ALL/INSTALLED/AVAILABLE filter pills, inspect modal, terminal command feedback.
+  - **Hardware Status (`src/views/HardwareStatusView.tsx`)**: Dynamic GPU VRAM/compute gauge, CUDA warning state, CPU int8 fallback, neutral probing state.
+- **Governance & Operations Domain (5 Views)**:
+  - **Support Desk (`src/views/SupportDeskView.tsx`)**: Split-pane ticket triage, public replies, protected internal staff notes, SLA governance.
+  - **Payments Ledger & Bank Accounts (`src/views/PaymentsLedgerView.tsx`)**: Multi-currency financial ledger (PKR, INR, USD), wire review queue, institutional bank rails, receipt modal.
+  - **Staff Access Matrix (`src/views/AccessMatrixView.tsx`)**: Staff directory, 360 inspector, RBAC 4.0 capability evaluation DAG, trusted device inventory with privacy masking.
+  - **Audit Log Explorer (`src/views/AuditLogExplorerView.tsx`)**: Forensic actor & target filter, structured diff drawer, student PII redaction engine (IPv4/IPv6, emails).
+  - **Student Directory (`src/views/PlaceholderView.tsx`)**: Preserved as proposed; verified zero `/api/desktop/students` backend endpoints exist; delegates via authenticated SSO bridge to `/admin/users`.
+  - **Platform Health Bridge (`src/views/AdminPortalBridgeView.tsx`)**: Dynamic service card, operational checklist, direct authenticated SSO bridge to `/admin/health`.
+- **Desktop Settings & Identity Domain (3 Views)**:
+  - **Staff Authentication (`src/views/StaffAuthView.tsx`)**: OAuth 2.0 PKCE loopback, MFA assurance, device registration, single-flight refresh mutex.
+  - **Desktop Settings (`src/views/SettingsView.tsx`)**: Trimodal theme selector (light/dark/system), server connection health probe, local storage cache clear, developer tab.
+  - **About & Architecture (`src/views/AboutView.tsx`)**: Desktop Control Center version (1.2.3), Tauri 2.0 runtime info, sovereign local AI architecture manifest.
+
+#### Legacy Token Eradication & Hardening
+- 0 instances of hardcoded `slate-*`, `zinc-*`, `gray-*`, or `stone-*` remain across the entire `apps/edclipse-desktop/src/` directory.
+- Fixed TitleBar light-theme badge contrast (`emerald-900`, `amber-900`, `rose-900`, `purple-900`).
+- Replaced semantic dark text on black video surfaces in `VideoPreviewModal.tsx` with fixed light text tokens.
+- Fixed `Badge.tsx` and `DesktopLogo.tsx` semantic token conformance.
+- Replaced hardcoded RTX 5080 text with neutral inference hardware label in `LockedWelcomeScreen.tsx`.
+
+#### Verification & Test Battery
+- **Automated Vitest Test Suite**: 193/193 tests passed 100% GREEN across 17 test files (added `batch-6-operational-views.test.tsx` with 14 assertions).
+- **TypeScript Compilation**: `tsc --noEmit` passed with 0 errors.
+- **Vite Production Build**: Compiled cleanly in 2.93s with 33 optimized chunks (2,033 modules transformed).
+- **Visual Proofs**: 40 pixel-perfect screenshots captured across viewports, themes, modals, and edge states in `prototypes/phase-2-8-batch-6/screenshots/`.
+
+---
+
 ## [1.20.0] — 2026-10-22 (Squash-Merged into `main` — Commit `262eea5`)
 ### Phase 2.8 Batch 5: Sovereign Amethyst Web Admin, Staff Console & RBAC Governance Modernization (Squash-Merged into `main` — Commit `262eea5`)
 

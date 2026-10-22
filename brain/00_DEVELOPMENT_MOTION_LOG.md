@@ -1111,3 +1111,38 @@ Every phase, feature, and architectural motion in this ledger is classified unde
      - Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications).
      - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
 - **Status**: **`STAGE 2 EXTENSION IMPLEMENTATION COMPLETED / STOPPED AWAITING FOUNDER REVIEW`**
+
+---
+
+### Motion 2026-10-22.19 — Phase 2.8 Batch 6 Founder Archival, Squash-Merge & Post-Merge CI Verification
+
+- **Branch**: `feat/ui-phase-2-8-batch-6-windows-desktop` → squash-merged into `main`
+- **Pre-Merge Baseline Commit**: `620ddcb778203da166a04cbfc09bda281d9fe298`
+- **Squash-Merge Commit on `main`**: `9cb6f28e29c64001abd3f95bccd65db91cd3a5a5`
+- **Pull Request**: [immgroot/Edclipse#36](https://github.com/immgroot/Edclipse/pull/36)
+- **Pre-Merge Archival References**:
+  - Archive branch: `archive/antigravity-sovereign-amethyst-batch-6-windows-desktop` (SHA `620ddcb778203da166a04cbfc09bda281d9fe298`)
+  - Annotated tag: `v1.21.0-batch6-sovereign-amethyst-verified` (tag object `ceaac90b870486c7673fcc73157ba1f884f1d891` referencing commit `620ddcb778203da166a04cbfc09bda281d9fe298`)
+  - Remote verification: Both references verified via `git ls-remote origin`
+- **GitHub Actions CI Verification**:
+  - Pre-Merge CI Run: Run #39781523624 passed 100% GREEN on `620ddcb`
+  - Post-Merge CI Run: Run #39792338973 passed 100% GREEN on `9cb6f28` (all 51 steps passed on PostgreSQL 16 container)
+- **Scope & Modernization Deliverables**:
+  - Frameless Windows 11 Desktop Shell & TitleBar with native window controls (`core:window:allow-minimize`, `core:window:allow-toggle-maximize`, `core:window:allow-close`, `core:window:allow-start-dragging`)
+  - Complete Sovereign Amethyst semantic design token modernization across all 20 operational desktop views
+  - 0 instances of hardcoded legacy color tokens remain (`slate-*`, `zinc-*`, `gray-*`, `stone-*`)
+  - `StudentsView.tsx` preserved as proposed design delegating via authenticated SSO bridge to `/admin/users` (0 unsupported desktop student APIs invented)
+  - Dynamic hardware telemetry: real-time GPU compute status, unverified CUDA warning state, CPU int8 quantization fallback, and probing state
+  - Safe sanitized CSV export via `Blob` and `URL.createObjectURL` with formula injection defense
+  - CodeRabbit Review: all 6 review findings resolved with 0 unresolved threads
+  - Automated Test Suite: 17/17 test files, 193/193 desktop Vitest tests passed 100% GREEN
+  - Production Vite Build: Compiled in 2.93s with 33 optimized chunks (2,033 modules transformed, 0 TypeScript errors)
+  - Visual Proofs: 40 pixel-perfect screenshots preserved in `prototypes/phase-2-8-batch-6/screenshots/`
+- **Release Constraints & Rule 18 Physical Gates**:
+  - Browser-based Vitest and Linux CI passing does NOT prove Windows desktop installer readiness. Native Windows binary verification (MSI/NSIS packaging, Tauri IPC on Windows 11 x64, physical workstation GPU execution) remains strictly required before installer release.
+  - Gate 1 (Production VPS Deployment): **LOCKED / BLOCKED** (0 deployments to Contabo VPS `169.58.74.10`)
+  - Gate 2 (Production Database Migrations): **LOCKED / BLOCKED** (0 migrations)
+  - Gate 3 (Production Storage & CDN): **LOCKED / BLOCKED** (0 mutations)
+  - Gate 4 (Desktop Standalone Installer): **LOCKED / BLOCKED** (0 publications)
+  - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes)
+- **Status**: **`MERGED & ARCHIVED`**

@@ -371,3 +371,29 @@ Under the Stage 2 Extension authorization, all 14 previously partially modernize
 - **Production Build**: `vite build` completed cleanly in 2.16s with 33 optimized chunks.
 - **Visual Proofs**: All 40 visual proof screenshots captured and saved to `prototypes/phase-2-8-batch-6/screenshots` and the artifact directory.
 - **Rule 18 Physical Gates**: Gates 1–4 remain strictly LOCKED; zero deployments, zero migrations, zero installer releases.
+
+---
+
+## 11. Milestone Archival & Squash-Merge Verification
+
+- **Squash-Merge Commit on `main`**: `9cb6f28e29c64001abd3f95bccd65db91cd3a5a5`
+- **Pull Request**: [immgroot/Edclipse#36](https://github.com/immgroot/Edclipse/pull/36) (Merged & Closed)
+- **Pre-Merge Archival References**:
+  - Pre-merge commit SHA: `620ddcb778203da166a04cbfc09bda281d9fe298`
+  - Archive branch: `archive/antigravity-sovereign-amethyst-batch-6-windows-desktop`
+  - Annotated release tag: `v1.21.0-batch6-sovereign-amethyst-verified` (tag object `ceaac90b870486c7673fcc73157ba1f884f1d891`)
+  - Remote verification: Both references verified on `origin` via `git ls-remote`
+- **CI Verification**:
+  - Pre-merge CI: Run #39781523624 passed 100% GREEN
+  - Post-merge CI: Run #39792338973 passed 100% GREEN (51/51 steps on PostgreSQL 16 container)
+- **Coverage & Governance Verification**:
+  - 20 operational views fully modernized to Sovereign Amethyst design tokens
+  - `StudentsView.tsx` preserved as proposed design delegating via authenticated SSO bridge to `/admin/users` (zero backend invention)
+  - 0 instances of hardcoded legacy color tokens remain (`slate-*`, `zinc-*`, `gray-*`, `stone-*`)
+  - Automated test suite: 17/17 test files, 193/193 desktop Vitest tests passed 100% GREEN
+  - Production Vite build compiled in 2.93s with 33 optimized chunks (2,033 modules transformed)
+  - Visual proofs: 40 pixel-perfect screenshots preserved across all viewports and themes
+- **Release Constraints (Rule 18)**:
+  - Passing browser-based Vitest and Linux CI does NOT constitute Windows installer release qualification. Native Windows binary packaging (MSI/NSIS), runtime Tauri IPC, and physical workstation GPU validation (RTX 5080) remain mandatory release gates.
+  - Physical release gates 1–4 remain strictly **LOCKED / BLOCKED**.
+- **Status**: **`MERGED & ARCHIVED`**
