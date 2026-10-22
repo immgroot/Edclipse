@@ -559,7 +559,7 @@ export async function purchaseTierWithWallet(
   });
 
   // If active subscription exists for a DIFFERENT tier, plan switches occur after expiration
-  if (activeSub && activeSub.tierId && activeSub.tierId !== tier.id) {
+  if (activeSub && activeSub.tierId !== tier.id) {
     return {
       success: false,
       code: "ACTIVE_SUBSCRIPTION_EXISTS",
@@ -654,7 +654,7 @@ export async function purchaseTierWithWallet(
         orderBy: { expiresAt: "desc" },
       });
 
-      if (lockedActiveSub && lockedActiveSub.tierId && lockedActiveSub.tierId !== tier.id) {
+      if (lockedActiveSub && lockedActiveSub.tierId !== tier.id) {
         throw new Error("ACTIVE_SUBSCRIPTION_EXISTS");
       }
 

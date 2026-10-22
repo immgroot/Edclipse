@@ -63,7 +63,14 @@ function assert(condition: boolean, message: string) {
 
 async function runRealPostgreSqlPhase211Battery() {
   const dbUrl = process.env.DATABASE_URL || "";
-  const isLocalOrTest = /localhost|127\.0\.0\.1|5432|_test\b/i.test(dbUrl);
+  let host = "";
+  let dbName = "";
+  try {
+    const u = new URL(dbUrl);
+    host = u.hostname;
+    dbName = u.pathname.replace(/^\//, "");
+  } catch {}
+  const isLocalOrTest = ["localhost", "127.0.0.1", "postgres"].includes(host) || /_test$/i.test(dbName);
   const isExplicitAllow = process.env.ALLOW_TEST_DB_WRITES === "1";
   if (!isLocalOrTest && !isExplicitAllow) {
     throw new Error(
@@ -602,7 +609,7 @@ async function runRealPostgreSqlPhase211Battery() {
     assert(alertsCount === 1, "Exactly 1 notification record exists in PostgreSQL (zero duplicates)");
 
     // Test batch dispatch worker
-    const batchResult = await dispatchAllSubscriptionExpiryNotifications(now);
+    const batchResult = await dispatchAllSubscriptionExpiryNotifications(now, [student.id]);
     assert(typeof batchResult.checkedCount === "number", "Batch notification worker completed execution");
 
     // =========================================================================

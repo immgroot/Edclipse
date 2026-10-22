@@ -405,6 +405,7 @@ export async function POST(
       await qualifyReferralForSubscriptionPurchase(tx, {
         referredUserId: student.id,
         paymentId: payment.id,
+        subscriptionPeriodId: subscriptionPeriod.id,
       });
 
       // 7. Student Notification

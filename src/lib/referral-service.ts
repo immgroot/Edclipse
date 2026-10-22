@@ -166,15 +166,19 @@ export async function qualifyReferralForSubscriptionPurchase(
   // 6. Pessimistic row-level lock on Referrer to guarantee point balance atomicity
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${referral.referrerId} FOR UPDATE`;
 
-  // 7. Atomic update of Referral record
-  await tx.referral.update({
-    where: { id: referral.id },
+  // 7. Atomic conditional claim of Referral record (Concurrency-Safe)
+  const claim = await tx.referral.updateMany({
+    where: { id: referral.id, status: "PENDING" },
     data: {
       status: "QUALIFIED",
       rewardIssuedAt: now,
       paymentId,
     },
   });
+
+  if (claim.count === 0) {
+    return { qualified: false, reason: "ALREADY_QUALIFIED_CONCURRENTLY" };
+  }
 
   // 8. Increment referrer's loyalty points
   await tx.user.update({

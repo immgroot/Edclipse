@@ -570,6 +570,15 @@ export async function sendMfaEmailOtp({
 /**
  * Subscription Pre-Expiry Alert Email (DEC-026: T-3 Days Manual Renewal Alert)
  */
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 export async function sendSubscriptionExpiryEmail({
   email,
   name,

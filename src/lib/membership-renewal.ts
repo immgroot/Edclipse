@@ -145,7 +145,8 @@ export interface ExpiryDispatchResult {
  * Operates independently of student website visits.
  */
 export async function dispatchAllSubscriptionExpiryNotifications(
-  now: Date = new Date()
+  now: Date = new Date(),
+  targetUserIds?: string[]
 ): Promise<ExpiryDispatchResult> {
   const threeDaysFromNow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
 
@@ -156,6 +157,7 @@ export async function dispatchAllSubscriptionExpiryNotifications(
         gt: now,
         lte: threeDaysFromNow,
       },
+      ...(targetUserIds && targetUserIds.length > 0 ? { userId: { in: targetUserIds } } : {}),
     },
     include: {
       tier: true,
@@ -170,6 +172,19 @@ export async function dispatchAllSubscriptionExpiryNotifications(
 
   for (const sub of expiringSubs) {
     try {
+      // If student already renewed early, their latest active sub expires after threeDaysFromNow
+      const laterSub = await prisma.subscriptionPeriod.findFirst({
+        where: {
+          userId: sub.userId,
+          status: "ACTIVE",
+          expiresAt: { gt: threeDaysFromNow },
+        },
+        select: { id: true },
+      });
+      if (laterSub) {
+        skippedCount++;
+        continue;
+      }
       const subState: ResolvedSubscriptionState = {
         hasActiveMembership: true,
         membershipType: sub.tier?.isUnlimited ? "UNLIMITED" : "NORMAL",

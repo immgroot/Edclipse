@@ -458,12 +458,6 @@ export async function fulfillConfirmedPayment(
         },
       });
 
-      // Referral Qualification Check (Rule: SUBSCRIPTION_PURCHASE)
-      await qualifyReferralForSubscriptionPurchase(tx, {
-        referredUserId: order.userId,
-        paymentId: order.paymentId || order.id,
-        subscriptionPeriodId: subPeriod.id,
-      });
     }
 
     // --- C. WALLET TOP UP ---
@@ -530,6 +524,15 @@ export async function fulfillConfirmedPayment(
           notes: `Fulfilled via Payments 5.0 (Confirmed by: ${confirmedBy})`,
           verifiedAt: now,
         },
+      });
+    }
+
+    // 7b. Authoritative Referral Qualification for Paid Subscription (Rule: SUBSCRIPTION_PURCHASE)
+    if (order.purpose === "SUBSCRIPTION_PURCHASE" && subscriptionPeriodId) {
+      await qualifyReferralForSubscriptionPurchase(tx, {
+        referredUserId: order.userId,
+        paymentId: legacyPayment.id,
+        subscriptionPeriodId,
       });
     }
 
