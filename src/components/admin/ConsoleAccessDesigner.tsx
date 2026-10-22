@@ -680,7 +680,7 @@ export function ConsoleAccessDesigner({
               onClick={() => setActiveTab("designer")}
               className={`px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer ${
                 activeTab === "designer"
-                  ? "dark:bg-[#181824] bg-stone-100 text-white font-semibold"
+                  ? "dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-white font-semibold"
                   : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
               }`}
             >
@@ -691,7 +691,7 @@ export function ConsoleAccessDesigner({
               onClick={() => setActiveTab("preview")}
               className={`px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer flex items-center gap-1 ${
                 activeTab === "preview"
-                  ? "dark:bg-[#181824] bg-stone-100 text-white font-semibold"
+                  ? "dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-white font-semibold"
                   : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
               }`}
             >
@@ -703,7 +703,7 @@ export function ConsoleAccessDesigner({
               onClick={() => setActiveTab("diff")}
               className={`px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer flex items-center gap-1 ${
                 activeTab === "diff"
-                  ? "dark:bg-[#181824] bg-stone-100 text-white font-semibold"
+                  ? "dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-white font-semibold"
                   : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
               }`}
             >
@@ -801,8 +801,8 @@ export function ConsoleAccessDesigner({
                           }}
                           className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs transition cursor-pointer ${
                             isSelected
-                              ? "bg-violet-600/20 text-violet-200 border border-violet-500/40 font-semibold"
-                              : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#12121a] bg-stone-50 border border-transparent"
+                              ? "bg-violet-600/20 text-violet-900 dark:text-violet-200 border border-violet-500/40 font-semibold"
+                              : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-[#12121a] border border-transparent"
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">

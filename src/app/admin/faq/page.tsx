@@ -429,7 +429,7 @@ export default function AdminFAQPage() {
       {/* Category Summary Cards Grid */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300">
+          <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
             Browse By Category
           </span>
           {categoryFilter !== "ALL" && (
@@ -479,7 +479,7 @@ export default function AdminFAQPage() {
                   <span className="text-emerald-600 dark:text-emerald-400">
                     {stat.published} pub
                   </span>
-                  <span className="text-stone-700 dark:text-stone-300 dark:text-zinc-700">•</span>
+                  <span className="text-stone-700 dark:text-stone-300">•</span>
                   <span className="text-amber-600 dark:text-amber-400">
                     {stat.draft} draft
                   </span>
@@ -703,7 +703,7 @@ export default function AdminFAQPage() {
         >
           <form onSubmit={handleCreateFAQ} className="p-6 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
                 Question <span className="text-rose-500">*</span>
               </label>
               <input
@@ -717,7 +717,7 @@ export default function AdminFAQPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
                 Answer <span className="text-rose-500">*</span>
               </label>
               <textarea
@@ -732,7 +732,7 @@ export default function AdminFAQPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">Category</label>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Category</label>
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
@@ -747,7 +747,7 @@ export default function AdminFAQPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">Status</label>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Status</label>
                 <select
                   value={newStatus}
                   onChange={(e) => setNewStatus(e.target.value as any)}
@@ -760,7 +760,7 @@ export default function AdminFAQPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">Display Order</label>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Display Order</label>
                 <input
                   type="number"
                   value={newDisplayOrder}
@@ -808,7 +808,7 @@ export default function AdminFAQPage() {
         >
           <form onSubmit={handleUpdateFAQ} className="p-6 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
                 Question <span className="text-rose-500">*</span>
               </label>
               <input
@@ -821,7 +821,7 @@ export default function AdminFAQPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
                 Answer <span className="text-rose-500">*</span>
               </label>
               <textarea
@@ -835,7 +835,7 @@ export default function AdminFAQPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">Category</label>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Category</label>
                 <select
                   value={editCategory}
                   onChange={(e) => setEditCategory(e.target.value)}
@@ -850,7 +850,7 @@ export default function AdminFAQPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">Status</label>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Status</label>
                 <select
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value as any)}
@@ -863,7 +863,7 @@ export default function AdminFAQPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-stone-700 dark:text-stone-300 mb-1">Display Order</label>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Display Order</label>
                 <input
                   type="number"
                   value={editDisplayOrder}

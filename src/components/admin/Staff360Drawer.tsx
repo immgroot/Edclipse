@@ -631,7 +631,7 @@ export function Staff360Drawer({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white">{data?.name || "Staff Member"}</h3>
+                <h3 className="text-base font-bold text-stone-900 dark:text-white">{data?.name || "Staff Member"}</h3>
                 {isTargetOwner && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
                     Platform Owner
@@ -990,7 +990,7 @@ export function Staff360Drawer({
                         value={permSearch}
                         onChange={(e) => setPermSearch(e.target.value)}
                         placeholder="Search permissions by label, description, or id..."
-                        className="w-full pl-9 pr-4 py-2 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                        className="w-full pl-9 pr-4 py-2 dark:bg-[#12121a] bg-white border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-stone-900 dark:text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
                       />
                     </div>
 
@@ -1042,7 +1042,7 @@ export function Staff360Drawer({
                                     >
                                       <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2 flex-wrap">
-                                          <span className="font-semibold text-white text-xs">
+                                          <span className="font-semibold text-stone-900 dark:text-white text-xs">
                                             {perm.label}
                                           </span>
                                           <span className="text-[9px] font-mono text-stone-400 dark:text-stone-500">
@@ -1541,7 +1541,7 @@ export function Staff360Drawer({
                   value={removalReason}
                   onChange={(e) => setRemovalReason(e.target.value)}
                   placeholder="e.g. Resignation, Offboarding, Role transition..."
-                  className="w-full px-3 py-2 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-white focus:outline-none focus:border-rose-500"
+                  className="w-full px-3 py-2 dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-stone-900 dark:text-white focus:outline-none focus:border-rose-500"
                 />
               </div>
 

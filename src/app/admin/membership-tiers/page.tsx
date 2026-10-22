@@ -584,7 +584,7 @@ export default function AdminMembershipTiersPage() {
                         updated[idx].featureName = e.target.value;
                         setCustomComparisonRows(updated);
                       }}
-                      className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2 text-xs text-white focus:border-violet-500 font-medium disabled:opacity-75 disabled:cursor-not-allowed"
+                      className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2 text-xs text-stone-900 dark:text-white focus:border-violet-500 font-medium disabled:opacity-75 disabled:cursor-not-allowed"
                     />
                   </td>
                   <td className="py-2 px-3">

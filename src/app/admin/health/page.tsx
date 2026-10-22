@@ -157,7 +157,7 @@ export default function PlatformHealthPage() {
           type="button"
           onClick={loadHealthData}
           disabled={isLoading}
-          className="px-4 py-2 rounded-xl text-xs font-bold text-white dark:bg-[#181824] bg-stone-100 hover:bg-zinc-700 disabled:opacity-50 transition-colors flex items-center gap-2 cursor-pointer shadow-md self-start sm:self-auto"
+          className="px-4 py-2 rounded-xl text-xs font-bold text-stone-800 dark:text-white bg-stone-100 dark:bg-[#181824] hover:bg-stone-200 dark:hover:bg-zinc-700 disabled:opacity-50 transition-colors flex items-center gap-2 cursor-pointer shadow-md self-start sm:self-auto"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
           <span>{isLoading ? "Running Diagnostics..." : "Run Diagnostic Now"}</span>

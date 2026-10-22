@@ -896,8 +896,8 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   3. Automated Verification Battery:
      - TypeScript typecheck (`tsc --noEmit`): Passed with **0 errors**.
      - Next.js production build (`next build`): All 39 static and dynamic routes compiled successfully with **0 errors**.
-     - Focused Batch 5 Regression Battery (`tests/test_phase_2_8_batch_5_admin_staff_console_regression.ts`): Passed **12/12 gates 100% green**.
-     - Cumulative Phase 2.8 Regression Assertions: **253/253 PASSED, 0 FAILED**.
-  4. CodeRabbit Review Remediation: Resolved all 23 findings across contrast, Tailwind variant conflicts, and duplicate classes. Zero blocking findings remain.
+     - Comprehensive Batch 5 Regression Battery (`tests/test_phase_2_8_batch_5_admin_staff_console_regression.ts`): Passed **40/40 assertions across 16 gates 100% green**.
+     - Cumulative Phase 2.8 Regression Assertions: **281/281 PASSED, 0 FAILED**.
+  4. CodeRabbit Review Remediation: Resolved all 24 findings against main branch diff across color contrast, Tailwind variant conflicts, and production error rules. Zero blocking findings remain.
   5. Enforced Dual-Track Independence: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` remains 100% untouched and unread.
   6. Preserved Invariant Rule 18: Zero Contabo VPS deployments, zero database schema mutations, zero desktop installer publications. All 4 physical release gates remain OPEN. Stage 2 stop condition active awaiting founder review and PR creation authorization.

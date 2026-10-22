@@ -386,7 +386,7 @@ export default function ClaimOwnerPage() {
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="123456"
-                className="w-full px-4 py-2.5 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-white text-center font-mono text-lg tracking-widest focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-700"
+                className="w-full px-4 py-2.5 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-900 dark:text-white text-center font-mono text-lg tracking-widest focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 placeholder-zinc-700"
               />
               <p className="mt-1.5 text-xs text-stone-400 dark:text-stone-500">
                 Sent to <span className="text-stone-700 dark:text-stone-300">{email}</span>

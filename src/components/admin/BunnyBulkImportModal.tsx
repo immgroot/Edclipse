@@ -969,7 +969,7 @@ export function BunnyBulkImportModal({
             <div className="flex items-center justify-between pb-4 border-b dark:border-[#272732] border-stone-200">
               <div className="flex items-center gap-2">
                 <Play className="w-4 h-4 text-amber-500" />
-                <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 line-clamp-1">
+                <h3 className="text-sm font-bold text-white line-clamp-1">
                   Preview: {previewingVideo.title}
                 </h3>
               </div>

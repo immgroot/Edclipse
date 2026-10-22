@@ -381,7 +381,7 @@ export function BranchCeilingModal({
                         >
                           <div className="space-y-1 min-w-0 flex-1">
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-semibold text-white leading-tight">
+                              <span className="text-xs font-semibold text-stone-900 dark:text-white leading-tight">
                                 {perm.label}
                               </span>
                               {perm.riskLevel === "HIGH_RISK" && (

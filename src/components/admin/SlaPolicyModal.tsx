@@ -93,7 +93,7 @@ export function SlaPolicyModal({ isOpen, onClose, onSaved }: SlaPolicyModalProps
               <Clock className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-white text-base">Support SLA Policy Configuration</h3>
+              <h3 className="font-bold text-stone-900 dark:text-white text-base">Support SLA Policy Configuration</h3>
               <p className="text-xs text-stone-500 dark:text-stone-400">Configure response and resolution thresholds per priority tier</p>
             </div>
           </div>

@@ -1690,7 +1690,7 @@ export default function AdminContentPage() {
                     {canEditSection && (
                       <button
                         onClick={() => handleOpenEditSection(section)}
-                        className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-[#181824] rounded-lg transition-colors cursor-pointer"
                         title="Edit Section Title"
                       >
                         <Edit className="w-4 h-4" />
@@ -1700,7 +1700,7 @@ export default function AdminContentPage() {
                     {canDeleteSection && (
                       <button
                         onClick={() => setDeleteSectionTarget(section)}
-                        className="p-1.5 text-stone-400 dark:text-stone-500 hover:text-rose-400 hover:dark:bg-[#181824] bg-stone-100 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 text-stone-400 dark:text-stone-500 hover:text-rose-400 hover:bg-stone-100 dark:hover:bg-[#181824] rounded-lg transition-colors cursor-pointer"
                         title="Delete Section"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1942,7 +1942,7 @@ export default function AdminContentPage() {
               value={sectionTitle}
               onChange={(e) => setSectionTitle(e.target.value)}
               placeholder="e.g. Setting up a Hacking Lab"
-              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-amber-500 transition-colors"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
             />
           </div>
 
@@ -1955,7 +1955,7 @@ export default function AdminContentPage() {
               value={sectionDescription}
               onChange={(e) => setSectionDescription(e.target.value)}
               placeholder="Brief section scope..."
-              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-amber-500 transition-colors resize-none"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors resize-none"
             />
           </div>
 
@@ -1983,7 +1983,7 @@ export default function AdminContentPage() {
             <button
               type="button"
               onClick={() => setIsSectionModalOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-white dark:bg-[#181824] bg-stone-100 rounded-lg"
+              className="px-4 py-2 text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-[#181824] rounded-lg"
             >
               Cancel
             </button>
@@ -2076,7 +2076,7 @@ export default function AdminContentPage() {
               value={lectureTitle}
               onChange={(e) => setLectureTitle(e.target.value)}
               placeholder="e.g. Installing Kali Linux as a VM on Windows"
-              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-amber-500 transition-colors"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
             />
           </div>
 
@@ -2107,7 +2107,7 @@ export default function AdminContentPage() {
                 value={lectureDurationStr}
                 onChange={(e) => setLectureDurationStr(e.target.value)}
                 placeholder="e.g. 09:16 or 556"
-                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-amber-500 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
               />
             </div>
           </div>
@@ -2446,7 +2446,7 @@ export default function AdminContentPage() {
                           }
                         }}
                         placeholder="https://player.mediadelivery.net/embed/123456/abcdef-guid or GUID"
-                        className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-xs font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-amber-500 transition-colors"
+                        className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-xs font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
                       />
                     </div>
                   </details>
@@ -2464,7 +2464,7 @@ export default function AdminContentPage() {
                 value={lectureUrl}
                 onChange={(e) => setLectureUrl(e.target.value)}
                 placeholder="https://your-bucket.r2.cloudflarestorage.com/video.mp4"
-                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-amber-500 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
               />
             </div>
           )}
@@ -2488,7 +2488,7 @@ export default function AdminContentPage() {
               value={lectureDescription}
               onChange={(e) => setLectureDescription(e.target.value)}
               placeholder="Lecture overview, terminal commands, or resources mentioned..."
-              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-amber-500 transition-colors resize-none"
+              className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors resize-none"
             />
           </div>
 
@@ -2502,7 +2502,7 @@ export default function AdminContentPage() {
                 value={lectureThumbnailUrl}
                 onChange={(e) => setLectureThumbnailUrl(e.target.value)}
                 placeholder="https://example.com/poster.jpg"
-                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-amber-500 transition-colors"
+                className="w-full dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
               />
             </div>
 
@@ -2572,7 +2572,7 @@ export default function AdminContentPage() {
             <button
               type="button"
               onClick={() => setIsLectureModalOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-white dark:bg-[#181824] bg-stone-100 rounded-lg"
+              className="px-4 py-2 text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-[#181824] rounded-lg"
             >
               Cancel
             </button>
@@ -2615,7 +2615,7 @@ export default function AdminContentPage() {
           <div className="flex items-center justify-end gap-3 pt-4 border-t dark:border-[#272732] border-stone-200">
             <button
               onClick={() => setMoveLectureTarget(null)}
-              className="px-4 py-2 text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-white dark:bg-[#181824] bg-stone-100 rounded-lg"
+              className="px-4 py-2 text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-[#181824] rounded-lg"
             >
               Cancel
             </button>
@@ -2758,7 +2758,7 @@ export default function AdminContentPage() {
                 value={newAttachmentTitle}
                 onChange={(e) => setNewAttachmentTitle(e.target.value)}
                 placeholder="e.g. Chapter 16 Cheatsheet.pdf"
-                className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-amber-500 transition-colors"
+                className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
               />
             </div>
 
@@ -2795,7 +2795,7 @@ export default function AdminContentPage() {
                     value={newAttachmentUrl}
                     onChange={(e) => setNewAttachmentUrl(e.target.value)}
                     placeholder="https://drive.google.com/file/d/... or direct file link"
-                    className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-xs font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:text-stone-500 focus:border-amber-500 transition-colors"
+                    className="w-full dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-lg p-2.5 text-xs font-mono text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-500 transition-colors"
                   />
                 </div>
 

@@ -354,7 +354,7 @@ export default function AdminAuditPage() {
               type="button"
               onClick={() => handleDatePreset("ALL")}
               className={`flex-1 py-1 rounded-lg font-medium transition-colors ${
-                datePreset === "ALL" ? "dark:bg-[#181824] bg-stone-100 text-white" : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
+                datePreset === "ALL" ? "bg-white dark:bg-[#272732] text-stone-900 dark:text-white shadow-xs" : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
               }`}
             >
               All Time
@@ -363,7 +363,7 @@ export default function AdminAuditPage() {
               type="button"
               onClick={() => handleDatePreset("TODAY")}
               className={`flex-1 py-1 rounded-lg font-medium transition-colors ${
-                datePreset === "TODAY" ? "dark:bg-[#181824] bg-stone-100 text-white" : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
+                datePreset === "TODAY" ? "bg-white dark:bg-[#272732] text-stone-900 dark:text-white shadow-xs" : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
               }`}
             >
               Today
@@ -372,7 +372,7 @@ export default function AdminAuditPage() {
               type="button"
               onClick={() => handleDatePreset("7D")}
               className={`flex-1 py-1 rounded-lg font-medium transition-colors ${
-                datePreset === "7D" ? "dark:bg-[#181824] bg-stone-100 text-white" : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
+                datePreset === "7D" ? "bg-white dark:bg-[#272732] text-stone-900 dark:text-white shadow-xs" : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
               }`}
             >
               7 Days
@@ -381,7 +381,7 @@ export default function AdminAuditPage() {
               type="button"
               onClick={() => handleDatePreset("30D")}
               className={`flex-1 py-1 rounded-lg font-medium transition-colors ${
-                datePreset === "30D" ? "dark:bg-[#181824] bg-stone-100 text-white" : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:text-stone-200"
+                datePreset === "30D" ? "bg-white dark:bg-[#272732] text-stone-900 dark:text-white shadow-xs" : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
               }`}
             >
               30 Days
@@ -464,7 +464,7 @@ export default function AdminAuditPage() {
             const badgeClass = getToneBadgeClass(item.badgeTone);
 
             return (
-              <div key={item.id} className="p-4 transition-colors hover:dark:bg-[#12121a] bg-white">
+              <div key={item.id} className="p-4 transition-colors hover:bg-stone-50 dark:hover:bg-[#181824]">
                 <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
                   {/* Left: Category Badge, Title, Narrative */}
                   <div className="space-y-1.5 flex-1 min-w-0">

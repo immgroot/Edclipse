@@ -516,7 +516,7 @@ export default function AccessMatrixPage() {
               {filteredCourses.map((c) => (
                 <tr
                   key={c.id}
-                  className="hover:dark:bg-[#12121a] bg-white transition-colors divide-x dark:divide-[#272732] divide-stone-200/40"
+                  className="hover:bg-stone-100 dark:hover:bg-[#12121a] transition-colors divide-x dark:divide-[#272732] divide-stone-200/40"
                 >
                   {/* Course Column (Sticky) */}
                   <td className="p-3 sticky left-0 z-10 dark:bg-[#181824] bg-stone-50/95 border-r dark:border-[#272732] border-stone-200 shadow-md">

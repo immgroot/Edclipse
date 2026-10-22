@@ -764,7 +764,7 @@ export default function AdminCoursesPage() {
                         type="button"
                         disabled={currentIdx === 0}
                         onClick={() => setBuilderTab(steps[currentIdx - 1].id as any)}
-                        className="p-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-zinc-850"
+                        className="p-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 disabled:opacity-30 disabled:cursor-not-allowed dark:hover:bg-[#181824] hover:bg-stone-100"
                         title="Previous Step"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" />
@@ -773,7 +773,7 @@ export default function AdminCoursesPage() {
                         type="button"
                         disabled={currentIdx === steps.length - 1}
                         onClick={() => setBuilderTab(steps[currentIdx + 1].id as any)}
-                        className="p-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-zinc-850"
+                        className="p-1.5 rounded-lg dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 text-stone-700 dark:text-stone-300 disabled:opacity-30 disabled:cursor-not-allowed dark:hover:bg-[#181824] hover:bg-stone-100"
                         title="Next Step"
                       >
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -1414,7 +1414,7 @@ export default function AdminCoursesPage() {
               <button
                 type="button"
                 onClick={() => setIsEditorOpen(false)}
-                className="px-4 py-2 text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-white dark:bg-[#12121a] bg-stone-50 hover:bg-zinc-850 rounded-xl transition-colors cursor-pointer"
+                className="px-4 py-2 text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-white dark:bg-[#12121a] bg-stone-50 dark:hover:bg-[#181824] hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
               >
                 Cancel
               </button>

@@ -203,9 +203,9 @@ Every administrative capability is mapped directly to its underlying server rout
 ### Verification Battery
 - **TypeScript**: `npx tsc --noEmit` passed with **0 errors**.
 - **Next.js Production Build**: `pnpm build` compiled successfully in 6.4s; all 39 static and dynamic routes generated cleanly.
-- **Batch 5 Regression Battery**: `tests/test_phase_2_8_batch_5_admin_staff_console_regression.ts` passed **12/12 gates 100% green**.
-- **Cumulative Phase 2.8 Regression Assertions**: **253/253 PASSED, 0 FAILED**.
-- **CodeRabbit Review Remediation**: Resolved all 23 findings across text contrast, Tailwind variant conflicts, and duplicate classes. Zero blocking findings remain.
+- **Comprehensive Batch 5 Regression Battery**: `tests/test_phase_2_8_batch_5_admin_staff_console_regression.ts` passed **40/40 assertions across 16 gates 100% green**.
+- **Cumulative Phase 2.8 Regression Assertions**: **281/281 PASSED, 0 FAILED**.
+- **CodeRabbit Review Remediation**: Resolved all 24 findings against main branch diff across text contrast, Tailwind variant prefixes, and production error boundaries. Zero blocking findings remain.
 
 ### Rule 18 Safeguards & Physical Release Gates
 - Gate 1 (Production Contabo VPS Deployment): **OPEN / BLOCKED** (Zero deployments).

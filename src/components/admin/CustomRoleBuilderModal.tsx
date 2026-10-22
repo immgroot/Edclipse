@@ -188,7 +188,7 @@ export function CustomRoleBuilderModal({
               <Sliders className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">Custom Role Builder</h2>
+              <h2 className="text-base font-bold text-stone-900 dark:text-white">Custom Role Builder</h2>
               <p className="text-xs text-stone-500 dark:text-stone-400">
                 Create tailored organizational roles bounded strictly by Branch Ceilings
               </p>
@@ -225,7 +225,7 @@ export function CustomRoleBuilderModal({
                 >
                   {isDone ? <Check className="w-3.5 h-3.5" /> : s.stepNum}
                 </span>
-                <span className={isCurrent ? "font-bold text-white" : "text-stone-400 dark:text-stone-500"}>
+                <span className={isCurrent ? "font-bold text-stone-900 dark:text-white" : "text-stone-400 dark:text-stone-500"}>
                   {s.label}
                 </span>
               </div>

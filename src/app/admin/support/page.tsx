@@ -1922,7 +1922,7 @@ export default function AdminSupportPage() {
                   <select
                     value={selectedTicket.priority}
                     onChange={(e) => handleUpdatePriority(selectedTicket.id, e.target.value)}
-                    className="w-full px-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-white focus:outline-none focus:border-purple-500"
+                    className="w-full px-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-stone-900 dark:text-white focus:outline-none focus:border-purple-500"
                   >
                     <option value="LOW">Low</option>
                     <option value="NORMAL">Normal</option>
@@ -1936,7 +1936,7 @@ export default function AdminSupportPage() {
                   <select
                     value={selectedTicket.status}
                     onChange={(e) => handleUpdateStatus(selectedTicket.id, e.target.value)}
-                    className="w-full px-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-white focus:outline-none focus:border-purple-500"
+                    className="w-full px-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-stone-900 dark:text-white focus:outline-none focus:border-purple-500"
                   >
                     <option value="OPEN">Open</option>
                     <option value="IN_PROGRESS">In Progress</option>
@@ -2082,7 +2082,7 @@ export default function AdminSupportPage() {
                   required
                   value={transferStaffId}
                   onChange={(e) => setTransferStaffId(e.target.value)}
-                  className="w-full px-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-white text-xs focus:outline-none focus:border-cyan-500"
+                  className="w-full px-3 py-2 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-900 dark:text-white text-xs focus:outline-none focus:border-cyan-500"
                 >
                   <option value="">Choose a staff specialist...</option>
                   {staffMembers.map((sm) => (
@@ -2102,7 +2102,7 @@ export default function AdminSupportPage() {
                   value={transferHandoffNote}
                   onChange={(e) => setTransferHandoffNote(e.target.value)}
                   placeholder="Explain why you are transferring this ticket and what steps are needed..."
-                  className="w-full p-2.5 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-white text-xs focus:outline-none focus:border-cyan-500 resize-none placeholder-zinc-600"
+                  className="w-full p-2.5 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-900 dark:text-white text-xs focus:outline-none focus:border-cyan-500 resize-none placeholder-zinc-600"
                 />
               </div>
 
@@ -2199,7 +2199,7 @@ export default function AdminSupportPage() {
                 value={escalateReason}
                 onChange={(e) => setEscalateReason(e.target.value)}
                 placeholder="Short note explaining why this ticket requires specialist handling and what specific outcome is needed..."
-                className="w-full p-3 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 resize-none placeholder-zinc-600 leading-relaxed"
+                className="w-full p-3 dark:bg-[#181824] bg-stone-50 border dark:border-[#272732] border-stone-200 rounded-xl text-stone-900 dark:text-white text-xs focus:outline-none focus:border-purple-500 resize-none placeholder-zinc-600 leading-relaxed"
               />
             </div>
 

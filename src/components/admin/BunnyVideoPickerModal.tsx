@@ -480,7 +480,7 @@ export function BunnyVideoPickerModal({
                       {/* Bottom Right: Duration Badge */}
                       {video.length > 0 && (
                         <div className="absolute bottom-2 right-2">
-                          <span className="px-2 py-0.5 rounded bg-black/85 backdrop-blur-md text-stone-800 dark:text-stone-200 font-mono text-[10px] font-semibold border border-white/10 shadow">
+                          <span className="px-2 py-0.5 rounded bg-black/85 backdrop-blur-md text-white font-mono text-[10px] font-semibold border border-white/10 shadow">
                             {formatTime(video.length)}
                           </span>
                         </div>
@@ -491,7 +491,7 @@ export function BunnyVideoPickerModal({
                         <button
                           type="button"
                           onClick={(e) => handleOpenPreview(video, e)}
-                          className="px-3 py-1.5 rounded-lg dark:bg-[#12121a] bg-white hover:dark:bg-[#181824] bg-stone-100 text-stone-900 dark:text-stone-100 text-xs font-semibold flex items-center gap-1.5 border dark:border-[#272732] border-stone-300 shadow-xl transition-transform active:scale-95"
+                          className="px-3 py-1.5 rounded-lg dark:bg-[#12121a] bg-white hover:bg-stone-100 dark:hover:bg-[#181824] text-stone-900 dark:text-stone-100 text-xs font-semibold flex items-center gap-1.5 border dark:border-[#272732] border-stone-300 shadow-xl transition-transform active:scale-95"
                         >
                           <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
                           <span>Preview</span>

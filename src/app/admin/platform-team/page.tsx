@@ -743,7 +743,7 @@ export default function PlatformTeamPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search staff by name or email..."
-                className="w-full pl-9 pr-4 py-2 dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                className="w-full pl-9 pr-4 py-2 dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 rounded-xl text-xs text-stone-900 dark:text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
               />
             </div>
 
@@ -809,7 +809,7 @@ export default function PlatformTeamPage() {
                       <tr
                         key={member.id}
                         onClick={() => setStaff360TargetId(member.id)}
-                        className="hover:dark:bg-[#181824] bg-stone-100/40 transition cursor-pointer group"
+                        className="hover:bg-stone-50 dark:hover:bg-[#181824] transition cursor-pointer group"
                       >
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
@@ -817,7 +817,7 @@ export default function PlatformTeamPage() {
                               {(member.name || member.email || "S").charAt(0).toUpperCase()}
                             </div>
                             <div className="min-w-0">
-                              <div className="font-semibold text-white group-hover:text-violet-300 transition-colors truncate">
+                              <div className="font-semibold text-stone-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-300 transition-colors truncate">
                                 {member.name || "Staff Member"}
                               </div>
                               <div className="text-[11px] text-stone-500 dark:text-stone-400 truncate">{member.email}</div>
@@ -946,7 +946,7 @@ export default function PlatformTeamPage() {
                           </span>
                         </div>
 
-                        <h4 className="text-base font-bold text-white flex items-center gap-1.5">
+                        <h4 className="text-base font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                           {meta.name}
                         </h4>
 
@@ -1241,7 +1241,7 @@ export default function PlatformTeamPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="w-full max-w-md rounded-2xl dark:bg-[#12121a] bg-stone-50 border dark:border-[#272732] border-stone-200 shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between border-b dark:border-[#272732] border-stone-200 pb-3">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <h3 className="text-base font-bold text-stone-900 dark:text-white flex items-center gap-2">
                 <UserPlus className="w-4 h-4 text-violet-400" />
                 <span>Invite New Staff Member</span>
               </h3>

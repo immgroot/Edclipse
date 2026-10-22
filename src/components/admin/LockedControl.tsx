@@ -414,7 +414,7 @@ export function LockedPageShell({
       <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full dark:bg-[#181824] bg-stone-100 border dark:border-[#272732] border-stone-200 text-[11px] font-mono text-stone-600 dark:text-stone-400 mb-3">
         <span>{section}</span>
         <span>/</span>
-        <span className="text-zinc-200 font-semibold">{title}</span>
+        <span className="text-stone-900 dark:text-zinc-200 font-semibold">{title}</span>
       </div>
 
       <h1 className="text-xl sm:text-2xl font-bold text-stone-900 dark:text-stone-100 mb-2">

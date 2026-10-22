@@ -325,9 +325,9 @@ export function ApprovalCenter({
                         Date.now() - new Date(req.createdAt).getTime() > 7 * 24 * 60 * 60 * 1000);
 
                     return (
-                      <tr key={req.id} className="hover:dark:bg-[#181824] bg-stone-100/20 transition">
+                      <tr key={req.id} className="hover:bg-stone-50 dark:hover:bg-[#181824] transition">
                         <td className="py-3.5 px-4">
-                          <div className="font-semibold text-white">{req.user.name || req.user.email}</div>
+                          <div className="font-semibold text-stone-900 dark:text-white">{req.user.name || req.user.email}</div>
                           <div className="text-stone-400 dark:text-stone-500 text-[11px] font-mono">{req.user.role}</div>
                         </td>
                         <td className="py-3.5 px-4 font-mono text-purple-300">{req.permission}</td>
@@ -428,12 +428,12 @@ export function ApprovalCenter({
                     }
 
                     return (
-                      <tr key={item.id} className="hover:dark:bg-[#181824] bg-stone-100/20 transition">
+                      <tr key={item.id} className="hover:bg-stone-50 dark:hover:bg-[#181824] transition">
                         <td className="py-3.5 px-4 font-mono font-semibold text-purple-300">
                           {item.actionType}
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="font-semibold text-white">
+                          <div className="font-semibold text-stone-900 dark:text-white">
                             {item.requester?.name || item.requester?.email || item.requesterId}
                           </div>
                           <div className="text-stone-400 dark:text-stone-500 text-[10px] font-mono">
@@ -524,13 +524,13 @@ export function ApprovalCenter({
                       isActive && (d.delegatorId === currentUserId || isSuperAdmin);
 
                     return (
-                      <tr key={d.id} className="hover:dark:bg-[#181824] bg-stone-100/20 transition">
+                      <tr key={d.id} className="hover:bg-stone-50 dark:hover:bg-[#181824] transition">
                         <td className="py-3.5 px-4">
-                          <div className="font-semibold text-white">{d.delegator?.name || d.delegator?.email}</div>
+                          <div className="font-semibold text-stone-900 dark:text-white">{d.delegator?.name || d.delegator?.email}</div>
                           <div className="text-stone-400 dark:text-stone-500 text-[11px] font-mono">{d.delegator?.role}</div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="font-semibold text-white">{d.delegatee?.name || d.delegatee?.email}</div>
+                          <div className="font-semibold text-stone-900 dark:text-white">{d.delegatee?.name || d.delegatee?.email}</div>
                           <div className="text-stone-400 dark:text-stone-500 text-[11px] font-mono">{d.delegatee?.role}</div>
                         </td>
                         <td className="py-3.5 px-4">
