@@ -960,16 +960,19 @@ export const App: React.FC = () => {
           {activeView === "students" && (
             <PlaceholderView
               title="Student Directory & Enrollments"
-              targetPhase="Future Milestone"
+              targetPhase="Stage 1 Proposal"
               requiredCapability="users.directory.view"
-              description="Administrative student directory, subscription status verification, and course progress tracking."
+              description="Authoritative student directory proposal, verified residency tags (PK/IN/GLOBAL), 30-day allowance quotas, and digital wallet inspector."
               features={[
                 "Search and filter student accounts across all cohorts",
                 "Inspect enrollment dates, progress completion, and device sessions",
                 "Manage student status and account support requests",
-                "Zero client-side data caching of sensitive PII",
+                "Verified Billing Residency: Pakistan (PKR), India (INR), Global (USD)",
+                "30-day tier enrollment quotas and allowance usage inspector",
+                "Single-click SSO bridge transition to Web Admin /admin/users",
               ]}
               isAllowed={Boolean(session?.capabilities?.["users.directory.view"])}
+              session={session}
               onNavigateHome={() => handleSelectView("overview")}
             />
           )}

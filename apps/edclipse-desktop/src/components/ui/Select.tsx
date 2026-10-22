@@ -62,7 +62,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
                     key={opt.value}
                     value={opt.value}
                     disabled={opt.disabled}
-                    className="bg-white text-slate-900 dark:bg-[#18181b] dark:text-zinc-100 py-1.5"
+                    className="bg-surface text-content-primary py-1.5"
                   >
                     {opt.label}
                   </option>

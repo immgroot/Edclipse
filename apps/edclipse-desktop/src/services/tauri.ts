@@ -586,3 +586,37 @@ export async function getSampleAudioPath(): Promise<string> {
   return "scratch/sample_spoken.wav";
 }
 
+
+
+export async function minimizeWindow(): Promise<void> {
+  if (isTauriEnvironment()) {
+    try {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      await getCurrentWindow().minimize();
+    } catch (e) {
+      console.warn("Failed to minimize window:", e);
+    }
+  }
+}
+
+export async function toggleMaximizeWindow(): Promise<void> {
+  if (isTauriEnvironment()) {
+    try {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      await getCurrentWindow().toggleMaximize();
+    } catch (e) {
+      console.warn("Failed to toggle maximize window:", e);
+    }
+  }
+}
+
+export async function closeWindow(): Promise<void> {
+  if (isTauriEnvironment()) {
+    try {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      await getCurrentWindow().close();
+    } catch (e) {
+      console.warn("Failed to close window:", e);
+    }
+  }
+}
