@@ -1859,6 +1859,12 @@
 
     // View Switcher
     function switchView(viewName) {
+      const targetView = document.getElementById(`view-${viewName}`);
+      if (!targetView) {
+        showToast(`"${viewName}" is outside Batch 4 scope (navigates to production route).`);
+        return;
+      }
+
       state.currentView = viewName;
 
       // Hide all views
@@ -1871,8 +1877,7 @@
       });
 
       // Show target view
-      const targetView = document.getElementById(`view-${viewName}`);
-      if (targetView) targetView.classList.remove('hidden');
+      targetView.classList.remove('hidden');
 
       // Activate target tab
       const targetTab = document.getElementById(`tab-${viewName}`);

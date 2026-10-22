@@ -437,7 +437,7 @@ export default function AccountOverviewPage() {
           </section>
 
           {/* 30-Day Membership Allowance & Status Card (DEC-026 & DEC-027) */}
-          <section className="bg-gradient-to-r from-violet-950/40 via-purple-950/20 to-zinc-900 border border-violet-800/30 rounded-2xl p-6 sm:p-7 relative overflow-hidden shadow-lg">
+          <section className="bg-zinc-900 bg-gradient-to-r from-violet-950/40 via-purple-950/20 to-zinc-900 border border-violet-800/30 rounded-2xl p-6 sm:p-7 relative overflow-hidden shadow-lg">
             <div className="absolute -right-16 -top-16 w-56 h-56 bg-violet-600/10 rounded-full blur-3xl pointer-events-none" />
             <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
               <div className="space-y-3 max-w-2xl">
@@ -463,8 +463,12 @@ export default function AccountOverviewPage() {
                 <div className="flex items-center gap-4 text-xs text-zinc-400 font-mono pt-1">
                   <span>Next Renewal: <strong className="text-zinc-200">{membershipExpiresAt ? formatSafeDate(membershipExpiresAt) : "None scheduled"}</strong></span>
                   <span>•</span>
-                  <span className={membershipDaysRemaining <= 3 && membershipDaysRemaining > 0 ? "text-amber-400 font-semibold" : "text-violet-400 font-semibold"}>
-                    {hasActiveMembership ? `${membershipDaysRemaining} Days Remaining` : "Inactive"}
+                  <span className={!isUnlimitedAllowance && membershipDaysRemaining <= 3 && membershipDaysRemaining > 0 ? "text-amber-400 font-semibold" : "text-violet-400 font-semibold"}>
+                    {membershipType === "UNLIMITED"
+                      ? "No Expiry"
+                      : hasActiveMembership
+                      ? `${membershipDaysRemaining} Days Remaining`
+                      : "Inactive"}
                   </span>
                 </div>
               </div>
@@ -678,7 +682,9 @@ export default function AccountOverviewPage() {
                         )}
                       </div>
                       <div className="p-4 bg-white dark:bg-stone-900/60 border-t border-stone-200 dark:border-[#272732] flex items-center justify-between">
-                        <span className="text-xs text-stone-500 dark:text-zinc-400">Bunny Stream Verified</span>
+                        <span className={`text-xs font-mono ${status === "ACTIVE" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
+                          {status === "ACTIVE" ? "Access Active" : `Access ${status.replace(/_/g, " ")}`}
+                        </span>
                         <Link
                           href={
                             c.lastWatchedLecture?.id
