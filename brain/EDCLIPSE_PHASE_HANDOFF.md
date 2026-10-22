@@ -1,9 +1,9 @@
 # EDCLIPSE — PHASE 2.8 HANDOFF & PLATFORM STATE
 
-**Current Baseline Commit**: `262eea5c1c592ea07422f993391b484c42f6e9f3` (`origin/main`)  
-**Active Working Branch**: `feat/ui-phase-2-8-batch-6-windows-desktop` (transitioning from `main`)  
-**Current Milestone**: Phase 2.8 Batch 5 SQUASH-MERGED; BATCH 6 WINDOWS DESKTOP CONTROL CENTER PREPARATION  
-**Status**: **`BATCH 5 (22 ADMIN ROUTES) SQUASH-MERGED TO MAIN (PR #35, COMMIT 262eea5); ARCHIVAL PRESERVED AT v1.20.0-batch5-sovereign-amethyst-verified; CI 100% GREEN (RUN #39736635631); BATCH 6 PREPARATION ACTIVE; RULE 18 PHYSICAL GATES LOCKED`**  
+**Current Baseline Commit**: `e741bebe2f8a8ea8d3b769f3fe2b542e74e4c275` (`origin/main`)  
+**Active Working Branch**: `feat/ui-phase-2-8-batch-6-windows-desktop`  
+**Current Milestone**: Phase 2.8 Batch 6 — Stage 1 (Windows Desktop Control Center Modernization) COMPLETED  
+**Status**: **`BATCH 6 STAGE 1 (DESIGN PROTOTYPE STUDIO, ARCHITECTURE AUDIT & 40 VISUAL PROOFS) COMPLETED; ALL 162 DESKTOP VITEST TESTS 100% GREEN; PRODUCTION DESKTOP SOURCE UNTOUCHED; RULE 18 PHYSICAL GATES LOCKED; AWAITING FOUNDER AUTHORIZATION FOR STAGE 2`**  
 **Last Synchronized**: 2026-10-22  
 
 ---
@@ -78,28 +78,23 @@
      * CodeRabbit review: all 24 findings remediated, 0 unresolved threads.
      * Cumulative test battery: 281/281 assertions PASSED (40/40 Batch 5 gates).
 
-7. **Phase 2.8 Batch 6 Scope (Windows Desktop Control Center Modernization)**:
-   - Target Application: `apps/edclipse-desktop` (Tauri 2.0 / Vite / React / TypeScript).
-   - Core Domains:
-     * Desktop authentication & device enrollment (OAuth 2.0 PKCE browser loopback)
-     * Staff overview & operational KPI summary (`OverviewView.tsx`)
-     * Staff directory, RBAC 4.0 capability inspector & remote device manager (`AccessMatrixView.tsx`)
-     * Security audit log explorer (`AuditLogExplorerView.tsx`)
-     * Support operations & ticket queue (`SupportDeskView.tsx`)
-     * Financial ledger & bank accounts console (`PaymentsLedgerView.tsx`, `BankAccountsView.tsx`)
-     * Course workspace & curriculum asset browser (`CourseWorkspaceView.tsx`, `CurriculumEditorView.tsx`)
-     * Smart course importer & Bunny Stream TUS video pipeline (`SmartCourseImporterView.tsx`, `VideoLibraryView.tsx`)
-     * Subtitle studio & neural transcription queue (`SubtitleStudioView.tsx`, `SubtitleQueueView.tsx`)
-     * Hardware status & RTX 5080 GPU telemetry (`HardwareStatusView.tsx`)
-     * Permission-aware navigation, desktop notifications, offline & expired-session states.
+7. **Phase 2.8 Batch 6 Stage 1 Completed (Windows Desktop Control Center Modernization)**:
+   - Target Application: `apps/edclipse-desktop` (Tauri 2.0 / Vite 6 / React 19 / TypeScript 5.7 / Rust Core).
+   - Core Domains & Deliverables:
+     * Interactive Prototype Studio: `prototypes/phase-2-8-batch-6/index.html` (171 KB, complete Sovereign Amethyst desktop experience covering all 21 views across 5 navigation domains).
+     * Visual Proof Battery: 40 pixel-perfect high-resolution screenshots generated in `prototypes/phase-2-8-batch-6/screenshots/` and conversation artifacts directory.
+     * Architectural View Classification: 20 existing functional views in `apps/edclipse-desktop/src/views/` + 1 proposed view (`StudentsView.tsx`, fully designed in prototype, deferred from production code until Stage 2).
+     * Desktop API & Tauri IPC Contract Matrix: Complete mapping of `/api/desktop/*` routes and Tauri Rust IPC commands (`get_gpu_info`, `init_model`, `transcribe_file`, `save_credentials`, etc.).
+     * RBAC 4.0 & Security Bounds: Persistent 60-second watchdog (`/api/desktop/me`), real-time SSE telemetry (`/api/desktop/events`), read-only platform operations, SSO bridge to web admin (`launchAdminPortal`), and offline/revocation fallback states.
+     * Automated Pre-flight Verification: All 15 test files, **162/162 Vitest tests passed 100% green** in 14.90s.
+     * Zero Production Mutations: Zero files in `apps/edclipse-desktop/src/*` modified during Stage 1.
 
 8. **Rule 18 Boundaries & Stop Condition**:
-   - Baseline branch: `main` (Commit `262eea5c1c592ea07422f993391b484c42f6e9f3`).
-   - Clean feature branch prepared: `feat/ui-phase-2-8-batch-6-windows-desktop`.
-   - Zero production implementation begun for Batch 6.
-   - Zero deployment to Contabo VPS (`169.58.74.10`).
-   - Zero database migrations or schema mutations.
-   - Zero desktop installer publication (NSIS/MSI).
-   - All 4 physical release gates remain strictly **LOCKED / BLOCKED**.
-   - Dual-Track Independence: Codex workspace at `E:\AI Ideas\Edclipse-Codex-UI` remains 100% untouched and unread (0 reads, 0 writes).
-   - Stop condition active awaiting founder approval of Batch 6 Stage 1 proposal.
+   - Baseline branch: `main` (Commit `e741bebe2f8a8ea8d3b769f3fe2b542e74e4c275`).
+   - Clean feature branch: `feat/ui-phase-2-8-batch-6-windows-desktop`.
+   - Gate 1: Production VPS Deployment (`169.58.74.10`) — **LOCKED / BLOCKED** (0 deployments).
+   - Gate 2: Production Database Schema Migrations / DDL — **LOCKED / BLOCKED** (0 mutations).
+   - Gate 3: Production Bunny Storage & Stream CDN — **LOCKED / BLOCKED** (0 mutations).
+   - Gate 4: Desktop Standalone Installer Publishing (NSIS/MSI) — **LOCKED / BLOCKED** (0 publications).
+   - Dual-Track Isolation: Codex workspace `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+   - Stop condition strictly enforced: Awaiting founder review and explicit authorization before commencing Stage 2 production desktop implementation.

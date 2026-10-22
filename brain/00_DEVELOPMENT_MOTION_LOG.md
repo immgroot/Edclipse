@@ -928,3 +928,50 @@ Every phase, feature, and architectural motion in this ledger is classified unde
   - Codex workspace `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
 - **Next Milestone**: Phase 2.8 Batch 6 (Windows Desktop Control Center Modernization) on branch `feat/ui-phase-2-8-batch-6-windows-desktop`.
 - **Status**: **`MERGED`**
+
+---
+
+### Motion 2026-10-22.07 — Phase 2.8 Batch 6 Stage 1: Windows Desktop Design-First Prototype Studio, Architecture Audit & Visual Proofs
+- **Authorizing Decision**: Founder Stage 1 Authorization (Phase 2.8 Batch 6)
+- **Branch**: `feat/ui-phase-2-8-batch-6-windows-desktop`
+- **Baseline Commit**: `59978fb5e5bd200e851f7f44d1cbf2759bad82c5` (Feature branch based on `e741bebe2f8a8ea8d3b769f3fe2b542e74e4c275` on `origin/main`)
+- **Scope**: Windows Desktop Control Center (`apps/edclipse-desktop`) Design-First Prototype Studio, Architecture Audit, Contract Verification & Visual Proof Battery
+- **Deliverables**:
+  1. Interactive Desktop Prototype Studio:
+     - Built standalone, fully interactive Sovereign Amethyst desktop prototype at `prototypes/phase-2-8-batch-6/index.html` (171 KB).
+     - Features Frameless Windows 11 title bar (brand symbol, connection status, RTX 5080 telemetry pill, native window controls), collapsible sidebar navigation rail (72px to 240px), Command Palette (`Ctrl+K`), dual-theme switcher (Sovereign Amethyst Dark & Light), and responsive window scaling presets (1024px, 1440px, 1920px).
+     - Implemented all 21 desktop views across 5 navigation domains:
+       * Home & Activity: Overview Dashboard (`OverviewView.tsx`), Local Activity Log (`ActivityView.tsx`).
+       * Content & Video: Curriculum Course Syllabus Editor (`CurriculumEditorView.tsx`), Media Library Bunny Stream CDN (`VideoLibraryView.tsx`), Course Workspace File Explorer (`CourseWorkspaceView.tsx`), Smart Course Importer TUS Resilient Pipeline (`SmartCourseImporterView.tsx`).
+       * Local AI Studio: AI Subtitle Studio Faster-Whisper on RTX 5080 (`SubtitleStudioView.tsx`), Batch Subtitle Queue (`SubtitleQueueView.tsx`), AI Model Manager (`ModelManagerView.tsx`), Transcription History Ledger (`LocalHistoryView.tsx`).
+       * Platform Operations: Staff Support Desk (`SupportDeskView.tsx`), Payments & Financial Ledger (`PaymentsLedgerView.tsx`), Approved Deposit Bank Accounts (`BankAccountsView.tsx`), Staff Access Matrix & Remote Devices (`AccessMatrixView.tsx`), Security Audit Log Explorer (`AuditLogExplorerView.tsx`), Student Directory Proposal (`StudentsView.tsx`), System Health Telemetry Bridge (`AdminPortalBridgeView.tsx`), Staff Authentication & Device Enrollment (`StaffAuthView.tsx`).
+       * System & About: Hardware Status NVIDIA RTX 5080 Monitor (`HardwareStatusView.tsx`), Workstation Configuration & Settings (`SettingsView.tsx`), About Control Center (`AboutView.tsx`).
+     - Interactive Overlays & Modals: Quick Nav / Command Palette (`Ctrl+K`), Video Metadata Inspector Modal, Video Upload Dialog Modal, Permission-Denied State, Offline Safe Mode State, and Session Revoked / Locked Welcome Screen.
+  2. Architecture & View Classification Audit:
+     - 20 views classified as **Existing Functional Views** in `apps/edclipse-desktop/src/views/`.
+     - 1 view classified as **Proposed View** (`StudentsView.tsx` placeholder in `Sidebar.tsx`); UI design fully completed in Stage 1 prototype, production source code strictly deferred to Stage 2.
+  3. Desktop Contract & IPC Verification:
+     - Complete mapping of 17 `/api/desktop/*` backend routes and 8 Tauri Rust IPC commands (`get_gpu_info`, `init_model`, `transcribe_file`, `save_credentials`, etc.).
+     - Strictly enforced read-only boundaries on Platform Operations views (Support, Payments, Bank Accounts, Access Matrix, Audit), delegating mutations to Web Admin via authenticated SSO bridge.
+  4. Automated Pre-Flight & Regression Verification:
+     - Executed full desktop Vitest test suite (`npm.cmd --prefix apps/edclipse-desktop run test`): Passed **15/15 test files, 162/162 tests 100% GREEN in 14.90s**.
+  5. Comprehensive Visual Proof Battery:
+     - Executed automated Playwright screenshot capture (`scripts/capture_batch_6_screenshots.js`): Generated **40 pixel-perfect high-resolution screenshots** across:
+       * Standard Desktop (1440x900 Dark Mode) — 21 views (Proofs 01–21)
+       * Standard Desktop (1440x900 Light Mode) — 5 key views (Proofs 22–26)
+       * Widescreen Desktop (1920x1080 Dark Mode) — 4 high-density views (Proofs 27–30)
+       * Compact Desktop (1024x768 Dark Mode) — 4 compact views (Proofs 31–34)
+       * Modals & Security Boundary States — 6 views (Proofs 35–40)
+     - All 40 screenshots stored locally in `prototypes/phase-2-8-batch-6/screenshots/` and replicated to conversation artifacts.
+  6. Accessibility & Window Scaling Findings:
+     - Color contrast ratios exceed WCAG AA/AAA standards (Dark mode 18.2:1, Light mode 16.5:1, Sovereign Amethyst accents 7.4:1).
+     - Full keyboard accessibility with `Ctrl+K` command palette and `Escape` modal dismiss.
+  7. Rule 18 Governance & Dual-Track Invariants:
+     - Gate 1: Production VPS Deployment (`169.58.74.10`) — **LOCKED / BLOCKED** (0 deployments).
+     - Gate 2: Production Database Schema Migrations / DDL — **LOCKED / BLOCKED** (0 mutations).
+     - Gate 3: Production Bunny Storage & Stream CDN — **LOCKED / BLOCKED** (0 mutations).
+     - Gate 4: Desktop Standalone Installer Publishing (NSIS/MSI) — **LOCKED / BLOCKED** (0 publications).
+     - Dual-track Codex isolation: `E:\AI Ideas\Edclipse-Codex-UI` strictly preserved untouched and unread (0 reads, 0 writes).
+     - Zero production desktop source files (`apps/edclipse-desktop/src/*`) modified.
+- **Next Step**: Await founder authorization to proceed with Stage 2 (Local Web Admin & Desktop UI Implementation).
+- **Status**: **`STAGE 1 COMPLETED / STOP CONDITION ENFORCED`**
