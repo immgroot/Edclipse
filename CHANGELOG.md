@@ -2,6 +2,55 @@
 
 All notable architectural, security, financial, and performance changes to the **EDCLIPSE** platform are documented in this file.
 
+## [1.22.0] — 2026-10-22 (Phase 2.10 Credit Redemption & Starter Rolling Lifecycle Engine Hardening)
+### Phase 2.9: Revised Read-Only Migration Reconciliation Assessment & Safe Runbook (Contabo VPS `169.58.74.10`)
+- **Forensic Assessment & Safe Re-evaluation**:
+  - Investigated all 15 migrations in `prisma/migrations/`. Confirmed migration 14 (`20261017_phase3a_mfa_schema`) DDL was physically applied during Master Hotfix v2 via idempotent SQL, but `_prisma_migrations` only records migrations 1–13.
+  - **Clarified Mutation Boundary**: Reconciling via `prisma migrate resolve --applied "20261017_phase3a_mfa_schema"` inserts a single metadata record into `_prisma_migrations` (recording name, SHA-256 checksum, and applied timestamp); it does NOT execute DDL on user or course tables, but it DOES mutate production migration metadata.
+  - **Decoupled Migration 15**: Deploying migration 15 (`20261018120000_desktop_workspace_foreign_key_indexes`) is a separate production DDL change requiring independent founder authorization, and is strictly excluded from the Stage 1 reconciliation step.
+  - **Contingency Protocol Revision**: Direct SQL deletions from `_prisma_migrations` and in-place `pg_restore` over a running database are strictly removed from standard operational runbooks. Contingency protocol mandates traffic isolation, read-only investigation, and formal disaster recovery. Zero production mutations executed.
+
+### Phase 2.10: Credit Redemption Engine, Starter 30-Day Rolling Lifecycle & Concurrency Hardening
+- **Starter Lifecycle Execution Model**:
+  - **Zero Background Daemons**: Explicitly verified that NO background cron job or scheduled worker mints credits. The lifecycle is strictly executed via two deterministic triggers:
+    1. *Email Verification Hook*: Initial 1-credit grant stamped once upon token verification in `src/lib/tokens.ts`.
+    2. *Server-Authoritative Lazy Evaluation*: Authenticated calls dynamically compute cycle state from `cycleAnchor` (`emailVerifiedAt` or last expired paid subscription).
+  - **Inactivity Behavior (30, 60, 90 Days)**: `cyclesCompleted = Math.floor(elapsedMs / STARTER_CYCLE_MS)`. An inactive learner receives strictly 1 credit for their current cycle regardless of absence duration. Unused credits expire at cycle boundary; zero deferred backlog debt accumulates.
+  - **Transactional Pre-Redemption Reconciliation**: Lazy evaluation runs inside `SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE` pessimistic row lock prior to enrollment upsert, preventing race conditions.
+- **Canonical Business Decisions Codified**:
+  - **DEC-002 (Fixed 1-Credit Course Redemption Invariant)**: Variable allowance pricing is strictly prohibited. Every credit-eligible unlock costs exactly 1 credit across all tiers (`allowanceCost = 1`).
+  - **DEC-003 (Explicit Manual Confirmation)**: Redemption requires student's active manual click in confirmation modal; auto-spending or surprise renewals prohibited.
+  - **DEC-004 (Starter Free Tier 30-Day Rolling Lifecycle)**: Non-stacking 1 credit grant on initial email verification, 1 credit per rolling 30-day interval ($30 \times 86,400$s), maximum balance capped at 1, cycle expiration for unspent credits, and permanent retention of student learning progress.
+  - **DEC-027 (Starter Credit Pause Under Paid Membership)**: Starter credit issuance strictly pauses while user holds an active paid membership (Core, Plus, Elite); upon membership expiration, Starter issuance resumes with zero accumulated deferred backlog debt.
+  - **DEC-028 (30-Day Redeemed Course Access Duration)**: Each redeemed credit grants strictly 30 full days of course access (`Enrollment.expiresAt = now + 30 days`), independent of underlying membership cycle length.
+  - **DEC-029 (Ad-Exemption Invariant for Direct Cash Purchases)**: Direct cash/wallet purchases (`enrollmentType: "PAID"` or `"ADMIN_PAID"`) are 100% ad-exempt during valid access, even for learners on the free Starter tier.
+  - **DEC-030 (Catalog Allowances Baseline)**: Starter 1/1, Core 2/1, Plus 5/3, Elite 8/5 with admin editability.
+- **Real PostgreSQL 16 Concurrency & Entitlement Suite (`tests/test_real_postgres_starter_concurrency.ts`)**:
+  - **27/27 assertions passed 100% GREEN** against live PostgreSQL 16 service:
+    1. Simultaneous redemptions for different courses serialized under row-level pessimistic lock: exactly 1 succeeds, 1 rejected with `INSUFFICIENT_STARTER_CREDITS`, balance never overdrafted or negative.
+    2. Duplicate requests & retries: idempotent, returns `alreadyEnrolled: true` with 0 deduction.
+    3. Concurrent initial credit grants: 5 simultaneous calls strictly cap allowance at 1 (non-stacking).
+    4. Concurrent cycle renewal and redemption: exactly 1 credit renewed and redeemed for cycle 2.
+    5. Paid membership pause and resume (DEC-027): pauses issuance during active membership, resumes post-expiry with 0 accumulated debt.
+    6. Expiry & reactivation: expired access blocks video playback (403), while notes, bookmarks, and progress records remain 100% preserved; reactivation restores access with fresh 30 days while retaining historical learning records.
+    7. PostgreSQL WAL rollback: mid-transaction crash cleanly rolls back without orphaned rows or corrupted user balances.
+- **Automated Verification & Test Battery**:
+  - `tests/test_real_postgres_starter_concurrency.ts`: 27/27 real PostgreSQL integration tests passed 100% green.
+  - `tests/test_phase_2_10_credit_engine.ts`: 15/15 test requirements passed 100% green.
+  - `tests/test_dec_027_starter_credit_pause.ts`: 5/5 tests passed 100% green.
+  - `tests/test_dec_029_ad_exemption.ts`: 5/5 tests passed 100% green.
+  - Desktop Vitest: 17/17 test files passed, 193/193 tests 100% green.
+  - TypeScript: `tsc --noEmit` passed with 0 errors.
+  - Next.js Production Build: 39 static and dynamic routes compiled and optimized cleanly with 0 errors.
+- **CodeRabbit Review Hardening**:
+  - All 4 review findings fully remediated:
+    1. `tests/test_real_postgres_starter_concurrency.ts`: Added strict `DATABASE_URL` localhost/test-db safety guard with explicit abort on Contabo production IP (`169.58.74.10`).
+    2. `tests/test_real_postgres_starter_concurrency.ts`: Tracked `createdTierId` in Test 5 and ensured clean deletion during `finally` teardown.
+    3. `src/lib/course-access-resolver.ts`: Verified that `preloaded.userRecord` requires `emailVerifiedAt`, `status`, and `freeCourseAllowance` to be defined before trusting preloaded context, falling back safely to full database projection if absent.
+    4. `src/lib/course-access-resolver.ts`: Tied non-member `effectiveRemainingAllowance` strictly to `subState.allowance.remaining` from `getStarterCycleState`, eliminating drift between access resolver and enrollment route.
+- **Rule 18 Physical Gates**:
+  - All 4 physical release gates remain strictly **LOCKED / BLOCKED** (0 Contabo VPS deployments, 0 production DB migrations, 0 Bunny mutations, 0 desktop installer releases).
+
 ## [1.21.0] — 2026-10-22 (Squash-Merged into `main` — Commit `9cb6f28`)
 ### Phase 2.8 Batch 6: Sovereign Amethyst Windows Desktop Control Center Modernization (Squash-Merged into `main` — Commit `9cb6f28`)
 

@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/db";
 import { resolveUserSubscription } from "@/lib/subscription-resolver";
+import { CourseAccessMode, determineCourseAccessMode } from "@/lib/starter-lifecycle";
+
+export type { CourseAccessMode };
 import { isPlatformStaffRole } from "@/lib/types";
 import { resolveItemPriceForRegion, formatMoney, currencyToPricingRegion, getFxPricingConfig, normalizePricingRegion } from "@/lib/payments/regional";
 
@@ -59,6 +62,7 @@ export interface CanonicalCourseAccess {
     formattedPrice: string;
     purchaseAccessDurationDays: number | null;
     trialEligibleForCourse: boolean;
+    accessMode: CourseAccessMode;
   };
   user: {
     id: string | null;
@@ -111,6 +115,8 @@ export interface ResolvedCourseAccess {
   accessExpiresAt?: Date | null;
   isFree?: boolean;
   isExpired?: boolean;
+
+  accessMode: CourseAccessMode;
 
   // Actions available to the user
   canEnrollFree: boolean;
@@ -192,7 +198,11 @@ export async function resolveCourseAccess(
       where: { isActive: true },
       orderBy: [{ displayOrder: "asc" }, { priceMinor: "asc" }],
     }),
-    preloaded?.userRecord !== undefined
+    preloaded?.userRecord !== undefined &&
+    preloaded.userRecord !== null &&
+    preloaded.userRecord.emailVerifiedAt !== undefined &&
+    preloaded.userRecord.status !== undefined &&
+    preloaded.userRecord.freeCourseAllowance !== undefined
       ? Promise.resolve(preloaded.userRecord)
       : userId
       ? prisma.user.findUnique({
@@ -214,6 +224,9 @@ export async function resolveCourseAccess(
             status: true,
             pricingRegion: true,
             detectedRegistrationCountry: true,
+            emailVerifiedAt: true,
+            createdAt: true,
+            freeCourseAllowance: true,
           },
         })
       : Promise.resolve(null),
@@ -233,6 +246,7 @@ export async function resolveCourseAccess(
         formattedPrice: "$0",
         purchaseAccessDurationDays: null,
         trialEligibleForCourse: false,
+        accessMode: "PAID",
       },
       user: {
         id: userId || null,
@@ -258,6 +272,7 @@ export async function resolveCourseAccess(
       canonical: dummyCanonical,
       hasAccess: false,
       accessType: "NONE",
+      accessMode: "PAID",
       accessSource: null,
       isEnrolled: false,
       accessExpiresAt: null,
@@ -423,8 +438,8 @@ export async function resolveCourseAccess(
           explanation = `Included directly with ${t.name}`;
         } else if (rule?.isAllowanceEligible) {
           relationship = "ALLOWANCE_ELIGIBLE";
-          allowanceCost = Math.max(1, rule.allowanceCost || 1);
-          explanation = `Use ${allowanceCost} course allowance`;
+          allowanceCost = 1; // DEC-002: Fixed 1-Credit Course Redemption Invariant
+          explanation = "Use 1 course allowance";
         } else {
           relationship = "NOT_INCLUDED";
           explanation = `Not included with ${t.name}`;
@@ -440,8 +455,8 @@ export async function resolveCourseAccess(
           explanation = `Not included with ${t.name}`;
         } else {
           relationship = "ALLOWANCE_ELIGIBLE";
-          allowanceCost = Math.max(1, rule?.allowanceCost || 1);
-          explanation = `Use ${allowanceCost} course allowance`;
+          allowanceCost = 1; // DEC-002: Fixed 1-Credit Course Redemption Invariant
+          explanation = "Use 1 course allowance";
         }
       }
 
@@ -482,6 +497,24 @@ export async function resolveCourseAccess(
     });
   };
 
+  // General allowance eligibility checks
+  const isStarterAllowanceEligible = course.accessRules.some(
+    (r: any) => (r.tierId === null || r.tier?.slug === "starter") && r.isAllowanceEligible === true
+  );
+  const isAllowanceEligibleGeneral = course.accessRules.some(
+    (r: any) => r.isAllowanceEligible === true
+  );
+  const hasPurchasableExclusion = course.accessRules.some(
+    (r: any) => r.tierId === null && r.isPurchasable === false
+  );
+  const guestPurchasable = !isCourseFree && purchasePriceMinor > 0 && !hasPurchasableExclusion;
+  const guestAccessMode = determineCourseAccessMode({
+    isFree: isCourseFree,
+    isPurchasable: guestPurchasable,
+    isAllowanceEligible: isAllowanceEligibleGeneral,
+    isIncludedInActiveMembership: false,
+  });
+
   // 4. GUEST / UNAUTHENTICATED STATE
   if (!userId) {
     const membershipOptions = buildMembershipOptions(null);
@@ -495,14 +528,16 @@ export async function resolveCourseAccess(
         actionUrl: `/login?redirect=/courses/${course.slug}`,
       });
     } else {
-      unlockOptions.push({
-        type: "DIRECT_PURCHASE",
-        label: `Buy Course — ${formattedPurchasePrice}`,
-        subtext: course.accessDurationDays ? `${course.accessDurationDays} days individual access` : "Lifetime individual access",
-        priceMinor: purchasePriceMinor,
-        currency: regionalPrice.effectiveCurrency,
-        actionUrl: `/checkout?courseId=${course.id}`,
-      });
+      if (guestPurchasable) {
+        unlockOptions.push({
+          type: "DIRECT_PURCHASE",
+          label: `Buy Course — ${formattedPurchasePrice}`,
+          subtext: course.accessDurationDays ? `${course.accessDurationDays} days individual access` : "Lifetime individual access",
+          priceMinor: purchasePriceMinor,
+          currency: regionalPrice.effectiveCurrency,
+          actionUrl: `/checkout?courseId=${course.id}`,
+        });
+      }
       if (trialEnabled && courseTrialEligible) {
         unlockOptions.push({
           type: "FREE_TRIAL",
@@ -534,12 +569,13 @@ export async function resolveCourseAccess(
         title: course.title,
         slug: course.slug,
         isFree: isCourseFree,
-        purchasable: !isCourseFree && purchasePriceMinor > 0,
+        purchasable: guestPurchasable,
         purchasePriceMinor,
         purchaseCurrency: regionalPrice.effectiveCurrency,
         formattedPrice: formattedPurchasePrice,
         purchaseAccessDurationDays: course.accessDurationDays ?? null,
         trialEligibleForCourse: courseTrialEligible,
+        accessMode: guestAccessMode,
       },
       user: {
         id: null,
@@ -552,7 +588,7 @@ export async function resolveCourseAccess(
       },
       actions: {
         canEnrollFree: isCourseFree,
-        canPurchase: !isCourseFree && purchasePriceMinor > 0,
+        canPurchase: guestPurchasable,
         canStartTrial: !isCourseFree && trialEnabled && courseTrialEligible,
         canRedeemAllowance: false,
         canStartCourse: false,
@@ -565,6 +601,7 @@ export async function resolveCourseAccess(
       canonical,
       hasAccess: false,
       accessType: isCourseFree ? "FREE_COURSE" : "NONE",
+      accessMode: guestAccessMode,
       accessSource: null,
       isEnrolled: false,
       accessExpiresAt: null,
@@ -573,7 +610,7 @@ export async function resolveCourseAccess(
       canEnrollFree: isCourseFree,
       canUseAllowance: false,
       canStartTrial: !isCourseFree && trialEnabled && courseTrialEligible,
-      canPurchase: !isCourseFree && purchasePriceMinor > 0,
+      canPurchase: guestPurchasable,
       canStartCourse: false,
       canUpgradeMembership: !isCourseFree,
       effectivePriceMinor: purchasePriceMinor,
@@ -620,6 +657,7 @@ export async function resolveCourseAccess(
         formattedPrice: formattedPurchasePrice,
         purchaseAccessDurationDays: course.accessDurationDays ?? null,
         trialEligibleForCourse: false,
+        accessMode: isCourseFree ? "FREE" : "MEMBERSHIP_INCLUDED",
       },
       user: {
         id: userId,
@@ -645,6 +683,7 @@ export async function resolveCourseAccess(
       canonical,
       hasAccess: true,
       accessType: "ADMIN",
+      accessMode: isCourseFree ? "FREE" : "MEMBERSHIP_INCLUDED",
       accessSource: "ADMIN_COMPLIMENTARY",
       isEnrolled: true,
       enrollmentStatus: "ACTIVE",
@@ -844,6 +883,11 @@ export async function resolveCourseAccess(
           formattedPrice: formattedPurchasePrice,
           purchaseAccessDurationDays: course.accessDurationDays ?? null,
           trialEligibleForCourse: false,
+          accessMode: isCourseFree
+            ? "FREE"
+            : canonicalSource === "MEMBERSHIP_DIRECT" || canonicalSource === "MEMBERSHIP_ALL_ACCESS"
+            ? "MEMBERSHIP_INCLUDED"
+            : "PAID",
         },
         user: {
           id: userId,
@@ -879,6 +923,7 @@ export async function resolveCourseAccess(
         hasAccess: true,
         accessType,
         accessSource: canonicalSource,
+        accessMode: canonical.course.accessMode,
         isEnrolled: true,
         enrollment,
         enrollmentStatus: "ACTIVE",
@@ -956,6 +1001,7 @@ export async function resolveCourseAccess(
         formattedPrice: formattedPurchasePrice,
         purchaseAccessDurationDays: course.accessDurationDays ?? null,
         trialEligibleForCourse: false,
+        accessMode: isCourseFree ? "FREE" : "PAID",
       },
       user: {
         id: userId,
@@ -991,6 +1037,7 @@ export async function resolveCourseAccess(
       hasAccess: true,
       accessType: "TRIAL",
       accessSource: "TRIAL",
+      accessMode: canonical.course.accessMode,
       isEnrolled: true,
       enrollment,
       enrollmentStatus: "ACTIVE",
@@ -1028,12 +1075,11 @@ export async function resolveCourseAccess(
     };
   }
 
-  // 9. EVALUATE ACTIVE MEMBERSHIP POLICY UNLOCK (Section 5, 6, 8, 44, 45)
-  // Check if current active membership grants direct access or allowance eligibility
+  // 9. EVALUATE MEMBERSHIP & STARTER CREDIT POLICY UNLOCK (Section 5, 6, 8, 44, 45, DEC-002, DEC-004)
   let isIncludedInActiveTier = false;
   let activeTierAccessSource: CanonicalAccessSource = null;
   let isAllowanceEligibleForUser = false;
-  let userAllowanceCost = 1;
+  let userAllowanceCost = 1; // DEC-002: Fixed 1-Credit Course Redemption Invariant
 
   if (subState.hasActiveMembership && subState.tierId) {
     const activeTier = activeTiers.find((t) => t.id === subState.tierId);
@@ -1054,7 +1100,7 @@ export async function resolveCourseAccess(
           activeTierAccessSource = "MEMBERSHIP_DIRECT";
         } else if (tierRule.isAllowanceEligible) {
           isAllowanceEligibleForUser = true;
-          userAllowanceCost = Math.max(1, tierRule.allowanceCost || 1);
+          userAllowanceCost = 1; // DEC-002: Fixed 1-Credit Invariant
         }
       }
     } else if (tierMode === "UNLIMITED_ALLOWANCE") {
@@ -1069,8 +1115,15 @@ export async function resolveCourseAccess(
         isAllowanceEligibleForUser = false;
       } else {
         isAllowanceEligibleForUser = true;
-        userAllowanceCost = Math.max(1, tierRule?.allowanceCost || 1);
+        userAllowanceCost = 1; // DEC-002: Fixed 1-Credit Invariant
       }
+    }
+  } else {
+    // Starter Free Tier learner: eligible if course has universal or Starter allowance rule AND user email is verified
+    const isEmailVerified = Boolean(userRecord?.emailVerifiedAt);
+    if (isStarterAllowanceEligible && isEmailVerified && userRecord?.status === "ACTIVE") {
+      isAllowanceEligibleForUser = true;
+      userAllowanceCost = 1; // DEC-002: Fixed 1-Credit Invariant
     }
   }
 
@@ -1095,6 +1148,7 @@ export async function resolveCourseAccess(
         formattedPrice: formattedPurchasePrice,
         purchaseAccessDurationDays: course.accessDurationDays ?? null,
         trialEligibleForCourse: false,
+        accessMode: "MEMBERSHIP_INCLUDED",
       },
       user: {
         id: userId,
@@ -1128,6 +1182,7 @@ export async function resolveCourseAccess(
       hasAccess: true,
       accessType: "MEMBERSHIP",
       accessSource: activeTierAccessSource,
+      accessMode: "MEMBERSHIP_INCLUDED",
       isEnrolled: true,
       enrollment,
       enrollmentStatus: "ACTIVE",
@@ -1179,12 +1234,24 @@ export async function resolveCourseAccess(
 
   const canEnrollFree = isCourseFree;
 
-  // Can redeem allowance if course is allowance-eligible and member has enough credits
+  // Check if course has explicit purchase exclusion
+  const hasPurchasableExclusionForUser = course.accessRules.some(
+    (r: any) =>
+      (r.tierId === null || (subState?.tierId && r.tierId === subState.tierId)) &&
+      r.isPurchasable === false
+  );
+
+  // Authoritative remaining allowance: for active memberships, subState tracks tier quota;
+  // for non-members / Starter learners, subState.allowance.remaining tracks getStarterCycleState(...).availableCredits.
+  const effectiveRemainingAllowance = subState.hasActiveMembership
+    ? subState.allowance.remaining
+    : (subState.allowance.remaining ?? 0);
+
+  // Can redeem allowance if course is allowance-eligible and user has enough credits (paid allowance or Starter credit)
   const canUseAllowance =
     !isCourseFree &&
     isAllowanceEligibleForUser &&
-    subState.hasActiveMembership &&
-    (subState.allowance.isUnlimited || subState.allowance.remaining >= userAllowanceCost);
+    (subState.allowance.isUnlimited || effectiveRemainingAllowance >= userAllowanceCost);
 
   // Can start trial if:
   // - Trial feature enabled & course eligible & user eligible
@@ -1198,8 +1265,16 @@ export async function resolveCourseAccess(
     isUserEligibleForTrial &&
     !canUseAllowance;
 
-  // Direct individual purchase is available for paid courses
-  const canPurchase = !isCourseFree && purchasePriceMinor > 0;
+  // Direct individual purchase is available for paid courses unless restricted to CREDIT_ONLY
+  const canPurchase = !isCourseFree && purchasePriceMinor > 0 && !hasPurchasableExclusionForUser;
+
+  // Determine current authoritative Course Access Mode across 5 canonical modes
+  const currentAccessMode: CourseAccessMode = determineCourseAccessMode({
+    isFree: isCourseFree,
+    isPurchasable: canPurchase,
+    isAllowanceEligible: isAllowanceEligibleForUser || isAllowanceEligibleGeneral,
+    isIncludedInActiveMembership: false,
+  });
 
   // Can upgrade membership if user has no membership, or higher tier unlocks it
   const hasHigherTierAccess = membershipOptions.some(
@@ -1220,8 +1295,10 @@ export async function resolveCourseAccess(
     if (canUseAllowance) {
       unlockOptions.push({
         type: "MEMBERSHIP_ALLOWANCE",
-        label: `Use ${userAllowanceCost} Course Allowance`,
-        subtext: `${subState.allowance.remaining} of ${subState.allowance.total} allowances remaining`,
+        label: subState.hasActiveMembership ? "Use 1 Course Allowance" : "Use 1 Course Credit",
+        subtext: subState.hasActiveMembership
+          ? `${subState.allowance.remaining} of ${subState.allowance.total} allowances remaining (30-day access per DEC-028)`
+          : "1 Starter credit available (30-day access per DEC-028)",
         actionUrl: `/courses/${course.slug}/claim`,
       });
     }
@@ -1275,6 +1352,7 @@ export async function resolveCourseAccess(
       formattedPrice: formattedPurchasePrice,
       purchaseAccessDurationDays: course.accessDurationDays ?? null,
       trialEligibleForCourse: courseTrialEligible,
+      accessMode: currentAccessMode,
     },
     user: {
       id: userId,
@@ -1290,7 +1368,7 @@ export async function resolveCourseAccess(
           }
         : null,
       trialStatus: userRecord?.trialStatus || "ELIGIBLE",
-      allowanceRemaining: subState.allowance.remaining,
+      allowanceRemaining: effectiveRemainingAllowance,
       allowanceTotal: subState.allowance.total,
       isUnlimited: subState.allowance.isUnlimited,
     },
@@ -1310,6 +1388,7 @@ export async function resolveCourseAccess(
     hasAccess: false,
     accessType: "NONE",
     accessSource: null,
+    accessMode: currentAccessMode,
     isEnrolled: false,
     enrollment,
     enrollmentStatus: enrollment?.status,
@@ -1347,7 +1426,7 @@ export async function resolveCourseAccess(
     trialDurationMs,
 
     hasActiveMembership: subState.hasActiveMembership,
-    allowanceRemaining: subState.allowance.remaining,
+    allowanceRemaining: effectiveRemainingAllowance,
     isUnlimited: subState.allowance.isUnlimited,
 
     membershipOptions,

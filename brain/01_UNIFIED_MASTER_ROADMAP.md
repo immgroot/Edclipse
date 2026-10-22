@@ -310,6 +310,34 @@ flowchart TD
 - **Dependencies & Risks**: Builds upon Phase 2.7 merge (`2efafca`) and security checkpoint.
 ---
 
+#### 2.9. Production Database Migration History Reconciliation Assessment (Phase 2.9)
+- **Status:** **REVISED READ-ONLY ASSESSMENT & SAFE STAGED RUNBOOK PREPARED**
+- **Scope & Re-evaluation**:
+  - Forensically verified migration 14 (`20261017_phase3a_mfa_schema`) was physically applied via Hotfix v2 direct idempotent DDL in production, but `_prisma_migrations` records only migrations 1–13.
+  - **Clarified Mutation Boundary**: Reconciling via `prisma migrate resolve --applied "20261017_phase3a_mfa_schema"` inserts metadata into `_prisma_migrations` (recording SHA-256 checksum and timestamp); it does not execute DDL on user or course tables, but it mutates production migration metadata.
+  - **Decoupled Migration 15**: Deploying migration 15 (`20261018120000_desktop_workspace_foreign_key_indexes`) is a separate production DDL change requiring independent founder authorization, strictly decoupled from the Stage 1 reconciliation step.
+  - **Contingency Protocol Revision**: Direct SQL deletions from `_prisma_migrations` and in-place `pg_restore` over a running database are strictly removed from operational procedures. Contingency mandates traffic isolation, read-only investigation, and formal disaster recovery. Zero production mutations executed.
+
+#### 2.10. Fixed 1-Credit Redemption Engine, Starter 30-Day Rolling Lifecycle & Access Resolver (Phase 2.10)
+- **Status:** **IMPLEMENTED, HARDENED & VERIFIED VIA REAL POSTGRESQL 16 BATTERY (PR #37 OPEN)**
+- **Scope & Deliverables**:
+  - **Execution Model Clarification**: Zero background scheduler or cron jobs. The lifecycle operates strictly through:
+    1. *Email Verification Hook*: Initial 1 credit grant on first email verification.
+    2. *Server-Authoritative Lazy Evaluation*: Dynamically calculates cycle state from `cycleAnchor` (`emailVerifiedAt` or last expired paid subscription).
+    3. *Inactivity Behavior*: Capped strictly at 1 credit regardless of 30, 60, or 90 days absence; zero deferred backlog debt.
+    4. *Transactional Reconciliation*: Evaluated under `SELECT ... FOR UPDATE` pessimistic row lock prior to enrollment upsert.
+  - **DEC-002**: Fixed 1-Credit Course Redemption Invariant. Every credit-eligible unlock costs strictly 1 credit across all tiers; variable allowance pricing prohibited.
+  - **DEC-003**: Mandatory explicit manual confirmation by student (no auto-spend/auto-renewal).
+  - **DEC-004**: Starter Free Tier 30-day rolling cycle ($30 \times 86,400$s), initial credit grant upon email verification, max 1 credit, non-stacking, learning progress retention.
+  - **DEC-027**: Starter credit issuance strictly paused during active paid membership (Core, Plus, Elite); resumes post-expiry with zero deferred backlog debt.
+  - **DEC-028**: Redeemed course access duration is strictly 30 days from timestamp of redemption (`Enrollment.expiresAt = now + 30 days`), independent of membership cycle duration.
+  - **DEC-029**: Direct cash/wallet purchases (`enrollmentType: "PAID"` or `"ADMIN_PAID"`) are 100% ad-exempt during valid access, even for users on the free Starter tier.
+  - **5 Course Access Modes**: `FREE`, `PAID`, `CREDIT_ONLY`, `PAID_OR_CREDITS`, `MEMBERSHIP_INCLUDED`.
+  - **Real PostgreSQL 16 Concurrency Battery**: 27/27 assertions passed 100% green in `tests/test_real_postgres_starter_concurrency.ts` covering simultaneous redemptions, idempotency, concurrent initial grants, cycle boundary renewal, paid membership pause/resume, entitlement expiry/reactivation, and WAL rollback.
+  - **Automated Verification**: 15/15 unit assertions green, 5/5 DEC-027 pause green, 5/5 DEC-029 ad exemption green, 193/193 desktop Vitest green, Next.js 39/39 routes clean.
+
+---
+
 ### Phase 3: Media Scaling, Subtitle Studio & Authoring Hardening
 **Priority:** P2 (Month 2)  
 **Complexity:** Medium to Large  

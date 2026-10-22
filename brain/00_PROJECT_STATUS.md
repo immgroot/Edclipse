@@ -42,7 +42,8 @@ This document establishes the authoritative status for every platform component 
 | **Storefront & Dynamic Homepage** | ✅ | ✅ | ✅ | ✅ | ✅ | Dynamic row builder, audience targeting engine, private LMS redirection for guests. |
 | **Bunny Stream Video CDN** | ✅ | ✅ | ✅ | ✅ | ✅ | Library 763761; SHA-256 presigned direct TUS uploads; dynamic anti-piracy watermarks. |
 | **PostgreSQL 16 Relational Schema** | ✅ | ✅ | ✅ | ⚠️ | ✅ | 78 models active in database; live verified backup preserved (`457 KB, 634 TOC items`). |
-| **Prisma Migration History** | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | Migrations 1–13 recorded; 14th Stage 3A DDL migration requires `prisma migrate resolve`. |
+| **Prisma Migration History (Phase 2.9)** | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | Migrations 1–13 recorded; 14th Stage 3A DDL migration reconciliation assessment completed (Phase 2.9 read-only runbook prepared). |
+| **Credit Engine & Starter Lifecycle (Phase 2.10)** | ✅ | ✅ | ✅ | ⚠️ (PR #37 Open) | ❌ | Implemented on branch feat/credit-engine-starter-lifecycle-phase-2-10; 27/27 real PostgreSQL 16 tests & 15/15 unit battery passing 100% green; DEC-002 fixed 1-credit cost invariant; DEC-004 30-day rolling cycle; DEC-027 pause engine; DEC-028 30-day duration; DEC-029 ad exemption; 5 access modes; pessimistic row-level locking. |
 | **Desktop Standalone Installer** | ❌ | ❌ | ❌ | ❌ | ❌ | Currently runs via developer build (`npm run tauri`); NSIS/MSI pipeline planned for Phase 4. |
 
 ---
